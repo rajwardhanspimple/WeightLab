@@ -1,0 +1,1094 @@
+import {
+  buildInferredArchitectureGraph,
+  parseGGUF,
+  parseGGUFStreaming,
+  SerializableTensor,
+  StreamingSerializableTensor,
+} from './ggufCodec';
+import { encodeFloat32ToTensorBytes } from './quantCodecs';
+import {
+  ByteMapSegment,
+  ByteSliceSource,
+  computeElementCount,
+  createFileByteSource,
+  GraphEdge,
+  GraphNode,
+  inferTensorLayerAndRole,
+  MetadataEntry,
+  ModelFormat,
+  TensorRecord,
+  UnifiedModel,
+} from './types';
+
+const TEXT_DECODER = new TextDecoder('utf-8');
+const TEXT_ENCODER = new TextEncoder();
+
+const MAX_SAFETENSORS_HEADER_BYTES = 100 * 1024 * 1024; // 100 MB cap
+
+const SAFETENSORS_VALID_DTYPES = new Set([
+  'BOOL', 'U8', 'I8', 'F8_E5M2', 'F8_E4M3', 'F4', 'F6_E3M2', 'F6_E2M3',
+  'I16', 'U16', 'F16', 'BF16', 'I32', 'U32', 'F32', 'F64', 'I64', 'U64', 'C64',
+]);
+
+/**
+ * Validates *.safetensors.index.json shard filenames against path traversal attacks.
+ */
+export function validateShardPaths(weightMap: Record<string, string>): { valid: boolean; error?: string } {
+  for (const [tensor, shardPath] of Object.entries(weightMap)) {
+    if (
+      shardPath.includes('..') ||
+      shardPath.startsWith('/') ||
+      shardPath.startsWith('\\') ||
+      /^[a-zA-Z]:/.test(shardPath)
+    ) {
+      return {
+        valid: false,
+        error: `Rejected unsafe shard path "${shardPath}" for tensor "${tensor}" (path traversal blocked)`,
+      };
+    }
+  }
+  return { valid: true };
+}
+
+function parseSafetensorsHeaderInternal(
+  headerBytes: Uint8Array,
+  headerLen: number,
+  totalFileSize: number,
+  fileName: string,
+  fullBytes?: Uint8Array,
+  source?: ByteSliceSource,
+): UnifiedModel {
+  const headerText = TEXT_DECODER.decode(headerBytes);
+  const parsed = JSON.parse(headerText) as Record<string, unknown>;
+  const dataStart = 8 + headerLen;
+  const dataBytesTotal = totalFileSize - dataStart;
+
+  const metadata: MetadataEntry[] = [];
+  const rawMeta = parsed.__metadata__;
+  if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
+    for (const [k, v] of Object.entries(rawMeta as Record<string, unknown>)) {
+      if (typeof v !== 'string') {
+        throw new Error(`SafeTensors __metadata__["${k}"] must be a string`);
+      }
+      metadata.push({
+        key: k,
+        valueType: 'STRING',
+        value: v,
+        originalValue: v,
+      });
+    }
+  }
+
+  const byteMapSegments: ByteMapSegment[] = [
+    { id: 'hdr_len', label: 'Header Length (u64)', kind: 'header', byteOffset: 0, byteLength: 8 },
+    { id: 'hdr_json', label: 'JSON Header Manifest', kind: 'metadata', byteOffset: 8, byteLength: headerLen },
+  ];
+
+  interface RawStEntry {
+    name: string;
+    dtype: string;
+    shape: number[];
+    begin: number;
+    end: number;
+  }
+  const entries: RawStEntry[] = [];
+
+  for (const [key, val] of Object.entries(parsed)) {
+    if (key === '__metadata__') continue;
+    const obj = val as { dtype?: string; shape?: number[]; data_offsets?: [number, number] };
+    if (!obj || typeof obj.dtype !== 'string' || !Array.isArray(obj.shape) || !Array.isArray(obj.data_offsets)) {
+      throw new Error(`Malformed SafeTensors entry for "${key}"`);
+    }
+    const dtypeUpper = obj.dtype.toUpperCase();
+    if (!SAFETENSORS_VALID_DTYPES.has(dtypeUpper)) {
+      throw new Error(`Unsupported SafeTensors dtype "${obj.dtype}" on tensor "${key}"`);
+    }
+    const [begin, end] = obj.data_offsets;
+    if (begin < 0 || end < begin || end > dataBytesTotal) {
+      throw new Error(`Out-of-bounds SafeTensors data_offsets [${begin}, ${end}] for "${key}"`);
+    }
+    entries.push({ name: key, dtype: dtypeUpper, shape: obj.shape, begin, end });
+  }
+
+  const sortedByBegin = [...entries].sort((a, b) => a.begin - b.begin);
+  const warnings: string[] = [];
+  let cursor = 0;
+  for (const e of sortedByBegin) {
+    if (e.begin < cursor) {
+      throw new Error(`Overlapping SafeTensors offsets detected at "${e.name}" (${e.begin} < ${cursor})`);
+    }
+    if (e.begin > cursor) {
+      warnings.push(`Non-contiguous gap of ${e.begin - cursor} bytes before "${e.name}"`);
+    }
+    cursor = e.end;
+  }
+
+  const isDiskBacked = Boolean(source);
+  const tensors: TensorRecord[] = [];
+  let totalParams = 0;
+  for (const e of entries) {
+    const elementCount = computeElementCount(e.shape);
+    totalParams += elementCount;
+    const absOffset = dataStart + e.begin;
+    const byteLength = e.end - e.begin;
+    const { layerIndex, role, group } = inferTensorLayerAndRole(e.name);
+    tensors.push({
+      name: e.name,
+      dtype: e.dtype,
+      physicalShape: e.shape,
+      logicalShape: e.shape,
+      elementCount,
+      byteOffset: absOffset,
+      relativeOffset: e.begin,
+      byteLength,
+      layerIndex,
+      role,
+      group,
+      isRawOnly: ['F4', 'F6_E3M2', 'F6_E2M3', 'C64'].includes(e.dtype),
+      rawBytes: fullBytes ? fullBytes.slice(absOffset, absOffset + byteLength) : undefined,
+      source,
+      sourceShardName: source?.name,
+      isDiskBacked,
+    });
+    byteMapSegments.push({
+      id: `tensor_${e.name}`,
+      label: e.name,
+      kind: 'tensor',
+      byteOffset: absOffset,
+      byteLength,
+      tensorName: e.name,
+      dtype: e.dtype,
+    });
+  }
+
+  const archEntry = metadata.find((m) => m.key === 'architecture' || m.key === 'format');
+  return {
+    id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    fileName,
+    format: 'safetensors',
+    formatVersion: 'SafeTensors v1',
+    byteSize: totalFileSize,
+    arch: archEntry ? String(archEntry.value) : 'safetensors',
+    alignment: 1,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings,
+    layoutFlags: [],
+    metadata,
+    tensors,
+    byteMapSegments,
+    graph: buildInferredArchitectureGraph(tensors),
+    totalParams,
+    isDiskBacked,
+    sourceFiles: source ? [{ name: fileName, size: totalFileSize, source }] : undefined,
+    dataSectionOffset: dataStart,
+  };
+}
+
+export function parseSafetensors(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (bytes.byteLength < 10) {
+    throw new Error('File too small to be a valid SafeTensors checkpoint');
+  }
+
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerLenBig = dv.getBigUint64(0, true);
+  if (headerLenBig > BigInt(MAX_SAFETENSORS_HEADER_BYTES)) {
+    throw new Error(`SafeTensors header length ${headerLenBig.toString()} exceeds 100 MB safety cap`);
+  }
+  const headerLen = Number(headerLenBig);
+  if (8 + headerLen > bytes.byteLength) {
+    throw new Error(`SafeTensors header length ${headerLen} exceeds file size ${bytes.byteLength}`);
+  }
+  if (bytes[8] !== 0x7b) {
+    throw new Error('Invalid SafeTensors header: byte 8 must be "{" (0x7B)');
+  }
+
+  return parseSafetensorsHeaderInternal(
+    bytes.subarray(8, 8 + headerLen),
+    headerLen,
+    bytes.byteLength,
+    fileName,
+    bytes,
+  );
+}
+
+/**
+ * Zero-RAM streaming SafeTensors parser: reads ONLY 8-byte header length + JSON manifest.
+ */
+export async function parseSafetensorsStreaming(source: ByteSliceSource, fileName: string): Promise<UnifiedModel> {
+  if (source.size < 10) {
+    throw new Error('File too small to be a valid SafeTensors checkpoint');
+  }
+  const prefix = await source.readSlice(0, 9);
+  const dv = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
+  const headerLenBig = dv.getBigUint64(0, true);
+  if (headerLenBig > BigInt(MAX_SAFETENSORS_HEADER_BYTES)) {
+    throw new Error(`SafeTensors header length ${headerLenBig.toString()} exceeds 100 MB safety cap`);
+  }
+  const headerLen = Number(headerLenBig);
+  if (8 + headerLen > source.size) {
+    throw new Error(`SafeTensors header length ${headerLen} exceeds file size ${source.size}`);
+  }
+  if (prefix[8] !== 0x7b) {
+    throw new Error('Invalid SafeTensors header: byte 8 must be "{" (0x7B)');
+  }
+  const headerBytes = await source.readSlice(8, 8 + headerLen);
+  return parseSafetensorsHeaderInternal(headerBytes, headerLen, source.size, fileName, undefined, source);
+}
+
+/**
+ * Merges multiple sharded .safetensors files (+ optional model.safetensors.index.json)
+ * into a single zero-RAM disk-backed UnifiedModel.
+ */
+export async function parseShardedSafetensorsStreaming(
+  sources: ByteSliceSource[],
+  indexJsonText?: string,
+): Promise<UnifiedModel> {
+  if (sources.length === 0) {
+    throw new Error('No SafeTensors shard files provided');
+  }
+  if (sources.length === 1 && !indexJsonText) {
+    return parseSafetensorsStreaming(sources[0], sources[0].name);
+  }
+
+  const warnings: string[] = [];
+  if (indexJsonText) {
+    const idx = JSON.parse(indexJsonText) as { weight_map?: Record<string, string> };
+    if (idx.weight_map && typeof idx.weight_map === 'object') {
+      const check = validateShardPaths(idx.weight_map);
+      if (!check.valid) {
+        throw new Error(check.error ?? 'Unsafe shard path in safetensors.index.json');
+      }
+      const presentNames = new Set(sources.map((s) => s.name));
+      const missingShards = new Set<string>();
+      for (const shardName of Object.values(idx.weight_map)) {
+        if (!presentNames.has(shardName)) missingShards.add(shardName);
+      }
+      if (missingShards.size > 0) {
+        warnings.push(
+          `Index references ${missingShards.size} shard(s) not selected (${Array.from(missingShards).slice(0, 3).join(', ')}). Showing loaded shards.`,
+        );
+      }
+    }
+  }
+
+  const orderedSources = [...sources].sort((a, b) => a.name.localeCompare(b.name));
+  const shardModels: UnifiedModel[] = [];
+  for (const src of orderedSources) {
+    shardModels.push(await parseSafetensorsStreaming(src, src.name));
+  }
+
+  const mergedTensors: TensorRecord[] = [];
+  const mergedMetaMap = new Map<string, MetadataEntry>();
+  const byteMapSegments: ByteMapSegment[] = [];
+  let totalParams = 0;
+  let totalBytes = 0;
+  let runningVirtualOffset = 0;
+
+  for (const sm of shardModels) {
+    for (const m of sm.metadata) {
+      if (!mergedMetaMap.has(m.key)) mergedMetaMap.set(m.key, m);
+    }
+    for (const w of sm.warnings) warnings.push(`[${sm.fileName}] ${w}`);
+    for (const t of sm.tensors) {
+      mergedTensors.push(t);
+      totalParams += t.elementCount;
+      byteMapSegments.push({
+        id: `tensor_${sm.fileName}_${t.name}`,
+        label: `${t.name} (${sm.fileName})`,
+        kind: 'tensor',
+        byteOffset: runningVirtualOffset + t.byteOffset,
+        byteLength: t.byteLength,
+        tensorName: t.name,
+        dtype: t.dtype,
+      });
+    }
+    runningVirtualOffset += sm.byteSize;
+    totalBytes += sm.byteSize;
+  }
+
+  mergedMetaMap.set('safetensors.shards', {
+    key: 'safetensors.shards',
+    valueType: 'STRING',
+    value: `${orderedSources.length} shards (${orderedSources.map((s) => s.name).join(', ')})`,
+  });
+
+  const primaryName =
+    orderedSources.length > 1
+      ? `${orderedSources[0].name.replace(/-\d+-of-\d+\.safetensors$/i, '')} (${orderedSources.length} shards)`
+      : orderedSources[0].name;
+
+  return {
+    id: `st_sharded_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    fileName: primaryName,
+    format: 'safetensors',
+    formatVersion: `SafeTensors v1 (${orderedSources.length} shards)`,
+    byteSize: totalBytes,
+    arch: shardModels[0]?.arch || 'safetensors',
+    alignment: 1,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings,
+    layoutFlags: [],
+    metadata: Array.from(mergedMetaMap.values()),
+    tensors: mergedTensors,
+    byteMapSegments,
+    graph: buildInferredArchitectureGraph(mergedTensors),
+    totalParams,
+    isDiskBacked: true,
+    sourceFiles: orderedSources.map((s) => ({ name: s.name, size: s.size, source: s })),
+  };
+}
+
+export function serializeSafetensorsStreamingParts(
+  metadata: MetadataEntry[],
+  tensors: StreamingSerializableTensor[],
+): {
+  headerBytes: Uint8Array;
+  parts: BlobPart[];
+  totalBytes: number;
+  dataSectionOffset: number;
+} {
+  const headerObj: Record<string, unknown> = {};
+  const activeMeta = metadata.filter((m) => !m.isDeleted);
+  if (activeMeta.length > 0) {
+    const metaMap: Record<string, string> = {};
+    for (const m of activeMeta) {
+      metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
+    }
+    headerObj.__metadata__ = metaMap;
+  }
+
+  let offset = 0;
+  for (const t of tensors) {
+    const dtype = SAFETENSORS_VALID_DTYPES.has(t.dtype.toUpperCase()) ? t.dtype.toUpperCase() : 'F32';
+    headerObj[t.name] = {
+      dtype,
+      shape: t.logicalShape,
+      data_offsets: [offset, offset + t.byteLength],
+    };
+    offset += t.byteLength;
+  }
+
+  const jsonBytes = TEXT_ENCODER.encode(JSON.stringify(headerObj));
+  const headerBytes = new Uint8Array(8 + jsonBytes.byteLength);
+  new DataView(headerBytes.buffer).setBigUint64(0, BigInt(jsonBytes.byteLength), true);
+  headerBytes.set(jsonBytes, 8);
+
+  const parts: BlobPart[] = [headerBytes.buffer];
+  for (const t of tensors) {
+    if (t.rawBytes) {
+      const copy = new Uint8Array(t.rawBytes.byteLength);
+      copy.set(t.rawBytes);
+      parts.push(copy.buffer);
+    } else if (t.source && t.source.sliceBlob && t.sourceByteOffset !== undefined) {
+      parts.push(t.source.sliceBlob(t.sourceByteOffset, t.sourceByteOffset + t.byteLength));
+    } else {
+      throw new Error(`Missing rawBytes or ByteSliceSource for tensor "${t.name}"`);
+    }
+  }
+
+  return {
+    headerBytes,
+    parts,
+    totalBytes: headerBytes.byteLength + offset,
+    dataSectionOffset: headerBytes.byteLength,
+  };
+}
+
+export function serializeSafetensors(metadata: MetadataEntry[], tensors: SerializableTensor[]): Uint8Array {
+  const headerObj: Record<string, unknown> = {};
+  const activeMeta = metadata.filter((m) => !m.isDeleted);
+  if (activeMeta.length > 0) {
+    const metaMap: Record<string, string> = {};
+    for (const m of activeMeta) {
+      metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
+    }
+    headerObj.__metadata__ = metaMap;
+  }
+
+  let offset = 0;
+  for (const t of tensors) {
+    const dtype = SAFETENSORS_VALID_DTYPES.has(t.dtype.toUpperCase()) ? t.dtype.toUpperCase() : 'F32';
+    headerObj[t.name] = {
+      dtype,
+      shape: t.logicalShape,
+      data_offsets: [offset, offset + t.rawBytes.byteLength],
+    };
+    offset += t.rawBytes.byteLength;
+  }
+
+  const headerBytes = TEXT_ENCODER.encode(JSON.stringify(headerObj));
+  const out = new Uint8Array(8 + headerBytes.byteLength + offset);
+  const dv = new DataView(out.buffer);
+  dv.setBigUint64(0, BigInt(headerBytes.byteLength), true);
+  out.set(headerBytes, 8);
+
+  let pos = 8 + headerBytes.byteLength;
+  for (const t of tensors) {
+    out.set(t.rawBytes, pos);
+    pos += t.rawBytes.byteLength;
+  }
+  return out;
+}
+
+// ============================================================================
+// Pure TypeScript ONNX Protobuf Wire Codec (ModelProto / GraphProto / NodeProto / TensorProto)
+// ============================================================================
+
+const ONNX_DTYPE_MAP: Record<number, string> = {
+  1: 'F32',
+  2: 'U8',
+  3: 'I8',
+  4: 'U16',
+  5: 'I16',
+  6: 'I32',
+  7: 'I64',
+  9: 'BOOL',
+  10: 'F16',
+  11: 'F64',
+  12: 'U32',
+  13: 'U64',
+  16: 'BF16',
+  17: 'F8_E4M3',
+};
+
+const DTYPE_TO_ONNX: Record<string, number> = Object.fromEntries(
+  Object.entries(ONNX_DTYPE_MAP).map(([k, v]) => [v, Number(k)]),
+);
+
+interface ProtoField {
+  tag: number;
+  wireType: number;
+  varint?: bigint;
+  fixed32?: Uint8Array;
+  fixed64?: Uint8Array;
+  bytes?: Uint8Array;
+  rawSlice: Uint8Array;
+}
+
+function readVarint(buf: Uint8Array, pos: number): { value: bigint; next: number } {
+  let result = 0n;
+  let shift = 0n;
+  let i = pos;
+  while (i < buf.byteLength) {
+    const b = buf[i++];
+    result |= BigInt(b & 0x7f) << shift;
+    if ((b & 0x80) === 0) return { value: result, next: i };
+    shift += 7n;
+    if (shift > 70n) throw new Error('Malformed protobuf varint');
+  }
+  throw new Error('Unexpected EOF reading protobuf varint');
+}
+
+function decodeProtoFields(buf: Uint8Array): ProtoField[] {
+  const fields: ProtoField[] = [];
+  let pos = 0;
+  while (pos < buf.byteLength) {
+    const start = pos;
+    const key = readVarint(buf, pos);
+    pos = key.next;
+    const tag = Number(key.value >> 3n);
+    const wireType = Number(key.value & 7n);
+    if (tag <= 0) throw new Error(`Invalid protobuf field tag ${tag}`);
+
+    if (wireType === 0) {
+      const v = readVarint(buf, pos);
+      pos = v.next;
+      fields.push({ tag, wireType, varint: v.value, rawSlice: buf.subarray(start, pos) });
+    } else if (wireType === 1) {
+      if (pos + 8 > buf.byteLength) throw new Error('Protobuf fixed64 EOF');
+      const slice = buf.subarray(pos, pos + 8);
+      pos += 8;
+      fields.push({ tag, wireType, fixed64: slice, rawSlice: buf.subarray(start, pos) });
+    } else if (wireType === 2) {
+      const len = readVarint(buf, pos);
+      pos = len.next;
+      const n = Number(len.value);
+      if (pos + n > buf.byteLength) throw new Error('Protobuf length-delimited EOF');
+      const slice = buf.subarray(pos, pos + n);
+      pos += n;
+      fields.push({ tag, wireType, bytes: slice, rawSlice: buf.subarray(start, pos) });
+    } else if (wireType === 5) {
+      if (pos + 4 > buf.byteLength) throw new Error('Protobuf fixed32 EOF');
+      const slice = buf.subarray(pos, pos + 4);
+      pos += 4;
+      fields.push({ tag, wireType, fixed32: slice, rawSlice: buf.subarray(start, pos) });
+    } else {
+      throw new Error(`Unsupported protobuf wireType ${wireType}`);
+    }
+  }
+  return fields;
+}
+
+function encodeVarint(v: bigint): Uint8Array {
+  const out: number[] = [];
+  let n = v < 0n ? BigInt.asUintN(64, v) : v;
+  do {
+    let byte = Number(n & 0x7fn);
+    n >>= 7n;
+    if (n !== 0n) byte |= 0x80;
+    out.push(byte);
+  } while (n !== 0n);
+  return new Uint8Array(out);
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((acc, p) => acc + p.byteLength, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.byteLength;
+  }
+  return out;
+}
+
+function protoVarintField(tag: number, v: number | bigint): Uint8Array {
+  return concatBytes([encodeVarint(BigInt((tag << 3) | 0)), encodeVarint(BigInt(v))]);
+}
+
+function protoBytesField(tag: number, payload: Uint8Array): Uint8Array {
+  return concatBytes([
+    encodeVarint(BigInt((tag << 3) | 2)),
+    encodeVarint(BigInt(payload.byteLength)),
+    payload,
+  ]);
+}
+
+function protoStringField(tag: number, s: string): Uint8Array {
+  return protoBytesField(tag, TEXT_ENCODER.encode(s));
+}
+
+function decodeStringStringEntry(buf: Uint8Array): { key: string; value: string } {
+  let key = '';
+  let value = '';
+  for (const f of decodeProtoFields(buf)) {
+    if (f.tag === 1 && f.bytes) key = TEXT_DECODER.decode(f.bytes);
+    if (f.tag === 2 && f.bytes) value = TEXT_DECODER.decode(f.bytes);
+  }
+  return { key, value };
+}
+
+function encodeStringStringEntry(key: string, value: string): Uint8Array {
+  return concatBytes([protoStringField(1, key), protoStringField(2, value)]);
+}
+
+function decodeTensorProto(buf: Uint8Array, absOffset: number): TensorRecord {
+  const fields = decodeProtoFields(buf);
+  const dims: number[] = [];
+  let dataTypeId = 1;
+  let name = 'unnamed_tensor';
+  let rawData: Uint8Array | null = null;
+  const floatData: number[] = [];
+  const int32Data: number[] = [];
+  const int64Data: number[] = [];
+  const doubleData: number[] = [];
+
+  for (const f of fields) {
+    if (f.tag === 1) {
+      if (f.wireType === 0 && f.varint !== undefined) {
+        dims.push(Number(f.varint));
+      } else if (f.wireType === 2 && f.bytes) {
+        let p = 0;
+        while (p < f.bytes.byteLength) {
+          const r = readVarint(f.bytes, p);
+          dims.push(Number(r.value));
+          p = r.next;
+        }
+      }
+    } else if (f.tag === 2 && f.varint !== undefined) {
+      dataTypeId = Number(f.varint);
+    } else if (f.tag === 4) {
+      if (f.wireType === 5 && f.fixed32) {
+        floatData.push(new DataView(f.fixed32.buffer, f.fixed32.byteOffset, 4).getFloat32(0, true));
+      } else if (f.wireType === 2 && f.bytes) {
+        const dv = new DataView(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength);
+        for (let i = 0; i + 4 <= f.bytes.byteLength; i += 4) floatData.push(dv.getFloat32(i, true));
+      }
+    } else if (f.tag === 5) {
+      if (f.wireType === 0 && f.varint !== undefined) int32Data.push(Number(f.varint));
+      else if (f.wireType === 2 && f.bytes) {
+        let p = 0;
+        while (p < f.bytes.byteLength) {
+          const r = readVarint(f.bytes, p);
+          int32Data.push(Number(r.value));
+          p = r.next;
+        }
+      }
+    } else if (f.tag === 7) {
+      if (f.wireType === 0 && f.varint !== undefined) int64Data.push(Number(f.varint));
+    } else if (f.tag === 8 && f.bytes) {
+      name = TEXT_DECODER.decode(f.bytes);
+    } else if (f.tag === 9 && f.bytes) {
+      rawData = new Uint8Array(f.bytes);
+    } else if (f.tag === 10 && f.bytes) {
+      const dv = new DataView(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength);
+      for (let i = 0; i + 8 <= f.bytes.byteLength; i += 8) doubleData.push(dv.getFloat64(i, true));
+    }
+  }
+
+  const dtype = ONNX_DTYPE_MAP[dataTypeId] ?? 'F32';
+  const shape = dims.length > 0 ? dims : [Math.max(1, floatData.length || int32Data.length || 1)];
+  const elementCount = computeElementCount(shape);
+
+  let finalBytes: Uint8Array;
+  if (rawData) {
+    finalBytes = rawData;
+  } else if (floatData.length > 0) {
+    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(floatData), 'F32');
+  } else if (int32Data.length > 0) {
+    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(int32Data), dtype);
+  } else if (int64Data.length > 0) {
+    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(int64Data), 'I64');
+  } else if (doubleData.length > 0) {
+    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(doubleData), 'F64');
+  } else {
+    finalBytes = new Uint8Array(0);
+  }
+
+  const { layerIndex, role, group } = inferTensorLayerAndRole(name);
+  return {
+    name,
+    dtype,
+    physicalShape: shape,
+    logicalShape: shape,
+    elementCount,
+    byteOffset: absOffset,
+    relativeOffset: absOffset,
+    byteLength: finalBytes.byteLength,
+    layerIndex,
+    role,
+    group,
+    isRawOnly: false,
+    rawBytes: finalBytes,
+  };
+}
+
+export function encodeTensorProto(t: SerializableTensor): Uint8Array {
+  const parts: Uint8Array[] = [];
+  for (const d of t.logicalShape) {
+    parts.push(protoVarintField(1, d));
+  }
+  const dt = DTYPE_TO_ONNX[t.dtype.toUpperCase()] ?? 1;
+  parts.push(protoVarintField(2, dt));
+  parts.push(protoStringField(8, t.name));
+  parts.push(protoBytesField(9, t.rawBytes));
+  return concatBytes(parts);
+}
+
+export function encodeNodeProto(node: { name: string; opType: string; inputs: string[]; outputs: string[] }): Uint8Array {
+  const parts: Uint8Array[] = [];
+  for (const inp of node.inputs) parts.push(protoStringField(1, inp));
+  for (const out of node.outputs) parts.push(protoStringField(2, out));
+  if (node.name) parts.push(protoStringField(3, node.name));
+  parts.push(protoStringField(4, node.opType));
+  return concatBytes(parts);
+}
+
+export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const topFields = decodeProtoFields(bytes);
+
+  const metadata: MetadataEntry[] = [];
+  const onnxUnknownFields: Uint8Array[] = [];
+  const onnxMeta: NonNullable<UnifiedModel['rawSource']>['onnxMeta'] = {};
+  let graphBytes: Uint8Array | null = null;
+  let irVersion = 8;
+
+  for (const f of topFields) {
+    if (f.tag === 1 && f.varint !== undefined) {
+      irVersion = Number(f.varint);
+      onnxMeta.irVersion = irVersion;
+      metadata.push({ key: 'onnx.ir_version', valueType: 'INT64', value: irVersion, originalValue: irVersion });
+    } else if (f.tag === 2 && f.bytes) {
+      const s = TEXT_DECODER.decode(f.bytes);
+      onnxMeta.producerName = s;
+      metadata.push({ key: 'onnx.producer_name', valueType: 'STRING', value: s, originalValue: s });
+    } else if (f.tag === 3 && f.bytes) {
+      const s = TEXT_DECODER.decode(f.bytes);
+      onnxMeta.producerVersion = s;
+      metadata.push({ key: 'onnx.producer_version', valueType: 'STRING', value: s, originalValue: s });
+    } else if (f.tag === 4 && f.bytes) {
+      const s = TEXT_DECODER.decode(f.bytes);
+      onnxMeta.domain = s;
+      metadata.push({ key: 'onnx.domain', valueType: 'STRING', value: s, originalValue: s });
+    } else if (f.tag === 5 && f.varint !== undefined) {
+      const v = Number(f.varint);
+      onnxMeta.modelVersion = v;
+      metadata.push({ key: 'onnx.model_version', valueType: 'INT64', value: v, originalValue: v });
+    } else if (f.tag === 6 && f.bytes) {
+      const s = TEXT_DECODER.decode(f.bytes);
+      onnxMeta.docString = s;
+      metadata.push({ key: 'onnx.doc_string', valueType: 'STRING', value: s, originalValue: s });
+    } else if (f.tag === 7 && f.bytes) {
+      graphBytes = f.bytes;
+    } else if (f.tag === 14 && f.bytes) {
+      const kv = decodeStringStringEntry(f.bytes);
+      metadata.push({ key: kv.key, valueType: 'STRING', value: kv.value, originalValue: kv.value });
+    } else {
+      onnxUnknownFields.push(new Uint8Array(f.rawSlice));
+    }
+  }
+
+  if (!graphBytes) {
+    throw new Error('Invalid ONNX file: missing GraphProto (field 7)');
+  }
+
+  const graphFields = decodeProtoFields(graphBytes);
+  const tensors: TensorRecord[] = [];
+  const onnxNodesRaw: Uint8Array[] = [];
+  const onnxGraphUnknownFields: Uint8Array[] = [];
+  let onnxGraphName = 'main_graph';
+
+  interface ParsedNode {
+    id: string;
+    name: string;
+    opType: string;
+    inputs: string[];
+    outputs: string[];
+  }
+  const parsedNodes: ParsedNode[] = [];
+
+  const byteMapSegments: ByteMapSegment[] = [
+    { id: 'onnx_hdr', label: 'ModelProto Header & Graph', kind: 'header', byteOffset: 0, byteLength: Math.min(bytes.byteLength, 128) },
+  ];
+
+  let totalParams = 0;
+  for (const gf of graphFields) {
+    if (gf.tag === 1 && gf.bytes) {
+      onnxNodesRaw.push(new Uint8Array(gf.rawSlice));
+      const nf = decodeProtoFields(gf.bytes);
+      const inputs: string[] = [];
+      const outputs: string[] = [];
+      let nName = '';
+      let opType = 'Op';
+      for (const f of nf) {
+        if (f.tag === 1 && f.bytes) inputs.push(TEXT_DECODER.decode(f.bytes));
+        else if (f.tag === 2 && f.bytes) outputs.push(TEXT_DECODER.decode(f.bytes));
+        else if (f.tag === 3 && f.bytes) nName = TEXT_DECODER.decode(f.bytes);
+        else if (f.tag === 4 && f.bytes) opType = TEXT_DECODER.decode(f.bytes);
+      }
+      parsedNodes.push({
+        id: nName || `${opType}_${parsedNodes.length}`,
+        name: nName || `${opType}_${parsedNodes.length}`,
+        opType,
+        inputs,
+        outputs,
+      });
+    } else if (gf.tag === 2 && gf.bytes) {
+      onnxGraphName = TEXT_DECODER.decode(gf.bytes);
+    } else if (gf.tag === 5 && gf.bytes) {
+      const absOff = gf.bytes.byteOffset - bytes.byteOffset;
+      const t = decodeTensorProto(gf.bytes, absOff);
+      totalParams += t.elementCount;
+      tensors.push(t);
+      byteMapSegments.push({
+        id: `tensor_${t.name}`,
+        label: t.name,
+        kind: 'tensor',
+        byteOffset: absOff,
+        byteLength: t.byteLength,
+        tensorName: t.name,
+        dtype: t.dtype,
+      });
+    } else {
+      onnxGraphUnknownFields.push(new Uint8Array(gf.rawSlice));
+    }
+  }
+
+  // Build authentic ONNX DAG from NodeProto edges
+  const tensorSet = new Set(tensors.map((t) => t.name));
+  const tensorMap = new Map(tensors.map((t) => [t.name, t]));
+  const producerByOutput = new Map<string, string>();
+  for (const n of parsedNodes) {
+    for (const out of n.outputs) producerByOutput.set(out, n.id);
+  }
+
+  const graphNodes: GraphNode[] = parsedNodes.map((n, idx) => {
+    const attached = n.inputs.filter((inp) => tensorSet.has(inp));
+    const pCount = attached.reduce((sum, name) => sum + (tensorMap.get(name)?.elementCount ?? 0), 0);
+    return {
+      id: n.id,
+      label: n.name,
+      opType: n.opType,
+      group: n.opType,
+      layerIndex: idx,
+      tensorNames: attached,
+      paramCount: pCount,
+      x: 120 + (idx % 2) * 300,
+      y: 60 + Math.floor(idx / 2) * 116,
+    };
+  });
+
+  const graphEdges: GraphEdge[] = [];
+  for (const n of parsedNodes) {
+    for (const inp of n.inputs) {
+      const fromId = producerByOutput.get(inp);
+      if (fromId && fromId !== n.id) {
+        graphEdges.push({ from: fromId, to: n.id, label: inp });
+      }
+    }
+  }
+
+  return {
+    id: `onnx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    fileName,
+    format: 'onnx',
+    formatVersion: `ONNX IR v${irVersion}`,
+    byteSize: bytes.byteLength,
+    arch: onnxGraphName,
+    alignment: 1,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata,
+    tensors,
+    byteMapSegments,
+    graph: graphNodes.length > 0 ? { nodes: graphNodes, edges: graphEdges } : buildInferredArchitectureGraph(tensors),
+    totalParams,
+    rawSource: {
+      onnxUnknownFields,
+      onnxNodesRaw,
+      onnxGraphUnknownFields,
+      onnxGraphName,
+      onnxMeta,
+    },
+  };
+}
+
+export function serializeONNX(
+  model: UnifiedModel,
+  metadata: MetadataEntry[],
+  tensors: SerializableTensor[],
+): Uint8Array {
+  const activeMeta = metadata.filter((m) => !m.isDeleted);
+  const metaMap = new Map(activeMeta.map((m) => [m.key, m.value]));
+
+  const graphParts: Uint8Array[] = [];
+  if (model.rawSource?.onnxNodesRaw) {
+    for (const rawNode of model.rawSource.onnxNodesRaw) graphParts.push(rawNode);
+  }
+  graphParts.push(protoStringField(2, model.rawSource?.onnxGraphName ?? model.arch ?? 'main_graph'));
+  for (const t of tensors) {
+    graphParts.push(protoBytesField(5, encodeTensorProto(t)));
+  }
+  if (model.rawSource?.onnxGraphUnknownFields) {
+    for (const unk of model.rawSource.onnxGraphUnknownFields) graphParts.push(unk);
+  }
+  const graphPayload = concatBytes(graphParts);
+
+  const modelParts: Uint8Array[] = [];
+  modelParts.push(protoVarintField(1, Number(metaMap.get('onnx.ir_version') ?? model.rawSource?.onnxMeta?.irVersion ?? 8)));
+  if (metaMap.has('onnx.producer_name')) {
+    modelParts.push(protoStringField(2, String(metaMap.get('onnx.producer_name'))));
+  }
+  if (metaMap.has('onnx.producer_version')) {
+    modelParts.push(protoStringField(3, String(metaMap.get('onnx.producer_version'))));
+  }
+  if (metaMap.has('onnx.domain')) {
+    modelParts.push(protoStringField(4, String(metaMap.get('onnx.domain'))));
+  }
+  if (metaMap.has('onnx.model_version')) {
+    modelParts.push(protoVarintField(5, Number(metaMap.get('onnx.model_version'))));
+  }
+  if (metaMap.has('onnx.doc_string')) {
+    modelParts.push(protoStringField(6, String(metaMap.get('onnx.doc_string'))));
+  }
+  modelParts.push(protoBytesField(7, graphPayload));
+
+  for (const m of activeMeta) {
+    if (!m.key.startsWith('onnx.')) {
+      modelParts.push(protoBytesField(14, encodeStringStringEntry(m.key, String(m.value))));
+    }
+  }
+  if (model.rawSource?.onnxUnknownFields) {
+    for (const unk of model.rawSource.onnxUnknownFields) modelParts.push(unk);
+  }
+
+  return concatBytes(modelParts);
+}
+
+// ============================================================================
+// NumPy .npy Binary Codec
+// ============================================================================
+
+const NPY_DESCR_TO_DTYPE: Record<string, string> = {
+  '<f4': 'F32',
+  'f4': 'F32',
+  '<f2': 'F16',
+  '<f8': 'F64',
+  '|i1': 'I8',
+  'i1': 'I8',
+  '|u1': 'U8',
+  'u1': 'U8',
+  '<i2': 'I16',
+  '<i4': 'I32',
+  '<i8': 'I64',
+};
+
+const DTYPE_TO_NPY_DESCR: Record<string, string> = {
+  F32: '<f4',
+  F16: '<f2',
+  F64: '<f8',
+  I8: '|i1',
+  U8: '|u1',
+  I16: '<i2',
+  I32: '<i4',
+  I64: '<i8',
+};
+
+export function parseNpy(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (
+    bytes.byteLength < 10 ||
+    bytes[0] !== 0x93 ||
+    bytes[1] !== 0x4e ||
+    bytes[2] !== 0x55 ||
+    bytes[3] !== 0x4d ||
+    bytes[4] !== 0x50 ||
+    bytes[5] !== 0x59
+  ) {
+    throw new Error('Invalid NumPy .npy magic header');
+  }
+  const major = bytes[6];
+  const minor = bytes[7];
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let headerLen = 0;
+  let headerStart = 10;
+  if (major === 1) {
+    headerLen = dv.getUint16(8, true);
+    headerStart = 10;
+  } else {
+    headerLen = dv.getUint32(8, true);
+    headerStart = 12;
+  }
+  const dataStart = headerStart + headerLen;
+  if (dataStart > bytes.byteLength) {
+    throw new Error('Truncated NumPy .npy header');
+  }
+
+  const headerStr = TEXT_DECODER.decode(bytes.subarray(headerStart, dataStart)).trim();
+  const descrMatch = headerStr.match(/'descr'\s*:\s*'([^']+)'/);
+  const shapeMatch = headerStr.match(/'shape'\s*:\s*\(([^)]*)\)/);
+  const fortranMatch = headerStr.match(/'fortran_order'\s*:\s*(True|False)/);
+
+  const descr = descrMatch ? descrMatch[1] : '<f4';
+  const dtype = NPY_DESCR_TO_DTYPE[descr] ?? 'F32';
+  const shape = shapeMatch
+    ? shapeMatch[1]
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => parseInt(s, 10))
+    : [Math.floor((bytes.byteLength - dataStart) / 4)];
+
+  const rawSlice = bytes.slice(dataStart);
+  const baseName = fileName.replace(/\.npy$/i, '') || 'array';
+  const elementCount = computeElementCount(shape);
+
+  const tensor: TensorRecord = {
+    name: baseName,
+    dtype,
+    physicalShape: shape,
+    logicalShape: shape,
+    elementCount,
+    byteOffset: dataStart,
+    relativeOffset: 0,
+    byteLength: rawSlice.byteLength,
+    layerIndex: 0,
+    role: 'array',
+    group: 'NumPy Array',
+    isRawOnly: false,
+    rawBytes: rawSlice,
+  };
+
+  return {
+    id: `npy_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    fileName,
+    format: 'npy',
+    formatVersion: `NumPy v${major}.${minor}`,
+    byteSize: bytes.byteLength,
+    arch: 'numpy-tensor',
+    alignment: 16,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: fortranMatch?.[1] === 'True' ? ['NumPy array is stored in Fortran column-major order.'] : [],
+    layoutFlags: [],
+    metadata: [
+      { key: 'npy.descr', valueType: 'STRING', value: descr, originalValue: descr },
+      { key: 'npy.fortran_order', valueType: 'BOOL', value: fortranMatch?.[1] === 'True', originalValue: fortranMatch?.[1] === 'True' },
+    ],
+    tensors: [tensor],
+    byteMapSegments: [
+      { id: 'npy_hdr', label: 'NumPy Header', kind: 'header', byteOffset: 0, byteLength: dataStart },
+      { id: `tensor_${baseName}`, label: baseName, kind: 'tensor', byteOffset: dataStart, byteLength: rawSlice.byteLength, tensorName: baseName, dtype },
+    ],
+    graph: buildInferredArchitectureGraph([tensor]),
+    totalParams: elementCount,
+  };
+}
+
+export function serializeNpy(tensor: SerializableTensor): Uint8Array {
+  const descr = DTYPE_TO_NPY_DESCR[tensor.dtype.toUpperCase()] ?? '<f4';
+  const shapeTuple =
+    tensor.logicalShape.length === 1
+      ? `(${tensor.logicalShape[0]},)`
+      : `(${tensor.logicalShape.join(', ')})`;
+  let dict = `{'descr': '${descr}', 'fortran_order': False, 'shape': ${shapeTuple}, }`;
+  const unpaddedLen = 10 + dict.length + 1;
+  const pad = (16 - (unpaddedLen % 16)) % 16;
+  dict += ' '.repeat(pad) + '\n';
+  const headerBytes = TEXT_ENCODER.encode(dict);
+  const out = new Uint8Array(10 + headerBytes.byteLength + tensor.rawBytes.byteLength);
+  out.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 0x01, 0x00], 0);
+  new DataView(out.buffer).setUint16(8, headerBytes.byteLength, true);
+  out.set(headerBytes, 10);
+  out.set(tensor.rawBytes, 10 + headerBytes.byteLength);
+  return out;
+}
+
+export function detectModelFormat(bytes: Uint8Array, fileName: string, totalFileSize = bytes.byteLength): ModelFormat {
+  if (bytes.byteLength >= 4) {
+    if (bytes[0] === 0x47 && bytes[1] === 0x47 && bytes[2] === 0x55 && bytes[3] === 0x46) return 'gguf';
+    if (bytes[0] === 0x4d && bytes[1] === 0x4f && bytes[2] === 0x45 && bytes[3] === 0x58) return 'moex';
+    if (bytes[0] === 0x57 && bytes[1] === 0x4d && bytes[2] === 0x41 && bytes[3] === 0x50) return 'wmap';
+    if (bytes[0] === 0x93 && bytes[1] === 0x4e && bytes[2] === 0x55 && bytes[3] === 0x4d) return 'npy';
+  }
+  if (bytes.byteLength >= 10 && bytes[8] === 0x7b) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const len = dv.getBigUint64(0, true);
+    if (len > 0n && len <= BigInt(MAX_SAFETENSORS_HEADER_BYTES) && Number(len) + 8 <= totalFileSize) {
+      return 'safetensors';
+    }
+  }
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.gguf')) return 'gguf';
+  if (lower.endsWith('.moex')) return 'moex';
+  if (lower.endsWith('.safetensors')) return 'safetensors';
+  if (lower.endsWith('.npy')) return 'npy';
+  if (lower.endsWith('.wmap')) return 'wmap';
+  return 'onnx';
+}
+
+/**
+ * Sniffs file format by reading ONLY the first 64 bytes via File.slice (zero-RAM for multi-GB files).
+ */
+export async function detectModelFormatFromFile(file: File): Promise<ModelFormat> {
+  const head = new Uint8Array(await file.slice(0, Math.min(64, file.size)).arrayBuffer());
+  return detectModelFormat(head, file.name, file.size);
+}
+
+export async function parseShardedSafetensorsFiles(files: File[]): Promise<UnifiedModel> {
+  const indexFile = files.find((f) => f.name.toLowerCase().endsWith('.index.json'));
+  const stFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
+  const indexText = indexFile ? await indexFile.text() : undefined;
+  return parseShardedSafetensorsStreaming(
+    stFiles.map((f) => createFileByteSource(f)),
+    indexText,
+  );
+}
+
+export { parseGGUF, parseGGUFStreaming };
