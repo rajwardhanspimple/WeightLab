@@ -1,0 +1,248 @@
+diff --git a/include/basalt/models/qwen4exp/w8trace.hpp b/include/basalt/models/qwen4exp/w8trace.hpp
+new file mode 100644
+--- /dev/null
++++ b/include/basalt/models/qwen4exp/w8trace.hpp
+@@ -0,0 +1,34 @@
++// WeightLab: isolated, single-request A3B runs only. No flag => no copies or I/O.
++#pragma once
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++namespace w8trace {
++bool remap(int32_t* ids, int n, int a, int b, int swap, void* stream);
++inline const char* path() {
++    static const char* p = std::getenv("WEIGHTLAB_TRACE");
++    return p && *p ? p : nullptr;
++}
++// One request at a time. The client creates the file after /health has reported ready.
++// Indexed by absolute INPUT position (the first output comes from prefill).
++inline bool emit(const char* phase, int64_t pos, int l, int count, const int32_t* ids,
++                 const float* weights, bool norm, const int32_t* residency, std::string& err) {
++    std::FILE* f = std::fopen(path(), "r+");
++    if (!f) return true;  // startup before the client arms the trace; incomplete files rejected on read
++    bool ok = !std::fseek(f, 0, SEEK_END);
++    for (int t = 0; t < count && ok; ++t) {
++        ok = std::fprintf(f, "%s %lld %d %d", phase, (long long)(pos + t), l, (int)norm) > 0;
++        for (int k = 0; k < 8 && ok; ++k) {
++            int i = 8*t + k, e = ids[i];
++            ok = e >= 0 && e < 256 && std::fprintf(f, " %d %.9g %d", e, (double)weights[i],
++                residency ? (int)(residency[l*256+e] >= 0) : -1) > 0;
++        }
++        ok = ok && std::fputc('\n', f) != EOF;
++    }
++    if (std::fclose(f) != 0 || !ok) { err = "WeightLab: invalid route or trace write failed"; return false; }
++    return true;
++}
++} // namespace w8trace
+diff --git a/src/models/qwen4exp/prefill/routing.cpp b/src/models/qwen4exp/prefill/routing.cpp
+--- a/src/models/qwen4exp/prefill/routing.cpp
++++ b/src/models/qwen4exp/prefill/routing.cpp
+@@ -1,4 +1,5 @@
+ #include "experts.hpp"
++#include "basalt/models/qwen4exp/w8trace.hpp"
+ #include "basalt/models/qwen4exp/prefill/prefill.hpp"
+ #include "basalt/models/qwen4exp/decode/mtp.hpp"
+ #include "basalt/core/progress.hpp"
+@@ -49,6 +50,34 @@
+         return false;
+     }
+     route(m.logits, m.ids, m.w, T, m.g->n_expert, K, m.cs, m.g->norm_topk);
++    if (w8trace::path()) {
++        if (g.n_layers != 40 || g.n_expert != 256 || K != 8) { err = "WeightLab: not A3B"; return false; }
++        std::vector<int32_t> ids(T*K);
++        std::vector<float> w(T*K);
++        if (cudaMemcpyAsync(ids.data(), m.ids, T*K*4, cudaMemcpyDeviceToHost, m.cs) != cudaSuccess ||
++            cudaMemcpyAsync(w.data(), m.w, T*K*4, cudaMemcpyDeviceToHost, m.cs) != cudaSuccess ||
++            cudaStreamSynchronize(m.cs) != cudaSuccess) { err = "WeightLab: read prefill"; return false; }
++        // B uses single-output evaluations: exchanging two labels preserves the exact
++        // eligible set, the gate mass, and uniqueness even when both were selected.
++        if (const char* rule = std::getenv("WEIGHTLAB_ROUTE")) {
++            int layer, a, b, swap;
++            char extra;
++            if (std::sscanf(rule, "%d:%d:%d:%d%c", &layer, &a, &b, &swap, &extra) != 4 ||
++                layer < 0 || layer >= 40 || a < 0 || a >= 256 || b < 0 || b >= 256 ||
++                a == b || (swap != 0 && swap != 1)) { err = "WeightLab: invalid rule"; return false; }
++            // Do not change any warmup or self-test before the file is armed.
++            if (layer == l) {
++                if (std::FILE* armed = std::fopen(w8trace::path(), "r")) {
++                    std::fclose(armed);
++                    for (auto& e : ids) e = swap ? (e == a ? b : e == b ? a : e) : e;
++                    if (cudaMemcpyAsync(m.ids, ids.data(), T*K*4, cudaMemcpyHostToDevice, m.cs) != cudaSuccess ||
++                        cudaStreamSynchronize(m.cs) != cudaSuccess) { err = "WeightLab: write routes"; return false; }
++                }
++            }
++        }
++        if (!w8trace::emit("prefill", p0, (int)l, (int)T, ids.data(), w.data(), g.norm_topk,
++                           m.host_res, err)) return false;
++    }
+     if (m.hist_on) route_count(m.ids, T * K, m.hist + l * m.g->n_expert, (int) m.g->n_expert, m.cs);
+     if (!publish_route(l)) return false;
+     if (ahead_n > 0 && l + 1 < LE) {   // the next layer's routing guessed (the logits are free again)
+diff --git a/include/basalt/models/qwen4exp/decode/verify.hpp b/include/basalt/models/qwen4exp/decode/verify.hpp
+--- a/include/basalt/models/qwen4exp/decode/verify.hpp
++++ b/include/basalt/models/qwen4exp/decode/verify.hpp
+@@ -765,6 +765,8 @@
+     int32_t* h_top_ = nullptr;   int32_t* m_top_ = nullptr;     // T * kTopIds: the sampled rows' kept lists
+     bool top_valid_ = false;                                    // the last window wrote them
+     float* h_x_ = nullptr;       float* m_x_ = nullptr;         // doorbell payload: T * n_embd
++    int32_t* w8_ids_ = nullptr;
++    float* w8_w_ = nullptr;
+     int32_t* h_ids_ = nullptr;   int32_t* m_ids_ = nullptr;     // T * k
+     uint32_t* h_seq_ = nullptr;  uint32_t* m_seq_ = nullptr;
+     uint32_t* h_flag_ = nullptr; uint32_t* m_flag_ = nullptr;
+diff --git a/src/models/qwen4exp/decode/verify/lifecycle.cpp b/src/models/qwen4exp/decode/verify/lifecycle.cpp
+--- a/src/models/qwen4exp/decode/verify/lifecycle.cpp
++++ b/src/models/qwen4exp/decode/verify/lifecycle.cpp
+@@ -1,4 +1,5 @@
+ #include "basalt/core/device_copy.hpp"
++#include "basalt/models/qwen4exp/w8trace.hpp"
+ #include "common.hpp"
+ #include "basalt/models/qwen4exp/shape.hpp"
+ #include "expert_plan.hpp"
+@@ -188,7 +189,7 @@
+         cudaFree(tally_);
+     }
+     if (arena_) cudaFree(arena_);
+-    void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_seq_, h_flag_, h_ymiss_, h_pend_,
++    void* hosts[] = {w8_ids_, w8_w_, h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_seq_, h_flag_, h_ymiss_, h_pend_,
+                      h_flagA_, h_plan_, h_flagB_, h_q_, h_qp_, h_top_, h_head_from_, h_plan_err_, h_pprev_};
+     for (void* h : hosts)
+         if (h) cudaFreeHost(h);
+@@ -389,4 +390,11 @@
+     // ---- mapped staging
++    if (w8trace::path()) {
++        if (g.n_layers != 40 || g.n_expert != 256 || K != 8 || lb_ != 0 || le_ != 40 ||
++            cudaMallocHost((void**)&w8_ids_, 40*T*K*4) != cudaSuccess ||
++            cudaMallocHost((void**)&w8_w_, 40*T*K*4) != cudaSuccess) {
++            err = "WeightLab: single-device A3B and pinned trace staging required"; return false;
++        }
++    }
+     bool ok = mapped(T * 4, (void**) &h_tok_, (void**) &m_tok_) &&
+               mapped(T * basalt::kernels::kStepCount * 4, (void**) &h_step_, (void**) &m_step_) &&
+               mapped(T * (NH + NKV + IQ) * 4, (void**) &h_pos_, (void**) &m_pos_) &&
+diff --git a/src/models/qwen4exp/decode/verify/record_layer.cpp b/src/models/qwen4exp/decode/verify/record_layer.cpp
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -1,4 +1,5 @@
+ #include "common.hpp"
++#include "basalt/models/qwen4exp/w8trace.hpp"
+ #include "record.hpp"
+ #include "expert_plan.hpp"
+ #include "basalt/core/load_progress.hpp"
+@@ -353,7 +354,7 @@
+     // the window's rows routed in 2 launches (one router GEMV reading the weight once, one top-10) instead of 2
+     // per token; every row's arithmetic is the single-token call's
+     // the zero-doorbell graph's plan written by the router's own launch
+-    const bool route_planned = !routed && router_multi && !dm && v_.ar_on() && n * (int) K <= kRoutePlanMax;
++    const bool route_planned = !(v_.w8_ids_ && std::getenv("WEIGHTLAB_ROUTE")) && !routed && router_multi && !dm && v_.ar_on() && n * (int) K <= kRoutePlanMax;
+     // the shared expert's gate input as one more row of the router's launch (the same input, each output's own bits);
+     // not where the shared expert's fused one-token kernel dots it
+     const WeightRef* w_sg = v.get("ffn_gate_shexp.weight");
+@@ -405,6 +406,28 @@
+         if (v_.route_tail_skip_ > 0)   // then drop the tail experts no GPU holds
+             route_tail_skip(v_.ids_, v_.w_, held, n * (int) K, (int) K, v_.route_tail_skip_, (int) g.n_expert,
+                             v_.dm_->route_counts, cs);
++    }
++    // Disable plan fusion in all three hook arms before touching any IDs.
++    // The last prompt input also uses this verifier, even with a one-token budget.
++    if (v_.w8_ids_) {
++        if (const char* rule = std::getenv("WEIGHTLAB_ROUTE")) {
++            int layer, a, b, swap;
++            char extra;
++            if (std::sscanf(rule, "%d:%d:%d:%d%c", &layer, &a, &b, &swap, &extra) != 4 ||
++                layer < 0 || layer >= 40 || a < 0 || a >= 256 || b < 0 || b >= 256 ||
++                a == b || (swap != 0 && swap != 1)) { err = "WeightLab: invalid rule"; return false; }
++            if (layer == l && !w8trace::remap(v_.ids_, n*(int)K, a, b, swap, cs)) {
++                err = "WeightLab: map routes"; return false;
++            }
++        }
++    }
++    // These copies are nodes of the CUDA graph, not just snapshots at capture time.
++    if (v_.w8_ids_) {
++        const size_t off = (size_t)l * v_.max_t_ * K;
++        if (cudaMemcpyAsync(v_.w8_ids_ + off, v_.ids_, n*K*4, cudaMemcpyDeviceToHost, cs) != cudaSuccess ||
++            cudaMemcpyAsync(v_.w8_w_ + off, v_.w_, n*K*4, cudaMemcpyDeviceToHost, cs) != cudaSuccess) {
++            err = "WeightLab: record decode"; return false;
++        }
+     }
+     if (dm) {   // the tiers, CUDA0's plan, the q8_1 rows and the rings in one launch
+         DmRouteArgs ra;
+diff --git a/src/models/qwen4exp/decode/verify/execution.cpp b/src/models/qwen4exp/decode/verify/execution.cpp
+--- a/src/models/qwen4exp/decode/verify/execution.cpp
++++ b/src/models/qwen4exp/decode/verify/execution.cpp
+@@ -1,4 +1,5 @@
+ #include "basalt/core/device_copy.hpp"
++#include "basalt/models/qwen4exp/w8trace.hpp"
+ #include "basalt/core/diag.hpp"
+ #include "common.hpp"
+ #include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
+@@ -426,6 +427,15 @@
+         return false;
+     }
+     if (!ar_plan_intact(err)) return false;
++    // Only inspect complete, synchronized windows. The client rejects cached,
++    // batched, speculative, missing, duplicate and out-of-order positions.
++    if (w8_ids_) {
++        for (int l = 0; l < 40; ++l) {
++            const size_t off = (size_t)l * max_t_ * 8;
++            if (!w8trace::emit("decode", pos0, l, T, w8_ids_ + off, w8_w_ + off, g.norm_topk,
++                               nullptr, err)) return false;
++        }
++    }
+     if (fl_.do_ple && ple_dev_ != nullptr) {   // --exp ple_dev=2: the device's rows against the host's
+         const size_t nf = (size_t) T * (size_t) g.n_embd;
+         std::vector<float> dv(nf);
+diff --git a/src/models/qwen4exp/kernels/native_router.cu b/src/models/qwen4exp/kernels/native_router.cu
+--- a/src/models/qwen4exp/kernels/native_router.cu
++++ b/src/models/qwen4exp/kernels/native_router.cu
+@@ -444,3 +444,17 @@
+     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+ }
+ }
++
++namespace w8trace {
++__global__ void map_labels(int32_t* ids, int n, int a, int b, int swap) {
++    const int i = (int)(blockIdx.x * blockDim.x + threadIdx.x);
++    if (i < n) {
++        const int e = ids[i];
++        ids[i] = swap ? (e == a ? b : e == b ? a : e) : e;
++    }
++}
++bool remap(int32_t* ids, int n, int a, int b, int swap, void* stream) {
++    map_labels<<<(n+31)/32, 32, 0, (cudaStream_t)stream>>>(ids, n, a, b, swap);
++    return cudaGetLastError() == cudaSuccess;
++}
++}
+diff --git a/src/models/qwen4exp/decode/verify/sampling.cpp b/src/models/qwen4exp/decode/verify/sampling.cpp
+--- a/src/models/qwen4exp/decode/verify/sampling.cpp
++++ b/src/models/qwen4exp/decode/verify/sampling.cpp
+@@ -1,4 +1,5 @@
+ #include "basalt/core/device_copy.hpp"
++#include "basalt/models/qwen4exp/w8trace.hpp"
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+ #include "basalt/models/qwen4exp/decode/verify.hpp"
+@@ -171,6 +172,20 @@
+     if (head_logits_ == nullptr || host == nullptr || picks == nullptr || t0 < 0 || n <= 0 || n_vocab_ <= 0) return false;
+     const OnDevice on_device(device_);
+     if (head_screened_ && !bounded && !head_exact_again()) return false;
++    // Full, unsampled FP32 head rows for the one-output identity test only.
++    if (w8_ids_ && !bounded) {
++        if (const char* file = std::getenv("WEIGHTLAB_LOGITS")) {
++            if (std::FILE* f = std::fopen(file, "r+")) {
++                std::vector<float> row((size_t)n_vocab_);
++                bool ok = n == 1 && !std::fseek(f, 0, SEEK_END) &&
++                          cudaMemcpyAsync(row.data(), head_logits_ + (size_t)t0 * n_vocab_, row.size()*4,
++                                          cudaMemcpyDeviceToHost, cs_) == cudaSuccess &&
++                          cudaStreamSynchronize(cs_) == cudaSuccess &&
++                          std::fwrite(row.data(), 4, row.size(), f) == row.size();
++                if (std::fclose(f) != 0 || !ok) return false;
++            }
++        }
++    }
+     if (lp_cap_ < (size_t) n) {
+         if (lp_buf_ != nullptr) cudaFree(lp_buf_);
+         lp_buf_ = nullptr;

@@ -1,0 +1,9 @@
+# Offline report and notebook (Python 3.12); native Basalt owns its frozen uv.lock.
+ipython==9.19.1
+ipykernel==6.31.0
+matplotlib==3.10.8
+nbformat==5.10.4
+numpy==2.3.5
+# Live capture and analysis of pinned local Parquet files
+duckdb==2.0.1
+psutil==7.2.2
