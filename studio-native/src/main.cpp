@@ -10,6 +10,7 @@
 #include <QtWidgets/QComboBox>
 #include <QtGui/QClipboard>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QMessageBox>
 #include <iostream>
 #include <QtEndian>
 #include <cstring>
@@ -72,6 +73,7 @@ void verifyRoleTaxonomy(){
 #include "granite-tests.inc"
 #include "evidence-tests.inc"
 #include "shard-tests.inc"
+#include "materialize-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
@@ -84,7 +86,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyGraniteFused(fd,tmp.path());
     verifyEvidence(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
-    auto shardIndex=verifyShardedSet(src,tmp.path());
+    auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
@@ -98,7 +100,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QDateTime oldTime=mf.fileTime(QFileDevice::FileModificationTime);assertTest(mf.seek(qint64(was.tensors[0].offset)),"seek sample");auto byte=mf.read(1);byte[0]=char(byte[0]^1);assertTest(mf.seek(qint64(was.tensors[0].offset))&&mf.write(byte)==1&&mf.flush(),"test mutation");mf.setFileTime(oldTime,QFileDevice::FileModificationTime);mf.close();
     reject=false;try{sample(was,0);}catch(...){reject=true;}assertTest(reject,"same-size changed MOEX never serves a stale verified sample");
     QString canceled=tmp.filePath("canceled.moex");reject=false;try{exportExpertMoex(m,b,0,canceled,[](const QString&,U64,U64){return false;});}catch(...){reject=true;}assertTest(reject&&!QFileInfo::exists(canceled),"cancel before export never creates output");
-    reject=false;try{exportExpertMoex(m,b,0,exportPath);}catch(...){reject=true;}assertTest(reject,"no overwrite");
+    bool touched=false;reject=false;try{exportExpertMoex(m,b,0,exportPath,[&](const QString&,U64,U64){touched=true;return true;});}catch(...){reject=true;}assertTest(reject&&!touched,"existing export destination refused before source hash");
     // Simulate a second producer finishing just before publication. Existing data
     // must survive and the owned staging file must be cleaned up on failure.
     QString contested=tmp.filePath("late-arrival.moex");reject=false;
@@ -114,7 +116,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QByteArray dup="{\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]},\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}}";QByteArray dh(8,'\0');qToLittleEndian<quint64>(dup.size(),reinterpret_cast<uchar*>(dh.data()));auto duplicate=tmp.filePath("duplicate.safetensors");putNew(duplicate,dh+dup+QByteArray(4,'\0'));reject=false;try{loadModel(duplicate);}catch(...){reject=true;}assertTest(reject,"duplicate JSON keys refused");
     MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");
     assertTest(w.openModel(shardIndex,false)&&w.model()->shards.size()==2,"actual UI opens shard set");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"17-local-shard-set.png");
-    assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
+    verifyMaterializeReview(w,a,proof);assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
     assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
     w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"03-exploded.png");assertTest(w.viewport()->viewMode()==ViewMode::Exploded,"exploded view state");
@@ -181,6 +183,10 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  if(argc>=2&&QByteArray(argv[1])=="--materialize-set"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --materialize-set INDEX.safetensors.index.json NEW.safetensors\n";return 2;}
+    try{auto result=materializeSet(loadModel(a[2]),a[3]);std::cout<<QJsonDocument(result).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--inspect"){
     QCoreApplication cli(argc,argv);const auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --inspect MODEL [EXACT_TENSOR_NAME]\n";return 2;}
     try{auto m=loadModel(a[2]);QJsonObject roles;for(auto i=m.roleCounts.cbegin();i!=m.roleCounts.cend();++i)roles[i.key()]=i.value();QJsonArray parts;

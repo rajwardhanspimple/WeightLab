@@ -95,3 +95,5 @@ Optional public-metadata check: supply the pinned [IBM Granite 3.1 1B A400M Base
 ## Recorded experiment results
 
 [Evidence Desk](docs/EVIDENCE-DESK.md) opens existing WeightLab causal holdout reports in a native score table and paired interval chart. It distinguishes stored model-output measurements from a new inference run, preserves the actual uncertainty, and withholds comparison when the identity check fails.
+
+Combine a complete local SafeTensors shard set into a verified new single-file checkpoint: [guide](docs/COMBINE-SHARDS.md).
