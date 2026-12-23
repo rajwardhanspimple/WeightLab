@@ -96,6 +96,7 @@ Binding readBinding(const QString &path);
 bool knownRoutedBase(const Model&);
 QVector<int> parseReplayTokens(const QString&);
 QJsonObject replayGraniteBlock(const QString&index,const QString&archive,const QVector<int>&tokens,const Progress&progress={});
+QJsonObject studyGraniteRouterBias(const QString&index,const QString&archive,const QVector<int>&ids,double offset,bool include=false,const Progress&progress={});
 QJsonObject contrastGraniteTokens(const QString&index,const QString&archive,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});

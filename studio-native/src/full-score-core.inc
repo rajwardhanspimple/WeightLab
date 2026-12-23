@@ -12,7 +12,12 @@ QByteArray scoreTensor(const ScoreSource&s,const QString&name,const QVector<U64>
     require(s.id.contains(name),"Missing full-score tensor: "+name);int j=s.id.value(name);const auto&t=s.m.tensors[j];require(t.shape==shape&&t.dtype=="BF16"&&t.bytes<=128*MiB,"Unexpected score tensor dimensions: "+name);const auto&sh=s.m.shards[t.shard];QFile f(sh.path);require(f.open(QIODevice::ReadOnly)&&U64(f.size())==sh.bytes&&f.seek(qint64(t.offset)),"Original file unavailable at verified interval");QByteArray a;a.reserve(int(t.bytes));QCryptographicHash h(QCryptographicHash::Sha256);while(U64(a.size())<t.bytes){report(pg,"Checking "+name,U64(a.size()),t.bytes);auto z=f.read(qint64(qMin<U64>(t.bytes-U64(a.size()),4*MiB)));require(!z.isEmpty(),"Original tensor truncated");a+=z;h.addData(z);}require(QString::fromLatin1(h.result().toHex())==s.pin[j],"Original tensor changed after full-file verification");return a;
 }
 struct FullRoutes{QVector<QVector<int>> ids;QVector<QVector<double>> weights;};
-FullRoutes fullRoutes(const QVector<float>&gate,const QVector<QVector<double>>&x,int e,int k){require(!x.isEmpty()&&k>=1&&k<=e&&gate.size()==x[0].size()*e,"Unexpected router shape");FullRoutes result;for(const auto&v:x){QVector<double>logits(e);QVector<int>idx;for(int i=0;i<e;i++){idx<<i;double s=0;for(int j=0;j<v.size();j++)s+=gate[i*v.size()+j]*v[j];logits[i]=s;}std::sort(idx.begin(),idx.end(),[&](int a,int b){return logits[a]==logits[b]?a<b:logits[a]>logits[b];});idx.resize(k);double den=0;QVector<double>p;for(int i:idx){double w=std::exp(logits[i]-logits[idx[0]]);p<<w;den+=w;}for(auto&w:p)w/=den;result.ids<<idx;result.weights<<p;}return result;}
+FullRoutes fullRoutes(const QVector<float>&gate,const QVector<QVector<double>>&x,int e,int k,double offset=0,QJsonArray* evidence=nullptr){
+    require(!x.isEmpty()&&k>=1&&k<=e&&gate.size()==x[0].size()*e,"Unexpected router shape");FullRoutes out;
+    for(int t=0;t<x.size();t++){const auto&v=x[t];QVector<double>scores(e);for(int i=0;i<e;i++){double z=0;for(int j=0;j<v.size();j++)z+=gate[i*v.size()+j]*v[j];scores[i]=z;}
+        FixedRank ranked;if(evidence){require(e==32&&k==8,"Fixed router study requires pinned top-8/32");auto row=fixedBiasEvidence(scores,offset,ranked);row["position"]=t;evidence->append(row);}else{require(offset==0,"Biased routes require an explicit evidence record");ranked=rankFixedRouter(scores,k);}out.ids<<ranked.ids;out.weights<<ranked.weights;
+    }return out;
+}
 QVector<double> runFullExpert(const QVector<float>&fused,const QVector<float>&down,const QVector<double>&x,int F){
     int H=x.size();QVector<double>z(F),y(H);for(int i=0;i<F;i++){auto*g=fused.constData()+i*H,*u=fused.constData()+(F+i)*H;double a=0,b=0;for(int j=0;j<H;j++){a+=g[j]*x[j];b+=u[j]*x[j];}const double e=std::exp(-std::abs(a));z[i]=(a>=0?a/(1+e):a*e/(1+e))*b;}for(int j=0;j<H;j++){const auto*dr=down.constData()+j*F;double a=0;for(int i=0;i<F;i++)a+=dr[i]*z[i];y[j]=a;}return y;
 }
@@ -26,3 +31,4 @@ QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&ids,bool i
     require(ids.size()>=2&&ids.size()<=5,"Score one through four next-token targets: give two through five IDs");for(int id:ids)require(id>=0&&id<49152,"ID outside pinned vocabulary");return forwardArms(pinScoreSource(index,pg),ids,include,pg,{TokenArm::Original}).first();
 }
 #include "token-contrast-core.inc"
+#include "router-bias-core.inc"
