@@ -1,0 +1,36 @@
+// Local report = a record of a caller's experiment, never a rerun or
+// authentication of the source model, dataset, or score provenance.
+EvidenceReport readEvidence(const QString&path){
+    QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));
+    require(f.size()>0&&f.size()<=8*qint64(MiB),"Evidence report exceeds the 8 MiB local limit");auto root=object(f.readAll());
+    require(root["format"]=="weightlab.expert-eval-report.v1"&&root["evidence"]=="model-output"&&root["status"]=="scored","Expected a scored WeightLab v1 model-output evaluation report");
+    auto exp=root["experiment"].toObject(),quality=root["quality"].toObject(),id=root["identityControl"].toObject(),unc=quality["uncertainty"].toObject();
+    require(quality["kind"]=="causal-target-logprobs","Only paired causal log-probability reports are supported; other score kinds are not guessed");
+    require(quality["gainUnit"]=="nats per scored token (reference NLL minus treatment NLL)","Unsupported or ambiguous causal gain units");
+    auto txt=[](const QJsonValue&v,int n){require(v.isString()&&!v.toString().isEmpty()&&v.toString().size()<=n,"Missing or oversized evidence label");return v.toString();};
+    auto num=[](const QJsonValue&v){require(v.isDouble()&&std::isfinite(v.toDouble()),"Invalid numeric report value");return v.toDouble();};
+    EvidenceReport r;r.filename=QFileInfo(path).fileName();r.dataset=txt(exp["dataset"].toObject()["id"],200);r.runtime=txt(exp["runtime"].toObject()["id"],200);
+    r.provenance=txt(exp["provenance"],420);r.inputHash=hexHash(exp["inputSha256"]);r.method=txt(unc["method"],300);r.confidence=num(unc["confidence"]);
+    require(r.confidence>0&&r.confidence<1&&id["passed"].isBool()&&unc["multiplicityAdjusted"].isBool(),"Missing uncertainty or control status");
+    r.adjusted=unc["multiplicityAdjusted"].toBool();r.identity=id["passed"].toBool();
+    const auto controlGroups=integer(id["groups"],1,10000000,"identity groups"),mismatches=integer(id["mismatchingGroups"],0,controlGroups,"identity mismatches");
+    require(!r.identity||mismatches==0,"Inconsistent passed identity control with mismatching groups");
+    auto summary=[&](const QString&name,const QJsonObject&o){
+        EvidenceSlice v;v.name=name;v.groups=int(integer(o["independentGroups"],1,10000000,"independent groups"));v.tokens=integer(o["scoredTokens"],1,MaxExactJson,"scored tokens");
+        auto arms=o["arms"].toObject();require(arms.size()>=2&&arms.size()<=12,"Unsupported arm count");
+        for(auto it=arms.begin();it!=arms.end();++it){require(it.key().size()<=120,"Arm label too long");auto ob=it.value().toObject();double nll=num(ob["meanNll"]),pp=num(ob["perplexity"]);require(nll>=0&&pp>=1,"Invalid NLL/perplexity range");v.arms[it.key()]={nll,pp};}
+        require(v.arms.contains("baseline")&&v.arms.contains("identity"),"Missing baseline or identity arm");
+        const auto items=o["contrasts"].toArray();require(!items.isEmpty()&&items.size()<=20,"Unsupported contrast count");
+        for(const auto&item:items){auto c=item.toObject();EvidenceContrast k;k.treatment=txt(c["treatment"],120);k.reference=txt(c["reference"],120);
+            require(v.arms.contains(k.treatment)&&v.arms.contains(k.reference)&&k.treatment!=k.reference,"Contrast references absent or duplicate arm");
+            k.gain=num(c["gain"]);k.reason=c["limitation"].isString()?txt(c["limitation"],420):QString();
+            auto ci=c["confidenceInterval"];if(ci.isArray()){auto a=ci.toArray();require(a.size()==2,"Expected two confidence interval bounds");k.low=num(a[0]);k.high=num(a[1]);require(k.low<=k.high,"Reversed confidence interval");k.hasInterval=true;}
+            else require(ci.isNull(),"Missing confidence interval status");
+            v.contrasts<<k;}
+        return v;
+    };
+    r.slices<<summary("All holdout groups",quality["overall"].toObject());const auto domains=quality["domains"].toArray();
+    require(domains.size()<=128,"Too many report domains");QSet<QString>names;
+    for(const auto&item:domains){auto d=item.toObject();auto n=txt(d["domain"],160);require(!names.contains(n),"Duplicate evidence domain");names.insert(n);r.slices<<summary(n,d);}
+    return r;
+}

@@ -1,3 +1,4 @@
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QDialogButtonBox>
 #include "exploded-layout.hpp"
@@ -377,7 +378,8 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
   ExportResult r;try{r=exportExpertMoex(*model_,*binding_,slot,path);}catch(...){QApplication::restoreOverrideCursor();throw;}QApplication::restoreOverrideCursor();error_.clear();footer_->setText(QString("Verified MOEX v2 · %1 chunks · %2").arg(r.chunks).arg(humanBytes(r.bytes)));footer_->setToolTip("SHA-256 "+r.fileHash);
   if(dialog){QMessageBox::information(this,"MOEX export verified",QString("Expert %1 exported to:\n%2\n\nReadback verified %3 chunks.\nSHA-256: %4").arg(slot).arg(r.path).arg(r.chunks).arg(r.fileHash));}
   return true;}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),dialog);return false;}}
-void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;All files (*)");if(!p.isEmpty())openModelAsync(p);}
+#include "evidence-view.inc"
+void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;WeightLab evaluation report (*.json);;All files (*)");if(p.isEmpty())return;if(p.endsWith(".json",Qt::CaseInsensitive)&&!p.endsWith(".safetensors.index.json",Qt::CaseInsensitive)){try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}return;}openModelAsync(p);}
 void MainWindow::chooseGranitePreset(){
     if(!model_||model_->stale||!knownGraniteCandidate(*model_))return;
     bool ok=false;int initial=selectedLayer_>=0&&selectedLayer_<24?selectedLayer_:0;int layer=QInputDialog::getInt(this,"Known IBM Granite 3.1 1B A400M Instruct","Hash the full local file and verify the selected expert layer:",initial,0,23,1,&ok);

@@ -7,6 +7,8 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QComboBox>
+#include <QtGui/QClipboard>
 #include <QtWidgets/QDialogButtonBox>
 #include <iostream>
 #include <QtEndian>
@@ -68,6 +70,7 @@ void verifyRoleTaxonomy(){
 #include "router-tests.inc"
 #include "scope-tests.inc"
 #include "granite-tests.inc"
+#include "evidence-tests.inc"
 #include "shard-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -79,6 +82,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);
     verifyGraniteFused(fd,tmp.path());
+    verifyEvidence(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -193,6 +197,13 @@ int main(int argc,char**argv){
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-report"){
+    QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-report REPORT.json\n";return 2;}
+    try{auto r=readEvidence(args[2]);QJsonArray slices;for(const auto&s:r.slices){QJsonArray contrasts;if(r.identity)for(const auto&c:s.contrasts)contrasts.append(QJsonObject{{"treatment",c.treatment},{"reference",c.reference},{"gain",c.gain},{"confidenceInterval",c.hasInterval?QJsonValue(QJsonArray{c.low,c.high}):QJsonValue(QJsonValue::Null)}});
+        slices.append(QJsonObject{{"name",s.name},{"groups",s.groups},{"scoredTokens",QString::number(s.tokens)},{"contrasts",contrasts}});}
+        QJsonObject result{{"schema","weightlab.native-evidence/1"},{"source","imported, not rerun"},{"identityPassed",r.identity},{"dataset",r.dataset},{"confidence",r.confidence},{"slices",slices}};std::cout<<QJsonDocument(result).toJson(QJsonDocument::Indented).toStdString();return 0;}
+    catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--export-expert"){
     QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --export-expert MODEL BINDING SLOT NEW.moex\n";return 2;}
     bool ok=false;int slot=args[4].toInt(&ok);if(!ok)return 2;
@@ -221,8 +232,9 @@ int main(int argc,char**argv){
   }
   QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
   QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
-  parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
+  parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"report","Open an existing measured evaluation report in native Evidence Desk.","path"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
   try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
+    if(parser.isSet("report")){showEvidenceDialog(readEvidence(parser.value("report")));return 0;}
     MainWindow main;main.show();
     if(parser.isSet("ui-smoke")){
         const auto output=parser.value("ui-smoke");require(output.endsWith(".png",Qt::CaseInsensitive)&&!QFileInfo::exists(output),"Choose a new PNG for the native smoke capture");
