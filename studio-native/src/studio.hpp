@@ -25,6 +25,7 @@
 #include <functional>
 namespace wl {
 enum class ViewMode { Stack, Exploded, Layer };
+struct AtlasCamera {float yaw=-.65f,pitch=.43f,zoom=1.f;};
 class AtlasViewport final:public QWidget {
 public:
     explicit AtlasViewport(QWidget*parent=nullptr);
@@ -37,6 +38,9 @@ public:
     ViewMode viewMode()const{return mode_;}
     float zoom() const {return zoom_;}
     float yaw() const {return yaw_;}
+    AtlasCamera camera()const{return {yaw_,pitch_,zoom_};}
+    void adoptCamera(AtlasCamera);
+    std::function<void(AtlasCamera)> onCamera;
     int visibleBoxCount()const{return visibleBoxes_;}
     QRectF topologyBounds()const{return dataBounds_;}
     bool visibleTensor(int i)const{return visibleTensorIds_.contains(i);}
@@ -72,6 +76,7 @@ protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
+void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);

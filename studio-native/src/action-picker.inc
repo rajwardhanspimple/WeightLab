@@ -17,6 +17,7 @@ void MainWindow::chooseAction(){
     add("Atlas","Search tensor hierarchy","Focus the explorer search field.",opened,"Open a checkpoint first.",[this]{showNarrowSide(false);search_->setFocus();search_->selectAll();});
     add("Atlas","Stacked layer overview","Compare overall storage depth across layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Stack);});
     add("Atlas","Exploded role banks","Separate role lanes; missing roles leave holes.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Exploded);});
+    add("Atlas","Compare linked layouts","Inspect the same stored role groups in Stack and Exploded with one camera.",opened&&!model_->layers.isEmpty(),"Open a local checkpoint with indexed tensor groups.",[this]{showLinkedAtlas(*model_,selectedLayer_,viewport_->camera(),viewport_->separation(),this);});
     add("Atlas","Isolate selected layer","Inspect individual tensors and page dense layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Layer);});
     add("Atlas","Focus selected tensor","Inspect exact stored shape, role family and source interval.",opened&&selectedTensor_>=0,"Select a tensor in the hierarchy or Layer view.",[this]{chooseTensorFocus();});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});

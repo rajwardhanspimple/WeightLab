@@ -137,3 +137,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 [Verified four-condition solver](docs/VERIFIED-FORWARD-PASSES.md): reuse each authenticated layer's fixed coefficients, not activations, while computing all four conditions. See measured reread reduction, wall time and byte-exact parity controls.
 
 [Kimi expert preflight](docs/KIMI-EXPERT-PREFLIGHT.md) checks the pinned config, index and shard-02 header before comparing any optional verified .moex reference. It distinguishes Kimi's residual/latent/FFN dimensions, evidence-backed physical ranges and index-only unknowns. No donor payload or transplant required.
+
+[Linked Stack and Exploded atlas](docs/LINKED-ATLAS.md): look at the same checkpoint with one synchronized camera and exact selected-group counts. Includes the auditable native entry-point and linker-reachability review.

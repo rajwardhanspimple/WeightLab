@@ -118,14 +118,15 @@ void AtlasViewport::setModel(const Model*m){model_=m;layer_=-2;tensor_=-1;resetC
 void AtlasViewport::setSelection(int layer,int tensor){layer_=layer;tensor_=tensor;update();}
 void AtlasViewport::setMode(ViewMode m){mode_=m;zoom_=1.f;update();}
 void AtlasViewport::setSeparation(int value){separation_=qBound(0,value,100);update();}
-void AtlasViewport::resetCamera(){yaw_=-.65f;pitch_=.43f;zoom_=1.f;update();}
+void AtlasViewport::adoptCamera(AtlasCamera c){if(!std::isfinite(c.yaw)||!std::isfinite(c.pitch)||!std::isfinite(c.zoom))return;yaw_=c.yaw;pitch_=qBound(-1.25f,c.pitch,1.25f);zoom_=qBound(.3f,c.zoom,4.f);update();}
+void AtlasViewport::resetCamera(){adoptCamera({});if(onCamera)onCamera(camera());}
 void AtlasViewport::paintEvent(QPaintEvent*){
     QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.setRenderHint(QPainter::TextAntialiasing);
     QLinearGradient sky(0,0,width(),height());sky.setColorAt(0,QColor("#0b1423"));sky.setColorAt(.55,QColor("#0b1625"));sky.setColorAt(1,QColor("#101b2a"));p.fillRect(rect(),sky);
     QRadialGradient glow(QPointF(width()*.49,height()*.5),qMax(width(),height())*.7);glow.setColorAt(0,QColor(38,95,112,36));glow.setColorAt(1,QColor(13,21,34,0));p.fillRect(rect(),glow);
     p.setPen(QColor("#1e2e43"));for(int x=24;x<width();x+=34)for(int y=18;y<height();y+=34)p.drawPoint(x,y);
     p.setPen(QPen(QColor("#1d2d41"),1));
-    capsule(p,QPointF(16,16),mode_==ViewMode::Exploded?"EXPLODED  /  ROLE LANES":"ORTHOGRAPHIC · 3D ATLAS",Accent,QColor("#152e36"));
+    capsule(p,QPointF(16,16),mode_==ViewMode::Exploded?"EXPLODED  /  ROLE LANES":property("linkedStackLegend").toBool()?"STACK  /  STORED ROLES":"ORTHOGRAPHIC · 3D ATLAS",Accent,QColor("#152e36"));
     p.setFont(uiFont(9));p.setPen(Muted);p.drawText(QRect(16,45,width()-32,24),Qt::AlignLeft|Qt::AlignVCenter,mode_==ViewMode::Exploded?"Layer rows · stable role columns · no inferred connections":"Tensor-storage topology · no inferred neural activations");
     hits_.clear();paintHitClip_={};dataBounds_={};visibleBoxes_=0;visibleTensorIds_.clear();
     if(!model_||model_->tensors.isEmpty()){
@@ -219,10 +220,14 @@ const AtlasViewport::Hit* AtlasViewport::hitAt(QPoint pos)const {
     return nullptr;
 }
 void AtlasViewport::mousePressEvent(QMouseEvent*e){if(e->button()==Qt::LeftButton){dragging_=true;last_=press_=e->pos();setCursor(Qt::ClosedHandCursor);setFocus();}}
-void AtlasViewport::mouseMoveEvent(QMouseEvent*e){if(dragging_){auto d=e->pos()-last_;last_=e->pos();yaw_+=d.x()*.007f;pitch_=qBound(-1.25f,pitch_+d.y()*.005f,1.25f);update();}else{const auto*hit=hitAt(e->pos());QString tip=hit?hit->label:QString();setCursor(tip.isEmpty()?Qt::OpenHandCursor:Qt::PointingHandCursor);if(!tip.isEmpty())QToolTip::showText(e->globalPos(),tip,this);else QToolTip::hideText();}}
+void AtlasViewport::mouseMoveEvent(QMouseEvent*e){if(dragging_){auto d=e->pos()-last_;last_=e->pos();yaw_+=d.x()*.007f;pitch_=qBound(-1.25f,pitch_+d.y()*.005f,1.25f);update();if(onCamera)onCamera(camera());}else{const auto*hit=hitAt(e->pos());QString tip=hit?hit->label:QString();setCursor(tip.isEmpty()?Qt::OpenHandCursor:Qt::PointingHandCursor);if(!tip.isEmpty())QToolTip::showText(e->globalPos(),tip,this);else QToolTip::hideText();}}
 void AtlasViewport::mouseReleaseEvent(QMouseEvent*e){if(dragging_&&e->button()==Qt::LeftButton){dragging_=false;setCursor(Qt::OpenHandCursor);if((e->pos()-press_).manhattanLength()<6&&onPick){if(const auto*hit=hitAt(e->pos()))onPick(hit->layer,hit->tensor);}}}
-void AtlasViewport::wheelEvent(QWheelEvent*e){zoom_=qBound(.3f,zoom_*std::pow(1.12f,e->angleDelta().y()/120.f),4.0f);update();e->accept();}
-void AtlasViewport::keyPressEvent(QKeyEvent*e){if(e->key()==Qt::Key_R)resetCamera();else if(e->key()==Qt::Key_Left){yaw_-=.12f;update();}else if(e->key()==Qt::Key_Right){yaw_+=.12f;update();}else if(e->key()==Qt::Key_Up){pitch_=qBound(-1.25f,pitch_-.12f,1.25f);update();}else if(e->key()==Qt::Key_Down){pitch_=qBound(-1.25f,pitch_+.12f,1.25f);update();}else QWidget::keyPressEvent(e);}
+void AtlasViewport::wheelEvent(QWheelEvent*e){zoom_=qBound(.3f,zoom_*std::pow(1.12f,e->angleDelta().y()/120.f),4.0f);update();if(onCamera)onCamera(camera());e->accept();}
+void AtlasViewport::keyPressEvent(QKeyEvent*e){
+    switch(e->key()){case Qt::Key_R:resetCamera();return;case Qt::Key_Left:yaw_-=.12f;break;case Qt::Key_Right:yaw_+=.12f;break;
+    case Qt::Key_Up:pitch_=qBound(-1.25f,pitch_-.12f,1.25f);break;case Qt::Key_Down:pitch_=qBound(-1.25f,pitch_+.12f,1.25f);break;
+    default:QWidget::keyPressEvent(e);return;}update();if(onCamera)onCamera(camera());e->accept();
+}
 Heatmap::Heatmap(QWidget*p):QWidget(p){setMinimumHeight(136);setMaximumHeight(194);setAccessibleName("Bounded tensor sample heatmap");}
 void Heatmap::setSample(const Sample&s){sample_=s;update();}
 void Heatmap::clear(){sample_={};update();}
@@ -422,6 +427,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "token-contrast-view.inc"
 #include "quant-lens-view.inc"
 #include "interchange-view.inc"
+#include "linked-atlas-view.inc"
 #include "kimi-preflight-view.inc"
 #include "catalog-view.inc"
 #include "action-picker.inc"
