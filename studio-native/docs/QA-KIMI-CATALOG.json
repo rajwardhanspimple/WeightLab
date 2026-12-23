@@ -1,0 +1,21 @@
+{
+  "source": "moonshotai/Kimi-K3.1-Pro",
+  "revision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "file": "model.safetensors.index.json",
+  "indexBytes": 59776878,
+  "indexSHA256": "6500b553254ae3955e19bbf93d8cf3eee17101df4430493b33ce44d8ea1e2925",
+  "membershipSHA256": "cae4b5efb59db16d107e46d295bc1f9563e551e52db2073a4ffdb1efdb1fb122",
+  "namedTensors": 497340,
+  "shards": 96,
+  "matchedLanguageLayerGroups": 93,
+  "layer1Names": 5404,
+  "indexDeclaredBytes": "1561217377280",
+  "selection": {
+    "name": "language_model.model.layers.1.block_sparse_moe.experts.0.w1.weight_scale",
+    "nameDerivedExpert": 0,
+    "nameDerivedRole": "Scale",
+    "scopedGroup": "Language layer 1",
+    "shard": "model-00002-of-000096.safetensors"
+  },
+  "scope": "Index-only membership and scoped name counts; no weights, tensor shape, inference or model editing verified."
+}

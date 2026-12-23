@@ -12,6 +12,7 @@ void MainWindow::chooseAction(){
     auto add=[&](QString g,QString title,QString note,bool ready,QString need,std::function<void()> fn){all.append({g,title,note,ready?QString{}:need,fn});};
     add("Files","Open checkpoint or archive","Browse a local file or sharded SafeTensors index.",true,{},[this]{chooseFile();});
     add("Evidence","Open evaluation report","Read imported outcomes, identity checks and paired intervals. No rerun.",true,{},[this]{auto p=QFileDialog::getOpenFileName(this,"Open recorded evaluation report",{},"WeightLab evaluation report (*.json)");if(p.isEmpty())return;try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}});
+    add("Catalog","Open index catalog without weights","Explore named tensor membership by shard and layer; local weight files not required.",true,{},[this]{chooseCatalog();});
     add("Files","Combine local shards","Write a verified new single-file checkpoint, preserving each tensor.",opened&&!model_->shards.isEmpty(),"Open a local .safetensors.index.json set first.",[this]{chooseMaterialization();});
     add("Atlas","Search tensor hierarchy","Focus the explorer search field.",opened,"Open a checkpoint first.",[this]{search_->setFocus();search_->selectAll();});
     add("Atlas","Stacked layer overview","Compare overall storage depth across layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Stack);});
