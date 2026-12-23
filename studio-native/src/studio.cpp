@@ -125,7 +125,7 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     p.setPen(QPen(QColor("#1d2d41"),1));
     capsule(p,QPointF(16,16),mode_==ViewMode::Exploded?"EXPLODED  /  ROLE LANES":"ORTHOGRAPHIC · 3D ATLAS",Accent,QColor("#152e36"));
     p.setFont(uiFont(9));p.setPen(Muted);p.drawText(QRect(16,45,width()-32,24),Qt::AlignLeft|Qt::AlignVCenter,mode_==ViewMode::Exploded?"Layer rows · stable role columns · no inferred connections":"Tensor-storage topology · no inferred neural activations");
-    hits_.clear();dataBounds_={};visibleBoxes_=0;visibleTensorIds_.clear();
+    hits_.clear();paintHitClip_={};dataBounds_={};visibleBoxes_=0;visibleTensorIds_.clear();
     if(!model_||model_->tensors.isEmpty()){
       // Deliberately abstract empty state, not a fabricated model.
       QPointF c(width()*.5,height()*.48);p.setPen(QPen(QColor("#395269"),1.2,Qt::DashLine));p.setBrush(Qt::NoBrush);
@@ -186,7 +186,8 @@ void AtlasViewport::paintEvent(QPaintEvent*){
       }
     }
     std::sort(faces.begin(),faces.end(),[](const Face&a,const Face&b){return a.depth<b.depth;});
-    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));
+    paintHitClip_=QRect(0,76,width(),qMax(1,captionTop-76));
+    p.save();p.setClipRect(paintHitClip_);
     for(const auto&f:faces){
       if(f.selected){p.setPen(QPen(QColor("#d6fff6"),1.35));}else p.setPen(QPen(shade(f.color,.53),.7));
       QRectF bounds=f.poly.boundingRect();dataBounds_=dataBounds_.isNull()?bounds:dataBounds_.united(bounds);QLinearGradient surface(bounds.topLeft(),bounds.bottomRight());surface.setColorAt(0,f.color.lighter(112));surface.setColorAt(1,shade(f.color,.77f));p.setBrush(surface);p.drawPolygon(f.poly);hits_<<Hit{f.poly,f.layer,f.tensor,f.label};
@@ -210,9 +211,14 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     p.setPen(QColor("#58748e"));p.setFont(uiFont(8));p.drawText(QRect(16,height()-26,width()-32,17),Qt::AlignLeft,"DRAG ORBIT · SCROLL ZOOM · CLICK SELECT · R RESET");
     p.drawText(QRect(16,height()-26,width()-32,17),Qt::AlignRight,QString::number(int(zoom_*100))+"%");
 }
+const AtlasViewport::Hit* AtlasViewport::hitAt(QPoint pos)const {
+    if(!paintHitClip_.contains(pos))return nullptr;
+    for(auto it=hits_.crbegin();it!=hits_.crend();++it)if(it->polygon.containsPoint(pos,Qt::OddEvenFill))return &*it;
+    return nullptr;
+}
 void AtlasViewport::mousePressEvent(QMouseEvent*e){if(e->button()==Qt::LeftButton){dragging_=true;last_=press_=e->pos();setCursor(Qt::ClosedHandCursor);setFocus();}}
-void AtlasViewport::mouseMoveEvent(QMouseEvent*e){if(dragging_){auto d=e->pos()-last_;last_=e->pos();yaw_+=d.x()*.007f;pitch_=qBound(-1.25f,pitch_+d.y()*.005f,1.25f);update();}else{QString tip;for(auto i=hits_.crbegin();i!=hits_.crend();++i)if(i->polygon.containsPoint(e->pos(),Qt::OddEvenFill)){tip=i->label;break;}setCursor(tip.isEmpty()?Qt::OpenHandCursor:Qt::PointingHandCursor);if(!tip.isEmpty())QToolTip::showText(e->globalPos(),tip,this);else QToolTip::hideText();}}
-void AtlasViewport::mouseReleaseEvent(QMouseEvent*e){if(dragging_&&e->button()==Qt::LeftButton){dragging_=false;setCursor(Qt::OpenHandCursor);if((e->pos()-press_).manhattanLength()<6&&onPick){for(auto i=hits_.crbegin();i!=hits_.crend();++i)if(i->polygon.containsPoint(e->pos(),Qt::OddEvenFill)){onPick(i->layer,i->tensor);break;}}}}
+void AtlasViewport::mouseMoveEvent(QMouseEvent*e){if(dragging_){auto d=e->pos()-last_;last_=e->pos();yaw_+=d.x()*.007f;pitch_=qBound(-1.25f,pitch_+d.y()*.005f,1.25f);update();}else{const auto*hit=hitAt(e->pos());QString tip=hit?hit->label:QString();setCursor(tip.isEmpty()?Qt::OpenHandCursor:Qt::PointingHandCursor);if(!tip.isEmpty())QToolTip::showText(e->globalPos(),tip,this);else QToolTip::hideText();}}
+void AtlasViewport::mouseReleaseEvent(QMouseEvent*e){if(dragging_&&e->button()==Qt::LeftButton){dragging_=false;setCursor(Qt::OpenHandCursor);if((e->pos()-press_).manhattanLength()<6&&onPick){if(const auto*hit=hitAt(e->pos()))onPick(hit->layer,hit->tensor);}}}
 void AtlasViewport::wheelEvent(QWheelEvent*e){zoom_=qBound(.3f,zoom_*std::pow(1.12f,e->angleDelta().y()/120.f),4.0f);update();e->accept();}
 void AtlasViewport::keyPressEvent(QKeyEvent*e){if(e->key()==Qt::Key_R)resetCamera();else if(e->key()==Qt::Key_Left){yaw_-=.12f;update();}else if(e->key()==Qt::Key_Right){yaw_+=.12f;update();}else if(e->key()==Qt::Key_Up){pitch_=qBound(-1.25f,pitch_-.12f,1.25f);update();}else if(e->key()==Qt::Key_Down){pitch_=qBound(-1.25f,pitch_+.12f,1.25f);update();}else QWidget::keyPressEvent(e);}
 Heatmap::Heatmap(QWidget*p):QWidget(p){setMinimumHeight(136);setMaximumHeight(194);setAccessibleName("Bounded tensor sample heatmap");}

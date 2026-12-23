@@ -54,6 +54,8 @@ private:
     float yaw_=-.65f,pitch_=.43f,zoom_=1.f;
     QPoint last_,press_;
     bool dragging_=false;
+    const Hit* hitAt(QPoint)const;
+    QRect paintHitClip_;
     QVector<Hit>hits_;
     QRectF dataBounds_;
     QSet<int> visibleTensorIds_;
