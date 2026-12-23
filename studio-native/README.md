@@ -131,3 +131,5 @@ Trace actual token embeddings through one causal trained Granite decoder block a
 On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore and Inspect without losing the current tensor. See [native workspace layout](docs/DESIGN.md).
 
 [Full token conditions](docs/TOKEN-CONDITIONS.md): independently recompute original, identity, same-model sibling and one pinned Instruct donor through all 24 blocks. Honest per-target signed changes, no checkpoint edits or training.
+
+[Measured Route Field](docs/ROUTE-FIELD.md) turns a completed token score or controlled study into a native 3D atlas of its actual top-eight selections, with an exact rank table and provenance for each selectable layer/slot.
