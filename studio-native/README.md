@@ -69,3 +69,7 @@ Select a layer heading to open its first 128 matching tensor rows. The arrows im
 ## Private installable previews
 
 See [Installing the native preview](docs/INSTALLING.md) for the Windows portable archive and Ubuntu 24.04 .deb, digest checks, menu/desktop entry points and the two independent clean-consumer CI jobs. Only tiny synthetic controls are bundled. No public release or signing is implied.
+
+## Exploded role atlas
+
+Stack keeps the entire vertical overview. **Exploded** reorganizes the *same* stored layer/role groups as a shelf of banks: read a bank top to bottom, then move to the next. Each layer gets a guide plate; actual role columns remain aligned across all banks and missing roles stay empty. The highlighted plate follows your selected layer, even when inspecting a tensor. Use the keyboard-accessible **Separation** slider to open or tighten the spacing, drag to orbit, hover a real block for its identity and byte count, or click it to inspect the represented layer. Guide plates are not tensors, activations, routing edges, or extra parameters. Models above 128 groups retain explicit consecutive-layer grouping rather than inventing geometry.
