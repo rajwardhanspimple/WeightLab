@@ -21,11 +21,13 @@ void classifyTensor(Tensor&t){
         static const QRegularExpression routed(R"(^mlp\.experts\.expert_(\d+)\.(wi(?:_[01])?|wo)\.weight$)");
         static const QRegularExpression attn(R"(^(?:selfattention|encdecattention)\.(?:q|k|v|o|relative_attention_bias)\.weight$)");
         static const QRegularExpression dense(R"(^mlp\.(?:wi(?:_[01])?|wo)\.weight$)");
+        static const QRegularExpression t5ff(R"(^densereludense\.(wi|wi_0|wi_1|wo)\.weight$)");
         auto ex=routed.match(tail);
         if(tail=="layer_norm.weight"){t.role="Norm";t.roleEvidence="Scoped block layer normalization";}
         else if(tail=="mlp.router.classifier.weight"||tail=="mlp.router.classifier.bias"){t.role="Router";t.roleEvidence="Scoped Switch-style router classifier";}
         else if(ex.hasMatch()){bool ok=false;int id=ex.captured(1).toInt(&ok);if(ok){t.role="Expert";t.expert=id;t.roleEvidence="Explicit Switch-style expert ID and projection";}}
         else if(attn.match(tail).hasMatch()){t.role="Attention";t.roleEvidence="Scoped self/cross-attention tensor";}
+        else if(t5ff.match(tail).hasMatch()){t.role="Feedforward";t.roleEvidence="Explicit scoped T5 DenseReluDense projection (not an expert)";}
         else if(dense.match(tail).hasMatch()){t.role="Feedforward";t.roleEvidence="Scoped dense feed-forward projection";}
         return;
     }
