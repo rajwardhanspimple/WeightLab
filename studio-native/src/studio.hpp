@@ -1,6 +1,7 @@
 #include <QtWidgets/QSlider>
 #pragma once
 #include "core.hpp"
+#include "catalog.hpp"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QWidget>
@@ -68,6 +69,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showProbeResults(const QJsonObject&,QWidget*parent=nullptr);
 class MainWindow final:public QMainWindow {
 public:
@@ -123,6 +125,7 @@ private:
     QLabel*hierarchyRange_=nullptr;
     void renderDetails();
     void updateStatus();
+    void chooseCatalog();
     void chooseAction();
     void chooseFile();
     void chooseBinding();

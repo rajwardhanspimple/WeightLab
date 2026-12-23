@@ -103,3 +103,7 @@ Inspect an isolated floating-point expert on explicit hidden-coordinate vectors:
 [Router-only policy redirects](docs/ROUTER-REDIRECT.md) intentionally move routing regions without moving any expert weights.
 
 Press **Ctrl+K** or choose **Actions…** to find local file, evidence, atlas, binding, expert and router operations. Unavailable actions explain their prerequisites.
+
+## Browse a large index without its weights
+
+**Ctrl+K → Open index catalog without weights** maps the listed tensor names to scoped layers and shard files in an isometric count atlas. Paste an exact tensor name to jump to its cell and copy its source. The separate catalog view deliberately cannot show values, shape, dtype or inferred parameter counts. It does not replace the materialized-shard reader. [Usage, resource bounds and pinned Kimi index QA](docs/INDEX-CATALOG.md).

@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "catalog.hpp"
 #include <QtEndian>
 #include <algorithm>
 #include <limits>
@@ -292,5 +293,6 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "granite-preset.inc"
 #include "evidence-core.inc"
 #include "materialize.inc"
+#include "catalog-core.inc"
 #include "probe-core.inc"
 }

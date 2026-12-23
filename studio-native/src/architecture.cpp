@@ -44,12 +44,13 @@ void classifyTensor(Tensor&t){
     static const QRegularExpression feed("^(?:ffn_(?:gate|up|down)|gate_proj|up_proj|down_proj|fc1|fc2|w1|w2|w3|c_fc|c_proj)$");
     static const QRegularExpression embedding("^(?:(?:model|transformer)\\.)?(?:token_embd|embed_tokens|tok_embeddings|wte|position_embeddings|wpe)(?:\\.(?:weight|bias))?$");
     static const QRegularExpression output("^(?:(?:model|transformer)\\.)?(?:lm_head|output|classifier|head)(?:\\.(?:weight|bias))?$");
+    if(t.layer>=0){auto match=expertId.match(tail);bool ok=false;if(match.hasMatch()){int n=match.captured(1).toInt(&ok);if(ok)t.expert=n;}}
     // Explicit sidecar role is independent of its enclosing operator.
     if(scale.match(last).hasMatch()){set("Scale","Exact terminal scale/zero-point token");return;}
     if(matchToken(norm)){set("Norm","Recognized normalization token takes precedence over attention");return;}
     if(isAux){set("Auxiliary","Recognized non-language tower prefix");return;}
     if(t.layer>=0){
-        auto id=expertId.match(tail);if(id.hasMatch()){bool ok=false;int e=id.captured(1).toInt(&ok);if(ok)t.expert=e;}
+
         if(tokens.contains("ffn_gate_inp_shexp")||tokens.contains("shared_expert_gate")){set("Shared gate","Explicit gate for the shared expert; not the routed expert selector");return;}
         if(matchToken(shared)){set("Shared","Explicit shared-expert tensor token");return;}
         if(matchToken(expert)||t.expert>=0){set("Expert","Explicit routed-expert id or packed expert token");return;}

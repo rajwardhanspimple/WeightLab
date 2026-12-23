@@ -14,6 +14,7 @@ copy_bundle_data() {
   cp "$self/docs/GRANITE-EXPERT-EXPORT.md" "$self/docs/QA-GRANITE-EXPERT.json" "$self/docs/QA-SMOLLM2.json" "$dest/docs/"
   cp "$self/docs/EVIDENCE-DESK.md" "$dest/docs/"
   cp "$self/docs/COMBINE-SHARDS.md" "$dest/docs/"
+  cp "$self/docs/INDEX-CATALOG.md" "$self/docs/QA-KIMI-CATALOG.json" "$dest/docs/"
   cp "$self/docs/PROBE-LAB.md" "$self/docs/QA-GRANITE-PROBES.json" "$dest/docs/"
   cp "$self/docs/ROUTER-REDIRECT.md" "$self/docs/QA-GRANITE-ROUTER.json" "$dest/docs/"
   cp "$self/packaging/USAGE.txt" "$dest/README.txt"

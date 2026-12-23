@@ -47,7 +47,7 @@ void verifyRoleTaxonomy(){
       {"model.layers.0.post_attention_layernorm.weight","Norm","Language layer",0,-1},{"blk.7.attn_norm.weight","Norm","Language layer",7,-1},
       {"model.layers.8.self_attn.q_norm.weight","Norm","Language layer",8,-1},{"model.layers.8.self_attn.q_proj.weight","Attention","Language layer",8,-1},
       {"model.layers.2.mlp.gate.weight","Router","Language layer",2,-1},{"model.layers.2.mlp.experts.3.gate_proj.weight","Expert","Language layer",2,3},
-      {"model.layers.2.mlp.experts.3.gate_proj.weight_scale","Scale","Language layer",2,-1},{"model.layers.2.mlp.shared_expert.up_proj.weight","Shared","Language layer",2,-1},
+      {"model.layers.2.mlp.experts.3.gate_proj.weight_scale","Scale","Language layer",2,3},{"model.layers.2.mlp.shared_expert.up_proj.weight","Shared","Language layer",2,-1},
       {"blk.4.ffn_down_exps.weight","Expert","Language layer",4,-1},{"blk.4.ffn_gate_inp.weight","Router","Language layer",4,-1},
       {"model.visual.layers.0.attn.q_proj.weight","Auxiliary","Auxiliary",-1,-1},{"model.layers.0.unrecognized.headroom.weight","Other","Language layer",0,-1},
       {"arbitrary.layers.0.mlp.gate.weight","Other","Non-layer",-1,-1},{"model.embed_tokens.weight","Embedding","Non-layer",-1,-1},
@@ -55,7 +55,7 @@ void verifyRoleTaxonomy(){
       {"blk.2.exp_probs_b.bias","Router","Language layer",2,-1},
       {"blk.2.ffn_gate_inp_shexp.weight","Shared gate","Language layer",2,-1},
       {"model.layers.2.mlp.shared_expert_gate.weight","Shared gate","Language layer",2,-1},
-      {"model.layers.2.mlp.experts.7.gate_proj.weight_scale_inv","Scale","Language layer",2,-1},
+      {"model.layers.2.mlp.experts.7.gate_proj.weight_scale_inv","Scale","Language layer",2,7},
       {"encoder.block.2.layer.1.mlp.router.classifier.weight","Router","Encoder block",2,-1},
       {"decoder.block.2.layer.2.mlp.experts.expert_7.wi.weight","Expert","Decoder block",2,7},
       {"encoder.block.2.layer.0.SelfAttention.relative_attention_bias.weight","Attention","Encoder block",2,-1},
@@ -77,6 +77,7 @@ void verifyRoleTaxonomy(){
 #include "materialize-tests.inc"
 #include "probe-tests.inc"
 #include "action-tests.inc"
+#include "catalog-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
@@ -87,7 +88,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyEvidence(a,tmp.path(),proof);
+    verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -186,6 +187,10 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  if(argc>=2&&QByteArray(argv[1])=="--catalog-only"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --catalog-only INDEX [EXACT_TENSOR_NAME]\n";return 2;}
+    try{auto c=readCatalog(a[2]);std::cout<<QJsonDocument(catalogSummary(c,a.size()==4?a[3]:QString{})).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--probe-expert"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --probe-expert EXPERT.moex [LOCAL_VECTORS.json]\n";return 2;}
     try{auto r=probeExpert(a[2],a.size()==4?a[3]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
