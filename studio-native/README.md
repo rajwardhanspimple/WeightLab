@@ -117,3 +117,5 @@ Press **Ctrl+K** or choose **Actions…** to find local file, evidence, atlas, b
 Open a verified expert and choose **Ctrl+K → Exchange MOEX and standalone SafeTensors**. Inspect the ordinary tensor file in other readers, or restore the exact original .moex if the preserved metadata and tensors are intact. No model training, re-quantization or target checkpoint change. [Operator guide and two real third-party round trips](docs/EXPERT-INTERCHANGE.md).
 
 Inspect the actual bytes and scales behind a verified narrow NVFP4 expert: [Quantized Weight Lens](docs/QUANT-LENS.md).
+
+Compare retained widths of one same-basis archived expert, including observed loss and a mathematical bound, without training or changing a file: [Width Study](docs/WIDTH-STUDY.md).

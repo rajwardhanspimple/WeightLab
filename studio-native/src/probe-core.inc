@@ -6,21 +6,25 @@ void readProbeInputs(int H,const QString&inputs,QStringList&labels,QVector<QVect
             for(const auto&element:a){double z=element.toDouble(std::numeric_limits<double>::quiet_NaN());require(std::isfinite(z)&&std::abs(z)<=1e6,"Probe values must be finite, magnitude ≤1,000,000");x<<z;}labels<<n;xs<<x;}}
 }
 }
-// A verified float SwiGLU capsule, evaluated only on explicit hidden-coordinate probes.
-QJsonObject probeExpert(const QString&path,const QString&inputs,const QString&expected,const Progress&pg){
-    QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.size()>=65&&U64(f.size())<=64*MiB,"Probe Lab requires a MOEX no larger than 64 MiB");
+namespace {
+struct FloatCapsule{Model m;Binding binding;QMap<QString,QVector<double>> weights;};
+FloatCapsule captureFloatCapsule(const QString&path,const QString&expected,const Progress&pg){
+    QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.size()>=65&&U64(f.size())<=64*MiB,"Float expert analysis requires a MOEX no larger than 64 MiB");
     require(exact(f,0,4)=="MOEX","Expected a local verified MOEX");auto m=readModelOpen(f,path,pg);
     require(m.verifiedArchive&&(expected.isEmpty()||expected==m.manifestHash),"Selected MOEX identity changed; reopen");
     auto b=parseBinding(m.archiveManifest["source"].toObject());int H=b.hidden,F=b.intermediate;
     require((b.precision=="F32"||b.precision=="BF16"||b.precision=="F16")&&m.tensors.size()==3,"Only F32, BF16 and F16 bias-free SwiGLU projections are supported");
-    require(H>0&&F>0&&H<=4096&&F<=4096&&U64(H)*U64(F)<=2097152,"Probe limit: 4,096 coordinates per axis and 2,097,152 coefficients per projection");
-    QStringList labels;QVector<QVector<double>> xs;QString inputHash;
-    readProbeInputs(H,inputs,labels,xs,inputHash);
+    require(H>0&&F>0&&H<=4096&&F<=4096&&U64(H)*U64(F)<=2097152,"Float analysis limit: 4,096 coordinates per axis and 2,097,152 coefficients per projection");
     QMap<QString,QVector<double>> weights;const auto chunks=m.archiveManifest["chunks"].toArray();
     for(int i=0;i<m.tensors.size();++i){const auto&t=m.tensors[i];bool down=t.name=="down.weight";require((down||t.name=="up.weight"||t.name=="gate.weight")&&!weights.contains(t.name)&&t.shape==QVector<U64>{U64(down?H:F),U64(down?F:H)}&&t.dtype==b.precision,"Unsupported projection");
         auto raw=exact(f,t.offset,t.bytes);require(digest(raw)==chunks[i].toObject()["sha256"].toString(),"Projection changed since validation");auto&w=weights[t.name];w.resize(int(t.elements));
         for(int j=0;j<w.size();++j){if(!(j&65535))report(pg,"Decoding "+t.name,j,w.size());w[j]=decode(reinterpret_cast<const uchar*>(raw.constData()+j*t.unitBytes),t.dtype);require(std::isfinite(w[j]),"Non-finite coefficients");}}
     require(hashSegment(f,0,m.headerBytes,nullptr,nullptr,pg,"Rechecking archive header")==m.headerHash&&U64(f.size())==m.fileBytes,"MOEX header changed");
+    return {std::move(m),std::move(b),std::move(weights)};
+}
+}
+QJsonObject probeExpert(const QString&path,const QString&inputs,const QString&expected,const Progress&pg){
+    const auto snapshot=captureFloatCapsule(path,expected,pg);const auto&m=snapshot.m;const auto&b=snapshot.binding;const auto&weights=snapshot.weights;const int H=b.hidden,F=b.intermediate;QStringList labels;QVector<QVector<double>> xs;QString inputHash;readProbeInputs(H,inputs,labels,xs,inputHash);
     const auto&gate=weights.constFind("gate.weight").value();const auto&up=weights.constFind("up.weight").value();const auto&down=weights.constFind("down.weight").value();
     auto stats=[](const QVector<double>&v){double sum=0,peak=0;for(double z:v){require(std::isfinite(z),"Non-finite response");sum+=z*z;peak=qMax(peak,std::abs(z));}require(std::isfinite(sum),"Response exceeds RMS budget");return QJsonObject{{"rms",std::sqrt(sum/v.size())},{"maxAbs",peak}};};
     QJsonArray results;for(int k=0;k<xs.size();++k){const auto&x=xs[k];QVector<double>g(F),u(F),mixed(F),y(H);QJsonArray coordinates;

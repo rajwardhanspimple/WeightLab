@@ -84,6 +84,7 @@ struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<
 struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};
 QJsonObject bridgeExpert(const QString&input,const QString&newOutput,const QString&expectedHeader={},const Progress&progress={});
 QJsonObject probeExpert(const QString&archive,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
+QJsonObject studyWidth(const QString&archive,int retained,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject materializeSet(const Model&,const QString&destination,const Progress&progress={});
 EvidenceReport readEvidence(const QString&path);
 void classifyTensor(Tensor& tensor);
