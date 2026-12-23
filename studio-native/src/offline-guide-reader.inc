@@ -21,9 +21,17 @@ void showOfflinePage(const QString&root,const QString&initial,QWidget*parent){
     QDialog d(parent);d.setWindowTitle("WeightLab · Packaged guide");d.setAccessibleName("Packaged local guide");
     auto*v=new QVBoxLayout(&d);v->setContentsMargins(10,7,10,7);v->setSpacing(4);auto*where=label({},"eyebrow");where->setAccessibleName("Open packaged guide");v->addWidget(where);
     auto*view=new PlainOfflinePage;view->setAccessibleName("Local guide body");view->setOpenLinks(false);view->setOpenExternalLinks(false);v->addWidget(view,1);
+    QPalette colors=view->palette();colors.setColor(QPalette::Base,QColor("#0c121e"));colors.setColor(QPalette::Text,QColor("#e2eaf6"));colors.setColor(QPalette::Link,QColor("#70e7d3"));colors.setColor(QPalette::LinkVisited,QColor("#bcafff"));view->setPalette(colors);
     auto*status=label("Bundled text · examples are not executed","small");status->setWordWrap(true);v->addWidget(status);
     auto*buttons=new QDialogButtonBox(QDialogButtonBox::Close);auto*back=buttons->addButton("Back",QDialogButtonBox::ActionRole);v->addWidget(buttons);QStringList history;
-    auto render=[&](const QString&leaf,bool push){QByteArray data;if(!readOfflineGuide(root,leaf,data)){status->setText("That reference is not available in this offline package.");return false;}if(push)history<<leaf;where->setText("OFFLINE GUIDE   /   "+leaf);if(leaf.endsWith(".md"))view->setMarkdown(QString::fromUtf8(data));else view->setPlainText(QString::fromUtf8(data));view->verticalScrollBar()->setValue(0);back->setEnabled(history.size()>1);status->setText("Bundled text · examples are not executed");return true;};
+    auto render=[&](const QString&leaf,bool push){QByteArray data;if(!readOfflineGuide(root,leaf,data)){status->setText("That reference is not available in this offline package.");return false;}if(push)history<<leaf;where->setText("OFFLINE GUIDE   /   "+leaf);auto*doc=new QTextDocument(view);doc->setDefaultFont(view->font());
+        if(leaf.endsWith(".md"))doc->setMarkdown(QString::fromUtf8(data));else doc->setPlainText(QString::fromUtf8(data));
+        // A QLabel/QTextEdit stylesheet alone does not replace Qt Markdown's literal
+        // blue anchor char format. Never let the previous click style a new JSON page.
+        struct Span{int start,size;bool link;};QVector<Span> spans;
+        for(auto b=doc->begin();b!=doc->end();b=b.next())for(auto it=b.begin();!it.atEnd();++it){auto frag=it.fragment();if(frag.isValid())spans<<Span{frag.position(),frag.length(),frag.charFormat().isAnchor()&&!frag.charFormat().anchorHref().isEmpty()};}
+        for(auto piece:spans){QTextCursor cursor(doc);cursor.setPosition(piece.start);cursor.setPosition(piece.start+piece.size,QTextCursor::KeepAnchor);QTextCharFormat style;style.setForeground(QColor(piece.link?"#70e7d3":"#e2eaf6"));if(piece.link)style.setFontUnderline(true);cursor.mergeCharFormat(style);}
+        view->setDocument(doc);view->verticalScrollBar()->setValue(0);back->setEnabled(history.size()>1);status->setText("Bundled text · examples are not executed");return true;};
     QObject::connect(view,&QTextBrowser::anchorClicked,&d,[&](const QUrl&u){if(!u.isRelative()||u.hasQuery()){status->setText("External reference not opened. This reader stays offline.");return;}
         if(u.path().isEmpty()&&u.hasFragment()){view->scrollToAnchor(u.fragment());return;}if(render(u.path(),true)&&u.hasFragment())view->scrollToAnchor(u.fragment());});
     QObject::connect(back,&QPushButton::clicked,&d,[&]{if(history.size()>1){history.removeLast();render(history.last(),false);}});QObject::connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);

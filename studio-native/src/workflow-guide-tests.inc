@@ -14,13 +14,14 @@ void verifyWorkflowGuide(QApplication&app,const QString&proof){
             category->setCurrentIndex(category->findData("fresh"));select->setCurrentIndex(select->findText("Compare four token conditions"));bool pageOK=false;
             QTimer::singleShot(0,&app,[&]{auto*page=qobject_cast<QDialog*>(app.activeModalWidget());if(!page||page->accessibleName()!="Packaged local guide")return;
                 auto*body=page->findChild<QTextBrowser*>();QPushButton*back=nullptr;for(auto*b:page->findChildren<QPushButton*>())if(b->text()=="Back")back=b;
-                bool b=body&&back&&!back->isEnabled()&&body->toPlainText().contains("Four full-model conditions");QPoint hit(-1,-1);
+                auto readable=[&](bool json){bool text=false,link=false;for(auto block=body->document()->begin();block!=body->document()->end();block=block.next())for(auto it=block.begin();!it.atEnd();++it){auto f=it.fragment();if(!f.isValid()||f.text().trimmed().isEmpty())continue;const auto fmt=f.charFormat();const bool a=fmt.isAnchor()&&!fmt.anchorHref().isEmpty();text=text||!a;link=link||a;if(fmt.foreground().color()!=QColor(a?"#70e7d3":"#e2eaf6"))return false;}return text&&(json?!link:link);};
+                bool b=body&&back&&!back->isEnabled()&&body->toPlainText().contains("Four full-model conditions")&&readable(false);QPoint hit(-1,-1);
                 if(b){auto*bar=body->verticalScrollBar();for(int pos=0;b&&hit.x()<0;pos+=qMax(1,body->viewport()->height()/2)){
                     int point=qMin(bar->maximum(),pos);bar->setValue(point);body->viewport()->repaint();
                     for(int y=2;y<body->viewport()->height()-2&&hit.x()<0;y+=3)for(int x=2;x<body->viewport()->width()-2;x+=3)if(body->anchorAt(QPoint(x,y))=="QA-TOKEN-CONDITIONS.json"){hit=QPoint(x,y);break;}
                     if(point==bar->maximum())break;}}
                 if(b&&hit.x()>=0){auto*area=body->viewport();auto gp=area->mapToGlobal(hit);QMouseEvent down(QEvent::MouseButtonPress,hit,gp,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier),up(QEvent::MouseButtonRelease,hit,gp,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(area,&down);app.sendEvent(area,&up);
-                    QJsonParseError err;auto json=QJsonDocument::fromJson(body->toPlainText().toUtf8(),&err);b=back->isEnabled()&&err.error==QJsonParseError::NoError&&json.isObject()&&page->grab().save(QDir(proof).filePath("51-packaged-receipt-reader.png"));if(b){back->click();b=!back->isEnabled()&&body->toPlainText().contains("Four full-model conditions");}}
+                    QJsonParseError err;auto json=QJsonDocument::fromJson(body->toPlainText().toUtf8(),&err);b=back->isEnabled()&&readable(true)&&err.error==QJsonParseError::NoError&&json.isObject()&&page->grab().save(QDir(proof).filePath("51-packaged-receipt-reader.png"));if(b){back->click();b=!back->isEnabled()&&body->toPlainText().contains("Four full-model conditions");}}
                 else {b=false;}
                 pageOK=b;page->reject();});reader->click();ok=ok&&pageOK;
         }

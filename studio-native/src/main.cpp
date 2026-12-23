@@ -1,3 +1,4 @@
+#include <QtGui/QTextBlock>
 #include <QtWidgets/QTextBrowser>
 #include "workflow-directory.hpp"
 #include "router-bias.hpp"

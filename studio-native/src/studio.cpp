@@ -1,3 +1,4 @@
+#include <QtGui/QTextBlock>
 #include <QtWidgets/QTextBrowser>
 #include <QtWidgets/QScrollBar>
 #include "workflow-directory.hpp"
