@@ -1,0 +1,13 @@
+// Independent optional CPU framework witness. The production application has no ONNX dependency.
+// Build against matching public ONNX Runtime C API headers and dynamic CPU library.
+#include <onnxruntime_c_api.h>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+namespace fs=std::filesystem;
+int main(int argc,char**argv){if(argc!=3)return 2;const OrtApi* api=OrtGetApiBase()->GetApi(ORT_API_VERSION);if(!api)return 3;
+    auto check=[&](OrtStatus*s){if(s){std::string m=api->GetErrorMessage(s);api->ReleaseStatus(s);throw std::runtime_error(m);}};
+    try{fs::path dir=argv[2];if(!fs::create_directory(dir))return 4;OrtEnv*e=nullptr;OrtSessionOptions*opt=nullptr;OrtSession*s=nullptr;check(api->CreateEnv(ORT_LOGGING_LEVEL_WARNING,"weightlab-independent", &e));check(api->CreateSessionOptions(&opt));check(api->SetSessionGraphOptimizationLevel(opt,ORT_DISABLE_ALL));check(api->SetIntraOpNumThreads(opt,2));check(api->SetInterOpNumThreads(opt,1));fs::path model=argv[1];check(api->CreateSession(e,model.c_str(),opt,&s));OrtAllocator*alloc=nullptr;check(api->GetAllocatorWithDefaultOptions(&alloc));size_t count=0;check(api->SessionGetOutputCount(s,&count));std::vector<std::string>names;for(size_t i=0;i<count;i++){char*n=nullptr;check(api->SessionGetOutputName(s,i,alloc,&n));names.emplace_back(n);alloc->Free(alloc,n);}std::vector<const char*>ids;for(auto&n:names)ids.push_back(n.c_str());std::vector<OrtValue*>values(count,nullptr);check(api->Run(s,nullptr,nullptr,nullptr,0,ids.data(),count,values.data()));for(size_t i=0;i<count;i++){const auto&name=names[i];if(name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")!=std::string::npos)throw std::runtime_error("Unexpected endpoint");OrtTensorTypeAndShapeInfo*info=nullptr;check(api->GetTensorTypeAndShape(values[i],&info));ONNXTensorElementDataType ty;check(api->GetTensorElementType(info,&ty));if(ty!=ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE)throw std::runtime_error("Reference graph should return double tensors");size_t elems=0;check(api->GetTensorShapeElementCount(info,&elems));void*raw=nullptr;check(api->GetTensorMutableData(values[i],&raw));std::ofstream out(dir/(name+".f64"),std::ios::binary);out.write(reinterpret_cast<const char*>(raw),std::streamsize(elems*sizeof(double)));if(!out)throw std::runtime_error("Output write failed");api->ReleaseTensorTypeAndShapeInfo(info);api->ReleaseValue(values[i]);}api->ReleaseSession(s);api->ReleaseSessionOptions(opt);api->ReleaseEnv(e);std::cout<<OrtGetApiBase()->GetVersionString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}

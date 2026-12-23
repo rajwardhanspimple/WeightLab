@@ -1,0 +1,87 @@
+{
+  "scope": "Exact local pinned Granite Base first causal decoder block, explicit vocabulary IDs; ONNX Runtime FP64 CPU reference prefix and separate original-file reverse-order JS FFN mixture. Not whole-model inference or model quality.",
+  "onnxRuntime": "1.21.0",
+  "tokenIds": [
+    1318,
+    26718,
+    438,
+    10087,
+    32,
+    1318,
+    1542,
+    32
+  ],
+  "counts": {
+    "attentionVisible": 576,
+    "attentionMasked": 448,
+    "prefixCoords": 16384,
+    "gates": 64,
+    "blockCoords": 24576
+  },
+  "maximumAbsoluteDifference": {
+    "attention": 9.35918009759007e-14,
+    "prefix": 1.6475709685437323e-13,
+    "route": 2.220446049250313e-14,
+    "block": 3.552713678800501e-15
+  },
+  "targetSelectedPositions": 3,
+  "nonzeroDonorChangePositions": 3,
+  "tokenSummary": [
+    {
+      "position": 0,
+      "id": 1318,
+      "targetSelected": true,
+      "targetWeight": 0.05214078582590184,
+      "maxReadOnlyDonorBlockChange": 0.004140263392113305
+    },
+    {
+      "position": 1,
+      "id": 26718,
+      "targetSelected": false,
+      "targetWeight": 0,
+      "maxReadOnlyDonorBlockChange": 0
+    },
+    {
+      "position": 2,
+      "id": 438,
+      "targetSelected": false,
+      "targetWeight": 0,
+      "maxReadOnlyDonorBlockChange": 0
+    },
+    {
+      "position": 3,
+      "id": 10087,
+      "targetSelected": false,
+      "targetWeight": 0,
+      "maxReadOnlyDonorBlockChange": 0
+    },
+    {
+      "position": 4,
+      "id": 32,
+      "targetSelected": true,
+      "targetWeight": 0.03209108608427631,
+      "maxReadOnlyDonorBlockChange": 0.002068148678076878
+    },
+    {
+      "position": 5,
+      "id": 1318,
+      "targetSelected": false,
+      "targetWeight": 0,
+      "maxReadOnlyDonorBlockChange": 0
+    },
+    {
+      "position": 6,
+      "id": 1542,
+      "targetSelected": false,
+      "targetWeight": 0,
+      "maxReadOnlyDonorBlockChange": 0
+    },
+    {
+      "position": 7,
+      "id": 32,
+      "targetSelected": true,
+      "targetWeight": 0.03701201618109769,
+      "maxReadOnlyDonorBlockChange": 0.00204253863984194
+    }
+  ]
+}
