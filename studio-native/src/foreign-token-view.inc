@@ -1,0 +1,26 @@
+void showForeignTrial(const QJsonObject&r,QWidget*parent){
+    const auto arms=r["arms"].toArray();if(r["schema"]!="weightlab.foreign-coordinate-token-trial/1"||r["identityRecomputed"]!=true||arms.size()!=4)return;
+    const auto scored=arms[0].toObject()["scores"].toArray();if(scored.isEmpty())return;QVector<int>targets;for(auto s:scored)targets<<s.toObject()["targetId"].toInt();
+    QDialog d(parent);d.setWindowTitle("WeightLab · Foreign coordinate trial");d.setAccessibleName("Foreign coordinate token trial");
+    auto*main=new QVBoxLayout(&d);main->setContentsMargins(10,6,10,6);main->setSpacing(4);main->addWidget(label("FOREIGN COORDINATE TRIAL  /  NO TRAINING","eyebrow"));
+    auto*scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setFrameShape(QFrame::NoFrame);auto*body=new QWidget;auto*v=new QVBoxLayout(body);v->setContentsMargins(4,2,5,3);v->setSpacing(4);scroll->setWidget(body);main->addWidget(scroll,1);
+    v->addWidget(label("OLMoE L12/E0 → Granite L0/E0","section"));auto*scope=label(QString("Two fixed coordinate maps, %1 known next-token target(s). Copied identity matched exactly. No fitted basis, checkpoint edit or general quality score.").arg(targets.size()),"small");scope->setWordWrap(true);v->addWidget(scope);
+    auto*bar=new QHBoxLayout;auto*pos=new QComboBox;pos->setAccessibleName("Foreign trial target");for(int t=0;t<targets.size();t++)pos->addItem(QString("P%1 · target %2").arg(t).arg(targets[t]));
+    auto*mode=new QComboBox;mode->setAccessibleName("Foreign source map");mode->addItems({"Even coordinates","Odd coordinates"});bar->addWidget(pos,1);bar->addWidget(mode,1);v->addLayout(bar);
+    auto*now=label("","neutralBadge");now->setAccessibleName("Foreign target result");now->setWordWrap(true);v->addWidget(now);
+    auto*chart=new TokenDeltaPlot(arms,targets,[&](int t){pos->setCurrentIndex(t);});v->addWidget(chart,1);
+    auto*legend=label("Teal: even map  ·  amber: odd map  ·  zero: original and identity","small");legend->setWordWrap(true);v->addWidget(legend);
+    auto*route=label("","small");route->setAccessibleName("Actual foreign expert exposure");route->setWordWrap(true);v->addWidget(route);
+    auto draw=[&]{int t=pos->currentIndex(),a=mode->currentIndex()+2;auto alt=arms[a].toObject()["scores"].toArray()[t].toObject(),base=scored[t].toObject();auto x=arms[a].toObject()["positions"].toArray()[t].toObject();double z=x["deltaNLL"].toDouble();
+        now->setText(QString("ID %1  ·  NLL %2 → %3 nats  ·  Δ %4 (%5)  ·  rank %6 → %7").arg(targets[t]).arg(base["nll"].toDouble(),0,'g',8).arg(alt["nll"].toDouble(),0,'g',8).arg(z,0,'g',6).arg(z>0?"worse here":z<0?"better here":"no change").arg(base["targetRank"].toInt()).arg(alt["targetRank"].toInt()));
+        QString exposure=x["l0TargetSelectedHere"].toBool()?QString("Receiver selected slot 0 here; original mixture weight %1.").arg(x["selectedReceiverWeight"].toDouble(),0,'g',7):x["l0TargetSelectedInPrefix"].toBool()?"No direct use here; an earlier input selected slot 0.":"Neither this input nor its prefix selected slot 0.";
+        route->setText(exposure+QString(" Ranked routes differ in %1 of 24 layers here. Maximum |logit change| %2.").arg(x["rankedRouteChangedLayers"].toInt()).arg(x["maxAbsVocabularyShift"].toDouble(),0,'g',7));chart->setTarget(t);};
+    for(auto*c:{mode,pos})QObject::connect(c,QOverload<int>::of(&QComboBox::currentIndexChanged),&d,[&](int){draw();});
+    auto*buttons=new QDialogButtonBox(QDialogButtonBox::Close);auto*field=buttons->addButton("3D routes",QDialogButtonBox::ActionRole);auto*copy=buttons->addButton("Copy JSON",QDialogButtonBox::ActionRole);copy->setAccessibleName("Copy foreign trial JSON");QObject::connect(field,&QPushButton::clicked,&d,[&]{showTokenRouteField(r,&d);});QObject::connect(copy,&QPushButton::clicked,&d,[&]{QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(r).toJson(QJsonDocument::Compact)));});QObject::connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);main->addWidget(buttons);
+    draw();auto*screen=QApplication::primaryScreen();auto work=screen?screen->availableGeometry().size():QSize(900,620);if(parent&&parent->isVisible())work=work.boundedTo(parent->window()->size());d.resize(qMin(795,work.width()-20),qMin(480,work.height()-44));d.exec();
+}
+void MainWindow::chooseForeignTrial(){
+    if(!model_||!knownRoutedBase(*model_))return;
+    bool ok=false;auto txt=QInputDialog::getText(this,"Foreign coordinate trial setup","Two to four literal Granite IDs. Four independent receiver runs; cancel any time.",QLineEdit::Normal,"39,418,31551",&ok);if(!ok)return;QVector<int>ids;try{ids=parseReplayTokens(txt);require(ids.size()>=2&&ids.size()<=4,"Enter two through four IDs");}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),false);return;}
+    auto archive=QFileDialog::getOpenFileName(this,"Choose exact OLMoE layer 12 expert 0",{},"Verified expert (*.moex)");if(archive.isEmpty())return;auto index=model_->path;auto out=std::make_shared<QJsonObject>();runJob("Scoring foreign coordinate conditions…",[=](const Progress&p){*out=studyForeignTokens(index,archive,ids,false,p);},[=](const QString&e){if(!e.isEmpty()){fail(e,false);return;}showForeignTrial(*out,this);});
+}

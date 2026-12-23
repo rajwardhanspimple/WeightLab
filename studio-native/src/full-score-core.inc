@@ -31,4 +31,5 @@ QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&ids,bool i
     require(ids.size()>=2&&ids.size()<=5,"Score one through four next-token targets: give two through five IDs");for(int id:ids)require(id>=0&&id<49152,"ID outside pinned vocabulary");return forwardArms(pinScoreSource(index,pg),ids,include,pg,{TokenArm::Original}).first();
 }
 #include "token-contrast-core.inc"
+#include "foreign-token-core.inc"
 #include "router-bias-core.inc"

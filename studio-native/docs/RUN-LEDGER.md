@@ -53,3 +53,5 @@ The [OLMoE third-shard export](OLMOE-SHARD-EXPORT.md) is a new-file operation: t
 ## Declared cross-family coordinates
 
 [Projection Bench](COORDINATE-PROJECTION.md) is a fresh isolated mathematical calculation on two verified archives. Full source-FFN and cropped results are calculated separately. Even and odd coordinate maps are both prespecified, not selected or fitted for quality. A copyable report is not a derived checkpoint or evidence that an imported skill works.
+
+[Fixed foreign token trial](FOREIGN-TOKEN-TRIAL.md) goes beyond the isolated Projection Bench. The native receiver computes all 24 causal blocks and every vocabulary logit on up to three explicit targets, including exact identity and no-exposure guards. Neither this result nor a lower NLL on one target establishes general utility, and neither branch is staged as a checkpoint.
