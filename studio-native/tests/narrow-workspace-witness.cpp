@@ -1,0 +1,12 @@
+// Optional real checkpoint, read-only. Confirms real native focus shortcuts and retained selection.
+#include "studio.hpp"
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <iostream>
+using namespace wl;
+int main(int argc,char**argv){QApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4)return 2;installTheme(app);MainWindow w;w.resize(1092,550);w.show();if(!w.openModel(a[1],false))return 3;int id=-1;for(int i=0;i<w.model()->tensors.size();++i)if(w.model()->tensors[i].name==a[2])id=i;if(id<0)return 4;w.search()->setText(a[2]);w.setMode(ViewMode::Layer);w.selectTensor(id);w.resize(912,512);w.activateWindow();app.processEvents();w.search()->setFocus();QDir out(a[3]);if(!out.exists()||out.exists("explore.png")||out.exists("inspect.png"))return 5;
+auto within=[&](QWidget*x){return x&&x->isVisible()&&w.rect().contains(QRect(x->mapTo(&w,QPoint()),x->size()));};auto keys=[&](int k){auto*o=app.focusWidget();if(!o)o=&w;QKeyEvent p(QEvent::KeyPress,k,Qt::AltModifier),r(QEvent::KeyRelease,k,Qt::AltModifier);QApplication::sendEvent(o,&p);QApplication::sendEvent(o,&r);QEventLoop loop;QTimer::singleShot(185,&loop,&QEventLoop::quit);loop.exec();w.viewport()->repaint();};QScrollArea*sc=nullptr;for(auto*s:w.findChildren<QScrollArea*>())if(s->accessibleName()=="Scrollable selection inspector")sc=s;
+auto intact=[&]{return w.search()->text()==a[2]&&w.selectedTensor()==id&&w.viewport()->visibleTensor(id)&&within(w.viewport());};
+auto*open=w.findChild<QPushButton*>("primary");if(!within(open)||!intact()||!within(w.tree())||!w.grab().save(out.filePath("explore.png")))return 6;keys(Qt::Key_I);if(!within(sc)||w.tree()->isVisible()||!intact()||!within(open)){std::cerr<<"after Alt+I: inspector="<<within(sc)<<" tree="<<w.tree()->isVisible()<<" retained="<<intact()<<" open="<<within(open)<<"\n";return 7;}if(!w.grab().save(out.filePath("inspect.png")))return 7;
+for(int i=0;i<28;i++){QKeyEvent tab(QEvent::KeyPress,Qt::Key_Tab,Qt::NoModifier);QApplication::sendEvent(app.focusWidget()?app.focusWidget():&w,&tab);app.processEvents();auto*f=app.focusWidget();if(f&&(!f->isVisible()||f==w.search()||w.tree()->isAncestorOf(f)))return 8;}
+keys(Qt::Key_E);if(!within(w.tree())||sc->isVisible()||!intact())return 9;w.resize(1092,550);app.processEvents();if(!within(w.tree())||!within(sc)||!intact())return 10;std::cout<<"Alt+I and Alt+E, 28 actual Tab events, visible atlas/selection/filter, visible Open action, and restored three panes.\n";}

@@ -273,9 +273,9 @@ void installTheme(QApplication&a){
     QToolTip { color:#e2eaf6; border:1px solid #56748e; background:#17283a; padding:5px; }
     )CSS"));
 }
-MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");setMinimumSize(950,490);build();auto*screen=QGuiApplication::primaryScreen();const QSize work=screen?screen->availableGeometry().size():QSize(1464,966);resize(qMin(1440,qMax(950,work.width()-24)),qMin(910,qMax(490,work.height()-54)));setShortScreen(height()<680);updateStatus();renderDetails();}
+MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");setMinimumSize(760,460);build();auto*screen=QGuiApplication::primaryScreen();const QSize work=screen?screen->availableGeometry().size():QSize(1464,966);resize(qMin(1440,qMax(760,work.width()-24)),qMin(910,qMax(460,work.height()-54)));setShortScreen(height()<680);setNarrowLayout(width()<970);updateStatus();renderDetails();}
 void MainWindow::build(){
-    auto*root=new QWidget;auto*all=new QVBoxLayout(root);all->setContentsMargins(0,0,0,0);all->setSpacing(0);setCentralWidget(root);
+    auto*root=new QWidget;auto*all=new QVBoxLayout(root);all->setSizeConstraint(QLayout::SetNoConstraint);all->setContentsMargins(0,0,0,0);all->setSpacing(0);setCentralWidget(root);
     auto*header=new QFrame;header->setObjectName("topbar");auto*hh=new QHBoxLayout(header);headerLayout_=hh;hh->setContentsMargins(20,12,20,12);hh->setSpacing(14);
     auto*logo=label("◈");logo->setFont(uiFont(32,QFont::Bold));logo->setStyleSheet("color:#52e6cc");hh->addWidget(logo);secondaryLabels_<<logo;
     auto*brand=new QVBoxLayout;brand->setSpacing(1);auto*bn=label("WEIGHTLAB  /  STUDIO");bn->setFont(uiFont(13,QFont::Bold));brand->addWidget(bn);auto*tagline=label("NATIVE CHECKPOINT WORKBENCH","eyebrow");brand->addWidget(tagline);secondaryLabels_<<tagline;hh->addLayout(brand);hh->addSpacing(18);
@@ -286,12 +286,13 @@ void MainWindow::build(){
     auto*open=button("Open file…","primary");open->setShortcut(QKeySequence::Open);open->setToolTip("Open a local SafeTensors file or shard index, GGUF or MOEX v2 (Ctrl+O)");open->setObjectName("primary");connect(open,&QPushButton::clicked,this,[this]{chooseFile();});hh->addWidget(open);all->addWidget(header);
     auto*body=new QWidget;auto*bl=new QVBoxLayout(body);bodyLayout_=bl;bl->setContentsMargins(14,12,14,10);bl->setSpacing(10);
     auto*command=new QFrame;command->setObjectName("toolbar");auto*cmd=new QHBoxLayout(command);controlsLayout_=cmd;cmd->setContentsMargins(13,8,13,8);cmd->setSpacing(12);
-    auto*hero=new QVBoxLayout;hero->setSpacing(0);auto*atlasKicker=label("MODEL ATLAS","eyebrow");hero->addWidget(atlasKicker);secondaryLabels_<<atlasKicker;hero->addWidget(label("Inspect architecture","hero"));cmd->addLayout(hero);cmd->addStretch();
+    regularHero_=new QWidget;auto*hero=new QVBoxLayout(regularHero_);hero->setContentsMargins(0,0,0,0);hero->setSpacing(0);auto*atlasKicker=label("MODEL ATLAS","eyebrow");hero->addWidget(atlasKicker);secondaryLabels_<<atlasKicker;hero->addWidget(label("Inspect architecture","hero"));cmd->addWidget(regularHero_);
+    paneSwitch_=new QWidget;paneSwitch_->setAccessibleName("Workspace side panel");auto*switchRow=new QHBoxLayout(paneSwitch_);switchRow->setContentsMargins(0,0,0,0);switchRow->setSpacing(4);auto*grp=new QButtonGroup(paneSwitch_);chooseExplore_=button("Explore","mode");chooseInspect_=button("Inspect","mode");chooseExplore_->setAccessibleName("Show model explorer panel");chooseInspect_->setAccessibleName("Show selected tensor inspector panel");chooseExplore_->setToolTip("Explore stored model hierarchy (Alt+E)");chooseInspect_->setToolTip("Inspect current tensor and file operations (Alt+I)");for(auto*b:{chooseExplore_,chooseInspect_}){b->setCheckable(true);grp->addButton(b);switchRow->addWidget(b);}chooseExplore_->setShortcut(QKeySequence("Alt+E"));chooseInspect_->setShortcut(QKeySequence("Alt+I"));connect(chooseExplore_,&QPushButton::clicked,this,[this]{showNarrowSide(false);});connect(chooseInspect_,&QPushButton::clicked,this,[this]{showNarrowSide(true);});chooseExplore_->setChecked(true);paneSwitch_->hide();cmd->addWidget(paneSwitch_);cmd->addStretch();
     formatBadge_=label("NO CHECKPOINT","neutralBadge");cmd->addWidget(formatBadge_);
     bindButton_=button("Load binding…");bindButton_->setToolTip("Load the original WeightLab binding v2 to authorize exact expert export");connect(bindButton_,&QPushButton::clicked,this,[this]{chooseBinding();});cmd->addWidget(bindButton_);
     exportButton_=button("Export expert .moex");exportButton_->setToolTip("Export one hash-bound expert to WeightLab MOEX v2");exportButton_->setEnabled(false);connect(exportButton_,&QPushButton::clicked,this,[this]{chooseExport();});cmd->addWidget(exportButton_);bl->addWidget(command);
     auto*split=new QSplitter(Qt::Horizontal);split->setChildrenCollapsible(false);bl->addWidget(split,1);
-    auto*left=new QFrame;left->setObjectName("panel");left->setMinimumWidth(220);left->setMaximumWidth(400);auto*ll=new QVBoxLayout(left);ll->setContentsMargins(12,12,12,12);ll->setSpacing(9);
+    auto*left=new QFrame;explorerPanel_=left;left->setObjectName("panel");left->setMinimumWidth(220);left->setMaximumWidth(400);auto*ll=new QVBoxLayout(left);ll->setContentsMargins(12,12,12,12);ll->setSpacing(9);
     ll->addWidget(label("01 / EXPLORE","eyebrow"));ll->addWidget(label("Model hierarchy","section"));
     search_=new QLineEdit;search_->setPlaceholderText("Search tensors, layer, dtype…");search_->setClearButtonEnabled(true);search_->setAccessibleName("Search checkpoint tensors");connect(search_,&QLineEdit::textChanged,this,[this]{treeRebuild();});ll->addWidget(search_);
     treeCount_=label("No tensors loaded","muted");ll->addWidget(treeCount_);
@@ -323,7 +324,7 @@ void MainWindow::build(){
     auto*spreadValue=label("58%","small");spreadLayout->addWidget(spreadLabel);spreadLayout->addWidget(spread);spreadLayout->addWidget(spreadValue);
     connect(spread,&QSlider::valueChanged,this,[this,spreadValue](int n){viewport_->setSeparation(n);spreadValue->setText(QString::number(n)+"%");});
     spreadControls_->hide();pages->addWidget(spreadControls_);pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
-    auto*right=new QFrame;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new InspectorScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetNoConstraint);scroll->setInspector(inspectorContent_);outerRight->addWidget(scroll);
+    auto*right=new QFrame;inspectorPanel_=right;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new InspectorScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetNoConstraint);scroll->setInspector(inspectorContent_);outerRight->addWidget(scroll);
     rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);inspectorTitle_->setTextFormat(Qt::PlainText);inspectorTitle_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
     rl->addWidget(label("Weight sample","section"));heatmap_=new Heatmap;rl->addWidget(heatmap_);sampleText_=label("Read-only bytes, never fabricated values.","small");sampleText_->setWordWrap(true);rl->addWidget(sampleText_);verifySampleButton_=button("Verify & sample chunk");verifySampleButton_->setVisible(false);connect(verifySampleButton_,&QPushButton::clicked,this,[this]{verifySelectedSample();});rl->addWidget(verifySampleButton_);
@@ -331,7 +332,19 @@ void MainWindow::build(){
     split->setStretchFactor(0,0);split->setStretchFactor(1,1);split->setStretchFactor(2,0);split->setSizes({264,790,338});
     all->addWidget(body,1);footer_=label("Ready · Open a local file to begin.","footer");footer_->setAccessibleName("Status");all->addWidget(footer_);
 }
-void MainWindow::resizeEvent(QResizeEvent*event){QMainWindow::resizeEvent(event);setShortScreen(event->size().height()<680);}
+void MainWindow::resizeEvent(QResizeEvent*event){QMainWindow::resizeEvent(event);setShortScreen(event->size().height()<680);setNarrowLayout(event->size().width()<970);}
+void MainWindow::setNarrowLayout(bool on){
+    if(!paneSwitch_||!inspectorPanel_||narrow_==on)return;
+    auto*split=qobject_cast<QSplitter*>(explorerPanel_->parentWidget());if(!split)return;
+    narrow_=on;paneSwitch_->setVisible(on);regularHero_->setVisible(!on);
+    if(on){wideSplitSizes_=split->sizes();split->insertWidget(0,inspectorPanel_);showNarrowSide(inspectSide_);}
+    else{split->insertWidget(2,inspectorPanel_);explorerPanel_->show();inspectorPanel_->show();if(wideSplitSizes_.size()==3)split->setSizes(wideSplitSizes_);}
+}
+void MainWindow::showNarrowSide(bool inspect){
+    if(!narrow_)return;
+    inspectSide_=inspect;explorerPanel_->setVisible(!inspect);inspectorPanel_->setVisible(inspect);chooseInspect_->setChecked(inspect);chooseExplore_->setChecked(!inspect);
+    if(auto*s=qobject_cast<QSplitter*>(explorerPanel_->parentWidget()))s->setSizes({inspect?285:0,inspect?0:250,qMax(320,width()-(inspect?315:280))});
+}
 void MainWindow::setShortScreen(bool compact){
     if(!atlasLayout_||shortScreen_==compact)return;
     shortScreen_=compact;
