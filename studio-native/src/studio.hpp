@@ -1,3 +1,4 @@
+#include "kimi-preflight.hpp"
 #include <QtWidgets/QSlider>
 #pragma once
 #include "core.hpp"
@@ -70,6 +71,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);

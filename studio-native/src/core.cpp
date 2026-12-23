@@ -1,3 +1,4 @@
+#include "kimi-preflight.hpp"
 #include "batch-plan.hpp"
 #include "core.hpp"
 #include "catalog.hpp"
@@ -311,4 +312,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "full-score-core.inc"
 #include "quant-lens-core.inc"
 #include "expert-interchange.inc"
+#include "kimi-preflight-core.inc"
 }

@@ -422,6 +422,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "token-contrast-view.inc"
 #include "quant-lens-view.inc"
 #include "interchange-view.inc"
+#include "kimi-preflight-view.inc"
 #include "catalog-view.inc"
 #include "action-picker.inc"
 void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;WeightLab evaluation report (*.json);;All files (*)");if(p.isEmpty())return;if(p.endsWith(".json",Qt::CaseInsensitive)&&!p.endsWith(".safetensors.index.json",Qt::CaseInsensitive)){try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}return;}openModelAsync(p);}
