@@ -8,9 +8,10 @@ protected:
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),QColor("#10202b"));hits.clear();
         const int firstG=(group/12)*12,firstS=(shard/12)*12,G=qMin(12,data.groups.size()-firstG),S=qMin(12,data.shards.size()-firstS);
         if(G<=0||S<=0)return;
-        const double sx=qMin(24.,(width()-28.)/(G+S+1.)),sy=qMin(sx*.43,(height()-64.)/(G+S+3.));double maxZ=qMin(54.,qMax(16.,height()*.24));
-        const double x0=(width()-(S-G)*sx)*.5,y0=18.+maxZ;
-        p.setFont(uiFont(8));p.setPen(Muted);p.drawText(QRect(8,2,width()-16,14),Qt::AlignLeft,QString("↙ GROUPS %1–%2   /   ↘ SHARDS %3–%4   /   HEIGHT = LOG NAME COUNT").arg(firstG+1).arg(firstG+G).arg(firstS+1).arg(firstS+S));
+        const double sx=qMin(24.,(width()-28.)/(G+S+1.)),sy=qMin(sx*.43,(height()-80.)/(G+S+3.));double maxZ=qMin(54.,qMax(16.,height()*.24));
+        const double x0=(width()-(S-G)*sx)*.5,y0=33.+maxZ;
+        p.setFont(uiFont(8));p.setPen(Muted);p.drawText(QRect(8,2,width()-16,14),Qt::AlignLeft,QString("↙ Groups %1–%2   /   ↘ Shards %3–%4").arg(firstG+1).arg(firstG+G).arg(firstS+1).arg(firstS+S));
+        p.drawText(QRect(8,16,width()-16,15),Qt::AlignLeft,"Height = log indexed name count");
         for(int sum=0;sum<G+S-1;++sum)for(int row=0;row<G;++row){const int col=sum-row;if(col<0||col>=S)continue;int gi=firstG+row,si=firstS+col;
             auto it=data.cells.constFind(catalogCell(gi,si));int names=it==data.cells.cend()?0:it.value().size();bool selected=gi==group&&si==shard;double x=x0+(col-row)*sx,y=y0+(row+col)*sy;
             double z=names?3+(maxZ-3)*std::log1p(double(names))/std::log1p(double(qMax(1,data.largestCell))):0;QPointF back(x,y),right(x+sx*.93,y+sy*.93),front(x,y+sy*1.86),left(x-sx*.93,y+sy*.93),up(0,-z);

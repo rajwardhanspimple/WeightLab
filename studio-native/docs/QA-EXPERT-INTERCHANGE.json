@@ -1,0 +1,38 @@
+{
+  "source": "ibm-granite/granite-3.1-1b-a400m-instruct",
+  "revision": "0da7a48b0276d500ce5922fd2b33944091fc6c09",
+  "externalReader": "syoyo/safetensors-cpp@af90b6c3006cdcecf8b7d7254f5f32d301728acc",
+  "externalHeaderSHA256": "3ffa186c6ae7f268d48a7b4e323803ad05a2b85a17d74e77a9494e2fb40b4379",
+  "verifiedStoredExpertBytes": 6291456,
+  "results": [
+    {
+      "archiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+      "standaloneSHA256": "1b15008dbbdded506e3f4fd5fa09458802fb75bf2869f568407b2fbaaba8384a",
+      "restoredSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+      "dependencies": 3,
+      "verifiedPayloadBytes": 3145728,
+      "changedRoleRejected": true,
+      "physicalReorderSupported": true,
+      "precision": "BF16",
+      "layer": 0,
+      "slot": 0,
+      "externalResavedSafeTensorsSHA256": "b9be16a8b93288e76718cc4622352ecae92e5283614681eceb7426f6dd8812bf",
+      "externalRestoredMOEXSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f"
+    },
+    {
+      "archiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+      "standaloneSHA256": "d95c88351ad2fa19be4c87e5f8194b396b339ff3938eae8de63f40c3f3423d1d",
+      "restoredSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+      "dependencies": 3,
+      "verifiedPayloadBytes": 3145728,
+      "changedRoleRejected": true,
+      "physicalReorderSupported": true,
+      "precision": "BF16",
+      "layer": 23,
+      "slot": 31,
+      "externalResavedSafeTensorsSHA256": "a5a352b4d949a26b9c3bc4188c6b954b0ba42f9e1bbe7761e7c38af2df1a1c64",
+      "externalRestoredMOEXSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045"
+    }
+  ],
+  "scope": "Six BF16 payloads from two trained experts. Narrow 12-dependency NVFP4 has separate synthetic native coverage only. No inference, model edits, quantization or transplants."
+}

@@ -70,6 +70,7 @@ protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
+void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showProbeResults(const QJsonObject&,QWidget*parent=nullptr);
 class MainWindow final:public QMainWindow {
 public:
@@ -135,6 +136,7 @@ private:
     QPushButton*redirect_=nullptr;
     void chooseGranitePreset();
     void chooseProbe();
+    void chooseInterchange();
     QPushButton*probe_=nullptr;
     void chooseMaterialization();
     QPushButton*materialize_=nullptr;

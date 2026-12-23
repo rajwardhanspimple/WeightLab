@@ -86,6 +86,7 @@ Model safeModel(QFile&f,Model m,const Progress&progress){
     int seen=0;for(auto it=o.begin();it!=o.end();++it){
       if((seen++&511)==0)report(progress,"Validating tensor descriptors",seen,o.size());
       if(it.key()=="__metadata__"){require(it.value().isObject(),"Metadata must be object");auto meta=it.value().toObject();for(auto v:meta)require(v.isString(),"Non-string SafeTensors metadata");
+        m.expertInterchange=meta.value("weightlab.interchange").toString()=="weightlab.expert-safetensors/1";
         if(meta.contains("weightlab_parent_sha256"))m.conversionParent=meta["weightlab_parent_sha256"].toString();
         continue;}
       require(it.value().isObject(),"Bad tensor descriptor");auto d=it.value().toObject();fields(d,{"dtype","shape","data_offsets"});
@@ -295,4 +296,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "materialize.inc"
 #include "catalog-core.inc"
 #include "probe-core.inc"
+#include "expert-interchange.inc"
 }
