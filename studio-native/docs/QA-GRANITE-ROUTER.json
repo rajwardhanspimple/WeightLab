@@ -1,0 +1,15 @@
+{
+  "originalSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "outputSHA256": "451118d0ed56482325297873564c9905f62d9beb35e4046030cabc0c1a28fa48",
+  "layer": 0,
+  "slots": [
+    0,
+    7
+  ],
+  "targetBytes": 4096,
+  "protectedBytes": 2669279000,
+  "actualChangedBytes": 3494,
+  "diagnosticVectors": 36,
+  "untiedVectorsWithOrderedTopKChange": 17,
+  "scope": "router-only fixed-vector diagnostic; no natural token frequency or full-model quality result"
+}

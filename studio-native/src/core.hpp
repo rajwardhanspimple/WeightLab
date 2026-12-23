@@ -73,10 +73,10 @@ TransferPlan transferExpert(const QString& archive, const QString& target, const
                             int slot, const QString& destination={},const QString& expectedManifest={},
                             const Progress& progress={});
 struct ReindexPlan {
-    QString sourceSha,review,outputSha,output;QJsonArray edits;int layer=-1,a=-1,b=-1;U64 planned=0,protectedBytes=0;
+    QString sourceSha,review,outputSha,output;QJsonArray edits,audition;bool routerOnly=false;int layer=-1,a=-1,b=-1;U64 planned=0,protectedBytes=0;
     QJsonObject json()const;
 };
-ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={});
+ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={},bool routerOnly=false);
 struct EvidenceContrast {QString treatment,reference,reason;double gain=0,low=0,high=0;bool hasInterval=false;};
 struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<double,double>> arms;QVector<EvidenceContrast> contrasts;};
 struct EvidenceReport {QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};

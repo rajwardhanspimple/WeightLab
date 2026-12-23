@@ -69,6 +69,7 @@ void verifyRoleTaxonomy(){
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
 #include "router-tests.inc"
+#include "redirect-tests.inc"
 #include "scope-tests.inc"
 #include "granite-tests.inc"
 #include "evidence-tests.inc"
@@ -83,7 +84,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
     verifyNeutralWidth(fd,tmp.path(),proof);
-    verifyRouterCore(fd,tmp.path(),proof);
+    verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
     verifyEvidence(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
@@ -165,7 +166,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     auto rel=transfer->mapTo(sc->viewport(),QPoint(0,0));qInfo()<<"Short desktop scroll geometry"<<w.size()<<sc->viewport()->size()<<sc->widget()->size()<<rel<<transfer->size()<<sc->verticalScrollBar()->value()<<sc->verticalScrollBar()->maximum();assertTest(sc->viewport()->rect().contains(QRect(rel,transfer->size())),"last expert action is fully reachable");
     auto shortProof=w.grab();assertTest(!shortProof.isNull()&&shortProof.save(QDir(proof).filePath("16-short-screen.png")),"short logical work-area capture");
     assertTest(w.openModel(src,false)&&w.openBinding(binding,false),"short screen bound target");a.processEvents();
-    verifyRouterUi(w,proof);
+    verifyRouterUi(w,proof);verifyRedirectReview(w,proof);
     w.activateWindow();a.processEvents();sc->ensureWidgetVisible(transfer);transfer->setFocus(Qt::TabFocusReason);a.processEvents();
     auto*realOpen=w.findChild<QPushButton*>("primary");
     qInfo()<<"Short-screen input check"<<bool(realOpen)<<(realOpen&&realOpen->isEnabled())<<transfer->isEnabled()<<transfer->hasFocus()<<transfer->mapTo(sc->viewport(),QPoint())<<transfer->size()<<sc->viewport()->rect();
@@ -225,6 +226,12 @@ int main(int argc,char**argv){
     QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=4){std::cerr<<"Usage: weightlab-studio --granite-binding LOCAL_CHECKPOINT LAYER\n";return 2;}
     bool ok=false;int layer=args[3].toInt(&ok);if(!ok)return 2;try{auto b=knownGraniteBinding(args[2],layer);std::cout<<QJsonDocument(b.source).toJson(QJsonDocument::Indented).toStdString();return 0;}
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&(QByteArray(argv[1])=="--plan-router-redirect"||QByteArray(argv[1])=="--apply-router-redirect")){
+    QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-router-redirect";
+    if(v.size()!=(apply?8:6)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors\n";return 2;}
+    bool yes=false,also=false;auto a=v[4].toInt(&yes),b=v[5].toInt(&also);if(!yes||!also)return 2;
+    try{auto o=reindexSlots(v[2],readBinding(v[3]),a,b,apply?v[7]:QString{},apply?v[6]:QString{}, {},true);std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   if(argc>=2&&QByteArray(argv[1])=="--plan-reindex"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B\n";return 2;}

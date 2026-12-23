@@ -1,6 +1,6 @@
 # WeightLab Studio — native desktop candidate
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, no Python, no remote service, no model inference. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, no Python, no remote service, and no whole-language-model inference. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
 
 ## Build
 
@@ -99,3 +99,5 @@ Optional public-metadata check: supply the pinned [IBM Granite 3.1 1B A400M Base
 Combine a complete local SafeTensors shard set into a verified new single-file checkpoint: [guide](docs/COMBINE-SHARDS.md).
 
 Inspect an isolated floating-point expert on explicit hidden-coordinate vectors: [Probe Lab](docs/PROBE-LAB.md).
+
+[Router-only policy redirects](docs/ROUTER-REDIRECT.md) intentionally move routing regions without moving any expert weights.
