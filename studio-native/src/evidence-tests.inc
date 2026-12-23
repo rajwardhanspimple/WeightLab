@@ -15,6 +15,16 @@ void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
             bool capture=d->grab().save(QDir(proof).filePath("23-evidence-desk.png"));selector->setCurrentIndex(1);app.processEvents();for(auto*b:buttons->buttons())if(b->text()=="Copy comparison values")b->click();
             checked=capture&&d->isVisible()&&QApplication::clipboard()->text().contains("interval unavailable")&&QApplication::clipboard()->text().contains("8 independent groups");}
         d->reject();});showEvidenceDialog(r);assertTest(checked,"actual native domain selector / comparison copy without dismissing");
+    auto rejects=[&](const QJsonObject&obj,const QString&tag){QString fn=QDir(tmp).filePath(tag+".json");putNew(fn,QJsonDocument(obj).toJson());try{readEvidence(fn);return false;}catch(const Error&){return true;}};
+    auto conflicting=contrast;conflicting["gain"]=-.123;auto invalidSlice=slice;invalidSlice["contrasts"]=QJsonArray{conflicting};
+    auto invalidReport=report;auto problem=q;problem["overall"]=invalidSlice;invalidReport["quality"]=problem;assertTest(rejects(invalidReport,"overall-gain-conflict"),"contradictory overall gain refused");
+    auto invalidDomain=dom;invalidDomain["contrasts"]=QJsonArray{conflicting};problem=q;problem["domains"]=QJsonArray{invalidDomain};invalidReport["quality"]=problem;
+    assertTest(rejects(invalidReport,"domain-gain-conflict"),"contradictory domain gain refused");
+    auto invalidArms=slice["arms"].toObject();auto wrongPpl=treatment;wrongPpl["perplexity"]=2.;invalidArms["candidate"]=wrongPpl;invalidSlice=slice;invalidSlice["arms"]=invalidArms;
+    problem=q;problem["overall"]=invalidSlice;invalidReport["quality"]=problem;assertTest(rejects(invalidReport,"perplexity-conflict"),"inconsistent NLL and perplexity refused");
+    auto outside=contrast;outside["confidenceInterval"]=QJsonArray{-.06,-.03};auto goodSlice=slice;goodSlice["contrasts"]=QJsonArray{outside};auto goodQ=q;goodQ["overall"]=goodSlice;
+    auto good=report;good["quality"]=goodQ;QString goodPath=QDir(tmp).filePath("interval-not-containing-point.json");putNew(goodPath,QJsonDocument(good).toJson());
+    assertTest(readEvidence(goodPath).slices.first().contrasts.first().hasInterval,"interval need not contain point estimate");
     auto identityOff=report;identityOff["identityControl"]=QJsonObject{{"passed",false},{"groups",24},{"mismatchingGroups",1}};auto off=QDir(tmp).filePath("identity-fail.json");putNew(off,QJsonDocument(identityOff).toJson());assertTest(!readEvidence(off).identity,"failed identity disclosed");
     auto broken=report;broken["identityControl"]=QJsonObject{{"passed",true},{"groups",24},{"mismatchingGroups",1}};auto b=QDir(tmp).filePath("inconsistent-report.json");putNew(b,QJsonDocument(broken).toJson());bool denied=false;try{readEvidence(b);}catch(...){denied=true;}assertTest(denied,"inconsistent control is not endorsed");
     auto reversed=contrast;reversed["confidenceInterval"]=QJsonArray{.5,-.2};auto invalid=slice;invalid["contrasts"]=QJsonArray{reversed};auto badQ=q;badQ["overall"]=invalid;auto bad=report;bad["quality"]=badQ;

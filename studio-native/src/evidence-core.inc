@@ -18,12 +18,17 @@ EvidenceReport readEvidence(const QString&path){
     auto summary=[&](const QString&name,const QJsonObject&o){
         EvidenceSlice v;v.name=name;v.groups=int(integer(o["independentGroups"],1,10000000,"independent groups"));v.tokens=integer(o["scoredTokens"],1,MaxExactJson,"scored tokens");
         auto arms=o["arms"].toObject();require(arms.size()>=2&&arms.size()<=12,"Unsupported arm count");
-        for(auto it=arms.begin();it!=arms.end();++it){require(it.key().size()<=120,"Arm label too long");auto ob=it.value().toObject();double nll=num(ob["meanNll"]),pp=num(ob["perplexity"]);require(nll>=0&&pp>=1,"Invalid NLL/perplexity range");v.arms[it.key()]={nll,pp};}
+        for(auto it=arms.begin();it!=arms.end();++it){require(it.key().size()<=120,"Arm label too long");auto ob=it.value().toObject();double nll=num(ob["meanNll"]),pp=num(ob["perplexity"]);require(nll>=0&&pp>=1,"Invalid NLL/perplexity range");
+            require(std::abs(std::log(pp)-nll)<=1e-11*qMax(1.0,nll),"Perplexity conflicts with reported mean NLL in "+name+": "+it.key());
+            v.arms[it.key()]={nll,pp};}
         require(v.arms.contains("baseline")&&v.arms.contains("identity"),"Missing baseline or identity arm");
         const auto items=o["contrasts"].toArray();require(!items.isEmpty()&&items.size()<=20,"Unsupported contrast count");
         for(const auto&item:items){auto c=item.toObject();EvidenceContrast k;k.treatment=txt(c["treatment"],120);k.reference=txt(c["reference"],120);
             require(v.arms.contains(k.treatment)&&v.arms.contains(k.reference)&&k.treatment!=k.reference,"Contrast references absent or duplicate arm");
-            k.gain=num(c["gain"]);k.reason=c["limitation"].isString()?txt(c["limitation"],420):QString();
+            k.gain=num(c["gain"]);const double ref=v.arms[k.reference].first,trt=v.arms[k.treatment].first;
+            const double tol=1e-12+32*std::numeric_limits<double>::epsilon()*qMax(1.,qMax(std::abs(ref),std::abs(trt)));
+            require(std::abs(k.gain-(ref-trt))<=tol,"Contrast gain conflicts with the reported arm NLLs in "+name+": "+k.treatment+" / "+k.reference);
+            k.reason=c["limitation"].isString()?txt(c["limitation"],420):QString();
             auto ci=c["confidenceInterval"];if(ci.isArray()){auto a=ci.toArray();require(a.size()==2,"Expected two confidence interval bounds");k.low=num(a[0]);k.high=num(a[1]);require(k.low<=k.high,"Reversed confidence interval");k.hasInterval=true;}
             else require(ci.isNull(),"Missing confidence interval status");
             v.contrasts<<k;}
