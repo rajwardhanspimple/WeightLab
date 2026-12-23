@@ -73,6 +73,7 @@ private:Sample sample_;
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);
+void showTokenContrast(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenScore(const QJsonObject&,QWidget*parent=nullptr);
 void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
 void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -161,6 +162,7 @@ private:
     void chooseRoutedStudy();
     void chooseCausalReplay();
     void chooseTokenScore();
+    void chooseTokenContrast();
     QPushButton*tokenScore_=nullptr;
     QPushButton*causalReplay_=nullptr;
     void chooseQuantLens();

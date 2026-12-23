@@ -417,6 +417,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "routed-study-view.inc"
 #include "causal-view.inc"
 #include "full-score-view.inc"
+#include "token-contrast-view.inc"
 #include "quant-lens-view.inc"
 #include "interchange-view.inc"
 #include "catalog-view.inc"

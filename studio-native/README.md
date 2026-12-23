@@ -1,6 +1,6 @@
 # WeightLab Studio — native desktop candidate
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; it is not a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; a separate fixed four-condition experiment can compare one pinned expert across up to three targets. Neither is a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
 
 ## Build
 
@@ -129,3 +129,5 @@ Trace actual token embeddings through one causal trained Granite decoder block a
 [T5 encoder/decoder role coverage](docs/T5-DENSE.md): ordinary and gated dense projections are not experts.
 
 On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore and Inspect without losing the current tensor. See [native workspace layout](docs/DESIGN.md).
+
+[Full token conditions](docs/TOKEN-CONDITIONS.md): independently recompute original, identity, same-model sibling and one pinned Instruct donor through all 24 blocks. Honest per-target signed changes, no checkpoint edits or training.
