@@ -4,13 +4,13 @@ import fs from 'node:fs';import path from 'node:path';
 const cat=xs=>Buffer.concat(xs),varint=x=>{let a=[],n=BigInt(x);while(n>=128n){a.push(Number((n&127n)|128n));n>>=7n;}a.push(Number(n));return Buffer.from(a);};
 const k=(f,w)=>varint(f*8+w),i=(f,v)=>cat([k(f,0),varint(v)]),s=(f,v)=>{let a=Buffer.isBuffer(v)?v:Buffer.from(v);return cat([k(f,2),varint(a.length),a]);};
 const attr=(name,v)=>typeof v==='number'?cat([s(1,name),i(3,v),i(20,2)]):cat([s(1,name),...v.map(x=>i(8,x)),i(20,7)]);
-export function saveCausalGraph(out,rows,weights){
+export function saveCausalGraph(out,rows,weights,embeddingScale=12){
  const T=rows.length,H=1024,D=64,Q=16;let vals=[],ops=[],outputs=[],id=0;
  const value=(name,dims,a,type=11)=>{let bytes=Buffer.alloc(a.length*(type===9?1:8));if(type===9){for(let j=0;j<a.length;j++)bytes[j]=a[j]?1:0;}else if(type===11)for(let j=0;j<a.length;j++)bytes.writeDoubleLE(a[j],j*8);else for(let j=0;j<a.length;j++)bytes.writeBigInt64LE(BigInt(a[j]),j*8);vals.push(s(5,cat([...dims.map(n=>i(1,n)),i(2,type),s(8,name),s(9,bytes)])));return name;};
  const op=(opname,ins,attrs={},name='v'+id++)=>{ops.push(s(1,cat([...ins.map(v=>s(1,v)),s(2,name),s(4,opname),...Object.entries(attrs).map(([n,v])=>s(5,attr(n,v)))])));return name;};
  const output=(name,dims)=>{const shape=cat(dims.map(z=>s(1,i(1,z))));const tensor=cat([i(1,11),s(2,shape)]);outputs.push(s(12,cat([s(1,name),s(2,s(1,tensor))])));return name;};
  const tr=(name,rows,cols,a)=>{const m=new Float64Array(rows*cols);for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)m[c*rows+r]=a[r*cols+c];return value(name,[cols,rows],m);};
- const scalar=(n,v)=>value(n,[],[v]);const eps=scalar('eps',1e-6),emb=scalar('es',12),res=scalar('rs',.22),scale=scalar('as',1/64);
+ const scalar=(n,v)=>value(n,[],[v]);const eps=scalar('eps',1e-6),emb=scalar('es',embeddingScale),res=scalar('rs',.22),scale=scalar('as',1/64);
  const X=op('Mul',[value('embeddings',[T,H],rows.flatMap(x=>Array.from(x))),emb]);const norm=(x,weight,name)=>op('Mul',[op('Div',[x,op('Sqrt',[op('Add',[op('ReduceMean',[op('Mul',[x,x])],{axes:[1],keepdims:1}),eps])])]),weight],{},name);
  const first=norm(X,value('norm1',[H],weights.n1),'normed');let q=op('MatMul',[first,tr('query_w',H,H,weights.q)]),key=op('MatMul',[first,tr('key_w',512,H,weights.k)]),v=op('MatMul',[first,tr('value_w',512,H,weights.v)]);
  let cos=[],sin=[],mask=[];for(let t=0;t<T;t++){for(let j=0;j<D;j++){let f=t*1500000**(-2*(j%(D/2))/D);cos.push(Math.cos(f));sin.push(Math.sin(f));}for(let n=0;n<T;n++)mask.push(n<=t?0:-Infinity);}

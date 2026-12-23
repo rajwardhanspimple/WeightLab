@@ -1,6 +1,6 @@
 # WeightLab Studio — native desktop candidate
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, no Python, no remote service, and no whole-language-model inference. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; it is not a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
 
 ## Build
 
@@ -12,6 +12,8 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
 On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For private packages and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
+
+- [Original token score](docs/WHOLE-TOKEN-SCORE.md): run the real pinned Granite Base end to end on a tiny sequence of known token IDs, inspect target likelihood, rank, route and per-layer residuals, and copy the receipt.
  
 - [Routed Response Lab](docs/ROUTED-STUDY.md) compares the pinned trained Granite Base MoE block and two reported same-architecture expert conditions on explicit diagnostic vectors, without writing weights or rerunning a token holdout.
  
