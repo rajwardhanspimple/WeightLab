@@ -52,8 +52,8 @@ void MainWindow::annotateSelection(){
     const int page=pos<0?hierarchyPages_.value(selectedLayer_,0):pos/hierarchyPageSize;
     populateHierarchy(selectedLayer_,page);
     group->setExpanded(true);auto*row=pos<0?group:group->child(pos%hierarchyPageSize);
-    if(row){tree_->setCurrentItem(row);tree_->scrollToItem(row);}
     updateHierarchyControls();
+    if(row){tree_->setCurrentItem(row);tree_->scrollToItem(row);}
 }
 void MainWindow::treeRebuild(){
     QScopedValueRollback<bool> guard(rebuilding_,true);
@@ -78,4 +78,11 @@ void MainWindow::treeRebuild(){
     // Expand a single matching group even if the inspector has a hidden selection.
     if(!filter.isEmpty()&&hierarchyGroups_.size()==1){int l=hierarchyGroups_.firstKey();populateHierarchy(l,0);hierarchyGroups_[l]->setExpanded(true);}
     annotateSelection();
+    // Restoring the pager after filtering reduces the tree height. Recenter
+    // the same surviving selection after Qt has applied that layout request.
+    const QPersistentModelIndex pinned(tree_->currentIndex());
+    if(pinned.isValid()&&selectedTensor_>=0)QTimer::singleShot(0,tree_,[this,pinned]{
+        if(pinned.isValid()&&pinned==tree_->currentIndex()&&tree_->currentItem())
+            tree_->scrollToItem(tree_->currentItem(),QAbstractItemView::PositionAtCenter);
+    });
 }
