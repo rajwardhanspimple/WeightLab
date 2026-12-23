@@ -126,6 +126,8 @@ private:
     void chooseBinding();
     void chooseExport();
     void chooseTransfer();
+    void chooseReindex();
+    QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);
     void annotateSelection();

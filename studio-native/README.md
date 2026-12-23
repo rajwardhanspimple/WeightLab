@@ -77,3 +77,7 @@ Stack keeps the entire vertical overview. **Exploded** reorganizes the *same* st
 ## Exact intermediate-width translation
 
 For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.
+
+## Router and expert coordinate edit
+
+**Exchange router + expert slots…** moves two existing bound expert payloads and their associated router rows together into a separately saved copy. Review every range/digest in the native dialog or with `--plan-reindex TARGET BINDING A B`. Every unrelated byte remains untouched; repeating the exchange restores the input. Different top-k tie-breaking may change behavior; this is not arbitrary router training. [Contract and tested limits](docs/NO-TRAINING-TRANSFERS.md#router-lab-explicit-slot-relabeling).
