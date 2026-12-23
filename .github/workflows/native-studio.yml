@@ -1,0 +1,97 @@
+name: Native Studio Verify
+
+on:
+  push:
+    branches:
+      - 'native-studio/**'
+    paths:
+      - 'studio-native/**'
+      - 'archives/WeightLab-v2.6-Basalt.zip'
+      - 'archives/SHA256SUMS.txt'
+      - '.github/workflows/native-studio.yml'
+  pull_request:
+    paths:
+      - 'studio-native/**'
+      - 'archives/WeightLab-v2.6-Basalt.zip'
+      - 'archives/SHA256SUMS.txt'
+      - '.github/workflows/native-studio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Install Qt 5 native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev cmake ninja-build g++
+      - name: Verify archive and build native executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd archives && sha256sum -c SHA256SUMS.txt)
+          mkdir ci-fixtures
+          (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
+          cmake -S studio-native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --parallel 2
+      - name: Run native synthetic core and actual offscreen widget checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux | tee proof/linux-test.log
+          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux-dpi125 | tee proof/linux-dpi125.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: native-linux-synthetic-proofs
+          path: proof/
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt5-base
+      - name: Verify archive and compile Windows native executable
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          (cd archives && sha256sum -c SHA256SUMS.txt)
+          mkdir ci-fixtures
+          (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
+          cmake -S studio-native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --parallel 2
+      - name: Run Windows native synthetic core and actual offscreen widget checks
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows | tee proof/windows-test.log
+          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows-dpi125 | tee proof/windows-dpi125.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: native-windows-synthetic-proofs
+          path: proof/
+          if-no-files-found: warn
+          retention-days: 7
