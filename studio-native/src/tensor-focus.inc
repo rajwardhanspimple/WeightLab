@@ -9,7 +9,7 @@ class TensorPlate final:public QWidget{
     const Tensor*t_=nullptr;QColor tone_;qreal yaw_=-.64,pitch_=.40;QPoint last_;bool drag_=false;
 public:
     TensorPlate(){setMinimumSize(230,130);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);setFocusPolicy(Qt::StrongFocus);setAccessibleName("Tensor geometry plate");setToolTip("Drag to orbit; arrow keys rotate; R resets the specimen camera. The model camera is unchanged.");setCursor(Qt::OpenHandCursor);}
-    void display(const Tensor&t){t_=&t;tone_=roleColor(t.role);setAccessibleDescription(QString("%1, %2, shape %3. Log-compressed last three axes; guide lines are not individual values.").arg(t.name,t.dtype,shapeString(t.shape)));update();}
+    void display(const Tensor&t){t_=&t;tone_=roleColor(t.role);setAccessibleDescription(QString("%1, %2, shape %3. %4. %5. Log-compressed, guide lines are not individual values.").arg(t.name,t.dtype,shapeString(t.shape),t.shape.size()>3?QString("Last 3 of %1 stored axes").arg(t.shape.size()):QString("All %1 stored axes").arg(t.shape.size()),t.elements?QString("Stored nonempty tensor"):QString("Empty tensor; no filled volume")));update();}
     void reset(){yaw_=-.64;pitch_=.40;update();}
 protected:
     void keyPressEvent(QKeyEvent*e)override{switch(e->key()){case Qt::Key_Left:yaw_-=.13;break;case Qt::Key_Right:yaw_+=.13;break;case Qt::Key_Up:pitch_=qMin(1.22,pitch_+.12);break;case Qt::Key_Down:pitch_=qMax(-1.22,pitch_-.12);break;case Qt::Key_R:reset();return;default:QWidget::keyPressEvent(e);return;}update();e->accept();}
@@ -18,7 +18,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent*e)override{if(e->button()==Qt::LeftButton){drag_=false;setCursor(Qt::OpenHandCursor);}}
     void paintEvent(QPaintEvent*)override{
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);QLinearGradient bg(0,0,width(),height());bg.setColorAt(0,QColor("#102431"));bg.setColorAt(.65,QColor("#0c1725"));bg.setColorAt(1,QColor("#111b30"));p.fillRect(rect(),bg);if(!t_)return;
-        const auto&t=*t_;const int rank=t.shape.size();p.setFont(uiFont(8,QFont::DemiBold));p.setPen(QColor("#9ab3c5"));p.drawText(QRect(11,4,width()-22,16),Qt::AlignVCenter,"SPECIMEN PLATE    /    STORED GEOMETRY");p.setPen(QPen(QColor("#2b4757"),1));p.drawLine(11,24,width()-11,24);
+        const auto&t=*t_;const int rank=t.shape.size();p.setFont(uiFont(8,QFont::DemiBold));p.setPen(QColor("#9ab3c5"));p.drawText(QRect(11,4,width()-22,16),Qt::AlignVCenter,t.elements?"SPECIMEN PLATE    /    STORED GEOMETRY":"EMPTY TENSOR    /    0 STORED ELEMENTS");p.setPen(QPen(QColor("#2b4757"),1));p.drawLine(11,24,width()-11,24);
         const QRectF area(5,28,width()-10,qMax(46,height()-63));p.save();p.setClipRect(area);
         auto ext=[&](int back){if(rank<=back)return .22;return .48+std::log2(1.+double(t.shape[rank-1-back]));};
         const qreal max=qMax(ext(0),qMax(ext(1),ext(2)));const QVector3D h(float(ext(0)/max*1.35),float(ext(1)/max*1.35),float(ext(2)/max*1.35));
@@ -32,12 +32,12 @@ protected:
         struct Side{QPolygonF points;qreal depth;int f;};QVector<Side>surfaces;
         for(int f=0;f<6;++f){QPolygonF poly;qreal z=0;for(int j=0;j<4;++j){auto vertex=map(v[fi[f][j]]);poly<<proj(vertex);z+=rot(vertex).z();}surfaces<<Side{poly,z/4,f};}
         std::sort(surfaces.begin(),surfaces.end(),[](const Side&a,const Side&b){return a.depth<b.depth;});
-        for(const auto&s:surfaces){auto poly=s.points;auto bounds=poly.boundingRect();const float lum[]={.58f,.91f,.64f,1.37f,.70f,1.02f};QColor color=shade(tone_,lum[s.f]);QLinearGradient g(bounds.topLeft(),bounds.bottomRight());g.setColorAt(0,color.lighter(130));g.setColorAt(1,color.darker(132));p.setBrush(g);p.setPen(QPen(color.lighter(164),1.0));p.drawPolygon(poly);
+        for(const auto&s:surfaces){auto poly=s.points;if(!t.elements){p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(134,170,185,132),1,Qt::DashLine));p.drawPolygon(poly);continue;}auto bounds=poly.boundingRect();const float lum[]={.58f,.91f,.64f,1.37f,.70f,1.02f};QColor color=shade(tone_,lum[s.f]);QLinearGradient g(bounds.topLeft(),bounds.bottomRight());g.setColorAt(0,color.lighter(130));g.setColorAt(1,color.darker(132));p.setBrush(g);p.setPen(QPen(color.lighter(164),1.0));p.drawPolygon(poly);
             // Etched measurement guides, intentionally bounded; no per-value or attention pattern is drawn.
             p.setPen(QPen(QColor(219,247,252,39),.65));for(int i=1;i<8;++i){qreal k=i/8.;p.drawLine(poly[0]*(1-k)+poly[1]*k,poly[3]*(1-k)+poly[2]*k);}for(int i=1;i<5;++i){qreal k=i/5.;p.drawLine(poly[0]*(1-k)+poly[3]*k,poly[1]*(1-k)+poly[2]*k);}}
         // Orientation gizmo uses actual axis IDs, not guessed semantic dimensions.
         if(area.width()>360){const QPointF origin(area.right()-36,area.bottom()-21);const QColor cc[]={QColor("#66dfce"),QColor("#8eaeff"),QColor("#efbd78")};const QVector3D axes[]={{1,0,0},{0,1,0},{0,0,1}};p.setFont(uiFont(7));for(int i=0;i<qMin(rank,3);++i){auto ax=rot(axes[i]);auto end=origin+QPointF(ax.x()*16,-ax.y()*16);p.setPen(QPen(cc[i],1.5));p.drawLine(origin,end);p.drawText(end+QPointF(1,-2),QString("d%1").arg(rank-1-i));}}
-        p.restore();p.setPen(QColor("#92a9be"));p.setFont(uiFont(8));QString axes;for(int i=qMax(0,rank-3);i<rank;++i)axes+=QString("d%1: %2   ").arg(i).arg(t.shape[i]);if(axes.isEmpty())axes="SCALAR · no stored axes";QFontMetrics fm(p.font());p.drawText(QRect(11,height()-28,width()-22,14),Qt::AlignVCenter,fm.elidedText(axes,Qt::ElideRight,width()-22));p.setFont(uiFont(7));p.drawText(QRect(11,height()-15,width()-22,12),Qt::AlignVCenter,"LOG-COMPRESSED AXES  /  GUIDE GRID, NOT VALUES");
+        p.restore();p.setPen(QColor("#92a9be"));p.setFont(uiFont(8));QString axes;for(int i=qMax(0,rank-3);i<rank;++i)axes+=QString("d%1: %2   ").arg(i).arg(t.shape[i]);if(axes.isEmpty())axes="SCALAR · no stored axes";QFontMetrics fm(p.font());p.drawText(QRect(11,height()-28,width()-22,14),Qt::AlignVCenter,fm.elidedText(axes,Qt::ElideRight,width()-22));p.setFont(uiFont(7));p.drawText(QRect(11,height()-15,width()-22,12),Qt::AlignVCenter,(rank>3?QString("LAST 3 OF %1 AXES  /  ").arg(rank):QString())+(t.elements?QString("LOG-COMPRESSED  /  GUIDE GRID, NOT VALUES"):QString("EMPTY OUTLINE  /  NO STORED VALUES")));
     }
 };
 }
