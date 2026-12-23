@@ -1,4 +1,5 @@
 #include "studio.hpp"
+#include "routed-solver.hpp"
 #include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
@@ -74,6 +75,7 @@ void verifyRoleTaxonomy(){
 #include "granite-tests.inc"
 #include "evidence-tests.inc"
 #include "tensor-focus-tests.inc"
+#include "routed-solver-tests.inc"
 #include "shard-tests.inc"
 #include "materialize-tests.inc"
 #include "probe-tests.inc"
@@ -92,7 +94,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -122,7 +124,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QByteArray raw=readBytes(src);raw[raw.size()-1]=char(raw.back()^1);auto changed=tmp.filePath("changed.safetensors");putNew(changed,raw);reject=false;try{auto changedModel=loadModel(changed);exportExpertMoex(changedModel,b,0,tmp.filePath("bad-binding.moex"));}catch(...){reject=true;}assertTest(reject,"mismatched binding fails closed");
     auto truncated=tmp.filePath("truncated.safetensors");putNew(truncated,raw.left(80));reject=false;try{loadModel(truncated);}catch(...){reject=true;}assertTest(reject,"truncated checkpoint fails closed");
     QByteArray dup="{\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]},\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}}";QByteArray dh(8,'\0');qToLittleEndian<quint64>(dup.size(),reinterpret_cast<uchar*>(dh.data()));auto duplicate=tmp.filePath("duplicate.safetensors");putNew(duplicate,dh+dup+QByteArray(4,'\0'));reject=false;try{loadModel(duplicate);}catch(...){reject=true;}assertTest(reject,"duplicate JSON keys refused");
-    MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");verifyActionPicker(w,"combine shards","Combine local shards",false,false);
+    MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");verifyActionPicker(w,"combine shards","Combine local shards",false,false);verifyActionPicker(w,"compare routed Granite responses","Compare routed Granite responses",false,false);
     assertTest(w.openModel(shardIndex,false)&&w.model()->shards.size()==2,"actual UI opens shard set");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"17-local-shard-set.png");
     verifyActionPicker(w,"combine shards","Combine local shards",true,false);verifyMaterializeReview(w,a,proof);assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
     assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
@@ -198,6 +200,7 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--bridge-expert"){
     QCoreApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --bridge-expert INPUT NEW_OUTPUT\n";return 2;}try{std::cout<<QJsonDocument(bridgeExpert(a[2],a[3])).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--routed-study"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]\n";return 2;}try{auto o=compareRoutedStudy(a[2],a[3],a.size()==5?a[4]:QString{});std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--probe-expert"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --probe-expert EXPERT.moex [LOCAL_VECTORS.json]\n";return 2;}
     try{auto r=probeExpert(a[2],a.size()==4?a[3]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}

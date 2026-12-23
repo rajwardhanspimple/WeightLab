@@ -71,6 +71,7 @@ private:Sample sample_;
 };
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showProbeResults(const QJsonObject&,QWidget*parent=nullptr);
 class MainWindow final:public QMainWindow {
 public:
@@ -138,10 +139,11 @@ private:
     QPushButton*redirect_=nullptr;
     void chooseGranitePreset();
     void chooseProbe();
+    void chooseRoutedStudy();
     void chooseInterchange();
     QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
-    QPushButton*materialize_=nullptr;
+    QPushButton*materialize_=nullptr,*routedStudy_=nullptr;
     QPushButton*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
