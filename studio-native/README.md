@@ -1,6 +1,6 @@
 # WeightLab Studio — native desktop candidate
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and no-training slot cloning. No embedded web runtime, no Python, no remote service, no model inference. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, no Python, no remote service, no model inference. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
 
 ## Build
 
@@ -35,7 +35,7 @@ Short windows compact the decorative header and secondary captions, not the font
 
 ## No-training expert slot clone
 
-This operation clones an existing expert slot into another slot of **the same bound checkpoint**, or a same-precision declared repack that independently reproduces the source slot. It does not insert foreign experts, invent a hidden-basis mapping, train, or adapt a router. Equal shapes alone do not establish compatibility.
+This operation clones an existing expert slot into another slot of **the same bound checkpoint**, or a declared derivative that independently reproduces the original slot, either byte-for-byte or after the documented numeric conversion. It does not insert foreign experts, invent a hidden-basis mapping, train, or adapt a router. Equal shapes alone do not establish compatibility.
 
 1. Open the target SafeTensors checkpoint and load its trusted binding. In the inspector, choose **Compare incoming expert…**, select a verified MOEX v2 archive, and choose the destination slot.
 2. Inspect source and target identities, the three projection ranges (or all required NVFP4 sidecars), affected and protected byte counts, and whether each range will actually change. **Copy plan JSON** provides full offsets and digests.
@@ -46,7 +46,7 @@ A read-only, display-free CLI emits the same plan as JSON:
 
     weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT
 
-Exit 0 means the described byte operation is supported; 3 means the verified inputs are incompatible or unsupported; 1 means parsing/validation failed; 2 means invalid command arguments. Only same-precision transfers are currently supported. Operations are bounded to one SafeTensors file up to 4 GiB. Cross-model, cross-basis, shard-set and arbitrary quantization/precision transfers are not implemented.
+Exit 0 means the described byte operation is supported; 3 means the verified inputs are incompatible or unsupported; 1 means parsing/validation failed; 2 means invalid command arguments. Same-precision copies and witnessed F32/F16/BF16 numeric conversions are supported; see [no-training transfer contracts](docs/NO-TRAINING-TRANSFERS.md). Numeric conversions are limited to 32 MiB per projection, measured in both encodings. Single-file target limit: 4 GiB. Foreign checkpoints/bases, dimension changes, shard-set writes and quantization conversion are not supported.
 
 ## Verification
 

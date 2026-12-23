@@ -55,6 +55,9 @@ struct TransferRange {
 };
 struct TransferPlan {
     QString verdict, reason, sourceSha, targetSha, manifest, outputSha, output;
+    QString sourcePrecision,targetPrecision;
+    double maxAbsError=0;
+    U64 roundedScalars=0;
     QStringList differences;
     QVector<TransferRange> ranges;
     int from=-1, to=-1;

@@ -1,3 +1,4 @@
+#include "float-transfer.inc"
 // Included by core.cpp to share its single graph validator and checked streaming I/O.
 QJsonObject TransferPlan::json()const {
     QJsonArray rangeArray;
@@ -7,7 +8,7 @@ QJsonObject TransferPlan::json()const {
     return {{"schema","weightlab.native-transfer/1"},{"decision",verdict},{"allowed",allowed},
         {"reason",reason},{"sourceCheckpoint",sourceSha},{"sourceSlot",from},{"targetCheckpoint",targetSha},
         {"targetSlot",to},{"archiveManifestSHA256",manifest},{"differences",QJsonArray::fromStringList(differences)},
-        {"ranges",rangeArray},{"plannedBytes",double(plannedBytes)},{"protectedBytes",double(protectedBytes)},
+        {"conversion",QJsonObject{{"sourcePrecision",sourcePrecision},{"targetPrecision",targetPrecision},{"rounding",sourcePrecision==targetPrecision?"none":"nearest, ties to even"},{"maxAbsError",maxAbsError},{"roundedScalars",double(roundedScalars)}}},{"ranges",rangeArray},{"plannedBytes",double(plannedBytes)},{"protectedBytes",double(protectedBytes)},
         {"outputSHA256",outputSha},{"router","unchanged"},{"training",false},{"quality","unvalidated"}};
 }
 TransferPlan transferExpert(const QString& archivePath,const QString& targetPath,const Binding& binding,
@@ -27,7 +28,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Only a single bound SafeTensors target up to 4 GiB is supported");
     require(hashSegment(target,0,m.fileBytes,nullptr,nullptr,progress,"Checking target identity")==binding.sha,
             "Target bytes do not match the trusted binding");
-    p.sourceSha=a.sha;p.targetSha=binding.sha;p.from=from;p.to=slot;p.protectedBytes=m.fileBytes;
+    p.sourcePrecision=a.precision;p.targetPrecision=binding.precision;p.sourceSha=a.sha;p.targetSha=binding.sha;p.from=from;p.to=slot;p.protectedBytes=m.fileBytes;
     auto reject=[&](const QString&reason){p.verdict="Blocked";p.reason=reason;
         if(!destination.isEmpty())throw Error(reason);
         return p;
@@ -39,20 +40,32 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     const bool same=a.sha==binding.sha;
     if(same&&a.source!=binding.source)return reject("Bindings conflict for the same checkpoint digest.");
     if(!same&&m.conversionParent!=a.sha)return reject("Target has no matching declared conversion parent.");
-    if(a.precision!=binding.precision)return reject("Different precisions require an explicitly verified numeric converter; this release only copies exact bytes.");
+    const bool numeric=a.precision!=binding.precision;
+    if(numeric){
+        p.differences<<"precision";
+        const QStringList allowed{"F32","F16","BF16"};
+        if(!allowed.contains(a.precision)||!allowed.contains(binding.precision))return reject("No verified conversion for quantized precision or scale sidecars.");
+    }
     if(a.layout!=binding.layout)p.differences<<"layout";
     if(!same)p.differences<<"sha256";
     const auto dst=boundSlot(m,binding,slot),witness=boundSlot(m,binding,from);
     require(dst.size()==archiveModel.tensors.size()&&dst.size()==witness.size(),"Missing projection dependency");
-    struct Edit {Spec dst;Tensor src;QString after;};
+    struct Edit {Spec dst;Tensor src;QString fromHash,after;};
     QVector<Edit> edits;
     auto chunks=archiveModel.archiveManifest["chunks"].toArray();
     for(int i=0;i<dst.size();++i){
         auto d=dst[i];auto t=archiveModel.tensors[i];QString after=hexHash(chunks[i].toObject()["sha256"]);
-        require(t.name==d.role&&t.dtype==d.dtype&&t.shape==d.shape&&t.bytes==d.size,"Different projection geometry or encoding: "+d.role);
+        const QString sourceDigest=after;
+        require(t.name==d.role&&t.shape==d.shape,"Different projection geometry: "+d.role);
+        if(numeric){
+            if(qMax(t.bytes,d.size)>32*MiB)return reject("Canonical conversion limit: 32 MiB per projection.");
+            auto converted=convertProjection(archive,t,d,sourceDigest,nullptr,progress);
+            if(converted.overflow)return reject("Numeric conversion overflows target precision: "+d.role+".");
+            after=converted.hash;p.maxAbsError=qMax(p.maxAbsError,converted.maxError);p.roundedScalars+=converted.rounded;
+        }else require(t.dtype==d.dtype&&t.bytes==d.size,"Different projection encoding: "+d.role);
         if(hashSegment(target,witness[i].offset,d.size,nullptr,nullptr,progress,"Checking original expert witness")!=after)
             return reject("Target does not reproduce archived source slot for "+d.role+"; lineage metadata alone is not proof.");
-        edits.append({d,t,after});
+        edits.append({d,t,sourceDigest,after});
     }
     std::sort(edits.begin(),edits.end(),[](const Edit&a,const Edit&b){return a.dst.offset<b.dst.offset;});
     U64 cursor=0;
@@ -60,8 +73,8 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         auto before=hashSegment(target,d.offset,d.size,nullptr,nullptr,progress,"Reading planned target range");
         p.ranges.append({d.role,d.dtype,before,e.after,d.offset,d.size});p.plannedBytes+=d.size;cursor=d.offset+d.size;
     }
-    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=same?"Exact same lineage":"Witnessed repack";
-    p.reason="Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
+    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
+    p.reason=numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(a.precision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new .safetensors destination; existing files cannot be replaced");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-transfer-XXXXXX");
@@ -73,7 +86,10 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     cursor=0;
     for(const auto&e:edits){
         copyProtected(cursor,e.dst.offset-cursor);
-        require(hashSegment(archive,e.src.offset,e.src.bytes,&e.dst,&stage,progress,"Staging expert projection")==e.after,"Archive changed while staging");
+        if(numeric){
+            auto out=convertProjection(archive,e.src,e.dst,e.fromHash,&stage,progress);
+            require(!out.overflow&&out.hash==e.after,"Archive changed while staging numeric conversion");
+        }else require(hashSegment(archive,e.src.offset,e.src.bytes,&e.dst,&stage,progress,"Staging expert projection")==e.after,"Archive changed while staging");
         cursor=e.dst.offset+e.dst.size;
     }
     copyProtected(cursor,m.fileBytes-cursor);
