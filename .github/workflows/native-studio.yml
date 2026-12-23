@@ -3,7 +3,7 @@ name: Native Studio Verify
 on:
   push:
     branches:
-      - 'native-studio/**'
+      - 'main'
     paths:
       - 'studio-native/**'
       - 'archives/WeightLab-v2.6-Basalt.zip'
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   linux-native:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
@@ -30,8 +30,8 @@ jobs:
           persist-credentials: false
       - name: Install Qt 5 native toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y qtbase5-dev cmake ninja-build g++
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=25 update
+          sudo apt-get install -y qtbase5-dev cmake ninja-build g++ dpkg-dev
       - name: Verify archive and build native executable
         shell: bash
         run: |
@@ -48,6 +48,18 @@ jobs:
           mkdir -p proof
           QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux | tee proof/linux-test.log
           QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux-dpi125 | tee proof/linux-dpi125.log
+      - name: Build versioned native Ubuntu package and digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          studio-native/packaging/build-deb.sh build-native/weightlab-studio ci-fixtures/WeightLab/tests/fixtures/checkpoint-format dist "0.1.0+g${GITHUB_SHA:0:10}"
+          dpkg-deb -I dist/*.deb
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: weightlab-studio-ubuntu-24.04-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -88,10 +100,100 @@ jobs:
           mkdir -p proof
           QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows | tee proof/windows-test.log
           QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows-dpi125 | tee proof/windows-dpi125.log
+      - name: Collect the two native Windows entry points and exact runtime closure
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          studio-native/packaging/build-windows.sh build-native ci-fixtures/WeightLab/tests/fixtures/checkpoint-format package/WeightLabStudio
+      - name: Create private portable archive and digest
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path package/WeightLabStudio -DestinationPath dist/WeightLabStudio-Windows-x64.zip
+          $hash = (Get-FileHash dist/WeightLabStudio-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  WeightLabStudio-Windows-x64.zip" | Set-Content -Encoding ascii dist/WeightLabStudio-Windows-x64.zip.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: weightlab-studio-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: native-windows-synthetic-proofs
           path: proof/
+          if-no-files-found: warn
+          retention-days: 7
+
+  clean-ubuntu-package:
+    needs: linux-native
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: weightlab-studio-ubuntu-24.04-amd64
+          path: dist
+      - name: Check package and install on stock Ubuntu without a compiler or source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c ./*.deb.sha256)
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=25 update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dist/*.deb xvfb xauth
+          if command -v g++; then echo "Unexpected compiler in consumer environment" >&2; exit 1; fi
+          test -f /usr/share/applications/io.weightlab.Studio.desktop
+          cd /usr/share/weightlab-studio
+          sha256sum -c SYNTHETIC-SHA256SUMS.txt
+          install -d -o nobody -g nogroup /tmp/weightlab-proof /tmp/weightlab-home
+          install -d -o nobody -g nogroup -m700 /tmp/weightlab-runtime
+          runuser -u nobody -- env HOME=/tmp/weightlab-home XDG_RUNTIME_DIR=/tmp/weightlab-runtime QT_QPA_PLATFORM=offscreen /usr/bin/weightlab-studio --self-test fixtures --proof-dir /tmp/weightlab-proof/offscreen
+          runuser -u nobody -- env HOME=/tmp/weightlab-home XDG_RUNTIME_DIR=/tmp/weightlab-runtime QT_QPA_PLATFORM=xcb xvfb-run -a /usr/bin/weightlab-studio --open fixtures/small.safetensors --ui-smoke /tmp/weightlab-proof/native-x11.png
+          test -s /tmp/weightlab-proof/native-x11.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: clean-ubuntu-package-proof
+          path: /tmp/weightlab-proof/
+          if-no-files-found: warn
+          retention-days: 7
+
+  clean-windows-package:
+    needs: windows-native
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: weightlab-studio-windows-x64
+          path: dist
+      - name: Verify private artifact, isolate from SDKs and start the real desktop launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Get-Item dist/WeightLabStudio-Windows-x64.zip
+          $digest = (Get-Content "$($zip.FullName).sha256").Split(' ')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $digest) { throw "Archive digest mismatch" }
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP/weightlab-clean"
+          $root = "$env:RUNNER_TEMP/weightlab-clean/WeightLabStudio"
+          if (!(Test-Path "$root/platforms/qwindows.dll")) { throw "Missing native desktop plugin" }
+          $proof = (New-Item -ItemType Directory "$env:RUNNER_TEMP/weightlab-clean-proof").FullName
+          Set-Location $env:RUNNER_TEMP
+          $env:PATH="$env:WINDIR\System32;$env:WINDIR"
+          Remove-Item Env:QT_PLUGIN_PATH,Env:QML2_IMPORT_PATH,Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
+          $env:QT_QPA_PLATFORM="offscreen"
+          & "$root/weightlab-studio.exe" --self-test "$root/fixtures" --proof-dir "$proof/offscreen"
+          if ($LASTEXITCODE -ne 0) {throw "Clean Windows package self-test failed: $LASTEXITCODE"}
+          $env:QT_QPA_PLATFORM="windows"
+          $proc = Start-Process -FilePath "$root/WeightLabStudio.exe" -ArgumentList "--open `"$root/fixtures/small.safetensors`" --ui-smoke `"$proof/native-win32.png`"" -PassThru
+          if (!$proc.WaitForExit(60000)) {$proc.Kill(); throw "Native Windows desktop launch timed out"}
+          if ($proc.ExitCode -ne 0 -or !(Test-Path "$proof/native-win32.png")) { throw "Native Windows desktop entry failed" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: clean-windows-package-proof
+          path: ${{ runner.temp }}/weightlab-clean-proof/
           if-no-files-found: warn
           retention-days: 7

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Only these tiny synthetic fixtures are part of the self-check. No training
+# data, downloaded weights, scripts or private bindings enter a package.
+copy_bundle_data() {
+  local fixtures="$1" dest="$2" self="$3" f
+  mkdir -p "$dest/fixtures" "$dest/docs"
+  for f in small.safetensors small.binding.json small-e0.moex repacked.safetensors repacked.binding.json derived.safetensors derived.binding.json; do
+    test -f "$fixtures/$f" || { echo "Missing synthetic fixture: $f" >&2; return 1; }
+    cp "$fixtures/$f" "$dest/fixtures/$f"
+  done
+  cp "$self/README.md" "$dest/docs/STUDIO.md"
+  cp "$self/docs/NO-TRAINING-TRANSFERS.md" "$dest/docs/"
+  cp "$self/docs/INSTALLING.md" "$dest/docs/"
+  cp "$self/packaging/USAGE.txt" "$dest/README.txt"
+  (cd "$dest" && sha256sum fixtures/* > SYNTHETIC-SHA256SUMS.txt)
+}

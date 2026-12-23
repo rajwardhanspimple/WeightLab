@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WeightLab Studio
+GenericName=Model checkpoint inspector
+Comment=Explore local tensor structure and review expert transfers
+Exec=weightlab-studio
+Icon=io.weightlab.Studio
+Terminal=false
+Categories=Science;DataVisualization;
+StartupNotify=true

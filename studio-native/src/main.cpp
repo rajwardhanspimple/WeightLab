@@ -175,8 +175,21 @@ int main(int argc,char**argv){
   }
   QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
   QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
-  parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.process(app);
+  parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
   try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
-    MainWindow main;main.show();if(parser.isSet("open"))QTimer::singleShot(0,&main,[&main,&parser]{main.openModelAsync(parser.value("open"));});return app.exec();
+    MainWindow main;main.show();
+    if(parser.isSet("ui-smoke")){
+        const auto output=parser.value("ui-smoke");require(output.endsWith(".png",Qt::CaseInsensitive)&&!QFileInfo::exists(output),"Choose a new PNG for the native smoke capture");
+        auto capture=[&app,&main,output](bool opened){if(!opened){app.exit(1);return;}QTimer::singleShot(150,&main,[&app,&main,output]{
+            main.repaint();auto p=main.grab();QFile f(output);
+            if(!main.isVisible()||p.isNull()||!f.open(QIODevice::WriteOnly|QIODevice::NewOnly)){app.exit(1);return;}
+            bool ok=p.save(&f,"PNG")&&f.flush();f.close();
+            if(ok)std::cout<<"Native Qt platform: "<<QApplication::platformName().toStdString()<<" · "<<p.width()<<" × "<<p.height()<<"\n";
+            app.exit(ok?0:1);});};
+        QTimer::singleShot(0,&main,[&main,&parser,capture]{if(parser.isSet("open"))main.openModelAsync(parser.value("open"),capture);else capture(true);});
+        return app.exec();
+    }
+    if(parser.isSet("open"))QTimer::singleShot(0,&main,[&main,&parser]{main.openModelAsync(parser.value("open"));});
+    return app.exec();
   }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }

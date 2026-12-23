@@ -1,0 +1,16 @@
+WeightLab Studio • private native preview
+
+Windows x64: extract the complete archive to a writable folder before opening
+WeightLabStudio.exe. The optional weightlab-studio.exe is the console entry.
+Do not launch from inside the archive. A manifest records exact bundled DLLs.
+
+Ubuntu 24.04 amd64 (CI package): sudo apt install ./weightlab-studio_*.deb
+Open WeightLab Studio from your applications menu, or run weightlab-studio.
+Other Linux distributions/ABIs require an appropriate native build.
+
+Choose Open checkpoint. The fixtures folder contains synthetic controls only;
+no trained checkpoint is included. No account, network access or Python is
+required by the installed application. Work with your own local model files.
+Your original file is not modified. Expert staging refuses existing paths.
+Windows packages are private unsigned previews, not public signed installers.
+Do not disable OS protections for this preview.
