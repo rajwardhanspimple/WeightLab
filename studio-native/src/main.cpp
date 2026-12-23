@@ -33,7 +33,27 @@ QByteArray atlasControl(int layers,bool denseTail=false){
     }add("lm_head.weight",{48,16});
     QByteArray j=QJsonDocument(header).toJson(QJsonDocument::Compact),prefix(8,'\0');qToLittleEndian<quint64>(j.size(),reinterpret_cast<uchar*>(prefix.data()));return prefix+j+payload;
 }
+void verifyRoleTaxonomy(){
+    struct C{QString name,role,scope;int layer,expert;};
+    const QVector<C> cases{
+      {"model.layers.0.post_attention_layernorm.weight","Norm","Language layer",0,-1},{"blk.7.attn_norm.weight","Norm","Language layer",7,-1},
+      {"model.layers.8.self_attn.q_norm.weight","Norm","Language layer",8,-1},{"model.layers.8.self_attn.q_proj.weight","Attention","Language layer",8,-1},
+      {"model.layers.2.mlp.gate.weight","Router","Language layer",2,-1},{"model.layers.2.mlp.experts.3.gate_proj.weight","Expert","Language layer",2,3},
+      {"model.layers.2.mlp.experts.3.gate_proj.weight_scale","Scale","Language layer",2,-1},{"model.layers.2.mlp.shared_expert.up_proj.weight","Shared","Language layer",2,-1},
+      {"blk.4.ffn_down_exps.weight","Expert","Language layer",4,-1},{"blk.4.ffn_gate_inp.weight","Router","Language layer",4,-1},
+      {"model.visual.layers.0.attn.q_proj.weight","Auxiliary","Auxiliary",-1,-1},{"model.layers.0.unrecognized.headroom.weight","Other","Language layer",0,-1},
+      {"arbitrary.layers.0.mlp.gate.weight","Other","Non-layer",-1,-1},{"model.embed_tokens.weight","Embedding","Non-layer",-1,-1},
+      {"blk.2.ffn_gate_up_exps.weight","Expert","Language layer",2,-1},
+      {"blk.2.exp_probs_b.bias","Router","Language layer",2,-1},
+      {"blk.2.ffn_gate_inp_shexp.weight","Shared gate","Language layer",2,-1},
+      {"model.layers.2.mlp.shared_expert_gate.weight","Shared gate","Language layer",2,-1},
+      {"model.layers.2.mlp.experts.7.gate_proj.weight_scale_inv","Scale","Language layer",2,-1},
+      {"encoder.block.2.layer.1.mlp.router.classifier.weight","Other","Non-layer",-1,-1},
+      {"lm_head.weight","Output","Non-layer",-1,-1},{"model.norm.weight","Norm","Non-layer",-1,-1},{"model.layers.4.mlp.down_proj.weight","Feedforward","Language layer",4,-1}};
+    for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
+}
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
+    verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
@@ -78,13 +98,22 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     w.resize(1100,730);a.processEvents();screenshot(w,proof,"09-compact.png");assertTest(w.inspectorNoOverlap(),"compact 1100x730 ordered inspector layout");
     w.resize(1024,768);a.processEvents();screenshot(w,proof,"10-compact-1024.png");assertTest(w.inspectorNoOverlap(),"compact 1024x768 ordered inspector layout");
     QString atlas=tmp.filePath("atlas-control.safetensors");putNew(atlas,atlasControl(16,true));bool asyncOk=false,asyncFinished=false;QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);QObject::connect(&timeout,&QTimer::timeout,&loop,&QEventLoop::quit);timeout.start(10000);w.openModelAsync(atlas,[&](bool ok){asyncOk=ok;asyncFinished=true;loop.quit();});loop.exec();assertTest(asyncOk&&asyncFinished,"actual asynchronous UI open ended");
-    w.setFixtureBadge(true);w.resize(1440,910);w.setMode(ViewMode::Stack);screenshot(w,proof,"11-multilayer-stack.png");assertTest(w.model()->layers.contains(15)&&w.viewport()->visibleBoxCount()>20,"multilayer data-derived topology");
+    w.setFixtureBadge(true);w.resize(1440,910);w.setMode(ViewMode::Stack);screenshot(w,proof,"11-multilayer-stack.png");assertTest(w.model()->layers.contains(15)&&w.viewport()->visibleBoxCount()>20,"multilayer data-derived topology");assertTest(w.model()->layerStats[0].roleCounts["Attention"]==4&&w.model()->layerStats[0].roleCounts["Norm"]==2,"actual atlas roles use norm precedence");int assigned=0;for(auto n:w.model()->roleCounts)assigned+=n;assertTest(assigned==w.model()->tensors.size()&&w.model()->roleCounts.contains("Embedding")&&w.model()->roleCounts.contains("Output"),"all actual descriptors assigned to one role including Other");
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"12-multilayer-exploded.png");w.setMode(ViewMode::Layer);const auto ids=w.model()->layers[15];assertTest(ids.size()>96,"dense final layer fixture");int last=ids.last();w.selectTensor(last);screenshot(w,proof,"13-paged-layer-selected.png");assertTest(w.viewport()->visibleTensor(last),"selected tensor beyond 96 remains visible");
+    QPushButton *prev=nullptr,*next=nullptr;for(auto*btn:w.findChildren<QPushButton*>()){
+        if(btn->accessibleName()=="Previous layer tensor page")prev=btn;
+        if(btn->accessibleName()=="Next layer tensor page")next=btn;
+    }
+    assertTest(prev&&next&&prev->isVisible()&&prev->isEnabled()&&!next->isEnabled(),"page controls available at last page");
+    prev->click();a.processEvents();w.viewport()->repaint();
+    assertTest(w.selectedTensor()==ids.first()&&w.viewport()->visibleTensor(ids.first())&&!prev->isEnabled()&&next->isEnabled(),"previous page real button selects visible first tensor");
+    next->click();a.processEvents();w.viewport()->repaint();
+    assertTest(w.selectedTensor()==ids[96]&&w.viewport()->visibleTensor(ids[96])&&prev->isEnabled()&&!next->isEnabled(),"next page real button selects visible first tensor");
     w.resize(1100,730);a.processEvents();screenshot(w,proof,"14-dense-compact.png");assertTest(w.inspectorNoOverlap(),"dense inspector no overlap");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
-    std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening.\n";
+    std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation.\n";
     std::cout<<"Rendered proof from bundled SYNTHETIC fixture only, not trained checkpoint or inference. Native runtime: "<<QSysInfo::prettyProductName().toStdString()<<".\n";
     return 0;
 }

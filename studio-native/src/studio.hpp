@@ -72,6 +72,7 @@ public:
     void setMode(ViewMode mode);
     void selectLayer(int layer);
     void selectTensor(int index);
+    void selectPage(int delta);
     const Model* model()const{return model_.get();}
     int selectedLayer()const{return selectedLayer_;}
     int selectedTensor()const{return selectedTensor_;}
@@ -101,13 +102,15 @@ private:
     void chooseExport();
     void fail(const QString&,bool);
     void annotateSelection();
+    void updatePageControls();
     std::unique_ptr<Model> model_;
     std::unique_ptr<Binding> binding_;
     int selectedLayer_=-2,selectedTensor_=-1;
     bool rebuilding_=false,fixture_=false;
     QString error_;
     QLabel *subtitle_,*modelName_,*formatBadge_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
-    QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_;
+    QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_,*prevPage_,*nextPage_;
+    QLabel* pageIndicator_;
     QLineEdit* search_;
     QTreeWidget*tree_;
     AtlasViewport*viewport_;

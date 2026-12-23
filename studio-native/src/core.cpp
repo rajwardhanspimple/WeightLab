@@ -66,23 +66,6 @@ Type ggmlType(quint32 i){
     static const QMap<quint32,Type> t{{0,{"F32",4,1}},{1,{"F16",2,1}},{2,{"Q4_0",18,32}},{3,{"Q4_1",20,32}},{6,{"Q5_0",22,32}},{7,{"Q5_1",24,32}},{8,{"Q8_0",34,32}},{9,{"Q8_1",36,32}},{10,{"Q2_K",84,256}},{11,{"Q3_K",110,256}},{12,{"Q4_K",144,256}},{13,{"Q5_K",176,256}},{14,{"Q6_K",210,256}},{15,{"Q8_K",292,256}},{16,{"IQ2_XXS",66,256}},{17,{"IQ2_XS",74,256}},{18,{"IQ3_XXS",98,256}},{19,{"IQ1_S",50,256}},{20,{"IQ4_NL",18,32}},{21,{"IQ3_S",110,256}},{22,{"IQ2_S",82,256}},{23,{"IQ4_XS",136,256}},{24,{"I8",1,1}},{25,{"I16",2,1}},{26,{"I32",4,1}},{27,{"I64",8,1}},{28,{"F64",8,1}},{29,{"IQ1_M",56,256}},{30,{"BF16",2,1}},{34,{"TQ1_0",54,256}},{35,{"TQ2_0",66,256}},{39,{"MXFP4",17,32}},{40,{"NVFP4",36,64}},{41,{"Q1_0",18,128}},{42,{"Q2_0",18,64}},{43,{"F8_E4M3",1,1}}};
     require(t.contains(i),"Unknown or removed GGML tensor type: "+QString::number(i));return t[i];
 }
-void classify(Tensor&t){
-    const QString n=t.name.toLower();
-    auto lm=QRegularExpression("(?:^|\\.)(?:layers?|blk|blocks?|h)\\.(\\d+)(?:\\.|$)").match(n);
-    // Non-language branches remain distinct, not falsely tagged as language layers.
-    bool aux=QRegularExpression("^(?:model\\.)?(?:vision|visual|vision_tower|vision_model|audio|multi_modal_projector|mm_projector|mtp|engram)(?:\\.|$)").match(n).hasMatch();
-    if(lm.hasMatch()&&!aux)t.layer=lm.captured(1).toInt();
-    auto em=QRegularExpression("(?:^|\\.)experts?\\.(\\d+)(?:\\.|$)").match(n); if(em.hasMatch())t.expert=em.captured(1).toInt();
-    if(n.contains("scale")||n.contains("zero_point")||n.contains("qzeros"))t.role="Scale";
-    else if(n.contains("expert")||n.contains("_exps"))t.role="Expert";
-    else if(n.contains("router")||n.contains("gate_inp")||n.endsWith(".mlp.gate.weight"))t.role="Router";
-    else if(n.contains("attn")||n.contains("attention")||n.contains("q_proj")||n.contains("k_proj")||n.contains("v_proj")||n.contains("o_proj"))t.role="Attention";
-    else if(n.contains("norm"))t.role="Norm";
-    else if(n.contains("embed")||n.contains("token_embd"))t.role="Embedding";
-    else if(n.contains("ffn")||n.contains("mlp")||n.contains("gate_proj")||n.contains("up_proj")||n.contains("down_proj"))t.role="Feedforward";
-    else if(n.contains("head")||n.contains("output"))t.role="Output";
-    else t.role=aux?"Auxiliary":"Other";
-}
 void validateRanges(QVector<Tensor>&ts,U64 dataStart,U64 fileSize,bool contiguous){
     QVector<int>idx;idx.reserve(ts.size());for(int i=0;i<ts.size();i++)idx<<i;
     std::sort(idx.begin(),idx.end(),[&](int i,int j){auto&a=ts[i];auto&b=ts[j];return a.offset!=b.offset?a.offset<b.offset:a.bytes<b.bytes;});
@@ -107,15 +90,15 @@ Model safeModel(QFile&f,Model m,const Progress&progress){
       t.unitBytes=tt.unit;t.shape=shape(d["shape"]);t.elements=product(t.shape);
       auto offsets=d["data_offsets"].toArray();require(offsets.size()==2,"Expected offset pair");U64 start=integer(offsets[0],0,m.fileBytes-base,"data offset"),end=integer(offsets[1],0,m.fileBytes-base,"data end");
       t.bytes=multiply(t.elements,tt.unit,t.name);require(end>=start&&end-start==t.bytes,"Byte size disagrees with dtype/shape: "+t.name);t.offset=base+start;
-      classify(t);m.tensors<<t;
+      classifyTensor(t);m.tensors<<t;
     }
     require(!m.tensors.isEmpty(),"Checkpoint contains no tensors");validateRanges(m.tensors,base,m.fileBytes,true);return m;
 }
 class GReader{
-    QFile &f;U64 start;
+    QFile &f;
     void budget(U64 n){require(U64(f.pos())<=MaxHeader&&n<=MaxHeader-U64(f.pos()),"GGUF header exceeds 64 MiB budget");}
 public:
-    explicit GReader(QFile&file):f(file),start(U64(file.pos())){}
+    explicit GReader(QFile&file):f(file){}
     QByteArray take(U64 n){budget(n);require(n<=U64(f.size()-f.pos())&&n<=U64(INT_MAX),"Truncated GGUF header");auto b=f.read(qint64(n));require(U64(b.size())==n,"Short GGUF read");return b;}
     U64 u64(){auto b=take(8);return qFromLittleEndian<quint64>(reinterpret_cast<const uchar*>(b.constData()));}
     quint32 u32(){auto b=take(4);return qFromLittleEndian<quint32>(reinterpret_cast<const uchar*>(b.constData()));}
@@ -140,7 +123,7 @@ Model ggufModel(QFile&f,Model m,const Progress&progress){
     }
     keys.clear();for(U64 i=0;i<nt;i++){if((i&511)==0)report(progress,"Reading GGUF tensor directory",i,nt);Tensor t;t.name=r.str();require(!keys.contains(t.name),"Duplicate GGUF tensor");keys.insert(t.name);quint32 rank=r.u32();require(rank>=1&&rank<=4,"Bad GGUF tensor rank");for(quint32 d=0;d<rank;d++){U64 v=r.u64();require(v>0,"Empty GGUF dimension");t.shape.prepend(v);}
       auto ty=ggmlType(r.u32());t.dtype=ty.name;t.unitBytes=ty.unit;t.blockElements=ty.block;t.elements=product(t.shape);require(t.shape.last()%ty.block==0,"GGUF row violates quant block geometry");t.bytes=multiply(t.elements/ty.block,ty.unit,t.name);t.offset=r.u64();
-      require(t.offset%align==0,"Unaligned GGUF tensor");classify(t);m.tensors<<t;
+      require(t.offset%align==0,"Unaligned GGUF tensor");classifyTensor(t);m.tensors<<t;
     }
     U64 base=add(U64(f.pos()),align-1,"GGUF alignment")&~(align-1);require(base<=m.fileBytes&&base<=MaxHeader+MiB,"GGUF data start exceeds file or header budget");m.headerBytes=base;for(auto&t:m.tensors)t.offset=add(base,t.offset,t.name);
     validateRanges(m.tensors,base,m.fileBytes,false);return m;
@@ -207,7 +190,7 @@ Model moexModel(QFile&f,Model m,const Progress&progress){
     require(o["contract"].isObject()&&o["contract"].toObject()==object(contract(b)),"Wrong MOEX graph contract");auto es=specs(b);auto actual=o["chunks"].toArray();require(es.size()==actual.size(),"Missing expert dependencies");
     U64 offset=0,base=64+n;m.headerBytes=base;for(int i=0;i<es.size();i++){auto s=es[i];require(actual[i].isObject(),"Bad chunk");auto c=actual[i].toObject();fields(c,{"role","dtype","shape","length","offset","sha256"});require(c["role"].toString()==s.role&&c["dtype"].toString()==s.dtype&&shape(c["shape"])==s.shape&&integer(c["length"],1,MaxPortable,"length")==s.size&&integer(c["offset"],0,MaxPortable,"offset")==offset,"Wrong chunk layout or range");
       U64 absolute=add(base,offset,"chunk");require(hashSegment(f,absolute,s.size,&s,nullptr,progress,"Verifying "+s.role)==hexHash(c["sha256"]),"Chunk digest mismatch: "+s.role);
-      Tensor t;t.name=s.role;t.dtype=s.dtype;t.role=s.role.endsWith(".weight")?"Expert":"Scale";t.shape=s.shape;t.layer=b.layer;t.expert=slot;t.unitBytes=safeType(t.dtype).unit;t.elements=product(t.shape);t.offset=absolute;t.bytes=s.size;m.tensors<<t;offset=add(offset,s.size,"archive payload");
+      Tensor t;t.name=s.role;t.dtype=s.dtype;t.role=s.role.endsWith(".weight")?"Expert":"Scale";t.scope="Portable expert";t.roleEvidence="Verified MOEX manifest role";t.shape=s.shape;t.layer=b.layer;t.expert=slot;t.unitBytes=safeType(t.dtype).unit;t.elements=product(t.shape);t.offset=absolute;t.bytes=s.size;m.tensors<<t;offset=add(offset,s.size,"archive payload");
     }require(base+offset==m.fileBytes,"Trailing MOEX payload");m.format="MOEX v2";m.architecture="Bound SwiGLU expert";m.verifiedArchive=true;m.manifestHash=sha;m.archiveManifest=o;return m;
 }
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
@@ -219,7 +202,7 @@ Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
-void Model::index(){layers.clear();layerStats.clear();storageBytes=elements=0;for(int i=0;i<tensors.size();i++){const auto&t=tensors[i];layers[t.layer].append(i);auto&g=layerStats[t.layer];g.bytes=add(g.bytes,t.bytes,"layer bytes");g.elements=add(g.elements,t.elements,"layer elements");g.roleBytes[t.role]=add(g.roleBytes[t.role],t.bytes,"role bytes");g.roleCounts[t.role]++;storageBytes=add(storageBytes,t.bytes,"storage");elements=add(elements,t.elements,"elements");}}
+void Model::index(){layers.clear();layerStats.clear();roleCounts.clear();storageBytes=elements=0;for(int i=0;i<tensors.size();i++){const auto&t=tensors[i];layers[t.layer].append(i);auto&g=layerStats[t.layer];g.bytes=add(g.bytes,t.bytes,"layer bytes");g.elements=add(g.elements,t.elements,"layer elements");g.roleBytes[t.role]=add(g.roleBytes[t.role],t.bytes,"role bytes");g.roleCounts[t.role]++;roleCounts[t.role]++;storageBytes=add(storageBytes,t.bytes,"storage");elements=add(elements,t.elements,"elements");}}
 Model loadModel(const QString&path,const Progress&progress){
     QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));return readModelOpen(f,path,progress);
 }

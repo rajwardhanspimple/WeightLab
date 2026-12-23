@@ -11,4 +11,5 @@ flags=(-std=c++17 -O2 -fPIC -Wall -Wextra -Werror=return-type -I"$sdk" -I"$sdk/Q
 "$cxx" "${flags[@]}" -c src/core.cpp -o "$tmp/core.o"
 "$cxx" "${flags[@]}" -c src/studio.cpp -o "$tmp/studio.o"
 "$cxx" "${flags[@]}" -c src/main.cpp -o "$tmp/main.o"
-"$cxx" "$tmp/core.o" "$tmp/studio.o" "$tmp/main.o" -Wl,-l:libQt5Widgets.so.5 -Wl,-l:libQt5Gui.so.5 -Wl,-l:libQt5Core.so.5 -o "$tmp/weightlab-studio"
+"$cxx" "${flags[@]}" -c src/architecture.cpp -o "$tmp/architecture.o"
+"$cxx" "$tmp/architecture.o" "$tmp/core.o" "$tmp/studio.o" "$tmp/main.o" -Wl,-l:libQt5Widgets.so.5 -Wl,-l:libQt5Gui.so.5 -Wl,-l:libQt5Core.so.5 -o "$tmp/weightlab-studio"
