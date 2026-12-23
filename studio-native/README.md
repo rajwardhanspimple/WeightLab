@@ -135,3 +135,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 [Measured Route Field](docs/ROUTE-FIELD.md) turns a completed token score or controlled study into a native 3D atlas of its actual top-eight selections, with an exact rank table and provenance for each selectable layer/slot.
 
 [Verified four-condition solver](docs/VERIFIED-FORWARD-PASSES.md): reuse each authenticated layer's fixed coefficients, not activations, while computing all four conditions. See measured reread reduction, wall time and byte-exact parity controls.
+
+[Kimi expert preflight](docs/KIMI-EXPERT-PREFLIGHT.md) checks the pinned config, index and shard-02 header before comparing any optional verified .moex reference. It distinguishes Kimi's residual/latent/FFN dimensions, evidence-backed physical ranges and index-only unknowns. No donor payload or transplant required.

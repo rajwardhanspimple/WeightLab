@@ -55,6 +55,14 @@ void showCatalog(const CatalogData&c,QWidget*parent){
     QObject::connect(prev,&QPushButton::clicked,&d,[&]{--page;draw();});QObject::connect(next,&QPushButton::clicked,&d,[&]{++page;draw();});QObject::connect(members,&QListWidget::currentRowChanged,&d,[&](int){updateDetail();});
     auto jump=[&]{auto it=c.byName.constFind(search->text());if(it==c.byName.cend()){members->setCurrentRow(-1);currentIndex=-1;copy->setEnabled(false);detail->setText("No exact indexed name: "+search->text());return;}int id=it.value();auto&e=c.entries[id];choose(e.group,e.shard);int j=current.indexOf(id);page=j/per;draw();members->setCurrentRow(j%per);members->scrollToItem(members->currentItem());};QObject::connect(search,&QLineEdit::returnPressed,&d,jump);QObject::connect(locate,&QPushButton::clicked,&d,jump);
     QObject::connect(find,&QPushButton::clicked,&d,[&]{int id=findCatalogName(c,group->currentIndex(),{},&d);if(id>=0){search->setText(c.entries[id].name);jump();}});
+    if(c.indexHash==kimiIndexPin()) {
+        auto*preflight=buttons->addButton("Kimi preflight…",QDialogButtonBox::ActionRole);preflight->setAccessibleName("Inspect pinned Kimi storage contract");
+        QObject::connect(preflight,&QPushButton::clicked,&d,[&]{
+            auto cfg=QFileDialog::getOpenFileName(&d,"Choose pinned Kimi config.json",{},"Kimi config (*.json)");if(cfg.isEmpty())return;
+            auto raw=QFileDialog::getOpenFileName(&d,"Choose Kimi shard 02 or its raw header JSON (header only)",QFileInfo(cfg).absolutePath(),"Shard or header (*.safetensors *.json *.bin);;All files (*)");if(raw.isEmpty())return;
+            try{auto m=readKimiMetadata(c,cfg,raw);int layer=1,expert=0;if(currentIndex>=0){const auto&e=c.entries[currentIndex];const auto&g=c.groups[e.group];if(g.scope=="Language layer"&&g.ordinal>=1&&g.ordinal<=92)layer=g.ordinal;if(e.expert>=0&&e.expert<896)expert=e.expert;}showKimiPreflight(c,m,layer,expert,&d);}catch(const std::exception&e){QMessageBox::warning(&d,"Kimi preflight unavailable",QString::fromUtf8(e.what()));}
+        });
+    }
     QObject::connect(copy,&QPushButton::clicked,&d,[&]{if(currentIndex<0)return;auto&e=c.entries[currentIndex];QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(QJsonObject{{"source","index only; weights not read"},{"tensor",e.name},{"shard",c.shards[e.shard]},{"scope",c.groups[e.group].label},{"nameDerivedRole",e.role},{"indexSHA256",c.indexHash}}).toJson(QJsonDocument::Indented)));});
     QObject::connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);const auto&initial=c.entries.first();choose(initial.group,initial.shard);auto*screen=QGuiApplication::primaryScreen();auto sz=screen?screen->availableGeometry().size():QSize(1100,720);d.resize(qMin(1000,sz.width()-32),qMin(650,sz.height()-60));d.exec();
 }

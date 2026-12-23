@@ -1,3 +1,4 @@
+#include "kimi-preflight.hpp"
 #include "batch-plan.hpp"
 #include "route-field.hpp"
 #include "studio.hpp"
@@ -100,6 +101,7 @@ void verifyRoleTaxonomy(){
 #include "hierarchy-tests.inc"
 #include "narrow-tests.inc"
 #include "batch-plan-tests.inc"
+#include "kimi-preflight-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
@@ -109,7 +111,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyKimiGuards(tmp.path());verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -209,6 +211,10 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-expert-preflight"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=7&&a.size()!=8){std::cerr<<"Usage: --kimi-expert-preflight INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]\n";return 2;}
+    try{bool la=false,ex=false;int layer=a[5].toInt(&la),expert=a[6].toInt(&ex);require(la&&ex,"Integer layer and expert expected");const auto c=readCatalog(a[2]);auto m=readKimiMetadata(c,a[3],a[4]);Model target;if(a.size()==8)target=readKimiReference(a[7]);auto result=kimiExpertPreflight(c,m,layer,expert,a.size()==8?&target:nullptr);std::cout<<QJsonDocument(result).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--catalog-only"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --catalog-only INDEX [EXACT_TENSOR_NAME]\n";return 2;}
     try{auto c=readCatalog(a[2]);std::cout<<QJsonDocument(catalogSummary(c,a.size()==4?a[3]:QString{})).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
