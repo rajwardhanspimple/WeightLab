@@ -1,0 +1,13 @@
+void verifyProbes(QApplication&a,const QString&archive,const QString&tmp,const QString&proof){
+    auto r=probeExpert(archive);auto rows=r["probes"].toArray();const int h=r["hidden"].toInt();assertTest(rows.size()==4&&h==6,"four deterministic vectors on 6-wide known control");
+    for(auto v:rows[0].toObject()["outputCoordinates"].toArray())assertTest(v.toDouble()==0,"zero control response exactly zero");
+    const auto impulse=rows[1].toObject()["outputCoordinates"].toArray(),last=rows[2].toObject()["outputCoordinates"].toArray();assertTest(impulse.size()==h&&last.size()==h&&impulse!=last,"distinct nontrivial impulse responses");
+    auto user=QDir(tmp).filePath("local-vectors.json");QJsonArray x;for(int i=0;i<h;++i)x.append(i==h-1?1:0);QJsonObject vector{{"label","Independent impulse"},{"values",x}};
+    putNew(user,QJsonDocument(QJsonObject{{"schema","weightlab.probes/1"},{"vectors",QJsonArray{vector}}}).toJson());auto u=probeExpert(archive,user);assertTest(u["inputFileSHA256"]==hashFile(user)&&u["probes"].toArray()[0].toObject()["outputCoordinates"].toArray()==last,"local supplied impulse agrees exactly");
+    bool denied=false;try{probeExpert(archive,user,QString(64,'a'));}catch(const Error&){denied=true;}assertTest(denied,"changed opening identity refused");
+    auto bad=QDir(tmp).filePath("wrong-probe-vector.json");vector["values"]=QJsonArray{3,2,1};putNew(bad,QJsonDocument(QJsonObject{{"schema","weightlab.probes/1"},{"vectors",QJsonArray{vector}}}).toJson());denied=false;try{probeExpert(archive,bad);}catch(const Error&){denied=true;}assertTest(denied,"wrong local probe width refused");
+    denied=false;try{probeExpert(archive,{},{},[](const QString&s,U64,U64){return !s.startsWith("Down ·");});}catch(const Error&){denied=true;}assertTest(denied,"local forward operation cancellable");
+    bool viewed=false;QTimer::singleShot(0,&a,[&]{auto*d=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!d)return;auto*s=d->findChild<QComboBox*>();auto*j=d->findChild<QSpinBox*>();auto*box=d->findChild<QDialogButtonBox*>();if(s&&j&&box){s->setCurrentIndex(2);j->setValue(h-1);a.processEvents();for(auto*b:box->buttons())if(b->text()=="Copy response JSON")b->click();
+        QLabel*value=nullptr;for(auto*l:d->findChildren<QLabel*>())if(l->accessibleName()=="Exact output coordinate value")value=l;
+        viewed=value&&value->text().toDouble()==last[h-1].toDouble()&&QJsonDocument::fromJson(QApplication::clipboard()->text().toUtf8()).object()==r&&d->isVisible()&&d->grab().save(QDir(proof).filePath("25-isolated-probe-lab.png"));}d->reject();});showProbeResults(r);assertTest(viewed,"actual response input and coordinate control, non-dismissing JSON copy");
+}
