@@ -120,8 +120,8 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     auto*sc=w.findChild<QScrollArea*>();QPushButton*transfer=nullptr;
     for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Compare incoming expert")transfer=btn;
     assertTest(sc&&transfer&&sc->verticalScrollBar()->maximum()>0,"short inspector offers remaining controls by scroll");
-    sc->ensureWidgetVisible(transfer);a.processEvents();
-    auto rel=transfer->mapTo(sc->viewport(),QPoint(0,0));assertTest(sc->viewport()->rect().contains(QRect(rel,transfer->size())),"last expert action is fully reachable");
+    sc->verticalScrollBar()->triggerAction(QAbstractSlider::SliderToMaximum);a.processEvents();
+    auto rel=transfer->mapTo(sc->viewport(),QPoint(0,0));qInfo()<<"Short desktop scroll geometry"<<w.size()<<sc->viewport()->size()<<sc->widget()->size()<<rel<<transfer->size()<<sc->verticalScrollBar()->value()<<sc->verticalScrollBar()->maximum();assertTest(sc->viewport()->rect().contains(QRect(rel,transfer->size())),"last expert action is fully reachable");
     auto shortProof=w.grab();assertTest(!shortProof.isNull()&&shortProof.save(QDir(proof).filePath("16-short-screen.png")),"short logical work-area capture");
     assertTest(w.openModel(src,false)&&w.openBinding(binding,false),"short screen bound target");a.processEvents();
     w.activateWindow();a.processEvents();sc->ensureWidgetVisible(transfer);transfer->setFocus(Qt::TabFocusReason);a.processEvents();

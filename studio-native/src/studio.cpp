@@ -30,6 +30,32 @@
 #include <cmath>
 namespace wl {
 namespace {
+// A vertical inspector must match the viewport width even when a long tensor
+// identifier has a larger platform-specific text minimum. Let the layout
+// choose the required height, with a real vertical scrollbar for the rest.
+class InspectorScrollArea final : public QScrollArea {
+public:
+    explicit InspectorScrollArea(QWidget*p=nullptr):QScrollArea(p){setWidgetResizable(false);}
+    void setInspector(QWidget*content){QScrollArea::setWidget(content);content->installEventFilter(this);fitContent();}
+protected:
+    bool viewportEvent(QEvent*event)override{bool handled=QScrollArea::viewportEvent(event);
+        if(event->type()==QEvent::Resize)fitContent();
+        return handled;}
+    bool eventFilter(QObject*obj,QEvent*event)override{
+        bool handled=QScrollArea::eventFilter(obj,event);
+        if(obj==widget()&&event->type()==QEvent::LayoutRequest)fitContent();
+        return handled;
+    }
+private:
+    bool fitting_=false;
+    void fitContent(){auto*c=widget();if(fitting_||!c||!c->layout()||viewport()->width()<1)return;
+        fitting_=true;auto*layout=c->layout();int w=viewport()->width(),h=layout->totalHeightForWidth(w);
+        if(h<0)h=layout->totalSizeHint().height();
+        h=qMax(qMax(h,layout->totalMinimumSize().height()),viewport()->height());
+        if(c->size()!=QSize(w,h))c->resize(w,h);
+        fitting_=false;
+    }
+};
 const QColor Ink("#e2eaf6"),Muted("#8495ac"),Accent("#42e6cb"),Blue("#7397ff"),Panel("#121c2b"),Border("#26374b"),Bg("#0c121e");
 QColor roleColor(const QString&r){
     static const QMap<QString,QColor> colors{{"Expert","#42d6c4"},{"Shared","#86e7a2"},{"Shared gate","#f1d182"},{"Attention","#7d9cfb"},{"Router","#f2b763"},{"Feedforward","#aa8cf9"},{"Norm","#8899ad"},{"Scale","#e9849e"},{"Embedding","#81c1ec"},{"Output","#c4e47f"},{"Auxiliary","#d1a5ff"},{"Other","#7a91ad"}};
@@ -248,8 +274,8 @@ void MainWindow::build(){
     metrics_=label("— tensors     ·     — layers     ·     — storage","muted");ml->addWidget(metrics_);
     viewport_=new AtlasViewport;viewport_->onPick=[this](int l,int t){if(t>=0)selectTensor(t);else selectLayer(l);};ml->addWidget(viewport_,1);
     viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
-    auto*right=new QFrame;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new QScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetMinimumSize);scroll->setWidget(inspectorContent_);outerRight->addWidget(scroll);
-    rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
+    auto*right=new QFrame;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new InspectorScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetNoConstraint);scroll->setInspector(inspectorContent_);outerRight->addWidget(scroll);
+    rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);inspectorTitle_->setTextFormat(Qt::PlainText);inspectorTitle_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
     rl->addWidget(label("Weight sample","section"));heatmap_=new Heatmap;rl->addWidget(heatmap_);sampleText_=label("Read-only bytes, never fabricated values.","small");sampleText_->setWordWrap(true);rl->addWidget(sampleText_);verifySampleButton_=button("Verify & sample chunk");verifySampleButton_->setVisible(false);connect(verifySampleButton_,&QPushButton::clicked,this,[this]{verifySelectedSample();});rl->addWidget(verifySampleButton_);
     rawValues_=new QListWidget;rawValues_->setAccessibleName("First selected tensor values");rawValues_->setFont(uiFont(9,QFont::Normal,true));rawValues_->setMinimumHeight(55);rawValues_->setMaximumHeight(105);rl->addWidget(rawValues_,1);rl->addWidget(line());rl->addWidget(label("MOEX / EXPORT CONTRACT","eyebrow"));bindingText_=label("Load a trusted binding v2 to enable expert export.","small");bindingText_->setWordWrap(true);rl->addWidget(bindingText_);transferButton_=button("Compare incoming expert…");transferButton_->setAccessibleName("Compare incoming expert");transferButton_->setToolTip("Review an incoming MOEX archive against this bound target before staging a new file");connect(transferButton_,&QPushButton::clicked,this,[this]{chooseTransfer();});rl->addWidget(transferButton_);split->addWidget(right);
