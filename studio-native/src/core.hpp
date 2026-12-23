@@ -11,7 +11,7 @@ struct Tensor {
     QString name, dtype, role, scope, roleEvidence;
     QVector<U64> shape;
     U64 offset=0, bytes=0, elements=0;
-    int layer=-1, expert=-1, unitBytes=0, blockElements=1;
+    int layer=-1, expert=-1, unitBytes=0, blockElements=1, shard=-1;
 };
 struct LayerSummary {
     U64 bytes=0,elements=0;
@@ -19,7 +19,10 @@ struct LayerSummary {
     QMap<QString,int> roleCounts;
 };
 using Progress=std::function<bool(const QString&,U64,U64)>;
+struct ShardFile {QString name,path,headerHash;U64 bytes=0,headerBytes=0;qint64 modifiedMs=0;};
 struct Model {
+    QVector<ShardFile> shards;
+    U64 indexBytes=0;
     QString path, filename, format, provenance, architecture;
     QVector<Tensor> tensors;
     QMap<int,QVector<int>> layers;

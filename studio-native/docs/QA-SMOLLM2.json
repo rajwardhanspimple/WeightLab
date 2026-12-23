@@ -1,0 +1,24 @@
+{
+  "source": "HuggingFaceTB/SmolLM2-135M",
+  "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "checkpointSHA256": "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+  "originalBytes": 269060552,
+  "tensorBytes": "269030016",
+  "storedElements": "134515008",
+  "numLayers": 30,
+  "totalDescriptors": 272,
+  "roles": {
+    "Embedding": 1,
+    "Norm": 61,
+    "Feedforward": 90,
+    "Attention": 120
+  },
+  "valuesPerLayout": 4352,
+  "layouts": [
+    "original single file",
+    "locally losslessly repacked two-file set"
+  ],
+  "independentOracle": "Direct original SafeTensors header + BF16 prefix bytes, independently classified against known Llama config naming families",
+  "scope": "No inference, quality evaluation, MoE transfer, or universal accuracy claim.",
+  "elapsedMs": 12223
+}
