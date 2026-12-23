@@ -91,3 +91,7 @@ Optional public-metadata check: supply the pinned [IBM Granite 3.1 1B A400M Base
 ## Trained Granite export
 
 [Real Granite expert → MOEX v2](docs/GRANITE-EXPERT-EXPORT.md): Studio includes an optional, whole-file-pinned binding for the local IBM Granite 3.1 1B A400M Instruct revision. It resolves fused gate/up and down storage, preserves BF16 bytes, and verifies the resulting generalized-format expert. No model weights or network client are bundled. Regular bindings can still be loaded for other supported graphs; no compatibility with an unrelated model is implied.
+
+## Recorded experiment results
+
+[Evidence Desk](docs/EVIDENCE-DESK.md) opens existing WeightLab causal holdout reports in a native score table and paired interval chart. It distinguishes stored model-output measurements from a new inference run, preserves the actual uncertainty, and withholds comparison when the identity check fails.

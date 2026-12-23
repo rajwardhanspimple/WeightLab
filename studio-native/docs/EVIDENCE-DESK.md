@@ -1,0 +1,12 @@
+# Evidence Desk: read an existing measured holdout, not a new inference run
+
+Use **Open file… → WeightLab evaluation report** and choose a scored `weightlab.expert-eval-report.v1` causal-target-logprob report. It opens a separate native dialog; closing it leaves your checkpoint and selected tensor intact. The same view is available with `weightlab-studio --report FILE.json`; `--inspect-report FILE.json` prints a read-only summary without a display.
+
+- Check the dataset, identity control, independent groups and scored tokens. A failed identity control withholds the treatment comparisons. An internally inconsistent passed control or reversed interval is refused.
+- The score table shows mean negative log likelihood (NLL) and perplexity, both lower-is-better. A paired **gain** is reference NLL minus treatment NLL. The point marks the reported gain; the whisker marks its reported interval; zero is marked. The component does not invent intervals if the report withholds them.
+- Select a holdout domain to view only that portion. **Copy comparison values** retains exact useful decimals and the ordered bounds, without closing the report.
+- An interval spanning zero does not establish an improvement. A nonzero holdout result still is not proof of broad skill transfer or general quality. Source provenance, any multiple-comparison limitation, and that these are imported measurements remain visible. This viewer validates the supported structure, not the authenticity of a caller’s claims.
+
+**Example:** open the original project's `examples/public/evaluation/granite-wikitext.json`. Its recorded 24 WikiText groups and 1,512 scored tokens per condition compare baseline, identity copy, same-model donor and candidate. The identity metrics matched and all three paired intervals cross zero. The app displays the saved result; it does **not** run Granite or recreate this experiment. To verify the imported values independently, use `node tests/evidence-report-check.mjs /path/to/weightlab-studio /path/to/granite-wikitext.json`.
+
+The viewer recognizes the causal report kind only. It rejects unknown score kinds, malformed structures, invalid interval bounds, and reports over 8 MiB; no network, scripts or model execution occur.

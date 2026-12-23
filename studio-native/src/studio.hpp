@@ -151,4 +151,5 @@ private:
     QListWidget*rawValues_;
 };
 void installTheme(QApplication&);
+void showEvidenceDialog(const EvidenceReport&,QWidget*parent=nullptr);
 }

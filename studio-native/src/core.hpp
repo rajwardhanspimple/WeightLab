@@ -77,6 +77,10 @@ struct ReindexPlan {
     QJsonObject json()const;
 };
 ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={});
+struct EvidenceContrast {QString treatment,reference,reason;double gain=0,low=0,high=0;bool hasInterval=false;};
+struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<double,double>> arms;QVector<EvidenceContrast> contrasts;};
+struct EvidenceReport {QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};
+EvidenceReport readEvidence(const QString&path);
 void classifyTensor(Tensor& tensor);
 QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
