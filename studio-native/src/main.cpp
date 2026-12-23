@@ -67,6 +67,7 @@ void verifyRoleTaxonomy(){
 #include "neutral-width-tests.inc"
 #include "router-tests.inc"
 #include "scope-tests.inc"
+#include "granite-tests.inc"
 #include "shard-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -77,6 +78,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNumericMatrix(fd,tmp.path());
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);
+    verifyGraniteFused(fd,tmp.path());
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -190,6 +192,17 @@ int main(int argc,char**argv){
         }
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--export-expert"){
+    QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --export-expert MODEL BINDING SLOT NEW.moex\n";return 2;}
+    bool ok=false;int slot=args[4].toInt(&ok);if(!ok)return 2;
+    try{auto r=exportExpertMoex(loadModel(args[2]),readBinding(args[3]),slot,args[5]);QJsonObject o{{"output",QFileInfo(r.path).fileName()},{"bytes",QString::number(r.bytes)},{"sha256",r.fileHash},{"manifestSHA256",r.manifestHash},{"chunks",r.chunks}};std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}
+    catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--granite-binding"){
+    QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=4){std::cerr<<"Usage: weightlab-studio --granite-binding LOCAL_CHECKPOINT LAYER\n";return 2;}
+    bool ok=false;int layer=args[3].toInt(&ok);if(!ok)return 2;try{auto b=knownGraniteBinding(args[2],layer);std::cout<<QJsonDocument(b.source).toJson(QJsonDocument::Indented).toStdString();return 0;}
+    catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   if(argc>=2&&QByteArray(argv[1])=="--plan-reindex"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B\n";return 2;}

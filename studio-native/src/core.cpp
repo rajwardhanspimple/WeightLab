@@ -155,9 +155,14 @@ QVector<Spec> specs(const Binding&b){
       else put(p+".weight",b.precision,{rows,cols});
     }return out;
 }
+#include "granite-slot.inc"
 QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot){
     require(slot>=0&&slot<b.count,"Target expert slot out of range");
     QMap<QString,Tensor>map;for(auto&t:m.tensors)map[t.name]=t;
+    const QString prefix=QString("model.layers.%1.block_sparse_moe.").arg(b.layer);
+    // Presence of the alternate operator must never silently fall back to an
+    // unrelated .mlp subtree in the same layer.
+    auto first=map.lowerBound(prefix);if(first!=map.end()&&first.key().startsWith(prefix))return graniteSlot(m,b,slot,map);
     QString base="model.layers."+QString::number(b.layer)+".mlp.";QString routerName=base+"gate.weight";require(map.contains(routerName),"Missing exact router");auto router=map[routerName];
     require(router.shape==QVector<U64>{U64(b.count),U64(b.hidden)}&&QStringList{"F32","F16","BF16"}.contains(router.dtype),"Router axes/precision disagree with binding");
     auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";
@@ -282,4 +287,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 }
 #include "transfer-impl.inc"
 #include "reindex-impl.inc"
+#include "granite-preset.inc"
 }

@@ -14,8 +14,8 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
     require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Reindex requires a single bound SafeTensors file up to 4 GiB");
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router edit identity")==binding.sha,"Target bytes do not match trusted binding");
     auto L=boundSlot(m,binding,a),R=boundSlot(m,binding,b);require(L.size()==R.size(),"Incomplete expert dependency sets");
-    const QString gate=QString("model.layers.%1.mlp.gate.weight").arg(binding.layer);const Tensor*rt=nullptr;
-    for(const auto&t:m.tensors)if(t.name==gate)rt=&t;
+    const QString gate=QString("model.layers.%1.mlp.gate.weight").arg(binding.layer),packedGate=QString("model.layers.%1.block_sparse_moe.router.layer.weight").arg(binding.layer);const Tensor*rt=nullptr;
+    for(const auto&t:m.tensors)if(t.name==gate||t.name==packedGate)rt=&t;
     require(rt&&rt->shape==QVector<U64>{U64(binding.count),U64(binding.hidden)},"Router has unexpected slot/hidden axes");
     const U64 row=U64(binding.hidden)*safeType(rt->dtype).unit;
     require(row*binding.count==rt->bytes,"Router row bytes disagree with shape");

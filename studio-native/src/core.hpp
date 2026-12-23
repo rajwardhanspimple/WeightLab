@@ -82,6 +82,8 @@ QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
 Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
 Binding readBinding(const QString &path);
+bool knownGraniteCandidate(const Model&);
+Binding knownGraniteBinding(const QString&path,int layer,const Progress&progress={});
 QString hashFile(const QString &path,const Progress& progress={});
 ExportResult exportExpertMoex(const Model &m, const Binding &b, int slot, const QString &destination,const Progress& progress={});
 QString humanBytes(U64 n);

@@ -8,9 +8,10 @@ copy_bundle_data() {
     test -f "$fixtures/$f" || { echo "Missing synthetic fixture: $f" >&2; return 1; }
     cp "$fixtures/$f" "$dest/fixtures/$f"
   done
-  cp "$self/README.md" "$dest/docs/STUDIO.md"
+  cp "$self/README.md" "$dest/README.md"
   cp "$self/docs/NO-TRAINING-TRANSFERS.md" "$dest/docs/"
   cp "$self/docs/INSTALLING.md" "$dest/docs/"
+  cp "$self/docs/GRANITE-EXPERT-EXPORT.md" "$self/docs/QA-GRANITE-EXPERT.json" "$self/docs/QA-SMOLLM2.json" "$dest/docs/"
   cp "$self/packaging/USAGE.txt" "$dest/README.txt"
   (cd "$dest" && sha256sum fixtures/* > SYNTHETIC-SHA256SUMS.txt)
 }
