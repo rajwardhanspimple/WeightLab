@@ -1,3 +1,4 @@
+#include "exploded-layout.hpp"
 #include <QtCore/QScopedValueRollback>
 #include "studio.hpp"
 #include "transfer-review.hpp"
@@ -71,7 +72,7 @@ QString trimmed(const QString&s,int n){return s.size()>n?s.left(n-1)+"…":s;}
 QColor shade(const QColor&c,float s){return QColor(qBound(0,int(c.red()*s),255),qBound(0,int(c.green()*s),255),qBound(0,int(c.blue()*s),255),c.alpha());}
 struct Block {QVector3D pos,size;QColor color;int layer,tensor;QString role,label;U64 bytes;bool selected=false;};
 struct Face {QPolygonF poly;float depth;QColor color;int layer,tensor;bool selected;QString label;};
-QVector<Block> blocks(const Model&m,ViewMode mode,int sl,int st){
+QVector<Block> blocks(const Model&m,ViewMode mode,int sl,int st,int separation,float aspect){
     QVector<Block>out;
     auto scale=[](U64 bytes){return qBound(.42f,float(.42+std::log10(double(bytes)+1)*.23),3.3f);};
     if(mode==ViewMode::Layer){
@@ -87,18 +88,21 @@ QVector<Block> blocks(const Model&m,ViewMode mode,int sl,int st){
     struct Group{int first,last;QMap<QString,U64>roleBytes;};QVector<Group> groups;
     auto keys=m.layers.keys();int step=qMax(1,qCeil(double(keys.size())/128.0));
     for(int i=0;i<keys.size();i+=step){Group g{keys[i],keys[qMin(i+step-1,keys.size()-1)],{}};for(int j=i;j<qMin(i+step,keys.size());j++){const auto&s=m.layerStats[keys[j]];for(auto r=s.roleBytes.cbegin();r!=s.roleBytes.cend();++r)g.roleBytes[r.key()]+=r.value();}groups<<g;}
-    float gap=mode==ViewMode::Stack?.48f:.88f,mid=(groups.size()-1)*.5f;
-    for(int j=0;j<groups.size();j++){const auto&g=groups[j];const auto&byRole=g.roleBytes;QStringList visibleRoles;for(const auto&r:roleOrder())if(m.roleCounts.contains(r))visibleRoles<<r;
+    QStringList activeRoles;for(const auto&r:roleOrder())if(m.roleCounts.contains(r))activeRoles<<r;
+    const ExplodedLayout banks(groups.size(),activeRoles.size(),separation,aspect);
+    float gap=.48f,mid=(groups.size()-1)*.5f;
+    for(int j=0;j<groups.size();j++){const auto&g=groups[j];const auto&byRole=g.roleBytes;const auto&visibleRoles=activeRoles;
       float baseY=(j-mid)*gap;int k=0;float stepX=mode==ViewMode::Stack?1.1f:1.75f;
       for(const auto&role:visibleRoles){
         int lane=k++;if(!byRole.contains(role))continue;U64 roleBytes=byRole.value(role);
         float x=(lane-(visibleRoles.size()-1)*.5f)*stepX;
         float z=mode==ViewMode::Stack?0.f:float((k%2)*.75-.375);
         float depth=scale(roleBytes)*.77f+1.5f;
-        float h=mode==ViewMode::Stack?.25f:.38f;
+        float h=mode==ViewMode::Stack?.25f:.29f;
         bool chosen=sl>=g.first&&sl<=g.last;
         // One slab element per actual role in layer or bounded consecutive layer group.
-        out<<Block{QVector3D(x,baseY+h/2,z),QVector3D(stepX*.88f,h,depth),roleColor(role),g.first,-1,role,g.first==g.last?layerName(g.first):QString("Layers %1–%2").arg(g.first).arg(g.last),roleBytes,chosen};
+        const auto pos=mode==ViewMode::Exploded?banks.location(j,lane):QVector3D(x,baseY+h/2,z);
+        out<<Block{pos,QVector3D(mode==ViewMode::Exploded?1.36f:stepX*.88f,h,depth),roleColor(role),g.first,-1,role,g.first==g.last?layerName(g.first):QString("Layers %1–%2").arg(g.first).arg(g.last),roleBytes,chosen};
       }
     }return out;
 }
@@ -111,6 +115,7 @@ AtlasViewport::AtlasViewport(QWidget*p):QWidget(p){setObjectName("atlasViewport"
 void AtlasViewport::setModel(const Model*m){model_=m;layer_=-2;tensor_=-1;resetCamera();}
 void AtlasViewport::setSelection(int layer,int tensor){layer_=layer;tensor_=tensor;update();}
 void AtlasViewport::setMode(ViewMode m){mode_=m;zoom_=1.f;update();}
+void AtlasViewport::setSeparation(int value){separation_=qBound(0,value,100);update();}
 void AtlasViewport::resetCamera(){yaw_=-.65f;pitch_=.43f;zoom_=1.f;update();}
 void AtlasViewport::paintEvent(QPaintEvent*){
     QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.setRenderHint(QPainter::TextAntialiasing);
@@ -118,9 +123,9 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     QRadialGradient glow(QPointF(width()*.49,height()*.5),qMax(width(),height())*.7);glow.setColorAt(0,QColor(38,95,112,36));glow.setColorAt(1,QColor(13,21,34,0));p.fillRect(rect(),glow);
     p.setPen(QColor("#1e2e43"));for(int x=24;x<width();x+=34)for(int y=18;y<height();y+=34)p.drawPoint(x,y);
     p.setPen(QPen(QColor("#1d2d41"),1));
-    capsule(p,QPointF(16,16),"ORTHOGRAPHIC · 3D ATLAS",Accent,QColor("#152e36"));
-    p.setFont(uiFont(9));p.setPen(Muted);p.drawText(QRect(16,45,width()-32,24),Qt::AlignLeft|Qt::AlignVCenter,"Tensor-storage topology · no inferred neural activations");
-    hits_.clear();visibleBoxes_=0;visibleTensorIds_.clear();
+    capsule(p,QPointF(16,16),mode_==ViewMode::Exploded?"EXPLODED  /  ROLE LANES":"ORTHOGRAPHIC · 3D ATLAS",Accent,QColor("#152e36"));
+    p.setFont(uiFont(9));p.setPen(Muted);p.drawText(QRect(16,45,width()-32,24),Qt::AlignLeft|Qt::AlignVCenter,mode_==ViewMode::Exploded?"Layer rows · stable role columns · no inferred connections":"Tensor-storage topology · no inferred neural activations");
+    hits_.clear();dataBounds_={};visibleBoxes_=0;visibleTensorIds_.clear();
     if(!model_||model_->tensors.isEmpty()){
       // Deliberately abstract empty state, not a fabricated model.
       QPointF c(width()*.5,height()*.48);p.setPen(QPen(QColor("#395269"),1.2,Qt::DashLine));p.setBrush(Qt::NoBrush);
@@ -132,7 +137,10 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     p.setFont(uiFont(8));QFontMetrics roleFm(p.font());QVector<QPair<QString,QPoint>> legend;int lx=16,row=0;for(const auto&r:roleOrder()){if(!model_->roleCounts.contains(r))continue;int w=roleFm.horizontalAdvance(r)+26;if(lx+w>width()-12&&lx>16){row++;lx=16;}legend.append({r,QPoint(lx,row)});lx+=w;}
     int legendTop=height()-27-(row+1)*17,captionTop=legendTop-24;
     p.drawLine(0,legendTop-6,width(),legendTop-6);
-    const auto bs=blocks(*model_,mode_,layer_,tensor_);visibleBoxes_=bs.size();for(const auto&b:bs)if(b.tensor>=0)visibleTensorIds_.insert(b.tensor);
+    const float visualAspect=float(qMax(1,width()-90))/qMax(1,captionTop-100);
+    const int nGroups=(model_->layers.size()+qMax(1,qCeil(double(model_->layers.size())/128))-1)/qMax(1,qCeil(double(model_->layers.size())/128));
+    const ExplodedLayout shelving(nGroups,model_->roleCounts.size(),separation_,visualAspect);
+    const auto bs=blocks(*model_,mode_,layer_,tensor_,separation_,visualAspect);visibleBoxes_=bs.size();for(const auto&b:bs)if(b.tensor>=0)visibleTensorIds_.insert(b.tensor);
     float cy=std::cos(yaw_),sy=std::sin(yaw_),cp=std::cos(pitch_),sp=std::sin(pitch_);
     auto rotate=[&](QVector3D v){float x=cy*v.x()+sy*v.z(), z=-sy*v.x()+cy*v.z();return QVector3D(x,cp*v.y()-sp*z,sp*v.y()+cp*z);};
     std::array<QVector3D,8>corner{{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}}};
@@ -141,13 +149,30 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     QRectF range;bool first=true;
     auto local=[&](const Block&b,QVector3D a){return rotate(b.pos+QVector3D(a.x()*b.size.x()*.5f,a.y()*b.size.y()*.5f,a.z()*b.size.z()*.5f));};
     for(const auto&b:bs)for(auto v:corner){auto x=local(b,v);QPointF q(x.x(),-x.y());if(first){range=QRectF(q,QSizeF(.001,.001));first=false;}else range=range.united(QRectF(q,QSizeF(.001,.001)));}
-    const QRectF stage(49,88,qMax(1,width()-98),qMax(1,captionTop-100));float scale=qMin(float(stage.width()/qMax(.01,range.width())),float(stage.height()/qMax(.01,range.height())))*zoom_*.87f;
+    const int side=mode_==ViewMode::Exploded?18:49;const QRectF stage(side,88,qMax(1,width()-side*2),qMax(1,captionTop-100));float scale=qMin(float(stage.width()/qMax(.01,range.width())),float(stage.height()/qMax(.01,range.height())))*zoom_*.87f;
     QPointF center=stage.center()-range.center()*scale;
     auto project=[&](QVector3D v){return center+QPointF(v.x()*scale,-v.y()*scale);};
     // floor reference grid is only an orientation aid.
-    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));p.setPen(QPen(QColor(54,85,109,65),1));float minY=mode_==ViewMode::Layer?-.18f:-(model_->layers.size()>128?128:model_->layers.size())*(mode_==ViewMode::Stack?.48f:1.22f)*.5f-.28f;
+    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));p.setPen(QPen(QColor(54,85,109,65),1));float minY=mode_==ViewMode::Exploded?-(shelving.rows-1)*.5f*shelving.yPitch-.46f:mode_==ViewMode::Layer?-.18f:-(model_->layers.size()>128?128:model_->layers.size())*(mode_==ViewMode::Stack?.48f:1.22f)*.5f-.28f;
     for(int i=-8;i<=8;i++){p.drawLine(project(rotate(QVector3D(-8,minY,i))),project(rotate(QVector3D(8,minY,i))));p.drawLine(project(rotate(QVector3D(i,minY,-8))),project(rotate(QVector3D(i,minY,8))));}
-    p.restore();QVector<Face>faces;faces.reserve(bs.size()*3);
+    p.restore();
+    if(mode_==ViewMode::Exploded){
+        p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));
+        // Faint row shelves are paint guides. Only true tensor roles become
+        // pickable blocks; absent roles remain empty.
+        const auto keys=model_->layers.keys();const int groupStep=qMax(1,qCeil(double(keys.size())/128));
+        for(int j=0;j<nGroups;++j){
+            const int lo=keys[j*groupStep],hi=keys[qMin((j+1)*groupStep,keys.size())-1];
+            bool selected=layer_>=lo&&layer_<=hi;
+            auto left=shelving.location(j,0),right=shelving.location(j,shelving.lanes-1);
+            const float y=left.y()-.23f;const float x1=left.x()-.85f,x2=right.x()+.85f;
+            QPolygonF plate;for(auto v:{QVector3D(x1,y,-1.65f),QVector3D(x2,y,-1.65f),QVector3D(x2,y,1.65f),QVector3D(x1,y,1.65f)})plate<<project(rotate(v));
+            p.setPen(QPen(selected?QColor(89,242,209,165):QColor(97,145,170,56),selected?1.5:.65));
+            p.setBrush(selected?QColor(43,197,173,44):QColor(72,107,129,17));p.drawPolygon(plate);
+        }
+        p.restore();
+    }
+    QVector<Face>faces;faces.reserve(bs.size()*3);
     for(const auto&b:bs){
       std::array<QVector3D,8>v;for(int i=0;i<8;i++)v[i]=local(b,corner[i]);
       for(int k=0;k<6;k++){
@@ -161,14 +186,14 @@ void AtlasViewport::paintEvent(QPaintEvent*){
       }
     }
     std::sort(faces.begin(),faces.end(),[](const Face&a,const Face&b){return a.depth<b.depth;});
-    p.save();p.setClipRect(QRect(0,76,width(),height()-149));
+    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));
     for(const auto&f:faces){
       if(f.selected){p.setPen(QPen(QColor("#d6fff6"),1.35));}else p.setPen(QPen(shade(f.color,.53),.7));
-      QRectF bounds=f.poly.boundingRect();QLinearGradient surface(bounds.topLeft(),bounds.bottomRight());surface.setColorAt(0,f.color.lighter(112));surface.setColorAt(1,shade(f.color,.77f));p.setBrush(surface);p.drawPolygon(f.poly);hits_<<Hit{f.poly,f.layer,f.tensor,f.label};
+      QRectF bounds=f.poly.boundingRect();dataBounds_=dataBounds_.isNull()?bounds:dataBounds_.united(bounds);QLinearGradient surface(bounds.topLeft(),bounds.bottomRight());surface.setColorAt(0,f.color.lighter(112));surface.setColorAt(1,shade(f.color,.77f));p.setBrush(surface);p.drawPolygon(f.poly);hits_<<Hit{f.poly,f.layer,f.tensor,f.label};
     }
     // Sparse leader labels communicate actual identity, never invented connectivity.
     QMap<int,const Block*> labelBlocks;for(const auto&b:bs){if(mode_==ViewMode::Layer){if(b.selected)labelBlocks[b.tensor]=&b;}else if(!labelBlocks.contains(b.layer)||b.pos.x()>labelBlocks[b.layer]->pos.x())labelBlocks[b.layer]=&b;}
-    QVector<const Block*> labeled;auto chosen=labelBlocks.values();if(mode_==ViewMode::Layer){for(auto b:chosen)labeled<<b;}else {int stride=qMax(1,qCeil(double(chosen.size())/6.0));for(int k=0;k<chosen.size();k++)if(k==0||k==chosen.size()-1||k%stride==0||chosen[k]->selected)labeled<<chosen[k];}
+    QVector<const Block*> labeled;auto chosen=labelBlocks.values();if(mode_==ViewMode::Exploded){for(const auto* b:chosen)if(b->selected)labeled<<b;}if(mode_==ViewMode::Layer){for(auto b:chosen)labeled<<b;}else {int stride=qMax(1,qCeil(double(chosen.size())/6.0));for(int k=0;k<chosen.size();k++)if(k==0||k==chosen.size()-1||k%stride==0||chosen[k]->selected)labeled<<chosen[k];}
     p.setFont(uiFont(8,QFont::DemiBold));QVector<QRectF> usedLabels;
     for(const auto*b:labeled){auto anchor=project(rotate(b->pos+QVector3D(b->size.x()*.5f,b->size.y()*.5f,0)));
       QString txt=mode_==ViewMode::Layer?trimmed(b->label.section('.',-2),22):b->label;
@@ -179,6 +204,7 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     p.setPen(Muted);p.setFont(uiFont(9));QString desc=mode_==ViewMode::Layer?QString("%1 · %2 tensor blocks shown").arg(layerName(layer_)).arg(bs.size()):QString("%1 · %2 role blocks · %3 layer groups").arg(mode_==ViewMode::Stack?"Stack":"Exploded").arg(bs.size()).arg(model_->layers.size());
     if(mode_==ViewMode::Layer&&model_->layers.contains(layer_)){const auto&ids=model_->layers[layer_];int at=ids.indexOf(tensor_);int start=at<0?0:(at/96)*96;if(ids.size()>96)desc=QString("%1 · tensors %2–%3 of %4").arg(layerName(layer_)).arg(start+1).arg(qMin(start+96,ids.size())).arg(ids.size());}
     if(mode_!=ViewMode::Layer&&model_->layers.size()>128)desc=QString("%1 · %2 role blocks · %3 consecutive layer groups from %4").arg(mode_==ViewMode::Stack?"Stack":"Exploded").arg(bs.size()).arg(qCeil(double(model_->layers.size())/qCeil(double(model_->layers.size())/128))).arg(model_->layers.size());
+    if(mode_==ViewMode::Exploded)desc=QString("%1 banks  ·  %2 role lanes  ·  %3 stored groups  ·  %4 role blocks").arg(shelving.banks).arg(shelving.lanes).arg(nGroups).arg(bs.size());
     QFontMetrics captionFm(p.font());p.drawText(QRect(16,captionTop,width()-32,18),Qt::AlignLeft|Qt::AlignVCenter,captionFm.elidedText(desc,Qt::ElideRight,width()-32));
     p.setFont(uiFont(8));for(const auto&entry:legend){int x=entry.second.x(),y=legendTop+entry.second.y()*17;p.setPen(Qt::NoPen);p.setBrush(roleColor(entry.first));p.drawRoundedRect(x,y+3,8,8,2,2);p.setPen(Muted);p.drawText(x+13,y+12,entry.first);}
     p.setPen(QColor("#58748e"));p.setFont(uiFont(8));p.drawText(QRect(16,height()-26,width()-32,17),Qt::AlignLeft,"DRAG ORBIT · SCROLL ZOOM · CLICK SELECT · R RESET");
@@ -283,7 +309,12 @@ void MainWindow::build(){
     auto*fit=button("Fit");fit->setToolTip("Reset camera view");connect(fit,&QPushButton::clicked,this,[this]{viewport_->resetCamera();});mhead->addWidget(fit);ml->addLayout(mhead);
     metrics_=label("— tensors     ·     — layers     ·     — storage","muted");ml->addWidget(metrics_);
     viewport_=new AtlasViewport;viewport_->onPick=[this](int l,int t){if(t>=0)selectTensor(t);else selectLayer(l);};ml->addWidget(viewport_,1);
-    viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
+    viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});spreadControls_=new QWidget;auto*spreadLayout=new QHBoxLayout(spreadControls_);spreadLayout->setContentsMargins(0,0,0,0);spreadLayout->setSpacing(7);
+    auto*spreadLabel=label("Separation","small");auto*spread=new QSlider(Qt::Horizontal);spread->setObjectName("atlasSpread");spread->setAccessibleName("Exploded role lane separation");
+    spread->setRange(0,100);spread->setValue(58);spread->setSingleStep(2);spread->setPageStep(10);spread->setMaximumWidth(150);spread->setMinimumWidth(64);spreadLabel->setBuddy(spread);
+    auto*spreadValue=label("58%","small");spreadLayout->addWidget(spreadLabel);spreadLayout->addWidget(spread);spreadLayout->addWidget(spreadValue);
+    connect(spread,&QSlider::valueChanged,this,[this,spreadValue](int n){viewport_->setSeparation(n);spreadValue->setText(QString::number(n)+"%");});
+    spreadControls_->hide();pages->addWidget(spreadControls_);pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
     auto*right=new QFrame;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new InspectorScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetNoConstraint);scroll->setInspector(inspectorContent_);outerRight->addWidget(scroll);
     rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);inspectorTitle_->setTextFormat(Qt::PlainText);inspectorTitle_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
@@ -370,10 +401,10 @@ void MainWindow::chooseTransfer(){
     });
 }
 void MainWindow::setMode(ViewMode mode){if(mode==ViewMode::Stack)stack_->setChecked(true);else if(mode==ViewMode::Exploded)explode_->setChecked(true);else layerButton_->setChecked(true);
-    viewport_->setMode(mode);viewCaption_->setText(mode==ViewMode::Layer?"Layer mode · individual tensor blocks, logarithmic stored-byte heights · click to inspect.":mode==ViewMode::Exploded?"Exploded mode · layer-role blocks separated spatially; geometry represents storage topology.":"Stack mode · compact layer-role blocks, logarithmic storage depth; no inferred activations.");
+    viewport_->setMode(mode);viewCaption_->setText(mode==ViewMode::Layer?"Layer mode · individual tensor blocks, logarithmic stored-byte heights · click to inspect.":mode==ViewMode::Exploded?"Exploded mode · read top to bottom, then across banks. Each colored block is a stored role; empty lanes stay empty.":"Stack mode · compact layer-role blocks, logarithmic storage depth; no inferred activations.");
     if(model_&&mode==ViewMode::Layer&&!model_->layers.contains(selectedLayer_)){selectLayer(model_->layers.firstKey());}updatePageControls();}
 void MainWindow::selectPage(int delta){if(!model_||!model_->layers.contains(selectedLayer_))return;const auto&ids=model_->layers[selectedLayer_];int current=ids.indexOf(selectedTensor_);int page=current<0?0:current/96;int target=qBound(0,page+delta,(ids.size()-1)/96);selectTensor(ids[target*96]);}
-void MainWindow::updatePageControls(){if(!pageIndicator_)return;bool show=model_&&viewport_&&viewport_->viewMode()==ViewMode::Layer&&model_->layers.contains(selectedLayer_)&&model_->layers[selectedLayer_].size()>96;pageIndicator_->setVisible(show);prevPage_->setVisible(show);nextPage_->setVisible(show);if(show){const auto&ids=model_->layers[selectedLayer_];int i=ids.indexOf(selectedTensor_),page=i<0?0:i/96;int total=(ids.size()+95)/96;pageIndicator_->setText(QString("Page %1/%2 · tensors %3–%4 of %5").arg(page+1).arg(total).arg(page*96+1).arg(qMin((page+1)*96,ids.size())).arg(ids.size()));prevPage_->setEnabled(page>0);nextPage_->setEnabled(page+1<total);}}
+void MainWindow::updatePageControls(){if(!pageIndicator_)return;if(spreadControls_)spreadControls_->setVisible(model_&&viewport_&&viewport_->viewMode()==ViewMode::Exploded);bool show=model_&&viewport_&&viewport_->viewMode()==ViewMode::Layer&&model_->layers.contains(selectedLayer_)&&model_->layers[selectedLayer_].size()>96;pageIndicator_->setVisible(show);prevPage_->setVisible(show);nextPage_->setVisible(show);if(show){const auto&ids=model_->layers[selectedLayer_];int i=ids.indexOf(selectedTensor_),page=i<0?0:i/96;int total=(ids.size()+95)/96;pageIndicator_->setText(QString("Page %1/%2 · tensors %3–%4 of %5").arg(page+1).arg(total).arg(page*96+1).arg(qMin((page+1)*96,ids.size())).arg(ids.size()));prevPage_->setEnabled(page>0);nextPage_->setEnabled(page+1<total);}}
 void MainWindow::selectLayer(int l){if(!model_||!model_->layers.contains(l))return;selectedLayer_=l;selectedTensor_=-1;renderDetails();annotateSelection();}
 void MainWindow::selectTensor(int i){if(!model_||i<0||i>=model_->tensors.size())return;selectedTensor_=i;selectedLayer_=model_->tensors[i].layer;renderDetails();annotateSelection();}
 #include "hierarchy.inc"

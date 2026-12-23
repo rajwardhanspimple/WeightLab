@@ -1,3 +1,4 @@
+#include <QtWidgets/QSlider>
 #pragma once
 #include "core.hpp"
 #include <QtWidgets/QApplication>
@@ -28,10 +29,13 @@ public:
     void setSelection(int layer,int tensor);
     void setMode(ViewMode);
     void resetCamera();
+    void setSeparation(int);
+    int separation()const{return separation_;}
     ViewMode viewMode()const{return mode_;}
     float zoom() const {return zoom_;}
     float yaw() const {return yaw_;}
     int visibleBoxCount()const{return visibleBoxes_;}
+    QRectF topologyBounds()const{return dataBounds_;}
     bool visibleTensor(int i)const{return visibleTensorIds_.contains(i);}
     std::function<void(int,int)> onPick;
 protected:
@@ -46,10 +50,12 @@ private:
     const Model* model_=nullptr;
     int layer_=-2,tensor_=-1,visibleBoxes_=0;
     ViewMode mode_=ViewMode::Stack;
+    int separation_=58;
     float yaw_=-.65f,pitch_=.43f,zoom_=1.f;
     QPoint last_,press_;
     bool dragging_=false;
     QVector<Hit>hits_;
+    QRectF dataBounds_;
     QSet<int> visibleTensorIds_;
 };
 class Heatmap final:public QWidget {
@@ -129,7 +135,8 @@ private:
     QString error_;
     QLabel *subtitle_,*modelName_,*formatBadge_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
     QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_,*prevPage_,*nextPage_;
-    QLabel* pageIndicator_;
+    QLabel* pageIndicator_=nullptr;
+    QWidget*spreadControls_=nullptr;
     QLineEdit* search_;
     QTreeWidget*tree_;
     AtlasViewport*viewport_;
