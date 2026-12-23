@@ -1,3 +1,10 @@
+namespace{
+class ActionFilter final:public QLineEdit{
+public:std::function<void(int)> step;std::function<void()> activate;
+protected:void keyPressEvent(QKeyEvent*e)override{if(e->modifiers()==Qt::NoModifier&&(e->key()==Qt::Key_Up||e->key()==Qt::Key_Down)){if(step)step(e->key()==Qt::Key_Up?-1:1);e->accept();return;}
+    if((e->key()==Qt::Key_Return||e->key()==Qt::Key_Enter)&&(e->modifiers()==Qt::NoModifier||e->modifiers()==Qt::KeypadModifier)){if(activate)activate();e->accept();return;}QLineEdit::keyPressEvent(e);}
+};
+}
 void MainWindow::chooseAction(){
     if(jobThread_){fail("Finish or cancel the current local operation first.",false);return;}
     struct Item{QString group,title,note,need;std::function<void()>run;};QVector<Item> all;
@@ -19,14 +26,14 @@ void MainWindow::chooseAction(){
     add("Router","Exchange router and experts","Move both expert identities and router rows together.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex();});
     add("Router","Redirect router traffic only","Deliberately change two gate rows; all expert weights stay fixed.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex(true);});
     QDialog d(this);d.setWindowTitle("WeightLab · Studio actions");d.setAccessibleName("Search Studio actions");auto*layout=new QVBoxLayout(&d);layout->addWidget(label("STUDIO ACTIONS   /   CTRL + K","eyebrow"));layout->addWidget(label("What do you want to do?","hero"));
-    auto*q=new QLineEdit;q->setPlaceholderText("Filter actions: shards, evidence, router, layer…");q->setAccessibleName("Filter Studio actions");layout->addWidget(q);
+    auto*q=new ActionFilter;q->setPlaceholderText("Filter actions: shards, evidence, router, layer…");q->setAccessibleName("Filter Studio actions");layout->addWidget(q);
     auto*list=new QListWidget;list->setAccessibleName("Available and unavailable Studio actions");layout->addWidget(list,1);auto*info=label("","small");info->setWordWrap(true);info->setAccessibleName("Selected action requirement");layout->addWidget(info);
     auto*buttons=new QDialogButtonBox(QDialogButtonBox::Cancel);auto*run=buttons->addButton("Open action",QDialogButtonBox::AcceptRole);run->setDefault(true);layout->addWidget(buttons);
     auto update=[&]{auto*i=list->currentItem();if(!i){info->setText("No matching action.");run->setEnabled(false);return;}const auto&v=all[i->data(Qt::UserRole).toInt()];info->setText(v.need.isEmpty()?v.note:"Unavailable · "+v.need);run->setEnabled(v.need.isEmpty());};
     auto draw=[&]{list->clear();auto words=q->text().simplified().split(' ',Qt::SkipEmptyParts);int first=-1;for(int i=0;i<all.size();++i){auto&v=all[i];QString hay=v.title+" "+v.group+" "+v.note;bool match=true;for(const auto&w:words)if(!hay.contains(w,Qt::CaseInsensitive)){match=false;break;}if(!match)continue;
        auto*item=new QListWidgetItem(v.group+"   /   "+v.title+(v.need.isEmpty()?"":"   ·   unavailable"),list);item->setData(Qt::UserRole,i);item->setToolTip(v.need.isEmpty()?v.note:v.need);if(!v.need.isEmpty())item->setForeground(Muted);if(first<0&&v.need.isEmpty())first=list->count()-1;}
        list->setCurrentRow(first>=0?first:(list->count()?0:-1));update();};
-    auto accept=[&]{if(run->isEnabled()&&list->currentItem())d.accept();};QObject::connect(q,&QLineEdit::textChanged,&d,[&]{draw();});QObject::connect(list,&QListWidget::currentRowChanged,&d,[&]{update();});QObject::connect(list,&QListWidget::itemActivated,&d,[&]{accept();});
+    auto accept=[&]{if(run->isEnabled()&&list->currentItem())d.accept();};q->step=[&](int delta){if(list->count()>0)list->setCurrentRow(qBound(0,list->currentRow()+delta,list->count()-1));};q->activate=accept;QObject::connect(q,&QLineEdit::textChanged,&d,[&]{draw();});QObject::connect(list,&QListWidget::currentRowChanged,&d,[&]{update();});QObject::connect(list,&QListWidget::itemActivated,&d,[&]{accept();});
     QObject::connect(buttons,&QDialogButtonBox::accepted,&d,accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);
     draw();q->setFocus();auto*s=QGuiApplication::primaryScreen();auto size=s?s->availableGeometry().size():QSize(800,600);d.resize(qMin(610,size.width()-40),qMin(460,size.height()-60));
     if(d.exec()==QDialog::Accepted&&list->currentItem()){auto i=list->currentItem()->data(Qt::UserRole).toInt();if(all[i].need.isEmpty())all[i].run();}
