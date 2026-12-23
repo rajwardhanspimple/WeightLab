@@ -1,4 +1,5 @@
 #include "studio.hpp"
+#include "transfer-review.hpp"
 #include <QtGui/QPainter>
 #include <QtGui/QFont>
 #include <QtGui/QPalette>
@@ -249,7 +250,7 @@ void MainWindow::build(){
     rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
     rl->addWidget(label("Weight sample","section"));heatmap_=new Heatmap;rl->addWidget(heatmap_);sampleText_=label("Read-only bytes, never fabricated values.","small");sampleText_->setWordWrap(true);rl->addWidget(sampleText_);verifySampleButton_=button("Verify & sample chunk");verifySampleButton_->setVisible(false);connect(verifySampleButton_,&QPushButton::clicked,this,[this]{verifySelectedSample();});rl->addWidget(verifySampleButton_);
-    rawValues_=new QListWidget;rawValues_->setAccessibleName("First selected tensor values");rawValues_->setFont(uiFont(9,QFont::Normal,true));rawValues_->setMinimumHeight(55);rawValues_->setMaximumHeight(105);rl->addWidget(rawValues_,1);rl->addWidget(line());rl->addWidget(label("MOEX / EXPORT CONTRACT","eyebrow"));bindingText_=label("Load a trusted binding v2 to enable expert export.","small");bindingText_->setWordWrap(true);rl->addWidget(bindingText_);split->addWidget(right);
+    rawValues_=new QListWidget;rawValues_->setAccessibleName("First selected tensor values");rawValues_->setFont(uiFont(9,QFont::Normal,true));rawValues_->setMinimumHeight(55);rawValues_->setMaximumHeight(105);rl->addWidget(rawValues_,1);rl->addWidget(line());rl->addWidget(label("MOEX / EXPORT CONTRACT","eyebrow"));bindingText_=label("Load a trusted binding v2 to enable expert export.","small");bindingText_->setWordWrap(true);rl->addWidget(bindingText_);transferButton_=button("Compare incoming expert…");transferButton_->setAccessibleName("Compare incoming expert");transferButton_->setToolTip("Review an incoming MOEX archive against this bound target before staging a new file");connect(transferButton_,&QPushButton::clicked,this,[this]{chooseTransfer();});rl->addWidget(transferButton_);split->addWidget(right);
     split->setStretchFactor(0,0);split->setStretchFactor(1,1);split->setStretchFactor(2,0);split->setSizes({264,790,338});
     all->addWidget(body,1);footer_=label("Ready · Open a local file to begin.","footer");footer_->setAccessibleName("Status");all->addWidget(footer_);
 }
@@ -295,6 +296,30 @@ void MainWindow::chooseBinding(){auto p=QFileDialog::getOpenFileName(this,"Open 
 void MainWindow::chooseExport(){if(!binding_)return;bool ok=false;int initial=0;if(selectedTensor_>=0){const auto&t=model_->tensors[selectedTensor_];if(t.layer==binding_->layer&&t.expert>=0&&t.expert<binding_->count)initial=t.expert;}
     int slot=QInputDialog::getInt(this,"Export bound expert",QString("Exact source layer %1 · choose expert ID (0–%2)").arg(binding_->layer).arg(binding_->count-1),initial,0,binding_->count-1,1,&ok);if(!ok)return;auto path=QFileDialog::getSaveFileName(this,"Save new MOEX expert",QString("layer-%1-expert-%2.moex").arg(binding_->layer).arg(slot),"WeightLab expert archive (*.moex)",nullptr,QFileDialog::DontConfirmOverwrite);if(path.isEmpty())return;auto model=std::make_shared<Model>(*model_);auto binding=std::make_shared<Binding>(*binding_);auto result=std::make_shared<ExportResult>();
     runJob("Verifying and exporting exact expert…",[model,binding,result,path,slot](const Progress&p){*result=exportExpertMoex(*model,*binding,slot,path,p);},[this,result](const QString&e){if(!e.isEmpty()){fail(e,false);if(e.contains("changed",Qt::CaseInsensitive)||e.contains("digest",Qt::CaseInsensitive))invalidateSample(e);return;}footer_->setText(QString("Verified MOEX v2 · %1 chunks · %2").arg(result->chunks).arg(humanBytes(result->bytes)));footer_->setToolTip("SHA-256 "+result->fileHash);QMessageBox::information(this,"MOEX export verified","New verified archive:\n"+result->path+"\n\nSHA-256: "+result->fileHash);});}
+void MainWindow::chooseTransfer(){
+    if(!model_||!binding_||model_->stale)return;
+    const QString src=QFileDialog::getOpenFileName(this,"Select incoming expert archive",QString(),"WeightLab MOEX (*.moex)");
+    if(src.isEmpty())return;
+    bool ok=false;const int slot=QInputDialog::getInt(this,"Target expert slot",QString("Replace the exact projections in a new copy of layer %1, expert:").arg(binding_->layer),0,0,binding_->count-1,1,&ok);
+    if(!ok)return;
+    auto plan=std::make_shared<TransferPlan>();const Binding binding=*binding_;const QString target=model_->path;
+    runJob("Comparing expert and target…",[=](const Progress&progress){*plan=transferExpert(src,target,binding,slot,{},{},progress);},
+        [=](const QString&error){if(!error.isEmpty()){fail(error,false);return;}
+        TransferReview review(*plan,QFileInfo(src).fileName(),QFileInfo(target).fileName(),this);
+        if(review.exec()!=QDialog::Accepted||!plan->allowed)return;
+        auto output=QFileDialog::getSaveFileName(this,"Save new verified checkpoint",QFileInfo(target).completeBaseName()+QString("-expert-%1.safetensors").arg(slot),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
+        if(output.isEmpty())return;
+        auto result=std::make_shared<TransferPlan>();const QString manifest=plan->manifest;
+        runJob("Staging a new checkpoint copy…",[=](const Progress&progress){*result=transferExpert(src,target,binding,slot,output,manifest,progress);},
+          [=](const QString&problem){if(!problem.isEmpty()){fail(problem,false);return;}
+             footer_->setText("Verified new checkpoint · originals and router unchanged");
+             QMessageBox receipt(QMessageBox::Information,"Checkpoint copy verified","New file: "+result->output+"\nSHA-256: "+result->outputSha+"\nNo training or quality claim.",QMessageBox::Ok,this);
+             receipt.setInformativeText("The old binding identifies the original file. The updated binding pins this output; it does not verify model behavior.");
+             receipt.setDetailedText(QString::fromUtf8(QJsonDocument(result->json()).toJson()));
+             auto*copyBinding=receipt.addButton("Copy updated binding JSON",QMessageBox::ActionRole);
+             receipt.exec();if(receipt.clickedButton()==copyBinding){auto outBinding=binding.source;outBinding["sha256"]=result->outputSha;QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(outBinding).toJson(QJsonDocument::Indented)));}});
+    });
+}
 void MainWindow::setMode(ViewMode mode){if(mode==ViewMode::Stack)stack_->setChecked(true);else if(mode==ViewMode::Exploded)explode_->setChecked(true);else layerButton_->setChecked(true);
     viewport_->setMode(mode);viewCaption_->setText(mode==ViewMode::Layer?"Layer mode · individual tensor blocks, logarithmic stored-byte heights · click to inspect.":mode==ViewMode::Exploded?"Exploded mode · layer-role blocks separated spatially; geometry represents storage topology.":"Stack mode · compact layer-role blocks, logarithmic storage depth; no inferred activations.");
     if(model_&&mode==ViewMode::Layer&&!model_->layers.contains(selectedLayer_)){selectLayer(model_->layers.firstKey());}updatePageControls();}
@@ -324,13 +349,13 @@ void MainWindow::showSample(const Sample&s){heatmap_->setSample(s);rawValues_->c
 void MainWindow::invalidateSample(const QString&e){heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->stale=true;model_->verifiedArchive=false;binding_.reset();updateStatus();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
 void MainWindow::verifySelectedSample(){if(!model_||selectedTensor_<0||model_->stale)return;auto snapshot=std::make_shared<Model>(*model_);int ti=selectedTensor_;auto result=std::make_shared<Sample>();
     runJob("Rechecking local sample…",[snapshot,ti,result](const Progress&p){*result=sample(*snapshot,ti,768,p);},[this,result](const QString&e){if(e.isEmpty())showSample(*result);else if(e=="Cancelled")footer_->setText("Sample canceled");else invalidateSample(e);});}
-void MainWindow::updateStatus(){if(!model_){formatBadge_->setText("NO CHECKPOINT");bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}
+void MainWindow::updateStatus(){if(transferButton_)transferButton_->setEnabled(model_&&!model_->stale&&model_->format=="SafeTensors"&&bool(binding_));if(!model_){formatBadge_->setText("NO CHECKPOINT");bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}
     modelName_->setText(trimmed(model_->filename,37));modelName_->setToolTip(model_->path);subtitle_->setText(model_->architecture.isEmpty()?model_->provenance:model_->architecture);
     formatBadge_->setText(model_->format.toUpper()+(model_->stale?" · REOPEN REQUIRED":model_->verifiedArchive?" · VERIFIED AT OPEN":""));
     sourceBadge_->setText(model_->stale?"SOURCE CHANGED · REOPEN":fixture_?"SYNTHETIC TEST FIXTURE":"LOCAL · READ ONLY");fileState_->setText(model_->format+" · "+humanBytes(model_->fileBytes)+"\n"+(model_->stale?"Current file no longer matches opened identity.":model_->verifiedArchive?"All chunks verified at open; each viewed chunk rechecked.":"Metadata and byte ranges validated; no model inference."));
     metrics_->setText(QString("%1 tensors     ·     %2 %3     ·     %4 stored elements     ·     %5").arg(model_->tensors.size()).arg(model_->layers.size()-(model_->layers.contains(-1)?1:0)).arg(model_->format=="MOEX v2"?"source layer represented":"language layers").arg(humanCount(model_->elements)).arg(humanBytes(model_->storageBytes)));
     bindButton_->setEnabled(!model_->stale&&model_->format=="SafeTensors");exportButton_->setEnabled(!model_->stale&&bool(binding_)&&model_->format=="SafeTensors");
-    if(binding_)bindingText_->setText(QString("SHA-256 matched · layer %1 · %2 experts · %3\nExport writes a new verified MOEX v2.").arg(binding_->layer).arg(binding_->count).arg(binding_->precision));else if(model_->verifiedArchive)bindingText_->setText("MOEX v2 inspected and hash-verified. No insertion into another model.");else bindingText_->setText("Load a trusted binding v2. Unsupported graph, slots and sidecars are refused.");
+    if(binding_)bindingText_->setText(QString("SHA-256 matched · layer %1 · %2 experts · %3\nExport an expert, or compare an incoming archive before staging a new checkpoint.").arg(binding_->layer).arg(binding_->count).arg(binding_->precision));else if(model_->verifiedArchive)bindingText_->setText("MOEX v2 inspected. To compare, open the target checkpoint, load its binding and choose Compare incoming expert.");else bindingText_->setText("Load a trusted binding v2. Unsupported graph, slots and sidecars are refused.");
 }
 void MainWindow::setFixtureBadge(bool v){fixture_=v;updateStatus();}
 }
