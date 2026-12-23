@@ -20,6 +20,8 @@
 #include <QtWidgets/QMenu>
 #include <QtGui/QClipboard>
 #include <QtGui/QCloseEvent>
+#include <QtGui/QResizeEvent>
+#include <QtGui/QScreen>
 #include <QtCore/QPointer>
 #include <QtCore/QElapsedTimer>
 #include <QtMath>
@@ -211,19 +213,19 @@ void installTheme(QApplication&a){
     QToolTip { color:#e2eaf6; border:1px solid #56748e; background:#17283a; padding:5px; }
     )CSS"));
 }
-MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");resize(1440,910);setMinimumSize(960,640);build();updateStatus();renderDetails();}
+MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");setMinimumSize(950,490);build();auto*screen=QGuiApplication::primaryScreen();const QSize work=screen?screen->availableGeometry().size():QSize(1464,966);resize(qMin(1440,qMax(950,work.width()-24)),qMin(910,qMax(490,work.height()-54)));setShortScreen(height()<680);updateStatus();renderDetails();}
 void MainWindow::build(){
     auto*root=new QWidget;auto*all=new QVBoxLayout(root);all->setContentsMargins(0,0,0,0);all->setSpacing(0);setCentralWidget(root);
-    auto*header=new QFrame;header->setObjectName("topbar");auto*hh=new QHBoxLayout(header);hh->setContentsMargins(20,12,20,12);hh->setSpacing(14);
-    auto*logo=label("◈");logo->setFont(uiFont(32,QFont::Bold));logo->setStyleSheet("color:#52e6cc");hh->addWidget(logo);
-    auto*brand=new QVBoxLayout;brand->setSpacing(1);auto*bn=label("WEIGHTLAB  /  STUDIO");bn->setFont(uiFont(13,QFont::Bold));brand->addWidget(bn);brand->addWidget(label("NATIVE CHECKPOINT WORKBENCH","eyebrow"));hh->addLayout(brand);hh->addSpacing(18);
+    auto*header=new QFrame;header->setObjectName("topbar");auto*hh=new QHBoxLayout(header);headerLayout_=hh;hh->setContentsMargins(20,12,20,12);hh->setSpacing(14);
+    auto*logo=label("◈");logo->setFont(uiFont(32,QFont::Bold));logo->setStyleSheet("color:#52e6cc");hh->addWidget(logo);secondaryLabels_<<logo;
+    auto*brand=new QVBoxLayout;brand->setSpacing(1);auto*bn=label("WEIGHTLAB  /  STUDIO");bn->setFont(uiFont(13,QFont::Bold));brand->addWidget(bn);auto*tagline=label("NATIVE CHECKPOINT WORKBENCH","eyebrow");brand->addWidget(tagline);secondaryLabels_<<tagline;hh->addLayout(brand);hh->addSpacing(18);
     auto*vertical=new QFrame;vertical->setFixedWidth(1);vertical->setStyleSheet("background:#32445a");hh->addWidget(vertical);
     auto*project=new QVBoxLayout;project->setSpacing(2);modelName_=label("No model loaded");modelName_->setFont(uiFont(12,QFont::DemiBold));subtitle_=label("Select a local checkpoint or expert archive","muted");project->addWidget(modelName_);project->addWidget(subtitle_);hh->addLayout(project);hh->addStretch();
     sourceBadge_=label("LOCAL · READ ONLY","badge");hh->addWidget(sourceBadge_);
     auto*open=button("Open file…","primary");open->setShortcut(QKeySequence::Open);open->setToolTip("Open local SafeTensors, GGUF or MOEX v2 (Ctrl+O)");open->setObjectName("primary");connect(open,&QPushButton::clicked,this,[this]{chooseFile();});hh->addWidget(open);all->addWidget(header);
-    auto*body=new QWidget;auto*bl=new QVBoxLayout(body);bl->setContentsMargins(14,12,14,10);bl->setSpacing(10);
-    auto*command=new QFrame;command->setObjectName("toolbar");auto*cmd=new QHBoxLayout(command);cmd->setContentsMargins(13,8,13,8);cmd->setSpacing(12);
-    auto*hero=new QVBoxLayout;hero->setSpacing(0);hero->addWidget(label("MODEL ATLAS","eyebrow"));hero->addWidget(label("Inspect architecture","hero"));cmd->addLayout(hero);cmd->addStretch();
+    auto*body=new QWidget;auto*bl=new QVBoxLayout(body);bodyLayout_=bl;bl->setContentsMargins(14,12,14,10);bl->setSpacing(10);
+    auto*command=new QFrame;command->setObjectName("toolbar");auto*cmd=new QHBoxLayout(command);controlsLayout_=cmd;cmd->setContentsMargins(13,8,13,8);cmd->setSpacing(12);
+    auto*hero=new QVBoxLayout;hero->setSpacing(0);auto*atlasKicker=label("MODEL ATLAS","eyebrow");hero->addWidget(atlasKicker);secondaryLabels_<<atlasKicker;hero->addWidget(label("Inspect architecture","hero"));cmd->addLayout(hero);cmd->addStretch();
     formatBadge_=label("NO CHECKPOINT","neutralBadge");cmd->addWidget(formatBadge_);
     bindButton_=button("Load binding…");bindButton_->setToolTip("Load the original WeightLab binding v2 to authorize exact expert export");connect(bindButton_,&QPushButton::clicked,this,[this]{chooseBinding();});cmd->addWidget(bindButton_);
     exportButton_=button("Export expert .moex");exportButton_->setToolTip("Export one hash-bound expert to WeightLab MOEX v2");exportButton_->setEnabled(false);connect(exportButton_,&QPushButton::clicked,this,[this]{chooseExport();});cmd->addWidget(exportButton_);bl->addWidget(command);
@@ -235,8 +237,8 @@ void MainWindow::build(){
     tree_=new QTreeWidget;tree_->setHeaderHidden(true);tree_->setUniformRowHeights(true);tree_->setAllColumnsShowFocus(true);tree_->setAccessibleName("Checkpoint hierarchy");tree_->setIndentation(15);tree_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);tree_->header()->setSectionResizeMode(0,QHeaderView::ResizeToContents);tree_->setContextMenuPolicy(Qt::CustomContextMenu);connect(tree_,&QTreeWidget::customContextMenuRequested,this,[this](QPoint p){auto*i=tree_->itemAt(p);if(!i||!model_)return;int ti=i->data(0,Qt::UserRole).toInt();if(ti<0)return;QMenu menu(this);auto*c=menu.addAction("Copy full tensor name");if(menu.exec(tree_->viewport()->mapToGlobal(p))==c)QApplication::clipboard()->setText(model_->tensors[ti].name);});
     connect(tree_,&QTreeWidget::currentItemChanged,this,[this](QTreeWidgetItem*i,QTreeWidgetItem*){if(!i||rebuilding_)return;int ti=i->data(0,Qt::UserRole).toInt();int li=i->data(0,Qt::UserRole+1).toInt();if(ti>=0)selectTensor(ti);else selectLayer(li);});
     ll->addWidget(tree_,1);ll->addWidget(line());ll->addWidget(label("FILE BOUNDARY","eyebrow"));fileState_=label("No checkpoint opened.","small");fileState_->setWordWrap(true);ll->addWidget(fileState_);split->addWidget(left);
-    auto*mid=new QFrame;mid->setObjectName("panel");auto*ml=new QVBoxLayout(mid);ml->setContentsMargins(9,9,9,9);ml->setSpacing(8);
-    auto*mhead=new QHBoxLayout;auto*viewtitle=new QVBoxLayout;viewtitle->setSpacing(1);viewtitle->addWidget(label("02 / VISUALIZE","eyebrow"));viewtitle->addWidget(label("Spatial architecture","section"));mhead->addLayout(viewtitle);mhead->addStretch();
+    auto*mid=new QFrame;mid->setObjectName("panel");auto*ml=new QVBoxLayout(mid);atlasLayout_=ml;ml->setContentsMargins(9,9,9,9);ml->setSpacing(8);
+    auto*mhead=new QHBoxLayout;auto*viewtitle=new QVBoxLayout;viewtitle->setSpacing(1);auto*vizKicker=label("02 / VISUALIZE","eyebrow");viewtitle->addWidget(vizKicker);secondaryLabels_<<vizKicker;viewtitle->addWidget(label("Spatial architecture","section"));mhead->addLayout(viewtitle);mhead->addStretch();
     auto*group=new QButtonGroup(this);group->setExclusive(true);
     stack_=button("Stack","mode");explode_=button("Exploded","mode");layerButton_=button("Layer","mode");
     for(auto*b:{stack_,explode_,layerButton_}){b->setCheckable(true);group->addButton(b);mhead->addWidget(b);}
@@ -245,7 +247,7 @@ void MainWindow::build(){
     auto*fit=button("Fit");fit->setToolTip("Reset camera view");connect(fit,&QPushButton::clicked,this,[this]{viewport_->resetCamera();});mhead->addWidget(fit);ml->addLayout(mhead);
     metrics_=label("— tensors     ·     — layers     ·     — storage","muted");ml->addWidget(metrics_);
     viewport_=new AtlasViewport;viewport_->onPick=[this](int l,int t){if(t>=0)selectTensor(t);else selectLayer(l);};ml->addWidget(viewport_,1);
-    viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
+    viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});pages->addWidget(pageIndicator_);pages->addStretch();pages->addWidget(prevPage_);pages->addWidget(nextPage_);ml->addLayout(pages);updatePageControls();split->addWidget(mid);
     auto*right=new QFrame;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new QScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setWidgetResizable(true);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetMinimumSize);scroll->setWidget(inspectorContent_);outerRight->addWidget(scroll);
     rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
@@ -253,6 +255,17 @@ void MainWindow::build(){
     rawValues_=new QListWidget;rawValues_->setAccessibleName("First selected tensor values");rawValues_->setFont(uiFont(9,QFont::Normal,true));rawValues_->setMinimumHeight(55);rawValues_->setMaximumHeight(105);rl->addWidget(rawValues_,1);rl->addWidget(line());rl->addWidget(label("MOEX / EXPORT CONTRACT","eyebrow"));bindingText_=label("Load a trusted binding v2 to enable expert export.","small");bindingText_->setWordWrap(true);rl->addWidget(bindingText_);transferButton_=button("Compare incoming expert…");transferButton_->setAccessibleName("Compare incoming expert");transferButton_->setToolTip("Review an incoming MOEX archive against this bound target before staging a new file");connect(transferButton_,&QPushButton::clicked,this,[this]{chooseTransfer();});rl->addWidget(transferButton_);split->addWidget(right);
     split->setStretchFactor(0,0);split->setStretchFactor(1,1);split->setStretchFactor(2,0);split->setSizes({264,790,338});
     all->addWidget(body,1);footer_=label("Ready · Open a local file to begin.","footer");footer_->setAccessibleName("Status");all->addWidget(footer_);
+}
+void MainWindow::resizeEvent(QResizeEvent*event){QMainWindow::resizeEvent(event);setShortScreen(event->size().height()<680);}
+void MainWindow::setShortScreen(bool compact){
+    if(!atlasLayout_||shortScreen_==compact)return;
+    shortScreen_=compact;
+    for(auto*w:secondaryLabels_)w->setVisible(!compact);
+    headerLayout_->setContentsMargins(compact?13:20,compact?4:12,compact?13:20,compact?4:12);
+    controlsLayout_->setContentsMargins(13,compact?3:8,13,compact?3:8);
+    bodyLayout_->setContentsMargins(compact?9:14,compact?5:12,compact?9:14,compact?4:10);
+    bodyLayout_->setSpacing(compact?4:10);atlasLayout_->setSpacing(compact?3:8);
+    viewport_->setMinimumHeight(compact?210:280);
 }
 void MainWindow::fail(const QString&e,bool dialog){error_=e;footer_->setText("Error · "+e);footer_->setToolTip(e);if(dialog)QMessageBox::warning(this,"WeightLab · cannot continue",e);}
 MainWindow::~MainWindow(){if(jobThread_){jobCancel_->store(true);jobThread_->wait();delete jobThread_;jobThread_=nullptr;}}
