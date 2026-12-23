@@ -292,4 +292,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "granite-preset.inc"
 #include "evidence-core.inc"
 #include "materialize.inc"
+#include "probe-core.inc"
 }

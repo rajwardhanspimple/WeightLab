@@ -1,0 +1,19 @@
+{
+  "publisherSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "source": "complete pinned Granite raw fused BF16 weights",
+  "coordinatesCompared": 10240,
+  "maxAbsoluteError": 5.551115123125783e-17,
+  "results": [
+    {
+      "layer": 0,
+      "slot": 0,
+      "peakAbsoluteResponse": 0.11315862257540384
+    },
+    {
+      "layer": 23,
+      "slot": 31,
+      "peakAbsoluteResponse": 0.3020094609069107
+    }
+  ],
+  "scope": "ten isolated expert responses on mathematical input vectors, no router or language-model quality test"
+}
