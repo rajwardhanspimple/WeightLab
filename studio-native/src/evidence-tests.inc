@@ -12,7 +12,8 @@ void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
     assertTest(r.identity&&r.slices.size()==2&&r.slices[0].contrasts[0].low<0&&!r.slices[1].contrasts[0].hasInterval,"bounded report parsing and missing uncertainty");
     bool checked=false;QTimer::singleShot(0,&app,[&]{auto*d=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!d)return;auto*selector=d->findChild<QComboBox*>();auto*table=d->findChild<QTableWidget*>();auto*buttons=d->findChild<QDialogButtonBox*>();
         if(selector&&table&&buttons&&table->rowCount()==3&&selector->count()==2){
-            bool capture=d->grab().save(QDir(proof).filePath("23-evidence-desk.png"));selector->setCurrentIndex(1);app.processEvents();for(auto*b:buttons->buttons())if(b->text()=="Copy comparison values")b->click();
+            QLabel*summary=nullptr;for(auto*l:d->findChildren<QLabel*>())if(l->accessibleName()=="Imported evidence interpretation")summary=l;const bool above=summary&&summary->isVisible()&&summary->mapTo(d,QPoint()).y()<d->height()/2&&summary->text().contains("NOT RERUN")&&summary->text().contains("No contrast");
+            bool capture=above&&d->grab().save(QDir(proof).filePath("23-evidence-desk.png"));selector->setCurrentIndex(1);app.processEvents();for(auto*b:buttons->buttons())if(b->text()=="Copy comparison values")b->click();
             checked=capture&&d->isVisible()&&QApplication::clipboard()->text().contains("interval unavailable")&&QApplication::clipboard()->text().contains("8 independent groups");}
         d->reject();});showEvidenceDialog(r);assertTest(checked,"actual native domain selector / comparison copy without dismissing");
     auto rejects=[&](const QJsonObject&obj,const QString&tag){QString fn=QDir(tmp).filePath(tag+".json");putNew(fn,QJsonDocument(obj).toJson());try{readEvidence(fn);return false;}catch(const Error&){return true;}};

@@ -27,7 +27,7 @@ private:QVector<EvidenceContrast> data_;bool usable_=false;
 void showEvidenceDialog(const EvidenceReport&r,QWidget*parent){
     QDialog d(parent);d.setWindowTitle("WeightLab · Evidence Desk");d.setAccessibleName("Local evaluation report");auto*lay=new QVBoxLayout(&d);lay->setContentsMargins(16,12,16,12);
     lay->addWidget(label("EVIDENCE DESK   /   IMPORTED MEASUREMENTS","eyebrow"));lay->addWidget(label(r.dataset,"hero"));
-    auto*headline=label(r.identity?"Identity control passed in report":"Identity control failed · comparisons withheld",r.identity?"badge":"neutralBadge");lay->addWidget(headline);
+    auto*headline=label(r.identity?"Identity control passed in report":"Identity control failed · comparisons withheld",r.identity?"badge":"neutralBadge");lay->addWidget(headline);auto*outcome=label("","neutralBadge");outcome->setWordWrap(true);outcome->setAccessibleName("Imported evidence interpretation");lay->addWidget(outcome);
     auto*scroll=new QScrollArea;scroll->setWidgetResizable(true);auto*body=new QWidget;auto*sl=new QVBoxLayout(body);sl->setContentsMargins(8,7,8,7);sl->setSpacing(8);
     auto*scope=new QComboBox;scope->setAccessibleName("Holdout domain");for(const auto&s:r.slices)scope->addItem(s.name);sl->addWidget(scope);
     auto*sampleLabel=label("","small");sl->addWidget(sampleLabel);
@@ -45,7 +45,8 @@ void showEvidenceDialog(const EvidenceReport&r,QWidget*parent){
         for(const auto&k:order)if(s.arms.contains(k)){auto a=s.arms[k];QStringList c{armLabel(k),QString::number(a.first,'f',5),QString::number(a.second,'f',5)};for(int j=0;j<3;++j)arms->setItem(i,j,new QTableWidgetItem(c[j]));arms->setRowHeight(i,24);++i;}
         arms->setFixedHeight(qMin(242,arms->horizontalHeader()->height()+26*i+5));plot->display(s,r.identity);bool allCross=true,missing=false;
         for(const auto&c:s.contrasts)if(!c.hasInterval)missing=true;else if(c.low>0||c.high<0)allCross=false;
-        interpret->setText(!r.identity?"Do not interpret scores as a treatment comparison.":allCross&&!missing?"Every displayed interval includes zero. This holdout does not establish that a replacement improved quality.":"Positive gain favors the treatment on this holdout only. Missing intervals do not establish a direction.");};
+        const QString verdict=!r.identity?"Identity failed · do not compare":missing?"Uncertainty missing for at least one contrast":allCross?"No contrast establishes an improvement":"At least one interval excludes zero · holdout only";
+        outcome->setText("IMPORTED · NOT RERUN   /   "+verdict);interpret->setText(!r.identity?"Do not interpret scores as a treatment comparison.":allCross&&!missing?"Every displayed interval includes zero. This holdout does not establish that a replacement improved quality.":"Positive gain favors the treatment on this holdout only. Missing intervals do not establish a direction.");};
     QObject::connect(scope,QOverload<int>::of(&QComboBox::currentIndexChanged),&d,[&](int){draw();});QObject::connect(copy,&QPushButton::clicked,&d,[&]{QApplication::clipboard()->setText(text());});
     QObject::connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);lay->addWidget(buttons);draw();
     auto*screen=QGuiApplication::primaryScreen();auto avail=screen?screen->availableGeometry().size():QSize(850,690);d.resize(qMin(780,avail.width()-32),qMin(680,avail.height()-60));d.exec();

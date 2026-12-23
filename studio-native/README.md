@@ -101,3 +101,5 @@ Combine a complete local SafeTensors shard set into a verified new single-file c
 Inspect an isolated floating-point expert on explicit hidden-coordinate vectors: [Probe Lab](docs/PROBE-LAB.md).
 
 [Router-only policy redirects](docs/ROUTER-REDIRECT.md) intentionally move routing regions without moving any expert weights.
+
+Press **Ctrl+K** or choose **Actions…** to find local file, evidence, atlas, binding, expert and router operations. Unavailable actions explain their prerequisites.
