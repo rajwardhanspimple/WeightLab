@@ -135,7 +135,7 @@ Model ggufModel(QFile&f,Model m,const Progress&progress){
     U64 base=add(U64(f.pos()),align-1,"GGUF alignment")&~(align-1);require(base<=m.fileBytes&&base<=MaxHeader+MiB,"GGUF data start exceeds file or header budget");m.headerBytes=base;for(auto&t:m.tensors)t.offset=add(base,t.offset,t.name);
     validateRanges(m.tensors,base,m.fileBytes,false);return m;
 }
-struct Spec{QString role,dtype;QVector<U64>shape;U64 size=0,offset=0;QString hash;};
+struct Spec{QString role,dtype;QVector<U64>shape;U64 size=0,offset=0;QString hash;QString storedName={};};
 QByteArray contract(const Binding&b){
     return ordered({{"graph",serialize("bias-free-silu(gate)*up->down")},{"axes",serialize("out,in")},{"storage",serialize("row-major-le")},{"router",serialize("keep-target")},{"shared",serialize("keep-target")},{"quantization",serialize(b.precision=="NVFP4"?"e2m1-low-first+e4m3-block16+f32-weight-and-input-scales":"none")}});
 }
@@ -161,21 +161,21 @@ QVector<Spec> specs(const Binding&b){
     }return out;
 }
 #include "granite-slot.inc"
-QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot){
+QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot,QVector<QVector<Spec>>*all=nullptr){
     require(slot>=0&&slot<b.count,"Target expert slot out of range");
     require(!m.expertInterchange,"Standalone expert interchange is not a target checkpoint");
     QMap<QString,Tensor>map;for(auto&t:m.tensors)map[t.name]=t;
     const QString prefix=QString("model.layers.%1.block_sparse_moe.").arg(b.layer);
     // Presence of the alternate operator must never silently fall back to an
     // unrelated .mlp subtree in the same layer.
-    auto first=map.lowerBound(prefix);if(first!=map.end()&&first.key().startsWith(prefix))return graniteSlot(m,b,slot,map);
+    auto first=map.lowerBound(prefix);if(first!=map.end()&&first.key().startsWith(prefix))return graniteSlot(m,b,slot,map,all);
     QString base="model.layers."+QString::number(b.layer)+".mlp.";QString routerName=base+"gate.weight";require(map.contains(routerName),"Missing exact router");auto router=map[routerName];
     require(router.shape==QVector<U64>{U64(b.count),U64(b.hidden)}&&QStringList{"F32","F16","BF16"}.contains(router.dtype),"Router axes/precision disagree with binding");
-    auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";
+    auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";if(all)all->fill(es,b.count);
     for(int k=0;k<b.count;k++)for(int j=0;j<es.size();j++){
       auto s=es[j];QString role=s.role;role.replace(role.indexOf('.'),1,"_proj.");QString name=base+"experts."+(stacked?QString():QString::number(k)+".")+role;require(map.contains(name),"Missing bound tensor: "+name);
       auto t=map[name];auto expected=s.shape;if(stacked)expected.prepend(U64(b.count));require(t.dtype==s.dtype&&t.shape==expected&&t.bytes==multiply(s.size,stacked?b.count:1,"expert bytes"),"Bound tensor mismatch: "+name);used.insert(name);
-      if(k==slot)es[j].offset=t.offset+(stacked?U64(k)*s.size:0);
+      if(k==slot||all){s.offset=t.offset+(stacked?U64(k)*s.size:0);s.storedName=t.name;if(k==slot)es[j]=s;if(all)(*all)[k][j]=s;}
     }
     for(auto it=map.begin();it!=map.end();++it)require(!it.key().startsWith(base)||used.contains(it.key()),"Unrecognized target MLP operator/sidecar: "+it.key());
     return es;
@@ -302,6 +302,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "catalog-core.inc"
 #include "probe-core.inc"
 #include "width-study-core.inc"
+#include "expert-orbit-core.inc"
 #include "routed-lab.inc"
 #include "quant-lens-core.inc"
 #include "expert-interchange.inc"
