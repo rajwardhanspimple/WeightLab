@@ -1,3 +1,6 @@
+#include <QtGui/QTextBlock>
+#include <QtWidgets/QTextBrowser>
+#include "workflow-directory.hpp"
 #include "router-bias.hpp"
 #include "kimi-preflight.hpp"
 #include "batch-plan.hpp"
@@ -79,6 +82,7 @@ void verifyRoleTaxonomy(){
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
 #include "exact-fold-tests.inc"
+#include "workflow-guide-tests.inc"
 #include "router-tests.inc"
 #include "redirect-tests.inc"
 #include "scope-tests.inc"
@@ -119,7 +123,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
-    auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
+    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
     verifyWidthStudy(a,exportPath,tmp.path(),proof);verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
@@ -216,6 +220,15 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  const QByteArray first=argc>1?QByteArray(argv[1]):QByteArray();
+  if(first=="--workflow-guide"||first=="--help"||first=="-h"||first=="--version"||first=="-v"){
+    QCoreApplication cli(argc,argv);const auto args=cli.arguments();
+    if(first=="--version"||first=="-v"){if(args.size()!=2)return 2;std::cout<<"WeightLab Studio 0.1.0\n";return 0;}
+    if(args.size()==2){std::cout<<workflowHelp().toStdString()<<'\n';return 0;}
+    if(args.size()==3&&first=="--workflow-guide"&&args[2]=="--json"){std::cout<<QJsonDocument(workflowDirectory()).toJson().toStdString();return 0;}
+    if(args.size()==3){for(auto v:workflowDirectory()["workflows"].toArray())if(v.toObject()["command"]==args[2]){std::cout<<workflowDescription(v.toObject()).toStdString()<<'\n';return 0;}}
+    std::cerr<<"Use --help [EXACT_COMMAND] or --workflow-guide --json.\n";return 2;
+  }
   if(argc>=2&&QByteArray(argv[1])=="--kimi-expert-preflight"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=7&&a.size()!=8){std::cerr<<"Usage: --kimi-expert-preflight INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]\n";return 2;}
     try{bool la=false,ex=false;int layer=a[5].toInt(&la),expert=a[6].toInt(&ex);require(la&&ex,"Integer layer and expert expected");const auto c=readCatalog(a[2]);auto m=readKimiMetadata(c,a[3],a[4]);Model target;if(a.size()==8)target=readKimiReference(a[7]);auto result=kimiExpertPreflight(c,m,layer,expert,a.size()==8?&target:nullptr);std::cout<<QJsonDocument(result).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
@@ -306,7 +319,7 @@ int main(int argc,char**argv){
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
-  QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
+  QCommandLineParser parser;parser.setApplicationDescription("Native checkpoint atlas, controlled no-training studies, and verified new-file workflows. Use --help for the full offline directory.");parser.addHelpOption();parser.addVersionOption();
   parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"report","Open an existing measured evaluation report in native Evidence Desk.","path"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
   try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
     if(parser.isSet("report")){showEvidenceDialog(readEvidence(parser.value("report")));return 0;}

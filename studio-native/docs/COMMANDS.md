@@ -1,0 +1,289 @@
+# Native workflow reference
+
+This file is generated from the native executable’s embedded workflow directory. Use `weightlab-studio --help COMMAND` or Ctrl+K → **Browse offline workflow guide** before opening a file. Neither looking up an entry nor copying its template runs it. Replace placeholders with your own paths.
+
+[Run and receipt guide](RUN-LEDGER.md) · [Installation](INSTALLING.md)
+
+Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` for the GUI. Linux: `weightlab-studio`.
+
+## Inspect stored structure
+
+### Open model atlas
+
+    weightlab-studio --open MODEL
+
+**Result:** Native window with Stack, Exploded and Layer views.
+
+**Limit:** Stored descriptors are not activations. An index needs sibling shards for tensor values.
+
+**In Studio:** Open checkpoint or archive. [Offline guide](DESIGN.md).
+
+### Inspect stored tensors
+
+    weightlab-studio --inspect MODEL [EXACT_TENSOR_NAME]
+
+**Result:** weightlab.atlas-summary/1; optional exact tensor location and sample.
+
+**Limit:** Samples are prefixes; names do not prove execution order.
+
+**In Studio:** Focus selected tensor. [Offline guide](T5-DENSE.md).
+
+### Read index without weights
+
+    weightlab-studio --catalog-only INDEX [EXACT_TENSOR_NAME]
+
+**Result:** weightlab.index-catalog/1 with named membership and shard IDs.
+
+**Limit:** No payloads, scalar values or undeclared shapes.
+
+**In Studio:** Open index catalog without weights. [Offline guide](INDEX-CATALOG.md).
+
+### Inspect a pinned Kimi slot contract
+
+    weightlab-studio --kimi-expert-preflight INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]
+
+**Result:** weightlab.kimi-expert-preflight/1 with known planes and explicitly unknown fields.
+
+**Limit:** Metadata only. Matching dimensions do not establish hidden basis or authorization to stage.
+
+**In Studio:** Open index catalog without weights. [Offline guide](KIMI-EXPERT-PREFLIGHT.md).
+
+### Identify the known Granite profile
+
+    weightlab-studio --granite-binding LOCAL_CHECKPOINT LAYER
+
+**Result:** weightlab.binding/2 on standard output after full input verification.
+
+**Limit:** Applies only to the recognized pinned checkpoint. The command does not save a binding file.
+
+**In Studio:** Verify known Granite profile. [Offline guide](GRANITE-EXPERT-EXPORT.md).
+
+### Locate stored expert slices
+
+    weightlab-studio --expert-orbit CHECKPOINT.safetensors BINDING.json
+
+**Result:** weightlab.expert-orbit/1: physical ranges for the bound layer and its router.
+
+**Limit:** Packed weights and stored slices are distinct from observations of routing.
+
+**In Studio:** Explore bound expert orbit. [Offline guide](EXPERT-ORBIT.md).
+
+### Decode one known quantized block
+
+    weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK
+
+**Result:** weightlab.nvfp4-block/1: raw nibbles, scales, decoded values and source offsets.
+
+**Limit:** The supported NVFP4 profile is not a generic MXFP4 decoder or an inference trace.
+
+**In Studio:** Inspect quantized weights. [Offline guide](QUANT-LENS.md).
+
+## Read imported evidence
+
+### Open an archived evaluation
+
+    weightlab-studio --report REPORT.json
+
+**Result:** Native Evidence Desk: source, identity control and supported paired outcomes.
+
+**Limit:** Imports a previously recorded run; it does not run the model.
+
+**In Studio:** Open evaluation report. [Offline guide](EVIDENCE-DESK.md).
+
+### Inspect archived quality contrasts
+
+    weightlab-studio --inspect-report REPORT.json
+
+**Result:** weightlab.native-evidence/1; no contrasts if the identity check failed.
+
+**Limit:** An unavailable interval stays unavailable. A gain on one corpus is not general quality.
+
+**In Studio:** Open evaluation report. [Offline guide](EVIDENCE-DESK.md).
+
+### Inspect archived routing counts
+
+    weightlab-studio --inspect-routing REPORT.json
+
+**Result:** weightlab.imported-routing/1 when a validated trace is present.
+
+**Limit:** Positions and assignments have different denominators; a missing histogram is not zero.
+
+**In Studio:** Open evaluation report. [Offline guide](OBSERVED-ROUTING.md).
+
+## Run a fresh calculation
+
+### Evaluate one isolated expert
+
+    weightlab-studio --probe-expert EXPERT.moex [LOCAL_VECTORS.json]
+
+**Result:** weightlab.isolated-expert-probes/1: per-vector response and intermediate statistics.
+
+**Limit:** Diagnostic vectors are not tokens; no router, complete model or training.
+
+**In Studio:** Probe expert response. [Offline guide](PROBE-LAB.md).
+
+### Compare retained widths
+
+    weightlab-studio --study-width FILE.moex KEEP [LOCAL-VECTORS.json]
+
+**Result:** weightlab.width-study/1: selected strategies, errors and bounds.
+
+**Limit:** Read-only approximate comparison; cannot stage a compact model or guarantee better accuracy.
+
+**In Studio:** Study narrower expert width. [Offline guide](WIDTH-STUDY.md).
+
+### Compare isolated routed responses
+
+    weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]
+
+**Result:** weightlab.routed-operator-study/1: original and two controlled routed branches.
+
+**Limit:** Pinned Granite layer zero on explicit hidden vectors, not tokens or a whole-model endpoint.
+
+**In Studio:** Compare routed Granite responses. [Offline guide](ROUTED-STUDY.md).
+
+### Replay the first causal block
+
+    weightlab-studio --replay-granite-block BASE.index.json PINNED-DONOR.moex ID[,ID…]
+
+**Result:** weightlab.granite-first-block-replay/1: causal attention, routes and first-block outputs.
+
+**Limit:** Pinned Granite and literal IDs only. Does not score the full vocabulary or all 24 layers.
+
+**In Studio:** Replay first causal Granite block. [Offline guide](CAUSAL-BLOCK-REPLAY.md).
+
+### Score original target IDs
+
+    weightlab-studio --score-granite-tokens BASE.index.json ID,ID[,ID…] [--full-logits]
+
+**Result:** weightlab.granite-token-score/1: teacher-forced logits, rank, NLL and route traces.
+
+**Limit:** One original pinned model, at most four next-token targets, no generation or broad benchmark.
+
+**In Studio:** Score original Granite token sequence. [Offline guide](WHOLE-TOKEN-SCORE.md).
+
+### Compare four token conditions
+
+    weightlab-studio --study-granite-token-conditions BASE.index.json PINNED-L0E0.moex ID,ID[,ID…] [--full-logits]
+
+**Result:** weightlab.granite-token-condition-study/1: independent original, identity, sibling and canonical donor forwards.
+
+**Limit:** At most three prespecified targets. Route fields derive from this actual calculation, not imported counts.
+
+**In Studio:** Compare complete token conditions. [Offline guide](TOKEN-CONDITIONS.md).
+
+### Test a fixed router offset
+
+    weightlab-studio --study-granite-router-bias BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]
+
+**Result:** weightlab.granite-fixed-router-study/1: four arms, admitted/retained/removed slots and signed target-NLL differences.
+
+**Limit:** Caller-fixed layer-0 expert-0 offset, not fitting or an edited router. Target signs can reverse.
+
+**In Studio:** Study fixed router offset. [Offline guide](ROUTER-OFFSET.md).
+
+## Review a proposed change
+
+### Check an exact contraction
+
+    weightlab-studio --assess-exact-width VERIFIED_ARCHIVE.moex SMALLER_WIDTH
+
+**Result:** weightlab.exact-width-assessment/1: certified pairs/inert channels or no plan.
+
+**Limit:** Successful inspection can return planFound=false. Assessment cannot stage; no hidden-basis adaptation.
+
+**In Studio:** Check exact channel contraction. [Offline guide](EXACT-CHANNEL-FOLD.md).
+
+### Review witnessed expert transfer
+
+    weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT
+
+**Result:** weightlab.native-transfer/1 with allowed, planned and protected ranges.
+
+**Limit:** Status 3 means unsupported after inspection. Use the separate native review to stage a new checkpoint.
+
+**In Studio:** Compare incoming expert. [Offline guide](NO-TRAINING-TRANSFERS.md).
+
+### Preview joint slot exchange
+
+    weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B
+
+**Result:** weightlab.router-reindex/1: router rows and expert ranges together.
+
+**Limit:** No write from this CLI; native staging writes a copy. Top-k ties are order-sensitive.
+
+**In Studio:** Exchange router and experts. [Offline guide](NO-TRAINING-TRANSFERS.md).
+
+### Preview router-only exchange
+
+    weightlab-studio --plan-router-redirect MODEL BINDING A B
+
+**Result:** weightlab.router-redirect/1 with ranges and review hash.
+
+**Limit:** Weights stay in their slots; swapping router coordinates can change behavior.
+
+**In Studio:** Redirect router traffic only. [Offline guide](ROUTER-REDIRECT.md).
+
+## Write a new file
+
+### Stage a reviewed router redirect
+
+    weightlab-studio --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors
+
+**Result:** New checkpoint plus weightlab.router-redirect/1 output receipt.
+
+**Limit:** Requires the reviewed plan hash and unused destination. No training or quality certification.
+
+**In Studio:** Redirect router traffic only. [Offline guide](ROUTER-REDIRECT.md).
+
+### Export a bound expert
+
+    weightlab-studio --export-expert MODEL BINDING SLOT NEW.moex
+
+**Result:** New MOEX v2 archive plus output, sha256, manifestSHA256, bytes and chunks.
+
+**Limit:** Full binding and supported dependencies required; refuse existing files.
+
+**In Studio:** Export expert .moex. [Offline guide](GRANITE-EXPERT-EXPORT.md).
+
+### Convert a portable expert container
+
+    weightlab-studio --bridge-expert INPUT NEW_OUTPUT
+
+**Result:** New marked .safetensors or restored .moex plus weightlab.expert-interchange-receipt/1.
+
+**Limit:** Lossless container bridge for supported archives; the standalone capsule is not a whole model.
+
+**In Studio:** Exchange MOEX and standalone SafeTensors. [Offline guide](EXPERT-INTERCHANGE.md).
+
+### Combine local shards
+
+    weightlab-studio --materialize-set INDEX.safetensors.index.json NEW.safetensors
+
+**Result:** New single-file checkpoint plus weightlab.materialized-set/1 per-source verification.
+
+**Limit:** Every indexed member must be present; cannot materialize a header-only catalog.
+
+**In Studio:** Combine local shards. [Offline guide](COMBINE-SHARDS.md).
+
+## Run a UI check
+
+### Exercise synthetic acceptance checks
+
+    weightlab-studio --self-test FIXTURE_DIRECTORY --proof-dir PROOF_DIRECTORY
+
+**Result:** Native checks, console verdict and PNGs in the requested proof directory.
+
+**Limit:** Use the supplied synthetic controls and a fresh private proof directory; no trained checkpoint evaluation.
+
+**In Studio:** Console-only QA. [Offline guide](INSTALLING.md).
+
+### Capture actual startup
+
+    weightlab-studio --ui-smoke NEW.png [--open MODEL]
+
+**Result:** New PNG from the live native Qt window; exits after the capture.
+
+**Limit:** An offscreen capture is not physical monitor, GPU speed or clean-install proof on its own.
+
+**In Studio:** Console-only QA. [Offline guide](INSTALLING.md).

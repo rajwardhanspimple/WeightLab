@@ -2,6 +2,8 @@
 
 A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; a separate fixed four-condition experiment can compare one pinned expert across up to three targets. Neither is a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
 
+**Start here:** [Workflow guide](docs/COMMANDS.md) · [Read a run receipt](docs/RUN-LEDGER.md) · [Install the private build](docs/INSTALLING.md). Ctrl+K → **Browse offline workflow guide** works with an empty workspace. Console `--help COMMAND` and `--workflow-guide --json` do not require a graphical display.
+
 ## Build
 
 Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development packages.
