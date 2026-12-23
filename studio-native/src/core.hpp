@@ -28,7 +28,7 @@ struct Model {
     U64 fileBytes=0, storageBytes=0, elements=0;
     bool verifiedArchive=false,stale=false;
     U64 headerBytes=0;
-    QString headerHash;
+    QString headerHash, conversionParent;
     qint64 modifiedMs=0;
     QString manifestHash;
     QJsonObject archiveManifest;
@@ -46,6 +46,23 @@ struct Binding {
     int layer=0, hidden=0, intermediate=0, count=0;
 };
 struct ExportResult { QString path, manifestHash, fileHash; U64 bytes=0; int chunks=0; };
+struct TransferRange {
+    QString role, dtype, before, after;
+    U64 offset=0, length=0;
+};
+struct TransferPlan {
+    QString verdict, reason, sourceSha, targetSha, manifest, outputSha, output;
+    QStringList differences;
+    QVector<TransferRange> ranges;
+    int from=-1, to=-1;
+    U64 plannedBytes=0, protectedBytes=0;
+    bool allowed=false;
+    QJsonObject json()const;
+};
+// Empty destination is a read-only plan. Staging always rechecks the preview identity.
+TransferPlan transferExpert(const QString& archive, const QString& target, const Binding&,
+                            int slot, const QString& destination={},const QString& expectedManifest={},
+                            const Progress& progress={});
 void classifyTensor(Tensor& tensor);
 QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});

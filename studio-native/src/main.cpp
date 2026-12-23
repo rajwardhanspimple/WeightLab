@@ -1,4 +1,5 @@
 #include "studio.hpp"
+#include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
 #include <QtGui/QMouseEvent>
@@ -52,10 +53,12 @@ void verifyRoleTaxonomy(){
       {"lm_head.weight","Output","Non-layer",-1,-1},{"model.norm.weight","Norm","Non-layer",-1,-1},{"model.layers.4.mlp.down_proj.weight","Feedforward","Language layer",4,-1}};
     for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
 }
+#include "transfer-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
+    verifyTransfer(fd,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
@@ -119,6 +122,15 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  // Read-only pipeline entry point: no window system or writable output is required.
+  if(argc>=2&&QByteArray(argv[1])=="--plan-transfer"){
+    QCoreApplication cli(argc,argv);const auto args=cli.arguments();
+    if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT\n";return 2;}
+    bool ok=false;int slot=args[5].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
+    try{auto p=transferExpert(args[2],args[3],readBinding(args[4]),slot);
+        std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return p.allowed?0:3;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
   QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
   parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.process(app);

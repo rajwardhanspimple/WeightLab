@@ -100,6 +100,8 @@ private:
     void chooseFile();
     void chooseBinding();
     void chooseExport();
+    void chooseTransfer();
+    QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);
     void annotateSelection();
     void updatePageControls();

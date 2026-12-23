@@ -84,7 +84,9 @@ Model safeModel(QFile&f,Model m,const Progress&progress){
     U64 base=n+8;m.headerBytes=base;m.format="SafeTensors";m.architecture="Header-derived topology";
     int seen=0;for(auto it=o.begin();it!=o.end();++it){
       if((seen++&511)==0)report(progress,"Validating tensor descriptors",seen,o.size());
-      if(it.key()=="__metadata__"){require(it.value().isObject(),"Metadata must be object");for(auto v:it.value().toObject())require(v.isString(),"Non-string SafeTensors metadata");continue;}
+      if(it.key()=="__metadata__"){require(it.value().isObject(),"Metadata must be object");auto meta=it.value().toObject();for(auto v:meta)require(v.isString(),"Non-string SafeTensors metadata");
+        if(meta.contains("weightlab_parent_sha256"))m.conversionParent=meta["weightlab_parent_sha256"].toString();
+        continue;}
       require(it.value().isObject(),"Bad tensor descriptor");auto d=it.value().toObject();fields(d,{"dtype","shape","data_offsets"});
       Tensor t;t.name=it.key();t.dtype=d["dtype"].toString();auto tt=safeType(t.dtype);
       t.unitBytes=tt.unit;t.shape=shape(d["shape"]);t.elements=product(t.shape);
@@ -152,6 +154,20 @@ QVector<Spec> specs(const Binding&b){
       if(b.precision=="NVFP4"){require(cols%16==0,"NVFP4 group alignment");put(p+".weight","U8",{rows,cols/2});put(p+".weight_scale","F8_E4M3",{rows,cols/16});put(p+".weight_scale_2","F32",{1});put(p+".input_scale","F32",{1});}
       else put(p+".weight",b.precision,{rows,cols});
     }return out;
+}
+QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot){
+    require(slot>=0&&slot<b.count,"Target expert slot out of range");
+    QMap<QString,Tensor>map;for(auto&t:m.tensors)map[t.name]=t;
+    QString base="model.layers."+QString::number(b.layer)+".mlp.";QString routerName=base+"gate.weight";require(map.contains(routerName),"Missing exact router");auto router=map[routerName];
+    require(router.shape==QVector<U64>{U64(b.count),U64(b.hidden)}&&QStringList{"F32","F16","BF16"}.contains(router.dtype),"Router axes/precision disagree with binding");
+    auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";
+    for(int k=0;k<b.count;k++)for(int j=0;j<es.size();j++){
+      auto s=es[j];QString role=s.role;role.replace(role.indexOf('.'),1,"_proj.");QString name=base+"experts."+(stacked?QString():QString::number(k)+".")+role;require(map.contains(name),"Missing bound tensor: "+name);
+      auto t=map[name];auto expected=s.shape;if(stacked)expected.prepend(U64(b.count));require(t.dtype==s.dtype&&t.shape==expected&&t.bytes==multiply(s.size,stacked?b.count:1,"expert bytes"),"Bound tensor mismatch: "+name);used.insert(name);
+      if(k==slot)es[j].offset=t.offset+(stacked?U64(k)*s.size:0);
+    }
+    for(auto it=map.begin();it!=map.end();++it)require(!it.key().startsWith(base)||used.contains(it.key()),"Unrecognized target MLP operator/sidecar: "+it.key());
+    return es;
 }
 double half(quint16 h){int s=h>>15,e=(h>>10)&31,f=h&1023;double v=e==0?std::ldexp(double(f),-24):e==31?(f?NAN:INFINITY):std::ldexp(1.+f/1024.,e-15);return s?-v:v;}
 double decode(const uchar*p,const QString&t){
@@ -234,16 +250,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Verifying bound input")==b.sha&&U64(src.size())==m.fileBytes,"Checkpoint digest does not match binding");
     require(!QFileInfo::exists(destination)&&QFileInfo(destination).absoluteFilePath()!=m.path,"Destination exists or is source; no overwrite");
     require(destination.endsWith(".moex",Qt::CaseInsensitive),"Destination must use .moex");
-    QMap<QString,Tensor>map;for(auto&t:m.tensors)map[t.name]=t;
-    QString base="model.layers."+QString::number(b.layer)+".mlp.";QString routerName=base+"gate.weight";require(map.contains(routerName),"Missing exact router");auto router=map[routerName];
-    require(router.shape==QVector<U64>{U64(b.count),U64(b.hidden)}&&QStringList{"F32","F16","BF16"}.contains(router.dtype),"Router axes/precision disagree with binding");
-    auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";
-    for(int k=0;k<b.count;k++)for(int j=0;j<es.size();j++){
-      auto s=es[j];QString role=s.role;role.replace(role.indexOf('.'),1,"_proj.");QString name=base+"experts."+(stacked?QString():QString::number(k)+".")+role;require(map.contains(name),"Missing bound tensor: "+name);
-      auto t=map[name];auto expected=s.shape;if(stacked)expected.prepend(U64(b.count));require(t.dtype==s.dtype&&t.shape==expected&&t.bytes==multiply(s.size,stacked?b.count:1,"expert bytes"),"Bound tensor mismatch: "+name);used.insert(name);
-      if(k==slot)es[j].offset=t.offset+(stacked?U64(k)*s.size:0);
-    }
-    for(auto it=map.begin();it!=map.end();++it)require(!it.key().startsWith(base)||used.contains(it.key()),"Unrecognized target MLP operator/sidecar: "+it.key());
+    auto es=boundSlot(m,b,slot);
     QByteArray chunks="[";U64 relative=0;for(int j=0;j<es.size();j++){auto&s=es[j];s.hash=hashSegment(src,s.offset,s.size,&s,nullptr,progress,"Checking "+s.role);if(j)chunks+=',';
       chunks+=ordered({{"role",serialize(s.role)},{"dtype",serialize(s.dtype)},{"shape",serialize(shapeJson(s.shape))},{"length",QByteArray::number(s.size)},{"offset",QByteArray::number(relative)},{"sha256",serialize(s.hash)}});relative=add(relative,s.size,"payload");}chunks+=']';
     auto manifest=ordered({{"schema",serialize("weightlab.moex/2")},{"source",bindingBytes(b)},{"slot",QByteArray::number(slot)},{"contract",contract(b)},{"chunks",chunks}});
@@ -261,4 +268,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     temp.setAutoRemove(false);
     return {destination,verified.manifestHash,fileSha,verified.fileBytes,int(es.size())};
 }
+#include "transfer-impl.inc"
 }
