@@ -1,5 +1,6 @@
 #include "studio.hpp"
 #include "routed-solver.hpp"
+#include "quant-lens.hpp"
 #include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
@@ -84,6 +85,7 @@ void verifyRoleTaxonomy(){
 #include "catalog-tests.inc"
 #include "interchange-tests.inc"
 #include "interchange-quant-tests.inc"
+#include "quant-lens-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
@@ -100,7 +102,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
-    verifyQuantInterchange(tmp.path(),exportPath);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
+    verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
     auto rm=loadModel(fd.filePath("repacked.safetensors"));auto rb=readBinding(fd.filePath("repacked.binding.json"));auto re=exportExpertMoex(rm,rb,0,tmp.filePath("stacked.moex"));assertTest(re.chunks==3,"stacked export");auto rr=loadModel(re.path);assertTest(rr.verifiedArchive&&rr.tensors.size()==3,"stacked archive verified");
     for(int i=0;i<3;i++)assertTest(em.archiveManifest["chunks"].toArray()[i].toObject()["sha256"]==rr.archiveManifest["chunks"].toArray()[i].toObject()["sha256"],"stacked byte parity");
     auto ggPath=tmp.filePath("fixture.gguf");putNew(ggPath,smallGguf());auto gm=loadModel(ggPath);assertTest(gm.tensors.size()==1&&gm.tensors[0].shape==QVector<U64>{3,2},"GGUF axes");auto sv=sample(gm,0);assertTest(sv.values.size()==6&&sv.values[1]==-2&&sv.values[5]==6,"GGUF scalar values");
@@ -200,6 +202,7 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--bridge-expert"){
     QCoreApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --bridge-expert INPUT NEW_OUTPUT\n";return 2;}try{std::cout<<QJsonDocument(bridgeExpert(a[2],a[3])).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-quant-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK\n";return 2;}try{bool rowOK=false,blockOK=false;const int row=a[4].toInt(&rowOK),block=a[5].toInt(&blockOK);require(rowOK&&blockOK&&row>=0&&block>=0,"Expected nonnegative row and block indices");auto z=quantBlock(openQuantLens(a[2]),a[3],row,block);std::cout<<QJsonDocument(z).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--routed-study"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]\n";return 2;}try{auto o=compareRoutedStudy(a[2],a[3],a.size()==5?a[4]:QString{});std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--probe-expert"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --probe-expert EXPERT.moex [LOCAL_VECTORS.json]\n";return 2;}

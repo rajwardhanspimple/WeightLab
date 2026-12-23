@@ -2,6 +2,7 @@
 #pragma once
 #include "core.hpp"
 #include "catalog.hpp"
+#include "quant-lens.hpp"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QWidget>
@@ -71,6 +72,7 @@ private:Sample sample_;
 };
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
 void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showProbeResults(const QJsonObject&,QWidget*parent=nullptr);
 class MainWindow final:public QMainWindow {
@@ -140,6 +142,8 @@ private:
     void chooseGranitePreset();
     void chooseProbe();
     void chooseRoutedStudy();
+    void chooseQuantLens();
+    QPushButton*quantLens_=nullptr;
     void chooseInterchange();
     QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();

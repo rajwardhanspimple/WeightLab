@@ -1,0 +1,44 @@
+{
+  "scope": "Independent synthetic, row-major H48 F32-intermediate NVFP4 weight-storage oracle; no trained quantized model or runtime result.",
+  "sourceSHA256": "bfb226465d79e5c8979e600c47e31c596afbcea792d0b65df13ad9025ef767d2",
+  "archiveSHA256": "92fb831a401fd11b31db151b20c3f4aeceb26b9bac21eaa3d6cf76e858d35e49",
+  "checkedWeights": 4608,
+  "checkedBlocks": 288,
+  "negativeZeroCodeCount": 288,
+  "quantizedCodeCount": 16,
+  "e4m3Bytes": [
+    1,
+    7,
+    8,
+    17,
+    56,
+    108,
+    126
+  ],
+  "roles": {
+    "gate": {
+      "rows": 32,
+      "columns": 48,
+      "globalWeightScale": 0.125,
+      "storedInputScale": 3,
+      "checkedWeights": 1536
+    },
+    "up": {
+      "rows": 32,
+      "columns": 48,
+      "globalWeightScale": 0.375,
+      "storedInputScale": 7,
+      "checkedWeights": 1536
+    },
+    "down": {
+      "rows": 48,
+      "columns": 32,
+      "globalWeightScale": 1.25,
+      "storedInputScale": 13,
+      "checkedWeights": 1536
+    }
+  },
+  "negativeRefusals": 10,
+  "baseSourceUnchanged": true,
+  "quantizedInference": false
+}

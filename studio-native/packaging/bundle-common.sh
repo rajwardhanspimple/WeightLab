@@ -19,6 +19,7 @@ copy_bundle_data() {
   cp "$self/docs/QA-CATALOG-FINDER.json" "$dest/docs/"
   cp "$self/docs/EXPERT-INTERCHANGE.md" "$self/docs/QA-EXPERT-INTERCHANGE.json" "$dest/docs/"
   cp "$self/docs/PROBE-LAB.md" "$self/docs/QA-GRANITE-PROBES.json" "$dest/docs/"
+  cp "$self/docs/QUANT-LENS.md" "$self/docs/QA-QUANT-LENS.json" "$dest/docs/"
   cp "$self/docs/ROUTER-REDIRECT.md" "$self/docs/QA-GRANITE-ROUTER.json" "$dest/docs/"
   cp "$self/docs/ROUTED-STUDY.md" "$self/docs/QA-GRANITE-ROUTED-STUDY.json" "$dest/docs/"
   cp "$self/packaging/USAGE.txt" "$dest/README.txt"
