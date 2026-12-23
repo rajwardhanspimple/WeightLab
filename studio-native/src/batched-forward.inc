@@ -1,7 +1,10 @@
 // Advance all requested conditions one decoder layer at a time. Inputs and verified
 // weights can be shared; attention, router decisions, expert outputs and state never are.
+struct TrialProjectionPair{CoordinateExpert even,odd;};
 QVector<QJsonObject> forwardArms(const ScoreSource&src,const QVector<int>&tokenIds,bool include,
-                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr,double fixedOffset=0,QJsonArray*interventions=nullptr){
+                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr,double fixedOffset=0,QJsonArray*interventions=nullptr,const TrialProjectionPair*foreign=nullptr,QJsonArray*mixtures=nullptr){
+    bool projected=arms.contains(TokenArm::ProjectedEven)||arms.contains(TokenArm::ProjectedOdd);require(projected==bool(foreign)&&projected==bool(mixtures),"Foreign study requires distinct frozen sources and mixture receipt");
+    if(foreign){require(arms==QVector<TokenArm>{TokenArm::Original,TokenArm::Identity,TokenArm::ProjectedEven,TokenArm::ProjectedOdd}&&!donor&&!interventions&&fixedOffset==0,"Mixed experimental conditions not supported");for(auto*w:{&foreign->even,&foreign->odd})require(w->dtype=="BF16"&&w->h==1024&&w->f==512&&w->gate.size()==1048576&&w->up.size()==1048576&&w->down.size()==1048576,"Invalid receiver-shaped maps");}
     require(tokenIds.size()>=2&&tokenIds.size()<=5&&!arms.isEmpty()&&arms.size()<=4,"Unsupported token or condition count");
     const int H=1024,F=512,E=32,T=tokenIds.size()-1,A=arms.size();const U64 plane=U64(H)*F*2;
     const auto embeddings=scoreTensor(src,"model.embed_tokens.weight",{49152,1024},pg);
@@ -22,7 +25,7 @@ QVector<QJsonObject> forwardArms(const ScoreSource&src,const QVector<int>&tokenI
         const auto fused=scoreTensor(src,prefix+"block_sparse_moe.input_linear.weight",{32,1024,1024},pg);
         const auto down=scoreTensor(src,prefix+"block_sparse_moe.output_linear.weight",{32,1024,512},pg);
         QVector<CausalPrefixResult> causal;QVector<FullRoutes> routed;
-        QVector<QVector<ForwardUse>>uses(34);
+        QVector<QVector<ForwardUse>>uses(foreign?36:34);
         QVector<QVector<Positions>> outputs(A,QVector<Positions>(T,Positions(8)));
         for(int a=0;a<A;a++){
             // Even equal identity conditions run the operators independently.
@@ -31,13 +34,15 @@ QVector<QJsonObject> forwardArms(const ScoreSource&src,const QVector<int>&tokenI
             const bool adjust=layer==0&&arms[a]==TokenArm::InstructBiased;
             require(!adjust||interventions,"Missing intervention audit");
             routed<<fullRoutes(gate,causal[a].routerInput,E,8,adjust?fixedOffset:0,adjust?interventions:nullptr);
+            if(foreign&&layer==0){if(a==0){for(int t=0;t<T;t++){const auto&slotsHere=routed[0].ids[t];const auto&weights=routed[0].weights[t];int k=slotsHere.indexOf(0);QJsonArray slotNames,masses;for(int i=0;i<8;i++){slotNames<<slotsHere[i];masses<<weights[i];}mixtures->append(QJsonObject{{"position",t},{"slots",slotNames},{"weights",masses},{"selected",k>=0},{"selectedRank",k<0?QJsonValue(QJsonValue::Null):QJsonValue(k+1)},{"selectedWeight",k<0?0.:weights[k]}});}}else require(routed[a].ids==routed[0].ids&&routed[a].weights==routed[0].weights,"Layer-zero receiver route changed before the expert");}
             scheduleForwardUses(uses,arms[a],a,layer,routed[a].ids);
         }
-        for(int physical=0;physical<34;physical++){
+        for(int physical=0;physical<uses.size();physical++){
             if(uses[physical].isEmpty())continue;
-            report(pg,QString("Layer %1 · evaluating selected expert computations").arg(layer),physical,34);
+            report(pg,QString("Layer %1 · evaluating selected expert computations").arg(layer),physical,uses.size());
             QByteArray inBytes,outBytes;
-            if(physical==32){require(donor,"Missing pinned experimental donor");inBytes=donor->input;outBytes=donor->down;}
+            if(physical==34||physical==35){require(foreign&&layer==0,"Invalid projected expert dispatch");const auto&w=physical==34?foreign->even:foreign->odd;inBytes=w.gate+w.up;outBytes=w.down;}
+            else if(physical==32){require(donor,"Missing pinned experimental donor");inBytes=donor->input;outBytes=donor->down;}
             else{int e=physical==33?0:physical;inBytes=fused.mid(int(U64(e)*2*plane),int(2*plane));outBytes=down.mid(int(U64(e)*plane),int(plane));
                 if(physical==33){inBytes=QByteArray(inBytes.constData(),inBytes.size());outBytes=QByteArray(outBytes.constData(),outBytes.size());}}
             const auto input=unpackRouteBf(inBytes),out=unpackRouteBf(outBytes);

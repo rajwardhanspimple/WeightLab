@@ -107,6 +107,7 @@ void verifyRoleTaxonomy(){
 #include "full-score-tests.inc"
 #include "token-contrast-tests.inc"
 #include "route-field-tests.inc"
+#include "foreign-token-tests.inc"
 #include "hierarchy-tests.inc"
 #include "narrow-tests.inc"
 #include "batch-plan-tests.inc"
@@ -122,7 +123,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyForeignTokenTrial(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -250,6 +251,7 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--bridge-expert"){
     QCoreApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --bridge-expert INPUT NEW_OUTPUT\n";return 2;}try{std::cout<<QJsonDocument(bridgeExpert(a[2],a[3])).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--trial-foreign-coordinates"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=5&&a.size()!=6)||(a.size()==6&&a[5]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --trial-foreign-coordinates BASE.index.json OLMOE-L12-E0.moex ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(studyForeignTokens(a[2],a[3],parseReplayTokens(a[4]),a.size()==6)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--study-granite-token-conditions"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=5&&a.size()!=6)||(a.size()==6&&a[5]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --study-granite-token-conditions BASE.index.json PINNED-L0E0.moex ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(contrastGraniteTokens(a[2],a[3],parseReplayTokens(a[4]),a.size()==6)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--score-granite-tokens"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=4&&a.size()!=5)||(a.size()==5&&a[4]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --score-granite-tokens BASE.index.json ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(scoreGraniteTokens(a[2],parseReplayTokens(a[3]),a.size()==5)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--replay-granite-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --replay-granite-block BASE.index.json PINNED-DONOR.moex ID[,ID…]\n";return 2;}try{std::cout<<QJsonDocument(replayGraniteBlock(a[2],a[3],parseReplayTokens(a[4]))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}

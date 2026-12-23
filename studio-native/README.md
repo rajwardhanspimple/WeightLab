@@ -149,3 +149,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 **Real OLMoE shard export:** [Archive a trained expert without materializing the whole model](docs/OLMOE-SHARD-EXPORT.md). The preset verifies the complete third publisher shard, preserves the non-renormalizing gate policy and never enables target or router edits.
 
 **Cross-width Projection Bench:** [Inspect two declared index maps](docs/COORDINATE-PROJECTION.md) on a wider source and smaller receiver. Full-FFN, cropped-FFN and receiver outputs stay distinct; no basis inference or checkpoint write.
+
+**Fixed cross-family token trial:** [Calculate whether a declared OLMoE width reduction changes Granite's actual next-token predictions](docs/FOREIGN-TOKEN-TRIAL.md). The receiver router stays original; both index maps and a copied-identity control are reported. No checkpoint is written.

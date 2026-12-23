@@ -430,6 +430,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "route-field-view.inc"
 #include "full-score-view.inc"
 #include "token-contrast-view.inc"
+#include "foreign-token-view.inc"
 #include "router-bias-view.inc"
 #include "exact-fold-view.inc"
 #include "quant-lens-view.inc"

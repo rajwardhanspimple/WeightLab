@@ -182,6 +182,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Compare complete token conditions. [Offline guide](TOKEN-CONDITIONS.md).
 
+### Run fixed cross-family token conditions
+
+    weightlab-studio --trial-foreign-coordinates BASE.index.json OLMOE-L12-E0.moex ID,ID[,ID…] [--full-logits]
+
+**Result:** Four independently computed full receiver conditions, causal exposure, ranked routes and signed per-target NLL changes.
+
+**Limit:** Only pinned Granite Base and pinned OLMoE L12/E0. Three known targets maximum, no fitting, general-quality claim or checkpoint write.
+
+**In Studio:** Score fixed foreign coordinates. [Offline guide](FOREIGN-TOKEN-TRIAL.md).
+
 ### Test a fixed router offset
 
     weightlab-studio --study-granite-router-bias BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]

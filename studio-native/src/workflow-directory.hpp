@@ -188,6 +188,16 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Compare complete token conditions"
     },
     {
+      "command": "--trial-foreign-coordinates",
+      "arguments": "BASE.index.json OLMOE-L12-E0.moex ID,ID[,ID…] [--full-logits]",
+      "category": "fresh",
+      "title": "Run fixed cross-family token conditions",
+      "receipt": "Four independently computed full receiver conditions, causal exposure, ranked routes and signed per-target NLL changes.",
+      "limits": "Only pinned Granite Base and pinned OLMoE L12/E0. Three known targets maximum, no fitting, general-quality claim or checkpoint write.",
+      "guide": "docs/FOREIGN-TOKEN-TRIAL.md",
+      "gui": "Score fixed foreign coordinates"
+    },
+    {
       "command": "--study-granite-router-bias",
       "arguments": "BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]",
       "category": "fresh",
