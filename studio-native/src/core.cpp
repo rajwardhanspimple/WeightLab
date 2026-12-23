@@ -96,6 +96,7 @@ Model safeModel(QFile&f,Model m,const Progress&progress){
       t.bytes=multiply(t.elements,tt.unit,t.name);require(end>=start&&end-start==t.bytes,"Byte size disagrees with dtype/shape: "+t.name);t.offset=base+start;
       classifyTensor(t);m.tensors<<t;
     }
+    if(m.expertInterchange)m.architecture="Standalone expert tensors · not a checkpoint";
     require(!m.tensors.isEmpty(),"Checkpoint contains no tensors");validateRanges(m.tensors,base,m.fileBytes,true);return m;
 }
 class GReader{
@@ -160,6 +161,7 @@ QVector<Spec> specs(const Binding&b){
 #include "granite-slot.inc"
 QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot){
     require(slot>=0&&slot<b.count,"Target expert slot out of range");
+    require(!m.expertInterchange,"Standalone expert interchange is not a target checkpoint");
     QMap<QString,Tensor>map;for(auto&t:m.tensors)map[t.name]=t;
     const QString prefix=QString("model.layers.%1.block_sparse_moe.").arg(b.layer);
     // Presence of the alternate operator must never silently fall back to an

@@ -1,0 +1,12 @@
+void verifyFinder(QApplication&app,const CatalogData&c,const QString&target,const QString&proof){
+    const auto range=catalogPrefix(c,"model.layers.17.");assertTest(range.second-range.first==126&&catalogPrefix(c,{}).second==127&&catalogPrefix(c,"z").first==catalogPrefix(c,"z").second,"global indexed prefix bounds");
+    bool picked=false;QTimer::singleShot(0,&app,[&]{auto*catalog=qobject_cast<QDialog*>(app.activeModalWidget());if(!catalog)return;
+        QPushButton*find=nullptr;for(auto*b:catalog->findChildren<QPushButton*>())if(b->accessibleName()=="Find indexed names")find=b;if(!find){catalog->reject();return;}
+        QTimer::singleShot(0,&app,[&]{auto*f=qobject_cast<QDialog*>(app.activeModalWidget());if(!f)return;
+            QComboBox*mode=nullptr,*groups=nullptr;for(auto*b:f->findChildren<QComboBox*>()){if(b->accessibleName()=="Catalog search mode")mode=b;if(b->accessibleName()=="Finder search group")groups=b;}
+            auto*q=f->findChild<QLineEdit*>();auto*l=f->findChild<QListWidget*>();QPushButton*go=nullptr,*next=nullptr;for(auto*b:f->findChildren<QPushButton*>()){if(b->accessibleName()=="Show matched name in atlas")go=b;if(b->accessibleName()=="Next finder page")next=b;}
+            if(!mode||!groups||!q||!go||!next||!l){f->reject();return;}mode->setCurrentIndex(1);q->setText("model.layers.17.");bool paging=l->count()==32&&next->isEnabled();next->click();auto prefixRow=l->item(0)?l->item(0)->text():QString();paging=paging&&prefixRow==c.entries[c.lexical[range.first+32]].name;
+            mode->setCurrentIndex(0);groups->setCurrentText("Language layer 17");q->setText("experts.72. SCALE");QTimer::singleShot(40,f,[&,f,l,q,go,paging]{picked=paging&&l->count()==1&&l->item(0)->text()==target&&go->isEnabled()&&f->grab().save(QDir(proof).filePath("30-assisted-catalog-finder.png"));if(picked){QKeyEvent key(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);app.sendEvent(q,&key);}else f->reject();});
+        });find->click();QPushButton*copy=nullptr;for(auto*b:catalog->findChildren<QPushButton*>())if(b->text()=="Copy membership")copy=b;if(copy){copy->click();auto cp=QJsonDocument::fromJson(QApplication::clipboard()->text().toUtf8()).object();picked=picked&&cp["tensor"]==target&&cp["shard"]=="example-00002.safetensors";}else picked=false;catalog->reject();});
+    showCatalog(c);assertTest(picked,"real scoped/prefix catalog finder, bounded pages, keyboard activation and atlas attribution");
+}

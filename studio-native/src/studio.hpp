@@ -137,7 +137,7 @@ private:
     void chooseGranitePreset();
     void chooseProbe();
     void chooseInterchange();
-    QPushButton*probe_=nullptr;
+    QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
     QPushButton*materialize_=nullptr;
     QPushButton*granitePreset_=nullptr;
