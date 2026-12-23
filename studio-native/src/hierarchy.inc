@@ -38,6 +38,7 @@ void MainWindow::browseHierarchy(int delta){
     selectTensor(it.value()[page*hierarchyPageSize]);tree_->setFocus(Qt::OtherFocusReason);
 }
 void MainWindow::annotateSelection(){
+    if(focusTensor_)focusTensor_->setEnabled(model_&&!model_->stale&&selectedTensor_>=0);
     viewport_->setSelection(selectedLayer_,selectedTensor_);updatePageControls();
     if(!model_)return;
     QScopedValueRollback<bool> guard(rebuilding_,true);

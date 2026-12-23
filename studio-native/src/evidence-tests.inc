@@ -1,3 +1,4 @@
+#include "observed-routes-tests.inc"
 void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
     QJsonObject baseline{{"meanNll",2.},{"perplexity",std::exp(2.)}},treatment{{"meanNll",1.98},{"perplexity",std::exp(1.98)}};
     QJsonObject contrast{{"treatment","candidate"},{"reference","baseline"},{"gain",.02},{"confidenceInterval",QJsonArray{-.01,.05}},{"limitation",QJsonValue::Null}};
@@ -8,6 +9,7 @@ void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
     QJsonObject report{{"format","weightlab.expert-eval-report.v1"},{"status","scored"},{"evidence","model-output"},{"quality",q},
         {"experiment",QJsonObject{{"dataset",QJsonObject{{"id","Synthetic UI control"}}},{"runtime",QJsonObject{{"id","reference"}}},{"provenance","caller supplied"},{"inputSha256",QString(64,'1')}}},
         {"identityControl",QJsonObject{{"passed",true},{"groups",24},{"mismatchingGroups",0}}}};
+    verifyObservedRoutes(app,report,tmp,proof);
     auto path=QDir(tmp).filePath("synthetic-report.json");putNew(path,QJsonDocument(report).toJson());auto r=readEvidence(path);
     assertTest(r.identity&&r.slices.size()==2&&r.slices[0].contrasts[0].low<0&&!r.slices[1].contrasts[0].hasInterval,"bounded report parsing and missing uncertainty");
     bool checked=false;QTimer::singleShot(0,&app,[&]{auto*d=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!d)return;auto*selector=d->findChild<QComboBox*>();auto*table=d->findChild<QTableWidget*>();auto*buttons=d->findChild<QDialogButtonBox*>();

@@ -10,14 +10,21 @@ copy_bundle_data() {
   done
   cp "$self/README.md" "$dest/README.md"
   cp "$self/docs/NO-TRAINING-TRANSFERS.md" "$dest/docs/"
+  cp "$self/docs/TENSOR-FOCUS.md" "$self/docs/QA-TENSOR-FOCUS.json" "$dest/docs/"
   cp "$self/docs/INSTALLING.md" "$dest/docs/"
   cp "$self/docs/GRANITE-EXPERT-EXPORT.md" "$self/docs/QA-GRANITE-EXPERT.json" "$self/docs/QA-SMOLLM2.json" "$dest/docs/"
-  cp "$self/docs/EVIDENCE-DESK.md" "$dest/docs/"
+  cp "$self/docs/EVIDENCE-DESK.md" "$self/docs/OBSERVED-ROUTING.md" "$self/docs/QA-OBSERVED-ROUTING.json" "$dest/docs/"
   cp "$self/docs/COMBINE-SHARDS.md" "$dest/docs/"
   cp "$self/docs/INDEX-CATALOG.md" "$self/docs/QA-KIMI-CATALOG.json" "$dest/docs/"
+  cp "$self/docs/QA-CATALOG-FINDER.json" "$dest/docs/"
   cp "$self/docs/EXPERT-INTERCHANGE.md" "$self/docs/QA-EXPERT-INTERCHANGE.json" "$dest/docs/"
   cp "$self/docs/PROBE-LAB.md" "$self/docs/QA-GRANITE-PROBES.json" "$dest/docs/"
+  cp "$self/docs/QUANT-LENS.md" "$self/docs/QA-QUANT-LENS.json" "$dest/docs/"
+  cp "$self/docs/WIDTH-STUDY.md" "$self/docs/QA-GRANITE-WIDTH-STUDY.json" "$dest/docs/"
+  cp "$self/docs/EXPERT-ORBIT.md" "$self/docs/QA-EXPERT-ORBIT.json" "$dest/docs/"
+  cp "$self/docs/CAUSAL-BLOCK-REPLAY.md" "$self/docs/QA-GRANITE-CAUSAL-BLOCK.json" "$dest/docs/"
   cp "$self/docs/ROUTER-REDIRECT.md" "$self/docs/QA-GRANITE-ROUTER.json" "$dest/docs/"
+  cp "$self/docs/ROUTED-STUDY.md" "$self/docs/QA-GRANITE-ROUTED-STUDY.json" "$dest/docs/"
   cp "$self/packaging/USAGE.txt" "$dest/README.txt"
   (cd "$dest" && sha256sum fixtures/* > SYNTHETIC-SHA256SUMS.txt)
 }

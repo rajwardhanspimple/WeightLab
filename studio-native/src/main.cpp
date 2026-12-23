@@ -1,4 +1,7 @@
 #include "studio.hpp"
+#include "routed-solver.hpp"
+#include "causal-prefix.hpp"
+#include "quant-lens.hpp"
 #include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
@@ -73,13 +76,20 @@ void verifyRoleTaxonomy(){
 #include "scope-tests.inc"
 #include "granite-tests.inc"
 #include "evidence-tests.inc"
+#include "tensor-focus-tests.inc"
+#include "routed-solver-tests.inc"
 #include "shard-tests.inc"
 #include "materialize-tests.inc"
 #include "probe-tests.inc"
 #include "action-tests.inc"
+#include "finder-tests.inc"
 #include "catalog-tests.inc"
 #include "interchange-tests.inc"
 #include "interchange-quant-tests.inc"
+#include "quant-lens-tests.inc"
+#include "width-study-tests.inc"
+#include "expert-orbit-tests.inc"
+#include "causal-replay-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
@@ -90,13 +100,13 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
-    verifyQuantInterchange(tmp.path(),exportPath);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
+    verifyWidthStudy(a,exportPath,tmp.path(),proof);verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
     auto rm=loadModel(fd.filePath("repacked.safetensors"));auto rb=readBinding(fd.filePath("repacked.binding.json"));auto re=exportExpertMoex(rm,rb,0,tmp.filePath("stacked.moex"));assertTest(re.chunks==3,"stacked export");auto rr=loadModel(re.path);assertTest(rr.verifiedArchive&&rr.tensors.size()==3,"stacked archive verified");
     for(int i=0;i<3;i++)assertTest(em.archiveManifest["chunks"].toArray()[i].toObject()["sha256"]==rr.archiveManifest["chunks"].toArray()[i].toObject()["sha256"],"stacked byte parity");
     auto ggPath=tmp.filePath("fixture.gguf");putNew(ggPath,smallGguf());auto gm=loadModel(ggPath);assertTest(gm.tensors.size()==1&&gm.tensors[0].shape==QVector<U64>{3,2},"GGUF axes");auto sv=sample(gm,0);assertTest(sv.values.size()==6&&sv.values[1]==-2&&sv.values[5]==6,"GGUF scalar values");
@@ -120,11 +130,11 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QByteArray raw=readBytes(src);raw[raw.size()-1]=char(raw.back()^1);auto changed=tmp.filePath("changed.safetensors");putNew(changed,raw);reject=false;try{auto changedModel=loadModel(changed);exportExpertMoex(changedModel,b,0,tmp.filePath("bad-binding.moex"));}catch(...){reject=true;}assertTest(reject,"mismatched binding fails closed");
     auto truncated=tmp.filePath("truncated.safetensors");putNew(truncated,raw.left(80));reject=false;try{loadModel(truncated);}catch(...){reject=true;}assertTest(reject,"truncated checkpoint fails closed");
     QByteArray dup="{\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]},\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}}";QByteArray dh(8,'\0');qToLittleEndian<quint64>(dup.size(),reinterpret_cast<uchar*>(dh.data()));auto duplicate=tmp.filePath("duplicate.safetensors");putNew(duplicate,dh+dup+QByteArray(4,'\0'));reject=false;try{loadModel(duplicate);}catch(...){reject=true;}assertTest(reject,"duplicate JSON keys refused");
-    MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");verifyActionPicker(w,"combine shards","Combine local shards",false,false);
+    MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");verifyActionPicker(w,"combine shards","Combine local shards",false,false);verifyActionPicker(w,"compare routed Granite responses","Compare routed Granite responses",false,false);
     assertTest(w.openModel(shardIndex,false)&&w.model()->shards.size()==2,"actual UI opens shard set");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"17-local-shard-set.png");
     verifyActionPicker(w,"combine shards","Combine local shards",true,false);verifyMaterializeReview(w,a,proof);assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
     assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
-    w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
+    verifyTensorFocus(a,w,proof);w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"03-exploded.png");assertTest(w.viewport()->viewMode()==ViewMode::Exploded,"exploded view state");
     w.selectLayer(0);w.setMode(ViewMode::Layer);w.selectTensor(3);screenshot(w,proof,"04-layer-inspector.png");assertTest(w.viewport()->visibleBoxCount()==19&&w.selectedTensor()==3,"tensor selection and layer layout");
     auto oldYaw=w.viewport()->yaw();QMouseEvent press(QEvent::MouseButtonPress,QPointF(300,170),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&press);QMouseEvent move(QEvent::MouseMove,QPointF(365,200),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&move);QMouseEvent release(QEvent::MouseButtonRelease,QPointF(365,200),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&release);assertTest(std::abs(w.viewport()->yaw()-oldYaw)>.05,"mouse orbits geometry");screenshot(w,proof,"05-orbit.png");
@@ -196,6 +206,11 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--bridge-expert"){
     QCoreApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --bridge-expert INPUT NEW_OUTPUT\n";return 2;}try{std::cout<<QJsonDocument(bridgeExpert(a[2],a[3])).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--replay-granite-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --replay-granite-block BASE.index.json PINNED-DONOR.moex ID[,ID…]\n";return 2;}try{std::cout<<QJsonDocument(replayGraniteBlock(a[2],a[3],parseReplayTokens(a[4]))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--expert-orbit"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --expert-orbit CHECKPOINT.safetensors BINDING.json\n";return 2;}try{auto report=expertOrbit(a[2],readBinding(a[3]));std::cout<<QJsonDocument(report).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--study-width"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --study-width FILE.moex KEEP [LOCAL-VECTORS.json]\n";return 2;}try{bool ok=false;const int k=a[3].toInt(&ok);require(ok&&k>0,"Expected a positive retained width");std::cout<<QJsonDocument(studyWidth(a[2],k,a.value(4))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-quant-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK\n";return 2;}try{bool rowOK=false,blockOK=false;const int row=a[4].toInt(&rowOK),block=a[5].toInt(&blockOK);require(rowOK&&blockOK&&row>=0&&block>=0,"Expected nonnegative row and block indices");auto z=quantBlock(openQuantLens(a[2]),a[3],row,block);std::cout<<QJsonDocument(z).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--routed-study"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]\n";return 2;}try{auto o=compareRoutedStudy(a[2],a[3],a.size()==5?a[4]:QString{});std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--probe-expert"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --probe-expert EXPERT.moex [LOCAL_VECTORS.json]\n";return 2;}
     try{auto r=probeExpert(a[2],a.size()==4?a[3]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
@@ -220,6 +235,7 @@ int main(int argc,char**argv){
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-routing"){QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-routing REPORT.json\n";return 2;}try{auto r=readEvidence(args[2]);require(!r.routes.isEmpty(),r.routeError.isEmpty()?"No recorded routing diagnostics":r.routeError);std::cout<<QJsonDocument(r.routes).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--inspect-report"){
     QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-report REPORT.json\n";return 2;}
     try{auto r=readEvidence(args[2]);QJsonArray slices;for(const auto&s:r.slices){QJsonArray contrasts;if(r.identity)for(const auto&c:s.contrasts)contrasts.append(QJsonObject{{"treatment",c.treatment},{"reference",c.reference},{"gain",c.gain},{"confidenceInterval",c.hasInterval?QJsonValue(QJsonArray{c.low,c.high}):QJsonValue(QJsonValue::Null)}});

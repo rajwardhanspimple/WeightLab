@@ -9,9 +9,13 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel
 
-On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. The predecessor transfer milestone passed synthetic runtime and widget checks on a hosted Windows runner; that is not a clean installation test. Check this branch’s exact CI head before attributing a Windows pass here. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
+On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For private packages and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
+ 
+- [Routed Response Lab](docs/ROUTED-STUDY.md) compares the pinned trained Granite Base MoE block and two reported same-architecture expert conditions on explicit diagnostic vectors, without writing weights or rerunning a token holdout.
+ 
+- **Tensor Focus** (Alt+4) opens a dedicated, orbitable stored-shape plate with exact source ranges, peer selection and a return to the original camera. See [Tensor Focus](docs/TENSOR-FOCUS.md).
 
 - Local SafeTensors and little-endian GGUF v2/v3 header parsing, with bounded, validated file ranges. No whole-model load for inspection; preview is a bounded exact prefix, and unsupported quantized layouts display raw bytes rather than invented weights.
 - MOEX v2 reader verifies its exact header, contract, manifest hash, ordered chunk dependencies and every payload hash. Unsupported versions and malformed data fail closed.
@@ -54,7 +58,7 @@ The executable's integrated smoke and native tests use the original source archi
 
     QT_QPA_PLATFORM=offscreen build/weightlab-studio --self-test /path/to/WeightLab/tests/fixtures/checkpoint-format --proof-dir /path/to/new-proof
 
-The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. A hardware display, clean external installation, broader model coverage, inference and general performance remain unverified. Compact 1100×730 and 1024×768 inspector geometry is tested; larger layer paging and cancellable work are exercised by native synthetic controls.
+The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. Clean package consumption has been exercised by separate Ubuntu stock-container and Windows PATH-isolated jobs, with native X11/Win32 launches; [exact recorded run](docs/INSTALLING.md#verified-example). This is not a test of the user’s physical PC, GPU, monitor or every software configuration. Whole-model inference and a universal model-accuracy rate were not tested by this suite. Compact geometry down to 1092×550 logical at 125%, late-layer paging and cancellable work are exercised by native controls.
 
 The original project remains private and UNLICENSED pending rights-holder decisions. No publication or license grant is implied.
 
@@ -111,3 +115,11 @@ Press **Ctrl+K** or choose **Actions…** to find local file, evidence, atlas, b
 ## Use .moex expert tensors with other tools
 
 Open a verified expert and choose **Ctrl+K → Exchange MOEX and standalone SafeTensors**. Inspect the ordinary tensor file in other readers, or restore the exact original .moex if the preserved metadata and tensors are intact. No model training, re-quantization or target checkpoint change. [Operator guide and two real third-party round trips](docs/EXPERT-INTERCHANGE.md).
+
+Inspect the actual bytes and scales behind a verified narrow NVFP4 expert: [Quantized Weight Lens](docs/QUANT-LENS.md).
+
+Compare retained widths of one same-basis archived expert, including observed loss and a mathematical bound, without training or changing a file: [Width Study](docs/WIDTH-STUDY.md).
+
+Explore exact bound expert slots in three pickable isometric projection tracks: [Expert Orbit](docs/EXPERT-ORBIT.md).
+
+Trace actual token embeddings through one causal trained Granite decoder block and compare local expert conditions: [Causal Block Replay](docs/CAUSAL-BLOCK-REPLAY.md).

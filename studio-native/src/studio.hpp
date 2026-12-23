@@ -2,6 +2,7 @@
 #pragma once
 #include "core.hpp"
 #include "catalog.hpp"
+#include "quant-lens.hpp"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QWidget>
@@ -71,6 +72,11 @@ private:Sample sample_;
 };
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);
+void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
+void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
+void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
+void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showProbeResults(const QJsonObject&,QWidget*parent=nullptr);
 class MainWindow final:public QMainWindow {
 public:
@@ -128,6 +134,8 @@ private:
     void updateStatus();
     void chooseCatalog();
     void chooseAction();
+    void chooseTensorFocus();
+    QPushButton* focusTensor_=nullptr;
     void chooseFile();
     void chooseBinding();
     void chooseExport();
@@ -136,10 +144,19 @@ private:
     QPushButton*redirect_=nullptr;
     void chooseGranitePreset();
     void chooseProbe();
+    void chooseExpertOrbit();
+    QPushButton*expertOrbit_=nullptr;
+    void chooseWidthStudy();
+    QPushButton*widthStudy_=nullptr;
+    void chooseRoutedStudy();
+    void chooseCausalReplay();
+    QPushButton*causalReplay_=nullptr;
+    void chooseQuantLens();
+    QPushButton*quantLens_=nullptr;
     void chooseInterchange();
-    QPushButton*probe_=nullptr;
+    QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
-    QPushButton*materialize_=nullptr;
+    QPushButton*materialize_=nullptr,*routedStudy_=nullptr;
     QPushButton*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
@@ -163,5 +180,6 @@ private:
     QListWidget*rawValues_;
 };
 void installTheme(QApplication&);
+void showObservedRoutes(const EvidenceReport&,QWidget*parent=nullptr);
 void showEvidenceDialog(const EvidenceReport&,QWidget*parent=nullptr);
 }

@@ -1,0 +1,56 @@
+{
+  "scope": "one read-only pinned Kimi-K3.1-Pro name index, not model weights or quality",
+  "sourceRevision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "baselineCommit": "f1cfc921f31927613db8f9e539ffdddd1b6be069",
+  "explicitGrammarMatched": 494592,
+  "indexSHA256": "6500b553254ae3955e19bbf93d8cf3eee17101df4430493b33ce44d8ea1e2925",
+  "membershipSHA256": "cae4b5efb59db16d107e46d295bc1f9563e551e52db2073a4ffdb1efdb1fb122",
+  "namedTensors": 497340,
+  "semanticSHA256": "cd8837a8bc55577ae62677157e7d84bc729f880f8edc3c2c2bd54555ff88528f",
+  "controlNames": 720,
+  "controlSemanticSHA256": "e8eb59e6c6154f5a520b9509847d4b6ba22c863c6aad789327743c00cf367ce1",
+  "benchmark": {
+    "system": "Debian 13, shared cloud CPU, warm file cache, matching -O1 C++ comparator; alternating sequential runs; timings cover native open/index construction only",
+    "baselineMs": [
+      12281,
+      12844,
+      13183
+    ],
+    "finderMs": [
+      3282,
+      3573,
+      3527
+    ],
+    "medianMs": [
+      12844,
+      3527
+    ],
+    "medianRatio": 3.642
+  },
+  "compact125Native": [
+    {
+      "first": "language_model.model.layers.91.block_sparse_moe.experts.472.w2.weight_packed",
+      "prefixMatches": 2
+    },
+    {
+      "scopedSearchToObservedMs": 17.857572,
+      "selection": {
+        "indexSHA256": "6500b553254ae3955e19bbf93d8cf3eee17101df4430493b33ce44d8ea1e2925",
+        "nameDerivedRole": "Scale",
+        "scope": "Language layer 92",
+        "shard": "model-00093-of-000096.safetensors",
+        "source": "index only; weights not read",
+        "tensor": "language_model.model.layers.92.block_sparse_moe.experts.894.w3.weight_scale"
+      }
+    }
+  ],
+  "nativeSuiteCapturesAt100And125": [
+    30,
+    30
+  ],
+  "limitations": [
+    "A finite semantic comparison, not a general accuracy estimate.",
+    "Single-machine measurements; no latency guarantee, hardware rendering or external user study.",
+    "Returned membership is from the index; no Kimi tensor or shard was opened."
+  ]
+}

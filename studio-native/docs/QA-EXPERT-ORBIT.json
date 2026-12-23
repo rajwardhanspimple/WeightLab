@@ -1,0 +1,51 @@
+{
+  "scope": "Verified operator storage, not routing data or learned topology.",
+  "cases": [
+    {
+      "source": "split F32",
+      "experts": 6,
+      "roleIntervals": 18,
+      "routerRows": 6,
+      "verifiedWeightBytes": 3456,
+      "verifiedSidecarBytes": 0,
+      "archivedEndpointPayloadBytesCompared": 0
+    },
+    {
+      "source": "stacked F32",
+      "experts": 6,
+      "roleIntervals": 18,
+      "routerRows": 6,
+      "verifiedWeightBytes": 3456,
+      "verifiedSidecarBytes": 0,
+      "archivedEndpointPayloadBytesCompared": 0
+    },
+    {
+      "source": "authored 29-slot NVFP4 bank",
+      "experts": 29,
+      "roleIntervals": 348,
+      "routerRows": 29,
+      "verifiedWeightBytes": 22272,
+      "verifiedSidecarBytes": 3480,
+      "archivedEndpointPayloadBytesCompared": 0
+    },
+    {
+      "source": "trained fused Granite L0",
+      "experts": 32,
+      "roleIntervals": 96,
+      "routerRows": 32,
+      "verifiedWeightBytes": 100663296,
+      "verifiedSidecarBytes": 0,
+      "archivedEndpointPayloadBytesCompared": 3145728
+    },
+    {
+      "source": "trained fused Granite L23",
+      "experts": 32,
+      "roleIntervals": 96,
+      "routerRows": 32,
+      "verifiedWeightBytes": 100663296,
+      "verifiedSidecarBytes": 0,
+      "archivedEndpointPayloadBytesCompared": 3145728
+    }
+  ],
+  "wrongWholeFileDigestRefused": true
+}

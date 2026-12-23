@@ -37,6 +37,8 @@ struct Model {
     QJsonObject archiveManifest;
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
+    bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
+    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale;}
     void index();
 };
 struct Sample {
@@ -79,9 +81,11 @@ struct ReindexPlan {
 ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={},bool routerOnly=false);
 struct EvidenceContrast {QString treatment,reference,reason;double gain=0,low=0,high=0;bool hasInterval=false;};
 struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<double,double>> arms;QVector<EvidenceContrast> contrasts;};
-struct EvidenceReport {QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};
+struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};
 QJsonObject bridgeExpert(const QString&input,const QString&newOutput,const QString&expectedHeader={},const Progress&progress={});
 QJsonObject probeExpert(const QString&archive,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
+QJsonObject expertOrbit(const QString&checkpoint,const Binding&,const Progress&progress={});
+QJsonObject studyWidth(const QString&archive,int retained,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject materializeSet(const Model&,const QString&destination,const Progress&progress={});
 EvidenceReport readEvidence(const QString&path);
 void classifyTensor(Tensor& tensor);
@@ -89,6 +93,10 @@ QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
 Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
 Binding readBinding(const QString &path);
+bool knownRoutedBase(const Model&);
+QVector<int> parseReplayTokens(const QString&);
+QJsonObject replayGraniteBlock(const QString&index,const QString&archive,const QVector<int>&tokens,const Progress&progress={});
+QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
 bool knownGraniteCandidate(const Model&);
 Binding knownGraniteBinding(const QString&path,int layer,const Progress&progress={});
 QString hashFile(const QString &path,const Progress& progress={});
