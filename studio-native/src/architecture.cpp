@@ -1,7 +1,11 @@
 #include "core.hpp"
+#include <limits>
 namespace wl {
 QStringList roleOrder(){return {"Embedding","Norm","Attention","Router","Expert","Shared","Shared gate","Feedforward","Scale","Output","Auxiliary","Other"};}
+
+#include "catalog-classifier.inc"
 void classifyTensor(Tensor&t){
+    if(quickStoredExpert(t))return;
     QString n=t.name.toLower();
     t.layer=-1;t.expert=-1;t.scope="Unclassified";t.role="Other";t.roleEvidence="Unrecognized tensor name; no architecture claim";
     // Scope must precede layer extraction. A multimodal tower can have its own layer 0.

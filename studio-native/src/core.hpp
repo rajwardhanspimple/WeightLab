@@ -37,6 +37,8 @@ struct Model {
     QJsonObject archiveManifest;
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
+    bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
+    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale;}
     void index();
 };
 struct Sample {

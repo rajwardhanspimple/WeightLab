@@ -8,7 +8,7 @@ protected:void keyPressEvent(QKeyEvent*e)override{if(e->modifiers()==Qt::NoModif
 void MainWindow::chooseAction(){
     if(jobThread_){fail("Finish or cancel the current local operation first.",false);return;}
     struct Item{QString group,title,note,need;std::function<void()>run;};QVector<Item> all;
-    const bool opened=model_&&!model_->stale,single=opened&&model_->format=="SafeTensors",bound=single&&bool(binding_);
+    const bool opened=model_&&!model_->stale,single=opened&&model_->editableCheckpoint(),bound=single&&bool(binding_);
     auto add=[&](QString g,QString title,QString note,bool ready,QString need,std::function<void()> fn){all.append({g,title,note,ready?QString{}:need,fn});};
     add("Files","Open checkpoint or archive","Browse a local file or sharded SafeTensors index.",true,{},[this]{chooseFile();});
     add("Evidence","Open evaluation report","Read imported outcomes, identity checks and paired intervals. No rerun.",true,{},[this]{auto p=QFileDialog::getOpenFileName(this,"Open recorded evaluation report",{},"WeightLab evaluation report (*.json)");if(p.isEmpty())return;try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}});
@@ -19,12 +19,12 @@ void MainWindow::chooseAction(){
     add("Atlas","Exploded role banks","Separate role lanes; missing roles leave holes.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Exploded);});
     add("Atlas","Isolate selected layer","Inspect individual tensors and page dense layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Layer);});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});
-    add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a single-file SafeTensors checkpoint.",[this]{chooseBinding();});
+    add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a full single-file SafeTensors checkpoint, not a standalone expert.",[this]{chooseBinding();});
     add("Binding","Verify known Granite profile","Verify the pinned publisher checkpoint and choose a layer.",single&&knownGraniteCandidate(*model_),"Requires the supported Granite Instruct checkpoint.",[this]{chooseGranitePreset();});
     add("Expert","Export expert .moex","Write one bound expert and verify the new archive.",bound,"Open a single-file checkpoint and load its matching binding.",[this]{chooseExport();});
     add("Expert","Compare incoming expert","Review an incoming archive against this bound target.",bound,"Open a single-file checkpoint and load its matching binding.",[this]{chooseTransfer();});
     add("Expert","Exchange MOEX and standalone SafeTensors","Write a verified new tensor file or restore the original expert archive. No model or numeric changes.",opened&&(model_->verifiedArchive||model_->expertInterchange),"Open a verified .moex or a labeled expert interchange first.",[this]{chooseInterchange();});
-    add("Expert","Probe expert response","Run an isolated SwiGLU operator on explicit diagnostic vectors.",opened&&model_->verifiedArchive,"Open a verified .moex expert archive.",[this]{chooseProbe();});
+    add("Expert","Probe expert response","Run an isolated SwiGLU operator on explicit diagnostic vectors.",opened&&model_->canProbe(),"Open a verified F32, F16 or BF16 .moex expert archive.",[this]{chooseProbe();});
     add("Router","Exchange router and experts","Move both expert identities and router rows together.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex();});
     add("Router","Redirect router traffic only","Deliberately change two gate rows; all expert weights stay fixed.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex(true);});
     QDialog d(this);d.setWindowTitle("WeightLab · Studio actions");d.setAccessibleName("Search Studio actions");auto*layout=new QVBoxLayout(&d);layout->addWidget(label("STUDIO ACTIONS   /   CTRL + K","eyebrow"));layout->addWidget(label("What do you want to do?","hero"));

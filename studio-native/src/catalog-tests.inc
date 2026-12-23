@@ -8,6 +8,7 @@ void verifyCatalog(QApplication&app,const QString&tmp,const QString&proof){
     bool denied=false;try{readCatalog(path,[](const QString&,U64,U64){return false;});}catch(const Error&){denied=true;}assertTest(denied,"catalog classification cancellable");
     int tag=0;auto bad=[&](QByteArray text){QString p=QDir(tmp).filePath(QString("invalid-index-%1.json").arg(++tag));putNew(p,text);try{readCatalog(p);return false;}catch(const Error&){return true;}};
     assertTest(bad(R"({"weight_map":{"a":"x.safetensors","\u0061":"y.safetensors"}})")&&bad(R"({"weight_map":{"a":"../x.safetensors"}})")&&bad(R"({"weight_map":{"a":"x.safetensors",}})")&&bad(R"({"metadata":{"total_size":-1},"weight_map":{"a":"x.safetensors"}})"),"duplicate, path, trailing comma and declared size refused");
+    verifyFinder(app,catalog,target,proof);
     bool seen=false;QTimer::singleShot(0,&app,[&]{auto*d=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!d)return;auto*q=d->findChild<QLineEdit*>();auto*l=d->findChild<QListWidget*>();if(!q||!l){d->reject();return;}
         q->setText(target);for(auto*b:d->findChildren<QPushButton*>())if(b->text()=="Locate")b->click();for(auto*b:d->findChildren<QPushButton*>())if(b->text()=="Copy membership")b->click();
         auto cp=QJsonDocument::fromJson(QApplication::clipboard()->text().toUtf8()).object();bool nav=false;for(auto*b:d->findChildren<QPushButton*>())if(b->accessibleName()=="Previous catalog name page"&&b->isEnabled()){b->click();nav=true;break;}

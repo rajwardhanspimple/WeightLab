@@ -9,13 +9,13 @@ public:explicit MapReader(const QByteArray&bytes):b(bytes){}
     void need(char c){require(take(c),"Malformed catalog index at byte "+QString::number(p));}
     QString string(int max){
         space();require(p<b.size()&&b[p]=='"',"Expected catalog string");int begin=++p;bool escaped=false;
-        while(p<b.size()){unsigned char ch=b[p++];require(ch>=32,"Control byte in catalog string");if(ch=='"')break;
+        while(p<b.size()){unsigned char ch=b[p++];if(ch<32)throw Error("Control byte in catalog string");if(ch=='"')break;
             if(ch=='\\'){escaped=true;require(p<b.size(),"Truncated catalog escape");++p;}
-            require(p-begin<=6*max,"Oversized catalog string");}
+            if(p-begin>6*max)throw Error("Oversized catalog string");}
         require(p>begin&&p<=b.size()&&b[p-1]=='"',"Unterminated catalog string");QByteArray raw=b.mid(begin,p-begin-1);QString s;
         if(!escaped){s=QString::fromUtf8(raw);require(s.toUtf8()==raw,"Invalid UTF-8 in catalog");}
         else{QJsonParseError err;auto d=QJsonDocument::fromJson("[\""+raw+"\"]",&err);require(err.error==QJsonParseError::NoError&&d.isArray()&&d.array().size()==1&&d.array()[0].isString(),"Invalid escaped catalog name");s=d.array()[0].toString();}
-        require(!s.isEmpty()&&s.size()<=max,"Empty or oversized catalog name");for(auto c:s)require(c.unicode()>=32&&c.unicode()!=127,"Control character in catalog name");return s;
+        require(!s.isEmpty()&&s.size()<=max,"Empty or oversized catalog name");for(auto c:s)if(c.unicode()<32||c.unicode()==127)throw Error("Control character in catalog name");return s;
     }
     QJsonObject metadata(){space();int begin=p;need('{');int depth=1;bool quote=false,esc=false;
         while(depth&&p<b.size()){require(p-begin<=65536,"Index metadata exceeds 64 KiB");char c=b[p++];if(quote){if(esc)esc=false;else if(c=='\\')esc=true;else if(c=='"')quote=false;}else if(c=='"')quote=true;else if(c=='{')++depth;else if(c=='}')--depth;}
@@ -42,10 +42,11 @@ CatalogData readCatalog(const QString&path,const Progress&pg){
     for(auto it=groups.begin();it!=groups.end();++it){auto k=it.key();it.value()=c.groups.size();const auto s=scope[k.first];c.groups.append({s,k.second>=0?s+" "+QString::number(k.second):s,k.second,0});}
     const auto prior=c.shards;c.shards.sort(Qt::CaseSensitive);QVector<int>map;for(auto&s:prior)map<<c.shards.indexOf(s);
     for(int i=0;i<c.entries.size();++i){auto&e=c.entries[i];e.group=groups[entryGroups[i]];e.shard=map[e.shard];++c.groups[e.group].count;auto&v=c.cells[catalogCell(e.group,e.shard)];v<<i;c.largestCell=qMax(c.largestCell,v.size());}
-    auto ordered=c.byName.keys();std::sort(ordered.begin(),ordered.end());QCryptographicHash normalized(QCryptographicHash::Sha256);int seen=0;
-    for(const auto&name:ordered){if(!(seen++&2047))report(pg,"Verifying catalog membership",seen,ordered.size());auto&e=c.entries[c.byName.value(name)];normalized.addData(name.toUtf8());normalized.addData("\0",1);normalized.addData(c.shards[e.shard].toUtf8());normalized.addData("\n",1);}
+    c.lexical.resize(c.entries.size());for(int i=0;i<c.lexical.size();++i)c.lexical[i]=i;std::sort(c.lexical.begin(),c.lexical.end(),[&](int a,int b){return c.entries[a].name<c.entries[b].name;});c.perGroup.resize(c.groups.size());QCryptographicHash normalized(QCryptographicHash::Sha256);int seen=0;
+    for(int id:c.lexical){if(!(seen++&2047))report(pg,"Verifying catalog membership",seen,c.lexical.size());const auto&e=c.entries[id];c.perGroup[e.group].append(id);normalized.addData(e.name.toUtf8());normalized.addData("\0",1);normalized.addData(c.shards[e.shard].toUtf8());normalized.addData("\n",1);}
     c.mapHash=QString::fromLatin1(normalized.result().toHex());require(U64(file.size())==c.fileBytes&&hashSegment(file,0,c.fileBytes,nullptr,nullptr,pg,"Rechecking catalog index")==c.indexHash,"Index changed; reopen");return c;
 }
+QPair<int,int> catalogPrefix(const CatalogData&c,const QString&p){auto first=std::lower_bound(c.lexical.cbegin(),c.lexical.cend(),p,[&](int i,const QString&q){return c.entries[i].name<q;});auto last=std::upper_bound(first,c.lexical.cend(),p,[&](const QString&q,int i){return c.entries[i].name.leftRef(q.size()).compare(q,Qt::CaseSensitive)>0;});return {int(first-c.lexical.cbegin()),int(last-c.lexical.cbegin())};}
 QJsonObject catalogSummary(const CatalogData&c,const QString&name){
     QJsonArray groups;for(const auto&g:c.groups)groups.append(QJsonObject{{"scope",g.scope},{"ordinal",g.ordinal<0?QJsonValue(QJsonValue::Null):QJsonValue(g.ordinal)},{"names",g.count}});
     QJsonObject roles;for(auto i=c.roles.cbegin();i!=c.roles.cend();++i)roles[i.key()]=i.value();

@@ -77,6 +77,7 @@ void verifyRoleTaxonomy(){
 #include "materialize-tests.inc"
 #include "probe-tests.inc"
 #include "action-tests.inc"
+#include "finder-tests.inc"
 #include "catalog-tests.inc"
 #include "interchange-tests.inc"
 #include "interchange-quant-tests.inc"
