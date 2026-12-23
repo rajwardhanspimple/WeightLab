@@ -1,4 +1,5 @@
 #include "float-transfer.inc"
+#include "neutral-width.inc"
 // Included by core.cpp to share its single graph validator and checked streaming I/O.
 QJsonObject TransferPlan::json()const {
     QJsonArray rangeArray;
@@ -8,7 +9,7 @@ QJsonObject TransferPlan::json()const {
     return {{"schema","weightlab.native-transfer/1"},{"decision",verdict},{"allowed",allowed},
         {"reason",reason},{"sourceCheckpoint",sourceSha},{"sourceSlot",from},{"targetCheckpoint",targetSha},
         {"targetSlot",to},{"archiveManifestSHA256",manifest},{"differences",QJsonArray::fromStringList(differences)},
-        {"conversion",QJsonObject{{"sourcePrecision",sourcePrecision},{"targetPrecision",targetPrecision},{"rounding",sourcePrecision==targetPrecision?"none":"nearest, ties to even"},{"maxAbsError",maxAbsError},{"roundedScalars",double(roundedScalars)}}},{"ranges",rangeArray},{"plannedBytes",double(plannedBytes)},{"protectedBytes",double(protectedBytes)},
+        {"conversion",QJsonObject{{"sourcePrecision",sourcePrecision},{"targetPrecision",targetPrecision},{"rounding",sourcePrecision==targetPrecision?"none":"nearest, ties to even"},{"maxAbsError",maxAbsError},{"roundedScalars",double(roundedScalars)}}},{"intermediateMapping",widthMapping},{"ranges",rangeArray},{"plannedBytes",double(plannedBytes)},{"protectedBytes",double(protectedBytes)},
         {"outputSHA256",outputSha},{"router","unchanged"},{"training",false},{"quality","unvalidated"}};
 }
 TransferPlan transferExpert(const QString& archivePath,const QString& targetPath,const Binding& binding,
@@ -34,7 +35,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         return p;
     };
     if(slot<0||slot>=binding.count)return reject("Target expert slot does not exist.");
-    const QStringList invariants{"profile","checkpoint","revision","basisSha256","layer","expertIds","topK","hidden","intermediate","router"};
+    const QStringList invariants{"profile","checkpoint","revision","basisSha256","layer","expertIds","topK","hidden","router"};
     for(const auto&k:invariants)if(a.source.value(k)!=binding.source.value(k))p.differences<<k;
     if(!p.differences.empty())return reject("Different basis, graph, lineage or routing: no validated no-training mapping for "+p.differences.join(", ")+".");
     const bool same=a.sha==binding.sha;
@@ -46,6 +47,16 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         const QStringList allowed{"F32","F16","BF16"};
         if(!allowed.contains(a.precision)||!allowed.contains(binding.precision))return reject("No verified conversion for quantized precision or scale sidecars.");
     }
+    const bool width=a.intermediate!=binding.intermediate;WidthPlan widthPlan;
+    if(width){
+        p.differences<<"intermediate";
+        if(numeric||a.precision=="NVFP4")return reject("Width mapping supports unchanged F32/F16/BF16 precision only; mixed precision and quantized graphs are not supported.");
+        widthPlan=neutralWidthPlan(archive,archiveModel,a,binding,progress);
+        if(!widthPlan.error.isEmpty())return reject(widthPlan.error);
+        QJsonArray destToSource;for(int old:widthPlan.map)destToSource.append(old<0?QJsonValue(QJsonValue::Null):QJsonValue(old));
+        p.widthMapping={{"sourceWidth",a.intermediate},{"targetWidth",binding.intermediate},{"destinationToSource",destToSource},
+            {"omitted",widthPlan.omitted},{"padding","null = all-positive-zero channel"},{"operator","bias-free SwiGLU"},{"hiddenBasis","unchanged"}};
+    }
     if(a.layout!=binding.layout)p.differences<<"layout";
     if(!same)p.differences<<"sha256";
     const auto dst=boundSlot(m,binding,slot),witness=boundSlot(m,binding,from);
@@ -56,8 +67,9 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     for(int i=0;i<dst.size();++i){
         auto d=dst[i];auto t=archiveModel.tensors[i];QString after=hexHash(chunks[i].toObject()["sha256"]);
         const QString sourceDigest=after;
-        require(t.name==d.role&&t.shape==d.shape,"Different projection geometry: "+d.role);
-        if(numeric){
+        require(t.name==d.role&&(width||t.shape==d.shape),"Different projection geometry: "+d.role);
+        if(width){require(t.dtype==d.dtype,"Width transport precision mismatch");after=mapWidthProjection(archive,t,d,widthPlan,a.intermediate,a.hidden,sourceDigest,nullptr,progress);}
+        else if(numeric){
             if(qMax(t.bytes,d.size)>32*MiB)return reject("Canonical conversion limit: 32 MiB per projection.");
             auto converted=convertProjection(archive,t,d,sourceDigest,nullptr,progress);
             if(converted.overflow)return reject("Numeric conversion overflows target precision: "+d.role+".");
@@ -73,8 +85,8 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         auto before=hashSegment(target,d.offset,d.size,nullptr,nullptr,progress,"Reading planned target range");
         p.ranges.append({d.role,d.dtype,before,e.after,d.offset,d.size});p.plannedBytes+=d.size;cursor=d.offset+d.size;
     }
-    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
-    p.reason=numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(a.precision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
+    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=width?(binding.intermediate<a.intermediate?"Witnessed inert-channel contraction":"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
+    p.reason=width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(a.precision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new .safetensors destination; existing files cannot be replaced");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-transfer-XXXXXX");
@@ -86,7 +98,8 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     cursor=0;
     for(const auto&e:edits){
         copyProtected(cursor,e.dst.offset-cursor);
-        if(numeric){
+        if(width){require(mapWidthProjection(archive,e.src,e.dst,widthPlan,a.intermediate,a.hidden,e.fromHash,&stage,progress)==e.after,"Width donor changed during staging");}
+        else if(numeric){
             auto out=convertProjection(archive,e.src,e.dst,e.fromHash,&stage,progress);
             require(!out.overflow&&out.hash==e.after,"Archive changed while staging numeric conversion");
         }else require(hashSegment(archive,e.src.offset,e.src.bytes,&e.dst,&stage,progress,"Staging expert projection")==e.after,"Archive changed while staging");

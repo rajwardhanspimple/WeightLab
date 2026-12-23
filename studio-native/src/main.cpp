@@ -57,6 +57,7 @@ void verifyRoleTaxonomy(){
 }
 #include "transfer-tests.inc"
 #include "numeric-oracle-tests.inc"
+#include "neutral-width-tests.inc"
 #include "shard-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -65,6 +66,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
     verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
+    verifyNeutralWidth(fd,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
