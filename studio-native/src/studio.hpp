@@ -128,6 +128,8 @@ private:
     void chooseTransfer();
     void chooseReindex();
     void chooseGranitePreset();
+    void chooseMaterialization();
+    QPushButton*materialize_=nullptr;
     QPushButton*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;

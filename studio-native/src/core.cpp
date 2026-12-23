@@ -262,6 +262,8 @@ Binding readBinding(const QString&path){QFile f(path);require(f.open(QIODevice::
 QString hashFile(const QString&path,const Progress&progress){QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));auto size=U64(f.size());auto result=hashSegment(f,0,size,nullptr,nullptr,progress,"Checking file SHA-256");require(U64(f.size())==size,"File size changed while hashing");return result;}
 ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const QString&destination,const Progress&progress){
     require(!opened.stale,"Source changed; reopen before export");require(slot>=0&&slot<b.count,"Requested expert slot absent");require(opened.format=="SafeTensors","Only bound single-file SafeTensors supports MOEX v2 export");
+    QFileInfo proposed(destination);require(!proposed.exists()&&!proposed.isSymLink()&&proposed.absoluteFilePath()!=opened.path,"Destination exists or is source; no overwrite");
+    require(destination.endsWith(".moex",Qt::CaseInsensitive),"Destination must use .moex");
     // Parse and hash the same open file handle used for every copy. No path re-open race.
     QFile src(opened.path);require(src.open(QIODevice::ReadOnly),readError(opened.path));Model m=readModelOpen(src,opened.path,progress);require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Portable checkpoint exceeds 4 GiB");
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Verifying bound input")==b.sha&&U64(src.size())==m.fileBytes,"Checkpoint digest does not match binding");
@@ -289,4 +291,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "reindex-impl.inc"
 #include "granite-preset.inc"
 #include "evidence-core.inc"
+#include "materialize.inc"
 }
