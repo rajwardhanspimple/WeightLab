@@ -46,7 +46,7 @@ A read-only, display-free CLI emits the same plan as JSON:
 
     weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT
 
-Exit 0 means the described byte operation is supported; 3 means the verified inputs are incompatible or unsupported; 1 means parsing/validation failed; 2 means invalid command arguments. Same-precision copies and witnessed F32/F16/BF16 numeric conversions are supported; see [no-training transfer contracts](docs/NO-TRAINING-TRANSFERS.md). Numeric conversions are limited to 32 MiB per projection, measured in both encodings. Single-file target limit: 4 GiB. Foreign checkpoints/bases, dimension changes, shard-set writes and quantization conversion are not supported.
+Exit 0 means the described byte operation is supported; 3 means the verified inputs are incompatible or unsupported; 1 means parsing/validation failed; 2 means invalid command arguments. Same-precision copies and witnessed F32/F16/BF16 numeric conversions are supported; see [no-training transfer contracts](docs/NO-TRAINING-TRANSFERS.md). Numeric conversions are limited to 32 MiB per projection, measured in both encodings. Single-file target limit: 4 GiB. Foreign checkpoints/bases, hidden-dimension changes, shard-set writes and quantization conversion are not supported. The narrow intermediate-width exception below requires proven neutral channels.
 
 ## Verification
 
@@ -73,3 +73,7 @@ See [Installing the native preview](docs/INSTALLING.md) for the Windows portable
 ## Exploded role atlas
 
 Stack keeps the entire vertical overview. **Exploded** reorganizes the *same* stored layer/role groups as a shelf of banks: read a bank top to bottom, then move to the next. Each layer gets a guide plate; actual role columns remain aligned across all banks and missing roles stay empty. The highlighted plate follows your selected layer, even when inspecting a tensor. Use the keyboard-accessible **Separation** slider to open or tighten the spacing, drag to orbit, hover a real block for its identity and byte count, or click it to inspect the represented layer. Guide plates are not tensors, activations, routing edges, or extra parameters. Models above 128 groups retain explicit consecutive-layer grouping rather than inventing geometry.
+
+## Exact intermediate-width translation
+
+For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.

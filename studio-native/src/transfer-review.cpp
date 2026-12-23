@@ -14,7 +14,7 @@ TransferReview::TransferReview(const TransferPlan&p,const QString&archiveName,co
     setWindowTitle("WeightLab · Transfer review");setAccessibleName("Expert transfer review");resize(750,515);
     auto*lay=new QVBoxLayout(this);lay->setContentsMargins(22,18,22,16);lay->setSpacing(9);
     auto*head=new QHBoxLayout;auto*tag=new QLabel("TRANSFER LAB   /   01");tag->setObjectName("eyebrow");head->addWidget(tag);head->addStretch();
-    auto*state=new QLabel(!p.allowed?"BLOCKED":p.sourcePrecision!=p.targetPrecision?"NUMERIC CONVERSION":"EXACT BYTE PLAN");state->setObjectName(p.allowed?"badge":"neutralBadge");head->addWidget(state);lay->addLayout(head);
+    auto*state=new QLabel(!p.allowed?"BLOCKED":!p.widthMapping.isEmpty()?"EXACT CHANNEL MAP":p.sourcePrecision!=p.targetPrecision?"NUMERIC CONVERSION":"EXACT BYTE PLAN");state->setObjectName(p.allowed?"badge":"neutralBadge");head->addWidget(state);lay->addLayout(head);
     auto*title=new QLabel(p.allowed?"Review expert transfer":"No valid transfer for these files");title->setObjectName("hero");lay->addWidget(title);
     auto*route=new QFrame;route->setObjectName("panel");auto*row=new QHBoxLayout(route);
     auto endpoint=[&](QString kicker,const QString&name,int slot){auto*v=new QVBoxLayout;auto*k=new QLabel(kicker);k->setObjectName("eyebrow");v->addWidget(k);

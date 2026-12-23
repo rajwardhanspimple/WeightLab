@@ -10,7 +10,7 @@ This tool moves **already represented expert data**. It does not learn a basis, 
 | Repacked derivative | Declares the original checkpoint SHA; named source slot agrees byte-for-byte; same profile, route, shape and precision | Exact expert bytes in split or stacked layout |
 | Floating-point derivative | Same lineage and routing checks; declares original checkpoint SHA; every converted role must exactly reproduce the existing source slot in the target encoding | Deterministic F32 ↔ F16 ↔ BF16 conversion, including each directed pair |
 
-For all three contracts, the checkpoint name and revision, basis digest, layer number, expert IDs, top-k, hidden/intermediate dimensions, router contract and SwiGLU profile must agree. Equal tensor shapes alone do not satisfy these checks. The supported graph has explicit gate, up and down projections; quantized sidecars are only admitted under the existing exact, narrow NVFP4 dialect. A different hidden-space basis, a genuinely foreign expert, profile mismatch, quantization conversion, insertion/deletion, different hidden dimensions or an unverified router is blocked. This is not a general large-model-to-small-model translator.
+For the three contracts above, the checkpoint name and revision, basis digest, layer number, expert IDs, top-k, hidden/intermediate dimensions, router contract and SwiGLU profile must agree. Equal tensor shapes alone do not satisfy these checks. The supported graph has explicit gate, up and down projections; quantized sidecars are only admitted under the existing exact, narrow NVFP4 dialect. A different hidden-space basis, a genuinely foreign expert, profile mismatch, quantization conversion, insertion/deletion, different hidden dimensions or an unverified router is blocked. This is not a general large-model-to-small-model translator.
 
 ## Numeric path
 
@@ -26,4 +26,20 @@ For all three contracts, the checkpoint name and revision, basis digest, layer n
 
 Run from the original source archive root or use absolute paths. This command **never writes an output model**. Exit 0 is an allowed operation, not a model-quality verdict; exit 3 reports incompatible verified inputs and exit 1 reports invalid input or I/O. Staging is deliberate in the native UI. The integrated self-test includes whole-file output oracles across all six mixed precision directions, finite overflow refusal, mismatched witness, original hash protection and rounding boundary cases. All transfer fixtures in these tests are synthetic.
 
-If two models have different dimensions or latent bases, a tensor reshape, zero padding or a routing patch cannot establish semantic compatibility. Do not label such operations as no-training equivalence. A separate operator mapping, controlled router policy and held-out behavioral evaluation would be required for any stronger claim.
+If two models have different hidden dimensions, nontrivial active intermediate channels, or different latent bases, an arbitrary reshape, zero padding or a routing patch cannot establish semantic compatibility. Do not label such operations as no-training equivalence. A separate operator mapping, controlled router policy and held-out behavioral evaluation would be required for any stronger claim.
+
+## Exact neutral-channel width bridge (unchanged precision)
+
+The fourth, separate contract handles **intermediate** width only. Hidden width and basis, SwiGLU profile, checkpoint/revision, router and expert IDs still must agree; a derivative must declare the donor's exact checkpoint SHA and reproduce the mapped donor in its existing source slot. Shape alone never authorizes a transfer. The shrink and pad directions each work at unchanged F32, F16 or BF16. Quantized/fused/bias-bearing, simultaneous precision conversion, arbitrary reordering, or foreign architectures are not accepted.
+
+For the validated bias-free expert `y = D (SiLU(Gx) ⊙ Ux)`, intermediate channel `i` contributes zero in real arithmetic if **any one** condition holds:
+
+- Every scalar in gate row `G[i,:]` is signed or unsigned zero, or
+- Every scalar in up row `U[i,:]` is signed or unsigned zero, or
+- Every scalar in down column `D[:,i]` is signed or unsigned zero.
+
+A down **row** is not a down column. A merely small value is not zero. The planner scans exact stored scalar words and never uses a tolerance or magnitude pruning. To shrink `n` to `m`, it deletes exactly `n−m` provably inert channels, highest eligible source index first, preserving the order and bytes of survivors. If there are not enough inert channels, no stage is allowed. To expand, it appends all-positive-zero channels in all three projections; nothing is learned or filled with guessed values. Limits are 16,384 intermediate channels and 32 MiB per projection in both layouts.
+
+The preview JSON gives `intermediateMapping.destinationToSource` (null = all-zero padding) and an evidence list per dropped source channel. Each resulting target-side donor projection must match its independently encoded witness byte-for-byte. Staging changes only the requested destination slot; it does not resize the original model. Reopen the copy with its updated binding and **Export expert .moex** to get a verified MOEX v2 archive at the target width.
+
+**Evidence:** six synthetic combinations, 8→5 and 8→10 in F32/F16/BF16, independently reconstructed all three complete output ranges; every other file byte and the router stayed unchanged. Re-export produced an archive with the mapped target width. Independent forward evaluation decodes the actual before/after weights and compares six output coordinates for 24 finite input vectors in every case. This narrow algebraic property assumes finite intermediate arithmetic, does not prove identical floating-point reduction across inference kernels, and makes no promise about whole-model quality, routing policy or unrelated donor/target models. The tested 8→5 source has distinct gate-row, up-row, and down-column witnesses; changing zeros to finite nonzero magnitudes is refused.

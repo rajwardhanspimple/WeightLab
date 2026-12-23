@@ -56,6 +56,7 @@ struct TransferRange {
 struct TransferPlan {
     QString verdict, reason, sourceSha, targetSha, manifest, outputSha, output;
     QString sourcePrecision,targetPrecision;
+    QJsonObject widthMapping;
     double maxAbsError=0;
     U64 roundedScalars=0;
     QStringList differences;
