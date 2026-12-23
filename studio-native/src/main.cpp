@@ -221,6 +221,7 @@ int main(int argc,char**argv){
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-routing"){QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-routing REPORT.json\n";return 2;}try{auto r=readEvidence(args[2]);require(!r.routes.isEmpty(),r.routeError.isEmpty()?"No recorded routing diagnostics":r.routeError);std::cout<<QJsonDocument(r.routes).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--inspect-report"){
     QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-report REPORT.json\n";return 2;}
     try{auto r=readEvidence(args[2]);QJsonArray slices;for(const auto&s:r.slices){QJsonArray contrasts;if(r.identity)for(const auto&c:s.contrasts)contrasts.append(QJsonObject{{"treatment",c.treatment},{"reference",c.reference},{"gain",c.gain},{"confidenceInterval",c.hasInterval?QJsonValue(QJsonArray{c.low,c.high}):QJsonValue(QJsonValue::Null)}});

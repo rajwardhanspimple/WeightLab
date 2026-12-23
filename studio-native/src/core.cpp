@@ -294,6 +294,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "transfer-impl.inc"
 #include "reindex-impl.inc"
 #include "granite-preset.inc"
+#include "observed-routes-core.inc"
 #include "evidence-core.inc"
 #include "materialize.inc"
 #include "catalog-core.inc"

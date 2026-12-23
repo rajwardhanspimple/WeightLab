@@ -163,5 +163,6 @@ private:
     QListWidget*rawValues_;
 };
 void installTheme(QApplication&);
+void showObservedRoutes(const EvidenceReport&,QWidget*parent=nullptr);
 void showEvidenceDialog(const EvidenceReport&,QWidget*parent=nullptr);
 }

@@ -2,14 +2,14 @@
 // authentication of the source model, dataset, or score provenance.
 EvidenceReport readEvidence(const QString&path){
     QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));
-    require(f.size()>0&&f.size()<=8*qint64(MiB),"Evidence report exceeds the 8 MiB local limit");auto root=object(f.readAll());
+    require(f.size()>0&&f.size()<=8*qint64(MiB),"Evidence report exceeds the 8 MiB local limit");const QByteArray raw=f.readAll();auto root=object(raw);
     require(root["format"]=="weightlab.expert-eval-report.v1"&&root["evidence"]=="model-output"&&root["status"]=="scored","Expected a scored WeightLab v1 model-output evaluation report");
     auto exp=root["experiment"].toObject(),quality=root["quality"].toObject(),id=root["identityControl"].toObject(),unc=quality["uncertainty"].toObject();
     require(quality["kind"]=="causal-target-logprobs","Only paired causal log-probability reports are supported; other score kinds are not guessed");
     require(quality["gainUnit"]=="nats per scored token (reference NLL minus treatment NLL)","Unsupported or ambiguous causal gain units");
     auto txt=[](const QJsonValue&v,int n){require(v.isString()&&!v.toString().isEmpty()&&v.toString().size()<=n,"Missing or oversized evidence label");return v.toString();};
     auto num=[](const QJsonValue&v){require(v.isDouble()&&std::isfinite(v.toDouble()),"Invalid numeric report value");return v.toDouble();};
-    EvidenceReport r;r.filename=QFileInfo(path).fileName();r.dataset=txt(exp["dataset"].toObject()["id"],200);r.runtime=txt(exp["runtime"].toObject()["id"],200);
+    EvidenceReport r;r.reportFileHash=digest(raw);r.filename=QFileInfo(path).fileName();r.dataset=txt(exp["dataset"].toObject()["id"],200);r.runtime=txt(exp["runtime"].toObject()["id"],200);
     r.provenance=txt(exp["provenance"],420);r.inputHash=hexHash(exp["inputSha256"]);r.method=txt(unc["method"],300);r.confidence=num(unc["confidence"]);
     require(r.confidence>0&&r.confidence<1&&id["passed"].isBool()&&unc["multiplicityAdjusted"].isBool(),"Missing uncertainty or control status");
     r.adjusted=unc["multiplicityAdjusted"].toBool();r.identity=id["passed"].toBool();
@@ -37,5 +37,7 @@ EvidenceReport readEvidence(const QString&path){
     r.slices<<summary("All holdout groups",quality["overall"].toObject());const auto domains=quality["domains"].toArray();
     require(domains.size()<=128,"Too many report domains");QSet<QString>names;
     for(const auto&item:domains){auto d=item.toObject();auto n=txt(d["domain"],160);require(!names.contains(n),"Duplicate evidence domain");names.insert(n);r.slices<<summary(n,d);}
+    if(root["internalDiagnostics"].isObject()){try{r.routes=observedRoutes(root,r);}catch(const Error&e){r.routeError=QString::fromUtf8(e.what());}}
+    else if(root.contains("internalDiagnostics")&&!root["internalDiagnostics"].isNull())r.routeError="Malformed routing diagnostics; expected an object.";
     return r;
 }

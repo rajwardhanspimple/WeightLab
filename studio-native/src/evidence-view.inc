@@ -24,10 +24,12 @@ protected:
 private:QVector<EvidenceContrast> data_;bool usable_=false;
 };
 }
+#include "observed-routes-view.inc"
 void showEvidenceDialog(const EvidenceReport&r,QWidget*parent){
     QDialog d(parent);d.setWindowTitle("WeightLab · Evidence Desk");d.setAccessibleName("Local evaluation report");auto*lay=new QVBoxLayout(&d);lay->setContentsMargins(16,12,16,12);
     lay->addWidget(label("EVIDENCE DESK   /   IMPORTED MEASUREMENTS","eyebrow"));lay->addWidget(label(r.dataset,"hero"));
     auto*headline=label(r.identity?"Identity control passed in report":"Identity control failed · comparisons withheld",r.identity?"badge":"neutralBadge");lay->addWidget(headline);auto*outcome=label("","neutralBadge");outcome->setWordWrap(true);outcome->setAccessibleName("Imported evidence interpretation");lay->addWidget(outcome);
+    if(!r.routes.isEmpty()){auto*routes=new QPushButton("Explore observed routing…");routes->setAccessibleName("Explore observed routing");lay->addWidget(routes);QObject::connect(routes,&QPushButton::clicked,&d,[&]{showObservedRoutes(r,&d);});}else if(!r.routeError.isEmpty()){auto*invalid=label("Routing diagnostics withheld: "+r.routeError,"small");invalid->setWordWrap(true);lay->addWidget(invalid);}
     auto*scroll=new QScrollArea;scroll->setWidgetResizable(true);auto*body=new QWidget;auto*sl=new QVBoxLayout(body);sl->setContentsMargins(8,7,8,7);sl->setSpacing(8);
     auto*scope=new QComboBox;scope->setAccessibleName("Holdout domain");for(const auto&s:r.slices)scope->addItem(s.name);sl->addWidget(scope);
     auto*sampleLabel=label("","small");sl->addWidget(sampleLabel);
