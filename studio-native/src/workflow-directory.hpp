@@ -128,6 +128,16 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Probe expert response"
     },
     {
+      "command": "--coordinate-projection",
+      "arguments": "SOURCE.moex RECEIVER.moex [VECTORS.json]",
+      "category": "fresh",
+      "title": "Compare declared cross-width coordinates",
+      "receipt": "Verified archive and index-map hashes, five isolated outputs per vector, crop-vs-full errors.",
+      "limits": "Source must be twice both receiver widths. Fixed even/odd maps are not learned alignment; no staging, tokens or quality measurement.",
+      "guide": "docs/COORDINATE-PROJECTION.md",
+      "gui": "Compare cross-width coordinate projections"
+    },
+    {
       "command": "--study-width",
       "arguments": "FILE.moex KEEP [LOCAL-VECTORS.json]",
       "category": "fresh",

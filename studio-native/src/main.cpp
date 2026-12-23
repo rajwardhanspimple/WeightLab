@@ -101,6 +101,7 @@ void verifyRoleTaxonomy(){
 #include "interchange-quant-tests.inc"
 #include "quant-lens-tests.inc"
 #include "width-study-tests.inc"
+#include "coordinate-tests.inc"
 #include "expert-orbit-tests.inc"
 #include "causal-replay-tests.inc"
 #include "full-score-tests.inc"
@@ -116,7 +117,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
-    verifyExportOnlyProfile(fd,tmp.path());verifyTransfer(fd,tmp.path(),proof);
+    verifyCoordinateProjection(a,fd,tmp.path(),proof);verifyExportOnlyProfile(fd,tmp.path());verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
@@ -253,6 +254,7 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--score-granite-tokens"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=4&&a.size()!=5)||(a.size()==5&&a[4]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --score-granite-tokens BASE.index.json ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(scoreGraniteTokens(a[2],parseReplayTokens(a[3]),a.size()==5)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--replay-granite-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --replay-granite-block BASE.index.json PINNED-DONOR.moex ID[,ID…]\n";return 2;}try{std::cout<<QJsonDocument(replayGraniteBlock(a[2],a[3],parseReplayTokens(a[4]))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--expert-orbit"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --expert-orbit CHECKPOINT.safetensors BINDING.json\n";return 2;}try{auto report=expertOrbit(a[2],readBinding(a[3]));std::cout<<QJsonDocument(report).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--coordinate-projection"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --coordinate-projection SOURCE.moex RECEIVER.moex [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(compareCoordinateProjection(a[2],a[3],a.value(4))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--study-width"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --study-width FILE.moex KEEP [LOCAL-VECTORS.json]\n";return 2;}try{bool ok=false;const int k=a[3].toInt(&ok);require(ok&&k>0,"Expected a positive retained width");std::cout<<QJsonDocument(studyWidth(a[2],k,a.value(4))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--inspect-quant-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK\n";return 2;}try{bool rowOK=false,blockOK=false;const int row=a[4].toInt(&rowOK),block=a[5].toInt(&blockOK);require(rowOK&&blockOK&&row>=0&&block>=0,"Expected nonnegative row and block indices");auto z=quantBlock(openQuantLens(a[2]),a[3],row,block);std::cout<<QJsonDocument(z).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--routed-study"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]\n";return 2;}try{auto o=compareRoutedStudy(a[2],a[3],a.size()==5?a[4]:QString{});std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
