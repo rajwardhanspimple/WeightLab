@@ -133,3 +133,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 [Full token conditions](docs/TOKEN-CONDITIONS.md): independently recompute original, identity, same-model sibling and one pinned Instruct donor through all 24 blocks. Honest per-target signed changes, no checkpoint edits or training.
 
 [Measured Route Field](docs/ROUTE-FIELD.md) turns a completed token score or controlled study into a native 3D atlas of its actual top-eight selections, with an exact rank table and provenance for each selectable layer/slot.
+
+[Verified four-condition solver](docs/VERIFIED-FORWARD-PASSES.md): reuse each authenticated layer's fixed coefficients, not activations, while computing all four conditions. See measured reread reduction, wall time and byte-exact parity controls.
