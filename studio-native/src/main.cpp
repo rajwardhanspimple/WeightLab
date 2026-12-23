@@ -4,6 +4,8 @@
 #include <QtGui/QPixmap>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <iostream>
 #include <QtEndian>
 #include <cstring>
@@ -113,6 +115,22 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     next->click();a.processEvents();w.viewport()->repaint();
     assertTest(w.selectedTensor()==ids[96]&&w.viewport()->visibleTensor(ids[96])&&prev->isEnabled()&&!next->isEnabled(),"next page real button selects visible first tensor");
     w.resize(1100,730);a.processEvents();screenshot(w,proof,"14-dense-compact.png");assertTest(w.inspectorNoOverlap(),"dense inspector no overlap");
+    w.resize(1092,560);a.processEvents();w.viewport()->repaint();
+    assertTest(w.size()==QSize(1092,560)&&w.viewport()->height()>=210&&w.inspectorNoOverlap(),"1092x560 logical short desktop fits without clipping");
+    auto*sc=w.findChild<QScrollArea*>();QPushButton*transfer=nullptr;
+    for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Compare incoming expert")transfer=btn;
+    assertTest(sc&&transfer&&sc->verticalScrollBar()->maximum()>0,"short inspector offers remaining controls by scroll");
+    sc->verticalScrollBar()->triggerAction(QAbstractSlider::SliderToMaximum);a.processEvents();
+    auto rel=transfer->mapTo(sc->viewport(),QPoint(0,0));qInfo()<<"Short desktop scroll geometry"<<w.size()<<sc->viewport()->size()<<sc->widget()->size()<<rel<<transfer->size()<<sc->verticalScrollBar()->value()<<sc->verticalScrollBar()->maximum();assertTest(sc->viewport()->rect().contains(QRect(rel,transfer->size())),"last expert action is fully reachable");
+    auto shortProof=w.grab();assertTest(!shortProof.isNull()&&shortProof.save(QDir(proof).filePath("16-short-screen.png")),"short logical work-area capture");
+    assertTest(w.openModel(src,false)&&w.openBinding(binding,false),"short screen bound target");a.processEvents();
+    w.activateWindow();a.processEvents();sc->ensureWidgetVisible(transfer);transfer->setFocus(Qt::TabFocusReason);a.processEvents();
+    auto*realOpen=w.findChild<QPushButton*>("primary");
+    qInfo()<<"Short-screen input check"<<bool(realOpen)<<(realOpen&&realOpen->isEnabled())<<transfer->isEnabled()<<transfer->hasFocus()<<transfer->mapTo(sc->viewport(),QPoint())<<transfer->size()<<sc->viewport()->rect();
+    assertTest(realOpen&&realOpen->isEnabled()&&transfer->isEnabled()&&transfer->hasFocus()&&
+        sc->viewport()->rect().contains(QRect(transfer->mapTo(sc->viewport(),QPoint()),transfer->size())),
+        "available transfer action is keyboard-focusable and entirely inside short viewport");
+    sc->verticalScrollBar()->setValue(0);w.resize(1440,910);a.processEvents();assertTest(w.viewport()->minimumHeight()==280,"full-size layout restores");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";

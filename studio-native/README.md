@@ -19,6 +19,10 @@ On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config 
 - File SHA-bound export of exact single-slot SwiGLU expert from split or stacked single-file SafeTensors with an original WeightLab binding v2. F32/F16/BF16 and the v2 narrow NVFP4 dialect including all scale sidecars; source/target operators are not guessed from filename. Original router and original checkpoint are never modified. Export creates a new file, reads back the result and verifies all chunks, refuses existing destination. No generalized cross-family transplant or GGUF-to-MOEX conversion is claimed. Native MOEX previews recheck the selected chunk from the same stream as the sample, and a changed source invalidates the selection and binding. Open, bind and export through the GUI use a cancelable worker with local progress.
 - Searchable hierarchy, inspector, exact bounded prefix sample and heatmap, keyboard mode switching (Alt+1/2/3), drag orbit, wheel zoom, arrow rotation and R to fit. Local-only operation.
 
+## Short desktop screens
+
+Short windows compact the decorative header and secondary captions, not the font sizes or interactive controls. The inspector remains independently scrollable. Startup size respects the available desktop work area, and expanding the window restores the full layout.
+
 ## No-training expert slot clone
 
 This operation clones an existing expert slot into another slot of **the same bound checkpoint**, or a same-precision declared repack that independently reproduces the source slot. It does not insert foreign experts, invent a hidden-basis mapping, train, or adapt a router. Equal shapes alone do not establish compatibility.

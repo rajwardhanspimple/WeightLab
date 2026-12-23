@@ -83,8 +83,16 @@ public:
     void setFixtureBadge(bool value);
 protected:
     void closeEvent(QCloseEvent*)override;
+    void resizeEvent(QResizeEvent*)override;
 private:
     void build();
+    void setShortScreen(bool);
+    bool shortScreen_=false;
+    QVector<QWidget*> secondaryLabels_;
+    QLayout* bodyLayout_=nullptr;
+    QLayout* headerLayout_=nullptr;
+    QLayout* controlsLayout_=nullptr;
+    QLayout* atlasLayout_=nullptr;
     void installModel(std::unique_ptr<Model>);
     void showSample(const Sample&);
     void invalidateSample(const QString&);
