@@ -51,6 +51,15 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     reject=false;try{sample(was,0);}catch(...){reject=true;}assertTest(reject,"same-size changed MOEX never serves a stale verified sample");
     QString canceled=tmp.filePath("canceled.moex");reject=false;try{exportExpertMoex(m,b,0,canceled,[](const QString&,U64,U64){return false;});}catch(...){reject=true;}assertTest(reject&&!QFileInfo::exists(canceled),"cancel before export never creates output");
     reject=false;try{exportExpertMoex(m,b,0,exportPath);}catch(...){reject=true;}assertTest(reject,"no overwrite");
+    // Simulate a second producer finishing just before publication. Existing data
+    // must survive and the owned staging file must be cleaned up on failure.
+    QString contested=tmp.filePath("late-arrival.moex");reject=false;
+    try{exportExpertMoex(m,b,0,contested,[&](const QString&stage,U64,U64){
+        if(stage=="Committing new archive")putNew(contested,"other producer");
+        return true;
+    });}catch(...){reject=true;}
+    assertTest(reject&&readBytes(contested)=="other producer","late destination survives no-replace commit");
+    assertTest(QDir(tmp.path()).entryList({"*.weightlab-stage-*"},QDir::Files|QDir::Hidden).isEmpty(),"staging files cleaned on refusal");
     reject=false;try{exportExpertMoex(m,b,99,tmp.filePath("out-of-range.moex"));}catch(...){reject=true;}assertTest(reject,"out of range expert fails closed");
     QByteArray raw=readBytes(src);raw[raw.size()-1]=char(raw.back()^1);auto changed=tmp.filePath("changed.safetensors");putNew(changed,raw);reject=false;try{auto changedModel=loadModel(changed);exportExpertMoex(changedModel,b,0,tmp.filePath("bad-binding.moex"));}catch(...){reject=true;}assertTest(reject,"mismatched binding fails closed");
     auto truncated=tmp.filePath("truncated.safetensors");putNew(truncated,raw.left(80));reject=false;try{loadModel(truncated);}catch(...){reject=true;}assertTest(reject,"truncated checkpoint fails closed");
@@ -76,7 +85,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
     std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening.\n";
-    std::cout<<"Rendered proof from bundled SYNTHETIC fixture only, not trained checkpoint or inference. Linux build verified here; Windows not runtime-tested.\n";
+    std::cout<<"Rendered proof from bundled SYNTHETIC fixture only, not trained checkpoint or inference. Native runtime: "<<QSysInfo::prettyProductName().toStdString()<<".\n";
     return 0;
 }
 }

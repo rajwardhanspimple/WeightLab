@@ -270,7 +270,12 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     // Rehash to ensure byte identity throughout the export; never mutate the input.
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Rechecking bound input")==b.sha&&U64(src.size())==m.fileBytes,"Source changed during copy");require(temp.flush(),"Flush failed");QString tempPath=temp.fileName();temp.close();
     Model verified=loadModel(tempPath,progress);require(verified.verifiedArchive&&verified.tensors.size()==es.size(),"Stage readback failed");
-    QString fileSha=hashFile(tempPath,progress);report(progress,"Committing new archive",1,1);require(!QFileInfo::exists(destination)&&QFile::rename(tempPath,destination),"Refusing to overwrite existing archive or commit failed");
+    QString fileSha=hashFile(tempPath,progress);report(progress,"Committing new archive",1,1);// QTemporaryFile::close() may retain its native handle. Rename through the
+    // owning engine (not a second QFile) so Windows can release that handle.
+    // QTemporaryFile::rename fails when the destination already exists.
+    require(!QFileInfo::exists(destination), "Destination appeared before commit; no overwrite");
+    require(temp.rename(destination), "Cannot commit verified archive: " + temp.errorString());
+    temp.setAutoRemove(false);
     return {destination,verified.manifestHash,fileSha,verified.fileBytes,int(es.size())};
 }
 }
