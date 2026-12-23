@@ -5,6 +5,7 @@
 #include "exploded-layout.hpp"
 #include <QtCore/QScopedValueRollback>
 #include "studio.hpp"
+#include "route-field.hpp"
 #include "transfer-review.hpp"
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -416,6 +417,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "expert-orbit-view.inc"
 #include "routed-study-view.inc"
 #include "causal-view.inc"
+#include "route-field-view.inc"
 #include "full-score-view.inc"
 #include "token-contrast-view.inc"
 #include "quant-lens-view.inc"
