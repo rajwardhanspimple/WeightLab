@@ -57,6 +57,7 @@ void verifyRoleTaxonomy(){
 }
 #include "transfer-tests.inc"
 #include "shard-tests.inc"
+#include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
@@ -136,6 +137,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
         "available transfer action is keyboard-focusable and entirely inside short viewport");
     sc->verticalScrollBar()->setValue(0);w.resize(1440,910);a.processEvents();assertTest(w.viewport()->minimumHeight()==280,"full-size layout restores");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
+    verifyHierarchyPages(a,w,tmp.path(),proof);
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
     std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation.\n";

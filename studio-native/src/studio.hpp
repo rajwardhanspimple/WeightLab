@@ -103,6 +103,15 @@ private:
     QWidget*inspectorContent_=nullptr;
     QPushButton*verifySampleButton_=nullptr;
     void treeRebuild();
+    void populateHierarchy(int layer,int page);
+    void browseHierarchy(int delta);
+    void updateHierarchyControls();
+    QMap<int,QVector<int>> hierarchyMatches_;
+    QMap<int,QTreeWidgetItem*> hierarchyGroups_;
+    QMap<int,int> hierarchyPages_;
+    QWidget*hierarchyControls_=nullptr;
+    QPushButton*hierarchyPrev_=nullptr,*hierarchyNext_=nullptr;
+    QLabel*hierarchyRange_=nullptr;
     void renderDetails();
     void updateStatus();
     void chooseFile();
