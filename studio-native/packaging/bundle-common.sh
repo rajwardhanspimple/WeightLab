@@ -11,7 +11,8 @@ copy_bundle_data() {
   cp "$self/README.md" "$dest/README.md"
   # Explicit text-only allowlist, shared by the Linux and Windows packagers.
   # Never recursively include a checkpoint, fixture capture or private workspace.
-  while IFS= read -r f; do
+  while IFS= read -r f || [[ -n $f ]]; do
+    f=${f%$'\r'} # Normalize CRLF from Git for Windows before enforcing the allowlist.
     [[ $f =~ ^([A-Z0-9-]+[.]md|QA-[A-Z0-9-]+[.]json)$ ]] || { echo "Unexpected guide filename: $f" >&2; return 1; }
     test -f "$self/docs/$f" && ! test -L "$self/docs/$f" || { echo "Missing or linked guide: $f" >&2; return 1; }
     cp "$self/docs/$f" "$dest/docs/$f" || return 1

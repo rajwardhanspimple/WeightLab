@@ -8,6 +8,8 @@ The private repository now has a dedicated GitHub Actions workflow for the C++/Q
 - Actions are pinned to full SHA. The workflow has read-only contents permission, no persisted credential, external publication, new license or release signing. Third-party MSYS2 setup is its [official action](https://github.com/msys2/setup-msys2) pinned to the verified current v2 ref 44f5200f40cc9c28b5d3fdc83540783f92d61f5e.
 - Real GPU performance, hardware desktop testing, large-model behavior and distribution signing remain separate verification gates. Same-byte MOEX results establish data integrity, not model skill or output quality.
 
+The native and consumer package jobs are separate. The Linux build audits the console directory, synthetic operations, and every bundled local guide against the actual extracted .deb. The clean Windows job launches without the build SDK and requires every workflow guide to exist in the private bundle. The native runtime does not require Node; it is used only for the build-side QA audit. For evidence scope and after-run recording, see the [current run ledger](RUN-LEDGER.md).
+
 ## Reproduction
 
 On an Ubuntu host with the dependencies installed or a Windows UCRT64 shell with matching MSYS2 Qt 5 packages:
