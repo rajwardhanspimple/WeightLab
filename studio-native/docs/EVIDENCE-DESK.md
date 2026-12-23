@@ -15,4 +15,4 @@ The viewer recognizes the causal report kind only. It rejects unknown score kind
 
 The always-visible outcome line explicitly says **Imported · not rerun** and separates no-established-improvement, missing uncertainty and failed-identity outcomes above the scrolling table. A passed identity control alone does not demonstrate successful replacement.
 
-When routing counters were recorded, **Explore observed routing…** opens the [routing observatory](OBSERVED-ROUTING.md). It preserves the distinction between scored tokens and routed positions, and between a missing domain histogram and a zero load.
+When routing counters were recorded, **Explore observed routing…** opens the [routing observatory](OBSERVED-ROUTING.md). It preserves the distinction between scored tokens and recorded positions, and between a missing domain histogram and a zero load.

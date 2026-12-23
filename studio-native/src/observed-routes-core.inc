@@ -45,7 +45,13 @@ QJsonObject observedRoutes(const QJsonObject&root,const EvidenceReport&report){
     if(all.size()>1){const auto total=all.first();for(auto key:{"groups","routePositions","scoredTokensPerArm"}){U64 v=0;for(int j=1;j<all.size();++j)v+=U64(all[j][key].toDouble());require(v==U64(total[key].toDouble()),"Routing domain denominators do not sum to overall");}
         const auto overallArms=total["arms"].toObject();for(const auto&name:overallArms.keys()){const auto totalArm=overallArms[name].toObject();
             for(auto key:{"assignments","targetCount","unfilledSlots","unfilledPositions"}){U64 v=0;for(int j=1;j<all.size();++j)v+=U64(all[j]["arms"].toObject()[name].toObject()[key].toDouble());require(v==U64(totalArm[key].toDouble()),"Routing domain counters do not sum to overall");}
-            QVector<U64> totals(count);bool complete=true;for(int j=1;j<all.size();++j){auto a=all[j]["arms"].toObject()[name].toObject();if(!a["perExpertAvailable"].toBool()){complete=false;continue;}auto xs=a["counts"].toArray();for(int i=0;i<count;++i)totals[i]+=U64(xs[i].toDouble());}
+            QVector<U64> totals(count);bool complete=true;U64 largestDomain=0,missingSupports=0,targetDomainsUnknown=0;
+            for(int j=1;j<all.size();++j){auto a=all[j]["arms"].toObject()[name].toObject();const U64 used=U64(a["occupiedExperts"].toDouble());largestDomain=qMax(largestDomain,used);
+                if(!a["perExpertAvailable"].toBool()){complete=false;missingSupports+=used;targetDomainsUnknown+=a["targetCount"].toDouble()>0;continue;}
+                auto xs=a["counts"].toArray();for(int i=0;i<count;++i)totals[i]+=U64(xs[i].toDouble());}
+            const U64 overallUsed=U64(totalArm["occupiedExperts"].toDouble()),knownSupport=U64(std::count_if(totals.cbegin(),totals.cend(),[](U64 n){return n>0;}));
+            const U64 repeatedTarget=targetDomainsUnknown?targetDomainsUnknown-(totals[slot]==0?1:0):0;
+            require(largestDomain<=overallUsed&&knownSupport<=overallUsed&&overallUsed<=knownSupport+missingSupports-repeatedTarget,"Routing domain occupied-expert supports cannot form the overall union");
             auto hist=totalArm["counts"].toArray();for(int i=0;i<count;++i)require(complete?totals[i]==U64(hist[i].toDouble()):totals[i]<=U64(hist[i].toDouble()),"Routing domain expert counts conflict with overall");
         }
     }

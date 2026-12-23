@@ -29,6 +29,7 @@ const bad={
  'missing-overall-histogram':r=>delete r.internalDiagnostics.overall.arms.baseline.assignmentsByExpert,
  'target-layer-mismatch':r=>r.internalDiagnostics.layer+=1,
  'wrong-diagnostics-type':r=>r.internalDiagnostics=[],
+ 'domain-support-cannot-cover-overall':r=>r.internalDiagnostics.domains[0].arms.candidate.occupiedExperts=31,
  'impossible-domain-occupied':r=>{let a=r.internalDiagnostics.domains[0].arms.candidate;a.occupiedExperts=1;}
 };for(const [key,change] of Object.entries(bad))runControl(key,change,false);
 const failed=runControl('failed-identity',r=>{r.identityControl.passed=false;r.identityControl.mismatchingGroups=1;},true);for(const s of failed.slices)same(Object.keys(s.arms),['baseline']);

@@ -12,7 +12,7 @@
   "verifiedArmSummaries": 8,
   "verifiedPerExpertCounters": 128,
   "absentDomainHistograms": 4,
-  "refusedContradictions": 10,
+  "refusedContradictions": 11,
   "failedControl": "baseline only",
   "lastExpert": {
     "slot": 31,
