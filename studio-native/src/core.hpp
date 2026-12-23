@@ -8,7 +8,7 @@ using U64 = quint64;
 struct Error : std::runtime_error { explicit Error(const QString &s): std::runtime_error(s.toStdString()) {} };
 inline void require(bool yes, const QString &reason) { if (!yes) throw Error(reason); }
 struct Tensor {
-    QString name, dtype, role;
+    QString name, dtype, role, scope, roleEvidence;
     QVector<U64> shape;
     U64 offset=0, bytes=0, elements=0;
     int layer=-1, expert=-1, unitBytes=0, blockElements=1;
@@ -24,6 +24,7 @@ struct Model {
     QVector<Tensor> tensors;
     QMap<int,QVector<int>> layers;
     QMap<int,LayerSummary> layerStats;
+    QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
     bool verifiedArchive=false,stale=false;
     U64 headerBytes=0;
@@ -45,6 +46,8 @@ struct Binding {
     int layer=0, hidden=0, intermediate=0, count=0;
 };
 struct ExportResult { QString path, manifestHash, fileHash; U64 bytes=0; int chunks=0; };
+void classifyTensor(Tensor& tensor);
+QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
 Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
 Binding readBinding(const QString &path);
