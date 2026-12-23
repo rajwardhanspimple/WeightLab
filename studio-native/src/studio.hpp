@@ -106,6 +106,15 @@ protected:
 private:
     void build();
     void setShortScreen(bool);
+    void setNarrowLayout(bool);
+    void showNarrowSide(bool inspector);
+    bool narrow_=false,inspectSide_=false;
+    QWidget *explorerPanel_=nullptr,*inspectorPanel_=nullptr,*paneSwitch_=nullptr,*regularHero_=nullptr;
+    QPushButton *chooseExplore_=nullptr,*chooseInspect_=nullptr;
+    QList<int> wideSplitSizes_;
+    int savedWideWidth_=0;bool restoringWide_=false;
+    void rememberWideSplit();
+    bool eventFilter(QObject*,QEvent*)override;
     bool shortScreen_=false;
     QVector<QWidget*> secondaryLabels_;
     QLayout* bodyLayout_=nullptr;

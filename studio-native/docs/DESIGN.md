@@ -15,3 +15,11 @@ Inspection reads actual bytes and header metadata. Inspection and export do not 
 
 ## Actions you can find without scrolling
 **Actions… (Ctrl+K)** lives in the main header at all supported sizes. Filter by words like "combine shards", "router", "expert" or "exploded". Each result explains what runs. Unavailable actions remain discoverable and identify the prerequisite rather than opening a failing dialog. Keyboard users can filter, press Up/Down without leaving the filter, Enter to invoke, or Esc to return. A top-level file/evidence action does not silently authorize an edit.
+
+## Narrow native work areas
+
+When the client width falls below 970 logical pixels, **Explore** and **Inspect** share a side panel while the atlas stays visible. Use the visible switches, **Alt+E** for Explore or **Alt+I** for Inspect. **Ctrl+K → Search tensor hierarchy** brings the hidden Explorer back before focusing its filter. The mode does not recreate the model, drop its selection, shrink text to fit, or reset the camera. Widen the window to restore all three panels and their prior splitter proportions. Inspector actions still scroll normally.
+
+Native verification on Linux requested a real 912×512 logical client with a secondary 884×460 reserve for desktop chrome. At 150%, the former rendered 1368×768 physical pixels; the latter is 1326×690. The original 950-pixel width floor prevented this. The full suite exercised a selected synthetic tensor, retained exact name filter, actual Compare button/chooser cancellation and all three display scales (100%, 125%, 150%). A separate optional witness used real Google T5-Small and the two-shard Granite Base: Alt+I/Alt+E, 28 Tab events per model without traversing hidden explorer controls, visible 3D selection, and a return to the wider workspace. This is native client geometry, not a physical-monitor or universal OS placement claim.
+
+The first two-pane revision preserved the selected tensor, but could silently change a user-adjusted wide splitter after a narrow round trip. The correction records stable wide pane sizes while the wide panels are active, not after resize clamping has begun. At 1280×740, a 231 / 716 / 305 logical-pixel split now returns to the same widths (within one pixel) after 912×512. The real-model witness additionally exercises a pointer drag on the native splitter before narrowing.

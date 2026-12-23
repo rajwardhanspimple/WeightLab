@@ -127,3 +127,5 @@ Explore exact bound expert slots in three pickable isometric projection tracks: 
 Trace actual token embeddings through one causal trained Granite decoder block and compare local expert conditions: [Causal Block Replay](docs/CAUSAL-BLOCK-REPLAY.md).
 
 [T5 encoder/decoder role coverage](docs/T5-DENSE.md): ordinary and gated dense projections are not experts.
+
+On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore and Inspect without losing the current tensor. See [native workspace layout](docs/DESIGN.md).

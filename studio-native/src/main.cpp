@@ -9,6 +9,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QSplitter>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QComboBox>
@@ -93,6 +94,7 @@ void verifyRoleTaxonomy(){
 #include "causal-replay-tests.inc"
 #include "full-score-tests.inc"
 #include "hierarchy-tests.inc"
+#include "narrow-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
@@ -189,6 +191,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(realOpen&&realOpen->isEnabled()&&transfer->isEnabled()&&transfer->hasFocus()&&
         sc->viewport()->rect().contains(QRect(transfer->mapTo(sc->viewport(),QPoint()),transfer->size())),
         "available transfer action is keyboard-focusable and entirely inside short viewport");
+    verifyNarrowLayout(w,a,sc,transfer,proof);
     sc->verticalScrollBar()->setValue(0);w.resize(1440,910);a.processEvents();assertTest(w.viewport()->minimumHeight()==280,"full-size layout restores");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     verifyHierarchyPages(a,w,tmp.path(),proof);
