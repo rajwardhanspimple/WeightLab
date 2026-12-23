@@ -10,6 +10,7 @@ void MainWindow::chooseAction(){
     struct Item{QString group,title,note,need;std::function<void()>run;};QVector<Item> all;
     const bool opened=model_&&!model_->stale,single=opened&&model_->editableCheckpoint(),bound=single&&bool(binding_);
     auto add=[&](QString g,QString title,QString note,bool ready,QString need,std::function<void()> fn){all.append({g,title,note,ready?QString{}:need,fn});};
+    add("Help","Browse offline workflow guide","Find what each command reads, computes or writes. Copying a template never runs it.",true,{},[this]{showWorkflowGuide(this);});
     add("Files","Open checkpoint or archive","Browse a local file or sharded SafeTensors index.",true,{},[this]{chooseFile();});
     add("Evidence","Open evaluation report","Read imported outcomes, identity checks and paired intervals. No rerun.",true,{},[this]{auto p=QFileDialog::getOpenFileName(this,"Open recorded evaluation report",{},"WeightLab evaluation report (*.json)");if(p.isEmpty())return;try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}});
     add("Catalog","Open index catalog without weights","Explore named tensor membership by shard and layer; local weight files not required.",true,{},[this]{chooseCatalog();});

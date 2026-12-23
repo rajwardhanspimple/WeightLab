@@ -14,3 +14,6 @@ required by the installed application. Work with your own local model files.
 Your original file is not modified. Expert staging refuses existing paths.
 Windows packages are private unsigned previews, not public signed installers.
 Do not disable OS protections for this preview.
+
+Offline reference: docs/COMMANDS.md and docs/RUN-LEDGER.md. In Studio use
+Ctrl+K > Browse offline workflow guide. Console: weightlab-studio --help.

@@ -1,3 +1,6 @@
+#include <QtWidgets/QTextBrowser>
+#include <QtWidgets/QScrollBar>
+#include "workflow-directory.hpp"
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QSpinBox>
@@ -432,6 +435,8 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "linked-atlas-view.inc"
 #include "kimi-preflight-view.inc"
 #include "catalog-view.inc"
+#include "offline-guide-reader.inc"
+#include "workflow-guide-view.inc"
 #include "action-picker.inc"
 void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;WeightLab evaluation report (*.json);;All files (*)");if(p.isEmpty())return;if(p.endsWith(".json",Qt::CaseInsensitive)&&!p.endsWith(".safetensors.index.json",Qt::CaseInsensitive)){try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}return;}openModelAsync(p);}
 void MainWindow::chooseGranitePreset(){

@@ -54,6 +54,8 @@ jobs:
           set -euo pipefail
           studio-native/packaging/build-deb.sh build-native/weightlab-studio ci-fixtures/WeightLab/tests/fixtures/checkpoint-format dist "0.1.0+g${GITHUB_SHA:0:10}"
           dpkg-deb -I dist/*.deb
+          dpkg-deb -x dist/*.deb build-native/guide-package
+          node studio-native/tests/workflow-audit.mjs build-native/weightlab-studio --package build-native/guide-package/usr/share/weightlab-studio --fixtures build-native/guide-package/usr/share/weightlab-studio/fixtures > proof/workflow-audit.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: weightlab-studio-ubuntu-24.04-amd64
@@ -148,6 +150,9 @@ jobs:
           cd /usr/share/weightlab-studio
           sha256sum -c SYNTHETIC-SHA256SUMS.txt
           install -d -o nobody -g nogroup /tmp/weightlab-proof /tmp/weightlab-home
+          runuser -u nobody -- env -u DISPLAY -u QT_QPA_PLATFORM /usr/bin/weightlab-studio --workflow-guide --json > /tmp/weightlab-proof/workflow-directory.json
+          grep -Fq 'weightlab.workflow-directory/1' /tmp/weightlab-proof/workflow-directory.json
+          test -s /usr/share/weightlab-studio/docs/COMMANDS.md && test -s /usr/share/weightlab-studio/docs/RUN-LEDGER.md
           install -d -o nobody -g nogroup -m700 /tmp/weightlab-runtime
           runuser -u nobody -- env HOME=/tmp/weightlab-home XDG_RUNTIME_DIR=/tmp/weightlab-runtime QT_QPA_PLATFORM=offscreen /usr/bin/weightlab-studio --self-test fixtures --proof-dir /tmp/weightlab-proof/offscreen
           runuser -u nobody -- env HOME=/tmp/weightlab-home XDG_RUNTIME_DIR=/tmp/weightlab-runtime QT_QPA_PLATFORM=xcb xvfb-run -a /usr/bin/weightlab-studio --open fixtures/small.safetensors --ui-smoke /tmp/weightlab-proof/native-x11.png
@@ -183,6 +188,13 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           $env:PATH="$env:WINDIR\System32;$env:WINDIR"
           Remove-Item Env:QT_PLUGIN_PATH,Env:QML2_IMPORT_PATH,Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
+          $raw = (& "$root/weightlab-studio.exe" --workflow-guide --json | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "Isolated console guide failed" }
+          $directory = $raw | ConvertFrom-Json
+          if ($directory.schema -ne "weightlab.workflow-directory/1" -or $directory.workflows.Count -lt 27) { throw "Incomplete packaged workflow directory" }
+          foreach ($w in $directory.workflows) {if (!(Test-Path "$root/$($w.guide)" -PathType Leaf)) {throw "Missing bundled guide: $($w.guide)"}}
+          if (!(Test-Path "$root/docs/COMMANDS.md") -or !(Test-Path "$root/docs/RUN-LEDGER.md")) {throw "Missing offline run ledger"}
+          $raw | Set-Content -Encoding utf8 "$proof/workflow-directory.json"
           $env:QT_QPA_PLATFORM="offscreen"
           & "$root/weightlab-studio.exe" --self-test "$root/fixtures" --proof-dir "$proof/offscreen"
           if ($LASTEXITCODE -ne 0) {throw "Clean Windows package self-test failed: $LASTEXITCODE"}
