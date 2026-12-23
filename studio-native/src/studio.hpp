@@ -1,0 +1,119 @@
+#pragma once
+#include "core.hpp"
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QMainWindow>
+#include <QtWidgets/QWidget>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QTreeWidget>
+#include <QtWidgets/QTableWidget>
+#include <QtWidgets/QListWidget>
+#include <QtGui/QPolygonF>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QWheelEvent>
+#include <QtGui/QKeyEvent>
+#include <memory>
+#include <atomic>
+#include <QtCore/QThread>
+#include <QtWidgets/QProgressDialog>
+#include <QtGui/QVector3D>
+#include <functional>
+namespace wl {
+enum class ViewMode { Stack, Exploded, Layer };
+class AtlasViewport final:public QWidget {
+public:
+    explicit AtlasViewport(QWidget*parent=nullptr);
+    void setModel(const Model*);
+    void setSelection(int layer,int tensor);
+    void setMode(ViewMode);
+    void resetCamera();
+    ViewMode viewMode()const{return mode_;}
+    float zoom() const {return zoom_;}
+    float yaw() const {return yaw_;}
+    int visibleBoxCount()const{return visibleBoxes_;}
+    bool visibleTensor(int i)const{return visibleTensorIds_.contains(i);}
+    std::function<void(int,int)> onPick;
+protected:
+    void paintEvent(QPaintEvent*)override;
+    void mousePressEvent(QMouseEvent*)override;
+    void mouseMoveEvent(QMouseEvent*)override;
+    void mouseReleaseEvent(QMouseEvent*)override;
+    void wheelEvent(QWheelEvent*)override;
+    void keyPressEvent(QKeyEvent*)override;
+private:
+    struct Hit {QPolygonF polygon;int layer,tensor;QString label;};
+    const Model* model_=nullptr;
+    int layer_=-2,tensor_=-1,visibleBoxes_=0;
+    ViewMode mode_=ViewMode::Stack;
+    float yaw_=-.65f,pitch_=.43f,zoom_=1.f;
+    QPoint last_,press_;
+    bool dragging_=false;
+    QVector<Hit>hits_;
+    QSet<int> visibleTensorIds_;
+};
+class Heatmap final:public QWidget {
+public:
+    explicit Heatmap(QWidget*p=nullptr);
+    void setSample(const Sample&sample);
+    void clear();
+protected:void paintEvent(QPaintEvent*)override;
+private:Sample sample_;
+};
+class MainWindow final:public QMainWindow {
+public:
+    explicit MainWindow(QWidget*parent=nullptr);
+    ~MainWindow() override;
+    void openModelAsync(const QString&,std::function<void(bool)> done={});
+    bool inspectorNoOverlap()const;
+    bool openModel(const QString &path,bool dialog=true);
+    bool openBinding(const QString &path,bool dialog=true);
+    bool saveArchive(const QString& path,int slot,bool dialog=true);
+    void setMode(ViewMode mode);
+    void selectLayer(int layer);
+    void selectTensor(int index);
+    const Model* model()const{return model_.get();}
+    int selectedLayer()const{return selectedLayer_;}
+    int selectedTensor()const{return selectedTensor_;}
+    AtlasViewport* viewport()const{return viewport_;}
+    QTreeWidget* tree()const{return tree_;}
+    QLineEdit* search()const{return search_;}
+    QString lastError()const{return error_;}
+    void setFixtureBadge(bool value);
+protected:
+    void closeEvent(QCloseEvent*)override;
+private:
+    void build();
+    void installModel(std::unique_ptr<Model>);
+    void showSample(const Sample&);
+    void invalidateSample(const QString&);
+    void verifySelectedSample();
+    void runJob(const QString&,std::function<void(const Progress&)>,std::function<void(const QString&)>);
+    QThread*jobThread_=nullptr;
+    std::shared_ptr<std::atomic_bool> jobCancel_;
+    QWidget*inspectorContent_=nullptr;
+    QPushButton*verifySampleButton_=nullptr;
+    void treeRebuild();
+    void renderDetails();
+    void updateStatus();
+    void chooseFile();
+    void chooseBinding();
+    void chooseExport();
+    void fail(const QString&,bool);
+    void annotateSelection();
+    std::unique_ptr<Model> model_;
+    std::unique_ptr<Binding> binding_;
+    int selectedLayer_=-2,selectedTensor_=-1;
+    bool rebuilding_=false,fixture_=false;
+    QString error_;
+    QLabel *subtitle_,*modelName_,*formatBadge_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
+    QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_;
+    QLineEdit* search_;
+    QTreeWidget*tree_;
+    AtlasViewport*viewport_;
+    Heatmap*heatmap_;
+    QTableWidget*properties_;
+    QListWidget*rawValues_;
+};
+void installTheme(QApplication&);
+}

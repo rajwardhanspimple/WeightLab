@@ -1,0 +1,56 @@
+#pragma once
+#include <QtCore>
+#include <cmath>
+#include <stdexcept>
+#include <functional>
+namespace wl {
+using U64 = quint64;
+struct Error : std::runtime_error { explicit Error(const QString &s): std::runtime_error(s.toStdString()) {} };
+inline void require(bool yes, const QString &reason) { if (!yes) throw Error(reason); }
+struct Tensor {
+    QString name, dtype, role;
+    QVector<U64> shape;
+    U64 offset=0, bytes=0, elements=0;
+    int layer=-1, expert=-1, unitBytes=0, blockElements=1;
+};
+struct LayerSummary {
+    U64 bytes=0,elements=0;
+    QMap<QString,U64> roleBytes;
+    QMap<QString,int> roleCounts;
+};
+using Progress=std::function<bool(const QString&,U64,U64)>;
+struct Model {
+    QString path, filename, format, provenance, architecture;
+    QVector<Tensor> tensors;
+    QMap<int,QVector<int>> layers;
+    QMap<int,LayerSummary> layerStats;
+    U64 fileBytes=0, storageBytes=0, elements=0;
+    bool verifiedArchive=false,stale=false;
+    U64 headerBytes=0;
+    QString headerHash;
+    qint64 modifiedMs=0;
+    QString manifestHash;
+    QJsonObject archiveManifest;
+    void index();
+};
+struct Sample {
+    QVector<double> values; // bounded exact contiguous prefix of decoded scalar weights
+    QString description;
+    bool rawBytes=false;
+    int nonFinite=0;
+};
+struct Binding {
+    QJsonObject source;
+    QString sha, precision, layout;
+    int layer=0, hidden=0, intermediate=0, count=0;
+};
+struct ExportResult { QString path, manifestHash, fileHash; U64 bytes=0; int chunks=0; };
+Model loadModel(const QString &path,const Progress& progress={});
+Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
+Binding readBinding(const QString &path);
+QString hashFile(const QString &path,const Progress& progress={});
+ExportResult exportExpertMoex(const Model &m, const Binding &b, int slot, const QString &destination,const Progress& progress={});
+QString humanBytes(U64 n);
+QString humanCount(U64 n);
+QString shapeString(const QVector<U64>& shape);
+}

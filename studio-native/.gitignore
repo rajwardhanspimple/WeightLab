@@ -1,0 +1,6 @@
+.sdk/
+build/
+proof/
+*.moex
+*.safetensors
+*.gguf

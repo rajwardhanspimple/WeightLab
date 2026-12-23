@@ -1,0 +1,90 @@
+#include "studio.hpp"
+#include <QtCore>
+#include <QtGui/QPixmap>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QKeyEvent>
+#include <iostream>
+#include <QtEndian>
+#include <cstring>
+using namespace wl;
+namespace {
+void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
+void screenshot(MainWindow&w,const QString&dir,const QString&name){QApplication::processEvents();w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
+QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
+void putNew(const QString&p,const QByteArray&b){QFile f(p);assertTest(f.open(QIODevice::WriteOnly|QIODevice::NewOnly),"new fixture file");assertTest(f.write(b)==b.size(),"write fixture file");}
+QByteArray smallGguf(){
+    QByteArray b="GGUF";auto u32=[&](quint32 x){char c[4];qToLittleEndian<quint32>(x,reinterpret_cast<uchar*>(c));b.append(c,4);};auto u64=[&](quint64 x){char c[8];qToLittleEndian<quint64>(x,reinterpret_cast<uchar*>(c));b.append(c,8);};auto str=[&](QByteArray s){u64(s.size());b+=s;};
+    u32(3);u64(1);u64(1);str("general.architecture");u32(8);str("fixture");str("blk.0.attn_q.weight");u32(2);u64(2);u64(3);u32(0);u64(0);
+    while(b.size()%32)b.append('\0');
+    for(float f:{1.f,-2.f,3.f,-4.f,5.f,6.f}){quint32 bits;std::memcpy(&bits,&f,4);u32(bits);}return b;
+}
+QByteArray atlasControl(int layers,bool denseTail=false){
+    QJsonObject header;QByteArray payload;int seq=0;
+    auto add=[&](const QString&name,QVector<int> dims){U64 len=1;QJsonArray s;for(int d:dims){s.append(d);len*=d;}int from=payload.size();
+       for(U64 i=0;i<len;i++){float v=float(std::sin((i+seq*7)*.23)*.12);quint32 bits;std::memcpy(&bits,&v,4);char bytes[4];qToLittleEndian<quint32>(bits,reinterpret_cast<uchar*>(bytes));payload.append(bytes,4);}
+       header[name]=QJsonObject{{"dtype","F32"},{"shape",s},{"data_offsets",QJsonArray{from,payload.size()}}};seq++;
+    };
+    add("model.embed_tokens.weight",{48,16});for(int l=0;l<layers;l++){
+      QString p="model.layers."+QString::number(l)+".";
+      add(p+"input_layernorm.weight",{16});add(p+"self_attn.q_proj.weight",{16,16});add(p+"self_attn.k_proj.weight",{8,16});add(p+"self_attn.v_proj.weight",{8,16});add(p+"self_attn.o_proj.weight",{16,16});
+      int experts=denseTail&&l==layers-1?40:4;add(p+"mlp.gate.weight",{experts,16});
+      for(int x=0;x<experts;x++){auto e=p+"mlp.experts."+QString::number(x)+".";add(e+"gate_proj.weight",{24,16});add(e+"up_proj.weight",{24,16});add(e+"down_proj.weight",{16,24});}
+      add(p+"post_attention_layernorm.weight",{16});
+    }add("lm_head.weight",{48,16});
+    QByteArray j=QJsonDocument(header).toJson(QJsonDocument::Compact),prefix(8,'\0');qToLittleEndian<quint64>(j.size(),reinterpret_cast<uchar*>(prefix.data()));return prefix+j+payload;
+}
+int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
+    QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
+    QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
+    auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
+    auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
+    auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
+    assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
+    auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
+    auto rm=loadModel(fd.filePath("repacked.safetensors"));auto rb=readBinding(fd.filePath("repacked.binding.json"));auto re=exportExpertMoex(rm,rb,0,tmp.filePath("stacked.moex"));assertTest(re.chunks==3,"stacked export");auto rr=loadModel(re.path);assertTest(rr.verifiedArchive&&rr.tensors.size()==3,"stacked archive verified");
+    for(int i=0;i<3;i++)assertTest(em.archiveManifest["chunks"].toArray()[i].toObject()["sha256"]==rr.archiveManifest["chunks"].toArray()[i].toObject()["sha256"],"stacked byte parity");
+    auto ggPath=tmp.filePath("fixture.gguf");putNew(ggPath,smallGguf());auto gm=loadModel(ggPath);assertTest(gm.tensors.size()==1&&gm.tensors[0].shape==QVector<U64>{3,2},"GGUF axes");auto sv=sample(gm,0);assertTest(sv.values.size()==6&&sv.values[1]==-2&&sv.values[5]==6,"GGUF scalar values");
+    QByteArray tamper=readBytes(exportPath);tamper[tamper.size()-1]=char(tamper.back()^1);auto bad=tmp.filePath("tampered.moex");putNew(bad,tamper);bool reject=false;try{loadModel(bad);}catch(...){reject=true;}assertTest(reject,"tampered MOEX failed closed");
+    // Regression #2: same-length external mutation with timestamp restored; a sample cannot leak changed data.
+    auto mutation=tmp.filePath("mutated-after-open.moex");putNew(mutation,readBytes(exportPath));auto was=loadModel(mutation);QFile mf(mutation);assertTest(mf.open(QIODevice::ReadWrite),"mutation fixture open");
+    QDateTime oldTime=mf.fileTime(QFileDevice::FileModificationTime);assertTest(mf.seek(qint64(was.tensors[0].offset)),"seek sample");auto byte=mf.read(1);byte[0]=char(byte[0]^1);assertTest(mf.seek(qint64(was.tensors[0].offset))&&mf.write(byte)==1&&mf.flush(),"test mutation");mf.setFileTime(oldTime,QFileDevice::FileModificationTime);mf.close();
+    reject=false;try{sample(was,0);}catch(...){reject=true;}assertTest(reject,"same-size changed MOEX never serves a stale verified sample");
+    QString canceled=tmp.filePath("canceled.moex");reject=false;try{exportExpertMoex(m,b,0,canceled,[](const QString&,U64,U64){return false;});}catch(...){reject=true;}assertTest(reject&&!QFileInfo::exists(canceled),"cancel before export never creates output");
+    reject=false;try{exportExpertMoex(m,b,0,exportPath);}catch(...){reject=true;}assertTest(reject,"no overwrite");
+    reject=false;try{exportExpertMoex(m,b,99,tmp.filePath("out-of-range.moex"));}catch(...){reject=true;}assertTest(reject,"out of range expert fails closed");
+    QByteArray raw=readBytes(src);raw[raw.size()-1]=char(raw.back()^1);auto changed=tmp.filePath("changed.safetensors");putNew(changed,raw);reject=false;try{auto changedModel=loadModel(changed);exportExpertMoex(changedModel,b,0,tmp.filePath("bad-binding.moex"));}catch(...){reject=true;}assertTest(reject,"mismatched binding fails closed");
+    auto truncated=tmp.filePath("truncated.safetensors");putNew(truncated,raw.left(80));reject=false;try{loadModel(truncated);}catch(...){reject=true;}assertTest(reject,"truncated checkpoint fails closed");
+    QByteArray dup="{\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]},\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}}";QByteArray dh(8,'\0');qToLittleEndian<quint64>(dup.size(),reinterpret_cast<uchar*>(dh.data()));auto duplicate=tmp.filePath("duplicate.safetensors");putNew(duplicate,dh+dup+QByteArray(4,'\0'));reject=false;try{loadModel(duplicate);}catch(...){reject=true;}assertTest(reject,"duplicate JSON keys refused");
+    MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");
+    assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
+    w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
+    w.setMode(ViewMode::Exploded);screenshot(w,proof,"03-exploded.png");assertTest(w.viewport()->viewMode()==ViewMode::Exploded,"exploded view state");
+    w.selectLayer(0);w.setMode(ViewMode::Layer);w.selectTensor(3);screenshot(w,proof,"04-layer-inspector.png");assertTest(w.viewport()->visibleBoxCount()==19&&w.selectedTensor()==3,"tensor selection and layer layout");
+    auto oldYaw=w.viewport()->yaw();QMouseEvent press(QEvent::MouseButtonPress,QPointF(300,170),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&press);QMouseEvent move(QEvent::MouseMove,QPointF(365,200),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&move);QMouseEvent release(QEvent::MouseButtonRelease,QPointF(365,200),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&release);assertTest(std::abs(w.viewport()->yaw()-oldYaw)>.05,"mouse orbits geometry");screenshot(w,proof,"05-orbit.png");
+    QKeyEvent reset(QEvent::KeyPress,Qt::Key_R,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&reset);assertTest(std::abs(w.viewport()->yaw()+.65)<.001,"keyboard resets orbit");
+    w.search()->setText("gate_proj");assertTest(w.tree()->topLevelItemCount()==1&&w.tree()->topLevelItem(0)->childCount()==6,"search filters actual tensor names");w.search()->clear();
+    assertTest(w.openBinding(binding,false),"UI bind");auto uiExport=tmp.filePath("ui-export.moex");assertTest(w.saveArchive(uiExport,0,false),"UI export");assertTest(readBytes(uiExport)==readBytes(expected),"UI export parity");screenshot(w,proof,"06-export-ready.png");
+    assertTest(!w.openModel(bad,false)&&w.model()->filename=="small.safetensors","bad open preserves existing checkpoint");assertTest(w.openModel(expected,false),"UI verified archive");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"07-moex-verified.png");
+    assertTest(w.openModel(ggPath,false),"UI GGUF open");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"08-gguf.png");
+    w.resize(1100,730);a.processEvents();screenshot(w,proof,"09-compact.png");assertTest(w.inspectorNoOverlap(),"compact 1100x730 ordered inspector layout");
+    w.resize(1024,768);a.processEvents();screenshot(w,proof,"10-compact-1024.png");assertTest(w.inspectorNoOverlap(),"compact 1024x768 ordered inspector layout");
+    QString atlas=tmp.filePath("atlas-control.safetensors");putNew(atlas,atlasControl(16,true));bool asyncOk=false,asyncFinished=false;QEventLoop loop;QTimer timeout;timeout.setSingleShot(true);QObject::connect(&timeout,&QTimer::timeout,&loop,&QEventLoop::quit);timeout.start(10000);w.openModelAsync(atlas,[&](bool ok){asyncOk=ok;asyncFinished=true;loop.quit();});loop.exec();assertTest(asyncOk&&asyncFinished,"actual asynchronous UI open ended");
+    w.setFixtureBadge(true);w.resize(1440,910);w.setMode(ViewMode::Stack);screenshot(w,proof,"11-multilayer-stack.png");assertTest(w.model()->layers.contains(15)&&w.viewport()->visibleBoxCount()>20,"multilayer data-derived topology");
+    w.setMode(ViewMode::Exploded);screenshot(w,proof,"12-multilayer-exploded.png");w.setMode(ViewMode::Layer);const auto ids=w.model()->layers[15];assertTest(ids.size()>96,"dense final layer fixture");int last=ids.last();w.selectTensor(last);screenshot(w,proof,"13-paged-layer-selected.png");assertTest(w.viewport()->visibleTensor(last),"selected tensor beyond 96 remains visible");
+    w.resize(1100,730);a.processEvents();screenshot(w,proof,"14-dense-compact.png");assertTest(w.inspectorNoOverlap(),"dense inspector no overlap");
+    assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
+    assertTest(hashFile(src)==b.sha,"original unchanged");
+    std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
+    std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening.\n";
+    std::cout<<"Rendered proof from bundled SYNTHETIC fixture only, not trained checkpoint or inference. Linux build verified here; Windows not runtime-tested.\n";
+    return 0;
+}
+}
+int main(int argc,char**argv){
+  QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
+  QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
+  parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.process(app);
+  try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
+    MainWindow main;main.show();if(parser.isSet("open"))QTimer::singleShot(0,&main,[&main,&parser]{main.openModelAsync(parser.value("open"));});return app.exec();
+  }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+}
