@@ -1,0 +1,48 @@
+{
+  "scope": "Whole original Granite Base teacher-forced diagnostic on a tiny explicit token-ID sequence; no trained intervention, generation or general quality claim.",
+  "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary",
+  "ids": [
+    1318,
+    26718,
+    438,
+    10087,
+    32
+  ],
+  "decoderLayersCompared": 24,
+  "selectedRouteIdsCompared": 768,
+  "vocabularyLogitsCompared": 196608,
+  "maximumLogitAbsoluteDifference": 3.6060043839825084e-13,
+  "maximumTokenNLLAbsoluteDifference": 1.4210854715202004e-14,
+  "maximumLayerResidualRMSDifference": 7.105427357601002e-14,
+  "meanNLL": 3.886187438901783,
+  "summary": [
+    {
+      "position": 0,
+      "targetId": 26718,
+      "targetRank": 2869,
+      "targetNLL": 9.759378731521132,
+      "topId": 225
+    },
+    {
+      "position": 1,
+      "targetId": 438,
+      "targetRank": 1,
+      "targetNLL": 1.3934344551585127,
+      "topId": 438
+    },
+    {
+      "position": 2,
+      "targetId": 10087,
+      "targetRank": 3,
+      "targetNLL": 2.82632914782857,
+      "topId": 322
+    },
+    {
+      "position": 3,
+      "targetId": 32,
+      "targetRank": 2,
+      "targetNLL": 1.5656074210989175,
+      "topId": 30
+    }
+  ]
+}

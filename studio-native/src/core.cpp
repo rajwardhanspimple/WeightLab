@@ -2,6 +2,7 @@
 #include "catalog.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
+#include "score-math.hpp"
 #include "quant-lens.hpp"
 #include <QtEndian>
 #include <algorithm>
@@ -306,6 +307,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "expert-orbit-core.inc"
 #include "routed-lab.inc"
 #include "causal-replay-core.inc"
+#include "full-score-core.inc"
 #include "quant-lens-core.inc"
 #include "expert-interchange.inc"
 }
