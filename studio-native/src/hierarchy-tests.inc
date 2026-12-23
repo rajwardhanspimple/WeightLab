@@ -29,7 +29,10 @@ void verifyHierarchyPages(QApplication&a,MainWindow&w,const QString&temp,const Q
     w.search()->setText("no-tensor-name-matches");a.processEvents();assertTest(tree->topLevelItemCount()==0&&w.selectedTensor()==pinned,"no match preserves inspection bookmark");
     w.search()->clear();a.processEvents();group=tree->topLevelItem(11);
     assertTest(w.selectedTensor()==pinned&&tree->currentItem()==group->child(103)&&group->childCount()==104&&!next->isEnabled(),"clearing search reopens selected page and exact tensor");
-    screenshot(w,proof,"18-late-layer-hierarchy.png");
+    w.resize(1092,550);a.processEvents();w.search()->setText(name);a.processEvents();w.search()->clear();a.processEvents();a.processEvents();
+    group=tree->topLevelItem(11);const auto rowBox=tree->visualItemRect(tree->currentItem());
+    assertTest(rowBox.top()>=0&&rowBox.bottom()<tree->viewport()->height(),"entire selected hierarchy row visible after short-screen filter clear");
+    w.resize(1440,910);a.processEvents();screenshot(w,proof,"18-late-layer-hierarchy.png");
     prev->click();a.processEvents();prev->click();a.processEvents();
     assertTest(!prev->isEnabled()&&next->isEnabled()&&group->childCount()==128,"return to first late-layer page");
 }
