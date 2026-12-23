@@ -2,7 +2,19 @@
 
 Inspect real expert weights, plan exact copies without training, and compare patches on real model outputs. WeightLab starts empty. It does not invent weights, runtime observations, or quality scores.
 
-## Start locally
+## Native Windows and Linux Studio
+
+The native desktop app is in [studio-native](studio-native/README.md). It runs locally using C++17 and Qt Widgets, with no Python or embedded browser runtime. Start with the [Windows / Ubuntu installation guide](studio-native/docs/INSTALLING.md) or [build from source](studio-native/README.md#build).
+
+Open a model to browse its actual stored layers in Stack, Exploded or Layer view. Use **Ctrl+K** for actions, including [index-only inspection](studio-native/docs/INDEX-CATALOG.md) when you do not have all shards, or [standalone SafeTensors interchange](studio-native/docs/EXPERT-INTERCHANGE.md) for a verified expert archive. There is no general cross-model translator or inferred model-quality score.
+
+[Integration evidence, known limits and private package gates](studio-native/docs/INTEGRATION-CANDIDATE.md). CI downloads are short-lived private previews, not published release assets.
+
+## Archived web application
+
+The remainder describes the earlier web project. Run its commands from the extracted `WeightLab/` project inside [the original source archive](archives/WeightLab-v2.6-Basalt.zip), not the root of this repository.
+
+### Start locally
 
 Requires Node.js 22.12+. Install dependencies once, then:
 
