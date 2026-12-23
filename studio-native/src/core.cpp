@@ -281,4 +281,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     return {destination,verified.manifestHash,fileSha,verified.fileBytes,int(es.size())};
 }
 #include "transfer-impl.inc"
+#include "reindex-impl.inc"
 }

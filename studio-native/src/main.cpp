@@ -6,6 +6,8 @@
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QDialogButtonBox>
 #include <iostream>
 #include <QtEndian>
 #include <cstring>
@@ -58,6 +60,7 @@ void verifyRoleTaxonomy(){
 #include "transfer-tests.inc"
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
+#include "router-tests.inc"
 #include "shard-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -67,6 +70,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
     verifyNeutralWidth(fd,tmp.path(),proof);
+    verifyRouterCore(fd,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -146,6 +150,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     auto rel=transfer->mapTo(sc->viewport(),QPoint(0,0));qInfo()<<"Short desktop scroll geometry"<<w.size()<<sc->viewport()->size()<<sc->widget()->size()<<rel<<transfer->size()<<sc->verticalScrollBar()->value()<<sc->verticalScrollBar()->maximum();assertTest(sc->viewport()->rect().contains(QRect(rel,transfer->size())),"last expert action is fully reachable");
     auto shortProof=w.grab();assertTest(!shortProof.isNull()&&shortProof.save(QDir(proof).filePath("16-short-screen.png")),"short logical work-area capture");
     assertTest(w.openModel(src,false)&&w.openBinding(binding,false),"short screen bound target");a.processEvents();
+    verifyRouterUi(w,proof);
     w.activateWindow();a.processEvents();sc->ensureWidgetVisible(transfer);transfer->setFocus(Qt::TabFocusReason);a.processEvents();
     auto*realOpen=w.findChild<QPushButton*>("primary");
     qInfo()<<"Short-screen input check"<<bool(realOpen)<<(realOpen&&realOpen->isEnabled())<<transfer->isEnabled()<<transfer->hasFocus()<<transfer->mapTo(sc->viewport(),QPoint())<<transfer->size()<<sc->viewport()->rect();
@@ -178,6 +183,12 @@ int main(int argc,char**argv){
         }
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--plan-reindex"){
+    QCoreApplication cli(argc,argv);const auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B\n";return 2;}
+    bool okA=false,okB=false;int a=args[4].toInt(&okA),b=args[5].toInt(&okB);if(!okA||!okB)return 2;
+    try{const auto p=reindexSlots(args[2],readBinding(args[3]),a,b);std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}
+    catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   // Read-only pipeline entry point: no window system or writable output is required.
   if(argc>=2&&QByteArray(argv[1])=="--plan-transfer"){

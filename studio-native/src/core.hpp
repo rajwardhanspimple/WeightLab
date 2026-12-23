@@ -70,6 +70,11 @@ struct TransferPlan {
 TransferPlan transferExpert(const QString& archive, const QString& target, const Binding&,
                             int slot, const QString& destination={},const QString& expectedManifest={},
                             const Progress& progress={});
+struct ReindexPlan {
+    QString sourceSha,review,outputSha,output;QJsonArray edits;int layer=-1,a=-1,b=-1;U64 planned=0,protectedBytes=0;
+    QJsonObject json()const;
+};
+ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={});
 void classifyTensor(Tensor& tensor);
 QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
