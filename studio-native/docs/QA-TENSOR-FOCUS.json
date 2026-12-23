@@ -1,0 +1,30 @@
+{
+  "scope": "Trained Granite Instruct stored geometry/identity checks only; no new inference or global accuracy figure.",
+  "publisherCheckpointSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "localExtractSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+  "proof": [
+    {
+      "source": "model.safetensors",
+      "headerSHA256": "e581e46ea7b775bd754b0ea1ee91ab30f4ad433af3c484b6825ace398d26d218",
+      "rolesVerified": 2,
+      "slot": null,
+      "layer": 23,
+      "geometryAndRange": "all GUI-copied dtype, exact axes, offsets, lengths and peer names agree",
+      "payload": "not read by this header comparator"
+    },
+    {
+      "source": "layer-23-expert-31.moex",
+      "headerSHA256": "32f3701a23095f6461d891c2ce39b24699cd1e489a377029cf79b17bf2cbc099",
+      "rolesVerified": 3,
+      "slot": 31,
+      "layer": 23,
+      "geometryAndRange": "all GUI-copied dtype, exact axes, offsets, lengths and peer names agree",
+      "payload": "every archive chunk independently hashed"
+    }
+  ],
+  "nativePixelEvidence": "Real themed Qt at 125%; independent orbit and Keep selection; synthetic Back restores hidden filter and original camera.",
+  "nativeSuitePngs": [
+    32,
+    32
+  ]
+}

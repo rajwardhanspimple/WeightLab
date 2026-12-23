@@ -12,6 +12,8 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
 On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. The predecessor transfer milestone passed synthetic runtime and widget checks on a hosted Windows runner; that is not a clean installation test. Check this branch’s exact CI head before attributing a Windows pass here. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
+ 
+- **Tensor Focus** (Alt+4) opens a dedicated, orbitable stored-shape plate with exact source ranges, peer selection and a return to the original camera. See [Tensor Focus](docs/TENSOR-FOCUS.md).
 
 - Local SafeTensors and little-endian GGUF v2/v3 header parsing, with bounded, validated file ranges. No whole-model load for inspection; preview is a bounded exact prefix, and unsupported quantized layouts display raw bytes rather than invented weights.
 - MOEX v2 reader verifies its exact header, contract, manifest hash, ordered chunk dependencies and every payload hash. Unsupported versions and malformed data fail closed.
