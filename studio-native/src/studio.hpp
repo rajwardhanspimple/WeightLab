@@ -123,6 +123,7 @@ private:
     QLabel*hierarchyRange_=nullptr;
     void renderDetails();
     void updateStatus();
+    void chooseAction();
     void chooseFile();
     void chooseBinding();
     void chooseExport();

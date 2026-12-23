@@ -12,3 +12,5 @@ Use **Open file… → WeightLab evaluation report** and choose a scored `weight
 The viewer recognizes the causal report kind only. It rejects unknown score kinds, malformed structures, invalid interval bounds, and reports over 8 MiB; no network, scripts or model execution occur.
 
 **Internal consistency is checked, not provenance.** For each supported overall/domain contrast, the displayed point gain must agree with reference mean NLL minus treatment mean NLL up to floating-point rounding. Each finite perplexity must agree with its own arm’s mean NLL in log space. A percentile interval may legitimately omit its point; the viewer does not reject it for that alone. These checks neither authenticate a report nor reconstruct the experiment or its bootstrap from aggregate values.
+
+The always-visible outcome line explicitly says **Imported · not rerun** and separates no-established-improvement, missing uncertainty and failed-identity outcomes above the scrolling table. A passed identity control alone does not demonstrate successful replacement.

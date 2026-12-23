@@ -12,3 +12,6 @@ No external fonts, assets, code, templates or artwork are redistributed here. Ac
 ## No-training rule
 
 Inspection reads actual bytes and header metadata. Inspection and export do not perform training, fitting, model inference or generation. The separate Probe Lab now offers an explicitly requested isolated expert forward calculation on bounded diagnostic inputs; it is not a full language-model run or quality test. Standard MOEX export preserves exact bound expert bytes. Future cross-size translator research must distinguish an exact coordinate transformation from a lossy deterministic mapping, report retained coefficients, preserve the target's operator contract, and use separately authorized genuine held-out evaluation. A successful file load or router adaptation cannot establish transferred skills.
+
+## Actions you can find without scrolling
+**Actions… (Ctrl+K)** lives in the main header at all supported sizes. Filter by words like "combine shards", "router", "expert" or "exploded". Each result explains what runs. Unavailable actions remain discoverable and identify the prerequisite rather than opening a failing dialog. Keyboard users can filter, Tab into the list, navigate, Enter to invoke, or Esc to return. A top-level file/evidence action does not silently authorize an edit.
