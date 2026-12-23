@@ -123,3 +123,5 @@ Compare retained widths of one same-basis archived expert, including observed lo
 Explore exact bound expert slots in three pickable isometric projection tracks: [Expert Orbit](docs/EXPERT-ORBIT.md).
 
 Trace actual token embeddings through one causal trained Granite decoder block and compare local expert conditions: [Causal Block Replay](docs/CAUSAL-BLOCK-REPLAY.md).
+
+[T5 encoder/decoder role coverage](docs/T5-DENSE.md): ordinary and gated dense projections are not experts.
