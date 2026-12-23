@@ -7,10 +7,27 @@ void classifyTensor(Tensor&t){
     // Scope must precede layer extraction. A multimodal tower can have its own layer 0.
     static const QRegularExpression aux("^(?:(?:model|transformer|language_model)\\.)?(?:vision|visual|vision_tower|vision_model|audio|audio_tower|image_newline|multi_modal_projector|mm_projector|mtp|engram|hyper_connection_mixer|ple)(?:\\.|$)");
     static const QRegularExpression lang("^(?:(?:model\\.)?layers|(?:model\\.)?decoder\\.layers|(?:model\\.)?transformer\\.(?:h|blocks)|(?:model\\.)?blocks|blk|h|(?:model\\.)?language_model\\.(?:model\\.)?layers)\\.(\\d+)\\.(.+)$");
-    bool isAux=aux.match(n).hasMatch();auto lm=lang.match(n);QString tail=n;
+    static const QRegularExpression scoped(R"(^(?:model\.)?(encoder|decoder)\.block\.(\d+)\.layer\.(\d+)\.(.+)$)");
+    auto sm=scoped.match(n);bool isAux=aux.match(n).hasMatch();auto lm=lang.match(n);QString tail=n;
     if(isAux)t.scope="Auxiliary";
+    else if(sm.hasMatch()){bool ok=false;const int block=sm.captured(2).toInt(&ok);if(ok){t.layer=block;t.scope=sm.captured(1)=="encoder"?"Encoder block":"Decoder block";tail=sm.captured(4);}}
     else if(lm.hasMatch()){bool ok=false;int layer=lm.captured(1).toInt(&ok);if(ok){t.layer=layer;t.scope="Language layer";tail=lm.captured(2);}}
     else t.scope="Non-layer";
+    if(t.scope=="Encoder block"||t.scope=="Decoder block"){
+        static const QRegularExpression routed(R"(^mlp\.experts\.expert_(\d+)\.(wi(?:_[01])?|wo)\.weight$)");
+        static const QRegularExpression attn(R"(^(?:selfattention|encdecattention)\.(?:q|k|v|o|relative_attention_bias)\.weight$)");
+        static const QRegularExpression dense(R"(^mlp\.(?:wi(?:_[01])?|wo)\.weight$)");
+        auto ex=routed.match(tail);
+        if(tail=="layer_norm.weight"){t.role="Norm";t.roleEvidence="Scoped block layer normalization";}
+        else if(tail=="mlp.router.classifier.weight"||tail=="mlp.router.classifier.bias"){t.role="Router";t.roleEvidence="Scoped Switch-style router classifier";}
+        else if(ex.hasMatch()){bool ok=false;int id=ex.captured(1).toInt(&ok);if(ok){t.role="Expert";t.expert=id;t.roleEvidence="Explicit Switch-style expert ID and projection";}}
+        else if(attn.match(tail).hasMatch()){t.role="Attention";t.roleEvidence="Scoped self/cross-attention tensor";}
+        else if(dense.match(tail).hasMatch()){t.role="Feedforward";t.roleEvidence="Scoped dense feed-forward projection";}
+        return;
+    }
+    if(t.scope=="Language layer"&&(tail=="block_sparse_moe.input_linear.weight"||tail=="block_sparse_moe.output_linear.weight")){
+        t.role="Expert";t.roleEvidence="Explicit Granite-style packed expert projection name; no individual slot inferred";return;
+    }
     const auto tokens=tail.split('.',Qt::SkipEmptyParts);
     const QString last=tokens.isEmpty()?QString():tokens.last();
     // Match complete components, not arbitrary substrings such as "headroom" or "normative".

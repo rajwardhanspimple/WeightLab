@@ -13,6 +13,7 @@ void MainWindow::populateHierarchy(int layer,int page){
     for(int j=first;j<stop;++j){
         int i=ids[j];const auto&t=model_->tensors[i];QString brief=t.name;
         if(layer>=0){const auto m=prefix.match(brief);if(m.hasMatch())brief=brief.mid(m.capturedEnd());}
+        if(t.scope=="Encoder block"||t.scope=="Decoder block"){const int where=brief.indexOf(".layer.");if(where>=0)brief=brief.mid(where+1);}
         auto*item=new QTreeWidgetItem(p);item->setText(0,"●  "+brief);
         item->setForeground(0,QBrush(roleColor(t.role).lighter(122)));
         item->setToolTip(0,t.name+"\n"+t.dtype+" "+shapeString(t.shape)+" • "+humanBytes(t.bytes));
@@ -27,7 +28,7 @@ void MainWindow::updateHierarchyControls(){
     hierarchyPrev_->setEnabled(page>0);
     hierarchyNext_->setEnabled((page+1)*hierarchyPageSize<n);
     hierarchyRange_->setText(QString("%1–%2 / %3").arg(n?page*hierarchyPageSize+1:0).arg(qMin((page+1)*hierarchyPageSize,n)).arg(n));
-    hierarchyRange_->setToolTip(layerName(selectedLayer_)+" · matching tensor rows");
+    hierarchyRange_->setToolTip((model_?model_->groupLabel(selectedLayer_):QString())+" · matching tensor rows");
 }
 void MainWindow::browseHierarchy(int delta){
     const auto it=hierarchyMatches_.constFind(selectedLayer_);
@@ -61,7 +62,7 @@ void MainWindow::treeRebuild(){
     if(!model_){updateHierarchyControls();return;}
     const QString filter=search_->text().trimmed();int total=0;
     for(auto it=model_->layers.cbegin();it!=model_->layers.cend();++it){
-        const int l=it.key();const QString title=layerName(l);QVector<int> matches;
+        const int l=it.key();const QString title=model_->groupLabel(l);QVector<int> matches;
         if(filter.isEmpty()||title.contains(filter,Qt::CaseInsensitive))matches=it.value();
         else for(int i:it.value()){const auto&t=model_->tensors[i];
             if(t.name.contains(filter,Qt::CaseInsensitive)||t.dtype.contains(filter,Qt::CaseInsensitive)||t.role.contains(filter,Qt::CaseInsensitive))

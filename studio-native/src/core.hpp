@@ -11,7 +11,7 @@ struct Tensor {
     QString name, dtype, role, scope, roleEvidence;
     QVector<U64> shape;
     U64 offset=0, bytes=0, elements=0;
-    int layer=-1, expert=-1, unitBytes=0, blockElements=1, shard=-1;
+    int layer=-1, group=-1, expert=-1, unitBytes=0, blockElements=1, shard=-1;
 };
 struct LayerSummary {
     U64 bytes=0,elements=0;
@@ -35,6 +35,8 @@ struct Model {
     qint64 modifiedMs=0;
     QString manifestHash;
     QJsonObject archiveManifest;
+    QMap<int,QString> scopedLabels;
+    QString groupLabel(int key)const;
     void index();
 };
 struct Sample {
