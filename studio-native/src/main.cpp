@@ -116,6 +116,13 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     const int stackRoleBoxes=w.viewport()->visibleBoxCount();
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"12-multilayer-exploded.png");
     auto*spread=w.findChild<QSlider*>("atlasSpread");assertTest(spread&&spread->isVisible()&&w.viewport()->visibleBoxCount()==stackRoleBoxes,"same actual stored role groups in exploded layout");
+    auto*v=w.viewport();auto center=v->rect().center();QWheelEvent far(center,v->mapToGlobal(center),QPoint(),QPoint(0,1800),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);QApplication::sendEvent(v,&far);a.processEvents();v->repaint();
+    w.selectLayer(15);int chosen=w.selectedLayer();for(int y:{0,32,68,v->height()-1})for(int x:{0,v->width()/2,v->width()-1}){
+        QPoint pt(x,y);QMouseEvent move(QEvent::MouseMove,pt,Qt::NoButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(v,&move);
+        assertTest(v->cursor().shape()!=Qt::PointingHandCursor,"masked areas cannot hover invisible geometry");
+        QMouseEvent hit(QEvent::MouseButtonPress,pt,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier),release(QEvent::MouseButtonRelease,pt,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QApplication::sendEvent(v,&hit);QApplication::sendEvent(v,&release);assertTest(w.selectedLayer()==chosen,"masked click does not select hidden layer");}
+    v->resetCamera();a.processEvents();
     const auto defaultImage=w.viewport()->grab().toImage();spread->setFocus();QKeyEvent sepKey(QEvent::KeyPress,Qt::Key_Right,Qt::NoModifier);QApplication::sendEvent(spread,&sepKey);a.processEvents();
     assertTest(spread->value()==60&&w.viewport()->separation()==60,"native keyboard changes actual separation");
     spread->setValue(100);a.processEvents();assertTest(w.viewport()->grab().toImage()!=defaultImage&&w.viewport()->visibleBoxCount()==stackRoleBoxes,"spacing moves real geometry without changing model identities");
