@@ -218,7 +218,7 @@ Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
-void Model::index(){layers.clear();layerStats.clear();roleCounts.clear();storageBytes=elements=0;for(int i=0;i<tensors.size();i++){const auto&t=tensors[i];layers[t.layer].append(i);auto&g=layerStats[t.layer];g.bytes=add(g.bytes,t.bytes,"layer bytes");g.elements=add(g.elements,t.elements,"layer elements");g.roleBytes[t.role]=add(g.roleBytes[t.role],t.bytes,"role bytes");g.roleCounts[t.role]++;roleCounts[t.role]++;storageBytes=add(storageBytes,t.bytes,"storage");elements=add(elements,t.elements,"elements");}}
+#include "scoped-index.inc"
 
 #include "shard-inspection.inc"
 Model loadModel(const QString&path,const Progress&progress){

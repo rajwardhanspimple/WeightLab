@@ -53,7 +53,12 @@ void verifyRoleTaxonomy(){
       {"blk.2.ffn_gate_inp_shexp.weight","Shared gate","Language layer",2,-1},
       {"model.layers.2.mlp.shared_expert_gate.weight","Shared gate","Language layer",2,-1},
       {"model.layers.2.mlp.experts.7.gate_proj.weight_scale_inv","Scale","Language layer",2,-1},
-      {"encoder.block.2.layer.1.mlp.router.classifier.weight","Other","Non-layer",-1,-1},
+      {"encoder.block.2.layer.1.mlp.router.classifier.weight","Router","Encoder block",2,-1},
+      {"decoder.block.2.layer.2.mlp.experts.expert_7.wi.weight","Expert","Decoder block",2,7},
+      {"encoder.block.2.layer.0.SelfAttention.relative_attention_bias.weight","Attention","Encoder block",2,-1},
+      {"decoder.block.2.layer.1.EncDecAttention.q.weight","Attention","Decoder block",2,-1},
+      {"encoder.block.2.layer.1.mlp.not_router.weight","Other","Encoder block",2,-1},
+      {"model.layers.0.block_sparse_moe.input_linear.weight","Expert","Language layer",0,-1},
       {"lm_head.weight","Output","Non-layer",-1,-1},{"model.norm.weight","Norm","Non-layer",-1,-1},{"model.layers.4.mlp.down_proj.weight","Feedforward","Language layer",4,-1}};
     for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
 }
@@ -61,6 +66,7 @@ void verifyRoleTaxonomy(){
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
 #include "router-tests.inc"
+#include "scope-tests.inc"
 #include "shard-tests.inc"
 #include "hierarchy-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -160,6 +166,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     sc->verticalScrollBar()->setValue(0);w.resize(1440,910);a.processEvents();assertTest(w.viewport()->minimumHeight()==280,"full-size layout restores");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     verifyHierarchyPages(a,w,tmp.path(),proof);
+    verifyScopes(w,a,tmp.path(),proof);
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
     std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation.\n";
@@ -178,7 +185,7 @@ int main(int argc,char**argv){
           {"evidence","Stored descriptors; role labels use explicit name patterns, not measured activations."}};
         if(a.size()==4){int found=-1;for(int i=0;i<m.tensors.size();i++)if(m.tensors[i].name==a[3]){found=i;break;}require(found>=0,"No exact tensor match");
             const auto&t=m.tensors[found];auto sampled=sample(m,found,16);QJsonArray dims,values;for(auto n:t.shape)dims.append(QString::number(n));for(double v:sampled.values)values.append(std::isfinite(v)?QJsonValue(v):QJsonValue());
-            o["selection"]=QJsonObject{{"name",t.name},{"role",t.role},{"scope",t.scope},{"dtype",t.dtype},{"dimensions",dims},
+            o["selection"]=QJsonObject{{"name",t.name},{"role",t.role},{"scope",t.scope},{"blockOrdinal",t.layer<0?QJsonValue(QJsonValue::Null):QJsonValue(t.layer)},{"groupLabel",m.groupLabel(t.group)},{"dtype",t.dtype},{"dimensions",dims},
                {"file",t.shard>=0?m.shards[t.shard].name:m.filename},{"offset",QString::number(t.offset)},{"bytes",QString::number(t.bytes)},{"prefix",values},{"rawBytes",sampled.rawBytes},{"nonFinite",sampled.nonFinite}};
         }
         std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
