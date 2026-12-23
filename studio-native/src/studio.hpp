@@ -127,6 +127,8 @@ private:
     void chooseExport();
     void chooseTransfer();
     void chooseReindex();
+    void chooseGranitePreset();
+    QPushButton*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);
