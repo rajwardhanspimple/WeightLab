@@ -61,3 +61,7 @@ The original project remains private and UNLICENSED pending rights-holder decisi
 ## Optional trained-checkpoint evidence
 
 With the SHA-pinned [SmolLM2-135M revision](https://huggingface.co/HuggingFaceTB/SmolLM2-135M/tree/93efa2f097d58c2a74874c7e644dbc9b0cee75a2) already downloaded, run `node tests/smollm2-inspection.mjs /path/to/weightlab-studio /path/to/model.safetensors`. Node is only an optional independent QA oracle, not an app/build dependency. The oracle verifies the published file digest, creates a temporary two-shard repack, independently decodes original BF16 bytes and checks the native entry point for every tensor on both layouts. [Recorded result](docs/QA-SMOLLM2.json): 272 descriptors, 30 layers, 4,352 values per layout. This is one dense checkpoint, not a trained MoE-transfer or inference test. No model files are bundled.
+
+## Browse dense layers without typing a filter
+
+Select a layer heading to open its first 128 matching tensor rows. The arrows immediately below the hierarchy show the next/previous page for that layer, independently of the 3D viewport's 96-block geometry pages. Each page change selects a real tensor; the inspector and spatial view follow. Selecting by name or from the 3D view jumps to its hierarchy page. Search covers every indexed tensor, not just rows currently on screen. A filter that hides the inspected tensor leaves the inspection intact; clearing the filter restores that exact row. Collapsed groups release their displayed rows.

@@ -1,3 +1,4 @@
+#include <QtCore/QScopedValueRollback>
 #include "studio.hpp"
 #include "transfer-review.hpp"
 #include <QtGui/QPainter>
@@ -262,7 +263,16 @@ void MainWindow::build(){
     treeCount_=label("No tensors loaded","muted");ll->addWidget(treeCount_);
     tree_=new QTreeWidget;tree_->setHeaderHidden(true);tree_->setUniformRowHeights(true);tree_->setAllColumnsShowFocus(true);tree_->setAccessibleName("Checkpoint hierarchy");tree_->setIndentation(15);tree_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);tree_->header()->setSectionResizeMode(0,QHeaderView::ResizeToContents);tree_->setContextMenuPolicy(Qt::CustomContextMenu);connect(tree_,&QTreeWidget::customContextMenuRequested,this,[this](QPoint p){auto*i=tree_->itemAt(p);if(!i||!model_)return;int ti=i->data(0,Qt::UserRole).toInt();if(ti<0)return;QMenu menu(this);auto*c=menu.addAction("Copy full tensor name");if(menu.exec(tree_->viewport()->mapToGlobal(p))==c)QApplication::clipboard()->setText(model_->tensors[ti].name);});
     connect(tree_,&QTreeWidget::currentItemChanged,this,[this](QTreeWidgetItem*i,QTreeWidgetItem*){if(!i||rebuilding_)return;int ti=i->data(0,Qt::UserRole).toInt();int li=i->data(0,Qt::UserRole+1).toInt();if(ti>=0)selectTensor(ti);else selectLayer(li);});
-    ll->addWidget(tree_,1);ll->addWidget(line());ll->addWidget(label("FILE BOUNDARY","eyebrow"));fileState_=label("No checkpoint opened.","small");fileState_->setWordWrap(true);ll->addWidget(fileState_);split->addWidget(left);
+    connect(tree_,&QTreeWidget::itemExpanded,this,[this](QTreeWidgetItem*p){if(p&&!p->parent()){int l=p->data(0,Qt::UserRole+1).toInt();populateHierarchy(l,hierarchyPages_.value(l,0));}});
+    connect(tree_,&QTreeWidget::itemCollapsed,this,[this](QTreeWidgetItem*p){if(!p||p->parent()||rebuilding_)return;QScopedValueRollback<bool> guard(rebuilding_,true);qDeleteAll(p->takeChildren());});
+    ll->addWidget(tree_,1);
+    hierarchyControls_=new QWidget;auto*hp=new QHBoxLayout(hierarchyControls_);hp->setContentsMargins(0,0,0,0);hp->setSpacing(4);
+    hierarchyPrev_=button("‹","hierPrev");hierarchyNext_=button("›","hierNext");hierarchyRange_=label("","muted");hierarchyRange_->setAlignment(Qt::AlignCenter);
+    hierarchyPrev_->setAccessibleName("Previous hierarchy page");hierarchyNext_->setAccessibleName("Next hierarchy page");
+    hierarchyPrev_->setToolTip("Previous page of matching tensors in the selected layer");hierarchyNext_->setToolTip("Next page of matching tensors in the selected layer");
+    hp->addWidget(hierarchyPrev_);hp->addWidget(hierarchyRange_,1);hp->addWidget(hierarchyNext_);hierarchyControls_->hide();ll->addWidget(hierarchyControls_);
+    connect(hierarchyPrev_,&QPushButton::clicked,this,[this]{browseHierarchy(-1);});connect(hierarchyNext_,&QPushButton::clicked,this,[this]{browseHierarchy(1);});
+    ll->addWidget(line());ll->addWidget(label("FILE BOUNDARY","eyebrow"));fileState_=label("No checkpoint opened.","small");fileState_->setWordWrap(true);ll->addWidget(fileState_);split->addWidget(left);
     auto*mid=new QFrame;mid->setObjectName("panel");auto*ml=new QVBoxLayout(mid);atlasLayout_=ml;ml->setContentsMargins(9,9,9,9);ml->setSpacing(8);
     auto*mhead=new QHBoxLayout;auto*viewtitle=new QVBoxLayout;viewtitle->setSpacing(1);auto*vizKicker=label("02 / VISUALIZE","eyebrow");viewtitle->addWidget(vizKicker);secondaryLabels_<<vizKicker;viewtitle->addWidget(label("Spatial architecture","section"));mhead->addLayout(viewtitle);mhead->addStretch();
     auto*group=new QButtonGroup(this);group->setExclusive(true);
@@ -366,17 +376,7 @@ void MainWindow::selectPage(int delta){if(!model_||!model_->layers.contains(sele
 void MainWindow::updatePageControls(){if(!pageIndicator_)return;bool show=model_&&viewport_&&viewport_->viewMode()==ViewMode::Layer&&model_->layers.contains(selectedLayer_)&&model_->layers[selectedLayer_].size()>96;pageIndicator_->setVisible(show);prevPage_->setVisible(show);nextPage_->setVisible(show);if(show){const auto&ids=model_->layers[selectedLayer_];int i=ids.indexOf(selectedTensor_),page=i<0?0:i/96;int total=(ids.size()+95)/96;pageIndicator_->setText(QString("Page %1/%2 · tensors %3–%4 of %5").arg(page+1).arg(total).arg(page*96+1).arg(qMin((page+1)*96,ids.size())).arg(ids.size()));prevPage_->setEnabled(page>0);nextPage_->setEnabled(page+1<total);}}
 void MainWindow::selectLayer(int l){if(!model_||!model_->layers.contains(l))return;selectedLayer_=l;selectedTensor_=-1;renderDetails();annotateSelection();}
 void MainWindow::selectTensor(int i){if(!model_||i<0||i>=model_->tensors.size())return;selectedTensor_=i;selectedLayer_=model_->tensors[i].layer;renderDetails();annotateSelection();}
-void MainWindow::annotateSelection(){viewport_->setSelection(selectedLayer_,selectedTensor_);updatePageControls();if(!model_)return;QTreeWidgetItemIterator it(tree_);rebuilding_=true;while(*it){auto*i=*it;if(i->data(0,Qt::UserRole).toInt()==selectedTensor_&&i->data(0,Qt::UserRole+1).toInt()==selectedLayer_){if(i->parent())i->parent()->setExpanded(true);tree_->setCurrentItem(i);tree_->scrollToItem(i);break;}++it;}rebuilding_=false;}
-void MainWindow::treeRebuild(){rebuilding_=true;tree_->clear();if(!model_){rebuilding_=false;return;}QString filter=search_->text().trimmed().toLower();int displayed=0,matched=0;
-    for(auto it=model_->layers.begin();it!=model_->layers.end();++it){int l=it.key();auto*parent=new QTreeWidgetItem;parent->setText(0,QString("%1  ·  %2").arg(layerName(l)).arg(it.value().size()));parent->setData(0,Qt::UserRole,-1);parent->setData(0,Qt::UserRole+1,l);parent->setForeground(0,QBrush(Ink));parent->setToolTip(0,layerName(l));
-      int localMatches=0;
-      for(int i:it.value()){const auto&t=model_->tensors[i];QString composite=(t.name+" "+t.dtype+" "+t.role+" "+layerName(l)).toLower();if(!filter.isEmpty()&&!composite.contains(filter))continue;matched++;localMatches++;if(displayed>=4000)continue;
-        auto*j=new QTreeWidgetItem(parent);QString brief=t.name;if(l>=0){auto r=QRegularExpression("(?:layers?|blk|blocks?|h)\\."+QString::number(l)+"\\.").match(brief);if(r.hasMatch())brief=brief.mid(r.capturedEnd());}
-        j->setText(0,"●  "+brief);j->setForeground(0,QBrush(roleColor(t.role).lighter(122)));j->setToolTip(0,t.name+"\n"+t.dtype+" "+shapeString(t.shape)+" • "+humanBytes(t.bytes));j->setData(0,Qt::UserRole,i);j->setData(0,Qt::UserRole+1,l);displayed++;
-      }
-      if(localMatches&&tree_->topLevelItemCount()<4000){tree_->addTopLevelItem(parent);parent->setExpanded((!filter.isEmpty()||l==selectedLayer_)&&parent->childCount()>0);}else delete parent;
-    }
-    treeCount_->setText(QString("%1 / %2 tensors%3").arg(displayed).arg(model_->tensors.size()).arg(matched>displayed?QString(" · %1 matches, narrow search").arg(matched):""));rebuilding_=false;annotateSelection();}
+#include "hierarchy.inc"
 void MainWindow::renderDetails(){properties_->setRowCount(0);rawValues_->clear();heatmap_->clear();verifySampleButton_->setVisible(false);auto put=[this](QString name,QString value){int r=properties_->rowCount();properties_->insertRow(r);auto*a=new QTableWidgetItem(name),*b=new QTableWidgetItem(value);a->setForeground(QBrush(Muted));b->setToolTip(value);properties_->setItem(r,0,a);properties_->setItem(r,1,b);properties_->setRowHeight(r,24);};
     if(!model_){inspectorTitle_->setText("Selection inspector");selectionTag_->setText("NO SELECTION");inspectorInfo_->setText("Select a layer or tensor after opening a checkpoint.");sampleText_->setText("Read-only bytes, no fabricated values.");return;}
     if(selectedTensor_>=0){const auto&t=model_->tensors[selectedTensor_];inspectorTitle_->setText(trimmed(t.name,88));inspectorTitle_->setToolTip(t.name);selectionTag_->setText(t.role.toUpper()+"  /  "+t.dtype);inspectorInfo_->setText((t.scope=="Language layer"?layerName(t.layer):t.scope)+(t.expert>=0?QString(" · Expert %1").arg(t.expert):"")+"\n"+t.roleEvidence);
