@@ -219,11 +219,23 @@ QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QStr
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
 void Model::index(){layers.clear();layerStats.clear();roleCounts.clear();storageBytes=elements=0;for(int i=0;i<tensors.size();i++){const auto&t=tensors[i];layers[t.layer].append(i);auto&g=layerStats[t.layer];g.bytes=add(g.bytes,t.bytes,"layer bytes");g.elements=add(g.elements,t.elements,"layer elements");g.roleBytes[t.role]=add(g.roleBytes[t.role],t.bytes,"role bytes");g.roleCounts[t.role]++;roleCounts[t.role]++;storageBytes=add(storageBytes,t.bytes,"storage");elements=add(elements,t.elements,"elements");}}
+
+#include "shard-inspection.inc"
 Model loadModel(const QString&path,const Progress&progress){
+    if(path.endsWith(".safetensors.index.json",Qt::CaseInsensitive))return readShardedModel(path,progress);
     QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));return readModelOpen(f,path,progress);
 }
 Sample sample(const Model&m,int i,int limit,const Progress&progress){
-    require(!m.stale,"Source changed; reopen before sampling");require(i>=0&&i<m.tensors.size(),"No selected tensor");limit=qBound(1,limit,16384);const auto&t=m.tensors[i];QFile f(m.path);require(f.open(QIODevice::ReadOnly),readError(m.path));
+    require(!m.stale,"Source changed; reopen before sampling");require(i>=0&&i<m.tensors.size(),"No selected tensor");limit=qBound(1,limit,16384);const auto&t=m.tensors[i];
+    if(!m.shards.isEmpty()){
+        require(t.shard>=0&&t.shard<m.shards.size(),"Invalid shard selection");
+        QFile index(m.path);require(index.open(QIODevice::ReadOnly)&&U64(index.size())==m.indexBytes&&
+            hashSegment(index,0,m.indexBytes,nullptr,nullptr,progress,"Rechecking local index")==m.headerHash,"Shard index changed; reopen");
+        const auto&part=m.shards[t.shard];require(localShardPath(m.path,part.name)==part.path,"Shard path changed; reopen");
+        Model one;one.path=part.path;one.format="SafeTensors";one.headerHash=part.headerHash;one.headerBytes=part.headerBytes;
+        one.fileBytes=part.bytes;one.modifiedMs=part.modifiedMs;one.tensors.append(t);return sample(one,0,limit,progress);
+    }
+    QFile f(m.path);require(f.open(QIODevice::ReadOnly),readError(m.path));
     require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed; reopen");
     require(hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Checking source header")==m.headerHash,"Source header changed; reopen");
     Sample s;s.rawBytes=t.blockElements!=1||!nativeScalar(t.dtype);

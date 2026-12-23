@@ -9,7 +9,7 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel
 
-On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. Windows is a target, not yet a verified runtime result. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
+On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. The predecessor transfer milestone passed synthetic runtime and widget checks on a hosted Windows runner; that is not a clean installation test. Check this branch’s exact CI head before attributing a Windows pass here. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
 
@@ -18,6 +18,16 @@ On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config 
 - Stack, exploded and isolated layer views are interactive native 3D orthographic diagrams of real tensor structure. Each overview block represents a tensor role within a layer or consecutive group. Isolated view uses individual tensor blocks; geometry is a logarithmic storage diagram, not learned activation or synapse geometry. Isolated view pages up to 96 tensor blocks and always includes the selected tensor; navigate with Previous/Next or search the complete model hierarchy to select a different page. Role labels follow explicit supported naming rules for decoder-style language layers; encoder/decoder Switch namespaces are not yet grouped. Shared-expert input gating is separate from routed-expert selection, and fused GGUF experts, score correction bias and FP8 inverse-scale sidecars have explicit roles; unrecognized names remain Other; every actual role appears in the adaptive legend.
 - File SHA-bound export of exact single-slot SwiGLU expert from split or stacked single-file SafeTensors with an original WeightLab binding v2. F32/F16/BF16 and the v2 narrow NVFP4 dialect including all scale sidecars; source/target operators are not guessed from filename. Original router and original checkpoint are never modified. Export creates a new file, reads back the result and verifies all chunks, refuses existing destination. No generalized cross-family transplant or GGUF-to-MOEX conversion is claimed. Native MOEX previews recheck the selected chunk from the same stream as the sample, and a changed source invalidates the selection and binding. Open, bind and export through the GUI use a cancelable worker with local progress.
 - Searchable hierarchy, inspector, exact bounded prefix sample and heatmap, keyboard mode switching (Alt+1/2/3), drag orbit, wheel zoom, arrow rotation and R to fit. Local-only operation.
+
+## Local sharded SafeTensors inspection
+
+Open a materialized **model.safetensors.index.json** with all shard files beside it. Studio builds one hierarchy from their actual headers and reads bounded samples only from the selected tensor’s shard. The index, each shard’s declared members and optional total size must agree; the selected index and shard header are rechecked before preview. This verifies metadata consistency, **not** model provenance or the integrity of all weight bytes. Inspecting a set neither runs the model nor enables multi-file export or training.
+
+A display-free exact-name query exposes the same role counts, totals, source shard, dimensions and first 16 decoded values (or raw bytes for formats without a decoder). Integer byte and dimension fields are decimal strings to avoid losing precision in JSON consumers:
+
+    weightlab-studio --inspect model.safetensors.index.json model.layers.0.self_attn.q_proj.weight
+
+Only simple local .safetensors basenames are accepted. Symlinks, directories, URLs and incomplete sets are refused; copy materialized shards beside the index if using a symlink-based cache. Bounds: 32 MiB index, 512 shards, 128 MiB aggregate headers and 500,000 total tensor descriptors. No network lookup or model-code execution occurs. Format reference: [Transformers sharded checkpoints](https://huggingface.co/docs/transformers/v4.48.1/big_models#shard-metadata).
 
 ## Short desktop screens
 
@@ -44,6 +54,10 @@ The executable's integrated smoke and native tests use the original source archi
 
     QT_QPA_PLATFORM=offscreen build/weightlab-studio --self-test /path/to/WeightLab/tests/fixtures/checkpoint-format --proof-dir /path/to/new-proof
 
-The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. A hardware display, broader model variants, full training/inference, Windows runtime, and large checkpoint performance remain unverified. Compact 1100×730 and 1024×768 inspector geometry is tested; larger layer paging and cancellable work are exercised by native synthetic controls.
+The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. A hardware display, clean external installation, broader model coverage, inference and general performance remain unverified. Compact 1100×730 and 1024×768 inspector geometry is tested; larger layer paging and cancellable work are exercised by native synthetic controls.
 
 The original project remains private and UNLICENSED pending rights-holder decisions. No publication or license grant is implied.
+
+## Optional trained-checkpoint evidence
+
+With the SHA-pinned [SmolLM2-135M revision](https://huggingface.co/HuggingFaceTB/SmolLM2-135M/tree/93efa2f097d58c2a74874c7e644dbc9b0cee75a2) already downloaded, run `node tests/smollm2-inspection.mjs /path/to/weightlab-studio /path/to/model.safetensors`. Node is only an optional independent QA oracle, not an app/build dependency. The oracle verifies the published file digest, creates a temporary two-shard repack, independently decodes original BF16 bytes and checks the native entry point for every tensor on both layouts. [Recorded result](docs/QA-SMOLLM2.json): 272 descriptors, 30 layers, 4,352 values per layout. This is one dense checkpoint, not a trained MoE-transfer or inference test. No model files are bundled.

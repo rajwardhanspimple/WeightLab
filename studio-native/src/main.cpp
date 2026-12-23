@@ -56,12 +56,14 @@ void verifyRoleTaxonomy(){
     for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
 }
 #include "transfer-tests.inc"
+#include "shard-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
     verifyTransfer(fd,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
+    auto shardIndex=verifyShardedSet(src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
@@ -90,6 +92,8 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     auto truncated=tmp.filePath("truncated.safetensors");putNew(truncated,raw.left(80));reject=false;try{loadModel(truncated);}catch(...){reject=true;}assertTest(reject,"truncated checkpoint fails closed");
     QByteArray dup="{\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]},\"x\":{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[0,4]}}";QByteArray dh(8,'\0');qToLittleEndian<quint64>(dup.size(),reinterpret_cast<uchar*>(dh.data()));auto duplicate=tmp.filePath("duplicate.safetensors");putNew(duplicate,dh+dup+QByteArray(4,'\0'));reject=false;try{loadModel(duplicate);}catch(...){reject=true;}assertTest(reject,"duplicate JSON keys refused");
     MainWindow w;w.show();w.resize(1440,910);a.processEvents();screenshot(w,proof,"01-empty.png");
+    assertTest(w.openModel(shardIndex,false)&&w.model()->shards.size()==2,"actual UI opens shard set");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"17-local-shard-set.png");
+    assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
     assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
     w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"03-exploded.png");assertTest(w.viewport()->viewMode()==ViewMode::Exploded,"exploded view state");
@@ -140,6 +144,22 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  if(argc>=2&&QByteArray(argv[1])=="--inspect"){
+    QCoreApplication cli(argc,argv);const auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --inspect MODEL [EXACT_TENSOR_NAME]\n";return 2;}
+    try{auto m=loadModel(a[2]);QJsonObject roles;for(auto i=m.roleCounts.cbegin();i!=m.roleCounts.cend();++i)roles[i.key()]=i.value();QJsonArray parts;
+        for(const auto&part:m.shards)parts.append(QJsonObject{{"name",part.name},{"bytes",QString::number(part.bytes)},{"headerSHA256",part.headerHash}});
+        QJsonObject o{{"schema","weightlab.atlas-summary/1"},{"format",m.format},{"tensorCount",m.tensors.size()},
+          {"representedLayers",m.layers.size()-(m.layers.contains(-1)?1:0)},{"elements",QString::number(m.elements)},
+          {"tensorBytes",QString::number(m.storageBytes)},{"roles",roles},{"shards",parts},{"inference",false},
+          {"evidence","Stored descriptors; role labels use explicit name patterns, not measured activations."}};
+        if(a.size()==4){int found=-1;for(int i=0;i<m.tensors.size();i++)if(m.tensors[i].name==a[3]){found=i;break;}require(found>=0,"No exact tensor match");
+            const auto&t=m.tensors[found];auto sampled=sample(m,found,16);QJsonArray dims,values;for(auto n:t.shape)dims.append(QString::number(n));for(double v:sampled.values)values.append(std::isfinite(v)?QJsonValue(v):QJsonValue());
+            o["selection"]=QJsonObject{{"name",t.name},{"role",t.role},{"scope",t.scope},{"dtype",t.dtype},{"dimensions",dims},
+               {"file",t.shard>=0?m.shards[t.shard].name:m.filename},{"offset",QString::number(t.offset)},{"bytes",QString::number(t.bytes)},{"prefix",values},{"rawBytes",sampled.rawBytes},{"nonFinite",sampled.nonFinite}};
+        }
+        std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   // Read-only pipeline entry point: no window system or writable output is required.
   if(argc>=2&&QByteArray(argv[1])=="--plan-transfer"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();
