@@ -9,7 +9,7 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel
 
-On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. The predecessor transfer milestone passed synthetic runtime and widget checks on a hosted Windows runner; that is not a clean installation test. Check this branch’s exact CI head before attributing a Windows pass here. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
+On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For private packages and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
  
@@ -58,7 +58,7 @@ The executable's integrated smoke and native tests use the original source archi
 
     QT_QPA_PLATFORM=offscreen build/weightlab-studio --self-test /path/to/WeightLab/tests/fixtures/checkpoint-format --proof-dir /path/to/new-proof
 
-The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. A hardware display, clean external installation, broader model coverage, inference and general performance remain unverified. Compact 1100×730 and 1024×768 inspector geometry is tested; larger layer paging and cancellable work are exercised by native synthetic controls.
+The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. Clean package consumption has been exercised by separate Ubuntu stock-container and Windows PATH-isolated jobs, with native X11/Win32 launches; [exact recorded run](docs/INSTALLING.md#verified-example). This is not a test of the user’s physical PC, GPU, monitor or every software configuration. Whole-model inference and a universal model-accuracy rate were not tested by this suite. Compact geometry down to 1092×550 logical at 125%, late-layer paging and cancellable work are exercised by native controls.
 
 The original project remains private and UNLICENSED pending rights-holder decisions. No publication or license grant is implied.
 
@@ -119,3 +119,5 @@ Open a verified expert and choose **Ctrl+K → Exchange MOEX and standalone Safe
 Inspect the actual bytes and scales behind a verified narrow NVFP4 expert: [Quantized Weight Lens](docs/QUANT-LENS.md).
 
 Compare retained widths of one same-basis archived expert, including observed loss and a mathematical bound, without training or changing a file: [Width Study](docs/WIDTH-STUDY.md).
+
+Explore exact bound expert slots in three pickable isometric projection tracks: [Expert Orbit](docs/EXPERT-ORBIT.md).
