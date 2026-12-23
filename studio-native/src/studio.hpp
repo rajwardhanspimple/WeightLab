@@ -128,6 +128,8 @@ private:
     void updateStatus();
     void chooseCatalog();
     void chooseAction();
+    void chooseTensorFocus();
+    QPushButton* focusTensor_=nullptr;
     void chooseFile();
     void chooseBinding();
     void chooseExport();

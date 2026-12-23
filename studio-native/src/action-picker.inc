@@ -18,6 +18,7 @@ void MainWindow::chooseAction(){
     add("Atlas","Stacked layer overview","Compare overall storage depth across layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Stack);});
     add("Atlas","Exploded role banks","Separate role lanes; missing roles leave holes.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Exploded);});
     add("Atlas","Isolate selected layer","Inspect individual tensors and page dense layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Layer);});
+    add("Atlas","Focus selected tensor","Inspect exact stored shape, role family and source interval.",opened&&selectedTensor_>=0,"Select a tensor in the hierarchy or Layer view.",[this]{chooseTensorFocus();});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});
     add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a full single-file SafeTensors checkpoint, not a standalone expert.",[this]{chooseBinding();});
     add("Binding","Verify known Granite profile","Verify the pinned publisher checkpoint and choose a layer.",single&&knownGraniteCandidate(*model_),"Requires the supported Granite Instruct checkpoint.",[this]{chooseGranitePreset();});

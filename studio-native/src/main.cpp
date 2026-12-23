@@ -73,6 +73,7 @@ void verifyRoleTaxonomy(){
 #include "scope-tests.inc"
 #include "granite-tests.inc"
 #include "evidence-tests.inc"
+#include "tensor-focus-tests.inc"
 #include "shard-tests.inc"
 #include "materialize-tests.inc"
 #include "probe-tests.inc"
@@ -91,7 +92,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -125,7 +126,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(w.openModel(shardIndex,false)&&w.model()->shards.size()==2,"actual UI opens shard set");w.setFixtureBadge(true);w.setMode(ViewMode::Layer);w.selectTensor(0);screenshot(w,proof,"17-local-shard-set.png");
     verifyActionPicker(w,"combine shards","Combine local shards",true,false);verifyMaterializeReview(w,a,proof);assertTest(!w.openBinding(binding,false),"single-file binding cannot authorize sharded editing");
     assertTest(w.openModel(src,false),"UI open fixture");w.setFixtureBadge(true);assertTest(w.model()->tensors.size()==19,"UI exact tensor count");
-    w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
+    verifyTensorFocus(a,w,proof);w.setMode(ViewMode::Stack);screenshot(w,proof,"02-stack.png");assertTest(w.viewport()->visibleBoxCount()>0,"stack rendered actual boxes");
     w.setMode(ViewMode::Exploded);screenshot(w,proof,"03-exploded.png");assertTest(w.viewport()->viewMode()==ViewMode::Exploded,"exploded view state");
     w.selectLayer(0);w.setMode(ViewMode::Layer);w.selectTensor(3);screenshot(w,proof,"04-layer-inspector.png");assertTest(w.viewport()->visibleBoxCount()==19&&w.selectedTensor()==3,"tensor selection and layer layout");
     auto oldYaw=w.viewport()->yaw();QMouseEvent press(QEvent::MouseButtonPress,QPointF(300,170),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&press);QMouseEvent move(QEvent::MouseMove,QPointF(365,200),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&move);QMouseEvent release(QEvent::MouseButtonRelease,QPointF(365,200),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(w.viewport(),&release);assertTest(std::abs(w.viewport()->yaw()-oldYaw)>.05,"mouse orbits geometry");screenshot(w,proof,"05-orbit.png");

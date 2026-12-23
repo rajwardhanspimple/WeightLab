@@ -61,7 +61,7 @@ private:
         fitting_=false;
     }
 };
-const QColor Ink("#e2eaf6"),Muted("#8495ac"),Accent("#42e6cb"),Blue("#7397ff"),Panel("#121c2b"),Border("#26374b"),Bg("#0c121e");
+const QColor Ink("#e2eaf6"),Muted("#8495ac"),Accent("#42e6cb"),Panel("#121c2b"),Border("#26374b"),Bg("#0c121e");
 QColor roleColor(const QString&r){
     static const QMap<QString,QColor> colors{{"Expert","#42d6c4"},{"Shared","#86e7a2"},{"Shared gate","#f1d182"},{"Attention","#7d9cfb"},{"Router","#f2b763"},{"Feedforward","#aa8cf9"},{"Norm","#8899ad"},{"Scale","#e9849e"},{"Embedding","#81c1ec"},{"Output","#c4e47f"},{"Auxiliary","#d1a5ff"},{"Other","#7a91ad"}};
     return colors.value(r,colors["Other"]);
@@ -94,17 +94,16 @@ QVector<Block> blocks(const Model&m,ViewMode mode,int sl,int st,int separation,f
     const ExplodedLayout banks(groups.size(),activeRoles.size(),separation,aspect);
     float gap=.48f,mid=(groups.size()-1)*.5f;
     for(int j=0;j<groups.size();j++){const auto&g=groups[j];const auto&byRole=g.roleBytes;const auto&visibleRoles=activeRoles;
-      float baseY=(j-mid)*gap;int k=0;float stepX=mode==ViewMode::Stack?1.1f:1.75f;
+      float baseY=(j-mid)*gap;int k=0;constexpr float stackPitch=1.1f;
       for(const auto&role:visibleRoles){
         int lane=k++;if(!byRole.contains(role))continue;U64 roleBytes=byRole.value(role);
-        float x=(lane-(visibleRoles.size()-1)*.5f)*stepX;
-        float z=mode==ViewMode::Stack?0.f:float((k%2)*.75-.375);
+        float x=(lane-(visibleRoles.size()-1)*.5f)*stackPitch;
         float depth=scale(roleBytes)*.77f+1.5f;
         float h=mode==ViewMode::Stack?.25f:.29f;
         bool chosen=sl>=g.first&&sl<=g.last;
         // One slab element per actual role in layer or bounded consecutive layer group.
-        const auto pos=mode==ViewMode::Exploded?banks.location(j,lane):QVector3D(x,baseY+h/2,z);
-        out<<Block{pos,QVector3D(mode==ViewMode::Exploded?1.36f:stepX*.88f,h,depth),roleColor(role),g.first,-1,role,g.first==g.last?m.groupLabel(g.first):m.groupLabel(g.first)+" … "+m.groupLabel(g.last),roleBytes,chosen};
+        const auto pos=mode==ViewMode::Exploded?banks.location(j,lane):QVector3D(x,baseY+h/2,0);
+        out<<Block{pos,QVector3D(mode==ViewMode::Exploded?1.36f:stackPitch*.88f,h,depth),roleColor(role),g.first,-1,role,g.first==g.last?m.groupLabel(g.first):m.groupLabel(g.first)+" … "+m.groupLabel(g.last),roleBytes,chosen};
       }
     }return out;
 }
@@ -155,7 +154,7 @@ void AtlasViewport::paintEvent(QPaintEvent*){
     QPointF center=stage.center()-range.center()*scale;
     auto project=[&](QVector3D v){return center+QPointF(v.x()*scale,-v.y()*scale);};
     // floor reference grid is only an orientation aid.
-    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));p.setPen(QPen(QColor(54,85,109,65),1));float minY=mode_==ViewMode::Exploded?-(shelving.rows-1)*.5f*shelving.yPitch-.46f:mode_==ViewMode::Layer?-.18f:-(model_->layers.size()>128?128:model_->layers.size())*(mode_==ViewMode::Stack?.48f:1.22f)*.5f-.28f;
+    p.save();p.setClipRect(QRect(0,76,width(),qMax(1,captionTop-76)));p.setPen(QPen(QColor(54,85,109,65),1));float minY=mode_==ViewMode::Exploded?-(shelving.rows-1)*.5f*shelving.yPitch-.46f:mode_==ViewMode::Layer?-.18f:-(model_->layers.size()>128?128:model_->layers.size())*.48f*.5f-.28f;
     for(int i=-8;i<=8;i++){p.drawLine(project(rotate(QVector3D(-8,minY,i))),project(rotate(QVector3D(8,minY,i))));p.drawLine(project(rotate(QVector3D(i,minY,-8))),project(rotate(QVector3D(i,minY,8))));}
     p.restore();
     if(mode_==ViewMode::Exploded){
@@ -316,7 +315,7 @@ void MainWindow::build(){
     stack_->setChecked(true);stack_->setShortcut(QKeySequence("Alt+1"));explode_->setShortcut(QKeySequence("Alt+2"));layerButton_->setShortcut(QKeySequence("Alt+3"));
     connect(stack_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Stack);});connect(explode_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Exploded);});connect(layerButton_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Layer);});
     auto*fit=button("Fit");fit->setToolTip("Reset camera view");connect(fit,&QPushButton::clicked,this,[this]{viewport_->resetCamera();});mhead->addWidget(fit);ml->addLayout(mhead);
-    metrics_=label("— tensors     ·     — layers     ·     — storage","muted");ml->addWidget(metrics_);
+    auto*metricRow=new QHBoxLayout;metrics_=label("— tensors     ·     — layers     ·     — storage","muted");metrics_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);metricRow->addWidget(metrics_,1);focusTensor_=button("Focus tensor","mode");focusTensor_->setAccessibleName("Focus selected tensor");focusTensor_->setToolTip("Focus a tensor chosen in the hierarchy or Layer view (Alt+4). Return to the original model camera.");focusTensor_->setShortcut(QKeySequence("Alt+4"));focusTensor_->setEnabled(false);connect(focusTensor_,&QPushButton::clicked,this,[this]{chooseTensorFocus();});metricRow->addWidget(focusTensor_);ml->addLayout(metricRow);
     viewport_=new AtlasViewport;viewport_->onPick=[this](int l,int t){if(t>=0)selectTensor(t);else selectLayer(l);};ml->addWidget(viewport_,1);
     viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});spreadControls_=new QWidget;auto*spreadLayout=new QHBoxLayout(spreadControls_);spreadLayout->setContentsMargins(0,0,0,0);spreadLayout->setSpacing(7);
     auto*spreadLabel=label("Separation","small");auto*spread=new QSlider(Qt::Horizontal);spread->setObjectName("atlasSpread");spread->setAccessibleName("Exploded role lane separation");
@@ -379,6 +378,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
   ExportResult r;try{r=exportExpertMoex(*model_,*binding_,slot,path);}catch(...){QApplication::restoreOverrideCursor();throw;}QApplication::restoreOverrideCursor();error_.clear();footer_->setText(QString("Verified MOEX v2 · %1 chunks · %2").arg(r.chunks).arg(humanBytes(r.bytes)));footer_->setToolTip("SHA-256 "+r.fileHash);
   if(dialog){QMessageBox::information(this,"MOEX export verified",QString("Expert %1 exported to:\n%2\n\nReadback verified %3 chunks.\nSHA-256: %4").arg(slot).arg(r.path).arg(r.chunks).arg(r.fileHash));}
   return true;}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),dialog);return false;}}
+#include "tensor-focus.inc"
 #include "evidence-view.inc"
 #include "probe-view.inc"
 #include "interchange-view.inc"
@@ -446,7 +446,7 @@ void MainWindow::showSample(const Sample&s){heatmap_->setSample(s);rawValues_->c
 void MainWindow::invalidateSample(const QString&e){heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->stale=true;model_->verifiedArchive=false;binding_.reset();updateStatus();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
 void MainWindow::verifySelectedSample(){if(!model_||selectedTensor_<0||model_->stale)return;auto snapshot=std::make_shared<Model>(*model_);int ti=selectedTensor_;auto result=std::make_shared<Sample>();
     runJob("Rechecking local sample…",[snapshot,ti,result](const Progress&p){*result=sample(*snapshot,ti,768,p);},[this,result](const QString&e){if(e.isEmpty())showSample(*result);else if(e=="Cancelled")footer_->setText("Sample canceled");else invalidateSample(e);});}
-void MainWindow::updateStatus(){if(redirect_)redirect_->setVisible(model_&&model_->editableCheckpoint()&&binding_&&binding_->count>1);if(probe_)probe_->setVisible(model_&&model_->canProbe());if(interchange_){interchange_->setVisible(model_&&!model_->stale&&(model_->verifiedArchive||model_->expertInterchange));interchange_->setText(model_&&model_->expertInterchange?"Restore original .moex…":"Save standalone expert tensors…");}if(materialize_)materialize_->setVisible(model_&&!model_->stale&&!model_->shards.isEmpty());if(granitePreset_)granitePreset_->setVisible(model_&&!model_->stale&&knownGraniteCandidate(*model_));if(routerButton_)routerButton_->setEnabled(model_&&model_->editableCheckpoint()&&binding_&&binding_->count>1);if(transferButton_)transferButton_->setEnabled(model_&&model_->editableCheckpoint()&&bool(binding_));if(!model_){formatBadge_->setText("NO CHECKPOINT");bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}
+void MainWindow::updateStatus(){if(focusTensor_)focusTensor_->setEnabled(model_&&!model_->stale&&selectedTensor_>=0);if(redirect_)redirect_->setVisible(model_&&model_->editableCheckpoint()&&binding_&&binding_->count>1);if(probe_)probe_->setVisible(model_&&model_->canProbe());if(interchange_){interchange_->setVisible(model_&&!model_->stale&&(model_->verifiedArchive||model_->expertInterchange));interchange_->setText(model_&&model_->expertInterchange?"Restore original .moex…":"Save standalone expert tensors…");}if(materialize_)materialize_->setVisible(model_&&!model_->stale&&!model_->shards.isEmpty());if(granitePreset_)granitePreset_->setVisible(model_&&!model_->stale&&knownGraniteCandidate(*model_));if(routerButton_)routerButton_->setEnabled(model_&&model_->editableCheckpoint()&&binding_&&binding_->count>1);if(transferButton_)transferButton_->setEnabled(model_&&model_->editableCheckpoint()&&bool(binding_));if(!model_){formatBadge_->setText("NO CHECKPOINT");bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}
     modelName_->setText(trimmed(model_->filename,37));modelName_->setToolTip(model_->path);subtitle_->setText(model_->architecture.isEmpty()?model_->provenance:model_->architecture);
     formatBadge_->setText(model_->format.toUpper()+(model_->stale?" · REOPEN REQUIRED":model_->verifiedArchive?" · VERIFIED AT OPEN":""));
     sourceBadge_->setText(model_->stale?"SOURCE CHANGED · REOPEN":fixture_?"SYNTHETIC TEST FIXTURE":"LOCAL · READ ONLY");fileState_->setText(model_->format+" · "+humanBytes(model_->fileBytes)+"\n"+(model_->stale?"Current file no longer matches opened identity.":model_->verifiedArchive?"All chunks verified at open; each viewed chunk rechecked.":"Metadata and byte ranges validated; no model inference."));

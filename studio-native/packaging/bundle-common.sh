@@ -10,6 +10,7 @@ copy_bundle_data() {
   done
   cp "$self/README.md" "$dest/README.md"
   cp "$self/docs/NO-TRAINING-TRANSFERS.md" "$dest/docs/"
+  cp "$self/docs/TENSOR-FOCUS.md" "$self/docs/QA-TENSOR-FOCUS.json" "$dest/docs/"
   cp "$self/docs/INSTALLING.md" "$dest/docs/"
   cp "$self/docs/GRANITE-EXPERT-EXPORT.md" "$self/docs/QA-GRANITE-EXPERT.json" "$self/docs/QA-SMOLLM2.json" "$dest/docs/"
   cp "$self/docs/EVIDENCE-DESK.md" "$self/docs/OBSERVED-ROUTING.md" "$self/docs/QA-OBSERVED-ROUTING.json" "$dest/docs/"
