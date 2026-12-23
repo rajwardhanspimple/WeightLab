@@ -13,6 +13,8 @@ On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config 
 
 ## Features
  
+- [Routed Response Lab](docs/ROUTED-STUDY.md) compares the pinned trained Granite Base MoE block and two reported same-architecture expert conditions on explicit diagnostic vectors, without writing weights or rerunning a token holdout.
+ 
 - **Tensor Focus** (Alt+4) opens a dedicated, orbitable stored-shape plate with exact source ranges, peer selection and a return to the original camera. See [Tensor Focus](docs/TENSOR-FOCUS.md).
 
 - Local SafeTensors and little-endian GGUF v2/v3 header parsing, with bounded, validated file ranges. No whole-model load for inspection; preview is a bounded exact prefix, and unsupported quantized layouts display raw bytes rather than invented weights.

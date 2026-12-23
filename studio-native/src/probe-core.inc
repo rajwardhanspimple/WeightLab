@@ -1,3 +1,11 @@
+namespace {
+void readProbeInputs(int H,const QString&inputs,QStringList&labels,QVector<QVector<double>>&xs,QString&inputHash){
+    if(inputs.isEmpty()){labels=QStringList{"Zero control","First coordinate","Last coordinate","Centered periodic"};xs=QVector<QVector<double>>(4,QVector<double>(H,0.));xs[1][0]=1;xs[2][H-1]=1;for(int j=0;j<H;++j)xs[3][j]=double(((j*7+3)%17)-8)/8;}
+    else{QFile in(inputs);require(in.open(QIODevice::ReadOnly)&&in.size()>0&&in.size()<=qint64(MiB),"Probe JSON missing or exceeds 1 MiB");auto raw=in.readAll();inputHash=digest(raw);auto data=object(raw);fields(data,{"schema","vectors"});auto rows=data["vectors"].toArray();
+        require(data["schema"]=="weightlab.probes/1"&&rows.size()>=1&&rows.size()<=8,"Expected one to eight weightlab.probes/1 vectors");for(const auto&v:rows){auto o=v.toObject();fields(o,{"label","values"});auto n=o["label"].toString();require(!n.trimmed().isEmpty()&&n.size()<=100&&!labels.contains(n),"Invalid or duplicate vector label");auto a=o["values"].toArray();require(a.size()==H,"Wrong probe hidden width");QVector<double>x;
+            for(const auto&element:a){double z=element.toDouble(std::numeric_limits<double>::quiet_NaN());require(std::isfinite(z)&&std::abs(z)<=1e6,"Probe values must be finite, magnitude ≤1,000,000");x<<z;}labels<<n;xs<<x;}}
+}
+}
 // A verified float SwiGLU capsule, evaluated only on explicit hidden-coordinate probes.
 QJsonObject probeExpert(const QString&path,const QString&inputs,const QString&expected,const Progress&pg){
     QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.size()>=65&&U64(f.size())<=64*MiB,"Probe Lab requires a MOEX no larger than 64 MiB");
@@ -7,10 +15,7 @@ QJsonObject probeExpert(const QString&path,const QString&inputs,const QString&ex
     require((b.precision=="F32"||b.precision=="BF16"||b.precision=="F16")&&m.tensors.size()==3,"Only F32, BF16 and F16 bias-free SwiGLU projections are supported");
     require(H>0&&F>0&&H<=4096&&F<=4096&&U64(H)*U64(F)<=2097152,"Probe limit: 4,096 coordinates per axis and 2,097,152 coefficients per projection");
     QStringList labels;QVector<QVector<double>> xs;QString inputHash;
-    if(inputs.isEmpty()){labels=QStringList{"Zero control","First coordinate","Last coordinate","Centered periodic"};xs=QVector<QVector<double>>(4,QVector<double>(H,0.));xs[1][0]=1;xs[2][H-1]=1;for(int j=0;j<H;++j)xs[3][j]=double(((j*7+3)%17)-8)/8;}
-    else{QFile in(inputs);require(in.open(QIODevice::ReadOnly)&&in.size()>0&&in.size()<=qint64(MiB),"Probe JSON missing or exceeds 1 MiB");auto raw=in.readAll();inputHash=digest(raw);auto data=object(raw);fields(data,{"schema","vectors"});auto rows=data["vectors"].toArray();
-        require(data["schema"]=="weightlab.probes/1"&&rows.size()>=1&&rows.size()<=8,"Expected one to eight weightlab.probes/1 vectors");for(const auto&v:rows){auto o=v.toObject();fields(o,{"label","values"});auto n=o["label"].toString();require(!n.trimmed().isEmpty()&&n.size()<=100&&!labels.contains(n),"Invalid or duplicate vector label");auto a=o["values"].toArray();require(a.size()==H,"Wrong probe hidden width");QVector<double>x;
-            for(const auto&element:a){double z=element.toDouble(std::numeric_limits<double>::quiet_NaN());require(std::isfinite(z)&&std::abs(z)<=1e6,"Probe values must be finite, magnitude ≤1,000,000");x<<z;}labels<<n;xs<<x;}}
+    readProbeInputs(H,inputs,labels,xs,inputHash);
     QMap<QString,QVector<double>> weights;const auto chunks=m.archiveManifest["chunks"].toArray();
     for(int i=0;i<m.tensors.size();++i){const auto&t=m.tensors[i];bool down=t.name=="down.weight";require((down||t.name=="up.weight"||t.name=="gate.weight")&&!weights.contains(t.name)&&t.shape==QVector<U64>{U64(down?H:F),U64(down?F:H)}&&t.dtype==b.precision,"Unsupported projection");
         auto raw=exact(f,t.offset,t.bytes);require(digest(raw)==chunks[i].toObject()["sha256"].toString(),"Projection changed since validation");auto&w=weights[t.name];w.resize(int(t.elements));
