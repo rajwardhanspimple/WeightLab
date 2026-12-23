@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"
+#include "quant-lens.hpp"
 #include <QtEndian>
 #include <algorithm>
 #include <limits>
@@ -301,5 +302,6 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "catalog-core.inc"
 #include "probe-core.inc"
 #include "routed-lab.inc"
+#include "quant-lens-core.inc"
 #include "expert-interchange.inc"
 }
