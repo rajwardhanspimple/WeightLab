@@ -29,7 +29,7 @@ struct Model {
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
-    bool verifiedArchive=false,expertInterchange=false,stale=false;
+    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;
@@ -38,7 +38,7 @@ struct Model {
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
     bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
-    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale;}
+    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale&&!readOnlySourceShard;}
     void index();
 };
 struct Sample {
@@ -101,6 +101,8 @@ QJsonObject studyGraniteRouterBias(const QString&index,const QString&archive,con
 QJsonObject contrastGraniteTokens(const QString&index,const QString&archive,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
+bool knownOlmoeShardCandidate(const Model&);
+QJsonObject exportOlmoeShard(const QString&index,const QString&config,const QString&shard,int layer,int slot,const QString&output,const Progress&progress={});
 bool knownGraniteCandidate(const Model&);
 Binding knownGraniteBinding(const QString&path,int layer,const Progress&progress={});
 QString hashFile(const QString &path,const Progress& progress={});

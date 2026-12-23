@@ -14,6 +14,7 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
     if(!destination.isEmpty()){QFileInfo d(destination);require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!d.exists()&&!d.isSymLink(),"Choose a new SafeTensors output; no overwrite");}
     require(a>=0&&b>=0&&a<binding.count&&b<binding.count&&a!=b,"Select two different valid expert slots");
     QFile src(path);require(src.open(QIODevice::ReadOnly),readError(path));auto m=readModelOpen(src,path,pg);
+    require(!m.readOnlySourceShard&&binding.source["profile"]!=ArchiveOnlyProfile,"Router editing is disabled for export-only sources and partial checkpoints");
     require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Reindex requires a single bound SafeTensors file up to 4 GiB");
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router edit identity")==binding.sha,"Target bytes do not match trusted binding");
     auto L=boundSlot(m,binding,a),R=boundSlot(m,binding,b);require(L.size()==R.size(),"Incomplete expert dependency sets");

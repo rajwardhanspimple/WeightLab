@@ -246,6 +246,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Export expert .moex. [Offline guide](GRANITE-EXPERT-EXPORT.md).
 
+### Export a trained OLMoE shard expert
+
+    weightlab-studio --export-olmoe-expert INDEX CONFIG SHARD_03 LAYER EXPERT NEW.moex
+
+**Result:** New export-only .moex plus weightlab.olmoe-shard-export/1 with exact source matrices and synthetic router controls.
+
+**Limit:** Only the pinned complete third shard and layers 12–15, not all model weights. Top eight weights are not renormalized. No target staging or router editing.
+
+**In Studio:** Export pinned OLMoE shard expert. [Offline guide](OLMOE-SHARD-EXPORT.md).
+
 ### Convert a portable expert container
 
     weightlab-studio --bridge-expert INPUT NEW_OUTPUT
