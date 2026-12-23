@@ -1,3 +1,4 @@
+#include "batch-plan.hpp"
 #include "core.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"

@@ -22,3 +22,5 @@ To reproduce the optional independent math, capture a full native JSON with the 
     node tests/granite-token-score-oracle.mjs --conditions ORT_WITNESS BASE_DIRECTORY NEW_QA_DIRECTORY ORIGINAL_INSTRUCT.safetensors NATIVE_FULL_REPORT.json
 
 Model-derived temporary ONNX graphs are local only. Keep the same [reference dependencies and privacy precautions](WHOLE-TOKEN-SCORE.md). This fresh small experiment is distinct from [previously imported corpus evaluation reports](EVIDENCE-DESK.md).
+
+The [verified layer-major solver](VERIFIED-FORWARD-PASSES.md) avoids repeated authenticated tensor rereads while preserving separate forward states, complete original-file verification and exact outputs.
