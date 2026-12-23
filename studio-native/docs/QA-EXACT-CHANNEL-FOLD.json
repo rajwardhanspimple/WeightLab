@@ -1,0 +1,60 @@
+{
+  "scope": "Deliberately expanded derived test fixture, not a smaller native Granite or a publisher model. Real Granite trained gate/up/down used unchanged except an explicit duplicate and exact halved down column.",
+  "trainedArchiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+  "profile": "BF16",
+  "trainedOriginalWidth": 512,
+  "artificialSourceWidth": 513,
+  "coalesced": [
+    37,
+    512
+  ],
+  "unchangedHidden": 1024,
+  "actualFactorizationOfUnmodifiedTrainedArchive": false,
+  "verifiedReexportProjectionBytes": 3145728,
+  "checkedResponseCoordinates": 4096,
+  "maximumAbsAccumulationDifference": 7.047314121155779e-19,
+  "stageSize": 6300659,
+  "protectedBytes": 3154931,
+  "unchangedOriginals": true,
+  "canStageFromAssessment": false,
+  "unmodifiedTrainedAssessment": {
+    "requestedWidth": 511,
+    "planFound": false
+  },
+  "actualNativeUI": {
+    "environment": "Qt 5 offscreen, Debian, at 150%",
+    "logicalWorkArea": [
+      533,
+      400
+    ],
+    "priorReviewLogical": [
+      750,
+      515
+    ],
+    "priorStageY": [
+      463,
+      498
+    ],
+    "fixedReviewLogical": [
+      513,
+      356
+    ],
+    "fixedStageY": [
+      311,
+      346
+    ],
+    "assessmentOriginalRefused": true,
+    "assessmentDerivedPair": [
+      37,
+      512
+    ],
+    "fullStagedFileCompared": true,
+    "copiedOutputBindingMatched": true,
+    "nativeSuiteScales": [
+      1,
+      1.25,
+      1.5
+    ],
+    "syntheticPNGCountPerScale": 49
+  }
+}

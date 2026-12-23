@@ -6,7 +6,7 @@ double coeff(int role,int ch,int h,int slot,bool inert,bool tiny){
     return ((ch*7+h*3+role*5+slot*2)%23+1)*((h+ch+role)%2?-1.:1.)/32.;
 }
 File make(const QString&path,const Binding&orig,const QString&dtype,const QVector<int>&map,
-          const QString&parent,bool inert,bool tiny=false,bool falseWitness=false){
+          const QString&parent,bool inert,bool tiny=false,bool falseWitness=false,const std::function<double(int,int,int,int)>&custom={}){
     File f;f.path=path;f.b=orig;f.b.intermediate=map.size();f.b.precision=dtype;
     f.b.source["checkpoint"]="weightlab/neutral-width-oracle";f.b.source["revision"]="axis-controls-v1";
     f.b.source["intermediate"]=map.size();f.b.source["precision"]=dtype;
@@ -19,6 +19,7 @@ File make(const QString&path,const Binding&orig,const QString&dtype,const QVecto
         QByteArray data;int rows=role==2?d:w,cols=role==2?w:d;
         for(int r=0;r<rows;++r)for(int c=0;c<cols;++c){int channel=role==2?c:r,h=role==2?r:c;
             int source=map[channel];double value=slot==0&&source<0?0.:coeff(role,slot==0?source:channel,h,slot,inert,tiny);
+            if(custom)value=custom(role,slot==0?source:channel,h,slot);
             if(falseWitness&&slot==0&&role==0&&r==0&&c==0)value=.8125;
             data+=numerical_oracle::encode(value,dtype);}
         QStringList names{"gate","up","down"};int off=add(QString("model.layers.0.mlp.experts.%1.%2_proj.weight").arg(slot).arg(names[role]),dtype,{rows,cols},data);

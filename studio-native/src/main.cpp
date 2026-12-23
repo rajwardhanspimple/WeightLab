@@ -10,6 +10,7 @@
 #include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
+#include <QtGui/QScreen>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
@@ -77,6 +78,7 @@ void verifyRoleTaxonomy(){
 #include "transfer-tests.inc"
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
+#include "exact-fold-tests.inc"
 #include "router-tests.inc"
 #include "redirect-tests.inc"
 #include "scope-tests.inc"
@@ -111,7 +113,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
     verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
-    verifyNeutralWidth(fd,tmp.path(),proof);
+    verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
     verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
@@ -221,6 +223,9 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--study-granite-router-bias"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if((a.size()!=6&&a.size()!=7)||(a.size()==7&&a[6]!="--full-logits")){std::cerr<<"Usage: --study-granite-router-bias BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]\n";return 2;}
     try{auto r=studyGraniteRouterBias(a[2],a[3],parseReplayTokens(a[4]),checkedRouterBias(a[5]),a.size()==7);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--assess-exact-width"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=4){std::cerr<<"Usage: --assess-exact-width VERIFIED_ARCHIVE.moex SMALLER_WIDTH\n";return 2;}try{bool ok=false;int width=a[3].toInt(&ok);require(ok,"Integer width expected");std::cout<<QJsonDocument(inspectExactWidth(a[2],width)).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   if(argc>=2&&QByteArray(argv[1])=="--catalog-only"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --catalog-only INDEX [EXACT_TENSOR_NAME]\n";return 2;}
