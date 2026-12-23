@@ -301,6 +301,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "materialize.inc"
 #include "catalog-core.inc"
 #include "probe-core.inc"
+#include "width-study-core.inc"
 #include "routed-lab.inc"
 #include "quant-lens-core.inc"
 #include "expert-interchange.inc"
