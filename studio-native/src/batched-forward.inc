@@ -1,7 +1,7 @@
 // Advance all requested conditions one decoder layer at a time. Inputs and verified
 // weights can be shared; attention, router decisions, expert outputs and state never are.
 QVector<QJsonObject> forwardArms(const ScoreSource&src,const QVector<int>&tokenIds,bool include,
-                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr){
+                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr,double fixedOffset=0,QJsonArray*interventions=nullptr){
     require(tokenIds.size()>=2&&tokenIds.size()<=5&&!arms.isEmpty()&&arms.size()<=4,"Unsupported token or condition count");
     const int H=1024,F=512,E=32,T=tokenIds.size()-1,A=arms.size();const U64 plane=U64(H)*F*2;
     const auto embeddings=scoreTensor(src,"model.embed_tokens.weight",{49152,1024},pg);
@@ -28,7 +28,9 @@ QVector<QJsonObject> forwardArms(const ScoreSource&src,const QVector<int>&tokenI
             // Even equal identity conditions run the operators independently.
             const Progress armProgress=pg?Progress([&](const QString&stage,U64 n,U64 limit){return pg(QString("%1 · layer %2 · %3").arg(armName(arms[a])).arg(layer).arg(stage),n,limit);}):Progress{};
             causal<<causalPrefix(w,armProgress,branches[a].states);
-            routed<<fullRoutes(gate,causal[a].routerInput,E,8);
+            const bool adjust=layer==0&&arms[a]==TokenArm::InstructBiased;
+            require(!adjust||interventions,"Missing intervention audit");
+            routed<<fullRoutes(gate,causal[a].routerInput,E,8,adjust?fixedOffset:0,adjust?interventions:nullptr);
             scheduleForwardUses(uses,arms[a],a,layer,routed[a].ids);
         }
         for(int physical=0;physical<34;physical++){

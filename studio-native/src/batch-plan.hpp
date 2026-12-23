@@ -1,16 +1,16 @@
 #pragma once
 #include "core.hpp"
 namespace wl {
-enum class TokenArm { Original, Identity, Sibling, Instruct };
+enum class TokenArm { Original, Identity, Sibling, Instruct, InstructBiased };
 inline QString armName(TokenArm a) {
-    switch(a) {case TokenArm::Original:return "Original";case TokenArm::Identity:return "Identity";case TokenArm::Sibling:return "Sibling";case TokenArm::Instruct:return "Instruct";}
+    switch(a) {case TokenArm::Original:return "Original";case TokenArm::Identity:return "Identity";case TokenArm::Sibling:return "Sibling";case TokenArm::Instruct:return "Instruct";case TokenArm::InstructBiased:return "Instruct with fixed router offset";}
     throw Error("Unknown token condition");
 }
 // Slots are local to a layer. Pool IDs 32/33 are internal staging IDs, never routed slots.
 inline int storedSource(TokenArm arm,int layer,int slot) {
     if(layer || slot)return slot;
     if(arm==TokenArm::Sibling)return 1;
-    if(arm==TokenArm::Instruct)return 32;
+    if(arm==TokenArm::Instruct||arm==TokenArm::InstructBiased)return 32;
     if(arm==TokenArm::Identity)return 33;
     return slot;
 }

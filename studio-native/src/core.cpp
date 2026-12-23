@@ -1,3 +1,4 @@
+#include "router-bias.hpp"
 #include "kimi-preflight.hpp"
 #include "batch-plan.hpp"
 #include "core.hpp"
