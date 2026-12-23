@@ -127,7 +127,8 @@ private:
     void chooseBinding();
     void chooseExport();
     void chooseTransfer();
-    void chooseReindex();
+    void chooseReindex(bool routerOnly=false);
+    QPushButton*redirect_=nullptr;
     void chooseGranitePreset();
     void chooseProbe();
     QPushButton*probe_=nullptr;
