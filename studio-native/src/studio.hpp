@@ -163,7 +163,7 @@ private:
     void chooseTransfer();
     void chooseReindex(bool routerOnly=false);
     QPushButton*redirect_=nullptr;
-    void chooseGranitePreset();
+    void chooseGranitePreset();void chooseOlmoeExport();
     void chooseProbe();
     void chooseExpertOrbit();
     QPushButton*expertOrbit_=nullptr;
@@ -183,7 +183,7 @@ private:
     QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
     QPushButton*materialize_=nullptr,*routedStudy_=nullptr;
-    QPushButton*granitePreset_=nullptr;
+    QPushButton*olmoeExport_=nullptr,*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);

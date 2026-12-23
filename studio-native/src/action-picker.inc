@@ -8,7 +8,7 @@ protected:void keyPressEvent(QKeyEvent*e)override{if(e->modifiers()==Qt::NoModif
 void MainWindow::chooseAction(){
     if(jobThread_){fail("Finish or cancel the current local operation first.",false);return;}
     struct Item{QString group,title,note,need;std::function<void()>run;};QVector<Item> all;
-    const bool opened=model_&&!model_->stale,single=opened&&model_->editableCheckpoint(),bound=single&&bool(binding_);
+    const bool opened=model_&&!model_->stale,single=opened&&model_->editableCheckpoint(),bound=single&&bool(binding_),writable=bound&&binding_->source["profile"]!=ArchiveOnlyProfile;
     auto add=[&](QString g,QString title,QString note,bool ready,QString need,std::function<void()> fn){all.append({g,title,note,ready?QString{}:need,fn});};
     add("Help","Browse offline workflow guide","Find what each command reads, computes or writes. Copying a template never runs it.",true,{},[this]{showWorkflowGuide(this);});
     add("Files","Open checkpoint or archive","Browse a local file or sharded SafeTensors index.",true,{},[this]{chooseFile();});
@@ -23,9 +23,10 @@ void MainWindow::chooseAction(){
     add("Atlas","Focus selected tensor","Inspect exact stored shape, role family and source interval.",opened&&selectedTensor_>=0,"Select a tensor in the hierarchy or Layer view.",[this]{chooseTensorFocus();});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});
     add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a full single-file SafeTensors checkpoint, not a standalone expert.",[this]{chooseBinding();});
+    add("Expert","Export pinned OLMoE shard expert","Archive one complete expert; verify the whole third shard, not the full model.",opened&&model_->readOnlySourceShard,"Open the pinned OLMoE third shard with its configuration and index beside it.",[this]{chooseOlmoeExport();});
     add("Binding","Verify known Granite profile","Verify the pinned publisher checkpoint and choose a layer.",single&&knownGraniteCandidate(*model_),"Requires the supported Granite Instruct checkpoint.",[this]{chooseGranitePreset();});
     add("Expert","Export expert .moex","Write one bound expert and verify the new archive.",bound,"Open a single-file checkpoint and load its matching binding.",[this]{chooseExport();});
-    add("Expert","Compare incoming expert","Review an incoming archive against this bound target.",bound,"Open a single-file checkpoint and load its matching binding.",[this]{chooseTransfer();});
+    add("Expert","Compare incoming expert","Review an incoming archive against this bound target.",writable,"Open a single-file checkpoint and load its matching binding.",[this]{chooseTransfer();});
     add("Expert","Exchange MOEX and standalone SafeTensors","Write a verified new tensor file or restore the original expert archive. No model or numeric changes.",opened&&(model_->verifiedArchive||model_->expertInterchange),"Open a verified .moex or a labeled expert interchange first.",[this]{chooseInterchange();});
     add("Expert","Probe expert response","Run an isolated SwiGLU operator on explicit diagnostic vectors.",opened&&model_->canProbe(),"Open a verified F32, F16 or BF16 .moex expert archive.",[this]{chooseProbe();});
     add("Atlas","Explore bound expert orbit","See physical per-slot gate, up and down slices, not routing traffic.",opened&&model_->editableCheckpoint()&&bool(binding_),"Open one checkpoint and load its exact binding.",[this]{chooseExpertOrbit();});
@@ -37,8 +38,8 @@ void MainWindow::chooseAction(){
     add("Expert","Study narrower expert width","Compare same-basis mathematical width reduction without training or file changes.",opened&&model_->canProbe(),"Open a verified floating-point MOEX expert.",[this]{chooseWidthStudy();});
     add("Expert","Inspect quantized weights","Decode one stored NVFP4 block using its verified packed bytes and scales.",opened&&canQuantLens(*model_),"Open a verified narrow NVFP4 MOEX (up to 192 MiB).",[this]{chooseQuantLens();});
     add("Study","Compare routed Granite responses","Evaluate the pinned Base layer-0 mixture on explicit inputs, using the two original checkpoints. No write.",opened&&knownRoutedBase(*model_),"Open the pinned local two-shard Granite Base index.",[this]{chooseRoutedStudy();});
-    add("Router","Exchange router and experts","Move both expert identities and router rows together.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex();});
-    add("Router","Redirect router traffic only","Deliberately change two gate rows; all expert weights stay fixed.",bound&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex(true);});
+    add("Router","Exchange router and experts","Move both expert identities and router rows together.",writable&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex();});
+    add("Router","Redirect router traffic only","Deliberately change two gate rows; all expert weights stay fixed.",writable&&binding_->count>1,"Requires a matching binding with multiple routed slots.",[this]{chooseReindex(true);});
     QDialog d(this);d.setWindowTitle("WeightLab · Studio actions");d.setAccessibleName("Search Studio actions");auto*layout=new QVBoxLayout(&d);layout->addWidget(label("STUDIO ACTIONS   /   CTRL + K","eyebrow"));layout->addWidget(label("What do you want to do?","hero"));
     auto*q=new ActionFilter;q->setPlaceholderText("Filter actions: shards, evidence, router, layer…");q->setAccessibleName("Filter Studio actions");layout->addWidget(q);
     auto*list=new QListWidget;list->setAccessibleName("Available and unavailable Studio actions");layout->addWidget(list,1);auto*info=label("","small");info->setWordWrap(true);info->setAccessibleName("Selected action requirement");layout->addWidget(info);

@@ -1,0 +1,46 @@
+{
+  "scope": "Two real trained OLMoE expert endpoints from one authenticated public shard. Synthetic hidden-vector diagnostics only, no full model, tokens or training.",
+  "publisherRevision": "6d84c48581ece794365f2b8e9cfb043c68ade9c5",
+  "verifiedShardBytes": 3843741912,
+  "shardSHA256": "a9abac4ac1b55c9adabac721a02fa39971f103eea9a65c310972b1246de76e04",
+  "matchedHeaderAndIndex": 875,
+  "completeLayerExpertAndRouterDescriptors": 772,
+  "exactStoredProjectionBytes": 25165824,
+  "isolatedCoordinates": 12288,
+  "maximumAbsoluteCoordinateDifference": 1.457167719820518e-16,
+  "selectedRouterRecords": 48,
+  "refusedControls": 12,
+  "verifiedUnchangedInput": true,
+  "cases": [
+    {
+      "layer": 12,
+      "expert": 0,
+      "exportSHA256": "30d5b32151a81908bdd5bf84fbb307cd5b4e2b418c890b65c71bd9745a7bf794",
+      "routerSelectedMass": [
+        0.125,
+        0.12696743878267003,
+        0.19767473501423985
+      ]
+    },
+    {
+      "layer": 15,
+      "expert": 63,
+      "exportSHA256": "a43a7a5bbec84bbbd6e93a7c1ece02a2d556082accad244201940047f4e938d8",
+      "routerSelectedMass": [
+        0.125,
+        0.12705858775475326,
+        0.20590128087509207
+      ]
+    }
+  ],
+  "actualNativeUI": {
+    "platform": "Debian, native Qt offscreen, 150%",
+    "layer": 13,
+    "expert": 27,
+    "threeExactPhysicalProjectionBytes": 12582912,
+    "outputSHA256": "7ddfc3b937feb2940307f8d0122112311914007a60af88d1fd76bcd76f61048a",
+    "cancelledDuringWholeShardVerification": true,
+    "noOutputAfterCancel": true,
+    "sourceSelectionPreserved": true
+  }
+}

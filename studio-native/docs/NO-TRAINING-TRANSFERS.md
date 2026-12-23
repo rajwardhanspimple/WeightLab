@@ -55,3 +55,5 @@ The Transfer Lab contracts above do **not** modify the router. Router Lab is a s
 For ideal finite arithmetic and non-tied top-k, the logits and their associated expert functions are permuted together, leaving the routed mixture unchanged. This is not a guarantee at ties: if the runtime breaks ties by its numerical slot ID at a top-k boundary, a different expert may win. Device kernels/reduction may also change floating-point roundoff. The synthetic test evaluates 32 untied 6D inputs and an explicit tied nonzero input; the latter *does* change the output in the index-tiebreak reference. Do not treat a successful byte plan as whole-model quality validation.
 
 For same-basis, same-dtype contractions, see [Exact channel contraction](EXACT-CHANNEL-FOLD.md): a verified duplicate activation pair can also be folded when every down sum is exactly representable. This does not broaden the target-witness rules.
+
+[Export-only expert archives](OLMOE-SHARD-EXPORT.md) are not a fifth edit contract. They and recognized partial OLMoE shards are excluded from target staging and router edits.

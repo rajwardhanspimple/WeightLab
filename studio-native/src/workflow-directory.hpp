@@ -248,6 +248,16 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Export expert .moex"
     },
     {
+      "command": "--export-olmoe-expert",
+      "arguments": "INDEX CONFIG SHARD_03 LAYER EXPERT NEW.moex",
+      "category": "write",
+      "title": "Export a trained OLMoE shard expert",
+      "receipt": "New export-only .moex plus weightlab.olmoe-shard-export/1 with exact source matrices and synthetic router controls.",
+      "limits": "Only the pinned complete third shard and layers 12–15, not all model weights. Top eight weights are not renormalized. No target staging or router editing.",
+      "guide": "docs/OLMOE-SHARD-EXPORT.md",
+      "gui": "Export pinned OLMoE shard expert"
+    },
+    {
       "command": "--bridge-expert",
       "arguments": "INPUT NEW_OUTPUT",
       "category": "write",

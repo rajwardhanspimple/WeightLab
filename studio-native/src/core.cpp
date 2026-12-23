@@ -1,3 +1,4 @@
+#include "olmoe-shard-ids.hpp"
 #include <cfenv>
 #include "router-bias.hpp"
 #include "kimi-preflight.hpp"
@@ -143,17 +144,17 @@ Model ggufModel(QFile&f,Model m,const Progress&progress){
 }
 struct Spec{QString role,dtype;QVector<U64>shape;U64 size=0,offset=0;QString hash;QString storedName={};};
 QByteArray contract(const Binding&b){
-    return ordered({{"graph",serialize("bias-free-silu(gate)*up->down")},{"axes",serialize("out,in")},{"storage",serialize("row-major-le")},{"router",serialize("keep-target")},{"shared",serialize("keep-target")},{"quantization",serialize(b.precision=="NVFP4"?"e2m1-low-first+e4m3-block16+f32-weight-and-input-scales":"none")}});
+    return ordered({{"graph",serialize("bias-free-silu(gate)*up->down")},{"axes",serialize("out,in")},{"storage",serialize("row-major-le")},{"router",serialize(b.source["profile"]==ArchiveOnlyProfile?"source-description-only":"keep-target")},{"shared",serialize(b.source["profile"]==ArchiveOnlyProfile?"not-included":"keep-target")},{"quantization",serialize(b.precision=="NVFP4"?"e2m1-low-first+e4m3-block16+f32-weight-and-input-scales":"none")}});
 }
 Binding parseBinding(const QJsonObject&o){
     QStringList names{"schema","profile","checkpoint","revision","sha256","basisSha256","layer","expertIds","topK","hidden","intermediate","precision","layout","router"};fields(o,names);
-    require(o["schema"].toString()=="weightlab.binding/2"&&o["profile"].toString()=="swiglu-v1","Only bound SwiGLU v2 is writable");
+    require(o["schema"].toString()=="weightlab.binding/2"&&(o["profile"].toString()=="swiglu-v1"||o["profile"].toString()==ArchiveOnlyProfile),"Unsupported bound SwiGLU profile");
     for(const auto&k:QStringList{"profile","checkpoint","revision","precision","layout","router"})require(QRegularExpression("^[a-zA-Z0-9_./:+@-]{1,180}$").match(o[k].toString()).hasMatch(),"Invalid binding field "+k);
     Binding b;b.source=o;b.sha=hexHash(o["sha256"]);hexHash(o["basisSha256"]);
     b.layer=int(integer(o["layer"],0,8191,"layer"));b.hidden=int(integer(o["hidden"],1,131072,"hidden"));b.intermediate=int(integer(o["intermediate"],1,131072,"intermediate"));
     auto e=o["expertIds"].toArray();b.count=e.size();require(b.count>=1&&b.count<=1024,"Invalid expert count");integer(o["topK"],1,b.count,"topK");for(int i=0;i<b.count;i++)require(integer(e[i],0,b.count-1,"expert id")==U64(i),"Noncanonical expert order");
     b.precision=o["precision"].toString();b.layout=o["layout"].toString();require(QStringList{"F32","BF16","F16","NVFP4"}.contains(b.precision),"Unsupported portable precision");
-    require(QStringList{"split","stacked"}.contains(b.layout)&&o["router"].toString()=="softmax-topk-renorm","Unsupported graph/router layout");return b;
+    require(QStringList{"split","stacked"}.contains(b.layout)&&(o["profile"]==ArchiveOnlyProfile?(o["router"]=="softmax-topk-no-renorm"&&b.precision!="NVFP4"):o["router"]=="softmax-topk-renorm"),"Unsupported graph/router layout");return b;
 }
 QByteArray bindingBytes(const Binding &b){
     QVector<QPair<QString,QByteArray>> p;for(const auto&n:QStringList{"schema","profile","checkpoint","revision","sha256","basisSha256","layer","expertIds","topK","hidden","intermediate","precision","layout","router"})p.append({n,serialize(b.source[n])});return ordered(p);
@@ -224,12 +225,12 @@ Model moexModel(QFile&f,Model m,const Progress&progress){
     U64 offset=0,base=64+n;m.headerBytes=base;for(int i=0;i<es.size();i++){auto s=es[i];require(actual[i].isObject(),"Bad chunk");auto c=actual[i].toObject();fields(c,{"role","dtype","shape","length","offset","sha256"});require(c["role"].toString()==s.role&&c["dtype"].toString()==s.dtype&&shape(c["shape"])==s.shape&&integer(c["length"],1,MaxPortable,"length")==s.size&&integer(c["offset"],0,MaxPortable,"offset")==offset,"Wrong chunk layout or range");
       U64 absolute=add(base,offset,"chunk");require(hashSegment(f,absolute,s.size,&s,nullptr,progress,"Verifying "+s.role)==hexHash(c["sha256"]),"Chunk digest mismatch: "+s.role);
       Tensor t;t.name=s.role;t.dtype=s.dtype;t.role=s.role.endsWith(".weight")?"Expert":"Scale";t.scope="Portable expert";t.roleEvidence="Verified MOEX manifest role";t.shape=s.shape;t.layer=b.layer;t.expert=slot;t.unitBytes=safeType(t.dtype).unit;t.elements=product(t.shape);t.offset=absolute;t.bytes=s.size;m.tensors<<t;offset=add(offset,s.size,"archive payload");
-    }require(base+offset==m.fileBytes,"Trailing MOEX payload");m.format="MOEX v2";m.architecture="Bound SwiGLU expert";m.verifiedArchive=true;m.manifestHash=sha;m.archiveManifest=o;return m;
+    }require(base+offset==m.fileBytes,"Trailing MOEX payload");m.format="MOEX v2";m.architecture=b.source["profile"]==ArchiveOnlyProfile?"Export-only SwiGLU expert":"Bound SwiGLU expert";if(b.source["profile"]==ArchiveOnlyProfile)m.provenance="Verified archive payload · export-only source · no router/target edit";m.verifiedArchive=true;m.manifestHash=sha;m.archiveManifest=o;return m;
 }
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
     require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.provenance="Local file · no runtime inference";
     auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
-    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");m.index();return m;
+    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
@@ -278,6 +279,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     require(destination.endsWith(".moex",Qt::CaseInsensitive),"Destination must use .moex");
     // Parse and hash the same open file handle used for every copy. No path re-open race.
     QFile src(opened.path);require(src.open(QIODevice::ReadOnly),readError(opened.path));Model m=readModelOpen(src,opened.path,progress);require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Portable checkpoint exceeds 4 GiB");
+    require(!m.readOnlySourceShard||(b.source["profile"]==ArchiveOnlyProfile&&b.sha==OlmoeShard&&b.source["router"]=="softmax-topk-no-renorm"&&b.source["checkpoint"]==QString("allenai/OLMoE-1B-7B-0924/")+OlmoeFile&&b.source["revision"]==OlmoeRevision&&b.source["basisSha256"]==digest(QByteArray("weightlab.pinned-export-only-shard/1:")+OlmoeShard)&&b.hidden==2048&&b.intermediate==1024&&b.count==64&&b.source["topK"]==8&&b.precision=="BF16"&&b.layout=="split"&&b.layer>=12&&b.layer<=15),"This source is a partial OLMoE shard; select the verified export-only workflow");
     require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Verifying bound input")==b.sha&&U64(src.size())==m.fileBytes,"Checkpoint digest does not match binding");
     require(!QFileInfo::exists(destination)&&QFileInfo(destination).absoluteFilePath()!=m.path,"Destination exists or is source; no overwrite");
     require(destination.endsWith(".moex",Qt::CaseInsensitive),"Destination must use .moex");
@@ -302,6 +304,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "transfer-impl.inc"
 #include "reindex-impl.inc"
 #include "granite-preset.inc"
+#include "olmoe-export.inc"
 #include "observed-routes-core.inc"
 #include "evidence-core.inc"
 #include "materialize.inc"

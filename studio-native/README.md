@@ -145,3 +145,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 [Linked Stack and Exploded atlas](docs/LINKED-ATLAS.md): look at the same checkpoint with one synchronized camera and exact selected-group counts. Includes the auditable native entry-point and linker-reachability review.
 
 [Fixed router-offset study](docs/ROUTER-OFFSET.md): measure whether a caller-chosen score shift changes a donor’s selection, mixture and next-token loss. Real coordinates, baseline and identity controls, no training or checkpoint write.
+
+**Real OLMoE shard export:** [Archive a trained expert without materializing the whole model](docs/OLMOE-SHARD-EXPORT.md). The preset verifies the complete third publisher shard, preserves the non-renormalizing gate policy and never enables target or router edits.
