@@ -22,6 +22,7 @@ copy_bundle_data() {
   cp "$self/docs/QUANT-LENS.md" "$self/docs/QA-QUANT-LENS.json" "$dest/docs/"
   cp "$self/docs/WIDTH-STUDY.md" "$self/docs/QA-GRANITE-WIDTH-STUDY.json" "$dest/docs/"
   cp "$self/docs/EXPERT-ORBIT.md" "$self/docs/QA-EXPERT-ORBIT.json" "$dest/docs/"
+  cp "$self/docs/CAUSAL-BLOCK-REPLAY.md" "$self/docs/QA-GRANITE-CAUSAL-BLOCK.json" "$dest/docs/"
   cp "$self/docs/ROUTER-REDIRECT.md" "$self/docs/QA-GRANITE-ROUTER.json" "$dest/docs/"
   cp "$self/docs/ROUTED-STUDY.md" "$self/docs/QA-GRANITE-ROUTED-STUDY.json" "$dest/docs/"
   cp "$self/packaging/USAGE.txt" "$dest/README.txt"

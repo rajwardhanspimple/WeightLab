@@ -73,6 +73,7 @@ private:Sample sample_;
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);
+void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
 void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
 void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -148,6 +149,8 @@ private:
     void chooseWidthStudy();
     QPushButton*widthStudy_=nullptr;
     void chooseRoutedStudy();
+    void chooseCausalReplay();
+    QPushButton*causalReplay_=nullptr;
     void chooseQuantLens();
     QPushButton*quantLens_=nullptr;
     void chooseInterchange();

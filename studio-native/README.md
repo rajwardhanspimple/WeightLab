@@ -121,3 +121,5 @@ Inspect the actual bytes and scales behind a verified narrow NVFP4 expert: [Quan
 Compare retained widths of one same-basis archived expert, including observed loss and a mathematical bound, without training or changing a file: [Width Study](docs/WIDTH-STUDY.md).
 
 Explore exact bound expert slots in three pickable isometric projection tracks: [Expert Orbit](docs/EXPERT-ORBIT.md).
+
+Trace actual token embeddings through one causal trained Granite decoder block and compare local expert conditions: [Causal Block Replay](docs/CAUSAL-BLOCK-REPLAY.md).

@@ -94,6 +94,8 @@ Model loadModel(const QString &path,const Progress& progress={});
 Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
 Binding readBinding(const QString &path);
 bool knownRoutedBase(const Model&);
+QVector<int> parseReplayTokens(const QString&);
+QJsonObject replayGraniteBlock(const QString&index,const QString&archive,const QVector<int>&tokens,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
 bool knownGraniteCandidate(const Model&);
 Binding knownGraniteBinding(const QString&path,int layer,const Progress&progress={});
