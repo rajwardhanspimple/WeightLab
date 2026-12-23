@@ -1,0 +1,11 @@
+# Observed routing, without rerunning a model
+
+Open a scored WeightLab v1 causal evaluation in **Evidence Desk** and choose **Explore observed routing…**. This view reads the report's internal diagnostics; it does not generate token routes, run inference, train, or modify a checkpoint. It is distinct from the Router Lab's explicitly edited or probed weights.
+
+Hands-on: choose a reported condition and scope. The sixteen-column chart always uses **0–100% of routed positions**, never a per-arm or per-page auto-scale. Click a column, type an expert slot, or move by sixteen slots. The detail also displays the separate **share of all assignments**. The recorded target can be revisited directly. Copy the selection to retain raw integer counts, both denominators, the route layer and arm, and the digest of the actual imported report file.
+
+The archived Granite WikiText experiment has 24 independent groups, 1,536 recorded routing positions and 1,512 separately scored language-model tokens per condition. Its top-8 router made 12,288 assignments in each arm. Expert 31 received 992 assignments: about 64.58% of positions, but only 8.07% of assignments. Expert 0, the recorded target, received 432. Equal aggregate histograms do **not** establish the same per-token ordering or a benefit in quality. Check paired quality intervals separately; the archived Granite contrasts do not establish an improvement.
+
+The v1 writer stores overall per-expert counters but can omit them for individual domains. Missing is not zero: such a domain shows the recorded target and a missing-histogram message, never a copy of the overall bars. A failed identity control restricts this view to baseline. Contradictory counts, denominators, target coordinates or identity statements withhold routing; a separately valid quality report remains readable. A source can be self-consistent without being independently authenticated. The app does not validate unpublished token-by-token assignments, or infer token order, quality, or causation.
+
+CLI: `weightlab-studio --inspect-routing REPORT.json`. The optional independent test `node tests/observed-routes-check.mjs /path/to/weightlab-studio ../examples/public/evaluation/granite-wikitext.json` compares archived values and rejects mutated controls. See [the recorded checks](QA-OBSERVED-ROUTING.json).

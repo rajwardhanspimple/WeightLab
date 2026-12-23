@@ -12,7 +12,7 @@ copy_bundle_data() {
   cp "$self/docs/NO-TRAINING-TRANSFERS.md" "$dest/docs/"
   cp "$self/docs/INSTALLING.md" "$dest/docs/"
   cp "$self/docs/GRANITE-EXPERT-EXPORT.md" "$self/docs/QA-GRANITE-EXPERT.json" "$self/docs/QA-SMOLLM2.json" "$dest/docs/"
-  cp "$self/docs/EVIDENCE-DESK.md" "$dest/docs/"
+  cp "$self/docs/EVIDENCE-DESK.md" "$self/docs/OBSERVED-ROUTING.md" "$self/docs/QA-OBSERVED-ROUTING.json" "$dest/docs/"
   cp "$self/docs/COMBINE-SHARDS.md" "$dest/docs/"
   cp "$self/docs/INDEX-CATALOG.md" "$self/docs/QA-KIMI-CATALOG.json" "$dest/docs/"
   cp "$self/docs/QA-CATALOG-FINDER.json" "$dest/docs/"

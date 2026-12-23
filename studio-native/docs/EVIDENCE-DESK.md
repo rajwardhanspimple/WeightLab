@@ -14,3 +14,5 @@ The viewer recognizes the causal report kind only. It rejects unknown score kind
 **Internal consistency is checked, not provenance.** For each supported overall/domain contrast, the displayed point gain must agree with reference mean NLL minus treatment mean NLL up to floating-point rounding. Each finite perplexity must agree with its own arm’s mean NLL in log space. A percentile interval may legitimately omit its point; the viewer does not reject it for that alone. These checks neither authenticate a report nor reconstruct the experiment or its bootstrap from aggregate values.
 
 The always-visible outcome line explicitly says **Imported · not rerun** and separates no-established-improvement, missing uncertainty and failed-identity outcomes above the scrolling table. A passed identity control alone does not demonstrate successful replacement.
+
+When routing counters were recorded, **Explore observed routing…** opens the [routing observatory](OBSERVED-ROUTING.md). It preserves the distinction between scored tokens and routed positions, and between a missing domain histogram and a zero load.
