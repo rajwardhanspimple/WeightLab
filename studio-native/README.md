@@ -65,3 +65,7 @@ With the SHA-pinned [SmolLM2-135M revision](https://huggingface.co/HuggingFaceTB
 ## Browse dense layers without typing a filter
 
 Select a layer heading to open its first 128 matching tensor rows. The arrows immediately below the hierarchy show the next/previous page for that layer, independently of the 3D viewport's 96-block geometry pages. Each page change selects a real tensor; the inspector and spatial view follow. Selecting by name or from the 3D view jumps to its hierarchy page. Search covers every indexed tensor, not just rows currently on screen. A filter that hides the inspected tensor leaves the inspection intact; clearing the filter restores that exact row. Collapsed groups release their displayed rows.
+
+## Private installable previews
+
+See [Installing the native preview](docs/INSTALLING.md) for the Windows portable archive and Ubuntu 24.04 .deb, digest checks, menu/desktop entry points and the two independent clean-consumer CI jobs. Only tiny synthetic controls are bundled. No public release or signing is implied.
