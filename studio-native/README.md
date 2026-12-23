@@ -107,3 +107,7 @@ Press **Ctrl+K** or choose **Actions…** to find local file, evidence, atlas, b
 ## Browse a large index without its weights
 
 **Ctrl+K → Open index catalog without weights** maps the listed tensor names to scoped layers and shard files in an isometric count atlas. Paste an exact tensor name to jump to its cell and copy its source. The separate catalog view deliberately cannot show values, shape, dtype or inferred parameter counts. It does not replace the materialized-shard reader. [Usage, resource bounds and pinned Kimi index QA](docs/INDEX-CATALOG.md).
+
+## Use .moex expert tensors with other tools
+
+Open a verified expert and choose **Ctrl+K → Exchange MOEX and standalone SafeTensors**. Inspect the ordinary tensor file in other readers, or restore the exact original .moex if the preserved metadata and tensors are intact. No model training, re-quantization or target checkpoint change. [Operator guide and two real third-party round trips](docs/EXPERT-INTERCHANGE.md).
