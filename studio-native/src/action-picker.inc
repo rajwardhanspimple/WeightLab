@@ -23,6 +23,7 @@ void MainWindow::chooseAction(){
     add("Atlas","Focus selected tensor","Inspect exact stored shape, role family and source interval.",opened&&selectedTensor_>=0,"Select a tensor in the hierarchy or Layer view.",[this]{chooseTensorFocus();});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});
     add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a full single-file SafeTensors checkpoint, not a standalone expert.",[this]{chooseBinding();});
+    add("Expert","Compare cross-width coordinate projections","Try two declared index maps without writing a checkpoint.",opened&&model_->canProbe(),"Open the wider floating-point MOEX source first.",[this]{chooseCoordinateProjection();});
     add("Expert","Export pinned OLMoE shard expert","Archive one complete expert; verify the whole third shard, not the full model.",opened&&model_->readOnlySourceShard,"Open the pinned OLMoE third shard with its configuration and index beside it.",[this]{chooseOlmoeExport();});
     add("Binding","Verify known Granite profile","Verify the pinned publisher checkpoint and choose a layer.",single&&knownGraniteCandidate(*model_),"Requires the supported Granite Instruct checkpoint.",[this]{chooseGranitePreset();});
     add("Expert","Export expert .moex","Write one bound expert and verify the new archive.",bound,"Open a single-file checkpoint and load its matching binding.",[this]{chooseExport();});

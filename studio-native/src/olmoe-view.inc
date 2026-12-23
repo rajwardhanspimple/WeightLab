@@ -12,7 +12,7 @@ void MainWindow::chooseOlmoeExport(){
     auto refresh=[&]{bool good=true;for(int j=0;j<3;++j){QString role=QStringList{"gate","up","down"}[j];QString name=QString("model.layers.%1.mlp.experts.%2.%3_proj.weight").arg(layer->currentData().toInt()).arg(slot->value()).arg(role);
         auto it=std::find_if(m.tensors.cbegin(),m.tensors.cend(),[&](const Tensor&t){return t.name==name;});if(it==m.tensors.cend()){good=false;continue;}QStringList data{role,shapeString(it->shape),QString::number(it->offset)};for(int c=0;c<3;c++){auto*x=new QTableWidgetItem(data[c]);x->setToolTip(name+" · "+QString::number(it->bytes)+" bytes");table->setItem(j,c,x);}}save->setEnabled(good);};
     QObject::connect(layer,qOverload<int>(&QComboBox::currentIndexChanged),&d,[&](int){refresh();});QObject::connect(slot,qOverload<int>(&QSpinBox::valueChanged),&d,[&](int){refresh();});refresh();
-    auto*screen=QGuiApplication::primaryScreen();QSize e=screen?screen->availableGeometry().size():QSize(1000,720);e=e.boundedTo(size());d.resize(qMax(305,qMin(770,e.width()-20)),qMax(240,qMin(470,e.height()-44)));
+    auto*screen=QGuiApplication::primaryScreen();QSize e=screen?screen->availableGeometry().size():QSize(1000,720);e=e.boundedTo(size());if(e.width()<520)shape->hide();d.resize(qMax(305,qMin(770,e.width()-20)),qMax(240,qMin(470,e.height()-44)));
     if(d.exec()!=QDialog::Accepted)return;
     const int l=layer->currentData().toInt(),id=slot->value();const QString shard=m.path;QDir dir=QFileInfo(shard).dir();
     auto out=QFileDialog::getSaveFileName(this,"Save new OLMoE expert",QString("olmoe-L%1-E%2.moex").arg(l).arg(id),"WeightLab expert (*.moex)",nullptr,QFileDialog::DontConfirmOverwrite);if(out.isEmpty())return;

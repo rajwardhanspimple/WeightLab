@@ -49,3 +49,7 @@ Reader correction: a real 150% pointer-followed JSON receipt inherited Qt's blue
 ### Real OLMoE archive-only extension
 
 The [OLMoE third-shard export](OLMOE-SHARD-EXPORT.md) is a new-file operation: two real weight endpoints and a separately verified router matrix on diagnostic vectors are not a whole-model evaluation. The workflow directory now lists 28 primary entries (24 directly dispatched commands). Keep the source revision, full **shard** digest, slot and archive receipt with each run; do not report a complete checkpoint digest or cross-model staging.
+
+## Declared cross-family coordinates
+
+[Projection Bench](COORDINATE-PROJECTION.md) is a fresh isolated mathematical calculation on two verified archives. Full source-FFN and cropped results are calculated separately. Even and odd coordinate maps are both prespecified, not selected or fitted for quality. A copyable report is not a derived checkpoint or evidence that an imported skill works.

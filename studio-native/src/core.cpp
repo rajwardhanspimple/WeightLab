@@ -311,6 +311,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "catalog-core.inc"
 #include "probe-core.inc"
 #include "width-study-core.inc"
+#include "coordinate-projection.inc"
 #include "expert-orbit-core.inc"
 #include "routed-lab.inc"
 #include "causal-replay-core.inc"

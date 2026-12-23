@@ -122,6 +122,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Probe expert response. [Offline guide](PROBE-LAB.md).
 
+### Compare declared cross-width coordinates
+
+    weightlab-studio --coordinate-projection SOURCE.moex RECEIVER.moex [VECTORS.json]
+
+**Result:** Verified archive and index-map hashes, five isolated outputs per vector, crop-vs-full errors.
+
+**Limit:** Source must be twice both receiver widths. Fixed even/odd maps are not learned alignment; no staging, tokens or quality measurement.
+
+**In Studio:** Compare cross-width coordinate projections. [Offline guide](COORDINATE-PROJECTION.md).
+
 ### Compare retained widths
 
     weightlab-studio --study-width FILE.moex KEEP [LOCAL-VECTORS.json]
