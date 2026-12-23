@@ -85,6 +85,7 @@ struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QStr
 QJsonObject bridgeExpert(const QString&input,const QString&newOutput,const QString&expectedHeader={},const Progress&progress={});
 QJsonObject probeExpert(const QString&archive,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject expertOrbit(const QString&checkpoint,const Binding&,const Progress&progress={});
+QJsonObject inspectExactWidth(const QString&archive,int requested,const Progress&progress={});
 QJsonObject studyWidth(const QString&archive,int retained,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject materializeSet(const Model&,const QString&destination,const Progress&progress={});
 EvidenceReport readEvidence(const QString&path);

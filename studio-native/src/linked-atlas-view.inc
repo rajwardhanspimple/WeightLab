@@ -5,12 +5,18 @@ public:std::function<void(int)> layoutForWidth;
     explicit LinkedAtlasDialog(QWidget*p):QDialog(p){}
 protected:void resizeEvent(QResizeEvent*ev)override{QDialog::resizeEvent(ev);if(layoutForWidth)layoutForWidth(ev->size().width());}
 };
+class ElidedAtlasSource final:public QLabel{
+    const QString name_;
+    void fit(){setText(fontMetrics().elidedText(name_,Qt::ElideMiddle,qMax(0,contentsRect().width()-2*margin()-2)));}
+public:ElidedAtlasSource(const QString&name,const QString&path):QLabel(),name_(name){setObjectName("hero");setTextFormat(Qt::PlainText);setToolTip(path);setAccessibleName("Linked atlas source");setAccessibleDescription(path);setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);setText(name);}
+protected:void resizeEvent(QResizeEvent*e)override{QLabel::resizeEvent(e);fit();}void showEvent(QShowEvent*e)override{QLabel::showEvent(e);fit();}
+};
 void showLinkedAtlas(const Model&m,int selected,AtlasCamera initial,int separation,QWidget*parent){
     require(!m.layers.isEmpty()&&!m.stale,"A current checkpoint with scoped tensor groups is required");
     LinkedAtlasDialog d(parent);d.setWindowTitle("WeightLab · Linked atlas");d.setAccessibleName("Linked Stack and Exploded atlas");
     auto*v=new QVBoxLayout(&d);v->setContentsMargins(9,6,9,6);v->setSpacing(3);
     auto*tag=label("LINKED ATLAS  /  ONE CHECKPOINT","eyebrow");v->addWidget(tag);
-    const QString folder=QFileInfo(m.path).dir().dirName();auto*source=label(folder.isEmpty()?m.filename:folder+" / "+m.filename,"hero");source->setTextFormat(Qt::PlainText);source->setToolTip(m.filename);source->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);source->setAccessibleName("Linked atlas source");v->addWidget(source);
+    const QString folder=QFileInfo(m.path).dir().dirName();auto*source=new ElidedAtlasSource(folder.isEmpty()?m.filename:folder+" / "+m.filename,QFileInfo(m.path).absoluteFilePath());v->addWidget(source);
     auto*strip=new QHBoxLayout;strip->setSpacing(4);auto*group=new QComboBox;group->setAccessibleName("Shared scoped atlas selection");group->setMinimumContentsLength(8);group->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);group->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);for(auto i=m.layers.cbegin();i!=m.layers.cend();++i)group->addItem(m.groupLabel(i.key()),i.key());int at=group->findData(selected);group->setCurrentIndex(qMax(at,0));strip->addWidget(group,1);
     auto*choose=new QComboBox;choose->setAccessibleName("Compact linked atlas layout");choose->addItems({"Stack","Exploded"});strip->addWidget(choose);auto*fit=button("Fit both");fit->setAccessibleName("Fit linked atlas cameras");strip->addWidget(fit);v->addLayout(strip);
     auto*field=new QWidget;auto*h=new QHBoxLayout(field);h->setSpacing(4);h->setContentsMargins(0,0,0,0);

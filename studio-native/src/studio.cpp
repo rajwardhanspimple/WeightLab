@@ -426,6 +426,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "full-score-view.inc"
 #include "token-contrast-view.inc"
 #include "router-bias-view.inc"
+#include "exact-fold-view.inc"
 #include "quant-lens-view.inc"
 #include "interchange-view.inc"
 #include "linked-atlas-view.inc"

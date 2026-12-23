@@ -85,6 +85,7 @@ void showRouterBiasStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenContrast(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenScore(const QJsonObject&,QWidget*parent=nullptr);
 void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
+void showExactFoldAssessment(const QJsonObject&,QWidget*parent=nullptr);
 void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
 void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -167,6 +168,7 @@ private:
     void chooseExpertOrbit();
     QPushButton*expertOrbit_=nullptr;
     void chooseWidthStudy();
+    void chooseExactFold();
     QPushButton*widthStudy_=nullptr;
     void chooseRoutedStudy();
     void chooseCausalReplay();

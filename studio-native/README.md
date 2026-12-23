@@ -82,7 +82,9 @@ Stack keeps the entire vertical overview. **Exploded** reorganizes the *same* st
 
 ## Exact intermediate-width translation
 
-For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.
+[Check an archive for an exact contraction](docs/EXACT-CHANNEL-FOLD.md), including a read-only `--assess-exact-width` command, actual witness requirements, and examples of sources that cannot shrink.
+
+For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert or duplicate activations have exactly representable down-column sums, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.
 
 ## Router and expert coordinate edit
 
