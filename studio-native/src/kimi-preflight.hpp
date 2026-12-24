@@ -23,6 +23,12 @@ QJsonObject exportKimiWrapper(const QString&capsule,const QString&index,const QS
 QJsonObject inspectKimiWrapper(const QString&,const Progress&pg={});
 QJsonObject verifyKimiWrapper(const QString&wrapper,const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const Progress&pg={});
 QJsonObject probeKimiWrapper(const QString&,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
+QJsonObject exportKimiMixture(const QString&wrapper,const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&slot1,const QString&dst,const Progress&pg={},const QString&expectedParentManifest={});
+QJsonObject inspectKimiMixture(const QString&,const Progress&pg={});
+QJsonObject verifyKimiMixture(const QString&path,const QString&wrapper,const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&slot1,const Progress&pg={});
+QJsonObject probeKimiMixture(const QString&,double a,double b,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
+QJsonObject verifyKimiMixtureSyntheticMath();
+void verifyKimiMixtureSyntheticGuards(const QString&directory);
 QJsonObject qwen36ProbeEnvelope(const QJsonObject&source,const QJsonArray&probes,const QJsonValue&inputHash);
 QJsonObject inspectQwen36Source(const QString&,const Progress&pg={});
 QJsonObject probeQwen36Source(const QString&directory,const QString&inputs={},const Progress&pg={});
