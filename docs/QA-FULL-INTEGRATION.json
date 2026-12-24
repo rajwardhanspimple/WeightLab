@@ -106,5 +106,41 @@
   },
   "training": false,
   "weightsCommitted": false,
-  "scope": "Actual local root package/source verification and independent browser/native hand-off. Hosted exact integrated branch checks remain separately recorded before merge. Older false synthetic assertions intentionally corrected, no model quality or actual owner-PC claim."
+  "scope": "Actual local root package/source and independent actual browser/native file handoff for #83 plus exact reviewed premerge and merged main five-gate hosted results. Older false synthetic assertions corrected. No model-quality or physical owner-PC claim.",
+  "hostedActualIntegration": {
+    "pr": 83,
+    "reviewedHead": "b79f892030e3363d8e06a1460c944f8cb2f4ac20",
+    "mergedMain": "c34fc4a0b025f6a94a66e157dc324e74dd45d52c",
+    "tree": "881a6d89e732b72ec1ef00c645cbe85e2a5db17b",
+    "parents": [
+      "f9c2708392b0bb87b2ddbc4180305db6a2528b2a",
+      "b79f892030e3363d8e06a1460c944f8cb2f4ac20"
+    ],
+    "premergeRuns": {
+      "native": 51598090534,
+      "web": 51598090474,
+      "jobs": [
+        159479743677,
+        159479744074,
+        159481078444,
+        159481657710,
+        159479742925
+      ]
+    },
+    "actualMainPushRuns": {
+      "native": 51598850764,
+      "web": 51598850703,
+      "jobs": {
+        "linux": 159482289160,
+        "windows": 159482289098,
+        "cleanUbuntu": 159483393449,
+        "cleanWindows": 159485285847,
+        "web": 159482289357
+      }
+    },
+    "allIndependentlyVerifiedSuccess": true,
+    "trackedFiles": 813,
+    "reviewerScopedRating": 98,
+    "scope": "Combined functional integration only. Inherited graph accuracy defect documented separately in #84; no general accuracy or physical owner PC claim."
+  }
 }

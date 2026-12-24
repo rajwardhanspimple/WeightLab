@@ -32,7 +32,6 @@ import {
 } from '../core/expertStrategy';
 import {
   createTensorIO,
-  decodePackedFp4,
 } from '../core/tensorIO';
 import {
   ComparativeExpertProfileReport,
@@ -85,6 +84,8 @@ import {
   encodeScalarFloatBytes,
   getDtypeSpecForName,
   inspectTensorBlock,
+  storedBlockAddress,
+  isWideSourceScalar,
   patchQuantBlockSingleCellFloat,
   patchQuantizedBlockField,
   summarizeQuantCertificates,
@@ -700,12 +701,9 @@ export function useWeightLabStore() {
             try {
               const head = await t.source.readSlice(t.byteOffset, t.byteOffset + targetLen);
               t.previewBytes = head;
-              // Compute a fast sampled RMS from the first 1-2 blocks (decode packed U8 FP4 accurately; never fake 0.16)
-              const sampleElems = Math.min(t.elementCount, Math.max(64, spec.blockElements * 2));
-              const sampleFloats =
-                t.dtype === 'U8'
-                  ? decodePackedFp4(head, undefined, 1.0, Math.min(512, sampleElems * 2))
-                  : decodeTensorBytesToFloat32(head, t.dtype, sampleElems, 512);
+              // Unknown U8 is encoded storage, not evidence of a specific FP4 operator.
+              const sampleElems=Math.min(t.elementCount,Math.max(64,spec.blockElements*2));
+              const sampleFloats=t.dtype==='U8'||t.isRawOnly?new Float32Array(0):decodeTensorBytesToFloat32(head,t.dtype,sampleElems,512);
               let sumSq = 0;
               let cnt = 0;
               for (let k = 0; k < sampleFloats.length; k++) {
@@ -831,12 +829,13 @@ export function useWeightLabStore() {
     [activateModel, showToast],
   );
 
+  const modelTensorByName=useMemo(()=>new Map((model?.tensors??[]).map(t=>[t.name,t])),[model]);
   const getBaseFloats = useCallback(
     (tensorName: string): Float32Array => {
       if (!model) return new Float32Array(0);
       const cached = baseFloatCacheRef.current.get(tensorName);
       if (cached) return cached;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec) return new Float32Array(0);
       if (rec.wmapTile) return rec.wmapTile.signedMean;
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
@@ -845,7 +844,7 @@ export function useWeightLabStore() {
       putBaseFloatLru(tensorName, decoded, selectedTensorName);
       return decoded;
     },
-    [model, hydrationRevision, putBaseFloatLru, selectedTensorName],
+    [model, modelTensorByName, hydrationRevision, putBaseFloatLru, selectedTensorName],
   );
 
   const getResolvedFloats = useCallback(
@@ -861,9 +860,9 @@ export function useWeightLabStore() {
     (tensorName: string): Uint8Array | undefined => {
       const lru = rawLruCacheRef.current.get(tensorName);
       if (lru) return lru;
-      return model?.tensors.find((t) => t.name === tensorName)?.rawBytes;
+      return modelTensorByName.get(tensorName)?.rawBytes;
     },
-    [model, hydrationRevision],
+    [modelTensorByName, hydrationRevision],
   );
 
   const getResolvedRawBytes = useCallback(
@@ -872,19 +871,19 @@ export function useWeightLabStore() {
       if (over) return over;
       const lru = rawLruCacheRef.current.get(tensorName);
       if (lru) return lru;
-      const rec = model?.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       return rec?.rawBytes ?? new Uint8Array(0);
     },
-    [model, rawOverlays, hydrationRevision],
+    [modelTensorByName, rawOverlays, hydrationRevision],
   );
 
   const getResolvedDtype = useCallback(
     (tensorName: string): string => {
       const prom = promotedDtypes.get(tensorName);
       if (prom) return prom;
-      return model?.tensors.find((t) => t.name === tensorName)?.dtype ?? 'F32';
+      return modelTensorByName.get(tensorName)?.dtype ?? 'F32';
     },
-    [model, promotedDtypes],
+    [modelTensorByName, promotedDtypes],
   );
 
   const activeTensor: TensorRecord | null = useMemo(() => {
@@ -916,10 +915,11 @@ export function useWeightLabStore() {
   }, [activeTensor, activeFloats, activeBaseFloats, floatOverlays]);
 
   const activeBlockInspection: BlockInspectionResult | null = useMemo(() => {
-    if (!activeTensor || activeTensor.wmapTile) return null;
+    if (!activeTensor || activeTensor.wmapTile||activeTensor.isRawOnly) return null;
     const raw = getResolvedRawBytes(activeTensor.name);
     if (raw.byteLength === 0) return null;
     const dtype = getResolvedDtype(activeTensor.name);
+    if(!storedBlockAddress(activeTensor.logicalShape,dtype,selectedCell.row,selectedCell.col,selectedRegion.outerIndex,raw.length))return null;
     return inspectTensorBlock(
       activeTensor.name,
       raw,
@@ -955,14 +955,7 @@ export function useWeightLabStore() {
     return set;
   }, [floatOverlays, rawOverlays, promotedDtypes, layerBinaryOverrides, expertSliceOverlays]);
 
-  const hasAnyNonFinite = useMemo(() => {
-    for (const arr of floatOverlays.values()) {
-      for (let i = 0; i < arr.length; i++) {
-        if (!Number.isFinite(arr[i])) return true;
-      }
-    }
-    return false;
-  }, [floatOverlays]);
+  const hasAnyNonFinite=useMemo(()=>{for(const [name,arr] of floatOverlays){const dtype=getResolvedDtype(name).toUpperCase();if(dtype==="F64"){const raw=rawOverlays.get(name);if(raw){const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);for(let k=0;k+8<=raw.length;k+=8)if(!Number.isFinite(dv.getFloat64(k,true)))return true;continue;}}else if(isWideSourceScalar(dtype))continue;for(const v of arr)if(!Number.isFinite(v))return true;}return false;},[floatOverlays,rawOverlays,getResolvedDtype]);
 
   const selectTensor = useCallback(
     (name: string) => {
@@ -1283,12 +1276,14 @@ export function useWeightLabStore() {
       if (!model || !activeTensor || model.isReadOnly) return;
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const flatIdx = selectedRegion.outerIndex * rows * cols + row * cols + col;
-      const dtype = getResolvedDtype(activeTensor.name);
+      const dtype=getResolvedDtype(activeTensor.name);
+      if(isWideSourceScalar(dtype)){showToast("error","Wide scalar numeric edits would round through Float32 preview; use exact raw bits/bytes");return;}
       const spec = getDtypeSpecForName(dtype);
       const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
       const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
 
-      const beforeVal = floatBefore[flatIdx] ?? 0;
+      if(!storedBlockAddress(activeTensor.logicalShape,dtype,row,col,selectedRegion.outerIndex,rawBefore.length)||flatIdx>=floatBefore.length){showToast("error","Selected cell has no complete own source block; no edit applied");return;}
+      const beforeVal=floatBefore[flatIdx];
       const floatAfter = new Float32Array(floatBefore);
       floatAfter[flatIdx] = newValue;
 
@@ -1357,6 +1352,7 @@ export function useWeightLabStore() {
   const runBulkTransform = useCallback(
     (op: BulkOpSpec, scope: 'slice' | 'tensor') => {
       if (!model || !activeTensor || model.isReadOnly) return;
+      if(isWideSourceScalar(getResolvedDtype(activeTensor.name))){showToast("error","Wide scalar bulk conversion is unavailable; source words preserved");return;}
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const region: SliceRegion =
         scope === 'tensor'
@@ -1399,6 +1395,7 @@ export function useWeightLabStore() {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
       if (!rec) return;
+      if(isWideSourceScalar(getResolvedDtype(tensorName))){showToast("error","Wide source numeric promotion through Float32 preview is unavailable");return;}
       if (windowedTensors.has(tensorName)) {
         showToast(
           'warn',
@@ -3881,6 +3878,7 @@ export function useWeightLabStore() {
           new Set(promotedDtypes.keys()),
           hasAnyNonFinite,
           allowNonFinite,
+          metadataState,
         );
 
         return {
@@ -3998,6 +3996,7 @@ export function useWeightLabStore() {
         new Set(promotedDtypes.keys()),
         hasAnyNonFinite,
         allowNonFinite,
+        metadataState,
       );
 
       const copy = new Uint8Array(exportedBytes.byteLength);
@@ -4030,9 +4029,10 @@ export function useWeightLabStore() {
   const generateWmapSnapshot = useCallback(
     async (resolution: 32 | 64 | 128, includeGradients: boolean) => {
       if (!model) throw new Error('No active model');
-      return recordWmap(model, getResolvedFloats, { resolution, includeGradients });
+      const unresolved=new Set<string>(layerBinaryOverrides.keys());for(const key of expertSliceOverlays.keys()){const parsed=parseExpertSliceKey(key);if(parsed)unresolved.add(parsed.tensorName);}
+      return recordWmap(model, getResolvedFloats, { resolution, includeGradients,modifiedTensorNames,unresolvedComposedEdits:unresolved,effectiveDtypes:promotedDtypes });
     },
-    [model, getResolvedFloats],
+    [model, getResolvedFloats,modifiedTensorNames,layerBinaryOverrides,expertSliceOverlays,promotedDtypes],
   );
 
   const exportPatchedGradients = useCallback((): { bytes: Uint8Array; fileName: string } | null => {

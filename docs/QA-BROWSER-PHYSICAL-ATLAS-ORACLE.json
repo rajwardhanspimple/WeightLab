@@ -1,0 +1,5263 @@
+{
+  "purpose": "Metadata-only independent physical browser atlas role/scope oracle. Original public source files are not bundled. Paths below are explicit local fixture paths under caller sourceRoot; no network use. No inference or model quality claim.",
+  "models": [
+    {
+      "model": "Pythia14m",
+      "source": "pythia/model.safetensors",
+      "headerSHA256": "da85647d12efa36759dba812776603f6989559e6bf75446d3273c5fd0fe0e11d",
+      "expectedStorageEdges": 0,
+      "descriptors": [
+        {
+          "name": "embed_out.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Output",
+          "dtype": "F16",
+          "shape": [
+            50304,
+            128
+          ],
+          "byteOffset": 8496,
+          "byteLength": 12877824
+        },
+        {
+          "name": "gpt_neox.embed_in.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Embedding",
+          "dtype": "F16",
+          "shape": [
+            50304,
+            128
+          ],
+          "byteOffset": 12886320,
+          "byteLength": 12877824
+        },
+        {
+          "name": "gpt_neox.final_layer_norm.bias",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25764144,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.final_layer_norm.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25764400,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25764656,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 25764912,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 25797680,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 25798448,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.0.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25896752,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25897008,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 25897264,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 25897520,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 26028592,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 26029616,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.0.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26160688,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.0.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26160944,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26161200,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 26161456,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 26194224,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 26194992,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.1.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26293296,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26293552,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26293808,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 26294064,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 26425136,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 26426160,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.1.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26557232,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.1.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26557488,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26557744,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 26558000,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 26590768,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 26591536,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.2.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26689840,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26690096,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26690352,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 26690608,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 26821680,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 26822704,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.2.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26953776,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.2.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26954032,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 26954288,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 26954544,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 26987312,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 26988080,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.3.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27086384,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27086640,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27086896,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 27087152,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 27218224,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 27219248,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.3.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27350320,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.3.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27350576,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27350832,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 27351088,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 27383856,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 27384624,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.4.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27482928,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27483184,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27483440,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 27483696,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 27614768,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 27615792,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.4.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27746864,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.4.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27747120,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27747376,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            128,
+            128
+          ],
+          "byteOffset": 27747632,
+          "byteLength": 32768
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384
+          ],
+          "byteOffset": 27780400,
+          "byteLength": 768
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F16",
+          "shape": [
+            384,
+            128
+          ],
+          "byteOffset": 27781168,
+          "byteLength": 98304
+        },
+        {
+          "name": "gpt_neox.layers.5.input_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27879472,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.input_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27879728,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 27879984,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            128,
+            512
+          ],
+          "byteOffset": 27880240,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512
+          ],
+          "byteOffset": 28011312,
+          "byteLength": 1024
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F16",
+          "shape": [
+            512,
+            128
+          ],
+          "byteOffset": 28012336,
+          "byteLength": 131072
+        },
+        {
+          "name": "gpt_neox.layers.5.post_attention_layernorm.bias",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 28143408,
+          "byteLength": 256
+        },
+        {
+          "name": "gpt_neox.layers.5.post_attention_layernorm.weight",
+          "scope": "Language layer",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F16",
+          "shape": [
+            128
+          ],
+          "byteOffset": 28143664,
+          "byteLength": 256
+        }
+      ],
+      "roles": {
+        "Output": 1,
+        "Embedding": 1,
+        "Norm": 26,
+        "Attention": 24,
+        "Feedforward": 24
+      },
+      "groups": {
+        "Global:null": {
+          "tensorCount": 4,
+          "bytes": 25756160
+        },
+        "Language layer:0": {
+          "tensorCount": 12,
+          "bytes": 396544
+        },
+        "Language layer:1": {
+          "tensorCount": 12,
+          "bytes": 396544
+        },
+        "Language layer:2": {
+          "tensorCount": 12,
+          "bytes": 396544
+        },
+        "Language layer:3": {
+          "tensorCount": 12,
+          "bytes": 396544
+        },
+        "Language layer:4": {
+          "tensorCount": 12,
+          "bytes": 396544
+        },
+        "Language layer:5": {
+          "tensorCount": 12,
+          "bytes": 396544
+        }
+      },
+      "publisher": "EleutherAI/pythia-14m",
+      "revision": "94f7c35d5e9f2e9bac8ca839329f505b4d007d5d",
+      "verifiedWholeSourceSHA256": "116a02532db461f91386a5b20f942ff2c8d4de7341e21b55caafc3d7b25f49a1"
+    },
+    {
+      "model": "T5Small",
+      "source": "t5/model.safetensors",
+      "headerSHA256": "30a02952d200b1506c055369694f465a40c59cd67ff43cf8a6686e44832dfda9",
+      "expectedStorageEdges": 0,
+      "descriptors": [
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 15536,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 1064112,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 2112688,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.relative_attention_bias.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            32,
+            8
+          ],
+          "byteOffset": 3161264,
+          "byteLength": 1024
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 3162288,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 4210864,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 4212912,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 5261488,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 6310064,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.relative_attention_bias.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            32,
+            8
+          ],
+          "byteOffset": 7358640,
+          "byteLength": 1024
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 7359664,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.0.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 8408240,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.0.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 8410288,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.0.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 12604592,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.0.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 16798896,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 16800944,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 17849520,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 18898096,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 19946672,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 20995248,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 20997296,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 22045872,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 23094448,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 24143024,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.1.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 25191600,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 25193648,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.1.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 29387952,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.1.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 33582256,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 33584304,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 34632880,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 35681456,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 36730032,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 37778608,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 37780656,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 38829232,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 39877808,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 40926384,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.2.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 41974960,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 41977008,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.2.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 46171312,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.2.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 50365616,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 50367664,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 51416240,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 52464816,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 53513392,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 54561968,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 54564016,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 55612592,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 56661168,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 57709744,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.3.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 58758320,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 58760368,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.3.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 62954672,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.3.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 67148976,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 67151024,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 68199600,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 69248176,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 70296752,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 71345328,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 71347376,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 72395952,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 73444528,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 74493104,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.4.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 75541680,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 75543728,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.4.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 79738032,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.4.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 83932336,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 83934384,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 84982960,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 86031536,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 87080112,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 88128688,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 88130736,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 89179312,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 90227888,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 91276464,
+          "byteLength": 1048576
+        },
+        {
+          "name": "decoder.block.5.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 92325040,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.2.DenseReluDense.wi.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 92327088,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.5.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 96521392,
+          "byteLength": 4194304
+        },
+        {
+          "name": "decoder.block.5.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 100715696,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.final_layer_norm.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 100717744,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 100719792,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 101768368,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 102816944,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.relative_attention_bias.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            32,
+            8
+          ],
+          "byteOffset": 103865520,
+          "byteLength": 1024
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 103866544,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.0.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 104915120,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.0.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 104917168,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.0.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 109111472,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.0.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 113305776,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 113307824,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 114356400,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 115404976,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 116453552,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.1.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 117502128,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.1.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 117504176,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.1.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 121698480,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.1.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 125892784,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 125894832,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 126943408,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 127991984,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 129040560,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.2.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 130089136,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.2.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 130091184,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.2.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 134285488,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.2.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 138479792,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 138481840,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 139530416,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 140578992,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 141627568,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.3.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 142676144,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.3.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 142678192,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.3.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 146872496,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.3.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 151066800,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 151068848,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 152117424,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 153166000,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 154214576,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.4.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 155263152,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.4.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 155265200,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.4.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 159459504,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.4.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 163653808,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 163655856,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 164704432,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 165753008,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            512
+          ],
+          "byteOffset": 166801584,
+          "byteLength": 1048576
+        },
+        {
+          "name": "encoder.block.5.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 167850160,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.5.layer.1.DenseReluDense.wi.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            2048,
+            512
+          ],
+          "byteOffset": 167852208,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.5.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            2048
+          ],
+          "byteOffset": 172046512,
+          "byteLength": 4194304
+        },
+        {
+          "name": "encoder.block.5.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 176240816,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.final_layer_norm.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 176242864,
+          "byteLength": 2048
+        },
+        {
+          "name": "shared.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Embedding",
+          "dtype": "F32",
+          "shape": [
+            32128,
+            512
+          ],
+          "byteOffset": 176244912,
+          "byteLength": 65798144
+        }
+      ],
+      "roles": {
+        "Attention": 75,
+        "Norm": 32,
+        "Feedforward": 24,
+        "Embedding": 1
+      },
+      "groups": {
+        "Decoder block:0": {
+          "tensorCount": 15,
+          "bytes": 16785408
+        },
+        "Decoder block:1": {
+          "tensorCount": 13,
+          "bytes": 16783360
+        },
+        "Decoder block:2": {
+          "tensorCount": 13,
+          "bytes": 16783360
+        },
+        "Decoder block:3": {
+          "tensorCount": 13,
+          "bytes": 16783360
+        },
+        "Decoder block:4": {
+          "tensorCount": 13,
+          "bytes": 16783360
+        },
+        "Decoder block:5": {
+          "tensorCount": 13,
+          "bytes": 16783360
+        },
+        "Global:null": {
+          "tensorCount": 3,
+          "bytes": 65802240
+        },
+        "Encoder block:0": {
+          "tensorCount": 9,
+          "bytes": 12588032
+        },
+        "Encoder block:1": {
+          "tensorCount": 8,
+          "bytes": 12587008
+        },
+        "Encoder block:2": {
+          "tensorCount": 8,
+          "bytes": 12587008
+        },
+        "Encoder block:3": {
+          "tensorCount": 8,
+          "bytes": 12587008
+        },
+        "Encoder block:4": {
+          "tensorCount": 8,
+          "bytes": 12587008
+        },
+        "Encoder block:5": {
+          "tensorCount": 8,
+          "bytes": 12587008
+        }
+      },
+      "publisher": "google-t5/t5-small",
+      "revision": "5bf53e1f76b1430d9302d735c613c5f5677e32a6",
+      "verifiedWholeSourceSHA256": "bd944e5f1b3ad9b70dd9d00010a517059e19265671076b8b0a4a58d9491842bc"
+    },
+    {
+      "model": "FLANT5Small",
+      "source": "flan/model.safetensors",
+      "headerSHA256": "18e32ff0d9253b1fc96a4eb9e7d1739f8d89a93857b8e1cb9e9845a1f4c1d326",
+      "expectedStorageEdges": 0,
+      "descriptors": [
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 22440,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 808872,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 1595304,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.relative_attention_bias.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            32,
+            6
+          ],
+          "byteOffset": 2381736,
+          "byteLength": 768
+        },
+        {
+          "name": "decoder.block.0.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 2382504,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 3168936,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 3170984,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 3957416,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 4743848,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 5530280,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.0.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 6316712,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.0.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 6318760,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.0.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 8415912,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.0.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 10513064,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.0.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 12610216,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 12612264,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 13398696,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 14185128,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 14971560,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 15757992,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 15760040,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 16546472,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 17332904,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 18119336,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.1.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 18905768,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.1.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 18907816,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.1.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 21004968,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.1.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 23102120,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.1.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 25199272,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 25201320,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 25987752,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 26774184,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 27560616,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 28347048,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 28349096,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 29135528,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 29921960,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 30708392,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.2.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 31494824,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.2.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 31496872,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.2.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 33594024,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.2.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 35691176,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.2.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 37788328,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 37790376,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 38576808,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 39363240,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 40149672,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 40936104,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 40938152,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 41724584,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 42511016,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 43297448,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.3.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 44083880,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.3.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 44085928,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.3.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 46183080,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.3.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 48280232,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.3.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 50377384,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 50379432,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 51165864,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 51952296,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 52738728,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 53525160,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 53527208,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 54313640,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 55100072,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 55886504,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.4.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 56672936,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.4.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 56674984,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.4.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 58772136,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.4.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 60869288,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.4.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 62966440,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 62968488,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 63754920,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 64541352,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 65327784,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 66114216,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 66116264,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 66902696,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 67689128,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 68475560,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.5.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 69261992,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.5.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 69264040,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.5.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 71361192,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.5.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 73458344,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.5.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 75555496,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.6.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 75557544,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 76343976,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 77130408,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 77916840,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 78703272,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.6.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 78705320,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 79491752,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 80278184,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 81064616,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.6.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 81851048,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.6.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 81853096,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.6.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 83950248,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.6.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 86047400,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.6.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 6,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 88144552,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.7.layer.0.SelfAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 88146600,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.0.SelfAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 88933032,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.0.SelfAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 89719464,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.0.SelfAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 90505896,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.0.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 91292328,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.7.layer.1.EncDecAttention.k.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 91294376,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.1.EncDecAttention.o.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 92080808,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.1.EncDecAttention.q.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 92867240,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.1.EncDecAttention.v.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 93653672,
+          "byteLength": 786432
+        },
+        {
+          "name": "decoder.block.7.layer.1.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 94440104,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.block.7.layer.2.DenseReluDense.wi_0.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 94442152,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.7.layer.2.DenseReluDense.wi_1.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 96539304,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.7.layer.2.DenseReluDense.wo.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 98636456,
+          "byteLength": 2097152
+        },
+        {
+          "name": "decoder.block.7.layer.2.layer_norm.weight",
+          "scope": "Decoder block",
+          "ordinal": 7,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 100733608,
+          "byteLength": 2048
+        },
+        {
+          "name": "decoder.final_layer_norm.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 100735656,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 100737704,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 101524136,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 102310568,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.relative_attention_bias.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            32,
+            6
+          ],
+          "byteOffset": 103097000,
+          "byteLength": 768
+        },
+        {
+          "name": "encoder.block.0.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 103097768,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.0.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 103884200,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.0.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 103886248,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.0.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 105983400,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.0.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 108080552,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.0.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 0,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 110177704,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 110179752,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 110966184,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 111752616,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.1.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 112539048,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.1.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 113325480,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.1.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 113327528,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.1.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 115424680,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.1.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 117521832,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.1.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 1,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 119618984,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 119621032,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 120407464,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 121193896,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.2.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 121980328,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.2.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 122766760,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.2.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 122768808,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.2.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 124865960,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.2.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 126963112,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.2.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 2,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 129060264,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 129062312,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 129848744,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 130635176,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.3.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 131421608,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.3.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 132208040,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.3.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 132210088,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.3.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 134307240,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.3.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 136404392,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.3.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 3,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 138501544,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 138503592,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 139290024,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 140076456,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.4.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 140862888,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.4.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 141649320,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.4.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 141651368,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.4.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 143748520,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.4.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 145845672,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.4.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 4,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 147942824,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 147944872,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 148731304,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 149517736,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.5.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 150304168,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.5.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 151090600,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.5.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 151092648,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.5.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 153189800,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.5.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 155286952,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.5.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 5,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 157384104,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.6.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 157386152,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.6.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 158172584,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.6.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 158959016,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.6.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 159745448,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.6.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 160531880,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.6.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 160533928,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.6.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 162631080,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.6.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 164728232,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.6.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 6,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 166825384,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.7.layer.0.SelfAttention.k.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 166827432,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.7.layer.0.SelfAttention.o.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            512,
+            384
+          ],
+          "byteOffset": 167613864,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.7.layer.0.SelfAttention.q.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 168400296,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.7.layer.0.SelfAttention.v.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Attention",
+          "dtype": "F32",
+          "shape": [
+            384,
+            512
+          ],
+          "byteOffset": 169186728,
+          "byteLength": 786432
+        },
+        {
+          "name": "encoder.block.7.layer.0.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 169973160,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.block.7.layer.1.DenseReluDense.wi_0.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 169975208,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.7.layer.1.DenseReluDense.wi_1.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            1024,
+            512
+          ],
+          "byteOffset": 172072360,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.7.layer.1.DenseReluDense.wo.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Feedforward",
+          "dtype": "F32",
+          "shape": [
+            512,
+            1024
+          ],
+          "byteOffset": 174169512,
+          "byteLength": 2097152
+        },
+        {
+          "name": "encoder.block.7.layer.1.layer_norm.weight",
+          "scope": "Encoder block",
+          "ordinal": 7,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 176266664,
+          "byteLength": 2048
+        },
+        {
+          "name": "encoder.final_layer_norm.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Norm",
+          "dtype": "F32",
+          "shape": [
+            512
+          ],
+          "byteOffset": 176268712,
+          "byteLength": 2048
+        },
+        {
+          "name": "lm_head.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Output",
+          "dtype": "F32",
+          "shape": [
+            32128,
+            512
+          ],
+          "byteOffset": 176270760,
+          "byteLength": 65798144
+        },
+        {
+          "name": "shared.weight",
+          "scope": "Global",
+          "ordinal": null,
+          "role": "Embedding",
+          "dtype": "F32",
+          "shape": [
+            32128,
+            512
+          ],
+          "byteOffset": 242068904,
+          "byteLength": 65798144
+        }
+      ],
+      "roles": {
+        "Attention": 98,
+        "Norm": 42,
+        "Feedforward": 48,
+        "Output": 1,
+        "Embedding": 1
+      },
+      "groups": {
+        "Decoder block:0": {
+          "tensorCount": 15,
+          "bytes": 12589824
+        },
+        "Decoder block:1": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:2": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:3": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:4": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:5": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:6": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Decoder block:7": {
+          "tensorCount": 14,
+          "bytes": 12589056
+        },
+        "Global:null": {
+          "tensorCount": 4,
+          "bytes": 131600384
+        },
+        "Encoder block:0": {
+          "tensorCount": 10,
+          "bytes": 9442048
+        },
+        "Encoder block:1": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:2": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:3": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:4": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:5": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:6": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        },
+        "Encoder block:7": {
+          "tensorCount": 9,
+          "bytes": 9441280
+        }
+      },
+      "publisher": "google/flan-t5-small",
+      "revision": "612f19e016da6cdc0817734692bb8ed5da2a8a39",
+      "verifiedWholeSourceSHA256": "495fa51e204676f1a857a9fc13c4c89f3f5ba9f480b898cebca02add25e6d749"
+    }
+  ],
+  "independentPrescoreSHA256": "849926d75981bda6ef829850c167a7621f385205247dacccd66a620480404f48"
+}

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, MousePointerClick, SquareDashedMousePointer, ZoomIn, ZoomOut } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
-import { getMatrixDims, SliceRegion, TensorRecord } from '../core/types';
+import { SliceRegion, TensorRecord } from '../core/types';
+import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 
 interface HeatmapCanvasProps {
   tensor: TensorRecord;
@@ -30,21 +31,18 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [tool, setTool] = useState<'inspect' | 'slice'>('inspect');
-  const [hover, setHover] = useState<{ row: number; col: number; val: number; baseVal: number } | null>(null);
+  const [hover, setHover] = useState<{ row: number; col: number; val: number|undefined; baseVal: number|undefined } | null>(null);
   const dragStartRef = useRef<{ row: number; col: number } | null>(null);
 
-  const { rows, cols, outerSize } = useMemo(() => {
-    const d = getMatrixDims(tensor.logicalShape);
-    return { rows: d.rows, cols: d.cols, outerSize: d.outerDims.reduce((a, b) => a * b, 1) };
-  }, [tensor.logicalShape]);
+  const evidence=useMemo(()=>matrixEvidence(tensor,values,baseValues,selectedRegion.outerIndex),[tensor,values,baseValues,selectedRegion.outerIndex]);const {rows,cols,outerCount:outerSize,data,baseline,offset,derived,available,declared}=evidence;
 
   const { minVal, maxVal } = useMemo(() => {
-    const baseOff = selectedRegion.outerIndex * rows * cols;
-    const len = Math.min(rows * cols, values.length - baseOff);
+    const baseOff=offset;
+    const len=available;
     let mn = Infinity;
     let mx = -Infinity;
     for (let i = 0; i < len; i++) {
-      const v = values[baseOff + i];
+      const v = data[baseOff+i];
       if (!Number.isFinite(v)) continue;
       if (v < mn) mn = v;
       if (v > mx) mx = v;
@@ -52,43 +50,43 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
     if (!Number.isFinite(mn)) mn = -1;
     if (!Number.isFinite(mx)) mx = 1;
     return { minVal: mn, maxVal: mx };
-  }, [values, rows, cols, selectedRegion.outerIndex]);
+  }, [data,offset,available]);
 
   // Pre-build offscreen ImageData bitmap for instant zoom/overlay redraws
   const offscreenCanvas = useMemo(() => {
     const off = document.createElement('canvas');
-    off.width = Math.max(1, cols);
-    off.height = Math.max(1, rows);
+    const rasterCols=Math.max(1,Math.min(cols,2048)),rasterRows=Math.max(1,Math.min(rows,2048));
+    off.width=rasterCols;off.height=rasterRows;
     const ctx = off.getContext('2d');
     if (!ctx) return off;
-    const img = ctx.createImageData(cols, rows);
-    const data = img.data;
-    const baseOff = selectedRegion.outerIndex * rows * cols;
+    const img=ctx.createImageData(rasterCols,rasterRows);
+    const pixels=img.data;
+    const baseOff=offset;
     const diverging = colormap !== 'viridis';
 
-    for (let r = 0; r < rows; r++) {
-      const rowStart = baseOff + r * cols;
-      for (let c = 0; c < cols; c++) {
-        const v = values[rowStart + c] ?? 0;
-        const p = (r * cols + c) * 4;
-        if (!Number.isFinite(v)) {
-          data[p] = 244;
-          data[p + 1] = 63;
-          data[p + 2] = 94;
-          data[p + 3] = 255;
+    for(let y=0;y<rasterRows;y++){
+      const r=Math.floor((y+.5)*rows/rasterRows),rowStart=baseOff+r*cols;
+      for(let x=0;x<rasterCols;x++){
+        const c=Math.floor((x+.5)*cols/rasterCols),v=valueAt(data,rowStart+c),p=(y*rasterCols+x)*4;
+        if(v===undefined){pixels[p]=47;pixels[p+1]=57;pixels[p+2]=73;pixels[p+3]=255;}
+        else if (!Number.isFinite(v)) {
+          pixels[p] = 244;
+          pixels[p + 1] = 63;
+          pixels[p + 2] = 94;
+          pixels[p + 3] = 255;
         } else {
           const t = valueToNormalized(v, minVal, maxVal, diverging);
           const rgb = sampleColormap(t, colormap);
-          data[p] = rgb.r;
-          data[p + 1] = rgb.g;
-          data[p + 2] = rgb.b;
-          data[p + 3] = 255;
+          pixels[p] = rgb.r;
+          pixels[p + 1] = rgb.g;
+          pixels[p + 2] = rgb.b;
+          pixels[p + 3] = 255;
         }
       }
     }
     ctx.putImageData(img, 0, 0);
     return off;
-  }, [values, rows, cols, minVal, maxVal, colormap, selectedRegion.outerIndex]);
+  }, [data, rows,cols,minVal,maxVal,colormap,offset]);
 
   // Compute rendered image rect inside viewport
   const getDrawRect = (cw: number, ch: number) => {
@@ -217,14 +215,14 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
       setHover(null);
       return;
     }
-    const idx = selectedRegion.outerIndex * rows * cols + pos.row * cols + pos.col;
+    const idx=offset+pos.row*cols+pos.col;
     setHover({
       row: pos.row,
       col: pos.col,
-      val: values[idx] ?? 0,
-      baseVal: baseValues[idx] ?? 0,
+      val:valueAt(data,idx),
+      baseVal:valueAt(baseline,idx),
     });
-    if (dragStartRef.current && (tool === 'slice' || e.shiftKey)) {
+    if (!derived&&dragStartRef.current && (tool === 'slice' || e.shiftKey)) {
       const start = dragStartRef.current;
       onSelectRegion({
         rowStart: Math.min(start.row, pos.row),
@@ -239,7 +237,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const pos = coordsFromEvent(e);
     if (!pos) return;
-    if (tool === 'slice' || e.shiftKey) {
+    if (!derived&&(tool === 'slice' || e.shiftKey)) {
       dragStartRef.current = pos;
       onSelectRegion({
         rowStart: pos.row,
@@ -285,6 +283,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
           </button>
           <button
             type="button"
+            disabled={derived}
             onClick={() => setTool('slice')}
             className={`px-2 py-1 rounded flex items-center gap-1 border ${
               tool === 'slice'
@@ -367,13 +366,14 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
 
         {/* Probe HUD */}
         <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
+          <div className="text-[10px] text-[#94A3B8]" data-testid="matrix-evidence-coverage">{derived?patternScopeLabel(tensor.wmapTile!):`${available.toLocaleString()} / ${declared.toLocaleString()} own matrix positions · grey unavailable · pink nonfinite`}{rows>2048||cols>2048?" · sampled raster, exact pointer index":""}</div>
           {hover ? (
             <div className="flex items-center gap-3">
               <span className="text-[#22D3EE]">
                 [{hover.row}, {hover.col}]
               </span>
-              <span className="text-[#F8FAFC]">{formatNumber(hover.val)}</span>
-              {Math.abs(hover.val - hover.baseVal) > 1e-7 && (
+              <span className="text-[#F8FAFC]">{matrixEvidenceText(hover.val,formatNumber)}{derived?" · pooled mean":""}</span>
+              {hover.val!==undefined&&hover.baseVal!==undefined&&Number.isFinite(hover.val)&&Number.isFinite(hover.baseVal)&&Math.abs(hover.val-hover.baseVal)>1e-7&&(
                 <span className="text-[#F59E0B]">
                   Δ {formatNumber(hover.val - hover.baseVal)}
                 </span>
@@ -381,7 +381,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             </div>
           ) : (
             <span className="text-[#94A3B8]">
-              Matrix {rows}×{cols} · Selected [{selectedCell.row}, {selectedCell.col}] · Shift-drag to select slice
+              {derived?"Derived tile":"Matrix"} {rows}×{cols} · Selected [{selectedCell.row}, {selectedCell.col}] {!derived?" · Shift-drag to select slice":""}
             </span>
           )}
         </div>

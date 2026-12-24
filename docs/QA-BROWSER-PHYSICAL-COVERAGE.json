@@ -1,0 +1,282 @@
+{
+  "schema": "weightlab.browser-physical-coverage-qa/1",
+  "fullHeaders": [
+    {
+      "model": "Pythia14m",
+      "headerSHA256": "da85647d12efa36759dba812776603f6989559e6bf75446d3273c5fd0fe0e11d",
+      "testedDescriptors": 76,
+      "actualHeaderDescriptors": 76,
+      "physicalGroups": 7,
+      "roleCells": 21,
+      "graphRoleNodes": 21,
+      "dataEdges": 0,
+      "allDescriptorsTested": true,
+      "headerBytesRead": 8497
+    },
+    {
+      "model": "T5Small",
+      "headerSHA256": "30a02952d200b1506c055369694f465a40c59cd67ff43cf8a6686e44832dfda9",
+      "testedDescriptors": 132,
+      "actualHeaderDescriptors": 132,
+      "physicalGroups": 13,
+      "roleCells": 38,
+      "graphRoleNodes": 38,
+      "dataEdges": 0,
+      "allDescriptorsTested": true,
+      "headerBytesRead": 15537
+    },
+    {
+      "model": "FLANT5Small",
+      "headerSHA256": "18e32ff0d9253b1fc96a4eb9e7d1739f8d89a93857b8e1cb9e9845a1f4c1d326",
+      "testedDescriptors": 190,
+      "actualHeaderDescriptors": 190,
+      "physicalGroups": 17,
+      "roleCells": 51,
+      "graphRoleNodes": 51,
+      "dataEdges": 0,
+      "allDescriptorsTested": true,
+      "headerBytesRead": 22441
+    },
+    {
+      "model": "Granite Instruct",
+      "headerSHA256": "e581e46ea7b775bd754b0ea1ee91ab30f4ad433af3c484b6825ace398d26d218",
+      "testedDescriptors": 218,
+      "actualHeaderDescriptors": 218,
+      "physicalGroups": 25,
+      "roleCells": 98,
+      "graphRoleNodes": 98,
+      "dataEdges": 0,
+      "allDescriptorsTested": true,
+      "headerBytesRead": 26393
+    }
+  ],
+  "partialQwenKnownHandles": [
+    {
+      "shard": "00001",
+      "headerSHA256": "69c3b8c645af1e7abc1cd7b02224c7e68571e10e2c15d3b638173d42aa407995",
+      "testedDescriptors": 1,
+      "actualHeaderDescriptors": 22,
+      "physicalGroups": 9,
+      "roleCells": 11,
+      "graphRoleNodes": 11,
+      "dataEdges": 0,
+      "allDescriptorsTested": false
+    },
+    {
+      "shard": "00002",
+      "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+      "testedDescriptors": 4,
+      "actualHeaderDescriptors": 348,
+      "physicalGroups": 30,
+      "roleCells": 66,
+      "graphRoleNodes": 66,
+      "dataEdges": 0,
+      "allDescriptorsTested": false
+    }
+  ],
+  "verifiedFullDescriptorTuples": 616,
+  "verifiedPartialHandleTuples": 5,
+  "payloadReads": false,
+  "training": false,
+  "previousExactMetadataPR": {
+    "pr": 88,
+    "head": "4cbfca42b2d25497424cee5be2b5cdd89fd4a2fc",
+    "nativeRun": 51604860897,
+    "combinedRun": 51604860961,
+    "jobs": {
+      "web": 159502369672,
+      "linuxNative": 159502370404,
+      "windowsNative": 159502369913,
+      "cleanUbuntu": 159503746469,
+      "cleanWindows": 159504412707
+    },
+    "allGreen": true,
+    "independentScopedRating": 99,
+    "notMerged": true
+  },
+  "focusedOwnCoverage": {
+    "authoredTests": 5,
+    "passed": 5,
+    "ffnOwnMissing": {
+      "declaredPositions": 14,
+      "declaredBytes": 56,
+      "observedCoordinates": 6,
+      "ownBytes": 24,
+      "modes": 9,
+      "missingDecoderCubeGlyphs": 0
+    },
+    "q4": {
+      "completeOwnPositions": 32,
+      "availableRawBytes": 19,
+      "declaredRawBytes": 36,
+      "ownRawBits": 152,
+      "declaredRawBits": 288
+    },
+    "hydratedLatePagePositive": 262144,
+    "unavailableLatePageZero": true,
+    "noExecutionEdges": true
+  },
+  "firstCurrentSuite": {
+    "tests": 262,
+    "pass": 254,
+    "fail": 8,
+    "corrections": "Seven prior inaccurate glyph-count/edge assertions tightened. Eighth was earlier parent BUG-013 invalid NaN-to-UINT64 expectation, synced from already accepted #88. All seven corrected positive/negative targeted tests passed."
+  },
+  "actualIndependentGui": {
+    "buildManifestSHA256": "974eeae752300b8362db1b02016d2570af815a3ead9510862638b4ede4067dd6",
+    "originalPhysicalLayerGrid": {
+      "pythia": {
+        "rows": 7,
+        "descriptors": 76,
+        "cells": 21
+      },
+      "t5": {
+        "rows": 13,
+        "descriptors": 132,
+        "cells": 38
+      },
+      "flan": {
+        "rows": 17,
+        "descriptors": 190,
+        "cells": 51
+      },
+      "allMembershipExact": true
+    },
+    "actualSixMemberPicks": [
+      {
+        "model": "Pythia",
+        "member": "Attention dense.bias",
+        "rawFirstHex": "4D9C"
+      },
+      {
+        "model": "Pythia",
+        "member": "Attention dense.weight",
+        "rawFirstHex": "081F"
+      },
+      {
+        "model": "T5",
+        "member": "Encoder 0 self-attention k",
+        "rawFirstHex": "0000953D"
+      },
+      {
+        "model": "T5",
+        "member": "Decoder 0 self-attention k",
+        "rawFirstHex": "0000A73F"
+      },
+      {
+        "model": "FLAN",
+        "member": "Encoder 7 wi_0",
+        "rawFirstHex": "12BF26BE"
+      },
+      {
+        "model": "FLAN",
+        "member": "Decoder 7 wi_1",
+        "rawFirstHex": "94FFDCBF"
+      }
+    ],
+    "memberChooserRetainsSelectionUntilExplicitPick": true,
+    "actualEncoderGroup": {
+      "glyphs": 4,
+      "declared": 4,
+      "availableBytes": 16,
+      "declaredBytes": 16,
+      "decoderLeak": false
+    },
+    "realPythiaFullScope": {
+      "declaredScalarPositions": 14067712,
+      "declaredStorageBytes": 28135424,
+      "noExecutionEdges": true
+    },
+    "actualEditRegression": {
+      "workspaces": 6,
+      "heatmapCells": 6,
+      "bitUndoRedoRevertExact": true,
+      "gridBefore": -2,
+      "gridAfter": -3.25,
+      "outputSHA256": "626359b6ff8a895e80e7f6a1c7de6b8a46c41647bccd252e9b3008eda9bb64d4",
+      "allEightValuesAndProtectedExact": true
+    },
+    "javascriptExceptions": 0,
+    "offHostRequests": 0,
+    "limitations": "Browser fixed sidebars at 912x512 leave a narrow center; dark sparse own-prefix geometry is honest but not a premium responsive redesign. This fix is scope/coverage accuracy only."
+  },
+  "buildManifestSHA256": "4ab5f82e2ca508189375e76a17201d51f57d639a8aab270b5f6620a804945664",
+  "scope": "Declared physical storage graph, LayerGrid membership, own-source browser 3D Model coverage and exact known scoped descriptor grammar; no other view, complete Qwen weights, quality or training claim.",
+  "canonicalFinalTests": {
+    "pass": 263,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 85866.529671
+  },
+  "bundle": [
+    "  Total JS (20 chunks): 1953.3 kB raw | 547.3 kB gzip",
+    "  First-load budget:     375.2 kB / 700 kB gzip",
+    "  Lazy chunks:           15 chunk(s), max 56.8 kB / 150 kB gzip",
+    "Bundle budgets PASSED."
+  ],
+  "firstCorrectedCandidate": {
+    "buildManifestSHA256": "974eeae752300b8362db1b02016d2570af815a3ead9510862638b4ede4067dd6",
+    "tests": {
+      "pass": 262,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 195245.427463
+    },
+    "scope": "Initial own-source and scoped-grid correction; reviewer then found Cube Float nonfinite glyphs and raw mixed-unit labels."
+  },
+  "nonfiniteCorrection": {
+    "rawWordsLE": [
+      "00000000",
+      "3412c07f",
+      "0000807f",
+      "000080ff",
+      "00000040",
+      "000040c0"
+    ],
+    "floatModes": [
+      "stack",
+      "exploded",
+      "bytestream",
+      "cube"
+    ],
+    "finiteShown": 3,
+    "nonfiniteOmitted": 3,
+    "declared": 6,
+    "allPositionsShown": false,
+    "finiteGpuArrays": true,
+    "rawCubeBits": 192,
+    "rawCubeNibbles": 48,
+    "rawBytes": 24,
+    "allRawWordsPreserved": true,
+    "rawUnit": "bytes",
+    "independentActualBrowser": {
+      "stackFloat": 3,
+      "cubeFloat": 3,
+      "visibleOmissionCount": 3,
+      "rawBits": 192,
+      "rawNibbles": 48,
+      "encoderScopedGroupExact": true,
+      "offHostRequests": 0,
+      "javascriptExceptions": 0
+    }
+  },
+  "acceptedHosted": {
+    "pr": 89,
+    "head": "cab4e0fe596e258a5af264d8332cb93f1807fee1",
+    "tree": "51f67c1b31d0727cb12cdaaf541807b8313d6008",
+    "runs": {
+      "native": 51608805077,
+      "web": 51608805125
+    },
+    "jobs": {
+      "web": 159515603573,
+      "linuxNative": 159515603486,
+      "windowsNative": 159515604028,
+      "cleanUbuntu": 159517013206,
+      "cleanWindows": 159518672458
+    },
+    "allGreen": true,
+    "independentScopedScore": 98,
+    "notMerged": true
+  }
+}

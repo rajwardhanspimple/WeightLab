@@ -1,3 +1,4 @@
+import {getMatrixDims} from './types';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBinary3DSceneData, GLYPH_ATLAS_COUNT, MAX_EXACT_3D_WEIGHTS } from './binary3DLayout';
@@ -26,6 +27,7 @@ import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
   encodeFloat32ToTensorBytes,
+  getDtypeSpecForName,
   inspectTensorBlock,
   patchQuantizedBlockField,
   quantizeBlock,
@@ -39,6 +41,7 @@ import {
   ggufNeToLogicalShape,
   GGUFValueType,
   logicalShapeToGgufNe,
+  UnifiedModel,
 } from './types';
 import {
   applyBulkOp,
@@ -50,6 +53,15 @@ import {
   verifyStreamingExportIntegrity,
 } from './weightMath';
 import { parseWmap, recordWmap, resolveBaseTensorFloats } from './wmapCodec';
+
+/** Real virtual-fixture geometry is preserved, but glyph coverage is limited to each tensor's own hydrated prefix. */
+function assertOwnOverview(scene:ReturnType<typeof buildBinary3DSceneData>,model:UnifiedModel,targetName:string,targetRaw:Uint8Array){
+  assert.equal(scene.volumes.length,model.tensors.length);
+  assert.equal(scene.totalRepresentedBytes,model.tensors.reduce((a,t)=>a+t.byteLength,0));
+  let totalOwnBytes=0,completeOwn=0;
+  for(const v of scene.volumes){const t=model.tensors.find(t=>t.name===v.tensor.name)!;const own=t.name===targetName?targetRaw:t.previewBytes??new Uint8Array(0);const actualBytes=Math.min(own.byteLength,t.byteLength);const spec=getDtypeSpecForName(t.dtype);const actualElements=Math.min(t.elementCount,Math.floor(actualBytes/spec.bytesPerBlock)*spec.blockElements);assert.equal(v.byteLength,actualBytes,t.name);assert.equal(v.observedElements,actualElements,t.name);assert.ok(v.glyphCount<=actualElements,t.name+' must not invent coordinates');totalOwnBytes+=actualBytes;completeOwn+=actualElements;}
+  assert.equal(scene.observedSourceBytes,totalOwnBytes);assert.equal(scene.observedScalarPositions,completeOwn);assert.equal(scene.isExact100Percent,false);assert.equal(scene.conduitPoints.length,0);assert.ok(scene.glyphCount>0&&scene.glyphCount<=Math.min(MAX_EXACT_3D_WEIGHTS,completeOwn));
+}
 
 test('LogicalShape reverses GGUF ne[] consistently', () => {
   assert.deepEqual(ggufNeToLogicalShape([256, 64]), [64, 256]);
@@ -339,7 +351,8 @@ test('3D binary text layout places 100% of every weight faithfully in stack, byt
   assert.equal(arch.positions.length, arch.glyphCount * 3);
   assert.equal(arch.scaleChar.length, arch.glyphCount * 2);
   assert.equal(arch.colorsU8.length, arch.glyphCount * 3);
-  assert.ok(arch.cornerTickPoints.length > 0 && arch.conduitPoints.length > 0);
+  assert.ok(arch.cornerTickPoints.length > 0);
+  assert.equal(arch.conduitPoints.length,0,'stored descriptors do not establish execution edges');
   let zeros = 0;
   let ones = 0;
   for (let i = 0; i < arch.glyphCount; i++) {
@@ -609,7 +622,7 @@ test('1.22 GB 24-layer Inkling-2-Mini preset parses via zero-RAM streaming, scal
     getResolvedFloats: getFloats,
   });
   assert.equal(stack.isExact100Percent, false);
-  assert.ok(stack.glyphCount > 50_000 && stack.glyphCount <= MAX_EXACT_3D_WEIGHTS);
+  assertOwnOverview(stack,big,qProj.name,qRaw);
   assert.ok(stack.totalRepresentedBytes > 1_000_000_000);
 
   const exploded = buildBinary3DSceneData({
@@ -624,7 +637,7 @@ test('1.22 GB 24-layer Inkling-2-Mini preset parses via zero-RAM streaming, scal
     getResolvedFloats: getFloats,
   });
   assert.equal(exploded.plateFrames.length, 26, 'EMBD + 24 transformer blocks + HEAD = 26 exploded plates');
-  assert.ok(exploded.glyphCount <= MAX_EXACT_3D_WEIGHTS);
+  assertOwnOverview(exploded,big,qProj.name,qRaw);
   assert.ok(exploded.sceneBounds.maxY - exploded.sceneBounds.minY > 40);
 
   // Zero-RAM streaming export + SHA-256 spot-check verification with 1 patched byte in blk.0.attn_q.weight
@@ -676,142 +689,25 @@ test('1.22 GB 24-layer Inkling-2-Mini preset parses via zero-RAM streaming, scal
   assert.equal((report.sampledUntouchedCount ?? 0) + (report.untouchedSkipped ?? 0), report.untouchedTensorCount);
 });
 
-test('3D Neuron & Synapse engine renders 100% exact neurons & zero-truncation exact synapses on MicroLlama-4L, MLP, and 425,984-neuron Inkling-2-Mini 2B', async () => {
-  const {
-    buildNeuron3DSceneData,
-    computeConnectedPath,
-    EDGE_KIND_EXCITATORY,
-    EDGE_KIND_INHIBITORY,
-    EDGE_KIND_RESIDUAL,
-    getNeuronMeta,
-  } = await import('./neuron3DLayout');
-
-  // 1. MicroLlama-4L: 100% EXACT neurons (1,728 / 1,728) AND 100% EXACT matrix synapses (176,320 / 176,320)!
-  const llama = parseGGUF(buildMicroLlamaGGUFBytes('base'), 'MicroLlama-4L.gguf');
-  const getLlamaFloats = (name: string) => {
-    const rec = llama.tensors.find((t) => t.name === name);
-    return rec ? resolveBaseTensorFloats(rec) : new Float32Array(0);
-  };
-
-  const stack = buildNeuron3DSceneData({
-    model: llama,
-    layoutMode: 'stack',
-    selectedTensorName: 'blk.0.attn_q.weight',
-    modifiedTensorNames: new Set(),
-    colormap: 'cyan_amber',
-    getResolvedFloats: getLlamaFloats,
-  });
-
-  assert.equal(stack.architectureKind, 'transformer');
-  assert.equal(stack.isExact100PercentNeurons, true);
-  assert.equal(stack.totalModelNeurons, 1728);
-  assert.equal(stack.renderedNeuronCount, 1728);
-  assert.equal(stack.neuronCount, 1728);
-  assert.equal(stack.decks.length, 6, 'EMBD + BLK.0..3 + HEAD');
-  // 96*64 + 4*(64*64 + 64*64 + 64*256 + 256*64) + 3*64 + 64*96 = 176,320 exact synapses!
-  assert.equal(stack.isExact100PercentSynapses, true);
-  assert.equal(stack.renderedSynapseCount, 176_320, 'must emit 100.0% of all 176,320 exact matrix synapses with zero top-K dropping');
-  assert.equal(stack.edgeCount, 176_320);
-
-  let excCount = 0;
-  let inhCount = 0;
-  let resCount = 0;
-  for (let i = 0; i < stack.edgeCount; i++) {
-    if (stack.edgeKind[i] === EDGE_KIND_EXCITATORY) excCount++;
-    else if (stack.edgeKind[i] === EDGE_KIND_INHIBITORY) inhCount++;
-    else if (stack.edgeKind[i] === EDGE_KIND_RESIDUAL) resCount++;
-  }
-  assert.ok(excCount > 60_000 && inhCount > 60_000 && resCount === 192, 'must contain exact excitatory, inhibitory, and 192 residual skip synapses');
-
-  // Exploded layout increases vertical deck separation cleanly
-  const exploded = buildNeuron3DSceneData({
-    model: llama,
-    layoutMode: 'exploded',
-    selectedTensorName: 'blk.0.attn_q.weight',
-    modifiedTensorNames: new Set(),
-    colormap: 'cyan_amber',
-    getResolvedFloats: getLlamaFloats,
-  });
-  assert.ok(
-    exploded.sceneBounds.maxY - exploded.sceneBounds.minY > (stack.sceneBounds.maxY - stack.sceneBounds.minY) * 1.4,
-    'exploded neuron stack must increase vertical deck separation',
-  );
-
-  // Path tracing from a BLK.1 residual neuron returns ALL exact incoming & outgoing synapses (64 ATTN + 256 FFN + 1 RES = 321 in, 321 out!)
-  const blk1ResBank = stack.banks.find((b) => b.layerTag === 'BLK.1' && b.bank === 'residual')!;
-  assert.ok(blk1ResBank);
-  const midResMeta = getNeuronMeta(stack, blk1ResBank.startId)!;
-  assert.equal(midResMeta.layerTag, 'BLK.1');
-  assert.equal(midResMeta.inDegree, 321);
-  assert.equal(midResMeta.outDegree, 321);
-  const trace = computeConnectedPath(stack, blk1ResBank.startId);
-  assert.ok(trace !== null);
-  assert.equal(trace.totalIncomingCount, 321, 'must trace 100% of all 321 exact incoming synapses with zero truncation');
-  assert.equal(trace.totalOutgoingCount, 321, 'must trace 100% of all 321 exact outgoing synapses with zero truncation');
-  assert.ok(trace.directNeuronIds.size >= 320);
-
-  // 2. NanoClassifier-MLP.onnx: 100% exact sequential MLP neurons & synapses
-  const mlp = await loadDemoModel('nanoclassifier_onnx');
-  const getMlpFloats = (name: string) => {
-    const rec = mlp.tensors.find((t) => t.name === name);
-    return rec ? resolveBaseTensorFloats(rec) : new Float32Array(0);
-  };
-  const mlpScene = buildNeuron3DSceneData({
-    model: mlp,
-    layoutMode: 'stack',
-    selectedTensorName: mlp.tensors[0].name,
-    modifiedTensorNames: new Set(),
-    colormap: 'cyan_amber',
-    getResolvedFloats: getMlpFloats,
-  });
-  assert.equal(mlpScene.architectureKind, 'mlp');
-  assert.equal(mlpScene.isExact100PercentNeurons, true);
-  assert.equal(mlpScene.isExact100PercentSynapses, true);
-  assert.ok(mlpScene.decks.length >= 3, 'MLP must create INPUT -> Hidden -> OUTPUT decks');
-  assert.equal(mlpScene.renderedSynapseCount, mlpScene.totalModelSynapses);
-
-  // 3. 24-layer 1.22 GB Inkling-2-Mini 2B: ALL 425,984 architectural neurons are placed without truncation,
-  //    and when tensors are unhydrated (empty Float32Array), US-010 guarantees ZERO fabricated PRNG synapses!
-  const big = await loadDemoModel('bigllm_2b_stream');
-  const bigScene = buildNeuron3DSceneData({
-    model: big,
-    layoutMode: 'stack',
-    selectedTensorName: 'blk.12.attn_q.weight',
-    modifiedTensorNames: new Set(),
-    colormap: 'cyan_amber',
-    getResolvedFloats: () => new Float32Array(0),
-  });
-  assert.equal(bigScene.architectureKind, 'transformer');
-  assert.equal(bigScene.hasExactWeightData, false, 'Unhydrated streaming model must honestly report hasExactWeightData=false');
-  assert.ok(bigScene.unhydratedTensorCount > 0, 'Unhydrated tensors must be counted explicitly');
-  assert.equal(bigScene.totalModelNeurons, 425_984);
-  assert.equal(bigScene.renderedNeuronCount, 425_984);
-  assert.equal(bigScene.decks.length, 26, 'EMBD + 24 transformer blocks + HEAD');
-  assert.equal(bigScene.effectiveSynapseScope, 'exact-neuron');
-  // US-010: Unhydrated streaming tensors must emit ZERO fabricated PRNG matrix synapses (only architectural 1:1 residual skips)
-  let nonResidualCount = 0;
-  for (let i = 0; i < bigScene.edgeCount; i++) {
-    if (bigScene.edgeKind[i] !== EDGE_KIND_RESIDUAL) nonResidualCount++;
-  }
-  assert.equal(nonResidualCount, 0, 'Must never fabricate PRNG hash matrix synapses when weight floats are unhydrated');
-
-  // When a real layer tensor IS hydrated, exact-layer paging emits real non-synthetic synapses
-  const q0 = big.tensors.find((t) => t.name === 'blk.0.attn_q.weight')!;
-  const q0Raw = await q0.source!.readSlice(q0.byteOffset, q0.byteOffset + q0.byteLength);
-  const q0Floats = decodeTensorBytesToFloat32(q0Raw, q0.dtype, q0.elementCount);
-  const bigLayerPage = buildNeuron3DSceneData({
-    model: big,
-    layoutMode: 'stack',
-    synapseScope: 'exact-layer',
-    synapsePage: 0,
-    selectedTensorName: 'blk.0.attn_q.weight',
-    modifiedTensorNames: new Set(),
-    colormap: 'cyan_amber',
-    getResolvedFloats: (name) => (name === q0.name ? q0Floats : new Float32Array(0)),
-  });
-  assert.equal(bigLayerPage.renderedNeuronCount, 425_984);
-  assert.ok(bigLayerPage.renderedSynapseCount > 0, 'Hydrated blk.0.attn_q.weight must emit real synapses');
-  assert.ok(bigLayerPage.totalSynapsePages >= 1);
+test('Stored matrix coefficient engine verifies own exact scalar positions across MicroLlama, declared ONNX and bounded unhydrated Inkling', async () => {
+  const {buildNeuron3DSceneData,computeConnectedPath,EDGE_KIND_RESIDUAL,getNeuronMeta,storedMatrixInventory}=await import('./neuron3DLayout');
+  const llama=parseGGUF(buildMicroLlamaGGUFBytes('base'),'MicroLlama-4L.gguf');
+  const q=llama.tensors.find(t=>t.name==='blk.0.attn_q.weight')!;
+  const get=(name:string)=>{const t=llama.tensors.find(t=>t.name===name)!;return resolveBaseTensorFloats(t);};
+  const params={model:llama,layoutMode:'stack' as const,synapseScope:'exact-matrix' as const,selectedTensorName:q.name,modifiedTensorNames:new Set<string>(),colormap:'cyan_amber' as const,getResolvedFloats:get};
+  const stack=buildNeuron3DSceneData(params),dims=getMatrixDims(q.logicalShape),direct=get(q.name);
+  assert.equal(stack.architectureKind,'stored-matrix');assert.equal(stack.totalScopeSynapses,dims.rows*dims.cols);assert.equal(stack.renderedNeuronCount,dims.rows+dims.cols);assert.equal(stack.edgeCount,dims.rows*dims.cols);
+  for(let i=0;i<stack.edgeCount;i++){assert.equal(stack.edgeWeight[i],direct[i]);assert.equal(stack.edgeRow[i],Math.floor(i/dims.cols));assert.equal(stack.edgeCol[i],i%dims.cols);assert.equal(stack.edgeFlatIndex[i],i);assert.notEqual(stack.edgeKind[i],EDGE_KIND_RESIDUAL);assert.equal(stack.edgeTensorNames[stack.edgeTensorIdx[i]],q.name);}
+  const row=stack.banks.find(x=>x.axis==='row')!,meta=getNeuronMeta(stack,row.startId)!;assert.equal(meta.axis,'row');assert.equal(meta.neuronIndex,0);assert.equal(meta.declaredIncidentCount,dims.cols);const trace=computeConnectedPath(stack,row.startId)!;assert.equal(trace.totalIncomingCount,dims.cols);assert.equal(trace.totalOutgoingCount,0);
+  const incident=buildNeuron3DSceneData({...params,synapseScope:'exact-neuron',focusedAxis:{tensorName:q.name,outerIndex:0,axis:'column',index:5}});assert.equal(incident.edgeCount,dims.rows);assert.deepEqual([...incident.edgeCol],new Array(dims.rows).fill(5));assert.equal(incident.renderedNeuronCount,dims.rows+1);
+  const exploded=buildNeuron3DSceneData({...params,layoutMode:'exploded'});assert.deepEqual([...exploded.edgeWeight],[...stack.edgeWeight]);
+  const mlp=await loadDemoModel('nanoclassifier_onnx');const m=buildNeuron3DSceneData({model:mlp,layoutMode:'stack',selectedTensorName:mlp.tensors[0].name,modifiedTensorNames:new Set(),colormap:'cyan_amber',getResolvedFloats:n=>resolveBaseTensorFloats(mlp.tensors.find(t=>t.name===n)!)});
+  assert.equal(m.architectureKind,'stored-matrix');assert.equal(m.totalModelSynapses,mlp.tensors.filter(t=>t.logicalShape.length>=2).reduce((s,t)=>s+t.elementCount,0));
+  for(let i=0;i<m.edgeCount;i++){const f=getNeuronMeta(m,m.edgeFrom[i])!,t=getNeuronMeta(m,m.edgeTo[i])!;assert.equal(f.tensorName,t.tensorName);assert.equal(f.outerIndex,t.outerIndex);}
+  const big=await loadDemoModel('bigllm_2b_stream'),q0=big.tensors.find(t=>t.name==='blk.0.attn_q.weight')!;
+  const bigParams={model:big,layoutMode:'stack' as const,selectedTensorName:q0.name,modifiedTensorNames:new Set<string>(),colormap:'cyan_amber' as const,getResolvedFloats:()=>new Float32Array(0),getResolvedRawBytes:()=>new Uint8Array(0)};
+  const missing=buildNeuron3DSceneData(bigParams);assert.equal(missing.totalModelSynapses,storedMatrixInventory(big).declaredCoordinates);assert.equal(missing.edgeCount,0);assert.equal(missing.pageMissingCoefficients,missing.pageDeclaredCoefficients);assert.equal(missing.hasExactWeightData,false);assert.ok(missing.renderedNeuronCount>0);assert.ok(missing.totalSynapsePages>1);
+  const raw=await q0.source!.readSlice(q0.byteOffset,q0.byteOffset+q0.byteLength),hydrated=buildNeuron3DSceneData({...bigParams,getResolvedRawBytes:n=>n===q0.name?raw:new Uint8Array(0)});assert.equal(hydrated.edgeCount,hydrated.pageDeclaredCoefficients);assert.ok(hydrated.edgeCount>0);assert.deepEqual([...hydrated.edgeWeight.slice(0,16)],[...decodeTensorBytesToFloat32(raw,q0.dtype,q0.elementCount,16)]);
 });
 
 test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work across 3D Model and 3D Neurons', async () => {
@@ -874,11 +770,15 @@ test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work ac
   assert.equal(bigTensorExact.modelShape, 'sphere');
   assert.equal(bigTensorExact.exactPage, 1);
   assert.equal(bigTensorExact.exactWindowStart, 262_144);
-  assert.equal(bigTensorExact.glyphCount, 262_144);
+  assert.equal(bigTensorExact.glyphCount,0,'later page is unavailable from own prefix, never modulo repeated');
+  const q=big.tensors.find(t=>t.name==='blk.0.attn_q.weight')!;
+  const ownFull=await q.source!.readSlice(q.byteOffset,q.byteOffset+q.byteLength);
+  const hydratedPage=buildBinary3DSceneData({model:big,selectedTensorName:q.name,modifiedTensorNames:new Set(),glyphMode:'bits',layoutMode:'architecture',modelShape:'sphere',lodScope:'exact-tensor',exactPage:1,colorMode:'role',colormap:'cyan_amber',getResolvedRawBytes:n=>n===q.name?ownFull:new Uint8Array(),getResolvedFloats:()=>new Float32Array(0)});
+  assert.equal(hydratedPage.glyphCount,262144,'same exact page with actual hydrated bytes still renders completely');
   assert.ok(bigTensorExact.totalExactPages > 1);
   assert.equal(bigTensorExact.isExact100Percent, false, 'Paged multi-page exact-tensor view must not claim 100% full-model exactness');
 
-  // 3D Neurons preserves 100% exact 1,728 neurons & 176,320 synapses across all 6 3D shapes
+  // 3D Neurons preserves physical matrix rows/columns and stored coefficient edges across all 6 3D shapes
   for (const shape of MODEL_3D_SHAPES) {
     const n3d = buildNeuron3DSceneData({
       model: llama,
@@ -890,8 +790,8 @@ test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work ac
       getResolvedFloats: getFloats,
     });
     assert.equal(n3d.modelShape, shape.id);
-    assert.equal(n3d.renderedNeuronCount, 1728);
-    assert.equal(n3d.renderedSynapseCount, 176_320);
+    assert.equal(n3d.architectureKind,"stored-matrix");
+    assert.ok(n3d.renderedNeuronCount>0);assert.equal(n3d.edgeCount,n3d.renderedSynapseCount);assert.equal(n3d.edgeKind.includes(2),false);
   }
 });
 
@@ -954,12 +854,12 @@ test('Inkling-2-Mini 2B full parameters load fast with pre-populated previews, b
   const tTotal = performance.now() - t0;
 
   assert.equal(scene3D.volumes.length, 219);
-  assert.ok(scene3D.glyphCount > 500_000, `Expected >500K glyphs, got ${scene3D.glyphCount}`);
+  assertOwnOverview(scene3D,big,qProj.name,qRaw);
   assert.ok(tLoad < 500, `Inkling-2-Mini streaming parse took too long: ${tLoad.toFixed(1)}ms`);
   assert.ok(tTotal < 2500, `Full Inkling-2-Mini boot + hydrate + stats + 1M-glyph 3D layout took too long: ${tTotal.toFixed(1)}ms`);
 });
 
-test('Inkling-2-Mini 26B full parameters (48L, 26.07B params, 435 tensors, 15.72 GB 64-bit offsets) stream fast with exact 3D Model & 2.17M exact neurons', async () => {
+test('Inkling-2-Mini 26B full parameters (48L, 26.07B params, 435 tensors, 15.72 GB 64-bit offsets) stream fast with exact 3D Model & bounded stored matrix coordinate pages', async () => {
   const { buildNeuron3DSceneData } = await import('./neuron3DLayout');
   const { computeTensorStats } = await import('./weightMath');
 
@@ -1007,9 +907,9 @@ test('Inkling-2-Mini 26B full parameters (48L, 26.07B params, 435 tensors, 15.72
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 435);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,model26b,qProj.name,qRaw);
 
-  // Build 100% Exact 3D Neurons (2,166,784 exact neurons across 48L + EMBD + HEAD!)
+  // Build Stored matrix scope: no hydrated coefficient edges
   const neurons3D = buildNeuron3DSceneData({
     model: model26b,
     layoutMode: 'stack',
@@ -1018,7 +918,7 @@ test('Inkling-2-Mini 26B full parameters (48L, 26.07B params, 435 tensors, 15.72
     colormap: 'cyan_amber',
     getResolvedFloats: () => new Float32Array(0),
   });
-  assert.equal(neurons3D.renderedNeuronCount, 2_166_784);
+  assert.ok(neurons3D.renderedNeuronCount>0);assert.equal(neurons3D.edgeCount,0);assert.ok(neurons3D.totalModelNeurons>neurons3D.renderedNeuronCount);
   assert.equal(neurons3D.hasExactWeightData, false);
   assert.ok(neurons3D.unhydratedTensorCount > 0);
   assert.ok(tLoad < 600, `Inkling-2-Mini 26B streaming parse took too long: ${tLoad.toFixed(1)}ms`);
@@ -1088,7 +988,7 @@ test('NVFP4 fast-path decode, block inspection, surgical nibble/scale patching, 
   assert.ok(nibbleDesc.roleLabel.includes('E2M1'));
 });
 
-test('NVFP4 Inkling-2-Mini 26B streams fast with NVFP4 linear projections, >14 GB 64-bit offsets, 3D Model & 2.17M exact neurons', async () => {
+test('NVFP4 Inkling-2-Mini 26B streams fast with NVFP4 linear projections, >14 GB 64-bit offsets, 3D Model & bounded stored matrix coordinate pages', async () => {
   const { buildNeuron3DSceneData } = await import('./neuron3DLayout');
   const { computeTensorStats } = await import('./weightMath');
 
@@ -1131,7 +1031,7 @@ test('NVFP4 Inkling-2-Mini 26B streams fast with NVFP4 linear projections, >14 G
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 435);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,model,qProj.name,qRaw);
 
   const neurons3D = buildNeuron3DSceneData({
     model,
@@ -1141,13 +1041,13 @@ test('NVFP4 Inkling-2-Mini 26B streams fast with NVFP4 linear projections, >14 G
     colormap: 'cyan_amber',
     getResolvedFloats: () => new Float32Array(0),
   });
-  assert.equal(neurons3D.renderedNeuronCount, 2_166_784);
+  assert.ok(neurons3D.renderedNeuronCount>0);assert.equal(neurons3D.edgeCount,0);assert.ok(neurons3D.totalModelNeurons>neurons3D.renderedNeuronCount);
   assert.equal(neurons3D.hasExactWeightData, false);
   assert.ok(neurons3D.unhydratedTensorCount > 0);
   assert.ok(tLoad < 600, `NVFP4 Inkling-2-Mini 26B streaming parse took too long: ${tLoad.toFixed(1)}ms`);
 });
 
-test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 GB 64-bit offsets) streams fast with 3D MoE experts & 942K exact neurons', async () => {
+test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 GB 64-bit offsets) streams fast with 3D MoE experts & bounded stored matrix coordinate pages', async () => {
   const { buildNeuron3DSceneData } = await import('./neuron3DLayout');
   const { computeTensorStats } = await import('./weightMath');
 
@@ -1206,9 +1106,9 @@ test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 579);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,qwen,qProj.name,qRaw);
 
-  // Build 100% Exact 3D Neurons (151936*2 + 48*(2048 + 4096 + 7168) = 942,848 exact neurons!)
+  // Build Stored matrix scope: no hydrated coefficient edges
   const neurons3D = buildNeuron3DSceneData({
     model: qwen,
     layoutMode: 'stack',
@@ -1217,7 +1117,7 @@ test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 
     colormap: 'cyan_amber',
     getResolvedFloats: () => new Float32Array(0),
   });
-  assert.equal(neurons3D.renderedNeuronCount, 942_848);
+  assert.ok(neurons3D.renderedNeuronCount>0);assert.equal(neurons3D.edgeCount,0);assert.ok(neurons3D.totalModelNeurons>neurons3D.renderedNeuronCount);
   assert.equal(neurons3D.hasExactWeightData, false);
   assert.ok(neurons3D.unhydratedTensorCount > 0);
   assert.ok(tLoad < 700, `NVFP4 Qwen4-35B-A3B streaming parse took too long: ${tLoad.toFixed(1)}ms`);

@@ -1,0 +1,103 @@
+{
+  "schema": "weightlab.stored-matrix-connectivity-qa/1",
+  "finalIntegratedBrowserDistManifestSHA256": "2a62be3f73683e3d90b7d67ed37c02f9d68a440c7036a25180638b91d7e8c151",
+  "priorIndependentKnownRawMatrices": {
+    "unrelatedOriginalSHA256": "d7bb1e96157f1dfe519374bf937de216d4a969f7838760affd59026d32d396f2",
+    "unrelatedStoredCoefficients": 10,
+    "priorFalseClaim": 14,
+    "actualFiniteNow": 10,
+    "noInferredExecutionEdges": true,
+    "scopedOriginalSHA256": "18911e99bed6cf5ebba98b522dfc9f38d0f3386b25df921baf364728be5b2301",
+    "scopedOracleSHA256": "ca89104caa7480fe4a00a41d420195abe7db19fa1c970ce4b95f424dc9465c2b",
+    "matrixTensors": 4,
+    "physicalSlices": 5,
+    "positions": 25,
+    "axes": 22,
+    "finite": 23,
+    "originalNonfinite": 2,
+    "shapeLayoutVariants": 12,
+    "independentFiniteEdgeIdentityChecks": 696,
+    "independentIncidentChecks": 552
+  },
+  "wideScalarIndependent": {
+    "originalScalars": 17,
+    "exactF64I32U32NumericAndI64U64Decimal": true,
+    "finiteSourceCountsNotFloat32Projection": true,
+    "negativeZeroExact": true,
+    "scaledIncidentStatsFinite": true,
+    "projectionApproximationExplicit": true
+  },
+  "actualIntegratedGUI": {
+    "singleton": true,
+    "distinctEncoderDecoder": true,
+    "outer0Observed": 6,
+    "outer0Finite": 4,
+    "outer0Nonfinite": 2,
+    "outer1Finite": 6,
+    "actualCoefficientClicked": 600,
+    "outer": 1,
+    "row": 1,
+    "col": 2,
+    "rawWordLE": "00001644",
+    "fileOffset": "0x1e8",
+    "incidentColumn2": [
+      600,
+      300
+    ],
+    "externalEncoderRow0": [
+      3,
+      2,
+      1
+    ],
+    "keyboardEncoderColumn1": [
+      5,
+      2
+    ],
+    "externalOuter0": [
+      3,
+      -2,
+      1
+    ],
+    "javascriptExceptions": 0,
+    "offHostRequests": 0
+  },
+  "corrections": [
+    {
+      "initialDist": "3c32a21af74631d28521932c99cac72bb32cc1d7c2addda9bbd60832a173ea19",
+      "realIssue": "F64 source large/small finite values projected through Float32 and mislabeled nonfinite"
+    },
+    {
+      "initialDist": "cc5f21b99de08aa62bce97084dc3d8a35ff50c16a557765a9b14cd7ceebfaac7",
+      "realIssue": "Incident selection remained stale after external tensor/outer switch; corrected physical identity and keyboard controls"
+    }
+  ],
+  "finalCanonicalTests": {
+    "pass": 273,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 102517.570235
+  },
+  "originalCodecFixtureTestsPassed": 23,
+  "focusedOwnMatrixTests": 5,
+  "training": false,
+  "scope": "Stored matrix coordinate connectivity, actual own decoded source values and explicit projection labels; no runtime topology or arbitrary architecture inference; wide original inspector/3D outer-byte editing cross-view verification separately #93; compact browser polish remains.",
+  "acceptedHosted": {
+    "pr": 96,
+    "head": "be7358c6e500ab9334acf6897ffdbc6162437c3f",
+    "tree": "ea8e777594be159b310b12f5ab47a0aeaf30fd7c",
+    "runs": {
+      "native": 51615934513,
+      "web": 51615934581
+    },
+    "jobs": {
+      "web": 159539517206,
+      "linuxNative": 159539516750,
+      "windowsNative": 159539517777,
+      "cleanUbuntu": 159540927900,
+      "cleanWindows": 159542174257
+    },
+    "allGreen": true,
+    "independentScopedScore": 98,
+    "notMerged": true
+  }
+}

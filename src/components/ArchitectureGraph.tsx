@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
-import { formatParams } from '../core/colormaps';
-import { GraphNode, UnifiedModel } from '../core/types';
+import { formatBytes, formatParams } from '../core/colormaps';
+import { UnifiedModel } from '../core/types';
+import { layoutGraph } from '../core/graphLayout.js';
 
 interface ArchitectureGraphProps {
   model: UnifiedModel;
@@ -10,20 +11,13 @@ interface ArchitectureGraphProps {
   onSelectTensor: (name: string) => void;
 }
 
-interface PositionedNode {
-  node: GraphNode;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
   model,
   selectedTensorName,
   modifiedTensorNames,
   onSelectTensor,
 }) => {
+  const declaredGraph=model.graph.evidence==="declared-onnx";
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 40, y: 28 });
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
@@ -34,49 +28,11 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
     origY: 0,
   });
 
-  const { nodes, edges, maxParams, canvasW, canvasH } = useMemo(() => {
-    const rawNodes = model.graph.nodes;
-    const rawEdges = model.graph.edges;
-    const nodeW = 248;
-    const nodeH = 68;
-    const rowGap = 96;
-    const colGap = 290;
-
-    // Organize nodes cleanly into layered columns or vertical sequence
-    const positioned: PositionedNode[] = [];
-    const byId = new Map<string, PositionedNode>();
-    let maxP = 1;
-
-    rawNodes.forEach((n, idx) => {
-      if (n.paramCount > maxP) maxP = n.paramCount;
-      const col = rawNodes.length > 10 ? idx % 2 : 0;
-      const row = rawNodes.length > 10 ? Math.floor(idx / 2) : idx;
-      const p: PositionedNode = {
-        node: n,
-        x: 60 + col * colGap,
-        y: 36 + row * rowGap,
-        w: nodeW,
-        h: nodeH,
-      };
-      positioned.push(p);
-      byId.set(n.id, p);
-    });
-
-    const maxX = positioned.reduce((m, n) => Math.max(m, n.x + n.w), 500) + 80;
-    const maxY = positioned.reduce((m, n) => Math.max(m, n.y + n.h), 400) + 80;
-
-    const resolvedEdges = rawEdges
-      .map((e) => {
-        const s = byId.get(e.from);
-        const t = byId.get(e.to);
-        if (!s || !t) return null;
-        return { id: `${e.from}->${e.to}`, s, t, label: e.label };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-
-    return { nodes: positioned, edges: resolvedEdges, maxParams: maxP, canvasW: maxX, canvasH: maxY };
-  }, [model]);
-
+  const svgRef=useRef<SVGSVGElement>(null);
+  const {nodes,edges,headings,width:canvasW,height:canvasH}=useMemo(()=>layoutGraph(model.graph.nodes,model.graph.edges,declaredGraph),[model,declaredGraph]);
+  const maxFootprint=nodes.reduce((m,n)=>Math.max(m,declaredGraph?n.node.paramCount:n.node.storedBytes??n.node.paramCount),1);
+  const fit=()=>{const box=svgRef.current?.getBoundingClientRect();if(!box)return;const z=Math.max(.12,Math.min(1,(box.width-30)/canvasW,(box.height-30)/canvasH));setZoom(z);setPan({x:15,y:15});};
+  useEffect(()=>{const box=svgRef.current?.getBoundingClientRect();const active=nodes.find(n=>n.node.tensorNames.includes(selectedTensorName));if(!box||!active)return;const margin=15;setPan(old=>{let x=old.x,y=old.y;const left=active.x*zoom+x,right=(active.x+active.w)*zoom+x,top=active.y*zoom+y,bottom=(active.y+active.h)*zoom+y;if(left<margin)x+=margin-left;else if(right>box.width-margin)x-=right-(box.width-margin);if(top<margin)y+=margin-top;else if(bottom>box.height-margin)y-=bottom-(box.height-margin);return x===old.x&&y===old.y?old:{x,y};});},[nodes,selectedTensorName,zoom]);
   const onMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
     if ((e.target as HTMLElement).closest('g[data-node]')) return;
     dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
@@ -102,17 +58,17 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
       <div className="flex items-center justify-between px-3 py-2 border-b border-[#1E293B] bg-[#0E131D] text-[11px] font-mono">
         <div className="text-[#94A3B8]">
           <span className="text-[#F8FAFC] font-semibold">
-            {model.format === 'onnx' ? 'Native ONNX Computation DAG' : 'Inferred Layer Architecture DAG'}
+            {declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups · execution unknown'}
           </span>
           <span className="mx-1.5 text-[#475569]">·</span>
           <span>{nodes.length} nodes</span>
           <span className="mx-1.5 text-[#475569]">·</span>
-          <span>{edges.length} edges</span>
+          <span>{declaredGraph? edges.length+" declared edges" : "Execution edges unavailable"}</span>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.45, z - 0.15))}
+            onClick={() => setZoom((z) => Math.max(0.12, z - 0.15))}
             className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
             aria-label="Zoom out graph"
           >
@@ -130,11 +86,10 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
           <button
             type="button"
             onClick={() => {
-              setZoom(1);
-              setPan({ x: 40, y: 28 });
+              fit();
             }}
             className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
-            aria-label="Reset graph viewport"
+            aria-label="Fit graph viewport"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -143,7 +98,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
 
       {/* Interactive SVG Canvas */}
       <div className="relative flex-1 overflow-hidden">
-        <svg
+        <svg ref={svgRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
           onMouseDown={onMouseDown}
           onMouseMove={onMouseMove}
@@ -161,42 +116,39 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             <rect x={0} y={0} width={canvasW} height={canvasH} fill="transparent" />
 
             {/* Edges */}
-            {edges.map((e) => {
-              const x1 = e.s.x + e.s.w / 2;
-              const y1 = e.s.y + e.s.h;
-              const x2 = e.t.x + e.t.w / 2;
-              const y2 = e.t.y;
-              const midY = (y1 + y2) / 2;
-              const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
-              return (
-                <path
-                  key={e.id}
-                  d={d}
-                  fill="none"
-                  stroke="#334155"
-                  strokeWidth={1.5}
-                  markerEnd="url(#wl-arrow)"
-                />
-              );
-            })}
-
+            {headings.map(h=><text key={h.label} x={h.x} y={h.y} fill="#5EEAD4" fontSize="12" fontWeight="600">{h.label}</text>)}
+            {edges.map(e=>(
+              <g key={e.id} data-edge-from={e.edge.from} data-edge-to={e.edge.to} data-edge-label={e.edge.label??""}>
+                <title>{e.edge.from} → {e.edge.to} · {e.edge.label??"Declared value"}</title>
+                <path d={e.path} fill="none" stroke="#64748B" strokeWidth={1.6} markerEnd="url(#wl-arrow)" />
+                {e.edge.label&&<text x={e.labelX} y={e.labelY} fill="#94A3B8" fontSize="10" textAnchor="middle" stroke="#0B0F17" strokeWidth="0.7" paintOrder="stroke">{e.edge.label.length>24?e.edge.label.slice(0,23)+"…":e.edge.label}</text>}
+              </g>
+            ))}
             {/* Nodes */}
             {nodes.map(({ node, x, y, w, h }) => {
               const isSelected = node.tensorNames.includes(selectedTensorName);
               const isModified = node.tensorNames.some((n) => modifiedTensorNames.has(n));
-              const fillRatio = Math.max(0.04, Math.min(1, node.paramCount / maxParams));
+              const fillRatio = Math.max(0.04, Math.min(1, (declaredGraph?node.paramCount:node.storedBytes??node.paramCount) / maxFootprint));
               const primaryTensor = node.tensorNames[0];
+              const displayLabel=declaredGraph?node.label:node.group+" · "+(node.storageRole==="Other"?"Other (unknown)":node.storageRole??"Unclassified");
 
               return (
                 <g
                   key={node.id}
                   data-node={node.id}
+                  data-scope={node.storageScope}
+                  data-role={node.storageRole}
+                  aria-label={node.label+" · "+node.tensorNames.length+" stored tensors"}
+                  role={primaryTensor?"button":undefined} tabIndex={primaryTensor?0:undefined}
+                  aria-pressed={primaryTensor?isSelected:undefined}
+                  onKeyDown={e=>{if(primaryTensor&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelectTensor(primaryTensor);}}}
                   transform={`translate(${x}, ${y})`}
                   className={primaryTensor ? 'cursor-pointer' : 'cursor-default'}
                   onClick={() => {
                     if (primaryTensor) onSelectTensor(primaryTensor);
                   }}
                 >
+                  <title>{node.label} · {node.tensorNames.length} tensor(s) · {declaredGraph?"declared operator":((node.storedBytes??0).toLocaleString()+" exact stored bytes, "+node.paramCount.toLocaleString()+" stored elements; no execution evidence")}</title>
                   <rect
                     width={w}
                     height={h}
@@ -217,10 +169,10 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                   />
 
                   <text x={12} y={22} fill="#F8FAFC" fontSize={12} fontFamily="IBM Plex Sans, sans-serif" fontWeight={600}>
-                    {node.label.length > 26 ? `${node.label.slice(0, 25)}…` : node.label}
+                    {displayLabel.length>35?displayLabel.slice(0,34)+"…":displayLabel}
                   </text>
                   <text x={12} y={40} fill="#94A3B8" fontSize={10} fontFamily="JetBrains Mono, monospace">
-                    {node.opType} · {formatParams(node.paramCount)} · {node.tensorNames.length} tensor
+                    {declaredGraph?node.opType:"Stored bytes"} · {declaredGraph?formatParams(node.paramCount):formatBytes(node.storedBytes??0)} · {node.tensorNames.length} tensor
                     {node.tensorNames.length === 1 ? '' : 's'}
                   </text>
 
@@ -231,9 +183,10 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
           </g>
         </svg>
 
+      </div>
         {/* Bottom tensor selector strip when selected node owns multiple tensors */}
         {activeNode && activeNode.node.tensorNames.length > 1 && (
-          <div className="absolute bottom-3 left-3 right-3 bg-[#0E131D] border border-[#1E293B] rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
+          <div className="shrink-0 mx-3 mb-2 mt-1 bg-[#0E131D] border border-[#1E293B] rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
             <span className="text-[#94A3B8] shrink-0">{activeNode.node.label}:</span>
             {activeNode.node.tensorNames.map((tName) => {
               const active = tName === selectedTensorName;
@@ -256,7 +209,6 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             })}
           </div>
         )}
-      </div>
     </div>
   );
 };

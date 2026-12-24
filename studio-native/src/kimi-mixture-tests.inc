@@ -1,0 +1,19 @@
+void verifyKimiMixtureView(QApplication&app,const QString&proof){
+    const auto math=verifyKimiMixtureSyntheticMath();bool mathOK=false;
+    QTimer::singleShot(100,&app,[&]{auto*d=qobject_cast<QDialog*>(app.activeModalWidget());if(!d)return;d->resize(380,256);app.processEvents();auto*sc=d->findChild<QScrollArea*>();QComboBox*stage=nullptr;QPushButton*copy=nullptr;QLabel*norm=nullptr;QWidget*plot=nullptr;
+        for(auto*w:d->findChildren<QComboBox*>())if(w->accessibleName()=="Kimi latent calculation stage")stage=w;
+        for(auto*w:d->findChildren<QPushButton*>())if(w->accessibleName()=="Copy complete Kimi two-slot mixture receipt")copy=w;
+        for(auto*w:d->findChildren<QLabel*>())if(w->accessibleName()=="Post-aggregate normalization witness")norm=w;
+        for(auto*w:d->findChildren<QWidget*>())if(w->accessibleName()=="Two-slot aggregate coordinate field")plot=w;
+        if(sc&&stage&&copy&&norm&&plot){stage->setCurrentIndex(4);app.processEvents();stage->setCurrentIndex(9);app.processEvents();copy->click();mathOK=stage->count()==11&&stage->currentText().contains("Wrong")&&norm->text().contains("After aggregate")&&norm->text().contains("epsilon")&&QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object()==math&&sc->horizontalScrollBar()->maximum()==0&&d->grab().save(QDir(proof).filePath("kimi-mixture-synthetic-math.png"));}d->reject();});
+    showKimiLatentResults(math);assertTest(mathOK,"Manufactured two-slot math, shared norm witness, wrong-order stage, complete copy");
+    QJsonArray chunks;for(int i=0;i<15;++i)chunks<<QJsonObject{{"name",QString("Manufactured composition chunk %1").arg(i)},{"dtype","U8"},{"shape",QJsonArray{4,2}},{"derivation","layout only"},{"length",16},{"offset",16*i},{"sha256",QString(64,'a')}};
+    const QJsonObject r{{"schema","weightlab.kimi-two-slot-composition-receipt/1"},{"synthetic",true},{"externalWidth",4},{"manifest",QJsonObject{{"map",QJsonObject{{"kind","prefix"}}},{"chunks",chunks}}},{"fileSHA256",QString(64,'b')},{"gatheredAdapterBytes",48},{"originalExpertBytes",192},{"localOriginalAdapterReplay",false}};
+    bool ok=false;QTimer::singleShot(100,&app,[&]{auto*d=qobject_cast<QDialog*>(app.activeModalWidget());if(!d)return;d->resize(380,256);app.processEvents();auto*sc=d->findChild<QScrollArea*>();QComboBox*sel=nullptr;QPushButton*copy=nullptr;QLabel*detail=nullptr;
+        for(auto*w:d->findChildren<QComboBox*>())if(w->accessibleName()=="Select one of fifteen composition chunks")sel=w;
+        for(auto*w:d->findChildren<QPushButton*>())if(w->accessibleName()=="Copy complete Kimi composition receipt")copy=w;
+        for(auto*w:d->findChildren<QLabel*>())if(w->accessibleName()=="Exact selected composition chunk metadata")detail=w;
+        if(sc&&sel&&copy&&detail){sel->setCurrentIndex(14);app.processEvents();sc->ensureWidgetVisible(detail,0,0);app.processEvents();const auto rr=QRect(detail->mapTo(sc->viewport(),{}),detail->size());copy->click();ok=sc->widget()->width()==sc->viewport()->width()&&sc->horizontalScrollBar()->maximum()==0&&rr.left()>=0&&rr.right()<sc->viewport()->width()&&detail->text().contains("relative offset 224")&&sel->accessibleDescription()=="Manufactured composition chunk 14"&&QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object()==r&&d->grab().save(QDir(proof).filePath("kimi-mixture-synthetic-receipt.png"));}d->reject();});
+    showKimiWrapperReceipt(r);assertTest(ok,"Manufactured compact fifteen-chunk receipt, last item, complete copy");
+    Model m;m.format="MOEX v6";m.kimiMixture=true;const auto s=workspaceScope(&m,nullptr);assertTest(s.type=="kimi-v6"&&!m.editableCheckpoint()&&!m.verifiedArchive,"V6 model is inspect/calculate source only");for(const auto&t:s.tasks)assertTest(t.key!="transfer"&&t.key!="binding"&&t.key!="bridge","No v6 staging/binding/legacy interchange");
+}

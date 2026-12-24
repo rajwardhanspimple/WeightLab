@@ -229,6 +229,8 @@ export interface MetadataEntry {
   valueType: string; // e.g. 'STRING', 'UINT32', 'FLOAT32', 'BOOL', 'ARRAY', etc.
   ggufTypeId?: number;
   arrayElemTypeId?: number;
+  /** Exact original little-endian GGUF value frame; retained for untouched export only. */
+  ggufOriginalWire?: { typeId: number; arrayElemTypeId?: number; bytes: Uint8Array };
   value: string | number | boolean | (string | number | boolean)[];
   originalValue?: string | number | boolean | (string | number | boolean)[];
   isModified?: boolean;
@@ -246,7 +248,13 @@ export interface ByteMapSegment {
   dtype?: string;
 }
 
+export type WmapPatternScope = {kind:"complete-all-outer";outerCount:number;observedScalarCount:number;declaredScalarCount:number} | {kind:"sample-prefix";observedScalarCount:number;declaredScalarCount:number} | {kind:"unavailable"} | {kind:"legacy-unknown"};
 export interface WmapTileData {
+  /** Counts are present for fresh live pooling, not fabricated for older wire snapshots. */
+  observedCounts?: Float64Array;
+  finiteCounts?: Float64Array;
+  expectedCounts?: Float64Array;
+  patternScope?: WmapPatternScope;
   rows: number;
   cols: number;
   absMax: Float32Array;
@@ -444,6 +452,9 @@ export interface GraphNode {
   paramCount: number;
   x: number;
   y: number;
+  storageScope?: string;
+  storageRole?: string;
+  storedBytes?: number;
 }
 
 export interface GraphEdge {
@@ -487,6 +498,7 @@ export interface UnifiedModel {
   graph: {
     nodes: GraphNode[];
     edges: GraphEdge[];
+    evidence?: "stored-name-scope" | "declared-onnx";
   };
   totalParams: number;
   isDiskBacked?: boolean;
@@ -503,7 +515,7 @@ export interface UnifiedModel {
       producerName?: string;
       producerVersion?: string;
       domain?: string;
-      modelVersion?: number;
+      modelVersion?: number | string;
       docString?: string;
     };
   };

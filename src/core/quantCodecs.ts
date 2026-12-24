@@ -2337,6 +2337,23 @@ export function getDtypeSpecForName(dtype: string) {
   };
 }
 
+/** Exact complete own stored block for a declared physical matrix coordinate; no clipping or nearest-byte fallback. */
+export function isWideSourceScalar(dtype:string){return ["F64","I32","U32","I64","U64"].includes(dtype.toUpperCase());}
+/** Exact selected supported wider scalar from complete own raw bytes, independent of Float32 preview. */
+export function exactWideScalarLabel(dtype:string,bytes:Uint8Array):{label:string;finite:boolean;numeric:number}|null{
+ const dt=dtype.toUpperCase(),need=dt==="I32"||dt==="U32"?4:8;if(!isWideSourceScalar(dt)||bytes.length<need)return null;const d=new DataView(bytes.buffer,bytes.byteOffset,need);
+ if(dt==="I64"||dt==="U64"){const value=dt==="I64"?d.getBigInt64(0,true):d.getBigUint64(0,true);return {label:value.toString(),finite:true,numeric:Number(value)};}
+ const n=dt==="F64"?d.getFloat64(0,true):dt==="I32"?d.getInt32(0,true):d.getUint32(0,true);
+ return {label:Object.is(n,-0)?"-0":String(n),finite:Number.isFinite(n),numeric:n};
+}
+export function storedBlockAddress(logicalShape:number[],dtype:string,row:number,col:number,outerIndex:number,rawLength:number){
+ const {rows,cols,outerDims}=getMatrixDims(logicalShape),outer=outerDims.reduce((a,b)=>a*b,1),spec=getDtypeSpecForName(dtype);
+ if(![row,col,outerIndex,rawLength,rows,cols,outer].every(Number.isSafeInteger)||row<0||row>=rows||col<0||col>=cols||outerIndex<0||outerIndex>=outer||rawLength<0||spec.blockElements<=0||spec.bytesPerBlock<=0)return null;
+ const flatIndex=(outerIndex*rows+row)*cols+col,blockIndex=Math.floor(flatIndex/spec.blockElements),blockStartByte=blockIndex*spec.bytesPerBlock,blockEndByte=blockStartByte+spec.bytesPerBlock;
+ if(!Number.isSafeInteger(flatIndex)||!Number.isSafeInteger(blockEndByte)||blockEndByte>rawLength)return null;
+ return {flatIndex,blockIndex,indexInBlock:flatIndex%spec.blockElements,blockStartByte,blockEndByte,blockElements:spec.blockElements,blockByteLength:spec.bytesPerBlock};
+}
+
 export function inspectTensorBlock(
   tensorName: string,
   rawBytes: Uint8Array,
@@ -2348,20 +2365,11 @@ export function inspectTensorBlock(
   tensorBaseOffset: number,
 ): BlockInspectionResult {
   const upper = dtype.toUpperCase();
-  const { rows, cols } = getMatrixDims(logicalShape);
-  const safeRow = Math.max(0, Math.min(rows - 1, row));
-  const safeCol = Math.max(0, Math.min(cols - 1, col));
-  const flatIndex = outerIndex * rows * cols + safeRow * cols + safeCol;
-
-  const spec = getDtypeSpecForName(upper);
-  const blockElements = Math.max(1, spec.blockElements);
-  const blockByteLength = Math.max(1, spec.bytesPerBlock);
-  const blockIndex = Math.floor(flatIndex / blockElements);
-  const indexInBlock = flatIndex % blockElements;
-  const blockStartByte = blockIndex * blockByteLength;
-  const blockBytes = new Uint8Array(
-    rawBytes.subarray(blockStartByte, Math.min(rawBytes.length, blockStartByte + blockByteLength)),
-  );
+  const {rows,cols}=getMatrixDims(logicalShape),safeRow=row,safeCol=col;
+  const address=storedBlockAddress(logicalShape,upper,row,col,outerIndex,rawBytes.length);
+  if(!address)throw new RangeError("Selected coordinate has no complete own stored block");
+  const {flatIndex,blockElements,blockByteLength,blockIndex,indexInBlock,blockStartByte,blockEndByte}=address;
+  const blockBytes=new Uint8Array(rawBytes.subarray(blockStartByte,blockEndByte));
 
   const blastRadiusCoords: [number, number][] = [];
   const blockFlatStart = blockIndex * blockElements;

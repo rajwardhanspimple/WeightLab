@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { formatNumber } from '../core/colormaps';
-import { getMatrixDims, TensorRecord } from '../core/types';
+import { TensorRecord } from '../core/types';
+import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 
 interface NumericGridProps {
   tensor: TensorRecord;
@@ -34,7 +35,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [draft, setDraft] = useState('');
 
-  const { rows, cols } = useMemo(() => getMatrixDims(tensor.logicalShape), [tensor.logicalShape]);
+  const ev=useMemo(()=>matrixEvidence(tensor,values,baseValues,outerIndex),[tensor,values,baseValues,outerIndex]);const {rows,cols,data,baseline,derived,offset,available,declared}=ev;
 
   const blastSet = useMemo(() => {
     const s = new Set<string>();
@@ -54,7 +55,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
   const visibleCols: number[] = [];
   for (let c = startCol; c <= endCol; c++) visibleCols.push(c);
 
-  const baseOff = outerIndex * rows * cols;
+  const baseOff=offset;
 
   const commitDraft = () => {
     if (!editingCell) return;
@@ -69,14 +70,14 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
     <div className="w-full h-full flex flex-col bg-[#07090E]" data-testid="numeric-grid">
       <div className="px-3 py-2 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between text-[11px] font-mono">
         <div className="text-[#94A3B8]">
-          <span className="text-[#F8FAFC] font-semibold">Virtualized Matrix Editor</span>
+          <span className="text-[#F8FAFC] font-semibold">{derived?"Derived WMAP tile grid":"Virtualized Matrix Editor"}</span>
           <span className="mx-1.5 text-[#475569]">·</span>
           <span>
             {rows} rows × {cols} cols
           </span>
         </div>
         <div className="text-[#64748B]">
-          {isReadOnly ? 'Read-only (.wmap snapshot)' : 'Double-click any cell to edit float directly'}
+          {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?'Read-only source':`${available}/${declared} own positions · loaded cells only`}
         </div>
       </div>
 
@@ -171,9 +172,8 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
 
               {visibleCols.map((c) => {
                 const idx = baseOff + r * cols + c;
-                const val = values[idx] ?? 0;
-                const baseVal = baseValues[idx] ?? 0;
-                const isModified = Math.abs(val - baseVal) > 1e-7 || (Number.isNaN(val) && !Number.isNaN(baseVal));
+                const val=valueAt(data,idx),baseVal=valueAt(baseline,idx);
+                const isModified=val!==undefined&&baseVal!==undefined&&(Math.abs(val-baseVal)>1e-7||(Number.isNaN(val)&&!Number.isNaN(baseVal)));
                 const isSelected = selectedCell.row === r && selectedCell.col === c;
                 const isBlast = blastSet.has(`${r}:${c}`);
                 const isEditing = editingCell?.row === r && editingCell?.col === c;
@@ -190,7 +190,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     }}
                     onClick={() => onSelectCell(r, c)}
                     onDoubleClick={() => {
-                      if (isReadOnly) return;
+                      if (isReadOnly||derived||val===undefined) return;
                       onSelectCell(r, c);
                       setEditingCell({ row: r, col: c });
                       setDraft(String(val));
@@ -219,8 +219,8 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right outline-none px-1 border border-[#06B6D4]"
                       />
                     ) : (
-                      <span className={!Number.isFinite(val) ? 'text-[#F43F5E] font-semibold' : ''}>
-                        {formatNumber(val, 4)}
+                      <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+                        {matrixEvidenceText(val,v=>formatNumber(v,4))}
                       </span>
                     )}
                   </div>

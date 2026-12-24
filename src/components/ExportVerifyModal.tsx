@@ -80,6 +80,7 @@ async function streamArtifactToDisk(
   artifact: ExportArtifactResult,
   onProgress: (pct: number) => void,
 ): Promise<'picker' | 'blob'> {
+  if(!artifact.report.passed)throw new Error('Save blocked: artifact verification did not pass.');
   const win = window as SaveFilePickerWindow;
   if (artifact.isStreamingExport && typeof win.showSaveFilePicker === 'function') {
     const handle = await win.showSaveFilePicker({ suggestedName: artifact.fileName });
@@ -186,21 +187,27 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setExportArtifact(null);
     setWmapArtifact(null);
     setMeshStatus(null);
+    setBusy(false);
     setTargetFormat(model.format === 'wmap' || model.format === 'moex' ? 'safetensors' : model.format);
     setTab(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
 
+  }, [isOpen,model.id,model.format]);
+
+  useEffect(()=>{
+    if(!isOpen)return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, model.format, onClose]);
+  }, [isOpen,onClose]);
 
   if (!isOpen) return null;
 
   const handleRunVerifyExport = async () => {
     setBusy(true);
     setError(null);
+    setExportArtifact(null);
     try {
       const res = await onBuildVerifiedExport(targetFormat, allowNonFinite);
       setExportArtifact(res);
@@ -212,7 +219,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   };
 
   const handleDownloadArtifact = async () => {
-    if (!exportArtifact) return;
+    if (!exportArtifact || !exportArtifact.report.passed) return;
     setError(null);
     setStreamSavePct(exportArtifact.isStreamingExport ? 0 : null);
     try {
@@ -231,6 +238,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   const handleRecordWmap = async () => {
     setBusy(true);
     setError(null);
+    setWmapArtifact(null);
     try {
       const res = await onGenerateWmap(wmapRes, false);
       const base = model.fileName.replace(/\.[^.]+$/, '');
@@ -432,7 +440,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <input
                           type="checkbox"
                           checked={allowNonFinite}
-                          onChange={(e) => setAllowNonFinite(e.target.checked)}
+                          onChange={(e) => {setAllowNonFinite(e.target.checked);setExportArtifact(null);}}
                           className="accent-[#F43F5E]"
                         />
                         Override NaN/Inf safety guard and allow export
@@ -468,7 +476,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     >
                       {busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
                     </button>
-                    {exportArtifact && (
+                    {exportArtifact?.report.passed && (
                       <button
                         type="button"
                         disabled={streamSavePct !== null}
@@ -497,7 +505,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           <CheckCircle2
                             className={`w-4 h-4 ${exportArtifact.report.passed ? 'text-[#10B981]' : 'text-[#F43F5E]'}`}
                           />
-                          {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed'}
+                          {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed · Save blocked'}
                           {exportArtifact.report.isStreamingExport && (
                             <span className="text-[10px] font-normal text-[#22D3EE] ml-1">
                               (Zero-RAM Stream)
@@ -548,7 +556,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           {tab === 'wmap' && (
             <div className="space-y-4">
               <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Records a compact, portable <span className="font-mono text-[#E2E8F0]">.wmap</span> v1 binary snapshot (32B header + SHA-256 prefix + JSON skeleton + pooled 3-channel <span className="font-mono">[abs_max, signed_mean, std_dev]</span> LOD grids). Contains <strong className="text-[#F8FAFC]">zero runnable weights</strong> and reconstructs standalone in WeightLab 3D.
+                Records a compact, portable <span className="font-mono text-[#E2E8F0]">.wmap</span> v1 binary snapshot (32B header + SHA-256 prefix + JSON skeleton + pooled 3-channel <span className="font-mono">[abs_max, signed_mean, std_dev]</span> LOD grids). For a new complete source pattern, all outer slices are pooled, using a complete own scalar buffer or a verified bounded original read. Partial edited or unsupported inputs are refused; old snapshots keep their recorded provenance. Contains <strong className="text-[#F8FAFC]">zero runnable weights</strong> and reconstructs standalone in WeightLab 3D.
               </p>
 
               <div className="flex items-center gap-3 text-xs font-mono">
@@ -557,6 +565,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   <button
                     key={r}
                     type="button"
+                    disabled={busy}
                     onClick={() => {
                       setWmapRes(r);
                       setWmapArtifact(null);

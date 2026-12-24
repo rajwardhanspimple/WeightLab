@@ -26,6 +26,7 @@ interface Scene3DModelProps {
   editRevision: number;
   getResolvedRawBytes: (name: string) => Uint8Array;
   getResolvedFloats: (name: string) => Float32Array;
+  getResolvedDtype?: (name:string)=>string;
   onSelectTensor: (name: string) => void;
   onOpenTensor3DEditor: (name: string) => void;
   onDrillToHeightmap: (name: string) => void;
@@ -294,6 +295,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   editRevision,
   getResolvedRawBytes,
   getResolvedFloats,
+  getResolvedDtype,
   onSelectTensor,
   onOpenTensor3DEditor,
   onDrillToHeightmap,
@@ -339,6 +341,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         blastRadiusCoords,
         getResolvedRawBytes,
         getResolvedFloats,
+        getResolvedDtype,
       }),
     [
       model,
@@ -357,6 +360,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       editRevision,
       getResolvedRawBytes,
       getResolvedFloats,
+      getResolvedDtype,
     ],
   );
 
@@ -756,11 +760,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       layoutMode === 'tensor-cube' ? -4.6 * spread : -9.4 * spread,
     );
 
-    if (sceneData.glyphCount === 0) {
-      requestRender();
-      return;
-    }
-
+    // Even with zero available glyphs, render and pick the declared hollow geometry below.
     // 1. Single draw call for ALL weights:
     //    - High-density 350K-1M+ glyph models (Inkling-2-Mini 2B) use 1-vertex THREE.Points point-sprite glyph atlas
     //    - <=350K glyph models use crisp billboarded InstancedBufferGeometry quads
@@ -792,7 +792,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       glyphPoints.frustumCulled = false;
       scene.add(glyphPoints);
       api.glyphMesh = glyphPoints;
-    } else {
+    } else if(sceneData.glyphCount>0) {
       const basePlane = new THREE.PlaneGeometry(1, 1);
       const instGeo = new THREE.InstancedBufferGeometry();
       instGeo.index = basePlane.index;
@@ -823,6 +823,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       scene.add(glyphMesh);
       api.glyphMesh = glyphMesh;
     }
+
+    const missingPoints:number[]=[];
+    for(const v of sceneData.volumes){if(v.glyphCount!==0)continue;const [x,y,z]=v.center,[w,h,d]=v.size;const corners:number[][]=[];for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])corners.push([x+a*w/2,y+b*h/2,z+c*d/2]);for(let i=0;i<8;i++)for(const j of [i^1,i^2,i^4])if(i<j){missingPoints.push(...corners[i],...corners[j]);}}
+    if(missingPoints.length){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(missingPoints,3));const material=new THREE.LineDashedMaterial({color:0x8798AC,dashSize:.12,gapSize:.10,transparent:true,opacity:.8});const lines=new THREE.LineSegments(geometry,material);lines.computeLineDistances();tickGroup.add(lines);}
 
     // 2. Invisible proxy hitboxes for instant click/hover selection
     const dummy = new THREE.Object3D();
@@ -883,7 +887,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       tickGroup.add(new THREE.LineSegments(tickGeo, tickMat));
     }
 
-    // 4. 3D inter-layer & Attention/FFN signal conduits (and vertical corner rails in Exploded mode)
+    // 4. Reserved physical geometry guides (not computation or routing edges)
     if (sceneData.conduitPoints.length >= 2) {
       const pts = sceneData.conduitPoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
       const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
@@ -979,15 +983,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           : 'Active Tensor Bit-Cube';
   const activeShapeLabel =
     MODEL_3D_SHAPES.find((s) => s.id === modelShape)?.label ?? 'Stack';
-  const rawPct = (sceneData.glyphCount / Math.max(1, sceneData.totalScopeWeights)) * 100;
-  const pctLabel =
-    sceneData.totalExactPages > 1
-      ? `PAGE ${sceneData.exactPage + 1}/${sceneData.totalExactPages} EXACT`
-      : sceneData.isExact100Percent
-        ? '100% EXACT'
-        : rawPct < 1
-          ? 'exact-paged LOD'
-          : `${Math.round(rawPct)}% exact slice`;
+  const rawPct=sceneData.glyphCount/Math.max(1,sceneData.glyphDenominator)*100;
+  const pctLabel=sceneData.isWmapDerived?'derived pattern':sceneData.isExact100Percent?'all positions shown':sceneData.totalExactPages>1?'page '+(sceneData.exactPage+1)+'/'+sceneData.totalExactPages+' · available only':rawPct<1&&sceneData.glyphCount>0?'<1% shown':rawPct.toFixed(rawPct<10?1:0)+'% shown';
 
   return (
     <div
@@ -997,32 +994,28 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Minimal top-left HUD readout (no blur over WebGL) */}
-      <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono text-[#94A3B8]">
-        <div className="text-[#F8FAFC] font-semibold flex items-center gap-1.5">
+      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono text-[#94A3B8]">
+        <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
           <span className="text-[#475569]">·</span>
           <span className="text-[#22D3EE] tabular-nums">
-            {sceneData.glyphCount.toLocaleString()} / {sceneData.totalScopeWeights.toLocaleString()} ({pctLabel})
+            {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>
         </div>
         <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
-          {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {formatBytes(sceneData.totalRepresentedBytes)}
-          {sceneData.totalExactPages > 1
-            ? ` · [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()}]`
-            : sceneData.isWmapDerived
-              ? ' (.wmap exact LOD)'
-              : model.formatVersion.includes('Live HF')
-                ? ' · live HF HTTP Range bytes'
-                : model.isDiskBacked
-                  ? ' disk-streamed exact bytes'
-                  : ' exact raw bytes'}
+          {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {sceneData.isWmapDerived?'derived tiles':sceneData.glyphUnit}
+          {sceneData.totalExactPages>1?` · positions [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()})`:''}
         </div>
+        <div className="text-[10px] text-[#CBD5E1] mt-0.5 tabular-nums">
+          {sceneData.isWmapDerived?'Derived .wmap tiles · not original weight bytes':`Own loaded bytes ${formatBytes(sceneData.observedSourceBytes)} / ${formatBytes(sceneData.totalRepresentedBytes)} declared`}
+        </div>
+        <div className="text-[10px] text-[#94A3B8] mt-0.5">Physical storage only · no execution edges{sceneData.unavailableTensors||sceneData.partialTensors?` · ${sceneData.unavailableTensors} unavailable / ${sceneData.partialTensors} partial`:''}{sceneData.nonFiniteSampledOmitted?` · ${sceneData.nonFiniteSampledOmitted} nonfinite sampled values omitted`:''}</div>
       </div>
 
       {/* Hover / Active tensor volumetric readout */}
       {(hovered || activeVolume) && (
-        <div className="pointer-events-none absolute top-3 right-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
           {(() => {
             const target = hovered ?? activeVolume!;
             const t = target.tensor;
@@ -1034,6 +1027,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 <div className="text-[#94A3B8] text-[10px] mt-0.5 tabular-nums">
                   {t.dtype} · [{t.logicalShape.join('×')}] · 3D {target.gridDims.join('×')} · {formatParams(t.elementCount)}
                 </div>
+                <div data-testid="3d-volume-evidence" className="text-[10px] text-[#CBD5E1] mt-0.5">{target.layerTag} · {target.evidence==='derived-wmap'?'derived tile pattern':target.evidence==='unavailable'?'unavailable · hollow geometry':target.evidence==='own-prefix'?'own prefix only':'own bytes available'} · {formatBytes(target.byteLength)} / {formatBytes(target.declaredByteLength)}</div>
               </>
             );
           })()}
@@ -1108,7 +1102,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
-              <option value="exact-layer">Exact Layer</option>
+              <option value="exact-layer">Physical group</option>
               <option value="exact-tensor">Exact Tensor</option>
             </select>
 

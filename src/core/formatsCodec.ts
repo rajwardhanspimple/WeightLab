@@ -21,6 +21,7 @@ import {
 } from './types';
 
 const TEXT_DECODER = new TextDecoder('utf-8');
+const ONNX_STRING_DECODER = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 const TEXT_ENCODER = new TextEncoder();
 
 const MAX_SAFETENSORS_HEADER_BYTES = 100 * 1024 * 1024; // 100 MB cap
@@ -583,15 +584,17 @@ function protoBytesField(tag: number, payload: Uint8Array): Uint8Array {
 }
 
 function protoStringField(tag: number, s: string): Uint8Array {
-  return protoBytesField(tag, TEXT_ENCODER.encode(s));
+  const encoded=TEXT_ENCODER.encode(s);
+  if(ONNX_STRING_DECODER.decode(encoded)!==s)throw new Error('ONNX string contains an unpaired UTF-16 surrogate');
+  return protoBytesField(tag,encoded);
 }
 
 function decodeStringStringEntry(buf: Uint8Array): { key: string; value: string } {
   let key = '';
   let value = '';
   for (const f of decodeProtoFields(buf)) {
-    if (f.tag === 1 && f.bytes) key = TEXT_DECODER.decode(f.bytes);
-    if (f.tag === 2 && f.bytes) value = TEXT_DECODER.decode(f.bytes);
+    if (f.tag === 1 && f.bytes) key = ONNX_STRING_DECODER.decode(f.bytes);
+    if (f.tag === 2 && f.bytes) value = ONNX_STRING_DECODER.decode(f.bytes);
   }
   return { key, value };
 }
@@ -657,7 +660,7 @@ function decodeTensorProto(buf: Uint8Array, absOffset: number): TensorRecord {
         }
       }
     } else if (f.tag === 8 && f.bytes) {
-      name = TEXT_DECODER.decode(f.bytes);
+      name = ONNX_STRING_DECODER.decode(f.bytes);
     } else if (f.tag === 9 && f.bytes) {
       payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
       rawData = new Uint8Array(f.bytes);
@@ -734,6 +737,18 @@ export function encodeNodeProto(node: { name: string; opType: string; inputs: st
   return concatBytes(parts);
 }
 
+const ONNX_RESERVED_META_KEYS=new Set(['onnx.ir_version','onnx.producer_name','onnx.producer_version','onnx.domain','onnx.model_version','onnx.doc_string']);
+function onnxSignedInt64(v:bigint):number|string{
+  if(v<0n||v>0xffffffffffffffffn)throw new Error('ONNX int64 varint exceeds 64 bits');
+  const n=BigInt.asIntN(64,v);
+  return n>=BigInt(Number.MIN_SAFE_INTEGER)&&n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):n.toString();
+}
+export function exactONNXInt64(v:unknown):bigint{
+  if(!(typeof v==='number'&&Number.isSafeInteger(v))&&!(typeof v==='string'&&/^-?\d+$/.test(v)))throw new Error('ONNX metadata requires an exact int64');
+  const n=BigInt(v as number|string);
+  if(n<-(1n<<63n)||n>=(1n<<63n))throw new Error('ONNX int64 out of range');
+  return n;
+}
 export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const topFields = decodeProtoFields(bytes);
@@ -746,33 +761,35 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
 
   for (const f of topFields) {
     if (f.tag === 1 && f.varint !== undefined) {
+      if(f.varint>BigInt(Number.MAX_SAFE_INTEGER))throw new Error("ONNX ir_version exceeds supported safe integer range");
       irVersion = Number(f.varint);
       onnxMeta.irVersion = irVersion;
       metadata.push({ key: 'onnx.ir_version', valueType: 'INT64', value: irVersion, originalValue: irVersion });
     } else if (f.tag === 2 && f.bytes) {
-      const s = TEXT_DECODER.decode(f.bytes);
+      const s = ONNX_STRING_DECODER.decode(f.bytes);
       onnxMeta.producerName = s;
       metadata.push({ key: 'onnx.producer_name', valueType: 'STRING', value: s, originalValue: s });
     } else if (f.tag === 3 && f.bytes) {
-      const s = TEXT_DECODER.decode(f.bytes);
+      const s = ONNX_STRING_DECODER.decode(f.bytes);
       onnxMeta.producerVersion = s;
       metadata.push({ key: 'onnx.producer_version', valueType: 'STRING', value: s, originalValue: s });
     } else if (f.tag === 4 && f.bytes) {
-      const s = TEXT_DECODER.decode(f.bytes);
+      const s = ONNX_STRING_DECODER.decode(f.bytes);
       onnxMeta.domain = s;
       metadata.push({ key: 'onnx.domain', valueType: 'STRING', value: s, originalValue: s });
     } else if (f.tag === 5 && f.varint !== undefined) {
-      const v = Number(f.varint);
+      const v = onnxSignedInt64(f.varint);
       onnxMeta.modelVersion = v;
       metadata.push({ key: 'onnx.model_version', valueType: 'INT64', value: v, originalValue: v });
     } else if (f.tag === 6 && f.bytes) {
-      const s = TEXT_DECODER.decode(f.bytes);
+      const s = ONNX_STRING_DECODER.decode(f.bytes);
       onnxMeta.docString = s;
       metadata.push({ key: 'onnx.doc_string', valueType: 'STRING', value: s, originalValue: s });
     } else if (f.tag === 7 && f.bytes) {
       graphBytes = f.bytes;
     } else if (f.tag === 14 && f.bytes) {
       const kv = decodeStringStringEntry(f.bytes);
+      if(ONNX_RESERVED_META_KEYS.has(kv.key))throw new Error('Ambiguous ONNX metadata property conflicts with built-in field: '+kv.key);
       metadata.push({ key: kv.key, valueType: 'STRING', value: kv.value, originalValue: kv.value });
     } else {
       onnxUnknownFields.push(new Uint8Array(f.rawSlice));
@@ -782,6 +799,9 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   if (!graphBytes) {
     throw new Error('Invalid ONNX file: missing GraphProto (field 7)');
   }
+  const metadataKeys=new Set<string>();
+  for(const m of metadata){if(metadataKeys.has(m.key))throw new Error('Duplicate or ambiguous ONNX metadata key: '+m.key);metadataKeys.add(m.key);}
+
 
   const graphFields = decodeProtoFields(graphBytes);
   const tensors: TensorRecord[] = [];
@@ -797,6 +817,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
     outputs: string[];
   }
   const parsedNodes: ParsedNode[] = [];
+  const nodeIds=new Set<string>();
 
   const byteMapSegments: ByteMapSegment[] = [
     { id: 'onnx_hdr', label: 'ModelProto Header & Graph', kind: 'header', byteOffset: 0, byteLength: Math.min(bytes.byteLength, 128) },
@@ -812,20 +833,22 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
       let nName = '';
       let opType = 'Op';
       for (const f of nf) {
-        if (f.tag === 1 && f.bytes) inputs.push(TEXT_DECODER.decode(f.bytes));
-        else if (f.tag === 2 && f.bytes) outputs.push(TEXT_DECODER.decode(f.bytes));
-        else if (f.tag === 3 && f.bytes) nName = TEXT_DECODER.decode(f.bytes);
-        else if (f.tag === 4 && f.bytes) opType = TEXT_DECODER.decode(f.bytes);
+        if (f.tag === 1 && f.bytes) inputs.push(ONNX_STRING_DECODER.decode(f.bytes));
+        else if (f.tag === 2 && f.bytes) outputs.push(ONNX_STRING_DECODER.decode(f.bytes));
+        else if (f.tag === 3 && f.bytes) nName = ONNX_STRING_DECODER.decode(f.bytes);
+        else if (f.tag === 4 && f.bytes) opType = ONNX_STRING_DECODER.decode(f.bytes);
       }
+      const baseId=nName||(opType+"_"+parsedNodes.length);
+      let uniqueId=baseId, seen=1;while(nodeIds.has(uniqueId))uniqueId=baseId+"#"+seen++;nodeIds.add(uniqueId);
       parsedNodes.push({
-        id: nName || `${opType}_${parsedNodes.length}`,
+        id: uniqueId || `${opType}_${parsedNodes.length}`,
         name: nName || `${opType}_${parsedNodes.length}`,
         opType,
         inputs,
         outputs,
       });
     } else if (gf.tag === 2 && gf.bytes) {
-      onnxGraphName = TEXT_DECODER.decode(gf.bytes);
+      onnxGraphName = ONNX_STRING_DECODER.decode(gf.bytes);
     } else if (gf.tag === 5 && gf.bytes) {
       const absOff = gf.bytes.byteOffset - bytes.byteOffset;
       const t = decodeTensorProto(gf.bytes, absOff);
@@ -850,7 +873,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   const tensorMap = new Map(tensors.map((t) => [t.name, t]));
   const producerByOutput = new Map<string, string>();
   for (const n of parsedNodes) {
-    for (const out of n.outputs) producerByOutput.set(out, n.id);
+    for (const out of n.outputs) if(out)producerByOutput.set(out, n.id);
   }
 
   const graphNodes: GraphNode[] = parsedNodes.map((n, idx) => {
@@ -872,6 +895,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   const graphEdges: GraphEdge[] = [];
   for (const n of parsedNodes) {
     for (const inp of n.inputs) {
+      if(!inp)continue;
       const fromId = producerByOutput.get(inp);
       if (fromId && fromId !== n.id) {
         graphEdges.push({ from: fromId, to: n.id, label: inp });
@@ -894,7 +918,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
     metadata,
     tensors,
     byteMapSegments,
-    graph: graphNodes.length > 0 ? { nodes: graphNodes, edges: graphEdges } : buildInferredArchitectureGraph(tensors),
+    graph: graphNodes.length > 0 ? { nodes: graphNodes, edges: graphEdges, evidence:"declared-onnx" } : buildInferredArchitectureGraph(tensors),
     totalParams,
     rawSource: {
       onnxUnknownFields,
@@ -928,7 +952,9 @@ export function serializeONNX(
   const graphPayload = concatBytes(graphParts);
 
   const modelParts: Uint8Array[] = [];
-  modelParts.push(protoVarintField(1, Number(metaMap.get('onnx.ir_version') ?? model.rawSource?.onnxMeta?.irVersion ?? 8)));
+  const ir=exactONNXInt64(metaMap.get('onnx.ir_version')??model.rawSource?.onnxMeta?.irVersion??8);
+  if(ir<0n||ir>BigInt(Number.MAX_SAFE_INTEGER))throw new Error('ONNX ir_version exceeds supported safe integer range');
+  modelParts.push(protoVarintField(1,ir));
   if (metaMap.has('onnx.producer_name')) {
     modelParts.push(protoStringField(2, String(metaMap.get('onnx.producer_name'))));
   }
@@ -939,7 +965,7 @@ export function serializeONNX(
     modelParts.push(protoStringField(4, String(metaMap.get('onnx.domain'))));
   }
   if (metaMap.has('onnx.model_version')) {
-    modelParts.push(protoVarintField(5, Number(metaMap.get('onnx.model_version'))));
+    modelParts.push(protoVarintField(5,exactONNXInt64(metaMap.get('onnx.model_version'))));
   }
   if (metaMap.has('onnx.doc_string')) {
     modelParts.push(protoStringField(6, String(metaMap.get('onnx.doc_string'))));
@@ -947,7 +973,7 @@ export function serializeONNX(
   modelParts.push(protoBytesField(7, graphPayload));
 
   for (const m of activeMeta) {
-    if (!m.key.startsWith('onnx.')) {
+    if (!ONNX_RESERVED_META_KEYS.has(m.key)) {
       modelParts.push(protoBytesField(14, encodeStringStringEntry(m.key, String(m.value))));
     }
   }
