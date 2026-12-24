@@ -75,3 +75,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Read-only Kimi latent SiTU](KIMI-LATENT-SITU.md) computes the seven mathematical stage arrays from the authenticated original 17.5 MB group32 range. This is separate from [raw coefficient visualization](KIMI-MXFP4.md), v2/v3 expert interchange, or a model-quality experiment. It does not establish original runtime parity or cross-model grounding.
 
 [GPT-NeoX atlas](NEOX-ATLAS.md) classifies explicit stored names, never an inferred inference graph or universal target layout.
+
+[Welcome and source capability QA](WELCOME-WORKSPACE.md) checks native entry choices and exact source classes, including GGUF v2/v3. This is UI and file-type correctness, not a scientific quality run.

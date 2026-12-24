@@ -173,3 +173,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Measured Kimi latent SiTU diagnostic](docs/KIMI-LATENT-SITU.md) evaluates the two pinned nonlinear limbs from authenticated six-plane MXFP4 bytes using explicit latent coordinates. It cannot stage a target or execute the full Kimi model.
 
 [GPT-NeoX / Pythia atlas coverage](docs/NEOX-ATLAS.md) adds explicit layer and dense FFN roles over the original stored descriptors.
+
+[First-open source workspace](docs/WELCOME-WORKSPACE.md) offers authentic local/model, index-only, imported evidence and offline guidance before entering the atlas.

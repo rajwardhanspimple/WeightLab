@@ -17,6 +17,8 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QStyleOptionButton>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
@@ -36,9 +38,9 @@ void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
 void screenshot(MainWindow&w,const QString&dir,const QString&name){QApplication::processEvents();w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
 void putNew(const QString&p,const QByteArray&b){QFile f(p);assertTest(f.open(QIODevice::WriteOnly|QIODevice::NewOnly),"new fixture file");assertTest(f.write(b)==b.size(),"write fixture file");}
-QByteArray smallGguf(){
+QByteArray smallGguf(quint32 version=3){
     QByteArray b="GGUF";auto u32=[&](quint32 x){char c[4];qToLittleEndian<quint32>(x,reinterpret_cast<uchar*>(c));b.append(c,4);};auto u64=[&](quint64 x){char c[8];qToLittleEndian<quint64>(x,reinterpret_cast<uchar*>(c));b.append(c,8);};auto str=[&](QByteArray s){u64(s.size());b+=s;};
-    u32(3);u64(1);u64(1);str("general.architecture");u32(8);str("fixture");str("blk.0.attn_q.weight");u32(2);u64(2);u64(3);u32(0);u64(0);
+    u32(version);u64(1);u64(1);str("general.architecture");u32(8);str("fixture");str("blk.0.attn_q.weight");u32(2);u64(2);u64(3);u32(0);u64(0);
     while(b.size()%32)b.append('\0');
     for(float f:{1.f,-2.f,3.f,-4.f,5.f,6.f}){quint32 bits;std::memcpy(&bits,&f,4);u32(bits);}return b;
 }
@@ -128,6 +130,7 @@ void verifyRoleTaxonomy(){
 #include "cohort-tests.inc"
 #include "policy-cohort-tests.inc"
 #include "workspace-scope-tests.inc"
+#include "welcome-tests.inc"
 #include "hierarchy-tests.inc"
 #include "narrow-tests.inc"
 #include "batch-plan-tests.inc"
@@ -145,7 +148,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -218,7 +221,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     w.resize(1100,730);a.processEvents();screenshot(w,proof,"14-dense-compact.png");assertTest(w.inspectorNoOverlap(),"dense inspector no overlap");
     w.resize(1092,560);a.processEvents();w.viewport()->repaint();
     assertTest(w.size()==QSize(1092,560)&&w.viewport()->height()>=210&&w.inspectorNoOverlap(),"1092x560 logical short desktop fits without clipping");
-    auto*sc=w.findChild<QScrollArea*>();QPushButton*transfer=nullptr;
+    QScrollArea*sc=nullptr;for(auto*area:w.findChildren<QScrollArea*>())if(area->accessibleName()=="Scrollable selection inspector")sc=area;QPushButton*transfer=nullptr;
     for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Compare incoming expert")transfer=btn;
     assertTest(sc&&transfer&&sc->verticalScrollBar()->maximum()>0,"short inspector offers remaining controls by scroll");
     sc->verticalScrollBar()->triggerAction(QAbstractSlider::SliderToMaximum);a.processEvents();

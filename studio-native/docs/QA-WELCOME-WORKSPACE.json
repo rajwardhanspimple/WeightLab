@@ -1,0 +1,28 @@
+{
+  "schema": "weightlab.welcome-workspace-qa/1",
+  "executableSHA256": "f34cb1eea8be4ffb3f429c5e96bbff31f104e94fd5598b1935a736a0799d7376",
+  "nativeScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 64
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 64
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 64
+    }
+  ],
+  "checks": [
+    "Four actual native source actions reachable without fabricated model",
+    "Primary Open action initially fully visible at logical 912×512",
+    "Actual offline guide open and cancel",
+    "Actual index picker and report picker cancellation",
+    "Typed valid local file and true visible Open action installs source and atlas",
+    "Readable File scope button text and containment in narrow empty and loaded wide state",
+    "Supported synthetic GGUF v2 and v3 actual open, read-only scope clipboard and no binding/export authority"
+  ],
+  "scope": "Qt local proofs, not physical desktop, general model quality or claimed subjective aesthetic satisfaction."
+}
