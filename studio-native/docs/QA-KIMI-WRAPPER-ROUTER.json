@@ -1,0 +1,375 @@
+{
+  "schema": "weightlab.kimi-wrapper-router-qa/1",
+  "binarySHA256": "0559a162c3dc4e0ee45dd12db22838cd6c1737af401595494a4fc252cdc4093e",
+  "controls": {
+    "schema": "weightlab.kimi-wrapper-router-controls/1",
+    "protocolSHA256": "fa12576a3737d29fa78865390fed3235b528c0ee1243901e3277fb453ff508f9",
+    "fullVocabularyValuesChecked": 4472832,
+    "orderedRouteIDsChecked": 17472,
+    "exactNaturalPreviouslyVerifiedValues": 2162688,
+    "exactCopiedIdentityValues": 638976,
+    "exactUnexposedSourceValues": 1081344,
+    "exactPolicyUnchangedValues": 1032192,
+    "exactZeroOffsetValues": 294912,
+    "exactHeldGoldValues": 688128,
+    "maxArithmeticDelta": 3.3306690738754696e-16,
+    "technicalPositiveEnteredRank": 8,
+    "technicalNegativeUnchanged": true,
+    "reportedAllLiteralResults": [
+      {
+        "control": "early",
+        "position": 0,
+        "targetId": 418,
+        "naturalRank": 2,
+        "offsetRank": 1,
+        "weight": [
+          0.2726227711266427,
+          0.4284423904898259
+        ],
+        "routerOnly": -0.4348673631172275,
+        "prefix": [
+          -0.8705391973055292,
+          -1.1557516692325294,
+          -0.28521247192700017
+        ],
+        "spread": [
+          -0.86783661839549,
+          -1.1501266296886392,
+          -0.28229001129314923
+        ]
+      },
+      {
+        "control": "early",
+        "position": 1,
+        "targetId": 31551,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": -0.21555729102701093,
+        "prefix": [
+          0.30171369563604244,
+          0.7561867827176485,
+          0.45447308708160605
+        ],
+        "spread": [
+          0.30005490668547274,
+          0.7535770941810878,
+          0.453522187495615
+        ]
+      },
+      {
+        "control": "never",
+        "position": 0,
+        "targetId": 1,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0,
+          0,
+          0
+        ],
+        "spread": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "control": "never",
+        "position": 1,
+        "targetId": 1,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0,
+          0,
+          0
+        ],
+        "spread": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "control": "late",
+        "position": 0,
+        "targetId": 0,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0,
+          0,
+          0
+        ],
+        "spread": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "control": "late",
+        "position": 1,
+        "targetId": 39,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0,
+          0,
+          0
+        ],
+        "spread": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "control": "late",
+        "position": 2,
+        "targetId": 227,
+        "naturalRank": 1,
+        "offsetRank": 1,
+        "weight": [
+          0.47372445295041976,
+          0.642894201832664
+        ],
+        "routerOnly": 0.32290788961860883,
+        "prefix": [
+          -0.9541623458477275,
+          -1.4106505805754956,
+          -0.4564882347277681
+        ],
+        "spread": [
+          -0.9430466173212402,
+          -1.3869716686528477,
+          -0.44392505133160753
+        ]
+      },
+      {
+        "control": "held-gold",
+        "position": 0,
+        "targetId": 418,
+        "naturalRank": 2,
+        "offsetRank": 1,
+        "weight": [
+          0.2726227711266427,
+          0.4284423904898259
+        ],
+        "routerOnly": -0.4348673631172275,
+        "prefix": [
+          -0.8705391973055292,
+          -1.1557516692325294,
+          -0.28521247192700017
+        ],
+        "spread": [
+          -0.86783661839549,
+          -1.1501266296886392,
+          -0.28229001129314923
+        ]
+      },
+      {
+        "control": "held-gold",
+        "position": 1,
+        "targetId": 227,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0.23138464059915975,
+        "prefix": [
+          -0.15295737854640734,
+          -1.0785659884242804,
+          -0.9256086098778731
+        ],
+        "spread": [
+          -0.15283541051207195,
+          -1.0785979904386167,
+          -0.9257625799265448
+        ]
+      },
+      {
+        "control": "threshold-negative",
+        "position": 0,
+        "targetId": 32,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0,
+          0,
+          0
+        ],
+        "spread": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "control": "threshold-positive",
+        "position": 0,
+        "targetId": 32,
+        "naturalRank": null,
+        "offsetRank": 8,
+        "weight": [
+          0,
+          0.07343325261503834
+        ],
+        "routerOnly": -0.07312296362736426,
+        "prefix": [
+          0,
+          -0.057341561896015136,
+          -0.057341561896015136
+        ],
+        "spread": [
+          0,
+          -0.056707917010379916,
+          -0.056707917010379916
+        ]
+      },
+      {
+        "control": "early-zero-score",
+        "position": 0,
+        "targetId": 418,
+        "naturalRank": 2,
+        "offsetRank": 2,
+        "weight": [
+          0.2726227711266427,
+          0.2726227711266427
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          -0.8705391973055292,
+          -0.8705391973055292,
+          0
+        ],
+        "spread": [
+          -0.86783661839549,
+          -0.86783661839549,
+          0
+        ]
+      },
+      {
+        "control": "early-zero-score",
+        "position": 1,
+        "targetId": 31551,
+        "naturalRank": null,
+        "offsetRank": null,
+        "weight": [
+          0,
+          0
+        ],
+        "routerOnly": 0,
+        "prefix": [
+          0.30171369563604244,
+          0.30171369563604244,
+          0
+        ],
+        "spread": [
+          0.30005490668547274,
+          0.30005490668547274,
+          0
+        ]
+      }
+    ],
+    "scope": "Independent complete receipt arithmetic, exact causal guards and comparison to earlier independently verified natural receipts. Distinct separate raw executor comparison. No target skill or learned basis."
+  },
+  "independentRawReceiver": {
+    "fullVocabularyValues": 4472832,
+    "orderedRoutes": 17472,
+    "contrasts": 208,
+    "exactDistributionGuards": 56,
+    "maxLogitDelta": 4.202e-13,
+    "maxRouterDelta": 1.599e-14,
+    "maxContrastDelta": 3.66e-13
+  },
+  "native": {
+    "syntheticScales": {
+      "1": {
+        "pngs": 74,
+        "log": [
+          "PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.",
+          "PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation."
+        ]
+      },
+      "1.25": {
+        "pngs": 74,
+        "log": [
+          "PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.",
+          "PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation."
+        ]
+      },
+      "1.5": {
+        "pngs": 74,
+        "log": [
+          "PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.",
+          "PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation."
+        ]
+      }
+    },
+    "reviewerActualScreen": [
+      400,
+      300
+    ],
+    "setup": [
+      380,
+      240
+    ],
+    "resultChartFullyVisible": true,
+    "actualSevenSourceChoosersAndRun": true,
+    "matchedP1RouteContext": true,
+    "completeCopyEqual": true
+  },
+  "refusals": [
+    {
+      "case": "bad-ids.err",
+      "error": "Token must be one decimal ID in 0–49151"
+    },
+    {
+      "case": "bad-offset.err",
+      "error": "Use a finite fixed router score offset between -8 and +8 inclusive"
+    },
+    {
+      "case": "swapped.err",
+      "error": "Requires replayed H1024 wrapper with the prespecified map"
+    },
+    {
+      "case": "wrong-source.err",
+      "error": "Original v4 parent or gathered adapter replay disagrees"
+    }
+  ],
+  "training": false,
+  "checkpointWrites": false,
+  "scope": "Pinned literal controls only, not acceptance, skill or model quality; no map selection."
+}

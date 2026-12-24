@@ -50,3 +50,5 @@ The late exposed gold's NLL improves despite its exact probability rank worsenin
 [Recorded actual numerical, source-provenance and native controls](QA-KIMI-WRAPPER-RECEIVER.json).
 
 Native compact input correction: original long unwrapped input prompt could extend to 1022 logical pixels on a 400-wide work area. Corrected real wrapped native setup is 380×200, both actual buttons visible, typed IDs and cancel preserve prior selection. Independent actual seven parent choosers, complete result/clipboard and compact first chart verified. The earlier distinct OLMoE even/odd full native receiver receipt was rerun after generalizing expert dispatch and remained byte-identical.
+
+The separate [matched-policy experiment](KIMI-WRAPPER-ROUTER.md) adds a fixed receiver score intervention, matched source-only contrasts and exact zero-offset controls. It does not change the earlier natural-policy evidence or claim useful source acceptance.

@@ -208,6 +208,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Run a fresh calculation
 
+### Matched router policy bench for full Kimi wrappers
+
+    weightlab-studio --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]
+
+**Result:** Seven complete source-authenticated receiver runs, actual same-policy exposure and matched target NLL effects.
+
+**Limit:** No training, weight writes, original Kimi routed aggregate, shared basis or quality. Explicit fixed score only.
+
+**In Studio:** Compare matched router policies for full Kimi wrappers. [Offline guide](KIMI-WRAPPER-ROUTER.md).
+
 ### Compare two full Kimi external wrappers in the same Granite receiver
 
     weightlab-studio --kimi-wrapper-receiver GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... [--full-logits]

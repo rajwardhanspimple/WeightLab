@@ -214,7 +214,8 @@ private:
     void chooseTokenScore();
     void chooseRouterFactorial();
     void chooseRouterPolicyCohort();void chooseTokenContrast();void chooseForeignTrial();
-    void chooseKimiWrapperReceiver();void chooseForeignCohort();
+    void chooseKimiWrapperReceiver();
+    void chooseKimiWrapperFactorial();void chooseForeignCohort();
     void chooseRouterBias();
     QPushButton*tokenScore_=nullptr;
     QPushButton*causalReplay_=nullptr;
