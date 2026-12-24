@@ -1,4 +1,4 @@
-import { getDtypeSpecForName } from './quantCodecs';
+import { getDtypeSpecForName,storedBlockAddress,decodeTensorBytesToFloat32 } from './quantCodecs';
 import { getMatrixDims, TensorRecord } from './types';
 
 export type TensorEditorViewMode = 'all-binary-hex' | 'binary-only' | 'hex-code';
@@ -18,7 +18,11 @@ export interface TensorByteDescriptor {
   elementIndex: number;
   row: number;
   col: number;
+  outerIndex:number;
   decodedFloat: number;
+  decodedAvailable:boolean;
+  decodedLabel:string;
+  representativeSharedBlock:boolean;
   isModified: boolean;
   blastRadiusCount: number;
 }
@@ -79,21 +83,33 @@ export interface TensorEditor3DSceneData {
  * Describes a single raw byte inside any supported tensor dtype (GGUF quantized blocks or IEEE-754 scalars),
  * mapping it back to its exact block field, element [row, col], decoded float, and blast radius.
  */
+export function byteIndexForPhysicalCell(tensor:TensorRecord,dtype:string,row:number,col:number,outerIndex:number,ownLength:number):number|null{
+ if(tensor.isRawOnly||tensor.wmapTile)return null;
+ const a=storedBlockAddress(tensor.logicalShape,dtype,row,col,outerIndex,ownLength);if(!a)return null;const i=a.indexInBlock;let off=0;
+ switch(dtype.toUpperCase()){
+ case "Q8_0":off=2+i;break;case "Q4_0":off=2+i%16;break;case "Q4_1":off=4+i%16;break;
+ case "Q5_0":off=6+i%16;break;case "Q5_1":off=8+i%16;break;
+ case "Q4_K":off=16+Math.floor(i/64)*32+i%32;break;case "Q5_K":off=48+Math.floor(i/64)*32+i%32;break;
+ case "Q6_K":off=Math.floor(i/128)*64+i%64;break;case "NVFP4":off=4+Math.floor(i/16)*8+i%8;break;case "MXFP4":off=1+i%16;break;
+ }
+ return off<a.blockByteLength?a.blockStartByte+off:null;
+}
+
 export function describeTensorByte(
   tensor: TensorRecord,
   dtype: string,
   rawBytes: Uint8Array,
   baseRawBytes: Uint8Array | undefined,
-  floats: Float32Array,
+  _floats: Float32Array,
   byteIndex: number,
 ): TensorByteDescriptor {
-  const safeByteIdx = Math.max(0, Math.min(Math.max(0, rawBytes.byteLength - 1), byteIndex));
-  const byteValue = rawBytes.byteLength > 0 ? rawBytes[safeByteIdx] : 0;
+  if(!Number.isSafeInteger(byteIndex)||byteIndex<0||byteIndex>=rawBytes.length)throw new RangeError("Selected raw byte is unavailable");
+  const safeByteIdx=byteIndex,byteValue=rawBytes[byteIndex];
   const hex = byteValue.toString(16).toUpperCase().padStart(2, '0');
   const bits = byteValue.toString(2).padStart(8, '0');
   const upper = dtype.toUpperCase();
   const spec = getDtypeSpecForName(dtype);
-  const { cols } = getMatrixDims(tensor.logicalShape);
+  const { rows,cols } = getMatrixDims(tensor.logicalShape);
 
   const blockBytes = Math.max(1, spec.bytesPerBlock);
   const blockElements = Math.max(1, spec.blockElements);
@@ -141,9 +157,9 @@ export function describeTensorByte(
       elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256);
       blastRadiusCount = 32;
     } else {
-      const qsIdx = offsetInBlock - 16;
-      roleLabel = `Superblock #${blockIndex} 4-bit nibbles qs[${qsIdx}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256 + qsIdx * 2);
+      const qsIdx=offsetInBlock-16,group=Math.floor(qsIdx/32),lane=qsIdx%32,low=group*64+lane;
+      roleLabel=`Superblock #${blockIndex} Q4_K pair qs[${qsIdx}] (el ${low}/${low+32})`;
+      elementIndex=Math.min(tensor.elementCount-1,blockIndex*256+low);
       blastRadiusCount = 2;
     }
   } else if (upper === 'Q6_K') {
@@ -214,9 +230,12 @@ export function describeTensorByte(
     blastRadiusCount = 1;
   }
 
-  const row = Math.floor(elementIndex / Math.max(1, cols));
-  const col = elementIndex % Math.max(1, cols);
-  const decodedFloat = elementIndex < floats.length ? floats[elementIndex] : 0;
+  const outerIndex=Math.floor(elementIndex/(rows*cols)),local=elementIndex-outerIndex*rows*cols,row=Math.floor(local/cols),col=local%cols;
+  const start=blockIndex*blockBytes,complete=start+blockBytes<=rawBytes.length&&elementIndex>=0&&elementIndex<tensor.elementCount;
+  let decodedFloat=NaN,decodedLabel="Unavailable";let decodedAvailable=false;
+  if(complete&&!tensor.wmapTile){const block=rawBytes.subarray(start,start+blockBytes),dv=new DataView(block.buffer,block.byteOffset,block.byteLength);let exact:bigint|undefined;switch(upper){case "F64":decodedFloat=dv.getFloat64(0,true);break;case "I32":decodedFloat=dv.getInt32(0,true);break;case "U32":decodedFloat=dv.getUint32(0,true);break;case "I64":exact=dv.getBigInt64(0,true);break;case "U64":exact=dv.getBigUint64(0,true);break;default:if(!tensor.isRawOnly){const v=decodeTensorBytesToFloat32(block,upper,blockElements)[elementIndex-blockIndex*blockElements];if(v!==undefined){decodedFloat=v;decodedAvailable=true;}}}
+    if(["F64","I32","U32"].includes(upper))decodedAvailable=true;if(exact!==undefined){decodedFloat=Number(exact);decodedLabel=exact.toString();decodedAvailable=true;}else if(decodedAvailable)decodedLabel=Object.is(decodedFloat,-0)?"-0":String(decodedFloat);}
+  const representativeSharedBlock=blockElements>1;
   const isModified = Boolean(baseRawBytes && safeByteIdx < baseRawBytes.byteLength && baseRawBytes[safeByteIdx] !== byteValue);
 
   return {
@@ -232,9 +251,7 @@ export function describeTensorByte(
     roleLabel,
     isHeaderByte,
     elementIndex,
-    row,
-    col,
-    decodedFloat,
+    row,col,outerIndex,decodedFloat,decodedAvailable,decodedLabel,representativeSharedBlock,
     isModified,
     blastRadiusCount,
   };
@@ -254,7 +271,7 @@ export function formatTensorBytecodeLine(
     const h = b.toString(16).toUpperCase().padStart(2, '0');
     hexParts.push(rowBase + i === desc.byteIndex ? `[${h}]` : h);
   }
-  return `0x${(desc.fileOffset - (desc.byteIndex - rowBase)).toString(16).toUpperCase().padStart(5, '0')}: ${hexParts.join(' ')}  |  0b${desc.bits}  |  w[${desc.row},${desc.col}]=${desc.decodedFloat.toFixed(5)}`;
+  return `0x${(desc.fileOffset-(desc.byteIndex-rowBase)).toString(16).toUpperCase().padStart(5,"0")}: ${hexParts.join(" ")} | 0b${desc.bits} | ${desc.representativeSharedBlock?"Block representative":"w"}[outer ${desc.outerIndex},${desc.row},${desc.col}]=${desc.decodedAvailable?desc.decodedLabel:"Unavailable"}`;
 }
 
 /**
@@ -313,8 +330,8 @@ export function buildTensorEditor3DData(params: {
   const bytesPerSlice = bytesPerRow * rowsPerSlice;
   const totalSlices = Math.max(1, Math.ceil(totalBytes / bytesPerSlice));
 
-  const safeByte = Math.max(0, Math.min(Math.max(0, totalBytes - 1), selectedByteIndex));
-  const activeSliceIndex = Math.min(totalSlices - 1, Math.floor(safeByte / bytesPerSlice));
+  const selectionValid=Number.isSafeInteger(selectedByteIndex)&&selectedByteIndex>=0&&selectedByteIndex<totalBytes,safeByte=selectionValid?selectedByteIndex:-1;
+  const activeSliceIndex=selectionValid?Math.floor(safeByte/bytesPerSlice):0;
 
   // Choose a crisp 3D window of slices centered around the active editing slice
   // (for MicroLlama 4.3KB tensors = 34 slices; we can render ALL slices up to 64 directly = 100% of all bytes!)

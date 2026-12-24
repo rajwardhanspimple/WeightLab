@@ -2338,6 +2338,14 @@ export function getDtypeSpecForName(dtype: string) {
 }
 
 /** Exact complete own stored block for a declared physical matrix coordinate; no clipping or nearest-byte fallback. */
+export function isWideSourceScalar(dtype:string){return ["F64","I32","U32","I64","U64"].includes(dtype.toUpperCase());}
+/** Exact selected supported wider scalar from complete own raw bytes, independent of Float32 preview. */
+export function exactWideScalarLabel(dtype:string,bytes:Uint8Array):{label:string;finite:boolean;numeric:number}|null{
+ const dt=dtype.toUpperCase(),need=dt==="I32"||dt==="U32"?4:8;if(!isWideSourceScalar(dt)||bytes.length<need)return null;const d=new DataView(bytes.buffer,bytes.byteOffset,need);
+ if(dt==="I64"||dt==="U64"){const value=dt==="I64"?d.getBigInt64(0,true):d.getBigUint64(0,true);return {label:value.toString(),finite:true,numeric:Number(value)};}
+ const n=dt==="F64"?d.getFloat64(0,true):dt==="I32"?d.getInt32(0,true):d.getUint32(0,true);
+ return {label:Object.is(n,-0)?"-0":String(n),finite:Number.isFinite(n),numeric:n};
+}
 export function storedBlockAddress(logicalShape:number[],dtype:string,row:number,col:number,outerIndex:number,rawLength:number){
  const {rows,cols,outerDims}=getMatrixDims(logicalShape),outer=outerDims.reduce((a,b)=>a*b,1),spec=getDtypeSpecForName(dtype);
  if(![row,col,outerIndex,rawLength,rows,cols,outer].every(Number.isSafeInteger)||row<0||row>=rows||col<0||col>=cols||outerIndex<0||outerIndex>=outer||rawLength<0||spec.blockElements<=0||spec.bytesPerBlock<=0)return null;

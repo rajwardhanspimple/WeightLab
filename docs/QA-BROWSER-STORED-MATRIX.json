@@ -80,5 +80,24 @@
   "originalCodecFixtureTestsPassed": 23,
   "focusedOwnMatrixTests": 5,
   "training": false,
-  "scope": "Stored matrix coordinate connectivity, actual own decoded source values and explicit projection labels; no runtime topology or arbitrary architecture inference; wide original inspector/3D outer-byte editing cross-view verification separately #93; compact browser polish remains."
+  "scope": "Stored matrix coordinate connectivity, actual own decoded source values and explicit projection labels; no runtime topology or arbitrary architecture inference; wide original inspector/3D outer-byte editing cross-view verification separately #93; compact browser polish remains.",
+  "acceptedHosted": {
+    "pr": 96,
+    "head": "be7358c6e500ab9334acf6897ffdbc6162437c3f",
+    "tree": "ea8e777594be159b310b12f5ab47a0aeaf30fd7c",
+    "runs": {
+      "native": 51615934513,
+      "web": 51615934581
+    },
+    "jobs": {
+      "web": 159539517206,
+      "linuxNative": 159539516750,
+      "windowsNative": 159539517777,
+      "cleanUbuntu": 159540927900,
+      "cleanWindows": 159542174257
+    },
+    "allGreen": true,
+    "independentScopedScore": 98,
+    "notMerged": true
+  }
 }

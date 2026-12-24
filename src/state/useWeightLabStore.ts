@@ -85,6 +85,7 @@ import {
   getDtypeSpecForName,
   inspectTensorBlock,
   storedBlockAddress,
+  isWideSourceScalar,
   patchQuantBlockSingleCellFloat,
   patchQuantizedBlockField,
   summarizeQuantCertificates,
@@ -954,14 +955,7 @@ export function useWeightLabStore() {
     return set;
   }, [floatOverlays, rawOverlays, promotedDtypes, layerBinaryOverrides, expertSliceOverlays]);
 
-  const hasAnyNonFinite = useMemo(() => {
-    for (const arr of floatOverlays.values()) {
-      for (let i = 0; i < arr.length; i++) {
-        if (!Number.isFinite(arr[i])) return true;
-      }
-    }
-    return false;
-  }, [floatOverlays]);
+  const hasAnyNonFinite=useMemo(()=>{for(const [name,arr] of floatOverlays){const dtype=getResolvedDtype(name).toUpperCase();if(dtype==="F64"){const raw=rawOverlays.get(name);if(raw){const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);for(let k=0;k+8<=raw.length;k+=8)if(!Number.isFinite(dv.getFloat64(k,true)))return true;continue;}}else if(isWideSourceScalar(dtype))continue;for(const v of arr)if(!Number.isFinite(v))return true;}return false;},[floatOverlays,rawOverlays,getResolvedDtype]);
 
   const selectTensor = useCallback(
     (name: string) => {
@@ -1282,7 +1276,8 @@ export function useWeightLabStore() {
       if (!model || !activeTensor || model.isReadOnly) return;
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const flatIdx = selectedRegion.outerIndex * rows * cols + row * cols + col;
-      const dtype = getResolvedDtype(activeTensor.name);
+      const dtype=getResolvedDtype(activeTensor.name);
+      if(isWideSourceScalar(dtype)){showToast("error","Wide scalar numeric edits would round through Float32 preview; use exact raw bits/bytes");return;}
       const spec = getDtypeSpecForName(dtype);
       const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
       const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
@@ -1357,6 +1352,7 @@ export function useWeightLabStore() {
   const runBulkTransform = useCallback(
     (op: BulkOpSpec, scope: 'slice' | 'tensor') => {
       if (!model || !activeTensor || model.isReadOnly) return;
+      if(isWideSourceScalar(getResolvedDtype(activeTensor.name))){showToast("error","Wide scalar bulk conversion is unavailable; source words preserved");return;}
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const region: SliceRegion =
         scope === 'tensor'
@@ -1399,6 +1395,7 @@ export function useWeightLabStore() {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
       if (!rec) return;
+      if(isWideSourceScalar(getResolvedDtype(tensorName))){showToast("error","Wide source numeric promotion through Float32 preview is unavailable");return;}
       if (windowedTensors.has(tensorName)) {
         showToast(
           'warn',

@@ -16,12 +16,12 @@ import { formatBytes } from '../core/colormaps';
 import {
   buildTensorEditor3DData,
   describeTensorByte,
+  byteIndexForPhysicalCell,
   formatTensorBytecodeLine,
   TensorEditorPickHitbox,
   TensorEditorViewMode,
 } from '../core/tensorEditor3DLayout';
-import { getDtypeSpecForName } from '../core/quantCodecs';
-import { getMatrixDims, TensorRecord } from '../core/types';
+import { TensorRecord } from '../core/types';
 
 interface Scene3DTensorEditorProps {
   tensor: TensorRecord;
@@ -30,9 +30,10 @@ interface Scene3DTensorEditorProps {
   baseRawBytes?: Uint8Array;
   floats: Float32Array;
   selectedCell: { row: number; col: number };
+  selectedOuterIndex:number;
   isReadOnly: boolean;
   editRevision: number;
-  onSelectCell: (row: number, col: number) => void;
+  onSelectCell: (row: number, col: number, outerIndex:number) => void;
   onFlipRawBit: (tensorName: string, byteIndex: number, bitIndexFromMsb: number) => void;
   onPatchRawByte: (tensorName: string, byteIndex: number, newByteValue: number) => void;
   onEditSingleCellFloat: (row: number, col: number, newValue: number) => void;
@@ -161,22 +162,19 @@ const EDITOR_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-function cellToInitialByteIndex(tensor: TensorRecord, dtype: string, cell: { row: number; col: number }, totalBytes: number): number {
-  const { cols } = getMatrixDims(tensor.logicalShape);
-  const flatIdx = Math.max(0, cell.row * cols + cell.col);
-  const spec = getDtypeSpecForName(dtype);
-  const blockIdx = Math.floor(flatIdx / Math.max(1, spec.blockElements));
-  const rawIdx = blockIdx * spec.bytesPerBlock;
-  return Math.max(0, Math.min(Math.max(0, totalBytes - 1), rawIdx));
-}
-
-export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
+export const Scene3DTensorEditor:React.FC<Scene3DTensorEditorProps>=(props)=>{
+ const {tensor,resolvedDtype,selectedCell,selectedOuterIndex,rawBytes}=props;const byte=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);
+ if(byte===null||tensor.wmapTile)return <div data-testid="scene-3d-tensor-editor-unavailable" className="w-full h-full flex items-center justify-center bg-[#07090E] p-5 text-[#CBD5E1] font-mono"><div className="max-w-md space-y-3"><div className="text-sm text-[#F8FAFC]">Selected physical coordinate unavailable</div><p className="text-xs break-all">{tensor.name} · outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}]</p><p className="text-xs">{rawBytes.length.toLocaleString()} own loaded bytes / {tensor.byteLength.toLocaleString()} original declared bytes. No complete own block; no byte or neighboring coordinate is selected. Choose an available explicit cell or load the original source.</p><button type="button" onClick={props.onBackToFullModel} className="bg-[#141B29] border border-[#06B6D4] rounded px-3 py-2 text-xs text-[#22D3EE]">Back to 3D Model</button></div></div>;
+ return <ActualTensorByteEditor key={tensor.name+":"+resolvedDtype} {...props}/>;
+};
+const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   tensor,
   resolvedDtype,
   rawBytes,
   baseRawBytes,
   floats,
   selectedCell,
+  selectedOuterIndex,
   isReadOnly,
   editRevision,
   onSelectCell,
@@ -189,7 +187,7 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
   const [viewMode, setViewMode] = useState<TensorEditorViewMode>('all-binary-hex');
   const [clickMode, setClickMode] = useState<'inspect' | 'flip'>('inspect');
   const [selectedByteIndex, setSelectedByteIndex] = useState<number>(() =>
-    cellToInitialByteIndex(tensor, resolvedDtype, selectedCell, rawBytes.byteLength),
+    byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length)!,
   );
   const [selectedBitIndex, setSelectedBitIndex] = useState<number>(0);
   const [hexDraft, setHexDraft] = useState<string>('00');
@@ -197,15 +195,14 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
   const [hoveredInfo, setHoveredInfo] = useState<{ byteIndex: number; bitIndex: number } | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
-  // UB-033: Sync selected byte when switching tensor, changing resolved dtype, or selecting a new cell
-  useEffect(() => {
-    setSelectedByteIndex(cellToInitialByteIndex(tensor, resolvedDtype, selectedCell, rawBytes.byteLength));
-    setSelectedBitIndex(0);
-  }, [tensor.name, resolvedDtype, selectedCell.row, selectedCell.col, rawBytes.byteLength]);
+  const emittedCell=useRef<string|null>(null);
+  const token=`${tensor.name}:${selectedOuterIndex}:${selectedCell.row}:${selectedCell.col}`;
+  useEffect(()=>{if(emittedCell.current===token){emittedCell.current=null;return;}const next=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);if(next!==null){setSelectedByteIndex(next);setSelectedBitIndex(0);}},[token,resolvedDtype,rawBytes.length]);
 
+  const activeByteIndex=selectedByteIndex>=0&&selectedByteIndex<rawBytes.length?selectedByteIndex:byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length)!;
   const byteDesc = useMemo(
-    () => describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex),
-    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex, editRevision],
+    () => describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex),
+    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex, editRevision],
   );
 
   const bytecodeLine = useMemo(
@@ -215,8 +212,8 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
 
   useEffect(() => {
     setHexDraft(byteDesc.hex);
-    setFloatDraft(Number.isFinite(byteDesc.decodedFloat) ? byteDesc.decodedFloat.toFixed(5) : String(byteDesc.decodedFloat));
-  }, [byteDesc.byteIndex, byteDesc.hex, byteDesc.decodedFloat]);
+    const initial=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);const flat=selectedOuterIndex*(tensor.logicalShape.at(-2)??1)*(tensor.logicalShape.at(-1)??1)+selectedCell.row*(tensor.logicalShape.at(-1)??1)+selectedCell.col;setFloatDraft(initial===null?"":byteDesc.representativeSharedBlock?(flat<floats.length?String(floats[flat]):""):byteDesc.decodedAvailable?byteDesc.decodedLabel:"");
+  }, [byteDesc.byteIndex,byteDesc.hex,byteDesc.decodedFloat,selectedOuterIndex,selectedCell.row,selectedCell.col]);
 
   const sceneData = useMemo(
     () =>
@@ -226,12 +223,12 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
         rawBytes,
         baseRawBytes,
         floats,
-        selectedByteIndex,
+        selectedByteIndex:activeByteIndex,
         selectedBitIndex,
         viewMode,
         sliceSpread: 1.0,
       }),
-    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex, selectedBitIndex, viewMode, editRevision],
+    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex, selectedBitIndex, viewMode, editRevision],
   );
 
   // Latest refs for WebGL event listeners (never tear down renderer on state updates)
@@ -473,10 +470,7 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
       if (!hit) return;
 
       if (hit.kind === 'slice') {
-        const targetByte = hit.sliceIndex * bytesPerSliceRef.current;
-        setSelectedByteIndex(targetByte);
-        setSelectedBitIndex(0);
-        return;
+        const targetByte=hit.sliceIndex*bytesPerSliceRef.current;if(targetByte>=rawBytesRef.current.length)return;setSelectedByteIndex(targetByte);setSelectedBitIndex(0);const d=describeTensorByte(tensorRef.current,resolvedDtypeRef.current,rawBytesRef.current,undefined,floatsRef.current,targetByte);if(d.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${d.outerIndex}:${d.row}:${d.col}`;onSelectCellRef.current(d.row,d.col,d.outerIndex);}return;
       }
 
       const { byteIndex, bitIndex } = hit.box;
@@ -493,7 +487,7 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
         floatsRef.current,
         byteIndex,
       );
-      onSelectCellRef.current(desc.row, desc.col);
+      if(desc.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${desc.outerIndex}:${desc.row}:${desc.col}`;onSelectCellRef.current(desc.row,desc.col,desc.outerIndex);}
 
       // Direct 3D bit-flipping when in Flip Bit mode (or Shift+Click)
       if (!isReadOnlyRef.current && bitIndex >= 0 && (clickModeRef.current === 'flip' || e.shiftKey)) {
@@ -786,10 +780,10 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
 
   const handleApplyFloat = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())) return;
     const parsed = Number(floatDraft);
     if (!Number.isFinite(parsed)) return;
-    onEditSingleCellFloat(byteDesc.row, byteDesc.col, parsed);
+    onEditSingleCellFloat(selectedCell.row,selectedCell.col,parsed);
   };
 
   const jumpSlice = (delta: number) => {
@@ -798,7 +792,7 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
     setSelectedByteIndex(nextByte);
     setSelectedBitIndex(0);
     const nextDesc = describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, nextByte);
-    onSelectCell(nextDesc.row, nextDesc.col);
+    if(nextDesc.decodedAvailable){emittedCell.current=`${tensor.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;onSelectCell(nextDesc.row,nextDesc.col,nextDesc.outerIndex);}
   };
 
   return (
@@ -828,8 +822,8 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
               <span className="text-[#22D3EE] shrink-0">{resolvedDtype}</span>
             </div>
             <div className="text-[9.5px] text-[#64748B] mt-0.5 truncate tabular-nums">
-              {sceneData.totalBytes.toLocaleString()} B ({sceneData.totalBits.toLocaleString()} bits) ·{' '}
-              {sceneData.renderedBytes === sceneData.totalBytes ? '100% in 3D' : `${sceneData.renderedBytes.toLocaleString()} B`} ·{' '}
+              {sceneData.totalBytes.toLocaleString()} own loaded / {tensor.byteLength.toLocaleString()} original B ·{' '}
+              {sceneData.renderedBytes === sceneData.totalBytes ? 'all loaded bytes in 3D' : `${sceneData.renderedBytes.toLocaleString()} B`} ·{' '}
               {formatBytes(sceneData.totalBytes)}
             </div>
           </div>
@@ -845,6 +839,7 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
           </div>
           <div className="text-[#94A3B8] text-[9.5px] mt-0.5 truncate tabular-nums">
             {bytecodeLine}
+            <div className="text-[#22D3EE]" data-testid="physical-byte-cell-address">Current physical outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}] · B#{byteDesc.byteIndex}</div>
           </div>
           {hoveredInfo && (
             <div className="text-[#64748B] text-[9.5px] mt-0.5 tabular-nums">
@@ -1028,19 +1023,19 @@ export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
 
           <form onSubmit={handleApplyFloat} className="flex items-center gap-1">
             <label className="text-[#94A3B8]" htmlFor="editor-3d-float-input">
-              w[{byteDesc.row},{byteDesc.col}]
+              Selected w[{selectedOuterIndex},{selectedCell.row},{selectedCell.col}]
             </label>
             <input
               id="editor-3d-float-input"
               type="text"
-              disabled={isReadOnly}
+              disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
               value={floatDraft}
               onChange={(e) => setFloatDraft(e.target.value)}
               className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] tabular-nums focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
             />
             <button
               type="submit"
-              disabled={isReadOnly}
+              disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
               className="px-1.5 py-0.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] cursor-pointer disabled:opacity-40"
             >
               Set
