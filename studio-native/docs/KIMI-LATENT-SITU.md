@@ -17,3 +17,5 @@ The 7168↔3584 layer-wide projections, latent norm, router, other experts, resi
 [Recorded numerical and native checks](QA-KIMI-LATENT-SITU.json) measure six local diagnostic inputs (four fixed, two separately supplied), each compared across all seven stage arrays with a separate reverse-order compensated original-byte reference. No real prompt, corpus or target score was tested.
 
 [Lossless pinned MOEX v4 source](KIMI-MOEX-V4.md) preserves the six authenticated planes and identical mathematical probe without authorizing a target.
+
+Dense chart bars start at zero: each pixel bucket draws its largest positive and most negative included values, not necessarily the true value-range support. The selected marker/value is an exact coordinate; clipboard retains all values.

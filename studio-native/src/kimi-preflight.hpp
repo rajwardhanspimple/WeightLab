@@ -16,6 +16,8 @@ QJsonObject probeKimiCapsule(const QString&,const QString&inputs={},const QStrin
 void verifyKimiV4SyntheticGuards(const QString&directory);
 QJsonObject probeKimiUnitResidual(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
 QJsonObject verifyKimiResidualSyntheticMath();
+QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs={},const QString&expectedManifest={},const QString&expectedReceiver={},const Progress&pg={});
+QJsonObject verifyKimiBudgetSyntheticMath();
 QJsonObject inspectKimiCapsule(const QString&,const Progress&pg={});
 QJsonObject kimiStorageMap(const KimiStoredMatrix&,const Progress&pg={});
 QJsonObject kimiStorageBlock(const KimiRegion&,int matrix,int row,int group);

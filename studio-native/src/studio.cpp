@@ -452,6 +452,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "linked-atlas-view.inc"
 #include "kimi-latent-view.inc"
 #include "kimi-capsule-view.inc"
+#include "kimi-budget-view.inc"
 #include "kimi-block-view.inc"
 #include "kimi-preflight-view.inc"
 #include "catalog-view.inc"

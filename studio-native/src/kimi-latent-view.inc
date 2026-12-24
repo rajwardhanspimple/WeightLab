@@ -4,7 +4,7 @@ class KimiLatentPlot final:public QWidget{
     QRectF area()const{return QRectF(8,19,qMax(1,width()-16),qMax(1,height()-39));}
 public:
     explicit KimiLatentPlot(std::function<void(int)>p):pick_(std::move(p)){setAccessibleName("SiTU stage coordinate field");setFocusPolicy(Qt::StrongFocus);setMinimumHeight(103);}
-    void showStage(QJsonArray a,double peak,int j){data_=std::move(a);peak_=peak;selected_=j;setAccessibleDescription(QString("%1 exact stage values. Pixel buckets show min/max envelopes, not one bar per coordinate. Common symmetric scale across inputs. Selected coordinate %2, value %3.").arg(data_.size()).arg(j).arg(data_[j].toDouble(),0,'g',12));update();}
+    void showStage(QJsonArray a,double peak,int j){data_=std::move(a);peak_=peak;selected_=j;setAccessibleDescription(QString("%1 exact stage values. Pixel buckets show zero-anchored extrema, not the exact minimum/maximum or one bar per coordinate. Common symmetric scale across inputs. Selected coordinate %2, value %3.").arg(data_.size()).arg(j).arg(data_[j].toDouble(),0,'g',12));update();}
 protected:
     void paintEvent(QPaintEvent*)override{
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),QColor("#0e1925"));const auto a=area();p.setFont(uiFont(8));p.setPen(Muted);
@@ -14,7 +14,7 @@ protected:
         p.setPen(QPen(Border,1));p.drawLine(QPointF(a.left(),mid),QPointF(a.right(),mid));
         for(int q=0;q<buckets;++q){int first=q*data_.size()/buckets,last=(q+1)*data_.size()/buckets;double lo=0.,hi=0.;for(int j=first;j<last;++j){double v=data_[j].toDouble();lo=qMin(lo,v);hi=qMax(hi,v);}double x=a.left()+(q+.5)*step;p.setPen(QPen(QColor("#57d6c4"),qMax(1.,step*.74)));if(hi>0)p.drawLine(QPointF(x,mid),QPointF(x,mid-hi*unit));p.setPen(QPen(QColor("#a498ef"),qMax(1.,step*.74)));if(lo<0)p.drawLine(QPointF(x,mid),QPointF(x,mid-lo*unit));}
         const double sx=a.left()+(selected_+.5)*a.width()/data_.size(),sy=mid-data_[selected_].toDouble()*unit;p.setPen(QPen(QColor("#f4c77d"),1));p.drawLine(QPointF(sx,a.top()),QPointF(sx,a.bottom()));p.setBrush(QColor("#f4c77d"));p.drawEllipse(QPointF(sx,sy),3,3);
-        p.setPen(Muted);p.drawText(QRectF(8,height()-18,width()-16,17),Qt::AlignLeft,QString("0  ·  MIN/MAX ENVELOPE · PICK INDEX"));p.drawText(QRectF(8,height()-18,width()-16,17),Qt::AlignRight,QString::number(data_.size()-1));
+        p.setPen(Muted);p.drawText(QRectF(8,height()-18,width()-16,17),Qt::AlignLeft,QString("0  ·  0-ANCHORED BINS · PICK INDEX"));p.drawText(QRectF(8,height()-18,width()-16,17),Qt::AlignRight,QString::number(data_.size()-1));
     }
     void mousePressEvent(QMouseEvent*e)override{auto a=area();if(e->button()==Qt::LeftButton&&a.contains(e->pos())&&!data_.isEmpty()){setFocus();pick_(qBound(0,int((e->pos().x()-a.left())/a.width()*data_.size()),data_.size()-1));}}
     void keyPressEvent(QKeyEvent*e)override{int d=e->key()==Qt::Key_Left?-1:e->key()==Qt::Key_Right?1:0;if(d&&!data_.isEmpty()){pick_(qBound(0,selected_+d,data_.size()-1));e->accept();}else QWidget::keyPressEvent(e);}

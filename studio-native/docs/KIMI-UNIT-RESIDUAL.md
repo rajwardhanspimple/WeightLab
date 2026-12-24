@@ -29,6 +29,10 @@ This isolated counterfactual stipulates exactly one slot and unit mixing coeffic
 
 This is scalar binary64 over original stored BF16 words and decoded MXFP4 values. It is not the original kernel's FP32/BF16 rounding, cast, fusion or quantized runtime. Because real output normalization sees the **sum of all routed experts**, these isolated normalized outputs do not combine linearly; they cannot be described as measured independent contributions to a real routed token. No actual router policy or target basis is assumed.
 
-Native stage selection presents all ten explicit coordinate arrays with RMS/peak, exact selected coordinate, and common per-stage scale across supplied vectors. The min/max envelope buckets do not imply one bar per value. Copy captures every stage, norm mean square/inverse coefficient, input/source pins and fixed-mixing scope. A future declared coordinate reduction can now compare against this *specific counterfactual residual operator*, but preserving shape does not prove useful model quality.
+Native stage selection presents all ten explicit coordinate arrays with RMS/peak, exact selected coordinate, and common per-stage scale across supplied vectors. The zero-anchored per-pixel extrema do not imply one bar per value. Copy captures every stage, norm mean square/inverse coefficient, input/source pins and fixed-mixing scope. A future declared coordinate reduction can now compare against this *specific counterfactual residual operator*, but preserving shape does not prove useful model quality.
 
 [Recorded original-byte ten-stage and native proofs](QA-KIMI-UNIT-RESIDUAL.json) cover six separate diagnostic inputs, actual source refusal/cancellation and all three native suites. No trained weights or probe output arrays are bundled.
+
+Dense chart bars start at zero: each pixel bucket draws its largest positive and most negative included values, not necessarily the true value-range support. The selected marker/value is an exact coordinate; clipboard retains all values.
+
+[Smaller coordinate budgets](KIMI-RESIDUAL-BUDGET.md) test the exact external injection/readback and narrower latent/FFN restrictions. Neither is an automatic target operation.
