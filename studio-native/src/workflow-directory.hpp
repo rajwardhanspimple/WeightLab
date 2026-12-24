@@ -47,6 +47,8 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "guide": "docs/INDEX-CATALOG.md",
       "gui": "Open index catalog without weights"
     },
+    {"command":"--kimi-storage-block","arguments":"INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP","category":"structure","title":"Inspect one verified Kimi MXFP4 block","receipt":"32 original packed nibbles, scale byte, decoded values and exact source byte positions.","limits":"One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.","guide":"docs/KIMI-MXFP4.md","gui":"Open index catalog without weights"},
+    {"command":"--kimi-storage-map","arguments":"INDEX CONFIG SHARD02_HEADER SLICE.bin","category":"structure","title":"Map Kimi physical coefficient magnitudes","receipt":"384 physical tiles, half-byte and exponent histograms over three original matrices.","limits":"One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.","guide":"docs/KIMI-MXFP4.md","gui":"Open index catalog without weights"},
     {
       "command": "--kimi-expert-preflight",
       "arguments": "INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]",

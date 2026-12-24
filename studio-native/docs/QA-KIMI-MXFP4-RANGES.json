@@ -1,0 +1,63 @@
+{
+  "schema": "weightlab.pinned-partial-source/1",
+  "repository": "moonshotai/Kimi-K3.1-Pro",
+  "revision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "shard": "model-00002-of-000096.safetensors",
+  "wholeFileLengthFromContentRange": 16990911504,
+  "wholeShardByteHashVerified": false,
+  "modelCheckpointVerified": false,
+  "regionSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+  "regionStart": 1268562960,
+  "regionEndExclusive": 1286110224,
+  "regionBytes": 17547264,
+  "planes": [
+    {
+      "role": "w1-weight_packed",
+      "begin": 1268562960,
+      "endExclusive": 1274067984,
+      "bytes": 5505024,
+      "sha256": "18868b221a89c81e795e9c44474cd11700f12fd3e2236c635652a482e8ea1782",
+      "publisherResponse": 206
+    },
+    {
+      "role": "w1-weight_scale",
+      "begin": 1274067984,
+      "endExclusive": 1274412048,
+      "bytes": 344064,
+      "sha256": "b3c8cdbcba0f537334efda479cdc15479f0f8c2e089ab3b9c6c499721ace2a57",
+      "publisherResponse": 206
+    },
+    {
+      "role": "w2-weight_packed",
+      "begin": 1274412048,
+      "endExclusive": 1279917072,
+      "bytes": 5505024,
+      "sha256": "3f334073724f0978b5136a2edbe7176480164b1a1f919ff01854bce4bfc02307",
+      "publisherResponse": 206
+    },
+    {
+      "role": "w2-weight_scale",
+      "begin": 1279917072,
+      "endExclusive": 1280261136,
+      "bytes": 344064,
+      "sha256": "29c9401dda0fb369043b157f5043600ea268ea3c7565165b9640bd1c053490e1",
+      "publisherResponse": 206
+    },
+    {
+      "role": "w3-weight_packed",
+      "begin": 1280261136,
+      "endExclusive": 1285766160,
+      "bytes": 5505024,
+      "sha256": "06b878d184b9c8f73575db7edf8c9b09eee5cab79dbc7ccd1cb6f25d4eb609d7",
+      "publisherResponse": 206
+    },
+    {
+      "role": "w3-weight_scale",
+      "begin": 1285766160,
+      "endExclusive": 1286110224,
+      "bytes": 344064,
+      "sha256": "6e618753c13f1fe862eabdcbe40884a130f7ccb1db8e84c2302eca5c1849e270",
+      "publisherResponse": 206
+    }
+  ]
+}

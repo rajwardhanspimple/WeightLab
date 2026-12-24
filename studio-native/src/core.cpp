@@ -323,4 +323,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "quant-lens-core.inc"
 #include "expert-interchange.inc"
 #include "kimi-preflight-core.inc"
+#include "kimi-block-core.inc"
 }
