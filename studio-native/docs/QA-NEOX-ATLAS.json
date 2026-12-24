@@ -1,0 +1,70 @@
+{
+  "schema": "weightlab.neox-real-atlas-qa/1",
+  "sourceRevision": "94f7c35d5e9f2e9bac8ca839329f505b4d007d5d",
+  "sourceSHA256": "116a02532db461f91386a5b20f942ff2c8d4de7341e21b55caafc3d7b25f49a1",
+  "fileBytes": 28143920,
+  "checkedDescriptors": 76,
+  "checkedPhysicalF16Values": 1216,
+  "layerGroups": {
+    "0": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    },
+    "1": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    },
+    "2": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    },
+    "3": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    },
+    "4": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    },
+    "5": {
+      "Attention": 4,
+      "Norm": 4,
+      "Feedforward": 4
+    }
+  },
+  "roles": {
+    "Output": 1,
+    "Embedding": 1,
+    "Norm": 26,
+    "Attention": 24,
+    "Feedforward": 24
+  },
+  "scope": "One original Pythia-14m GPT-NeoX SafeTensors file, no inferred execution graph or editing.",
+  "executableSHA256": "7cec1e91348fd643d4870302448d32030096ae3b452cfd787e0b41d99ac6b88e",
+  "nativeRealSelection": {
+    "decoderGroups": 6,
+    "tensorClicks": 72,
+    "visibleBoxesPerLanguageLayer": 12,
+    "stackAndExplodedRoleSlabs": 21,
+    "proof": "72 actual native tensor clicks, 6 decoder layers, exact Stack/Exploded 21 role slabs, all 12 own-layer tensors visible, no expert IDs."
+  },
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 62
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 62
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 62
+    }
+  ]
+}

@@ -73,3 +73,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Matched-policy cohort results](QA-ROUTER-POLICY-COHORT.json): 13 predeclared articles, 39 known targets and 273 scores. All 13 separate runs matched the grouped implementation; native clipboard matched CLI. Adding +ln(2) raised exposure from 6 to 11 articles, but neither matched-offset interval excludes zero: even +0.08036 [−0.04513, +0.27295]; odd +0.10659 [−0.00487, +0.28114] nats. This is not a generally useful-transplant result.
 
 [Read-only Kimi latent SiTU](KIMI-LATENT-SITU.md) computes the seven mathematical stage arrays from the authenticated original 17.5 MB group32 range. This is separate from [raw coefficient visualization](KIMI-MXFP4.md), v2/v3 expert interchange, or a model-quality experiment. It does not establish original runtime parity or cross-model grounding.
+
+[GPT-NeoX atlas](NEOX-ATLAS.md) classifies explicit stored names, never an inferred inference graph or universal target layout.
