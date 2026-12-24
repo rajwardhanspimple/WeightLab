@@ -155,3 +155,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 **Paired short-prefix cohort:** [score two fixed foreign maps across 24 preregistered WikiText test articles](docs/FOREIGN-COHORT.md). Every article counts, including cases where the receiver never used the changed expert. The unit of uncertainty is the article, not each token.
 
 The preregistered 24-opening run found **no reliable loss improvement for either fixed map**. Nine articles encountered the intervention; all 24 contributed to the estimate. [Exact effects, intervals and limitations](docs/FOREIGN-COHORT.md).
+
+**Single-shard architecture cutaway:** [Explore the 16-layer OLMoE index versus its verified third shard](docs/OLMOE-SHARD-CUTAWAY.md). The exact partial expert boundary is visible without pretending the other two weight files are available.

@@ -1,0 +1,20 @@
+{
+  "scope": "One publisher-verified physical OLMoE source shard and pinned index/config. All original declarations and local ranges checked; not entire model or measured traffic.",
+  "physicalProjectionsCompared": 835,
+  "indexOnlyProjectionsCompared": 2237,
+  "physicalRouterRowsCompared": 256,
+  "indexOnlyRouterRowsCompared": 768,
+  "fullyResidentExperts": 278,
+  "partiallyResidentExperts": 1,
+  "totalPhysicalProjectionBytes": 3502243840,
+  "pinnedSourceSHA256": "a9abac4ac1b55c9adabac721a02fa39971f103eea9a65c310972b1246de76e04",
+  "negativeInputs": 2,
+  "physicalWordsSpotChecked": 3,
+  "indexedProjectionCount": 3072,
+  "physicallyPartialSlot": "L11/E41: down in shard 03, gate and up indexed in shard 02",
+  "remoteSplitSlot": "L5/E44: gate/up in shard 01, down in shard 02, no local payload",
+  "actualNativeScreens": [
+    "125%: L11/E41 down→gate and L15/E63 up→open stored inspector",
+    "200%: same actual original-input study and checked reachable footer"
+  ]
+}

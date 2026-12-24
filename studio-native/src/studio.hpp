@@ -79,6 +79,7 @@ void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expe
 void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showOlmoeCoverage(const QJsonObject&,std::function<void(const QString&)>focus={},QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);
 void showTokenRouteField(const QJsonObject&,QWidget*parent=nullptr);
 void showRouterBiasStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -166,7 +167,7 @@ private:
     void chooseTransfer();
     void chooseReindex(bool routerOnly=false);
     QPushButton*redirect_=nullptr;
-    void chooseCoordinateProjection();void chooseGranitePreset();void chooseOlmoeExport();
+    void chooseCoordinateProjection();void chooseGranitePreset();void chooseOlmoeExport();void chooseOlmoeCoverage();
     void chooseProbe();
     void chooseExpertOrbit();
     QPushButton*expertOrbit_=nullptr;
@@ -186,7 +187,7 @@ private:
     QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
     QPushButton*materialize_=nullptr,*routedStudy_=nullptr;
-    QPushButton*olmoeExport_=nullptr,*granitePreset_=nullptr;
+    QPushButton*olmoeCoverage_=nullptr,*olmoeExport_=nullptr,*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);
