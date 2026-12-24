@@ -4,6 +4,7 @@ import { formatBytes, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import { ByteMapSegment } from '../core/types';
 import { PhysicalLayerGrid } from './PhysicalLayerGrid';
+import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './byteMapPresentation';
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
 
@@ -50,6 +51,8 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [modifiedOnly, setModifiedOnly] = useState(false);
   const [showByteMap, setShowByteMap] = useState(true);
   const [hoveredSeg, setHoveredSeg] = useState<ByteMapSegment | null>(null);
+  const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
+  const currentHoveredSeg=hoveredSeg&&model?.byteMapSegments.includes(hoveredSeg)?hoveredSeg:null;
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -218,34 +221,37 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
         )}
       </div>
 
-      {/* Whole-File ByteMap */}
-      {model && model.byteMapSegments.length > 0 && (
+      {/* Read-only stored segment map */}
+      {model && byteMapScope && model.byteMapSegments.length > 0 && (
         <div className="border-b border-[#1E293B]">
           <button
             type="button"
             onClick={() => setShowByteMap((v) => !v)}
+            aria-expanded={showByteMap}
             className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
           >
-            <span>Whole-File ByteMap</span>
+            <span>{byteMapScope.heading}</span>
             {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" /> : <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />}
           </button>
           {showByteMap && (
             <div className="px-3.5 pb-3 space-y-1.5">
+              <div className="text-[10px] text-[#94A3B8]" data-testid="byte-map-scope">Schematic widths, not to scale. {byteMapScope.detail}</div>
               <div
                 className="h-5 w-full bg-[#07090E] border border-[#1E293B] rounded-sm flex overflow-hidden"
                 role="group"
-                aria-label="Binary file byte layout"
+                aria-label={`${byteMapScope.heading}; schematic widths, not to scale`}
               >
                 {model.byteMapSegments.map((seg) => {
                   const pct = Math.max(0.6, (seg.byteLength / Math.max(1, model.byteSize)) * 100);
                   const isSel = seg.tensorName === selectedTensorName;
                   const isMod = seg.tensorName ? modifiedTensorNames.has(seg.tensorName) : false;
+                  const segmentDetail=byteMapSegmentLabel(byteMapScope,seg);
                   return (
                     <button
                       key={seg.id}
                       type="button"
-                      title={`${seg.label} (${formatBytes(seg.byteLength)} @ 0x${seg.byteOffset.toString(16)})`}
-                      aria-label={`Jump to ${seg.label}`}
+                      title={segmentDetail}
+                      aria-label={seg.tensorName?`Select tensor ${seg.tensorName}. ${segmentDetail}`:`${segmentDetail}. No tensor selection.`}
                       onMouseEnter={() => setHoveredSeg(seg)}
                       onMouseLeave={() => setHoveredSeg(null)}
                       onClick={() => {
@@ -260,10 +266,10 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
                   );
                 })}
               </div>
-              <div className="h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] truncate">
-                {hoveredSeg
-                  ? `${hoveredSeg.label} · 0x${hoveredSeg.byteOffset.toString(16).toUpperCase()} (${formatBytes(hoveredSeg.byteLength)})`
-                  : `0x0000 → 0x${model.byteSize.toString(16).toUpperCase()} (${model.byteMapSegments.length} segments)`}
+              <div className="min-h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] break-words" data-testid="byte-map-coordinate-detail">
+                {currentHoveredSeg
+                  ? byteMapSegmentLabel(byteMapScope,currentHoveredSeg)
+                  : byteMapOverviewLabel(byteMapScope,model.byteMapSegments.length,model.byteSize)}
               </div>
             </div>
           )}
