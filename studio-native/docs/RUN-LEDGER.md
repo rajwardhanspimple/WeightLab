@@ -63,3 +63,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [OLMoE shard cutaway](OLMOE-SHARD-CUTAWAY.md) is a fresh structural check. Index-only cells carry names and shard assignment; an explicit whole-shard check precedes all physical ranges. No generated routing traffic, inferred unseen weights or edit capability.
 
 [Derived MOEX](DERIVED-EXPERT.md) is a new local file, not an edit to either source. Standalone payload verification and original-pair provenance replay have separate receipts. An isolated probe reconstructs the cropped operator from its saved words; it does not establish a useful cross-family basis.
+
+[Kimi MXFP4 source storage](KIMI-MXFP4.md) differs from the metadata-only preflight and the NVFP4 Lens. It needs one pinned six-plane range, not the entire checkpoint, to compute actual coefficient magnitudes and inspect source nibbles. The two CLI outputs are read-only storage evidence, not inference results.

@@ -38,6 +38,26 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Open index catalog without weights. [Offline guide](INDEX-CATALOG.md).
 
+### Inspect one verified Kimi MXFP4 block
+
+    weightlab-studio --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP
+
+**Result:** 32 original packed nibbles, scale byte, decoded values and exact source byte positions.
+
+**Limit:** One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.
+
+**In Studio:** Open index catalog without weights. [Offline guide](KIMI-MXFP4.md).
+
+### Map Kimi physical coefficient magnitudes
+
+    weightlab-studio --kimi-storage-map INDEX CONFIG SHARD02_HEADER SLICE.bin
+
+**Result:** 384 physical tiles, half-byte and exponent histograms over three original matrices.
+
+**Limit:** One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.
+
+**In Studio:** Open index catalog without weights. [Offline guide](KIMI-MXFP4.md).
+
 ### Inspect a pinned Kimi slot contract
 
     weightlab-studio --kimi-expert-preflight INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]

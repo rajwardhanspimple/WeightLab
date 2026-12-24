@@ -75,6 +75,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
 void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
