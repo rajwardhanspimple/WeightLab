@@ -157,3 +157,5 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 The preregistered 24-opening run found **no reliable loss improvement for either fixed map**. Nine articles encountered the intervention; all 24 contributed to the estimate. [Exact effects, intervals and limitations](docs/FOREIGN-COHORT.md).
 
 **Single-shard architecture cutaway:** [Explore the 16-layer OLMoE index versus its verified third shard](docs/OLMOE-SHARD-CUTAWAY.md). The exact partial expert boundary is visible without pretending the other two weight files are available.
+
+**Portable, derived experts:** [Save a cross-width fixed operator as MOEX v3](docs/DERIVED-EXPERT.md), verify its three matrices against both original archives, or open it independently and probe its stored response. This is a reusable mathematical artifact, not checkpoint staging or established skill translation.

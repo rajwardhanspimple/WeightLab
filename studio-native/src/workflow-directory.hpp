@@ -137,6 +137,9 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "guide": "docs/PROBE-LAB.md",
       "gui": "Probe expert response"
     },
+    {"command":"--export-projected-expert","arguments":"SOURCE.moex RECEIVER.moex even|odd NEW.moex","category":"write","title":"Save a declared coordinate expert","receipt":"New MOEX v3 with three real projected matrices, map, archive identities and output digest.","limits":"Never modifies either parent. No learned basis, router or original expert slot.","guide":"docs/DERIVED-EXPERT.md","gui":"Compare cross-width coordinate projections"},
+    {"command":"--verify-projected-expert","arguments":"DERIVED.moex SOURCE.moex RECEIVER.moex","category":"structure","title":"Replay both original archives","receipt":"Recomputes the complete header and every projected source word.","limits":"Requires two exact parent archives; this proves provenance under the declared map, not translation quality.","guide":"docs/DERIVED-EXPERT.md","gui":"Replay derived expert provenance"},
+    {"command":"--probe-projected-expert","arguments":"DERIVED.moex [VECTORS.json]","category":"fresh","title":"Probe a standalone derived operator","receipt":"Isolated SwiGLU response arrays and the complete file digest.","limits":"No parent replay, full model, token routing or quality claim.","guide":"docs/DERIVED-EXPERT.md","gui":"Probe derived expert outputs"},
     {
       "command": "--coordinate-projection",
       "arguments": "SOURCE.moex RECEIVER.moex [VECTORS.json]",

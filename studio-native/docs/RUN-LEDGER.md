@@ -61,3 +61,5 @@ The [preregistered 24-article cohort](FOREIGN-COHORT.md) is a fresh, potentially
 On that preregistered cohort, neither even nor odd showed a clear benefit: both article-level paired intervals crossed zero. All 24 articles are in the displayed estimate, including 15 with no substitution exposure. This is a fresh from-original run, distinct from the older imported evidence.
 
 [OLMoE shard cutaway](OLMOE-SHARD-CUTAWAY.md) is a fresh structural check. Index-only cells carry names and shard assignment; an explicit whole-shard check precedes all physical ranges. No generated routing traffic, inferred unseen weights or edit capability.
+
+[Derived MOEX](DERIVED-EXPERT.md) is a new local file, not an edit to either source. Standalone payload verification and original-pair provenance replay have separate receipts. An isolated probe reconstructs the cropped operator from its saved words; it does not establish a useful cross-family basis.

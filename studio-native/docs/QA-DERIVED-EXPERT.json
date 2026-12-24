@@ -1,0 +1,24 @@
+{
+  "schema": "weightlab.derived-local-replay/1",
+  "originalFullShardSHA256Checked": true,
+  "sourceParentChunksComparedWithOriginal": 3,
+  "results": [
+    {
+      "parity": "even",
+      "completeFileSHA256": "e68743d70551a4f503b5a615401f073ab58dfda319664105d50b92250e94b1de",
+      "independentlyComparedWords": 1572864,
+      "probeCoordinatesMatched": 4096,
+      "sourceArchiveSHA256": "30d5b32151a81908bdd5bf84fbb307cd5b4e2b418c890b65c71bd9745a7bf794",
+      "receiverArchiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045"
+    },
+    {
+      "parity": "odd",
+      "completeFileSHA256": "294b4eb00b34a150dc6d74774126b9a840cc1666f2dac01a52e21fa095298817",
+      "independentlyComparedWords": 1572864,
+      "probeCoordinatesMatched": 4096,
+      "sourceArchiveSHA256": "30d5b32151a81908bdd5bf84fbb307cd5b4e2b418c890b65c71bd9745a7bf794",
+      "receiverArchiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045"
+    }
+  ],
+  "scope": "Exact words under declared axes and isolated response parity; no basis correspondence, token improvement or staged target."
+}
