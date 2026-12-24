@@ -2,8 +2,6 @@
 // In the actual model RMSNorm acts after routed expert aggregation. Unit mixing
 // here is a stipulated counterfactual, not a linear contribution or a token route.
 namespace {
-constexpr U64 KimiAdapterBegin=14307344,KimiAdapterEnd=117074960;
-constexpr auto KimiAdapterSHA="25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71";
 struct KimiAdapterPlane{QString name,hash;QVector<U64> dims;U64 start=0;QByteArray bytes;};
 struct KimiAdapters{QVector<KimiAdapterPlane> parts;QString sourceHash,indexHash,configHash,headerHash;};
 KimiAdapters readPinnedKimiAdapters(const CatalogData&cat,const KimiMetadata&meta,const QString&path,const Progress&pg){

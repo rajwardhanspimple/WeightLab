@@ -85,3 +85,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Full atlas focus](CANVAS-FOCUS.md) is a native visual state operation, not a model execution. [Architecture coverage](ARCHITECTURE-COVERAGE.md) identifies observed independent descriptor/byte controls and a same-host index workload, not performance on a user's hardware or a universal accuracy estimate.
 
 [Declared Kimi coordinate budgets](KIMI-RESIDUAL-BUDGET.md) compute fresh full external-map and physically restricted source responses against the same caller vectors. Both prespecified maps are reported; actual independent receiver response is separate. This is an unfavorable smaller-budget experiment, not evidence of a useful transplant.
+
+[Declared Kimi external wrapper MOEX v5](KIMI-MOEX-V5.md): write a new portable full-latent operator under the explicit prefix/spread map; inspect stored validity; independently replay every gathered original word; fresh stored mathematics. These are distinct operations. Standalone checksums do not prove original parent derivation, source-to-target semantics or quality.

@@ -78,6 +78,7 @@ private:Sample sample_;
 };
 void showKimiBudgetResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiCapsuleReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showKimiWrapperReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiLatentResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
@@ -187,6 +188,10 @@ private:
     void chooseKimiCapsuleProbe();
     void chooseKimiResidualProbe();
     void chooseKimiBudget();
+    void chooseKimiWrapperExport();
+    void chooseKimiWrapperInspect();
+    void chooseKimiWrapperReplay();
+    void chooseKimiWrapperProbe();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;

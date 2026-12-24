@@ -32,3 +32,5 @@ Report L2, maximum absolute difference, relative L2 (unavailable on a zero refer
 Dense chart bars start at zero: each pixel bucket draws its largest positive and most negative included values, not necessarily the true value-range support. The selected marker/value is an exact coordinate; clipboard retains all values.
 
 [Recorded numerical and native QA](QA-KIMI-RESIDUAL-BUDGET.json) includes both maps, fixed and independent vectors, unfavorable measured errors and actual compact chart scope.
+
+The exact full external wrapper (all original latent/FFN axes) can be serialized independently as [MOEX v5](KIMI-MOEX-V5.md); the unfavorable smaller internal budget is not serialized or endorsed as compatible.

@@ -2,6 +2,9 @@
 #include "catalog.hpp"
 namespace wl {
 inline constexpr U64 KimiBegin=1268562960,KimiEnd=1286110224;
+inline constexpr U64 KimiAdapterBegin=14307344,KimiAdapterEnd=117074960;
+inline constexpr auto KimiAdapterSHA="25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71";
+inline constexpr auto KimiNormSHA="fa90ca474be73004c05bef2f09c7da7f1ba4cdf5fcb37b568c0efe8d7cae805d";
 inline constexpr auto KimiRegionID="627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684";
 inline QString kimiIndexPin(){return "6500b553254ae3955e19bbf93d8cf3eee17101df4430493b33ce44d8ea1e2925";}
 struct KimiMetadata { QJsonObject text,header;QString configSHA,headerSHA;U64 headerSize=0; };
@@ -16,8 +19,13 @@ QJsonObject probeKimiCapsule(const QString&,const QString&inputs={},const QStrin
 void verifyKimiV4SyntheticGuards(const QString&directory);
 QJsonObject probeKimiUnitResidual(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
 QJsonObject verifyKimiResidualSyntheticMath();
+QJsonObject exportKimiWrapper(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,int externalWidth,bool spread,const QString&destination,const Progress&pg={});
+QJsonObject inspectKimiWrapper(const QString&,const Progress&pg={});
+QJsonObject verifyKimiWrapper(const QString&wrapper,const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const Progress&pg={});
+QJsonObject probeKimiWrapper(const QString&,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
 QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs={},const QString&expectedManifest={},const QString&expectedReceiver={},const Progress&pg={});
 QJsonObject verifyKimiBudgetSyntheticMath();
+void verifyKimiWrapperSyntheticGuards(const QString&directory);
 QJsonObject inspectKimiCapsule(const QString&,const Progress&pg={});
 QJsonObject kimiStorageMap(const KimiStoredMatrix&,const Progress&pg={});
 QJsonObject kimiStorageBlock(const KimiRegion&,int matrix,int row,int group);
