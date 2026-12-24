@@ -18,7 +18,8 @@ In the native pinned receiver workspace Ctrl+K → **Compare matched router poli
 
 The [exact seven-control QA](QA-KIMI-WRAPPER-ROUTER.json) retains every target, including unfavorable and zero results, and both maps. Independent original-source arithmetic compared 4,472,832 vocabulary logits, 17,472 ordered route IDs and 208 contrast values; maximum absolute logit difference 4.202e-13. Fifty-six exact identity, unexposed and zero-distribution controls matched. Held alternate final gold did not alter any distributions/routes.
 
-- Early: matched offset prefix/spread ΔNLL about −0.285/−0.282 at the exposed first target; later target with prior but no direct exposure worsened by +0.454/+0.454.
+- Early: the matched intervention prefix/spread ΔNLL was about −1.156/−1.150 at the exposed first target; the corresponding interaction contrasts were −0.285/−0.282. The later target with prior but no direct exposure had matched intervention ΔNLL +0.756/+0.754 (interaction +0.454/+0.454). These separate quantities are not a quality claim.
+- Receipt clarification: each recorded prefix/spread triple is ordered **natural contrast, matched intervention contrast, interaction** (the second minus the first). The previous prose mislabeled the early interaction as the matched contrast; the numeric QA receipt is unchanged.
 - Original-only selected threshold [19,32]: E0 enters at rank8; matched prefix/spread changes −0.05734/−0.05671 nats and router-only −0.07312. This diagnoses routing mechanics, not useful general acceptance.
 - Never/negative and zero-offset policy guards remain exact. All late and held targets are retained in QA with signed values.
 

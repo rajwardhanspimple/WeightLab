@@ -29,6 +29,7 @@ Root package/lock/toolchain configuration deliberately stays at root for both en
 | Build, local server, supported file hand-off, optional network scope | [Browser workbench](BROWSER-WORKBENCH.md) |
 | Repository consolidation, source identity and exact collision decisions | [Repository integration](REPOSITORY-INTEGRATION.md), [full integration](FULL-INTEGRATION.md), [every-file map](FILE-INTEGRATION-MAP.json), [integration QA](QA-FULL-INTEGRATION.json) |
 | Architecture evidence and limits | [Architecture evidence index](ARCHITECTURE-EVIDENCE-INDEX.md), [view/edit capability matrix](VIEW-AND-EDIT-CAPABILITY-MATRIX.md) |
+| Read-only expert compatibility research | [Evidence explorer and primary research](EXPERT-COMPATIBILITY-EVIDENCE.md): exact saved receipt provenance, paired outcomes, failed budgets, scoped non-equivalence, and unknown states. |
 | Physical stored graph and declared ONNX edges | [Physical atlas](BROWSER-PHYSICAL-ATLAS.md), [atlas QA](QA-BROWSER-PHYSICAL-ATLAS.json), [source oracle](QA-BROWSER-PHYSICAL-ATLAS-ORACLE.json) |
 | Actual source coverage, scoped grid and finite values | [Physical coverage](BROWSER-PHYSICAL-COVERAGE.md), [coverage QA](QA-BROWSER-PHYSICAL-COVERAGE.json) |
 | Matrix availability and derived WMAP | [Matrix evidence](BROWSER-MATRIX-EVIDENCE.md), [matrix QA](QA-BROWSER-MATRIX-EVIDENCE.json) |
