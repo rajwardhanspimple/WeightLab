@@ -333,4 +333,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "kimi-residual-core.inc"
 #include "kimi-budget-core.inc"
 #include "kimi-wrapper-core.inc"
+#include "kimi-wrapper-receiver-core.inc"
 }

@@ -206,6 +206,18 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
 
+## Run a fresh calculation
+
+### Compare two full Kimi external wrappers in the same Granite receiver
+
+    weightlab-studio --kimi-wrapper-receiver GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... [--full-logits]
+
+**Result:** Fresh original/identity/prefix/spread conditions with original parent replay, exact router exposure, target NLL/ranked routes.
+
+**Limit:** Read-only one pinned receiver and two fixed maps. No Kimi aggregate routing, shared basis, training, staging, general usefulness or model quality.
+
+**In Studio:** Compare Kimi wrappers in the pinned Granite receiver. [Offline guide](KIMI-WRAPPER-RECEIVER.md).
+
 ## Write a new file
 
 ### Write a portable external coordinate wrapper

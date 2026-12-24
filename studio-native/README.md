@@ -184,3 +184,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Declared smaller Kimi residual budgets](docs/KIMI-RESIDUAL-BUDGET.md) compare exact full-source external coordinate gathers against smaller physically restricted source axes, without a learned basis or target edit. The tested smaller internal budgets exhibit substantial source-response loss.
 
 [MOEX v5 declared Kimi full-latent external wrapper](docs/KIMI-MOEX-V5.md) uses exact original packed expert/norm and gathered shared BF16 external coordinates, with full original-source replay kept separate from standalone integrity and mathematical probe. No normal receiver or target authority.
+
+[Read-only full Kimi wrapper receiver trial](docs/KIMI-WRAPPER-RECEIVER.md) compares two fully replayed declared external maps under unchanged Granite natural routing, exact independent identity and causal exposure. Literal controls produce mixed target-conditioned outcomes; they do not establish useful transfer.

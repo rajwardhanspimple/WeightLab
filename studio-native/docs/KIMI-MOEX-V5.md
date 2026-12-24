@@ -30,3 +30,5 @@ Use `spread` instead of `prefix` for the second prespecified map. Vectors use th
 Compile the optional `tests/kimi-wrapper-atomic-witness.cpp` against the native core and required non-entry-point translation units. It uses the exact local original source, deliberately cancels while staging a new file, then injects a distinct late destination and proves its bytes and absence of temporary residue. The supported native CI includes manufactured original-pin/canonical-manifest negatives and actual ninth-chunk receipt/copy containment, not pretrained bytes. `tests/verify-kimi-wrapper.mjs` verifies every local actual gathered byte and compares the full-width results against the previous independently validated source-only wrapper receipt.
 
 [Exact original-byte, independent boundary, actual native and atomic QA](QA-KIMI-MOEX-V5.json).
+
+A separate [literal receiver counterfactual](KIMI-WRAPPER-RECEIVER.md) replays both H1024 wrappers against authenticated originals and evaluates the hypothetical single-slot output only when the pinned Granite receiver's existing router selects it. This is not a new writable or general compatible target contract.
