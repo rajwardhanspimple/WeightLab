@@ -12,6 +12,12 @@ Addresses issue #90: missing source rows previously appeared as zeros in 2D heat
 
 Large matrix raster is a bounded nearest-coordinate preview, never a claim every raster pixel equals an exact original coefficient. Pointer coordinates remain exact. Matrix-visibility coverage is separate from original bytes and numerical model behavior.
 
+## Read-only grid selection
+
+A read-only source or a derived WMAP tile uses a selection-only native button for each rendered cell, with a visible focus outline, selected-state announcement and explicit coordinate label. The source label includes the selected outer matrix, row and column; a derived WMAP label is a tile coordinate and its mean preview, not a source scalar. Unavailable and nonfinite previews remain distinct from zero. The header retains the displayed selection and source availability or declared WMAP pattern scope. Tab reaches rendered cells and the native button's Enter/Space activation selects the displayed coordinate, without providing a numeric edit action. Unrendered cells remain outside the virtual window; the existing separate coordinate inspector remains available.
+
+This is a bounded read-only presentation/accessibility correction. The original writable cell handlers, edit controls, underlying evidence/byte addressing and writer/validator/export paths are unchanged. [Static rendering regressions](../src/core/readonlyNumericGrid.test.ts) use authored metadata/preview fixtures only; they do not invoke model/file operations or test actual live browser keyboard interaction. The historical data-integrity receipts below remain separate from this new static review.
+ 
 ## Record a new portable pattern
 
 Open a supported local checkpoint → **Export / Verify** → **.wmap Recorder** → 32/64/128 resolution → **Record**. Save or reopen only the completed artifact. The export tab remains stable while original source bytes are read. A failed record clears the previous artifact and retains its real error; it does not leave a prior successful download that could be mistaken for the new result.
