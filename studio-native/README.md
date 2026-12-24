@@ -175,3 +175,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [GPT-NeoX / Pythia atlas coverage](docs/NEOX-ATLAS.md) adds explicit layer and dense FFN roles over the original stored descriptors.
 
 [First-open source workspace](docs/WELCOME-WORKSPACE.md) offers authentic local/model, index-only, imported evidence and offline guidance before entering the atlas.
+
+[MOEX v4 pinned Kimi latent source](docs/KIMI-MOEX-V4.md) preserves the six authenticated MXFP4 planes and explicit SiTU contract, with no target write authority.

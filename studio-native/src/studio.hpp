@@ -76,6 +76,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiCapsuleReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiLatentResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
@@ -171,6 +172,10 @@ private:
     QWidget* makeWelcome();
     void chooseCatalog();
     void chooseKimiLatent();
+    void chooseKimiCapsuleExport();
+    void chooseKimiCapsuleInspect();
+    void chooseKimiCapsuleReplay();
+    void chooseKimiCapsuleProbe();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;

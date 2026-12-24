@@ -38,6 +38,26 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Open index catalog without weights. [Offline guide](INDEX-CATALOG.md).
 
+### Replay saved Kimi capsule against local originals
+
+    weightlab-studio --verify-kimi-capsule CAPSULE.moex INDEX CONFIG SHARD02_HEADER SLICE.bin
+
+**Result:** All six stored bytes/roles and original source metadata match; localOriginalReplay is true.
+
+**Limit:** One original range, not the whole shard or checkpoint.
+
+**In Studio:** Replay saved Kimi capsule against originals. [Offline guide](KIMI-MOEX-V4.md).
+
+### Inspect verified pinned Kimi capsule
+
+    weightlab-studio --inspect-kimi-capsule CAPSULE.moex
+
+**Result:** V4 six-plane source manifest and exact pin-matched receipt.
+
+**Limit:** No local-original replay, router, target authority or whole-model inference.
+
+**In Studio:** Inspect saved Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
+
 ### Inspect one verified Kimi MXFP4 block
 
     weightlab-studio --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP
@@ -154,6 +174,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Write a new file
 
+### Write lossless pinned Kimi latent capsule
+
+    weightlab-studio --export-kimi-capsule INDEX CONFIG SHARD02_HEADER SLICE.bin NEW.moex
+
+**Result:** New v4 file containing six original physical planes, exact verified readback and full digest.
+
+**Limit:** No source mutation, target binding, general import or overwrite.
+
+**In Studio:** Export pinned Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
+
 ### Save a declared coordinate expert
 
     weightlab-studio --export-projected-expert SOURCE.moex RECEIVER.moex even|odd NEW.moex
@@ -177,6 +207,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 **In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
 
 ## Run a fresh calculation
+
+### Probe a pinned Kimi v4 operator
+
+    weightlab-studio --probe-kimi-capsule CAPSULE.moex [VECTORS.json]
+
+**Result:** The same seven-stage isolated mathematical SiTU receipt as the original-range command.
+
+**Limit:** Latent-only FP64, no adapters/router/target/kernel parity.
+
+**In Studio:** Probe saved Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
 
 ### Calculate one pinned Kimi latent SiTU response
 
