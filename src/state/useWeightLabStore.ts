@@ -84,6 +84,7 @@ import {
   encodeScalarFloatBytes,
   getDtypeSpecForName,
   inspectTensorBlock,
+  storedBlockAddress,
   patchQuantBlockSingleCellFloat,
   patchQuantizedBlockField,
   summarizeQuantCertificates,
@@ -913,10 +914,11 @@ export function useWeightLabStore() {
   }, [activeTensor, activeFloats, activeBaseFloats, floatOverlays]);
 
   const activeBlockInspection: BlockInspectionResult | null = useMemo(() => {
-    if (!activeTensor || activeTensor.wmapTile) return null;
+    if (!activeTensor || activeTensor.wmapTile||activeTensor.isRawOnly) return null;
     const raw = getResolvedRawBytes(activeTensor.name);
     if (raw.byteLength === 0) return null;
     const dtype = getResolvedDtype(activeTensor.name);
+    if(!storedBlockAddress(activeTensor.logicalShape,dtype,selectedCell.row,selectedCell.col,selectedRegion.outerIndex,raw.length))return null;
     return inspectTensorBlock(
       activeTensor.name,
       raw,
@@ -1285,7 +1287,8 @@ export function useWeightLabStore() {
       const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
       const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
 
-      const beforeVal = floatBefore[flatIdx] ?? 0;
+      if(!storedBlockAddress(activeTensor.logicalShape,dtype,row,col,selectedRegion.outerIndex,rawBefore.length)||flatIdx>=floatBefore.length){showToast("error","Selected cell has no complete own source block; no edit applied");return;}
+      const beforeVal=floatBefore[flatIdx];
       const floatAfter = new Float32Array(floatBefore);
       floatAfter[flatIdx] = newValue;
 
@@ -4029,9 +4032,10 @@ export function useWeightLabStore() {
   const generateWmapSnapshot = useCallback(
     async (resolution: 32 | 64 | 128, includeGradients: boolean) => {
       if (!model) throw new Error('No active model');
-      return recordWmap(model, getResolvedFloats, { resolution, includeGradients });
+      const unresolved=new Set<string>(layerBinaryOverrides.keys());for(const key of expertSliceOverlays.keys()){const parsed=parseExpertSliceKey(key);if(parsed)unresolved.add(parsed.tensorName);}
+      return recordWmap(model, getResolvedFloats, { resolution, includeGradients,modifiedTensorNames,unresolvedComposedEdits:unresolved,effectiveDtypes:promotedDtypes });
     },
-    [model, getResolvedFloats],
+    [model, getResolvedFloats,modifiedTensorNames,layerBinaryOverrides,expertSliceOverlays,promotedDtypes],
   );
 
   const exportPatchedGradients = useCallback((): { bytes: Uint8Array; fileName: string } | null => {

@@ -18,6 +18,7 @@ import {
   TensorStats,
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
+import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 
 interface RightInspectorProps {
   tensor: TensorRecord | null;
@@ -87,8 +88,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   const dims = tensor ? getMatrixDims(tensor.logicalShape) : { rows: 1, cols: 1, outerDims: [] };
   const flatIdx = selectedRegion.outerIndex * dims.rows * dims.cols + selectedCell.row * dims.cols + selectedCell.col;
-  const currentVal = values[flatIdx] ?? 0;
-  const baselineVal = baseValues[flatIdx] ?? 0;
+  const ownCurrent=valueAt(values,flatIdx),ownBaseline=valueAt(baseValues,flatIdx);
+  const currentVal=ownCurrent??NaN,baselineVal=ownBaseline??NaN;
 
   const ieee754 = useMemo(() => {
     if (!blockInspection) return null;
@@ -121,6 +122,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     );
   }
 
+  if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto"><div className="text-[#F8FAFC] break-all">{tensor.name}</div><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
   const parseFiniteOr = (raw: string, fallback: number): number => {
     const trimmed = raw.trim();
     if (trimmed === '') return fallback;
@@ -239,7 +241,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
           <div className="text-right">
             <span className={!Number.isFinite(currentVal) ? 'text-[#F43F5E] font-semibold' : 'text-[#F8FAFC]'}>
-              {formatNumber(currentVal)}
+              {matrixEvidenceText(ownCurrent,formatNumber)}
             </span>
           </div>
         </div>
@@ -359,7 +361,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      disabled={isReadOnly}
+                      disabled={isReadOnly||ownCurrent===undefined}
                       onClick={() => onFlipScalarBit(0)}
                       className={`w-7 h-7 rounded font-mono text-xs font-semibold border transition-colors ${
                         ieee754.signBits[0] === 1
@@ -383,7 +385,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       <button
                         key={`exp-${i}`}
                         type="button"
-                        disabled={isReadOnly}
+                        disabled={isReadOnly||ownCurrent===undefined}
                         onClick={() => onFlipScalarBit(1 + i)}
                         className={`w-6 h-7 rounded font-mono text-xs border transition-colors ${
                           bit === 1
@@ -410,7 +412,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         <button
                           key={`man-${i}`}
                           type="button"
-                          disabled={isReadOnly}
+                          disabled={isReadOnly||ownCurrent===undefined}
                           onClick={() => onFlipScalarBit(msb)}
                           className={`w-6 h-6 rounded font-mono text-[11px] border transition-colors ${
                             bit === 1
@@ -427,7 +429,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
 
                 <div className="text-[10px] font-mono text-[#64748B] pt-1 border-t border-[#1E293B] tabular-nums">
-                  File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {formatNumber(baselineVal)}
+                  File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {matrixEvidenceText(ownBaseline,formatNumber)}
                 </div>
               </div>
             )}
@@ -548,7 +550,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="flex items-center gap-1.5">
                 <input
                   type="text"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly||ownCurrent===undefined}
                   value={cellDraft}
                   onChange={(e) => setCellDraft(e.target.value)}
                   aria-label="Direct cell float value"
@@ -556,7 +558,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 />
                 <button
                   type="button"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly||ownCurrent===undefined}
                   onClick={() => {
                     const v = Number(cellDraft);
                     if (Number.isFinite(v)) {
@@ -788,7 +790,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
               <button
                 type="button"
-                disabled={isReadOnly}
+                disabled={isReadOnly||ownCurrent===undefined}
                 onClick={handleBulkApply}
                 className="w-full py-1.5 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40"
               >
