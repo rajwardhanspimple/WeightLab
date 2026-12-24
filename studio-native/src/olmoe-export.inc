@@ -1,14 +1,23 @@
 // Profile-local identity is the *one published physical shard*, not OLMoE as a whole.
 bool knownOlmoeShardCandidate(const Model&m){return m.format=="SafeTensors"&&m.fileBytes==OlmoeShardBytes&&m.headerHash==OlmoeHeader&&m.tensors.size()==875;}
-QJsonObject exportOlmoeShard(const QString&indexPath,const QString&configPath,const QString&shardPath,int layer,int slot,const QString&out,const Progress&pg){
-    require(layer>=12&&layer<=15&&slot>=0&&slot<64,"Only complete OLMoE layers 12–15 and experts 0–63 in the published third shard are supported");
-    QFileInfo output(out);require(out.endsWith(".moex",Qt::CaseInsensitive)&&!output.exists()&&!output.isSymLink(),"Choose a new unused .moex output");
+namespace {
+QJsonObject olmoeDeclaredMap(const QString&indexPath,const QString&configPath){
     auto readPin=[&](const QString&p,const QString&sha,qint64 size){QFile f(p);require(f.open(QIODevice::ReadOnly)&&f.size()==size,"Pinned OLMoE metadata size or file unavailable");auto bytes=f.readAll();require(bytes.size()==size&&digest(bytes)==sha,"OLMoE index/config does not match the pinned publisher revision");return object(bytes);};
     auto index=readPin(indexPath,OlmoeIndex,287214)["weight_map"].toObject();auto c=readPin(configPath,OlmoeConfig,759);
     require(c["model_type"]=="olmoe"&&c["hidden_act"]=="silu"&&c["hidden_size"]==2048&&c["intermediate_size"]==1024&&c["num_experts"]==64&&c["num_experts_per_tok"]==8&&c["num_hidden_layers"]==16&&c["norm_topk_prob"].isBool()&&!c["norm_topk_prob"].toBool(),"Unsupported source operator or routing contract");
-    auto m=loadModel(shardPath,pg);require(knownOlmoeShardCandidate(m),"Not the pinned OLMoE third shard header; the first two shards are not used");
+    return index;
+}
+void matchOlmoePhysicalIndex(const QJsonObject&index,const Model&m){
     QSet<QString> declared;for(auto it=index.begin();it!=index.end();++it)if(it.value().toString()==OlmoeFile)declared.insert(it.key());
     require(declared.size()==m.tensors.size(),"Pinned index and shard descriptor count disagree");for(const auto&t:m.tensors)require(declared.remove(t.name),"Pinned index and physical descriptor disagree: "+t.name);require(declared.isEmpty(),"Missing official shard member");
+}
+}
+QJsonObject exportOlmoeShard(const QString&indexPath,const QString&configPath,const QString&shardPath,int layer,int slot,const QString&out,const Progress&pg){
+    require(layer>=12&&layer<=15&&slot>=0&&slot<64,"Only complete OLMoE layers 12–15 and experts 0–63 in the published third shard are supported");
+    QFileInfo output(out);require(out.endsWith(".moex",Qt::CaseInsensitive)&&!output.exists()&&!output.isSymLink(),"Choose a new unused .moex output");
+    const auto index=olmoeDeclaredMap(indexPath,configPath);
+    auto m=loadModel(shardPath,pg);require(knownOlmoeShardCandidate(m),"Not the pinned OLMoE third shard header; the first two shards are not used");
+    matchOlmoePhysicalIndex(index,m);
     QJsonArray ids;for(int i=0;i<64;++i)ids<<i;
     auto b=parseBinding({{"schema","weightlab.binding/2"},{"profile",ArchiveOnlyProfile},{"checkpoint",QString("allenai/OLMoE-1B-7B-0924/")+OlmoeFile},{"revision",OlmoeRevision},{"sha256",OlmoeShard},
         {"basisSha256",digest(QByteArray("weightlab.pinned-export-only-shard/1:")+OlmoeShard)},{"layer",layer},{"expertIds",ids},{"topK",8},{"hidden",2048},{"intermediate",1024},{"precision","BF16"},{"layout","split"},{"router","softmax-topk-no-renorm"}});

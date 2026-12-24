@@ -1,0 +1,19 @@
+// Optional local publisher UI proof: SHARD03 NEW_PRIVATE_DIR. No writes to originals.
+#include "studio.hpp"
+#include <QtGui/QClipboard>
+#include <QtGui/QScreen>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QComboBox>
+#include <cstdio>
+using namespace wl;
+int main(int argc,char**argv){QApplication app(argc,argv);app.setAttribute(Qt::AA_DontUseNativeDialogs);installTheme(app);auto args=app.arguments();if(args.size()!=3||!QDir(args[2]).exists())return 2;QDir out(args[2]);if(out.exists("resident.json"))return 2;
+ MainWindow w;w.resize(884,460);w.show();if(!w.openModel(args[1],false)||w.model()->editableCheckpoint())return 3;QPushButton*start=nullptr;for(auto*b:w.findChildren<QPushButton*>())if(b->accessibleName()=="Inspect verified OLMoE storage coverage")start=b;if(!start||!start->isEnabled())return 4;
+ QElapsedTimer time;time.start();int stage=0;QTimer timer;timer.setInterval(80);QObject::connect(&timer,&QTimer::timeout,[&](){auto err=[&](int n){std::fprintf(stderr,"cutaway phase %d failure %d\n",stage,n);app.exit(n);};if(time.elapsed()>150000){err(18);return;}auto*d=qobject_cast<QDialog*>(app.activeModalWidget());if(!d){if(stage==4){auto m=w.model();int i=w.selectedTensor();if(i<0||m->tensors[i].name!="model.layers.15.mlp.experts.63.up_proj.weight"||m->editableCheckpoint()){err(11);return;}app.exit(0);}return;}
+ if(d->accessibleName()!="Verified OLMoE shard cutaway")return;QComboBox*role=nullptr;QSpinBox*l=nullptr,*s=nullptr;QPushButton*copy=nullptr,*focus=nullptr;QLabel*badge=nullptr;QWidget*chart=nullptr;
+ for(auto*w:d->findChildren<QComboBox*>())if(w->accessibleName()=="Physical projection role")role=w;for(auto*w:d->findChildren<QSpinBox*>()){if(w->accessibleName()=="Shard cutaway layer")l=w;if(w->accessibleName()=="Shard cutaway expert")s=w;}for(auto*w:d->findChildren<QPushButton*>()){if(w->text()=="Show tensor")focus=w;if(w->text()=="Copy slot")copy=w;}
+ for(auto*w:d->findChildren<QLabel*>())if(w->accessibleName()=="Selected physical residency")badge=w;for(auto*w:d->findChildren<QWidget*>())if(w->accessibleName()=="Physical shard coverage shelf")chart=w;
+ if(!role||!l||!s||!copy||!focus||!chart||!badge){err(5);return;}auto capture=[&](QString name){copy->click();auto raw=app.clipboard()->text().toUtf8();QFile f(out.filePath(name+".json"));if(!f.open(QIODevice::NewOnly|QIODevice::WriteOnly)||f.write(raw)!=raw.size())return QJsonObject{};return QJsonDocument::fromJson(raw).object()["projection"].toObject();};
+ if(stage==0){QSize area=app.primaryScreen()->availableGeometry().size();auto*sc=d->findChild<QScrollArea*>();if(area.height()<400&&(!sc||!sc->viewport()->rect().contains(QRect(chart->mapTo(sc->viewport(),{}),chart->size())))){err(21);return;}if(d->width()>area.width()||d->height()>area.height()||!d->rect().contains(QRect(copy->mapTo(d,{}),copy->size()))||l->value()!=11||s->value()!=41||role->currentIndex()!=2){err(6);return;}auto value=capture("resident");if(value["dtype"]!="BF16"||!focus->isEnabled()||!badge->text().contains("1 of 3")||!d->grab().save(out.filePath("partial.png"))){err(7);return;}role->setCurrentIndex(0);auto missing=capture("unknown");if(!missing["offset"].isNull()||!missing["shape"].isNull()||focus->isEnabled()||!badge->text().contains("INDEX ONLY")){err(8);return;}stage=1;return;}
+ if(stage==1){l->setValue(12);s->setValue(47);role->setCurrentIndex(1);chart->setFocus();QKeyEvent next(QEvent::KeyPress,Qt::Key_Right,Qt::NoModifier);app.sendEvent(chart,&next);if(s->value()!=48||!chart->accessibleDescription().contains("48–63")){err(9);return;}l->setValue(15);s->setValue(63);auto last=capture("last");if(last["tensor"]!="model.layers.15.mlp.experts.63.up_proj.weight"||!focus->isEnabled()||!d->grab().save(out.filePath("late.png"))){err(10);return;}stage=4;QTimer::singleShot(0,focus,&QPushButton::click);}
+ });timer.start();QTimer::singleShot(50,start,&QPushButton::click);return app.exec();}

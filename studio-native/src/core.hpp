@@ -104,6 +104,7 @@ QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const Q
 QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
+QJsonObject olmoeCoverage(const QString&index,const QString&config,const QString&shard,const Progress&pg={});
 bool knownOlmoeShardCandidate(const Model&);
 QJsonObject exportOlmoeShard(const QString&index,const QString&config,const QString&shard,int layer,int slot,const QString&output,const Progress&progress={});
 bool knownGraniteCandidate(const Model&);

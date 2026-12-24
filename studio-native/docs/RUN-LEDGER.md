@@ -59,3 +59,5 @@ The [OLMoE third-shard export](OLMOE-SHARD-EXPORT.md) is a new-file operation: t
 The [preregistered 24-article cohort](FOREIGN-COHORT.md) is a fresh, potentially long CPU calculation on 72 known targets. Its fixed input ledger replays the prior first-24 article fingerprint and uses the next 24. It reports both prespecified maps, uses whole-article paired uncertainty, and does not filter unexposed articles or claim generalization.
 
 On that preregistered cohort, neither even nor odd showed a clear benefit: both article-level paired intervals crossed zero. All 24 articles are in the displayed estimate, including 15 with no substitution exposure. This is a fresh from-original run, distinct from the older imported evidence.
+
+[OLMoE shard cutaway](OLMOE-SHARD-CUTAWAY.md) is a fresh structural check. Index-only cells carry names and shard assignment; an explicit whole-shard check precedes all physical ranges. No generated routing traffic, inferred unseen weights or edit capability.

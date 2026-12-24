@@ -78,6 +78,16 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Explore bound expert orbit"
     },
     {
+      "command": "--olmoe-shard-atlas",
+      "arguments": "INDEX.json CONFIG.json SHARD03.safetensors",
+      "category": "structure",
+      "title": "Map physical OLMoE shard coverage",
+      "receipt": "All 3,072 indexed expert projections and 16 routers; exact local shapes and ranges only for verified resident descriptors.",
+      "limits": "Only source shard 03 is present. Index-only entries have null dtype/shape/offset. No traffic, inference, staging or editing.",
+      "guide": "docs/OLMOE-SHARD-CUTAWAY.md",
+      "gui": "Inspect OLMoE shard coverage"
+    },
+    {
       "command": "--inspect-quant-block",
       "arguments": "FILE.moex gate|up|down ROW BLOCK",
       "category": "structure",

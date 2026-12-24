@@ -306,6 +306,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "reindex-impl.inc"
 #include "granite-preset.inc"
 #include "olmoe-export.inc"
+#include "olmoe-coverage.inc"
 #include "observed-routes-core.inc"
 #include "evidence-core.inc"
 #include "materialize.inc"

@@ -68,6 +68,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Explore bound expert orbit. [Offline guide](EXPERT-ORBIT.md).
 
+### Map physical OLMoE shard coverage
+
+    weightlab-studio --olmoe-shard-atlas INDEX.json CONFIG.json SHARD03.safetensors
+
+**Result:** All 3,072 indexed expert projections and 16 routers; exact local shapes and ranges only for verified resident descriptors.
+
+**Limit:** Only source shard 03 is present. Index-only entries have null dtype/shape/offset. No traffic, inference, staging or editing.
+
+**In Studio:** Inspect OLMoE shard coverage. [Offline guide](OLMOE-SHARD-CUTAWAY.md).
+
 ### Decode one known quantized block
 
     weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK
