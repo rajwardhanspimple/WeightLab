@@ -101,6 +101,7 @@ QJsonObject studyGraniteRouterBias(const QString&index,const QString&archive,con
 QJsonObject contrastGraniteTokens(const QString&index,const QString&archive,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
+QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
 bool knownOlmoeShardCandidate(const Model&);

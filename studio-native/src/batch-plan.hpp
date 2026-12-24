@@ -17,8 +17,8 @@ inline int storedSource(TokenArm arm,int layer,int slot) {
     return slot;
 }
 struct ForwardUse {int a,t,k;};
-inline void scheduleForwardUses(QVector<QVector<ForwardUse>>&uses,TokenArm arm,int a,int layer,const QVector<QVector<int>>&ids) {
-    const bool projected=arm==TokenArm::ProjectedEven||arm==TokenArm::ProjectedOdd;require((uses.size()==36||(!projected&&uses.size()==34))&&a>=0&&a<4&&layer>=0&&layer<24,"Invalid fixed-profile forward schedule");
+inline void scheduleForwardUses(QVector<QVector<ForwardUse>>&uses,TokenArm arm,int a,int layer,const QVector<QVector<int>>&ids,int branches=4) {
+    const bool projected=arm==TokenArm::ProjectedEven||arm==TokenArm::ProjectedOdd;require((uses.size()==36||(!projected&&uses.size()==34))&&branches>=1&&branches<=16&&(branches<=4||uses.size()==36)&&a>=0&&a<branches&&layer>=0&&layer<24,"Invalid fixed-profile forward schedule");
     for(int t=0;t<ids.size();t++){
         const auto&row=ids[t];require(row.size()==8,"Incomplete top-eight route");quint32 seen=0;
         for(int k=0;k<row.size();k++){

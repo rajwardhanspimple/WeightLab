@@ -3,6 +3,7 @@
 #include "router-bias.hpp"
 #include "kimi-preflight.hpp"
 #include "batch-plan.hpp"
+#include "cohort-statistics.hpp"
 #include "core.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"

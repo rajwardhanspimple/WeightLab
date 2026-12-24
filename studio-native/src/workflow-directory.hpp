@@ -198,6 +198,16 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Score fixed foreign coordinates"
     },
     {
+      "command": "--score-foreign-cohort",
+      "arguments": "BASE.index.json OLMOE-L12-E0.moex PINNED-COHORT.json",
+      "category": "fresh",
+      "title": "Score preregistered article openings",
+      "receipt": "24 genuine separate four-arm trials; paired article means and 20,000 prespecified bootstrap draws; exact identity and exposure results.",
+      "limits": "72 known next tokens from very short openings. No fitting, automatic winner, verified pretraining holdout or general quality estimate.",
+      "guide": "docs/FOREIGN-COHORT.md",
+      "gui": "Score preregistered article openings"
+    },
+    {
       "command": "--study-granite-router-bias",
       "arguments": "BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]",
       "category": "fresh",

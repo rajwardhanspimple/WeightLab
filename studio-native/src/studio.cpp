@@ -440,6 +440,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "catalog-view.inc"
 #include "offline-guide-reader.inc"
 #include "workflow-guide-view.inc"
+#include "cohort-view.inc"
 #include "olmoe-view.inc"
 #include "coordinate-view.inc"
 #include "action-picker.inc"

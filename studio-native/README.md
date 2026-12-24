@@ -151,3 +151,7 @@ On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore a
 **Cross-width Projection Bench:** [Inspect two declared index maps](docs/COORDINATE-PROJECTION.md) on a wider source and smaller receiver. Full-FFN, cropped-FFN and receiver outputs stay distinct; no basis inference or checkpoint write.
 
 **Fixed cross-family token trial:** [Calculate whether a declared OLMoE width reduction changes Granite's actual next-token predictions](docs/FOREIGN-TOKEN-TRIAL.md). The receiver router stays original; both index maps and a copied-identity control are reported. No checkpoint is written.
+
+**Paired short-prefix cohort:** [score two fixed foreign maps across 24 preregistered WikiText test articles](docs/FOREIGN-COHORT.md). Every article counts, including cases where the receiver never used the changed expert. The unit of uncertainty is the article, not each token.
+
+The preregistered 24-opening run found **no reliable loss improvement for either fixed map**. Nine articles encountered the intervention; all 24 contributed to the estimate. [Exact effects, intervals and limitations](docs/FOREIGN-COHORT.md).

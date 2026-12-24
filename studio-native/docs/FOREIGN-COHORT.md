@@ -14,3 +14,30 @@
 Use four independently calculated arms of the complete pinned 24-block Granite receiver: original, copied original, and the fixed even/odd maps from OLMoE L12/E0 to receiver L0/E0. Use each article’s *mean of its three* per-target NLL differences vs its original, then average all 24 article means with equal weight. Higher means worse on these 72 known targets. Include all zero and unexposed groups; do not use conditional exposure to select the primary sample. Report inferred exposure only as a descriptive check alongside the actual measured count.
 
 Use 20,000 paired bootstrap draws of 24 whole article IDs with replacement, seeded 20261223, xorshift32 plus rejection sampling for uniform indexes. Use the same drawn articles for both maps; linearly interpolate 2.5% and 97.5% empirical percentiles. These are descriptive paired intervals for this specific short-prefix design, not familywise hypothesis tests or evidence about general language quality. No prompt generation, fitting, checkpoint mutation or donated router.
+
+## Run locally in native Studio
+
+Open the complete pinned Granite Base index. Ctrl+K → **Score preregistered article openings**, select the authentic OLMoE L12/E0 archive, then confirm **Run all 24**. The installed package supplies the frozen input JSON; a development copy can select it explicitly. Only the public token IDs and group digests are bundled, not model weights or dataset text. The calculation can occupy the CPU for many minutes. Canceling discards partial work and writes no report or model. In the completed view select an article or click its diagram mark and choose **Inspect targets** for the three predictions and measured 3D routes. **Copy full JSON** is the complete fresh result.
+
+    weightlab-studio --score-foreign-cohort BASE.index.json OLMOE-L12-E0.moex QA-FOREIGN-COHORT-INPUTS.json
+
+Archive and receiver identities are the same exact inputs as the single [foreign token trial](FOREIGN-TOKEN-TRIAL.md). The software authenticates the originals and processes four articles per layer batch. Each article has its own causal attention, four separate forward states, target labels and router mixture; immutable authenticated coefficients can be shared for efficiency. Each article's copied identity and unexposed positions must match before any complete result is returned. Laptop allocations are bounded to four four-token articles per batch.
+
+For independent data preparation only, the optional JS script `tests/prepare-foreign-cohort.mjs` uses hyparquet 1.35.3 and @huggingface/tokenizers 0.3.0. Both library versions/registry integrity values and local publisher file identities are checked. No JavaScript or dataset library is required by the shipped native application.
+
+## What happened on this cohort?
+
+All 24 preregistered openings contributed three next-token targets each. The original and freshly recomputed identity arms had the same mean loss, **6.16848 nats per target**. Even-coordinate cropping gave **6.16030**, and odd-coordinate cropping gave **6.16306**. Relative to the original, the paired whole-article means and prespecified percentile intervals were:
+
+| Declared map | Mean change in loss (nats) | 95% paired article interval |
+|---|---:|---:|
+| Even coordinates, first 512 channels | −0.00818 | −0.04155 to +0.01445 |
+| Odd coordinates, first 512 channels | −0.00542 | −0.05432 to +0.03350 |
+
+Both intervals include zero. **This experiment did not establish a reliable benefit from either map.** Nine of 24 articles used the substituted L0 slot; 11/72 positions used it directly, and 24/72 had direct or preceding exposure. The other 15 articles were retained, not filtered out. These short openings do not measure longer-context behavior, pretraining novelty, general skill or the effect of a learned alignment. For overlapping chart marks use the article selector or keyboard to inspect each article individually.
+
+To audit the native result, run the single-article `--trial-foreign-coordinates` command on each frozen group, save its complete receipt as `25.json` through `48.json` and compare:
+
+    node tests/verify-article-cohort.mjs docs/QA-FOREIGN-COHORT-INPUTS.json GROUPED.json STANDALONE_DIR [GUI_COPY.json]
+
+The [small recorded replay summary](QA-FOREIGN-COHORT.json) contains the paired outcome and checks only, not raw logits or article bodies. The optional verifier checks the entire four-arm standalone receipt for each article, all identity and unexposed controls, and separately reconstructs the article resampling.
