@@ -1,0 +1,248 @@
+Worker Scope & Files Read
+Read-only forensic pass. No files were created, edited, renamed, formatted, or deleted. No npm install, build, test runner, or git write command was executed.
+Core files read in full
+- src/core/moeEngine.ts — lines 1–2456
+- src/core/moeHealthEngine.ts — lines 1–1486
+- src/core/moex.ts — lines 1–1129
+- src/core/moexCodec.ts — lines 1–1894
+- src/core/expertEvaluator.ts — lines 1–2234
+- src/core/expertProfile.ts — lines 1–831
+- src/core/expertStrategy.ts — lines 1–935
+Schema, docs, bug ledger read in full
+- schemas/moex.schema.json — lines 1–346
+- MoE_Arch_Standardization.md — lines 1–171
+- BUGS.md — lines 1–196
+Tests read in full
+- src/core/moeEngine.test.ts — lines 1–501
+- src/core/moeHealthEngine.test.ts — lines 1–259
+- src/core/moex.test.ts — lines 1–501
+- src/core/moexCodec.test.ts — lines 1–300
+- src/core/expertEvaluator.test.ts — lines 1–334
+- src/core/expertProfile.test.ts — lines 1–145
+- src/core/expertStrategy.test.ts — lines 1–196
+Supporting excerpts only
+- src/core/quantCodecs.ts:346-348, 1206-1223
+- src/core/hfLiveLoader.ts:30-104, 290-307
+- src/core/hfProxyCore.ts:930-1054, 1130-1309
+- src/core/demoModels.ts:20-159, 950-1049
+Verification commands
+Only read-only inspection commands were used, including:
+Get-ChildItem src\core\*test.ts | ForEach-Object { "$($_.Name): $((Get-Content $_.FullName).Count)" }
+Select-String -Path src\core\*.ts -Pattern "..."
+Get-Content BUGS.md
+No test or build command was run, so there are no pass/fail counts to report. All findings below are from static source inspection.
+Section 1: Confirmed Bugs
+Critical
+W2-BUG-01 — Live HF NVFP4 U8 payloads are consumed as scalar weights, not packed E2M1 nibbles
+- Location: src/core/hfLiveLoader.ts:298-299, src/core/expertEvaluator.ts:327, src/core/expertProfile.ts:243, src/core/expertStrategy.ts:740, src/core/quantCodecs.ts:1214-1217
+- Evidence:
+- hfLiveLoader.ts:298: // NVIDIA ModelOpt NVFP4 stores 2 E2M1 4-bit weights per U8 byte
+- hfLiveLoader.ts:299: const effectiveParams = t.dtype === 'U8' && /\.weight$/i.test(t.name) ? elemCount * 2 : elemCount;
+- expertEvaluator.ts:327: const decoded = decodeTensorBytesToFloat32(headBytes, tensor.dtype, PROBE_WEIGHT_COUNT, PROBE_WEIGHT_COUNT);
+- quantCodecs.ts:1214-1216: if (upper === 'U8' || upper === 'BOOL') { … out[i] = rawBytes[i];
+- expertProfile.ts:243 and expertStrategy.ts:740 use the same decodeTensorBytesToFloat32 path.
+- Impact: Live HF NVFP4 models retain dtype: 'U8'. The decoder returns each packed byte as a 0..255 scalar instead of unpacking two signed E2M1 nibbles. Therefore the “real SwiGLU probes,” KL/JS evaluation, latent profiles, donor matching, and Swap Confidence for Live HF models operate on raw byte values, not weights. The offline GGUF fixtures use dtype: 'NVFP4', which has a real block decoder; this masks the Live HF failure in tests.
+W2-BUG-02 — Probe matrices ignore the real row width; 512/3,072 contiguous weights are reshaped into invented 16×32 / 64×48 matrices
+- Location: src/core/expertEvaluator.ts:78-81, 203, 222, 327-328; src/core/expertProfile.ts:121-124, 243, 288
+- Evidence:
+- expertEvaluator.ts:78-81: const PROBE_DIM = 32; const PROBE_HIDDEN = 16; const PROBE_WEIGHT_COUNT = PROBE_DIM * PROBE_HIDDEN; // 512 weights per projection -> 288 B in NVFP4!
+- expertEvaluator.ts:203: const wBase = h * PROBE_DIM;
+- expertEvaluator.ts:222: const dBase = d * PROBE_HIDDEN;
+- expertEvaluator.ts:327-328: the first PROBE_WEIGHT_COUNT decoded elements are taken directly, with no use of sliceShape[1].
+- expertProfile.ts:121-124: const CHANNEL_SAMPLE_ROWS = 64; const MATRIX_ELEMS = CHANNEL_SAMPLE_ROWS * PROBE_DIM; // 3,072 weights per projection
+- expertProfile.ts:288: const rowOff = r * PROBE_DIM;
+- Impact: A real gate/up matrix is [ffnDim, hiddenDim], so its row width is hiddenDim (e.g. 2,048 or 5,120), not 32 or 48. The first 512 or 3,072 contiguous decoded values are a partial row or a few rows, not a 16×32 or 64×48 submatrix. runProbeSwiGLU and simulateSwiGLUProfile then index those values as if the invented row width were real. This breaks the claimed forward-pass semantics even when dequantization itself is correct. It affects computeKLAndJSDivergence inputs, threshold curves, latent-gap regions, and all downstream swap recommendations.
+High
+W2-BUG-03 — Dense virtual cluster extraction slices raw bytes into equal blocks, not row/column-aligned SwiGLU clusters; down-projection shape is wrong
+- Location: src/core/moexCodec.ts:1321-1348, 1387
+- Evidence:
+- moexCodec.ts:1324: const totalBlocks = Math.floor(tensor.byteLength / blockBytes);
+- moexCodec.ts:1325: const blocksPerSlot = Math.max(1, Math.floor(totalBlocks / Math.max(1, slotCount)));
+- moexCodec.ts:1344: const rows = Math.max(1, Math.floor(sliceElems / Math.max(1, hiddenDim)));
+- moexCodec.ts:1348: logicalShape: [rows, hiddenDim],
+- moexCodec.ts:1387: logicalShape: [dSlice.logicalShape[1], dSlice.logicalShape[0]],
+- Impact: Gate/up tensors are row-major [ffnDim, hiddenDim]; dividing total bytes by slotCount can start and end mid-row, and Math.floor discards the remaining blocks. For the down projection, the layout is [hiddenDim, ffnDim]; a SwiGLU cluster is a column slice, not a contiguous byte block. The code nevertheless takes a contiguous block of down rows and flips the shape. For U8 packed donors, getDtypeSpecForName('U8') reports blockElements: 1, so sliceElems counts packed bytes, doubling the row-count error. The exported .moex cluster descriptors can therefore claim shapes that do not match their payloads.
+W2-BUG-04 — Transposed router extraction reads a contiguous block instead of one expert column
+- Location: src/core/moeEngine.ts:283-291, 690; masked by src/core/moeEngine.test.ts:446-451
+- Evidence:
+- moeEngine.ts:283-284: const isTransposedRouter = isRouter2D && shape.length === 2 && shape[1] === numExperts && shape[0] !== numExperts;
+- moeEngine.ts:285: const sliceShape = isTransposedRouter ? [shape[0]] : shape.slice(1);
+- moeEngine.ts:291: const relativeByteOffset = clampedExpert * sliceBytes;
+- moeEngine.test.ts:450-451: assert.ok(routerRange.byteLength > 0); assert.equal(routerRange.elementCount, 8192);
+- Impact: For a transposed router such as ERGO gate_kernel [8192, 256], each expert is a column with a stride of 256 elements. clampedExpert * sliceBytes reads 8,192 contiguous elements, which spans 32 expert columns rather than one. readExpertProjectionBytes, clipboard capture, paste, and router-row export therefore return the wrong bytes for transposed-router models. The test checks only the element count, not that the bytes correspond to one expert column.
+W2-BUG-05 — Runtime .moex validation does not enforce the authoritative schema’s role enum, additionalProperties:false, encoding const, or scaleTensorId
+- Location: src/core/moexCodec.ts:759-864, 826; schemas/moex.schema.json:7, 225, 242-264, 269-270; MoE_Arch_Standardization.md:160
+- Evidence:
+- moexCodec.ts:826: check(typeof t.role === 'string' && t.role.length > 0, \experts[${i}].tensors[${j}].role is required.`);`
+- schemas/moex.schema.json:242-264: "role": { "type": "string", "enum": [ "ffn_gate", ... ] }
+- schemas/moex.schema.json:7: "additionalProperties": false
+- schemas/moex.schema.json:225: tensor descriptor also has "additionalProperties": false
+- schemas/moex.schema.json:269-270: "encoding": { "type": "string", "const": "raw_quantized_exact" }, "scaleTensorId": { "type": "string", "minLength": 1 }
+- MoE_Arch_Standardization.md:160: “enforced at runtime inside WeightLab’s .moex codec (validateMoexManifestAgainstExpxSchema) on every extraction and import.”
+- Impact: The hand-rolled validator only checks that role is a non-empty string. It never checks the role enum, never rejects unknown root/expert/tensor keys, never checks the encoding constant, never validates scaleTensorId, and only checks familyConfig.routingMechanism is a non-empty string (moexCodec.ts:800), not its enum. A manifest that violates the canonical schema can return valid: true. This directly contradicts the documented enforcement claim and the BUGS.md status for BUG-011/BUG-012.
+W2-BUG-06 — Editing U8 packed NVFP4 slices corrupts packed nibbles on scale/clamp/prune/noise/blend operations
+- Location: src/core/moeEngine.ts:1021-1024, 1074-1075, 1124-1125; src/core/quantCodecs.ts:1214-1217, 346-348
+- Evidence:
+- moeEngine.ts:1021: const elemCount = sliceShape.reduce((a, b) => a * b, 1);
+- moeEngine.ts:1074: const beforeFloats = decodeTensorBytesToFloat32(rawBytes, upper, elemCount);
+- moeEngine.ts:1124: const nextBytes = encodeFloat32ToTensorBytes(edited, upper);
+- quantCodecs.ts:1214-1216: U8 decode returns out[i] = rawBytes[i];
+- quantCodecs.ts:346-348: U8 encode writes one byte per value.
+- Impact: For dtype: 'U8', each packed byte is treated as one editable element. scale, clamp, prune, gaussian_noise, and blended splices operate on byte values rather than dequantized nibbles, then re-encode one byte per element. ablate happens to zero the packed bytes correctly, but the other edit operations produce invalid packed weights. This is the write-path counterpart to W2-BUG-01.
+Section 2: Fake / Synthetic / Deceptive Data & Hardcoded Fallbacks
+W2-FAKE-01 — [SILENT SYNTHETIC FALLBACK] Unmeasured Live HF layers inherit shifted copies of a measured layer’s router scores, while the model is reported as hf_real
+- Location: src/core/moeEngine.ts:480-528, 587-591
+- Evidence:
+- moeEngine.ts:517: const shift = ((layerIndex * 131) % expertsPerLayer + expertsPerLayer) % expertsPerLayer;
+- moeEngine.ts:519-520: const srcIdx = (e + shift) % expertsPerLayer; const rawScore = nearestMeasuredRealLayer.routerScores[srcIdx] ?? 0;
+- moeEngine.ts:587: const metricsSource: 'hf_real' | 'synthetic_demo' = realProfiledLayers > 0 ? 'hf_real' : 'synthetic_demo';
+- moeEngine.ts:590: ? model.realMoEMetrics?.sourceLabel ?? `Live HF Router Metrics · ${realProfiledLayers}/${layers.length}L`
+- Impact: For a model with two real profiled layers out of 48, the other 46 layers get a rotated copy of one real layer’s scores. These rotated scores drive topKIndices, health grades, 3D scene topology, and the “real” router diagnostics. The label reports the real-layer count, but metricsSource is still hf_real and the unmeasured layers carry no per-layer synthetic marker. In the test at moeEngine.test.ts:466-498, only layer 0 is asserted; layers 1–47 are not tested, so the shifted fallback is invisible.
+W2-FAKE-02 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] “REAP saliency” uses router-derived RMS, not expert output/weight energy
+- Location: src/core/moeEngine.ts:1804-1809; src/core/hfProxyCore.ts:1224-1230, 1270-1273
+- Evidence:
+- moeEngine.ts:1804: const rms = layer.expertRms[e] ?? meanRms;
+- moeEngine.ts:1808-1809: const normEnergy = meanRms > 1e-6 ? Math.min(1.6, rms / meanRms) : 1.0; const reapScore = Math.max(0, Math.min(1, routerScore * (0.45 + 0.55 * normEnergy)));
+- hfProxyCore.ts:1230: expertRms[e] = Number(Math.max(0.015, base * (0.76 + 0.48 * norm)).toFixed(5));
+- hfProxyCore.ts:1273: expertRms[e] = Number(Math.max(1e-4, rawRms[e]).toFixed(5));
+- Impact: When the source is a router bias vector, expertRms is synthesized from the normalized bias value. When the source is a router weight matrix, expertRms is the RMS of the router row, not the RMS of the expert FFN gate/up/down weights. The comment calls this “normalized output energy ||W||_2,” but it is router-derived data. REAP and SwiGLU energy-balance scores therefore do not measure expert FFN energy.
+W2-FAKE-03 — [SILENT SYNTHETIC FALLBACK] HOPE uniqueness and kurtosis risk are PRNG seeded by filename length and layer index
+- Location: src/core/moeEngine.ts:1797, 1812, 1821-1822, 1853, 1873-1874
+- Evidence:
+- moeEngine.ts:1797: const rng = mulberry32(((layer.layerIndex + 17) * 2246822519 ^ arch.modelFileName.length * 3266489917) >>> 0);
+- moeEngine.ts:1812: const baseUnique = 0.28 + rng() * 0.66;
+- moeEngine.ts:1821-1822: const tailRoll = rng(); let kurtosisRisk = tailRoll > 0.94 ? 0.68 + rng() * 0.3 : tailRoll * 0.32;
+- moeEngine.ts:1853: ? `Heavy-tail kurtosis outlier risk (${(3 + kurtosisRisk * 9).toFixed(1)}κ) & noisy routing — harms perplexity.`
+- moeEngine.ts:1873-1874: the fabricated values are emitted as hopeUniqueness and kurtosisRisk.
+- Impact: These values do not depend on expert weights or activations at all; the seed depends on the model filename’s length and the layer index. The “κ” displayed in the reason string is just 3 + PRNG * 9, not a measured kurtosis. The composite quality score (reapScore * 46 + hopeUniqueness * 26 + swigluBalance * 28 - kurtosisRisk * 34) and the best/redundant/degrading grades therefore contain a large PRNG component. createPresetStrategyRules('degrading_rescue', ...) uses healthReport.topWorstExperts (expertStrategy.ts:317-324), so rescue plans can target experts selected by this PRNG.
+W2-FAKE-04 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] WeightWatcher α is a Hill tail fit on a ≤16×64 resampled prefix, and NVFP4 block scales are replaced by a fixed 0.05
+- Location: src/core/moeHealthEngine.ts:500-517, 565-576, 617, 648-656
+- Evidence:
+- moeHealthEngine.ts:500-501: const d = Math.min(16, Math.max(2, Math.min(rows, cols))); const colSample = Math.min(64, Math.max(d, cols));
+- moeHealthEngine.ts:565: const kTail = Math.max(3, Math.floor(d * 0.65));
+- moeHealthEngine.ts:575-576: const rawAlpha = validTail >= 2 && logRatioSum > 1e-6 ? 1 + validTail / logRatioSum : 6.0; const alpha = Math.max(1.0, Math.min(10.0, rawAlpha));
+- moeHealthEngine.ts:617: const scale = 0.05; // Nominal micro-block scale keeping RMS in realistic neural weight range
+- moeHealthEngine.ts:652-656: rows and cols are derived from the sample count, not from the tensor’s actual row width.
+- Impact: The reported weightWatcherAlpha is not a full WeightWatcher ESD/power-law fit over the layer matrix; it is a Hill estimate on at most a 16×64 resampled block. decodeProjectionSample invents row/column boundaries from the first 8,192 decoded values, so the Gram matrix does not correspond to the real matrix rows. For U8 NVFP4, decodePackedFp4E2M1Bytes ignores per-16-element UE4M3 block scales and applies a global 0.05, so relative magnitudes, crest factors, outlier percentages, and RMS values are not the actual NVFP4 weight statistics.
+W2-FAKE-05 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] “Real SwiGLU forward probes” are a 512-weight, 32×16 toy computation with synthetic inputs
+- Location: src/core/expertEvaluator.ts:78-81, 165-166, 187-243, 327-328, 573
+- Evidence:
+- expertEvaluator.ts:78-81: const PROBE_TOKENS = 8; const PROBE_DIM = 32; const PROBE_HIDDEN = 16; const PROBE_WEIGHT_COUNT = PROBE_DIM * PROBE_HIDDEN; // 512 weights per projection -> 288 B in NVFP4!
+- expertEvaluator.ts:166: const rng = mulberry32(((layerIndex + 17) * 2654435761) >>> 0);
+- expertEvaluator.ts:187-243: runProbeSwiGLU multiplies these 512 weights by 8 synthetic probes and softmaxes the 256 toy outputs.
+- expertEvaluator.ts:573: const kl = computeKLAndJSDivergence(baseProb, curProb);
+- Impact: The KL/JS values are real math on toy distributions, but they are not measurements of the model’s router logits, vocabulary distribution, or layer output. The “forward pass” uses 512 weights per projection, an invented 16×32 shape, and PRNG/sine probe inputs. The resulting performanceScore thresholds (expertEvaluator.ts:625-633) and degrading/optimal grades are therefore heuristic, not model-fidelity measurements.
+W2-FAKE-06 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] Comparative expert profile uses a synthetic 48-probe bank, invented 64×48 matrix, archGain * 3.2, index-band “regimes,” and percentile τ
+- Location: src/core/expertProfile.ts:121-139, 144-178, 263-297, 323-326
+- Evidence:
+- expertProfile.ts:121-124: const PROBE_COUNT = 48; const PROBE_DIM = 48; const CHANNEL_SAMPLE_ROWS = 64; const MATRIX_ELEMS = CHANNEL_SAMPLE_ROWS * PROBE_DIM; // 3,072 weights per projection
+- expertProfile.ts:126-132: { start: 24, end: 31, name: 'Reasoning Chains' }, etc.
+- expertProfile.ts:154: const targetNorm = 0.45 + frac * 1.90;
+- expertProfile.ts:296-297: const gPre = gDot * invSqrtD * archGain * 3.2; const uVal = uDot * invSqrtD * archGain * 3.2;
+- expertProfile.ts:323-326: const thresholdTau = percentile(sortedActs, 0.75); const gateKnee = Math.max(0.01, percentile(sortedGates, 0.72));
+- Impact: The “48 probes” are synthetic harmonic vectors, the “64 channels” are the first 3,072 decoded weights reinterpreted with a 48-wide row stride, and the “firing threshold τ” is a 75th-percentile of the resulting toy activation magnitudes. The regime names (Syntactic Routing, Reasoning Chains, Code & Symbolic) are fixed probe-index bands, not semantic measurements. archGain injects sqrt(donorHidden / activeHidden) and the extra 3.2 gain, so cross-architecture threshold ratios are partly manufactured. The test at expertProfile.test.ts:51-57 asserts the resulting thresholdRatio > 1.1, but that is a test of the injected scaling, not a measured architectural difference.
+W2-FAKE-07 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] Donor “Procrustes” compatibility is a 64-weight gate-only cosine plus heuristic points, partly driven by PRNG health
+- Location: src/core/expertStrategy.ts:720, 789-808, 835-879
+- Evidence:
+- expertStrategy.ts:720: const ALIGN_PROBE_ELEMS = 64;
+- expertStrategy.ts:789: // Read lightweight 64-weight signature probes for up to 32 donor clusters/slots (1 NVFP4 block = 36 bytes each!)
+- expertStrategy.ts:806: const vec = await readTinyProbeVector(donorLayer.gateTensor, byteOff);
+- expertStrategy.ts:857-859: const health = healthReport?.expertMap.get(eid); const healthScore = health?.qualityScore ?? 55; const healthGrade = health?.grade ?? 'healthy';
+- expertStrategy.ts:879: const compatScore = Math.max(12, Math.min(98, Math.round(cosPts + rmsPts + headRoomPts)));
+- Impact: The donor signature is only the first 64 weights of the gate tensor. The compatibility score is a weighted sum of |cos|, positive cosine, RMS penalty, and “headroom” points derived from the PRNG-contaminated health report. No Procrustes/SVD is run during scoring. The UI’s “Strong subspace match” and “prime manual swap target” rationales therefore overstate what was measured.
+W2-FAKE-08 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] Swap Confidence’s “latent” score averages top-4 experts’ toy head probes and ignores router weights, residuals, and attention
+- Location: src/core/expertEvaluator.ts:1838-1869, 1962-1992, 2149-2173
+- Evidence:
+- expertEvaluator.ts:1847: // Average latent output across top-4 representative experts for stable layer manifold estimate
+- expertEvaluator.ts:1848-1850: const slots = layer.topKIndices.length >= 4 ? layer.topKIndices.slice(0, 4) : ...
+- expertEvaluator.ts:1859-1860: const res = runProbeSwiGLU(probeX, g, u, d); for (let i = 0; i < acc.length; i++) acc[i] += res.outputs[i] / slots.length;
+- expertEvaluator.ts:2170-2172: let swapConfidenceScore = Math.max(0, Math.min(100, Math.round(effectiveStructural * 0.54 + latentAlignmentScore * 0.46)));
+- Impact: The “latent output” is an equal-weight average of four experts’ 32×16 toy SwiGLU heads. It uses no router probabilities, no residual stream, no attention, and no full expert matrices. The final GO — Safe for Direct Binary Swap decision is 54% structural heuristic plus 46% this toy score, with threshold caps. It is not a forward-pass validation of the swap.
+W2-FAKE-09 — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS] “Real SwiGLU Dead-Neuron Probe” and HOPE cosine use only a tiny head slice
+- Location: src/core/moeHealthEngine.ts:946-981, 1002-1034
+- Evidence:
+- moeHealthEngine.ts:946: // Real SwiGLU Dead-Neuron Probe across 32 hidden channels × 8 deterministic orthogonal input probes
+- moeHealthEngine.ts:949-950: const chCount = Math.min(32, gateDec.rows, upDec.rows); const inDim = Math.min(64, gateDec.cols, upDec.cols);
+- moeHealthEngine.ts:961: const x = Math.sin((probe + 1) * (k + 1) * 0.41 + probe * 1.37) * 0.65;
+- moeHealthEngine.ts:1002: const myFingerprint = primaryDec.floats.subarray(0, Math.min(2048, primaryDec.floats.length));
+- Impact: The dead-neuron percentage is based on 32 channels and 64 input columns, using eight hand-written sine probes. The HOPE sibling cosine uses only the first 2,048 decoded values of one projection. These are head-slice proxies; they do not measure the full expert’s neuron activity or cooperative uniqueness. The realHopeUniqueness and swigluDeadNeuronPct fields are presented as real spectral/behavioral measurements.
+W2-FAKE-10 — [SILENT SYNTHETIC FALLBACK] Missing tensor bytes silently become zero arrays, which produce valid-looking zero outputs and grades
+- Location: src/core/expertEvaluator.ts:323-331; src/core/expertProfile.ts:240; src/core/expertStrategy.ts:737
+- Evidence:
+- expertEvaluator.ts:323: return new Float32Array(PROBE_WEIGHT_COUNT);
+- expertProfile.ts:240: return new Float32Array(MATRIX_ELEMS);
+- expertStrategy.ts:737: return new Float32Array(ALIGN_PROBE_ELEMS);
+- Impact: If a tensor has no rawBytes, no source, and no previewBytes, the probe path returns zeros without an error or warning. runProbeSwiGLU then produces a zero output, which can be classified as collapsed/degrading, or compared against another zero output as perfectly aligned. Missing data is indistinguishable from zero weights.
+W2-FAKE-11 — [DISCLOSED OFFLINE DEMO] The offline fixtures are synthetic and are explicitly labeled as such
+- Location: src/core/demoModels.ts:58-67; src/core/moeEngine.ts:591
+- Evidence:
+- demoModels.ts:58: label: 'Inkling-2-Mini 26B · NVFP4 (Offline Fixture)'
+- demoModels.ts:60: summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture ...'
+- demoModels.ts:67: summary: 'Offline synthetic 48-layer 128-expert Top-8 MoE demo fixture ...'
+- moeEngine.ts:591: : 'Synthetic Demo Metrics';
+- Impact: The fully offline path is disclosed. This entry is recorded for fairness, not as a deception finding. The problem is that tests and cross-model claims use these synthetic fixtures as stand-ins for real Qwen/Inkling behavior without distinguishing fixture behavior from real-model behavior.
+Section 3: Cross-Checks (BUGS.md, Tests, Schema & Docs Drift)
+BUGS.md
+BUG-011 and BUG-012 are marked Fixed, but the runtime validator still does not implement the schema.
+- BUGS.md:19-20 lists both as Fixed.
+- BUGS.md:112 claims: “complete required-field/integer schema validation.”
+- BUGS.md:119 claims the missing encoding, scaleTensorId, and role enum entries were added to schemas/moex.schema.json.
+- The schema file was updated, but validateMoexManifestAgainstExpxSchema at moexCodec.ts:759-864 still does not enforce the role enum, additionalProperties:false, the encoding constant, or scaleTensorId. The status “Fixed” is therefore inaccurate for the validator half of BUG-011.
+BUGS.md has no entries for several confirmed defects found in this pass.
+Missing entries include:
+- Transposed router extraction at moeEngine.ts:283-291.
+- Dense virtual cluster byte slicing at moexCodec.ts:1321-1348.
+- U8 packed NVFP4 being decoded as scalar bytes in expertEvaluator.ts:327, expertProfile.ts:243, and expertStrategy.ts:740.
+- PRNG-generated HOPE/kurtosis metrics at moeEngine.ts:1797-1826.
+- The metricsSource: 'hf_real' provenance issue for partially measured layers at moeEngine.ts:587-591.
+Tests
+moexCodec.test.ts does not test the schema features it claims to enforce.
+- moexCodec.test.ts:232 names the test “EXPX-to-MOEX Draft 2020-12 JSON Schema & GGUF/SafeTensors layout standards enforce .moex-only lossless manifests.”
+- The actual negative tests at moexCodec.test.ts:278-298 check only fileExtension: '.expx' and an unaligned payloadOffset.
+- There is no test for an invalid role enum value, an unknown additional property, an invalid encoding value, or an invalid scaleTensorId.
+- moexCodec.test.ts:237 compares only $id between the disk schema and the in-code MOEX_EXPX_JSON_SCHEMA; the in-code object at moexCodec.ts:219-235 has no tensor properties at all, so the two are not equivalent.
+- moex.test.ts:183-185 validates a generated manifest and asserts valid: true; it does not mutate a role or add an unknown key.
+moeEngine.test.ts is network-dependent in the default test suite.
+- moeEngine.test.ts:402 starts the Live HF test.
+- moeEngine.test.ts:422: const cached = await getOrLoadHfRepoIndex('Tesseract3D/ERGO-NVFP4');
+- moeEngine.test.ts:424: const res = await fetchHfTensorSlice(repo, tensor, start, end);
+- There is no mock or fixture substitute. Offline runs or rate-limited CI will fail this test for reasons unrelated to the code under test.
+moeEngine.test.ts:466-498 masks the partial-metrics fallback.
+- The test is named “passes through realMoEMetrics directly without PRNG fallback.”
+- It populates realMoEMetrics.layers with only layer 0 (moeEngine.test.ts:478-488) and asserts only arch.layers[0] (moeEngine.test.ts:492-497).
+- It never checks layers 1–47, which take the nearestMeasuredRealLayer shifted path at moeEngine.ts:515-528.
+expertProfile.test.ts:51-57 validates an injected scaling, not an architectural measurement.
+- The comment says: “Because Inkling is 5120d dense vs Qwen 2048d sparse MoE, peak energy / threshold drift must be detected.”
+- expertProfile.ts:491 computes donorHiddenScale = Math.sqrt(donorMat.hiddenDim / Math.max(1, activeMat.hiddenDim));
+- expertProfile.ts:296-297 multiplies both pre-activations by archGain * 3.2.
+- The assertion thresholdRatio > 1.1 therefore tests the code’s own injected width factor, not a measured 5120d-vs-2048d threshold difference.
+Self-comparison tests are tautological with respect to probe validity.
+- expertEvaluator.test.ts:50-63 asserts that untouched self-base has maxKL < 1e-5; identical inputs produce identical toy outputs by construction.
+- expertProfile.test.ts:75-81 asserts self cosine >= 0.9999 and zero latent gaps; identical inputs again produce identical profiles.
+- Neither test checks that the probe outputs correspond to real model forward behavior.
+moeHealthEngine.test.ts:128-137 enshrines the fixed 0.05 NVFP4 scale.
+- The test asserts decoded[0] === 0.3 and decoded[1] === -0.3 for bytes 0xF7, which is exactly 6.0 * 0.05.
+- It does not test per-block NVFP4 scale tensors or real ModelOpt block scales. The test therefore confirms the nominal constant rather than validating the actual checkpoint encoding.
+Schema & Docs Drift
+Binary header flag semantics are documented incorrectly.
+- MoE_Arch_Standardization.md:142-143 says:
+- bit 0 = 64B aligned
+- bit 1 = EXPX-1.0 schema
+- moex.ts:42-51 defines:
+- BIT_EXACT_RAW: 0x0000_0001
+- INCLUDES_ROUTER: 0x0000_0002
+- INCLUDES_SIDECARS: 0x0000_0004
+- ALIGNED_64B: 0x0000_0008
+- moex.ts:852-854 sets BIT_EXACT_RAW | ALIGNED_64B, plus INCLUDES_ROUTER and INCLUDES_SIDECARS conditionally.
+- A reader following the docs would interpret bit 1 as a schema flag rather than a router flag, and would not know about the sidecar bit. This is a direct doc/code mismatch.
+The docs overstate schema enforcement.
+- MoE_Arch_Standardization.md:160 says the canonical schema is “enforced at runtime ... on every extraction and import.”
+- The validator at moexCodec.ts:759-864 does not enforce the role enum, additionalProperties:false, the encoding const, or scaleTensorId.
+- The in-code MOEX_EXPX_JSON_SCHEMA at moexCodec.ts:157-249 is also incomplete: its experts.items has only a required list and no tensor properties (moexCodec.ts:219-235), unlike the disk schema’s full TensorBlobDescriptor (schemas/moex.schema.json:223-306).
+Schema shape-versus-byteLength consistency is not validated.
+- schemas/moex.schema.json:271-276 requires logicalShape to be positive integers but does not require the product of logicalShape, blockElements, and bytesPerBlock to equal byteLength.
+- pushRawTensor at moexCodec.ts:1139-1153 writes logicalShape and byteLength independently.
+- Combined with the dense-cluster slicing bug at moexCodec.ts:1321-1348, a .moex file can pass schema validation while its declared shape does not describe its payload.
+Verification Limits
+- The five external HF repo IDs in hfLiveLoader.ts:37-85 were not independently fetched or verified in this pass. Only the ERGO repo is exercised by moeEngine.test.ts:422-425; the remaining four are label-string assertions. This is recorded as an unverified external dependency, not as a confirmed fake.
+- No test runner was executed, so no pass/fail counts are available. The absence of a test failure is not evidence that the defects above are absent; the static read shows several are not covered by the current tests.

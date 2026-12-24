@@ -1,0 +1,8 @@
+{
+  "name": "WeightLab",
+  "description": "Local-first visual neural model weight and gradient workbench with 3D model architecture view, GPU-displaced 3D heightmaps, bit-level and quantized GGUF block editing, .wmap pattern recording, .glb/.ply 3D export, and SHA-256 verified export for GGUF, SafeTensors, ONNX, and NumPy models.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
