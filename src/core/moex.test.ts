@@ -1,0 +1,468 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MOEX_ALIGNMENT,
+  MOEX_EXPX_SCHEMA_PROFILE,
+  MOEX_FILE_EXTENSION,
+  MOEX_FLAG_ALIGNED_64B,
+  MOEX_FLAG_BIT_EXACT_RAW,
+  MOEX_FLAG_INCLUDES_ROUTER,
+  MOEX_HEADER_BYTES,
+  MOEX_MAGIC,
+  alignUp64,
+  extractExpertsToMoex,
+  parseMoex,
+  validateMoexManifestAgainstExpxSchema,
+} from './moexCodec';
+import {
+  decodeTensorBytesToFloat32,
+  dequantizeBlock,
+  encodeFloat32ToTensorBytes,
+  encodeScalarFloatBytes,
+  f32ToF8E5M2,
+  f8E5M2ToF32,
+  quantizeBlock,
+} from './quantCodecs';
+import { applyBulkOp, computePairwiseDiff, sha256Bytes, sha256Hex } from './weightMath';
+import { buildGGUFHeaderBytes, parseGGUF } from './ggufCodec';
+import { parseWmap } from './wmapCodec';
+import { parseNpy, parseONNX } from './formatsCodec';
+import {
+  MoEExpertStatus,
+  buildCompositeSegmentsWithExpertPatches,
+  captureFullLayerClipboard,
+  extractMoEArchitecture,
+  makeExpertIdKey,
+  makeExpertSliceKey,
+  readExpertProjectionBytes,
+  transformExpertBinarySlice,
+} from './moeEngine';
+import { loadDemoModel } from './demoModels';
+import { MetadataEntry } from './types';
+
+function makeDeterministicBytes(len: number, seed: number): Uint8Array {
+  const out = new Uint8Array(len);
+  let state = seed >>> 0;
+  for (let i = 0; i < len; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    out[i] = (state >>> 24) & 0xff;
+  }
+  return out;
+}
+
+// ============================================================================
+// 1. Canonical src/core/moexCodec.ts — Lossless Serialization & SHA-256 Checksums
+//    (Migrated from deleted duplicate src/core/moex.ts in Phase 5 WP 5.3;
+//     manual MoexExpertTensorInput[] API replaced by UnifiedModel + overlay slices)
+// ============================================================================
+
+test('extractExpertsToMoex produces lossless 64B-aligned .moex with valid two-tier SHA-256 and schema compliance', async () => {
+  const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(model);
+  assert.ok(moeArch && moeArch.layers.length > 0);
+  const layer0 = moeArch.layers[0];
+  assert.ok(layer0.gateTensor && layer0.upTensor && layer0.downTensor && layer0.routerTensor);
+
+  // Inject deterministic overlay bytes on expert 0 gate projection (verifies non-64B-aligned NVFP4 slices + modified flag)
+  const baseGate = await readExpertProjectionBytes(layer0, 'gate', 0);
+  const baseUp = await readExpertProjectionBytes(layer0, 'up', 0);
+  const baseDown = await readExpertProjectionBytes(layer0, 'down', 0);
+  const baseRouter = await readExpertProjectionBytes(layer0, 'router', 0);
+  assert.ok(baseGate && baseUp && baseDown && baseRouter);
+
+  const customGate = makeDeterministicBytes(baseGate.rawBytes.byteLength, 101);
+  const sliceOverlays = new Map<string, Uint8Array>([
+    [makeExpertSliceKey(layer0.gateTensor.name, 0), customGate],
+  ]);
+  const modMap = new Map<string, MoEExpertStatus>([[makeExpertIdKey(layer0.layerIndex, 0), 'edited']]);
+
+  const out = await extractExpertsToMoex({
+    model,
+    moeArch,
+    expertSliceOverlays: sliceOverlays,
+    modifiedExperts: modMap,
+    options: {
+      layerIndex: layer0.layerIndex,
+      expertIndices: [0],
+      includeRouterRow: true,
+      includeSharedSidecar: false,
+    },
+  });
+
+  // Strict .moex extension enforcement & non-empty binary payload
+  assert.ok(out.fileName.endsWith(MOEX_FILE_EXTENSION));
+  assert.ok(out.bytes.byteLength > MOEX_HEADER_BYTES);
+
+  // Raw 64-byte binary header checks
+  assert.ok(out.bytes.byteLength >= MOEX_HEADER_BYTES);
+  for (let i = 0; i < 4; i++) assert.equal(out.bytes[i], MOEX_MAGIC[i]);
+  assert.equal(out.bytes[4], 1); // versionMajor
+  assert.equal(out.bytes[5], 0); // versionMinor
+  const dv = new DataView(out.bytes.buffer, out.bytes.byteOffset, out.bytes.byteLength);
+  const flags = dv.getUint32(8, true);
+  const manifestLen = dv.getUint32(12, true);
+  const payloadStartOffset = alignUp64(MOEX_HEADER_BYTES + manifestLen);
+  const declaredPayloadLen = Number(dv.getBigUint64(16, true));
+  const headerExpertCount = dv.getUint32(24, true);
+  const headerTensorCount = dv.getUint32(28, true);
+  const headerShaHex = Array.from(out.bytes.subarray(32, 64))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  assert.equal(Boolean(flags & MOEX_FLAG_BIT_EXACT_RAW), true);
+  assert.equal(Boolean(flags & MOEX_FLAG_ALIGNED_64B), true);
+  assert.equal(Boolean(flags & MOEX_FLAG_INCLUDES_ROUTER), true);
+  assert.equal(headerExpertCount, 1);
+  assert.equal(headerTensorCount, 4);
+  assert.equal(headerShaHex, out.manifest.integrity.payloadSha256);
+  assert.equal(payloadStartOffset % MOEX_ALIGNMENT, 0);
+  assert.equal(declaredPayloadLen % MOEX_ALIGNMENT, 0);
+  assert.equal(out.manifest.specVersion, '1.0');
+  assert.equal(out.manifest.expxSchemaProfile, MOEX_EXPX_SCHEMA_PROFILE);
+
+  // Deserialize + verify two-tier SHA-256 via parseMoex
+  const archive = await parseMoex(out.bytes, out.fileName);
+  assert.equal(archive.verification.valid, true);
+  assert.equal(archive.verification.payloadSha256Match, true);
+  assert.equal(archive.verification.bitExactVerified, true);
+  assert.equal(archive.verification.alignmentValid, true);
+  assert.equal(archive.verification.corruptedTensors.length, 0);
+  assert.equal(archive.verification.checkedTensors, 4);
+
+  // Bit-for-bit raw byte equality for every extracted tensor
+  const exp = archive.manifest.experts[0];
+  assert.ok(exp);
+  assert.equal(exp.modifiedFromBase, true);
+  assert.equal(exp.tensors.length, 4);
+  for (const desc of exp.tensors) {
+    assert.equal(desc.payloadOffset % MOEX_ALIGNMENT, 0);
+  }
+  const gateDesc = exp.tensors.find((t) => t.role === 'ffn_gate')!;
+  const upDesc = exp.tensors.find((t) => t.role === 'ffn_up')!;
+  const downDesc = exp.tensors.find((t) => t.role === 'ffn_down')!;
+  const routerDesc = exp.tensors.find((t) => t.role === 'router_row')!;
+  assert.deepEqual(archive.getTensorBytes(gateDesc), customGate);
+  assert.deepEqual(archive.getTensorBytes(upDesc), baseUp.rawBytes);
+  assert.deepEqual(archive.getTensorBytes(downDesc), baseDown.rawBytes);
+  assert.deepEqual(archive.getTensorBytes(routerDesc), baseRouter.rawBytes);
+
+  // EXPX -> MOEX JSON schema validation
+  const schemaCheck = validateMoexManifestAgainstExpxSchema(out.manifest);
+  assert.equal(schemaCheck.valid, true, schemaCheck.errors.join('; '));
+});
+
+test('parseMoex detects single-bit payload tampering, header SHA tamper, defensive copy, and rejects invalid inputs', async () => {
+  const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(model);
+  assert.ok(moeArch && moeArch.layers.length > 0);
+  const layer0 = moeArch.layers[0];
+  assert.ok(layer0.gateTensor);
+
+  const baseGate = await readExpertProjectionBytes(layer0, 'gate', 1);
+  assert.ok(baseGate);
+  const callerGateBuf = makeDeterministicBytes(baseGate.rawBytes.byteLength, 777);
+  const expectedGateSha = await sha256Hex(callerGateBuf);
+
+  const out = await extractExpertsToMoex({
+    model,
+    moeArch,
+    expertSliceOverlays: new Map([[makeExpertSliceKey(layer0.gateTensor.name, 1), callerGateBuf]]),
+    options: {
+      layerIndex: layer0.layerIndex,
+      expertIndices: [1],
+      includeRouterRow: false,
+      includeSharedSidecar: false,
+    },
+  });
+
+  const dv = new DataView(out.bytes.buffer, out.bytes.byteOffset, out.bytes.byteLength);
+  const payloadStartOffset = alignUp64(MOEX_HEADER_BYTES + dv.getUint32(12, true));
+
+  // Flip 1 bit in payload -> both payload SHA-256 and per-tensor SHA-256 fail
+  const tampered = new Uint8Array(out.bytes);
+  tampered[payloadStartOffset + 17] ^= 0x01;
+  const check = await parseMoex(tampered);
+  assert.equal(check.verification.valid, false);
+  assert.equal(check.verification.payloadSha256Match, false);
+  assert.equal(check.verification.corruptedTensors.length, 1);
+
+  // Flip 1 bit in header SHA-256 (bytes 32..63) -> header mismatch caught
+  const headerTampered = new Uint8Array(out.bytes);
+  headerTampered[32] ^= 0x80;
+  const hdrCheck = await parseMoex(headerTampered);
+  assert.equal(hdrCheck.verification.valid, false);
+  assert.equal(hdrCheck.verification.payloadSha256Match, false);
+
+  // Defensive copy: mutating caller overlay buffer after extract must not corrupt archive
+  callerGateBuf[0] ^= 0xff;
+  const untouched = await parseMoex(out.bytes);
+  assert.equal(untouched.verification.valid, true);
+  const gateEntry = untouched.manifest.experts[0].tensors.find((t) => t.role === 'ffn_gate')!;
+  assert.equal(gateEntry.sha256, expectedGateSha);
+
+  // Validation errors: empty expert list & invalid/truncated binary header
+  await assert.rejects(() =>
+    extractExpertsToMoex({
+      model,
+      moeArch,
+      options: { layerIndex: 0, expertIndices: [], includeRouterRow: false, includeSharedSidecar: false },
+    }),
+  );
+  await assert.rejects(() => parseMoex(new Uint8Array(16)));
+  assert.equal(alignUp64(MOEX_HEADER_BYTES + 1), 128);
+});
+
+// ============================================================================
+// 2. Regression Tests for Discovered & Fixed System Bugs
+// ============================================================================
+
+test('BUG-001: quantizeBlock round-trips Q5_1, Q5_K, and Q2_K without returning empty/zero buffers', () => {
+  const f32 = new Float32Array(32);
+  for (let i = 0; i < 32; i++) f32[i] = (i - 16) * 0.125;
+  const q51 = quantizeBlock(f32, 'Q5_1');
+  assert.equal(q51.byteLength, 24);
+  const d51 = dequantizeBlock(q51, 'Q5_1');
+  let maxErr51 = 0;
+  for (let i = 0; i < 32; i++) maxErr51 = Math.max(maxErr51, Math.abs(d51[i] - f32[i]));
+  assert.ok(maxErr51 < 0.25, `Q5_1 max err too large: ${maxErr51}`);
+
+  const f256 = new Float32Array(256);
+  for (let i = 0; i < 256; i++) f256[i] = Math.sin(i * 0.13) * 1.5;
+
+  const q5k = quantizeBlock(f256, 'Q5_K');
+  assert.equal(q5k.byteLength, 176);
+  const d5k = dequantizeBlock(q5k, 'Q5_K');
+  let maxErr5k = 0;
+  for (let i = 0; i < 256; i++) maxErr5k = Math.max(maxErr5k, Math.abs(d5k[i] - f256[i]));
+  assert.ok(maxErr5k < 0.2, `Q5_K max err too large: ${maxErr5k}`);
+
+  const q2k = quantizeBlock(f256, 'Q2_K');
+  assert.equal(q2k.byteLength, 84);
+  const d2k = dequantizeBlock(q2k, 'Q2_K');
+  let sumSq = 0;
+  let sumErrSq = 0;
+  for (let i = 0; i < 256; i++) {
+    sumSq += f256[i] * f256[i];
+    const e = d2k[i] - f256[i];
+    sumErrSq += e * e;
+  }
+  const relRmse = Math.sqrt(sumErrSq / sumSq);
+  assert.ok(relRmse < 0.45, `Q2_K relative RMSE too high: ${relRmse}`);
+});
+
+test('BUG-002: F8_E5M2, U16, U32, U64 and non-finite I64 encode cleanly without fallback or RangeError', () => {
+  const e5m2Byte = f32ToF8E5M2(-3.5);
+  assert.ok(Math.abs(f8E5M2ToF32(e5m2Byte) - -3.5) <= 0.5);
+  assert.equal(Number.isNaN(f8E5M2ToF32(f32ToF8E5M2(NaN))), true);
+  assert.equal(f8E5M2ToF32(f32ToF8E5M2(Infinity)), Infinity);
+
+  const vals = new Float32Array([0, 1.5, -2.0, 100]);
+  const f8Bytes = encodeFloat32ToTensorBytes(vals, 'F8_E5M2');
+  assert.equal(f8Bytes.byteLength, 4);
+  const f8Dec = decodeTensorBytesToFloat32(f8Bytes, 'F8_E5M2', 4);
+  assert.equal(f8Dec[1], 1.5);
+  assert.equal(f8Dec[2], -2.0);
+
+  const u16Bytes = encodeFloat32ToTensorBytes(new Float32Array([0, 40000, 65535]), 'U16');
+  assert.equal(u16Bytes.byteLength, 6);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(u16Bytes, 'U16', 3)), [0, 40000, 65535]);
+
+  const u32Bytes = encodeFloat32ToTensorBytes(new Float32Array([0, 1000000]), 'U32');
+  assert.equal(u32Bytes.byteLength, 8);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(u32Bytes, 'U32', 2)), [0, 1000000]);
+
+  const i64WithNaN = encodeFloat32ToTensorBytes(new Float32Array([42, NaN, Infinity, -7]), 'I64');
+  assert.equal(i64WithNaN.byteLength, 32);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(i64WithNaN, 'I64', 4)), [42, 0, 0, -7]);
+
+  const u64WithNaN = encodeFloat32ToTensorBytes(new Float32Array([12, NaN, -5]), 'U64');
+  assert.equal(u64WithNaN.byteLength, 24);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(u64WithNaN, 'U64', 3)), [12, 0, 0]);
+
+  assert.equal(encodeScalarFloatBytes(50000, 'U16').byteLength, 2);
+  assert.equal(encodeScalarFloatBytes(NaN, 'I64').byteLength, 8);
+  assert.equal(encodeScalarFloatBytes(1.5, 'F8_E5M2').byteLength, 1);
+});
+
+test('BUG-007 & BUG-008: captureFullLayerClipboard preserves layerBinaryOverrides and buildCompositeSegmentsWithExpertPatches deduplicates offsets', async () => {
+  const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const arch = extractMoEArchitecture(model);
+  assert.ok(arch);
+  const layer0 = arch.layers[0];
+  assert.ok(layer0.gateTensor);
+
+  const customLayerBytes = new Uint8Array(layer0.gateTensor.byteLength).fill(0xab);
+  const layerBinaryOverrides = new Map([
+    [layer0.gateTensor.name, [{ kind: 'bytes' as const, bytes: customLayerBytes }]],
+  ]);
+
+  const clip = await captureFullLayerClipboard(arch, 0, undefined, layerBinaryOverrides);
+  assert.ok(clip.layerSources?.gate?.compositeSegments);
+  assert.equal(clip.layerSources.gate.compositeSegments[0].kind, 'bytes');
+  if (clip.layerSources.gate.compositeSegments[0].kind === 'bytes') {
+    assert.equal(clip.layerSources.gate.compositeSegments[0].bytes[0], 0xab);
+  }
+
+  // Deduplication check: ensure composite segment total length always matches tensor.byteLength
+  const sliceLen = Math.floor(layer0.gateTensor.byteLength / layer0.expertCount);
+  const overlays = new Map<string, Uint8Array>();
+  overlays.set(makeExpertSliceKey(layer0.gateTensor.name, 0), new Uint8Array(sliceLen).fill(0x11));
+  overlays.set(makeExpertSliceKey(layer0.gateTensor.name, 1), new Uint8Array(sliceLen).fill(0x22));
+  const segs = buildCompositeSegmentsWithExpertPatches(layer0.gateTensor, overlays, layerBinaryOverrides);
+  assert.ok(segs);
+  const totalBytes = segs.reduce((acc, s) => acc + (s.kind === 'bytes' ? s.bytes.byteLength : s.length), 0);
+  assert.equal(totalBytes, layer0.gateTensor.byteLength);
+});
+
+test('BUG-009, BUG-010, BUG-011: extractExpertsToMoex tracks canonical modifiedExperts keys and parseMoex rejects malformed headers', async () => {
+  const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const arch = extractMoEArchitecture(model);
+  assert.ok(arch);
+
+  const modMap = new Map<string, MoEExpertStatus>();
+  modMap.set(makeExpertIdKey(0, 1), 'edited'); // Canonical "L0:E1"
+
+  const extracted = await extractExpertsToMoex({
+    model,
+    moeArch: arch,
+    options: {
+      layerIndex: 0,
+      expertIndices: [1],
+      includeRouterRow: true,
+    },
+    modifiedExperts: modMap,
+  });
+  assert.equal(extracted.manifest.experts[0].modifiedFromBase, true);
+  assert.equal(extracted.manifest.experts[0].statusNote, 'edited');
+
+  // Corrupt header expertCount -> must flag bitExactVerified false
+  const badCounts = new Uint8Array(extracted.bytes);
+  new DataView(badCounts.buffer).setUint32(24, 99, true);
+  const parsedBad = await parseMoex(badCounts, 'bad_counts.moex');
+  assert.equal(parsedBad.verification.bitExactVerified, false);
+
+  // Truncated manifestLen -> must throw cleanly
+  const badManifestLen = new Uint8Array(extracted.bytes.slice(0, 80));
+  new DataView(badManifestLen.buffer).setUint32(12, 999999, true);
+  await assert.rejects(() => parseMoex(badManifestLen, 'truncated.moex'), /manifest byte length exceeds file size/i);
+});
+
+test('BUG-013: buildGGUFHeaderBytes preserves integer/float64 metadata types and handles NaN safely', () => {
+  const meta: MetadataEntry[] = [
+    { key: 'general.architecture', valueType: 'STRING', value: 'llama', isModified: false },
+    { key: 'test.u8', valueType: 'UINT8', value: 7, isModified: false },
+    { key: 'test.i16', valueType: 'INT16', value: -123, isModified: false },
+    { key: 'test.u64', valueType: 'UINT64', value: 4200000000, isModified: false },
+    { key: 'test.f64', valueType: 'FLOAT64', value: 3.1415926535, isModified: false },
+    { key: 'test.nan_u64', valueType: 'UINT64', value: NaN, isModified: false },
+  ];
+  const raw = new Uint8Array(16);
+  const { headerBytes } = buildGGUFHeaderBytes(
+    meta,
+    [{ name: 'w', dtype: 'F32', ggmlTypeId: 0, logicalShape: [4], byteLength: 16 }],
+    32,
+  );
+  const full = new Uint8Array(headerBytes.byteLength + 16);
+  full.set(headerBytes, 0);
+  full.set(raw, headerBytes.byteLength);
+
+  const parsed = parseGGUF(full, 'meta_types.gguf');
+  const byKey = new Map(parsed.metadata.map((m) => [m.key, m]));
+  assert.equal(byKey.get('test.u8')?.valueType, 'UINT8');
+  assert.equal(byKey.get('test.u8')?.value, 7);
+  assert.equal(byKey.get('test.i16')?.valueType, 'INT16');
+  assert.equal(byKey.get('test.i16')?.value, -123);
+  assert.equal(byKey.get('test.u64')?.valueType, 'UINT64');
+  assert.equal(byKey.get('test.u64')?.value, 4200000000);
+  assert.equal(byKey.get('test.f64')?.valueType, 'FLOAT64');
+  assert.ok(Math.abs(Number(byKey.get('test.f64')?.value) - 3.1415926535) < 1e-9);
+  assert.equal(byKey.get('test.nan_u64')?.value, 0);
+});
+
+test('BUG-014 & BUG-015: prune_percent 0% prunes zero elements and computePairwiseDiff handles zero-vs-nonzero', () => {
+  const vals = new Float32Array([0.5, -1.0, 2.0, -3.0]);
+  const res = applyBulkOp(vals, [2, 2], { rowStart: 0, rowEnd: 1, colStart: 0, colEnd: 1, outerIndex: 0 }, { kind: 'prune_percent', percent: 0 });
+  assert.equal(res.affectedCount, 0);
+  assert.deepEqual(Array.from(res.nextValues), Array.from(vals));
+
+  const rawF32 = encodeFloat32ToTensorBytes(vals, 'F32');
+  const moeRes = transformExpertBinarySlice(rawF32, 'F32', [2, 2], { kind: 'prune_percent', percent: 0 });
+  assert.equal(moeRes.affectedCount, 0);
+  assert.deepEqual(Array.from(moeRes.nextFloats), Array.from(vals));
+
+  const zeros = new Float32Array([0, 0, 0, 0]);
+  const diffZeroVsNonZero = computePairwiseDiff(zeros, vals);
+  assert.equal(diffZeroVsNonZero.cosineSimilarity, 0);
+  const diffZeroVsZero = computePairwiseDiff(zeros, zeros);
+  assert.equal(diffZeroVsZero.cosineSimilarity, 1);
+});
+
+test('BUG-016 & BUG-017: parseWmap, parseNpy v2, and parseONNX packed int64/unpacked double guards work cleanly', async () => {
+  // NPY v2 truncated at 10 bytes must throw clean validation error (not RangeError)
+  const badNpyV2 = new Uint8Array([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 2, 0, 10, 0]);
+  assert.throws(() => parseNpy(badNpyV2, 'bad_v2.npy'), /truncated/i);
+
+  // WMAP v1 with out-of-bounds tile_offset must reject with descriptive error
+  const manifest = new TextEncoder().encode(
+    JSON.stringify({
+      source_name: 'bad.gguf',
+      source_format: 'gguf',
+      arch: 'llama',
+      total_params: 16,
+      layer_count: 1,
+      recorded_at: new Date().toISOString(),
+      includes_gradients: false,
+      tensors: [
+        {
+          name: 't0',
+          shape: [2, 2],
+          dtype: 'F32',
+          layer_idx: 0,
+          role: 'unknown',
+          stats: { min: 0, max: 0, mean: 0, std: 0, l2Norm: 0, zeroPct: 0, nanCount: 0, infCount: 0, count: 4 },
+          tile_offset: 99999,
+          tile_lod_dims: [2, 2],
+          min_val: 0,
+          max_val: 0,
+        },
+      ],
+    }),
+  );
+  const rawPayload = new Uint8Array(16);
+  const digest = await sha256Bytes(rawPayload);
+  const wmapBuf = new Uint8Array(32 + manifest.byteLength + rawPayload.byteLength);
+  const wdv = new DataView(wmapBuf.buffer);
+  wmapBuf.set([0x57, 0x4d, 0x41, 0x50], 0);
+  wdv.setUint16(4, 1, true);
+  wdv.setUint16(6, 0, true);
+  wdv.setUint32(8, 1, true);
+  wdv.setUint32(12, manifest.byteLength, true);
+  wdv.setBigUint64(16, BigInt(rawPayload.byteLength), true);
+  wmapBuf.set(digest.subarray(0, 8), 24);
+  wmapBuf.set(manifest, 32);
+  wmapBuf.set(rawPayload, 32 + manifest.byteLength);
+  await assert.rejects(() => parseWmap(wmapBuf, 'bad.wmap'), /out of payload bounds/i);
+
+  // ONNX TensorProto with unpacked double_data (tag 10, wireType 1 -> 0x51)
+  const doubleValBytes = new Uint8Array(8);
+  new DataView(doubleValBytes.buffer).setFloat64(0, 2.5, true);
+  const nameBytes = new TextEncoder().encode('dbl_tensor');
+  // TensorProto: dims=1 (tag 1, wt 0: 0x08, 0x01), data_type=DOUBLE=11 (tag 2, wt 0: 0x10, 0x0b), name (tag 8, wt 2: 0x42, len, bytes), double_data (tag 10, wt 1: 0x51, 8 bytes)
+  const tensorProto = new Uint8Array([
+    0x08, 0x01,
+    0x10, 0x0b,
+    0x42, nameBytes.length, ...nameBytes,
+    0x51, ...doubleValBytes,
+  ]);
+  // GraphProto: initializer (tag 5, wt 2: 0x2a, len, tensorProto)
+  const graphProto = new Uint8Array([0x2a, tensorProto.length, ...tensorProto]);
+  // ModelProto: graph (tag 7, wt 2: 0x3a, len, graphProto)
+  const modelProto = new Uint8Array([0x3a, graphProto.length, ...graphProto]);
+  const onnxModel = parseONNX(modelProto, 'double_test.onnx');
+  assert.equal(onnxModel.tensors.length, 1);
+  assert.equal(onnxModel.tensors[0].name, 'dbl_tensor');
+  assert.equal(onnxModel.tensors[0].dtype, 'F64');
+  assert.ok(onnxModel.tensors[0].rawBytes);
+  const decoded = decodeTensorBytesToFloat32(onnxModel.tensors[0].rawBytes, 'F64', 1);
+  assert.equal(decoded[0], 2.5);
+});

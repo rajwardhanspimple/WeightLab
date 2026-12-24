@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+# Independent original snapshots remain tracked; do not commit their generated outputs.
+weightsmith/node_modules/
+weightsmith/dist/
+studio-native/build*/
+proof/
