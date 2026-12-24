@@ -1,43 +1,183 @@
 # WeightLab
 
-WeightLab contains a native desktop Studio, the original WeightSmith browser workbench, and the archived Basalt project. Choose the entry point you want; they are not three interchangeable runtimes.
+**One project, two complementary entry points.** WeightLab now integrates the historical WeightSmith workbench, the newer uploaded W8SMITH2- implementation, and the independently developed native Studio into one repository. The browser workbench's active source lives at the repository root (not in the imported folder). Native Studio is a real C++17/Qt desktop application, not a WebView. Both remain useful; neither silently claims the other's verification or format compatibility.
 
-| Start with | Use it for |
-| --- | --- |
-| [Native Studio](studio-native/README.md) · [Windows / Linux installation](studio-native/docs/INSTALLING.md) | Inspect actual stored model layers in Stack, Exploded and Layer views; inspect or export verified expert data under explicitly supported contracts. |
-| [WeightSmith browser workbench](weightsmith/) · [original development notes](weightsmith/Development.md) | Run the original React/TypeScript and Three.js project locally. Its complete Git history and source tree are preserved. |
-| [Basalt archive](archives/WeightLab-v2.6-Basalt.zip) · [runbook](docs/research/BASALT_RUNBOOK.md) | Reproduce the older WeightLab project from the extracted `WeightLab/` folder, including its evaluation tooling and fixtures. |
+| Start here | Choose this when… |
+|---|---|
+| **Native Studio** · [Windows/Linux installation](studio-native/docs/INSTALLING.md) · [Full native guide](studio-native/README.md) | You want a standalone offline desktop atlas, verified original storage, explicit expert operations and scientific diagnostics. |
+| **Browser workbench** · [Browser capabilities and local server](docs/BROWSER-WORKBENCH.md) | You want individual weight edits, interactive 3D tensor/bit/neuron views, format codecs, gradient/ablation/diff workspaces and WeightSmith's newer analytical tools. |
+| **Safe hand-off** · [Shared file contract and exact cross-entry test](docs/BROWSER-WORKBENCH.md#native-file-handoff) | You want to export a supported local SafeTensors file from one entry point and inspect it in the other without changing the original. |
+| **Evidence and source integration** · [File mapping and collision decisions](docs/FULL-INTEGRATION.md) · [Native acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md) | You want to review exactly what was preserved, what changed intentionally, and what has actually been tested. |
 
-## Run native Studio
+## 1. Run the native desktop application (Windows and Linux)
 
-Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. From this repository root:
+Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
+
+From the repository root:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel 2
 ```
 
-On Linux with a single-config generator, run `./build/weightlab-studio`. On Windows with Visual Studio, run `build\Release\WeightLabStudio.exe` for the GUI or `build\Release\weightlab-studio.exe --help` for the console. With a single-config Windows generator the executables are directly under `build\`. If building locally, use the Qt DLLs/plugins from your matching SDK; the [private package instructions](studio-native/docs/INSTALLING.md) cover the bundled distribution.
+Linux (single-config): `./build/weightlab-studio`.
 
-Studio opens empty. Open your own file and choose **File scope** to see what can actually be inspected, exported, or verified. **Ctrl+K** opens the command picker. See [source capabilities](studio-native/docs/FILE-SCOPE.md), the [workflow guide](studio-native/docs/COMMANDS.md), and the [evidence ledger](studio-native/docs/RUN-LEDGER.md). No Python, browser runtime or pretrained weights are required for the native synthetic checks.
+Windows (Visual Studio): `build\Release\WeightLabStudio.exe` for GUI, or `build\Release\weightlab-studio.exe --help` for console. With a single-config generator, look directly in `build\`. Use matching Qt DLLs/plugins for local builds, or the [private native CI packages](studio-native/docs/INSTALLING.md) (Ubuntu 24.04 amd64 .deb and Windows x64 portable bundle, verified in hosted clean environments; expiring, unsigned previews, not a public release or physical-user-PC test).
 
-## Run WeightSmith in a browser
+If Bun is installed for the browser tools, root conveniences `bun run native:configure`, `bun run native:build` and `bun run native:launch` invoke the same native build and executable. These commands are optional; native itself has no Bun dependency.
 
-Install Bun 1.5.0. From the root:
+### Desktop Studio capabilities
+
+- **Stored data atlas**: real SafeTensors, local validated sharded sets, names-only index catalog, GGUF metadata and the qualified native MOEX profiles. Stack, Exploded and Layer modes; separate physical encoder/decoder/language/non-layer decks, selected role/dtype/shape/byte ranges, hierarchy paging, true orbit/pick/hover/Fit, focused full canvas, related tensor detail and linked comparison. Layout is stored structure, never an invented execution graph.
+- **MoE storage**: exact eligible split/packed expert banks, native Expert Orbit, real original source offsets, OLMoE selected authenticated shard cutaway, quant block and Kimi MXFP4 nibble/scale microscope. Missing data is unknown, not fabricated.
+- **New-file operations**: verified source-bound expert extraction, container exchange/restore, exact witnessed same-source clone, precision changes with disclosed rounding, exact neutral width changes or representable duplicate folding, reviewed router coordinate permutation/rows, materialize complete local shard set. Existing outputs and unrelated original bytes protected. Unsupported/partial sources cannot acquire write authority.
+- **Evidence and numerical labs**: imported historical quality/observed routing with identity and consistency checks, isolated known expert response, width/coordinate diagnostics, real-source pinned Granite first/full causal decoder and read-only controlled counterfactuals, literal-ID and predeclared cohort/router policy studies, measured route 3D and exact rank tables. These are not general inference or actual token generation.
+- **Generalized experimental MOEX**: native v2 bound/portable expert and archive-only contracts, v3 declared derived coordinate operator, v4 exact authenticated Kimi latent capsule, v5 external-coordinate wrapper with all original inner dimensions. Standalone storage validity and replay from authenticated original parents are separate. No format is a universal foreign-model write or skill guarantee.
+- **Usability and reproducibility**: empty local first-open workspace, source capability cards, Ctrl+K actions, offline searchable command/receipt guide, keyboard navigation, compact/high-DPI native interactions, cancellation, new destinations only, exact evidence links. See [architecture coverage](studio-native/docs/ARCHITECTURE-COVERAGE.md), [design](studio-native/docs/DESIGN.md), [full acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md).
+
+## 2. Run the integrated browser workbench
+
+Install Node.js 22.12 or newer and Bun 1.5.0; the frozen source uses TypeScript/React/Vite/Three.js. From the same repository root (**not** `cd weightsmith`):
 
 ```sh
-cd weightsmith
 bun install --frozen-lockfile --ignore-scripts
 bun run lint
+bun run test
 bun run build
-bun test --timeout 60000
-bun run dev --host 127.0.0.1
+bun run check-bundle
+bun run dev
 ```
 
-Visit **http://127.0.0.1:3000**. No API keys are needed for the build or synthetic tests. This checkout preserves the original project, including its historical development notes. Do not treat the browser project's simulated metrics, file formats or examples as independently verified native results.
+Open `http://127.0.0.1:3000`. The canonical server is loopback-only. Build and tests need no API key, no pretrained model, and no remote requests. The original historical workbench is retained at [weightsmith/](weightsmith/) for reproducibility (its independently frozen 51-test suite remains in CI); the superseding active app is compiled from [src/](src/).
 
-## Historical and scientific evidence
+For built production assets, run with `NODE_ENV=production` and `bun run start` (set that environment variable using your shell). Local SafeTensors/GGUF/ONNX/NumPy/WMAP use the existing supported codec scope. Optional live Hugging Face reads are disabled by default; opt in locally using `WEIGHTLAB_ENABLE_HF=1` on the server and restart. See [exact revision and range limits](docs/BROWSER-WORKBENCH.md#optional-live-source). No external API token is placed in a browser build or committed.
 
-- The [archive checksum](archives/SHA256SUMS.txt), [original Basalt notebook](notebooks/WeightLab-Basalt.ipynb) and historical research files are unchanged.
-- Read the [consolidation record](docs/REPOSITORY-INTEGRATION.md) for source identities, test scope and exclusions. Private CI packages are not a public release.
-- The [predeclared matched router-policy study](studio-native/docs/QA-ROUTER-POLICY-COHORT.json) did not show a reliable improvement on its 13 short article windows. It does not establish a general expert translator, cross-model skill transfer or model quality.
+### WeightSmith and W8SMITH2- features now in the root app
+
+| Workspace / component | What it provides |
+|---|---|
+| Studio: [3D Model](src/components/Scene3DModel.tsx), [Neurons](src/components/Scene3DNeurons.tsx), [3D bit and tensor editor](src/components/Scene3DTensorEditor.tsx), [Heightmap](src/components/Scene3DHeightmap.tsx), [DAG](src/components/ArchitectureGraph.tsx) | Binary/model layouts, selectable shape and LOD, byte/bit hitboxes, shape/role views, actual hydrated connection values where available, inferred architecture separately labeled; GLB/PLY geometry export. |
+| [Numeric Grid](src/components/NumericGrid.tsx), [Heatmap](src/components/HeatmapCanvas.tsx), [Distribution](src/components/DistributionView.tsx), [Inspector](src/components/RightInspector.tsx) | Weight values, regions and histograms; edit cells, IEEE bits, raw bytes and quantized fields, show affected regions/blast radius; metadata, selection, undo/redo/revert. |
+| [Model formats](src/core/formatsCodec.ts), [GGUF](src/core/ggufCodec.ts), [byte sources](src/core/byteSource.ts), [tensor IO](src/core/tensorIO.ts), [WMAP](src/core/wmapCodec.ts) | Local and supported disk-streamed parsing/serialization, shard-path validation, metadata, quantized blocks, snapshot maps, supported file exports. ONNX/NumPy/browser WMAP are not native decoder claims. |
+| [Quantization](src/core/quantCodecs.ts), [FWHT](src/core/fwhtRotation.ts), [Local Hessian](src/core/localHessianQuant.ts) | Float/int and supported quantization codecs, exact block edit and precision promotion, certificates, AdaRound-style local rounding, transform/rotation and local Hessian experiments. Not trained model-quality verification. |
+| [MoE 3D](src/components/MoEWorkspace.tsx), [strategy](src/components/MoEStrategyPanel.tsx), [expert evaluator](src/components/MoEExpertEvaluatorPanel.tsx), [health](src/components/MoEHealthPanel.tsx) | Real stored/streamed data where present, route/expert profiles, isolated mathematical/heuristic evaluator, expert/edit/copy/ablation and comparative layer tools, distinguish synthetic or unavailable metrics. |
+| [Expert matching](src/core/expertMatching.ts), [router geometry](src/core/routerGeometry.ts), [Procrustes](src/core/procrustesTransport.ts), [HOPE](src/core/hopeSolver.ts), [AIMER](src/core/aimerScorer.ts) | Matching, geometric transport, router and spectral diagnostics, prune-set experiments and candidate scoring; not a validated universal model translator. |
+| [BYOT](src/core/byotTelemetry.ts), [expert profile](src/core/expertProfile.ts), [comparison](src/components/ComparativeExpertProfileView.tsx), [layer alignment](src/components/LayerAlignmentMapView.tsx), [KL trend](src/components/KLLayerTrendChart.tsx) | Import caller telemetry, profile/compare, inspect reported and derived metrics with evidence labels; no automatic training or claim of actual token quality from an estimate. |
+| [MOEX v1 extractor](src/components/MoEXExtractorPanel.tsx), [codec](src/core/moexCodec.ts), [schema](schemas/moex.schema.json) | Browser expert archive and compatibility contracts; distinguish original bytes and transformation evidence. V1 is not automatically native v2–v5 or a complete checkpoint. |
+| [Gradients](src/components/GradientsWorkspace.tsx), [Ablation](src/components/AblationWorkspace.tsx), [Diff & Merge](src/components/DiffMergeWorkspace.tsx), [Metadata & Ledger](src/components/MetadataLedgerWorkspace.tsx) | Attach local/synthetic gradient input, explicitly requested offline arithmetic on a copy; suppress/select, compare/merge tensor content, inspect/edit metadata and journal. No hidden optimizer/training or automatic model overwrite. |
+| [Patch algebra](src/core/patchAlgebra.ts), [layout fingerprint](src/core/layoutFingerprint.ts), [structure verifier](src/core/structureVerifier.ts), [export verification](src/components/ExportVerifyModal.tsx) | Byte-level patch algebra, fingerprints, SHA-256, supported structure and untouched-byte verification, certificates, reviewed new export. |
+| [Hugging Face local proxy](server.ts), [manifest/ranges](src/core/hfProxyCore.ts), [bounded transport](src/core/hfTransport.ts) | Optional explicit local opt-in, immutable revision, exact bounded ranges, no default remote requests; unverified U8 and provisional template geometry distinguished from authenticated observations. |
+| [Progress](Progress.md), [Development](Development.md), [context](CONTEXT.md), [known bugs](BUGS.md), [unsolved bugs](UNSOLVED_BUGS.md), [architecture conventions](MoE_Arch_Standardization.md) | The uploaded project's retained historical development notes; original assertions are source history, not today's acceptance claims. |
+
+## 3. Native commands, study scope, and verified changes
+
+The [offline native workflow directory](studio-native/docs/COMMANDS.md) includes actual arguments, receipts and limitations for every command. Use `weightlab-studio --help` or `--help COMMAND` and Ctrl+K in Studio. The following index is generated from the real compiled workflow directory (not invented feature names).
+
+
+### Run a fresh calculation
+
+| Command | Workflow and guide |
+|---|---|
+| `--probe-expert` | [Evaluate one isolated expert](studio-native/docs/PROBE-LAB.md) |
+| `--probe-qwen36-source` | [Calculate original Qwen isolated slot and diagnostic router](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md) |
+| `--study-kimi-qwen36-budget` | [Compare declared Kimi budgets against real Qwen geometry](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md) |
+| `--kimi-wrapper-factorial` | [Matched router policy bench for full Kimi wrappers](studio-native/docs/KIMI-WRAPPER-ROUTER.md) |
+| `--kimi-wrapper-receiver` | [Compare two full Kimi external wrappers in the same Granite receiver](studio-native/docs/KIMI-WRAPPER-RECEIVER.md) |
+| `--probe-kimi-wrapper` | [Calculate stored Kimi external wrapper responses](studio-native/docs/KIMI-MOEX-V5.md) |
+| `--study-kimi-budget` | [Compare two declared smaller Kimi coordinate budgets](studio-native/docs/KIMI-RESIDUAL-BUDGET.md) |
+| `--probe-kimi-residual` | [Compute a Kimi single-slot residual counterfactual](studio-native/docs/KIMI-UNIT-RESIDUAL.md) |
+| `--probe-kimi-capsule` | [Probe a pinned Kimi v4 operator](studio-native/docs/KIMI-MOEX-V4.md) |
+| `--kimi-latent-probe` | [Calculate one pinned Kimi latent SiTU response](studio-native/docs/KIMI-LATENT-SITU.md) |
+| `--probe-projected-expert` | [Probe a standalone derived operator](studio-native/docs/DERIVED-EXPERT.md) |
+| `--score-matched-router-cohort` | [Compare matched router policies over predeclared articles](studio-native/docs/ROUTER-COHORT-PROTOCOL.md) |
+| `--foreign-router-factorial` | [Separate router policy from foreign expert content](studio-native/docs/FOREIGN-ROUTER-FACTORIAL.md) |
+| `--coordinate-projection` | [Compare declared cross-width coordinates](studio-native/docs/COORDINATE-PROJECTION.md) |
+| `--study-width` | [Compare retained widths](studio-native/docs/WIDTH-STUDY.md) |
+| `--routed-study` | [Compare isolated routed responses](studio-native/docs/ROUTED-STUDY.md) |
+| `--replay-granite-block` | [Replay the first causal block](studio-native/docs/CAUSAL-BLOCK-REPLAY.md) |
+| `--score-granite-tokens` | [Score original target IDs](studio-native/docs/WHOLE-TOKEN-SCORE.md) |
+| `--study-granite-token-conditions` | [Compare four token conditions](studio-native/docs/TOKEN-CONDITIONS.md) |
+| `--trial-foreign-coordinates` | [Run fixed cross-family token conditions](studio-native/docs/FOREIGN-TOKEN-TRIAL.md) |
+| `--score-foreign-cohort` | [Score preregistered article openings](studio-native/docs/FOREIGN-COHORT.md) |
+| `--study-granite-router-bias` | [Test a fixed router offset](studio-native/docs/ROUTER-OFFSET.md) |
+
+### Review a proposed change
+
+| Command | Workflow and guide |
+|---|---|
+| `--assess-exact-width` | [Check an exact contraction](studio-native/docs/EXACT-CHANNEL-FOLD.md) |
+| `--plan-transfer` | [Review witnessed expert transfer](studio-native/docs/NO-TRAINING-TRANSFERS.md) |
+| `--plan-reindex` | [Preview joint slot exchange](studio-native/docs/NO-TRAINING-TRANSFERS.md) |
+| `--plan-router-redirect` | [Preview router-only exchange](studio-native/docs/ROUTER-REDIRECT.md) |
+
+### Run a UI check
+
+| Command | Workflow and guide |
+|---|---|
+| `--self-test` | [Exercise synthetic acceptance checks](studio-native/docs/INSTALLING.md) |
+| `--ui-smoke` | [Capture actual startup](studio-native/docs/INSTALLING.md) |
+
+### Read imported evidence
+
+| Command | Workflow and guide |
+|---|---|
+| `--report` | [Open an archived evaluation](studio-native/docs/EVIDENCE-DESK.md) |
+| `--inspect-report` | [Inspect archived quality contrasts](studio-native/docs/EVIDENCE-DESK.md) |
+| `--inspect-routing` | [Inspect archived routing counts](studio-native/docs/OBSERVED-ROUTING.md) |
+
+### Inspect stored structure
+
+| Command | Workflow and guide |
+|---|---|
+| `--open` | [Open model atlas](studio-native/docs/DESIGN.md) |
+| `--inspect` | [Inspect stored tensors](studio-native/docs/T5-DENSE.md) |
+| `--catalog-only` | [Read index without weights](studio-native/docs/INDEX-CATALOG.md) |
+| `--verify-kimi-capsule` | [Replay saved Kimi capsule against local originals](studio-native/docs/KIMI-MOEX-V4.md) |
+| `--inspect-kimi-capsule` | [Inspect verified pinned Kimi capsule](studio-native/docs/KIMI-MOEX-V4.md) |
+| `--kimi-storage-block` | [Inspect one verified Kimi MXFP4 block](studio-native/docs/KIMI-MXFP4.md) |
+| `--kimi-storage-map` | [Map Kimi physical coefficient magnitudes](studio-native/docs/KIMI-MXFP4.md) |
+| `--kimi-expert-preflight` | [Inspect a pinned Kimi slot contract](studio-native/docs/KIMI-EXPERT-PREFLIGHT.md) |
+| `--granite-binding` | [Identify the known Granite profile](studio-native/docs/GRANITE-EXPERT-EXPORT.md) |
+| `--expert-orbit` | [Locate stored expert slices](studio-native/docs/EXPERT-ORBIT.md) |
+| `--olmoe-shard-atlas` | [Map physical OLMoE shard coverage](studio-native/docs/OLMOE-SHARD-CUTAWAY.md) |
+| `--inspect-quant-block` | [Decode one known quantized block](studio-native/docs/QUANT-LENS.md) |
+| `--verify-projected-expert` | [Replay both original archives](studio-native/docs/DERIVED-EXPERT.md) |
+| `--inspect-qwen36-source` | [Inspect authenticated original Qwen3.6 selected ranges](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md) |
+| `--inspect-kimi-wrapper` | [Inspect Kimi external wrapper storage](studio-native/docs/KIMI-MOEX-V5.md) |
+| `--verify-kimi-wrapper` | [Replay external wrapper source parents](studio-native/docs/KIMI-MOEX-V5.md) |
+
+### Write a new file
+
+| Command | Workflow and guide |
+|---|---|
+| `--export-kimi-capsule` | [Write lossless pinned Kimi latent capsule](studio-native/docs/KIMI-MOEX-V4.md) |
+| `--export-projected-expert` | [Save a declared coordinate expert](studio-native/docs/DERIVED-EXPERT.md) |
+| `--export-kimi-wrapper` | [Write a portable external coordinate wrapper](studio-native/docs/KIMI-MOEX-V5.md) |
+| `--apply-router-redirect` | [Stage a reviewed router redirect](studio-native/docs/ROUTER-REDIRECT.md) |
+| `--export-expert` | [Export a bound expert](studio-native/docs/GRANITE-EXPERT-EXPORT.md) |
+| `--export-olmoe-expert` | [Export a trained OLMoE shard expert](studio-native/docs/OLMOE-SHARD-EXPORT.md) |
+| `--bridge-expert` | [Convert a portable expert container](studio-native/docs/EXPERT-INTERCHANGE.md) |
+| `--materialize-set` | [Combine local shards](studio-native/docs/COMBINE-SHARDS.md) |
+
+## 4. Research evidence, source identity, and verification
+
+This project does **not** establish arbitrary cross-model expert transfer, automatic reliable router acceptance or universal 99% accuracy. Original-file evidence, literal mathematical probes, archived empirical reports and synthetic tests are separate.
+
+- [Exact historical integration and promotion lineage](studio-native/docs/INTEGRATION-CANDIDATE.md), [historical verified runs](studio-native/docs/HISTORICAL-VERIFIED-RUNS.md), [recent independently verified native runs](studio-native/docs/RECENT-VERIFIED-RUNS.md), [run ledger](studio-native/docs/RUN-LEDGER.md) and [scope-specific acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md) index the original Studio features and later changes. Check live branch/CI before assuming an unmerged feature is installed.
+- [Archived 24-article cohort](studio-native/docs/QA-FOREIGN-COHORT.json) and [matched router-policy 13-article study](studio-native/docs/QA-ROUTER-POLICY-COHORT.json): no reliable improvement. Explicitly predeclared short literal windows, unchanged controls, both maps; no skill claim.
+- [Original Kimi storage/latent/outer operation](studio-native/docs/KIMI-LATENT-SITU.md), [budget study](studio-native/docs/KIMI-RESIDUAL-BUDGET.md), [full-wrapper matched policy](studio-native/docs/KIMI-WRAPPER-ROUTER.md), [authentic original Qwen selected source and exact mathematical limitation](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md): only actual bounded original source ranges, declared isolated mathematical operators, measured unfavorable reduced-budget loss, mixed literal effects. The exact predetermined ray rejects **same-coordinate global finite bias-free standard SwiGLU equivalence**; no assertion about all approximate fits, other operators or actual Qwen/full Kimi inference.
+- [Safe source integration](docs/FULL-INTEGRATION.md) and [machine-readable every-file audit](docs/FILE-INTEGRATION-MAP.json) retain the original source tree identities, explicit per-file collision decisions, tested root capabilities and historical reproducibility. Original browser and uploaded snapshot remain intact. No model payloads or credentials are added. [Actual integrated local QA](docs/QA-FULL-INTEGRATION.json) records 253/253 canonical tests, 51/51 preserved legacy tests and real two-way browser/native file hand-off.
+- The historical [Basalt archive](archives/WeightLab-v2.6-Basalt.zip) · [checksum](archives/SHA256SUMS.txt) · [runbook](docs/research/BASALT_RUNBOOK.md) · [notebook](notebooks/WeightLab-Basalt.ipynb) retain the earlier project/evaluation tooling, including its original historical Python files. No Python implementation or runtime is added to the native or browser application.
+
+## 5. Repository map
+
+| Path | Purpose |
+|---|---|
+| `src/`, `server.ts`, `public/`, `schemas/`, root `package.json` and `bun.lock` | **Canonical active browser workbench**, from the newer uploaded implementation with audited compatibility/security refinements. |
+| `CMakeLists.txt`, `studio-native/` | **Canonical native Windows/Linux application**; C++ source, tests, offline guides, packages. |
+| `scripts/`, `.github/workflows/`, `docs/` | Shared root checks, exact runtime handoff, source identity, and preserved historical research files. |
+| `weightsmith/` | Byte-identical original older browser sources and original Git history; reproducible legacy entry retained but not active root implementation. |
+| `imports/W8SMITH2-/` | Byte-identical newer uploaded snapshot including its original source, docs, logs, generated output and agent configs; archived only, not loaded or executed. Active root code is separately audited. |
+| `archives/`, `notebooks/`, `docs/research/`, `scripts/research/` | Original historical WeightLab material, unchanged. |
+
+This repository remains private. No public release/license change, hosted model training, personal machine test, or checkpoint redistribution is implied by the integration.

@@ -1,0 +1,347 @@
+{
+  "schema": "weightlab.kimi-wrapper-receiver-qa/1",
+  "executableSHA256": "040610bd57b8bb16511c4b98d10693ea6c1f859f41e63afdb4a5ed9af58a02e8",
+  "initialComputeExecutableSHA256": "82c64ac0256f01069db64c4a1f95f0a133691331501edcce2c9c9d16a3213654",
+  "prespecifiedInputsSHA256": "c294bddb56509ff7cf3e2db14b23f5e61790a4299d98c8b0c05b94eed917d420",
+  "nativeFullReceipts": [
+    {
+      "name": "early",
+      "sha256": "623c8786e05191eb9d28b55b6025c2d8e6747406fb7d317abdec694772a43bf4",
+      "elapsedSeconds": 151
+    },
+    {
+      "name": "never",
+      "sha256": "ebc66b332a0c67a94db485156ab8acae6c263a5bfd1b7d0badec54b8b090f29b",
+      "elapsedSeconds": 134
+    },
+    {
+      "name": "late",
+      "sha256": "b0a7ed7074be96c864705784dc34e1086e2f85a2eecb27053ea53796e5e1a5f5",
+      "elapsedSeconds": 144
+    },
+    {
+      "name": "held-gold",
+      "sha256": "e43ed6ea6cf780e1179aefb51adc9080753f54902743937a784bec267678e15d",
+      "elapsedSeconds": 165
+    }
+  ],
+  "workerIndependentReceiptControl": {
+    "schema": "weightlab.kimi-wrapper-receiver-independent-controls/1",
+    "protocolSHA256": "c294bddb56509ff7cf3e2db14b23f5e61790a4299d98c8b0c05b94eed917d420",
+    "fullLogitsChecked": 1769472,
+    "exactIdentityLogits": 442368,
+    "exactUnexposedForeignLogits": 393216,
+    "exactHeldGoldDistributionLogits": 393216,
+    "orderedRouteIDsChecked": 6912,
+    "maxScoreArithmeticDelta": 0,
+    "maxMetricArithmeticDelta": 0,
+    "allPrespecifiedCases": [
+      {
+        "control": "early",
+        "arm": "prefix-wrapper",
+        "deltaMeanNLL": -0.2844127508347434,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 39,
+            "targetId": 418,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.2726227711266427,
+            "deltaNLL": -0.8705391973055292,
+            "changedOrderedLayers": 4,
+            "maxAbsVocabularyShift": 1.496320219904848
+          },
+          {
+            "position": 1,
+            "inputId": 418,
+            "targetId": 31551,
+            "selectedHere": false,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0,
+            "deltaNLL": 0.30171369563604244,
+            "changedOrderedLayers": 17,
+            "maxAbsVocabularyShift": 0.6880821957255536
+          }
+        ]
+      },
+      {
+        "control": "early",
+        "arm": "spread-wrapper",
+        "deltaMeanNLL": -0.2838908558550095,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 39,
+            "targetId": 418,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.2726227711266427,
+            "deltaNLL": -0.86783661839549,
+            "changedOrderedLayers": 4,
+            "maxAbsVocabularyShift": 1.494384688279708
+          },
+          {
+            "position": 1,
+            "inputId": 418,
+            "targetId": 31551,
+            "selectedHere": false,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0,
+            "deltaNLL": 0.30005490668547274,
+            "changedOrderedLayers": 17,
+            "maxAbsVocabularyShift": 0.6844081418207901
+          }
+        ]
+      },
+      {
+        "control": "never",
+        "arm": "prefix-wrapper",
+        "deltaMeanNLL": 0,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 1,
+            "targetId": 1,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 1,
+            "inputId": 1,
+            "targetId": 1,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          }
+        ]
+      },
+      {
+        "control": "never",
+        "arm": "spread-wrapper",
+        "deltaMeanNLL": 0,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 1,
+            "targetId": 1,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 1,
+            "inputId": 1,
+            "targetId": 1,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          }
+        ]
+      },
+      {
+        "control": "late",
+        "arm": "prefix-wrapper",
+        "deltaMeanNLL": -0.31805411528257466,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 0,
+            "targetId": 0,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 1,
+            "inputId": 0,
+            "targetId": 39,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 2,
+            "inputId": 39,
+            "targetId": 227,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.47372445295041976,
+            "deltaNLL": -0.9541623458477275,
+            "changedOrderedLayers": 22,
+            "maxAbsVocabularyShift": 4.175207283690146
+          }
+        ]
+      },
+      {
+        "control": "late",
+        "arm": "spread-wrapper",
+        "deltaMeanNLL": -0.3143488724404122,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 0,
+            "targetId": 0,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 1,
+            "inputId": 0,
+            "targetId": 39,
+            "selectedHere": false,
+            "selectedInPrefix": false,
+            "mixtureWeight": 0,
+            "deltaNLL": 0,
+            "changedOrderedLayers": 0,
+            "maxAbsVocabularyShift": 0
+          },
+          {
+            "position": 2,
+            "inputId": 39,
+            "targetId": 227,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.47372445295041976,
+            "deltaNLL": -0.9430466173212402,
+            "changedOrderedLayers": 22,
+            "maxAbsVocabularyShift": 4.170026077234248
+          }
+        ]
+      },
+      {
+        "control": "held-gold",
+        "arm": "prefix-wrapper",
+        "deltaMeanNLL": -0.5117482879259683,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 39,
+            "targetId": 418,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.2726227711266427,
+            "deltaNLL": -0.8705391973055292,
+            "changedOrderedLayers": 4,
+            "maxAbsVocabularyShift": 1.496320219904848
+          },
+          {
+            "position": 1,
+            "inputId": 418,
+            "targetId": 227,
+            "selectedHere": false,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0,
+            "deltaNLL": -0.15295737854640734,
+            "changedOrderedLayers": 17,
+            "maxAbsVocabularyShift": 0.6880821957255536
+          }
+        ]
+      },
+      {
+        "control": "held-gold",
+        "arm": "spread-wrapper",
+        "deltaMeanNLL": -0.510336014453781,
+        "positions": [
+          {
+            "position": 0,
+            "inputId": 39,
+            "targetId": 418,
+            "selectedHere": true,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0.2726227711266427,
+            "deltaNLL": -0.86783661839549,
+            "changedOrderedLayers": 4,
+            "maxAbsVocabularyShift": 1.494384688279708
+          },
+          {
+            "position": 1,
+            "inputId": 418,
+            "targetId": 227,
+            "selectedHere": false,
+            "selectedInPrefix": true,
+            "mixtureWeight": 0,
+            "deltaNLL": -0.15283541051207195,
+            "changedOrderedLayers": 17,
+            "maxAbsVocabularyShift": 0.6844081418207901
+          }
+        ]
+      }
+    ],
+    "scope": "Independent arithmetic recomputation from complete native receipt with exact invariance controls. Separate independent original-byte model executor proof is required for scientific cross-check. Literal targets only; no quality, general usefulness, staging or training."
+  },
+  "criticIndependentOriginalModel": {
+    "mainFullVocabularyValues": 1376256,
+    "maximumAbsoluteDelta": 3.228e-13,
+    "mainOrderedRouteIDs": 5376,
+    "identityMainExact": 344064,
+    "unexposedExternalExact": 393216,
+    "heldGoldAllArmsExact": 393216,
+    "heldGoldAllRouteTracesExact": true,
+    "originalSourceReplayed": true
+  },
+  "actualCancellation": "Second decoder layer after authenticated original sources; no partial receipt returned.",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 71
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 71
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 71
+    }
+  ],
+  "training": false,
+  "canStage": false,
+  "scope": "Mixed literal-target counterfactual. Two exact replayed full-source external maps, original Granite natural router and normal receiver mixture; no actual Kimi aggregate routing, common learned basis, useful skill, target writes or broader quality.",
+  "nativeCorrectedActualSetup": {
+    "scale": 2,
+    "logicalWorkArea": [
+      400,
+      300
+    ],
+    "nativeSetup": [
+      380,
+      200
+    ],
+    "actualActionAndTypedIDs": true,
+    "visibleOkAndCancel": true,
+    "selectionAndClipboardPreservedOnCancel": true,
+    "independentFullOriginalSourceChoosersAndResult": true
+  },
+  "actualFinalOriginalResponseParity": "Held-gold full receipt byte-identical after result-geometry rebuild; corrected entry only changed native setup, core unchanged.",
+  "legacyRealOlmoeFullReceiptParity": "Full earlier actual source OLMoE even/odd receiver trial [39,418,31551] byte-identical on corrected current executable.",
+  "actualNegativeControls": [
+    "invalid literal IDs",
+    "swapped map",
+    "self-consistent forged gathered adapter",
+    "legacy v4 in wrapper position"
+  ]
+}

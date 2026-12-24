@@ -1,0 +1,110 @@
+{
+  "schema": "weightlab.full-integration-qa/1",
+  "baseline": {
+    "mainFiles": 594,
+    "nativePriorFiles": 287,
+    "olderWeightSmithFiles": 66,
+    "uploadedFiles": 217,
+    "olderIdentical": 14,
+    "olderChanged": 52,
+    "uploadedAdditionalRelativePaths": 151
+  },
+  "current": {
+    "acceptedNativeFiles": 367,
+    "allNativeHead": "83464413adc8997fcd7eb2bc5043f1747b5a20a7",
+    "nativeAcceptedRun": 51594550071,
+    "nativeCommands": 55,
+    "rootReadmeRelativeLinks": 138,
+    "oldRuntimeExportsRemoved": 0,
+    "oldWorkspaceProperties": 108,
+    "newWorkspaceProperties": 120,
+    "oldNamedTestsRemoved": 0,
+    "uniqueMappedFiles": 812,
+    "trackedIncludingMap": 813
+  },
+  "browser": {
+    "bun": "1.5.0",
+    "node": "24.24.0",
+    "canonicalFrozenInstall": true,
+    "canonicalTypecheck": true,
+    "canonicalUnitTests": {
+      "pass": 253,
+      "fail": 0,
+      "skipped": 0
+    },
+    "originalLegacyTests": {
+      "pass": 51,
+      "fail": 0
+    },
+    "untouchedLegacyOnNewerCore": {
+      "pass": 49,
+      "fail": 2,
+      "intentionalCorrections": [
+        "synthetic unhydrated synapses refused",
+        "arbitrary hidden-width profile gain removed"
+      ]
+    },
+    "actualProductionBuild": true,
+    "bundleBudget": [
+      "  Total JS (19 chunks): 1930.8 kB raw | 540.0 kB gzip",
+      "  First-load budget:     382.8 kB / 700 kB gzip",
+      "  Lazy chunks:           14 chunk(s), max 56.8 kB / 150 kB gzip",
+      "Bundle budgets PASSED."
+    ],
+    "actualLoopback": {
+      "schema": "weightlab.loopback-server/1",
+      "bound": "127.0.0.1",
+      "actualProductionEntry": true,
+      "offlineHFRefusals": 3,
+      "hostOriginSiteRefusals": 3,
+      "unknownApiRefused": true,
+      "archivedSourceNotServed": true
+    },
+    "actualChromeIndependent": {
+      "sixActualTabs": true,
+      "real3DCanvas": true,
+      "actualFileChooser": true,
+      "gridEditOriginal": -2,
+      "gridEditAfter": -3.25,
+      "verifiedUntouchedTensor": true,
+      "actualExportReopenedInNative": true,
+      "actualNativeMaterializationReopenedEditedExportedInBrowser": true,
+      "externalRequests": 0,
+      "javascriptExceptions": 0,
+      "visibleSyntheticFixtureLabel": true
+    },
+    "actualDevelopmentLoopback": {
+      "actualDevelopmentEntry": true,
+      "actualSourceModule": true,
+      "remoteDisabled": true,
+      "separateHmrListenerDisabled": true,
+      "actualPort24678AbsentInCIMode": true
+    },
+    "sourceCaptionCorrection": "independent actual production Chrome confirmed synthetic-only badge and center Virtual Stream/virtual byte suffix; local actual file removes synthetic caption and shows actual source",
+    "historicalBrowserDocuments": {
+      "explicitScopeAndNoTrainingNotes": 15,
+      "allOriginalBodiesByteExact": true,
+      "allArchivedOriginalFilesUnchanged": true
+    },
+    "supportedNodeMinimumByLockedVite": "22.12.0"
+  },
+  "actualSharedExchange": {
+    "schema": "weightlab.cross-entry-exchange/1",
+    "browserToNative": {
+      "descriptors": 2,
+      "exactF32Values": 9,
+      "changedCoordinates": 1,
+      "originalUnchanged": true
+    },
+    "nativeToBrowser": {
+      "descriptors": 2,
+      "exactPayloadBytes": 36,
+      "originalShardsUnchanged": true
+    },
+    "differentMoexContractsRefused": true,
+    "training": false
+  },
+  "training": false,
+  "weightsCommitted": false,
+  "scope": "Actual local root package/source verification and independent browser/native hand-off. Hosted exact integrated branch checks remain separately recorded before merge. Older false synthetic assertions intentionally corrected, no model quality or actual owner-PC claim."
+}

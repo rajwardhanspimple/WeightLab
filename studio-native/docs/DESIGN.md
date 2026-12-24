@@ -25,3 +25,9 @@ Native verification on Linux requested a real 912×512 logical client with a sec
 The first two-pane revision preserved the selected tensor, but could silently change a user-adjusted wide splitter after a narrow round trip. The correction records stable wide pane sizes while the wide panels are active, not after resize clamping has begun. At 1280×740, a 231 / 716 / 305 logical-pixel split now returns to the same widths (within one pixel) after 912×512. The real-model witness additionally exercises a pointer drag on the native splitter before narrowing.
 
 **Data-driven 3D vs checkpoint storage.** The original/exploded/layer atlas describes stored tensors. In contrast, the [Measured Route Field](ROUTE-FIELD.md) requires a completed token forward run and represents actual ordered selections. Its paint and hit test use the same clipped, depth-ordered faces; the text table is authoritative when surfaces overlap. The rank diagram intentionally has no fabricated inter-layer edges.
+
+[First-open source workspace](WELCOME-WORKSPACE.md) replaces the empty three-pane layout with useful native source choices until a real local source opens.
+
+[Full canvas focus](CANVAS-FOCUS.md) expands the actual 3D storage view and restores the hierarchy/inspector with the original camera, filter, selection and user-sized splitter.
+
+[Scoped physical decks](SCOPE-DECKS.md) separate explicitly observed encoder and decoder blocks (even with the same ordinal) instead of mixing them into one stack. Labels derive from the actual projected family bounds and can be suppressed at occluded deep zoom, with full scope counts retained in the caption. Exact stored role colors and physical group bytes remain unchanged.

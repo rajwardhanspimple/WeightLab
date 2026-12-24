@@ -1,0 +1,99 @@
+{
+  "schema": "weightlab.kimi-latent-situ-qa/1",
+  "executableSHA256": "d8e0b23c8ebd62cfb6e39712913e82463f9de8f2bbde9aa9052783dc6550d209",
+  "sourceRevision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "sourceRangeUnchanged": true,
+  "fixed": {
+    "schema": "weightlab.kimi-latent-situ-independent-qa/1",
+    "rangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+    "operatorSourceCommit": "5e2296e447b9d076b231f87bc788b67ca693d271",
+    "inputCount": 4,
+    "coordinateCounts": {
+      "input": 14336,
+      "gate": 12288,
+      "up": 12288,
+      "gateActivated": 12288,
+      "upClipped": 12288,
+      "mixed": 12288,
+      "output": 14336
+    },
+    "maxAbsoluteStageErrors": {
+      "input": 0,
+      "gate": 0,
+      "up": 0,
+      "gateActivated": 4.440892098500626e-16,
+      "upClipped": 2.220446049250313e-16,
+      "mixed": 8.881784197001252e-16,
+      "output": 7.105427357601002e-15
+    },
+    "statisticChecks": 56,
+    "training": false,
+    "scope": "One original fixed range and input vectors; reverse compensated binary64 direct coefficient oracle, not runtime kernel parity."
+  },
+  "custom": {
+    "schema": "weightlab.kimi-latent-situ-independent-qa/1",
+    "rangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+    "operatorSourceCommit": "5e2296e447b9d076b231f87bc788b67ca693d271",
+    "inputCount": 2,
+    "coordinateCounts": {
+      "input": 7168,
+      "gate": 6144,
+      "up": 6144,
+      "gateActivated": 6144,
+      "upClipped": 6144,
+      "mixed": 6144,
+      "output": 7168
+    },
+    "maxAbsoluteStageErrors": {
+      "input": 0,
+      "gate": 0,
+      "up": 0,
+      "gateActivated": 4.440892098500626e-16,
+      "upClipped": 3.552713678800501e-15,
+      "mixed": 1.4210854715202004e-14,
+      "output": 4.121147867408581e-13
+    },
+    "statisticChecks": 28,
+    "training": false,
+    "scope": "One original fixed range and input vectors; reverse compensated binary64 direct coefficient oracle, not runtime kernel parity."
+  },
+  "totalInputVectors": 6,
+  "totalStageCoordinates": 135168,
+  "fullCustomReceiptIdenticalAcrossHeaderRepresentations": true,
+  "negativeLocalRefusals": [
+    {
+      "case": "finite-budget",
+      "reason": "Probe values must be finite, magnitude ≤1,000,000"
+    },
+    {
+      "case": "foreign-config",
+      "reason": "Expected exact pinned local metadata file length"
+    },
+    {
+      "case": "modified-range",
+      "reason": "Kimi slice does not match the independently recorded publisher byte range"
+    },
+    {
+      "case": "residual-width",
+      "reason": "Wrong probe hidden width"
+    }
+  ],
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 62
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 62
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 62
+    }
+  ],
+  "training": false,
+  "inference": false,
+  "canStage": false,
+  "correctedVisualAndWorkflowReceiptEqual": true
+}

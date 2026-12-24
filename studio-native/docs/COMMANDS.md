@@ -38,6 +38,26 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Open index catalog without weights. [Offline guide](INDEX-CATALOG.md).
 
+### Replay saved Kimi capsule against local originals
+
+    weightlab-studio --verify-kimi-capsule CAPSULE.moex INDEX CONFIG SHARD02_HEADER SLICE.bin
+
+**Result:** All six stored bytes/roles and original source metadata match; localOriginalReplay is true.
+
+**Limit:** One original range, not the whole shard or checkpoint.
+
+**In Studio:** Replay saved Kimi capsule against originals. [Offline guide](KIMI-MOEX-V4.md).
+
+### Inspect verified pinned Kimi capsule
+
+    weightlab-studio --inspect-kimi-capsule CAPSULE.moex
+
+**Result:** V4 six-plane source manifest and exact pin-matched receipt.
+
+**Limit:** No local-original replay, router, target authority or whole-model inference.
+
+**In Studio:** Inspect saved Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
+
 ### Inspect one verified Kimi MXFP4 block
 
     weightlab-studio --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP
@@ -154,6 +174,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Write a new file
 
+### Write lossless pinned Kimi latent capsule
+
+    weightlab-studio --export-kimi-capsule INDEX CONFIG SHARD02_HEADER SLICE.bin NEW.moex
+
+**Result:** New v4 file containing six original physical planes, exact verified readback and full digest.
+
+**Limit:** No source mutation, target binding, general import or overwrite.
+
+**In Studio:** Export pinned Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
+
 ### Save a declared coordinate expert
 
     weightlab-studio --export-projected-expert SOURCE.moex RECEIVER.moex even|odd NEW.moex
@@ -176,7 +206,143 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
 
+### Inspect authenticated original Qwen3.6 selected ranges
+
+    weightlab-studio --inspect-qwen36-source EVIDENCE_DIRECTORY
+
+**Result:** Official pinned config/index/two headers and three exact original BF16 range receipts.
+
+**Limit:** No whole shard, checkpoint, target binding or runtime.
+
+**In Studio:** Inspect original Qwen3.6 source evidence. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
+
 ## Run a fresh calculation
+
+### Calculate original Qwen isolated slot and diagnostic router
+
+    weightlab-studio --probe-qwen36-source EVIDENCE_DIRECTORY [VECTORS.json]
+
+**Result:** Full original slot0 SwiGLU response, actual 256 stored router logits, full softmax and selected top8.
+
+**Limit:** Explicit hidden vectors, FP64 lower-slot tie convention, no tokens or original runtime/target writes.
+
+**In Studio:** Probe original Qwen3.6 isolated slot and router. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
+
+### Compare declared Kimi budgets against real Qwen geometry
+
+    weightlab-studio --study-kimi-qwen36-budget CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIRECTORY [VECTORS.json]
+
+**Result:** Two explicit H2048/F512 budgets, actual isolated original Qwen reference/router, exact global standard-SwiGLU ray witness.
+
+**Limit:** No shared basis, actual model/quality or target writes; exact algebra rejection only specific declared full wrapper.
+
+**In Studio:** Compare Kimi budgets to original Qwen3.6 slot. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
+
+### Matched router policy bench for full Kimi wrappers
+
+    weightlab-studio --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]
+
+**Result:** Seven complete source-authenticated receiver runs, actual same-policy exposure and matched target NLL effects.
+
+**Limit:** No training, weight writes, original Kimi routed aggregate, shared basis or quality. Explicit fixed score only.
+
+**In Studio:** Compare matched router policies for full Kimi wrappers. [Offline guide](KIMI-WRAPPER-ROUTER.md).
+
+### Compare two full Kimi external wrappers in the same Granite receiver
+
+    weightlab-studio --kimi-wrapper-receiver GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... [--full-logits]
+
+**Result:** Fresh original/identity/prefix/spread conditions with original parent replay, exact router exposure, target NLL/ranked routes.
+
+**Limit:** Read-only one pinned receiver and two fixed maps. No Kimi aggregate routing, shared basis, training, staging, general usefulness or model quality.
+
+**In Studio:** Compare Kimi wrappers in the pinned Granite receiver. [Offline guide](KIMI-WRAPPER-RECEIVER.md).
+
+## Write a new file
+
+### Write a portable external coordinate wrapper
+
+    weightlab-studio --export-kimi-wrapper CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin WIDTH prefix|spread NEW.moex
+
+**Result:** Complete new derived v5 wrapper, original pins, exact gathered-word replay and full digest.
+
+**Limit:** No staging, overwrite, smaller inner widths or shared basis.
+
+**In Studio:** Save declared Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
+
+## Inspect stored structure
+
+### Inspect Kimi external wrapper storage
+
+    weightlab-studio --inspect-kimi-wrapper WRAPPER.moex
+
+**Result:** Nine stored chunks, original expert and norm pins; declared map and digests.
+
+**Limit:** Gathered adapter provenance is not replayed.
+
+**In Studio:** Inspect Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
+
+### Replay external wrapper source parents
+
+    weightlab-studio --verify-kimi-wrapper WRAPPER.moex CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin
+
+**Result:** Rebuild exact map, all nine chunks and full canonical file.
+
+**Limit:** This authenticates derivation, not recipient compatibility or useful skill.
+
+**In Studio:** Replay Kimi external wrapper parents. [Offline guide](KIMI-MOEX-V5.md).
+
+## Run a fresh calculation
+
+### Calculate stored Kimi external wrapper responses
+
+    weightlab-studio --probe-kimi-wrapper WRAPPER.moex [VECTORS.json]
+
+**Result:** Five explicit mathematical stages, per-input exact selected coordinates and norm witness.
+
+**Limit:** Stored math only; no fresh parent replay, actual router, quality or staging.
+
+**In Studio:** Probe Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
+
+### Compare two declared smaller Kimi coordinate budgets
+
+    weightlab-studio --study-kimi-budget CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin RECEIVER.moex [VECTORS.json]
+
+**Result:** Exact gathered external source wrapper, verified full injection/readback, physically restricted latent/FF budget, source-only errors and separate receiver responses.
+
+**Limit:** No outcome-selected map, learned basis, actual router or quality, standard SwiGLU equivalence or staging.
+
+**In Studio:** Compare declared smaller Kimi residual budgets. [Offline guide](KIMI-RESIDUAL-BUDGET.md).
+
+### Compute a Kimi single-slot residual counterfactual
+
+    weightlab-studio --probe-kimi-residual CAPSULE.moex INDEX CONFIG SHARD02_HEADER ADAPTERS.bin [VECTORS.json]
+
+**Result:** Ten stages, original BF16 adapter ranges, unit-mixture post-output RMS and residual-coordinate output.
+
+**Limit:** One fixed unit mixture. No real router, aggregate or additive marginal output, adapters outside pinned range, kernel parity, target edits or model quality.
+
+**In Studio:** Probe Kimi unit-mix residual counterfactual. [Offline guide](KIMI-UNIT-RESIDUAL.md).
+
+### Probe a pinned Kimi v4 operator
+
+    weightlab-studio --probe-kimi-capsule CAPSULE.moex [VECTORS.json]
+
+**Result:** The same seven-stage isolated mathematical SiTU receipt as the original-range command.
+
+**Limit:** Latent-only FP64, no adapters/router/target/kernel parity.
+
+**In Studio:** Probe saved Kimi latent capsule. [Offline guide](KIMI-MOEX-V4.md).
+
+### Calculate one pinned Kimi latent SiTU response
+
+    weightlab-studio --kimi-latent-probe INDEX CONFIG SHARD02_HEADER SLICE.bin [VECTORS.json]
+
+**Result:** weightlab.kimi-latent-situ/1 with exact local range provenance and seven binary64 mathematical stages.
+
+**Limit:** One isolated 3584-wide latent expert only. No original kernel parity, external adapter, router, compatible target basis, staging, or model quality.
+
+**In Studio:** Probe pinned Kimi latent SiTU. [Offline guide](KIMI-LATENT-SITU.md).
 
 ### Probe a standalone derived operator
 

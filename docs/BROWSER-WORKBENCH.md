@@ -1,0 +1,34 @@
+# Integrated browser workbench
+
+The active browser source is at repository root, drawn from the more recent uploaded W8SMITH2- snapshot. Its original 99 TypeScript/TSX/CSS source files and every original WeightSmith runtime export are accounted for in [the file audit](FILE-INTEGRATION-MAP.json). The older original folder is not the current browser entry point. Native Studio is a separate C++ executable; it is not running browser JavaScript and the root local server does not control the native process.
+
+## Start locally
+
+Install Node.js 22.12 or newer (the integration QA pins 24.24.0) and Bun 1.5.0. Run `bun install --frozen-lockfile --ignore-scripts`, `bun run lint`, `bun run test`, `bun run build`, `bun run check-bundle`, `bun run dev`. Visit http://127.0.0.1:3000. For production use `NODE_ENV=production` and `bun run start` after the build (set environment variable in your shell). The server binds loopback, rejects nonmatching Host/Origin and cross-site requests, and uses local system fonts. Development middleware disables Vite's separate HMR WebSocket listener; refresh the local browser after edits. No remote service is needed for local file use or synthetic verification.
+
+The source retains six original workspaces (Studio, MoE3D, Gradients, Ablation, Diff & Merge, Metadata & Ledger), seven original lenses (model, neuron, heightmap, DAG, heatmap, distribution, grid), original 3D geometry and byte layouts, copy-on-write edits, formats, export, profile/strategy and developed additional research panels. See comprehensive [root README](../README.md) and [actual code](../src/). Root commands, all source tests and bundle budget run on the canonical active implementation, not generated historical dist.
+
+Historical [Development](../Development.md), [Progress](../Progress.md), [architecture conventions](../MoE_Arch_Standardization.md), [CONTEXT sections](../CONTEXT.md) and [known bugs](../BUGS.md) retain original author content. Treat claims contained in them as historical, not current verified performance, model identity or accuracy. [Original weightsmith/](../weightsmith/) remains frozen and independently built/tested for reproducibility.
+
+## Native file handoff
+
+Use either the native executable directly or run the optional root conveniences `bun run native:configure`, `bun run native:build`, `bun run native:launch` once CMake, Qt and a compiler are installed. The browser **Native Studio** button opens local file hand-off guidance, not a shell, embedded webview, or socket to the native program. The native Studio File Scope makes its supported read/write contract explicit.
+
+1. In the browser open a complete supported local SafeTensors file; make the intended copy-on-write edits. Use Export & Verify → SafeTensors and save a *new* file. Do not replace the original.
+2. In native Studio open that saved file, select the matching tensor and exact descriptor/values. Native editing still requires its own explicit supported binding and witnesses. Native never treats the browser's file as general model quality evidence.
+3. For supported materialized local SafeTensors shard sets, native can write a new single-file checkpoint which the browser can parse. Exact shape/dtype/payload identities matter, not equal header serialization or provenance inferred from a name.
+4. Browser MOEX header v1 and native MOEX v2–v5 are deliberately different versioned contracts. Each rejects unknown formats instead of silent conversion. A native v2 source-bound operation requires a verified native binding; a browser v1 is not a compatible target or full model.
+
+Actual automated cross-entry witness: `bun run verify:exchange NATIVE_CONSOLE_EXECUTABLE SYNTHETIC_FIXTURE_DIRECTORY`. It creates only tiny synthetic SafeTensors, performs an actual browser edit/export and native exact-value read, performs an actual native materialize-new-file operation and browser readback, proves both original shard files unchanged and the unsupported v1/v2 format boundary rejected. No weights downloaded or training. See [native guide](../studio-native/docs/COMMANDS.md) for other operations.
+
+## Optional live source
+
+Default `WEIGHTLAB_ENABLE_HF=0`: all Hugging Face model/status/slice endpoints refuse before network requests. If you deliberately want remote SafeTensors range reads, set `WEIGHTLAB_ENABLE_HF=1` locally and restart the loopback server. An optional `HF_TOKEN` environment value is handled only server-side for the official Hub origin; credentials are never forwarded to CDN redirects, displayed, committed, or bundled. Redirects are restricted to HTTPS official Hub/CDN domains. API responses use private no-store caching. Do not expose this local server to the network.
+
+The reader resolves the official repository's immutable commit SHA once per server session, includes that revision in the displayed source identity and slice requests, requires strict HTTP 206 Content-Range with exact total/length, caps headers, metadata and payload ranges, checks shape/dtype/byte extent at actual slice time, and rejects stale revision/cross-source/template mismatch. Indexed and representative template layouts remain provisional; exact individual descriptors and raw ranges do not establish an authenticated full checkpoint. Generic U8 stays raw unless an explicit recognized ModelOpt NVFP4 profile and verified sidecar geometry support the declared encoding. Complete runnable model export from partial live catalogs is deliberately refused; materialize and open the complete local file. Eligible isolated archive bytes remain a separate supported operation. Actual remote publisher runtime is not tested by the offline mocked HTTP controls.
+
+## Historical and corrected overlap
+
+Two older test assertions required misleading behavior: fabricated unhydrated synapses and artificial fixed gain from the legacy probe's extra architecture-dependent multiplier. The newer original upload keeps the real geometry/connection data when hydrated and computes finite measured probe bands without that arbitrary gain. Original untouched tests remain visible and runnable in the preserved source; the current workbench uses independently tested corrected assertions. See [collision decisions](FULL-INTEGRATION.md).
+
+User-selected explicit tensor/gradient arithmetic is an offline analytical/editing tool, not automatic training. Synthetic demo checkpoints, heuristic estimates, caller BYOT telemetry and true source payloads must remain distinct. Model-quality or learned hidden-basis claims require separate experiments.

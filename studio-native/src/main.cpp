@@ -6,6 +6,7 @@
 #include "batch-plan.hpp"
 #include "route-field.hpp"
 #include "studio.hpp"
+#include "atlas-scope-layout.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
 #include "score-math.hpp"
@@ -17,6 +18,10 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QSplitter>
+#include <QtWidgets/QShortcut>
+#include <QtWidgets/QStyleOptionButton>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
@@ -36,9 +41,9 @@ void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
 void screenshot(MainWindow&w,const QString&dir,const QString&name){QApplication::processEvents();w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
 void putNew(const QString&p,const QByteArray&b){QFile f(p);assertTest(f.open(QIODevice::WriteOnly|QIODevice::NewOnly),"new fixture file");assertTest(f.write(b)==b.size(),"write fixture file");}
-QByteArray smallGguf(){
+QByteArray smallGguf(quint32 version=3){
     QByteArray b="GGUF";auto u32=[&](quint32 x){char c[4];qToLittleEndian<quint32>(x,reinterpret_cast<uchar*>(c));b.append(c,4);};auto u64=[&](quint64 x){char c[8];qToLittleEndian<quint64>(x,reinterpret_cast<uchar*>(c));b.append(c,8);};auto str=[&](QByteArray s){u64(s.size());b+=s;};
-    u32(3);u64(1);u64(1);str("general.architecture");u32(8);str("fixture");str("blk.0.attn_q.weight");u32(2);u64(2);u64(3);u32(0);u64(0);
+    u32(version);u64(1);u64(1);str("general.architecture");u32(8);str("fixture");str("blk.0.attn_q.weight");u32(2);u64(2);u64(3);u32(0);u64(0);
     while(b.size()%32)b.append('\0');
     for(float f:{1.f,-2.f,3.f,-4.f,5.f,6.f}){quint32 bits;std::memcpy(&bits,&f,4);u32(bits);}return b;
 }
@@ -78,6 +83,17 @@ void verifyRoleTaxonomy(){
       {"decoder.block.2.layer.1.EncDecAttention.q.weight","Attention","Decoder block",2,-1},
       {"encoder.block.2.layer.1.mlp.not_router.weight","Other","Encoder block",2,-1},
       {"model.layers.0.block_sparse_moe.input_linear.weight","Expert","Language layer",0,-1},
+      {"gpt_neox.layers.5.mlp.dense_h_to_4h.weight","Feedforward","Language layer",5,-1},
+      {"gpt_neox.layers.3.mlp.dense_4h_to_h.bias","Feedforward","Language layer",3,-1},
+      {"gpt_neox.layers.2.attention.query_key_value.weight","Attention","Language layer",2,-1},
+      {"gpt_neox.layers.7.attention.dense.bias","Attention","Language layer",7,-1},
+      {"gpt_neox.layers.0.input_layernorm.bias","Norm","Language layer",0,-1},
+      {"gpt_neox.layers.0.post_attention_layernorm.weight","Norm","Language layer",0,-1},
+      {"gpt_neox.embed_in.weight","Embedding","Non-layer",-1,-1},{"embed_out.weight","Output","Non-layer",-1,-1},{"gpt_neox.final_layer_norm.bias","Norm","Non-layer",-1,-1},
+      {"gpt_neox.layers.4.mlp.dense_h_to_4h_extra.weight","Other","Language layer",4,-1},
+      {"gpt_neox.layers.0.mlp.gate.weight","Other","Language layer",0,-1},
+      {"gpt_neox.layers.0.attention.unknown.weight","Other","Language layer",0,-1},
+      {"fake_gpt_neox.layers.2.mlp.dense_h_to_4h.weight","Other","Non-layer",-1,-1},
       {"lm_head.weight","Output","Non-layer",-1,-1},{"model.norm.weight","Norm","Non-layer",-1,-1},{"model.layers.4.mlp.down_proj.weight","Feedforward","Language layer",4,-1}};
     for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
 }
@@ -113,16 +129,27 @@ void verifyRoleTaxonomy(){
 #include "token-contrast-tests.inc"
 #include "route-field-tests.inc"
 #include "router-factorial-tests.inc"
+#include "kimi-wrapper-factorial-tests.inc"
 #include "foreign-token-tests.inc"
+#include "kimi-wrapper-receiver-tests.inc"
 #include "cohort-tests.inc"
 #include "policy-cohort-tests.inc"
 #include "workspace-scope-tests.inc"
+#include "welcome-tests.inc"
+#include "canvas-focus-tests.inc"
 #include "hierarchy-tests.inc"
 #include "narrow-tests.inc"
 #include "batch-plan-tests.inc"
 #include "kimi-preflight-tests.inc"
 #include "kimi-block-tests.inc"
+#include "kimi-latent-tests.inc"
+#include "kimi-capsule-tests.inc"
+#include "kimi-residual-tests.inc"
+#include "kimi-budget-tests.inc"
+#include "qwen36-tests.inc"
+#include "kimi-wrapper-tests.inc"
 #include "linked-atlas-tests.inc"
+#include "scope-deck-tests.inc"
 #include "router-bias-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
@@ -133,10 +160,10 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyKimiV4SyntheticGuards(tmp.path());verifyKimiCapsuleCompactReceipt(a,proof);verifyKimiResidualView(a,proof);verifyKimiBudgetView(a,proof);verifyQwen36Controls(a,fd,proof);verifyKimiWrapperSyntheticGuards(tmp.path());verifyKimiWrapperView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyKimiWrapperFactorialUI(a,fd,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyCanvasFocus(a,fd.filePath("small.safetensors"),proof);verifyForeignTokenTrial(a,fd,proof);verifyKimiWrapperReceiverControls(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
-    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
+    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);verifyScopeDeckLayout(a,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
     verifyWidthStudy(a,exportPath,tmp.path(),proof);verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
@@ -206,7 +233,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     w.resize(1100,730);a.processEvents();screenshot(w,proof,"14-dense-compact.png");assertTest(w.inspectorNoOverlap(),"dense inspector no overlap");
     w.resize(1092,560);a.processEvents();w.viewport()->repaint();
     assertTest(w.size()==QSize(1092,560)&&w.viewport()->height()>=210&&w.inspectorNoOverlap(),"1092x560 logical short desktop fits without clipping");
-    auto*sc=w.findChild<QScrollArea*>();QPushButton*transfer=nullptr;
+    QScrollArea*sc=nullptr;for(auto*area:w.findChildren<QScrollArea*>())if(area->accessibleName()=="Scrollable selection inspector")sc=area;QPushButton*transfer=nullptr;
     for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Compare incoming expert")transfer=btn;
     assertTest(sc&&transfer&&sc->verticalScrollBar()->maximum()>0,"short inspector offers remaining controls by scroll");
     sc->verticalScrollBar()->triggerAction(QAbstractSlider::SliderToMaximum);a.processEvents();
@@ -243,6 +270,22 @@ int main(int argc,char**argv){
     std::cerr<<"Use --help [EXACT_COMMAND] or --workflow-guide --json.\n";return 2;
   }
   if(argc>=2&&QByteArray(argv[1])=="--foreign-router-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=6&&a.size()!=7)||(a.size()==7&&a[6]!="--full-logits")){std::cerr<<"Usage: --foreign-router-factorial BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto r=studyRouterFactorial(a[2],a[3],parseReplayTokens(a[4]),checkedRouterBias(a[5]),a.size()==7);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3){std::cerr<<"Usage: --inspect-qwen36-source EVIDENCE_DIRECTORY\n";return 2;}try{std::cout<<QJsonDocument(inspectQwen36Source(a[2])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--probe-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3&&a.size()!=4){std::cerr<<"Usage: --probe-qwen36-source EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(probeQwen36Source(a[2],a.value(3))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--study-kimi-qwen36-budget"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8&&a.size()!=9){std::cerr<<"Usage: --study-kimi-qwen36-budget CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{auto r=studyKimiQwen36Budget(a[2],a[3],a[4],a[5],a[6],a[7],a.value(8));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-wrapper-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=12&&!(a.size()==13&&a[12]=="--full-logits")){std::cerr<<"Usage: --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto ids=parseReplayTokens(a[10]);auto r=studyKimiWrapperFactorial(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],ids,checkedRouterBias(a[11]),a.size()==13);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-wrapper-receiver"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=11&&!(a.size()==12&&a[11]=="--full-logits")){std::cerr<<"Usage: --kimi-wrapper-receiver GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... [--full-logits]\n";return 2;}try{auto ids=parseReplayTokens(a[10]);auto r=studyKimiWrapperReceiver(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],ids,a.size()==12);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--export-kimi-wrapper"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=10){std::cerr<<"Usage: --export-kimi-wrapper CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin WIDTH prefix|spread NEW.moex\n";return 2;}try{bool ok=false;int h=a[7].toInt(&ok);require(ok&&(a[8]=="prefix"||a[8]=="spread"),"Use positive integer width and prefix|spread");auto r=exportKimiWrapper(a[2],a[3],a[4],a[5],a[6],h,a[8]=="spread",a[9]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-kimi-wrapper"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3){std::cerr<<"Usage: --inspect-kimi-wrapper WRAPPER.moex\n";return 2;}try{std::cout<<QJsonDocument(inspectKimiWrapper(a[2])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--verify-kimi-wrapper"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8){std::cerr<<"Usage: --verify-kimi-wrapper WRAPPER.moex CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin\n";return 2;}try{auto r=verifyKimiWrapper(a[2],a[3],a[4],a[5],a[6],a[7]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--probe-kimi-wrapper"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3&&a.size()!=4){std::cerr<<"Usage: --probe-kimi-wrapper WRAPPER.moex [VECTORS.json]\n";return 2;}try{auto r=probeKimiWrapper(a[2],a.size()==4?a[3]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--study-kimi-budget"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8&&a.size()!=9){std::cerr<<"Usage: --study-kimi-budget CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin RECEIVER.moex [VECTORS.json]\n";return 2;}try{auto r=studyKimiResidualBudget(a[2],a[3],a[4],a[5],a[6],a[7],a.size()==9?a[8]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--probe-kimi-residual"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=7&&a.size()!=8){std::cerr<<"Usage: --probe-kimi-residual CAPSULE.moex INDEX CONFIG SHARD02_HEADER ADAPTERS.bin [VECTORS.json]\n";return 2;}try{auto r=probeKimiUnitResidual(a[2],a[3],a[4],a[5],a[6],a.size()==8?a[7]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--export-kimi-capsule"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=7){std::cerr<<"Usage: --export-kimi-capsule INDEX CONFIG SHARD02_HEADER SLICE.bin NEW.moex\n";return 2;}try{const QFileInfo dst(a[6]);require(a[6].endsWith(".moex",Qt::CaseInsensitive)&&!dst.exists()&&!dst.isSymLink(),"Choose a new .moex path; no overwrite");auto cat=readCatalog(a[2]);auto meta=readKimiMetadata(cat,a[3],a[4]);auto r=exportKimiCapsule(readKimiRegion(cat,meta,a[5]),a[6]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--inspect-kimi-capsule"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3){std::cerr<<"Usage: --inspect-kimi-capsule CAPSULE.moex\n";return 2;}try{std::cout<<QJsonDocument(inspectKimiCapsule(a[2])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--verify-kimi-capsule"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=7){std::cerr<<"Usage: --verify-kimi-capsule CAPSULE.moex INDEX CONFIG SHARD02_HEADER SLICE.bin\n";return 2;}try{auto cat=readCatalog(a[3]);auto meta=readKimiMetadata(cat,a[4],a[5]);auto r=verifyKimiCapsule(a[2],readKimiRegion(cat,meta,a[6]));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--probe-kimi-capsule"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3&&a.size()!=4){std::cerr<<"Usage: --probe-kimi-capsule CAPSULE.moex [VECTORS.json]\n";return 2;}try{auto r=probeKimiCapsule(a[2],a.size()==4?a[3]:QString{});std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-latent-probe"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6&&a.size()!=7){std::cerr<<"Usage: --kimi-latent-probe INDEX CONFIG SHARD02_HEADER SLICE.bin [VECTORS.json]\n";return 2;}try{auto cat=readCatalog(a[2]);auto meta=readKimiMetadata(cat,a[3],a[4]);auto region=readKimiRegion(cat,meta,a[5]);auto result=probeKimiLatent(region,a.size()==7?a[6]:QString{});std::cout<<QJsonDocument(result).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-map"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: --kimi-storage-map INDEX CONFIG SHARD02_HEADER SLICE.bin\n";return 2;}try{auto cat=readCatalog(a[2]);auto meta=readKimiMetadata(cat,a[3],a[4]);auto region=readKimiRegion(cat,meta,a[5]);QJsonArray matrices;for(const auto&m:region.matrix)matrices<<kimiStorageMap(m);QJsonObject result{{"schema","weightlab.kimi-storage-maps/1"},{"regionSHA256",region.sourceDigest},{"wholeShardVerified",false},{"matrices",matrices},{"training",false},{"canStage",false}};std::cout<<QJsonDocument(result).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=9){std::cerr<<"Usage: --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP\n";return 2;}try{bool x=false,y=false;const int row=a[7].toInt(&x),g=a[8].toInt(&y);require(x&&y,"Use a zero-based row and group");const QStringList roles{"w1","w2","w3"};int k=roles.indexOf(a[6]);require(k>=0,"Select physical matrix w1, w2 or w3");auto cat=readCatalog(a[2]);const auto m=readKimiMetadata(cat,a[3],a[4]);auto data=readKimiRegion(cat,m,a[5]);std::cout<<QJsonDocument(kimiStorageBlock(data,k,row,g)).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-expert-preflight"){

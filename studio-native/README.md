@@ -19,6 +19,7 @@ On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config 
  
 - [Routed Response Lab](docs/ROUTED-STUDY.md) compares the pinned trained Granite Base MoE block and two reported same-architecture expert conditions on explicit diagnostic vectors, without writing weights or rerunning a token holdout.
  
+- **Focus canvas** (Alt+5) maximizes real 3D storage geometry while preserving selection, camera and user-sized panels; [focus controls](docs/CANVAS-FOCUS.md) and [observed architecture coverage](docs/ARCHITECTURE-COVERAGE.md).
 - **Tensor Focus** (Alt+4) opens a dedicated, orbitable stored-shape plate with exact source ranges, peer selection and a return to the original camera. See [Tensor Focus](docs/TENSOR-FOCUS.md).
 
 - Local SafeTensors and little-endian GGUF v2/v3 header parsing, with bounded, validated file ranges. No whole-model load for inspection; preview is a bounded exact prefix, and unsupported quantized layouts display raw bytes rather than invented weights.
@@ -169,3 +170,26 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Prespecified matched-policy cohort and measured limits](docs/RUN-LEDGER.md): both paired intervals included zero on 13 short article windows.
 
 [File scope](docs/FILE-SCOPE.md) identifies the active file, its proven limits, and available actions. Use Ctrl+K → Explain current file scope for the same panel.
+
+[Measured Kimi latent SiTU diagnostic](docs/KIMI-LATENT-SITU.md) evaluates the two pinned nonlinear limbs from authenticated six-plane MXFP4 bytes using explicit latent coordinates. It cannot stage a target or execute the full Kimi model.
+
+[GPT-NeoX / Pythia atlas coverage](docs/NEOX-ATLAS.md) adds explicit layer and dense FFN roles over the original stored descriptors.
+
+[First-open source workspace](docs/WELCOME-WORKSPACE.md) offers authentic local/model, index-only, imported evidence and offline guidance before entering the atlas.
+
+[MOEX v4 pinned Kimi latent source](docs/KIMI-MOEX-V4.md) preserves the six authenticated MXFP4 planes and explicit SiTU contract, with no target write authority.
+
+[Original Kimi shared adapter unit-mix diagnostic](docs/KIMI-UNIT-RESIDUAL.md) computes the authenticated BF16 layer projections and post-unit-mix RMSNorm around the pinned source operator.
+
+[Declared smaller Kimi residual budgets](docs/KIMI-RESIDUAL-BUDGET.md) compare exact full-source external coordinate gathers against smaller physically restricted source axes, without a learned basis or target edit. The tested smaller internal budgets exhibit substantial source-response loss.
+
+[MOEX v5 declared Kimi full-latent external wrapper](docs/KIMI-MOEX-V5.md) uses exact original packed expert/norm and gathered shared BF16 external coordinates, with full original-source replay kept separate from standalone integrity and mathematical probe. No normal receiver or target authority.
+
+[Read-only full Kimi wrapper receiver trial](docs/KIMI-WRAPPER-RECEIVER.md) compares two fully replayed declared external maps under unchanged Granite natural routing, exact independent identity and causal exposure. Literal controls produce mixed target-conditioned outcomes; they do not establish useful transfer.
+
+[Distinct physical scope decks](docs/SCOPE-DECKS.md) spatially separate actual encoder, decoder, language and non-layer/other families when explicitly named; no inferred connections, exact stored role groups and precise same-ordinal drill-down. Short measured rank tables retain complete values and exact selected result/route state.
+
+[Full Kimi wrapper matched router policy](docs/KIMI-WRAPPER-ROUTER.md) isolates source response effects under the same original or explicitly offset Granite receiver policy, retains both maps, and measures literal target effects without training or model edits.
+
+- [Pinned original Qwen3.6 selected original range and Kimi comparison](docs/KIMI-QWEN36-COMPATIBILITY.md) measures original isolated Qwen and both declared fixed source maps; the exact nonzero ray rejects same-coordinate global finite bias-free SwiGLU equivalence only, not all approximate or other operators.
+- [Historical independently verified research and build runs](docs/HISTORICAL-VERIFIED-RUNS.md) and [declared native acceptance matrix](docs/NATIVE-ACCEPTANCE-MATRIX.md) distinguish actual stored source and mathematical evidence from synthetic tests and unsupported cases.

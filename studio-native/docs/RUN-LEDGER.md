@@ -8,7 +8,7 @@ This guide covers the private native Studio, not historical browser experiments.
 |---|---|---|
 | Where is a tensor or slot actually stored? | [Index catalog](INDEX-CATALOG.md), [Expert orbit](EXPERT-ORBIT.md), [Linked atlas](LINKED-ATLAS.md), [tensor focus](TENSOR-FOCUS.md) | Verified files can give exact shapes and byte locations. An index by itself gives only named membership. Neither is a signal-flow trace. |
 | What happened in a previously recorded evaluation? | [Evidence Desk](EVIDENCE-DESK.md) and [observed routing](OBSERVED-ROUTING.md) | Reads existing measurements, provenance and controls. It does not replay inference. An interval that crosses zero is not evidence of an improvement. |
-| How does an isolated trained expert respond now? | [Probe Lab](PROBE-LAB.md), [width study](WIDTH-STUDY.md), [routed operator](ROUTED-STUDY.md) | Fresh arithmetic on the specified hidden vectors, scoped to the supported expert/operator. A dimensional match does not establish semantic equivalence. |
+| How does an isolated trained expert respond now? | [Probe Lab](PROBE-LAB.md), [width study](WIDTH-STUDY.md), [routed operator](ROUTED-STUDY.md), [Kimi latent SiTU](KIMI-LATENT-SITU.md) | Fresh arithmetic on the specified hidden vectors, scoped to the supported expert/operator. A dimensional match does not establish semantic equivalence. |
 | What happens to literal next-token predictions? | [First block](CAUSAL-BLOCK-REPLAY.md), [original 24-layer scores](WHOLE-TOKEN-SCORE.md), [controlled conditions](TOKEN-CONDITIONS.md), [fixed router offset](ROUTER-OFFSET.md) | First-block replay stops before the full model; whole-model modes compute target NLL for one pinned Granite model and a bounded sequence. Gains may reverse for a different target. No training, text generation or corpus quality claim. |
 | Can I see measured routing change? | [Route field](ROUTE-FIELD.md) | The interactive 3D field compares *ordered routes from a fresh supported run*; empty cells are not probabilities. The recorded-report histogram is a separate view. |
 | Can this source be transported without guessing? | [Exact contraction](EXACT-CHANNEL-FOLD.md), [transfer contracts](NO-TRAINING-TRANSFERS.md), [Kimi preflight](KIMI-EXPERT-PREFLIGHT.md) | Assessment is not staging. Look for the exact lineage/basis, operator, physical witnesses and explicit limitations. A Kimi metadata preflight never enables transfer. |
@@ -71,3 +71,27 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Prespecified matched router cohort](ROUTER-COHORT-PROTOCOL.md) uses thirteen four-ID windows; seven model conditions run per article with fixed +ln(2). Compare each foreign map with the original under the same router policy.
 
 [Matched-policy cohort results](QA-ROUTER-POLICY-COHORT.json): 13 predeclared articles, 39 known targets and 273 scores. All 13 separate runs matched the grouped implementation; native clipboard matched CLI. Adding +ln(2) raised exposure from 6 to 11 articles, but neither matched-offset interval excludes zero: even +0.08036 [−0.04513, +0.27295]; odd +0.10659 [−0.00487, +0.28114] nats. This is not a generally useful-transplant result.
+
+[Read-only Kimi latent SiTU](KIMI-LATENT-SITU.md) computes the seven mathematical stage arrays from the authenticated original 17.5 MB group32 range. This is separate from [raw coefficient visualization](KIMI-MXFP4.md), v2/v3 expert interchange, or a model-quality experiment. It does not establish original runtime parity or cross-model grounding.
+
+[GPT-NeoX atlas](NEOX-ATLAS.md) classifies explicit stored names, never an inferred inference graph or universal target layout.
+
+[Welcome and source capability QA](WELCOME-WORKSPACE.md) checks native entry choices and exact source classes, including GGUF v2/v3. This is UI and file-type correctness, not a scientific quality run.
+
+[MOEX v4](KIMI-MOEX-V4.md) writes exactly the original verified packed-source planes and an explicit SiTU contract; inspecting a pinned range, replaying originals and fresh mathematical probing are distinct operations. No conversion or target stage.
+
+[Fixed unit-mix residual counterfactual](KIMI-UNIT-RESIDUAL.md) is a fresh original-byte mathematical calculation using actual shared layer adapters after explicit unit mixing, not token routing or additive contribution.
+
+[Full atlas focus](CANVAS-FOCUS.md) is a native visual state operation, not a model execution. [Architecture coverage](ARCHITECTURE-COVERAGE.md) identifies observed independent descriptor/byte controls and a same-host index workload, not performance on a user's hardware or a universal accuracy estimate.
+
+[Declared Kimi coordinate budgets](KIMI-RESIDUAL-BUDGET.md) compute fresh full external-map and physically restricted source responses against the same caller vectors. Both prespecified maps are reported; actual independent receiver response is separate. This is an unfavorable smaller-budget experiment, not evidence of a useful transplant.
+
+[Declared Kimi external wrapper MOEX v5](KIMI-MOEX-V5.md): write a new portable full-latent operator under the explicit prefix/spread map; inspect stored validity; independently replay every gathered original word; fresh stored mathematics. These are distinct operations. Standalone checksums do not prove original parent derivation, source-to-target semantics or quality.
+
+[Full Kimi wrapper in a pinned Granite receiver](KIMI-WRAPPER-RECEIVER.md) is a fresh read-only four-condition natural-router study of a hypothetical single-slot response, not the original Kimi aggregate routing or a weight edit. Both parent maps are authentically replayed before any receiver scoring. Copied identity and before-exposure full-distribution controls must be exact.
+
+[Physical scope decks](SCOPE-DECKS.md) show distinct stored scope families without inferred edges. No model run. The [recent finalized run ledger](RECENT-VERIFIED-RUNS.md) records exact independently accepted source and CI, corrections, controls and evidence boundaries; it does not reconstruct every historical invocation.
+
+[Matched router policy for full Kimi wrappers](KIMI-WRAPPER-ROUTER.md) computes original, exact independent identity, two source maps under natural routing, original under fixed offset and both maps under the same fixed offset. Compare within matched policy; no natural/offset mismatch, training or stage.
+
+- [Original Qwen3.6 and source compatibility](KIMI-QWEN36-COMPATIBILITY.md) separates source-byte inspection, fresh isolated original reference and exact mathematical non-equivalence. [Historical verified research/build runs](HISTORICAL-VERIFIED-RUNS.md), [recent finalized runs](RECENT-VERIFIED-RUNS.md) and the [declared native acceptance matrix](NATIVE-ACCEPTANCE-MATRIX.md) index retained real evidence, not fabricated incidental invocations or a universal score.

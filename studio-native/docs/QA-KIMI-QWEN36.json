@@ -1,0 +1,170 @@
+{
+  "schema": "weightlab.kimi-qwen36-qa/1",
+  "binarySHA256": "1f7203118f6ca31e5162d5334e8cbb231e87786b0c0e6b1e6d5046707d3edac9",
+  "originalRanges": {
+    "canStage": false,
+    "checkpointVerified": false,
+    "configSHA256": "93a4693fa9d8392fbfccd4b3c9873f4bfdcb14fdede978b123d07d19675efe99",
+    "downSHA256": "41cf9c2086c452e19ba647981d4edab9b5650ba2d70bd021b8ca46e1d3b38437",
+    "gateSHA256": "e166f21ba12cc16ce298d950f60084bcf62aff64ff41675745cedfdc506ce0fa",
+    "hidden": 2048,
+    "implementationSourceCommit": "c23aa74ff04364e6fcf88e97c5a4a256f0bbeb70",
+    "implementationTextSHA256": "5bdc04a3cae6fb1ac218095e1554921e47e3a43bc4d086b90daaf0e9fb9e3129",
+    "indexSHA256": "41b9356101ebf8e7519e150dc811f80c4226e727301fbb032b890f006ed0be83",
+    "intermediate": 512,
+    "layer": 0,
+    "operator": "bias-free SwiGLU; packed gate first, up second; full softmax top8 renorm",
+    "publisher": "Qwen/Qwen3.6-35B-A3B",
+    "ranges": [
+      {
+        "bytes": 4194304,
+        "dtype": "BF16",
+        "headerSHA256": "69c3b8c645af1e7abc1cd7b02224c7e68571e10e2c15d3b638173d42aa407995",
+        "originalStoredShape": [
+          256,
+          1024,
+          2048
+        ],
+        "originalTensor": "model.language_model.layers.0.mlp.experts.gate_up_proj",
+        "sha256": "206ba055b072baaba9eae8807ef79db7bc31e5e33c3d790359c0cec23916d15b",
+        "shard": "model-00001-of-00026.safetensors",
+        "sourceBegin": "1084230432",
+        "sourceEndExclusive": "1088424736",
+        "wholeShardBytes": "3996199712"
+      },
+      {
+        "bytes": 2097152,
+        "dtype": "BF16",
+        "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+        "originalStoredShape": [
+          256,
+          2048,
+          512
+        ],
+        "originalTensor": "model.language_model.layers.0.mlp.experts.down_proj",
+        "sha256": "41cf9c2086c452e19ba647981d4edab9b5650ba2d70bd021b8ca46e1d3b38437",
+        "shard": "model-00002-of-00026.safetensors",
+        "sourceBegin": "371536",
+        "sourceEndExclusive": "2468688",
+        "wholeShardBytes": "1284907696"
+      },
+      {
+        "bytes": 1048576,
+        "dtype": "BF16",
+        "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+        "originalStoredShape": [
+          256,
+          2048
+        ],
+        "originalTensor": "model.language_model.layers.0.mlp.gate.weight",
+        "sha256": "7e79efc3ff4f395be4667108f668061a4f40d32db4d0889431ffdbc70aafff40",
+        "shard": "model-00002-of-00026.safetensors",
+        "sourceBegin": "537242448",
+        "sourceEndExclusive": "538291024",
+        "wholeShardBytes": "1284907696"
+      }
+    ],
+    "revision": "345d467b117d1fd5eda9b879a5988de9ae5f47a7",
+    "routedExperts": 256,
+    "routerSHA256": "7e79efc3ff4f395be4667108f668061a4f40d32db4d0889431ffdbc70aafff40",
+    "schema": "weightlab.qwen36-original-selected-range/1",
+    "scope": "Three original pinned publisher byte intervals across two original shards only. Not a materialized model, binding, original runtime, token route or target authority.",
+    "slot": 0,
+    "textLayers": 40,
+    "topK": 8,
+    "training": false,
+    "upSHA256": "d2ce002173fba66a7c69bda91bdee20ebc1b1d0355fcf181286b68a93b4c8421",
+    "verifiedRangeBytes": 7340032,
+    "wholeShardsVerified": false
+  },
+  "exactGlobalSwiGLURayWitness": {
+    "adapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+    "approximateFiniteLimitDiagnostic": {
+      "inverseRMS": 0.010610881046560704,
+      "scope": "Rounded binary64 magnitude illustration from exact sign categories; exact integer numerator, not this number, establishes nonzero.",
+      "value": 0.004903232334379558
+    },
+    "canonicalSignTriplesSHA256": "9a0694621467cf7fe67a6aeb9c31a429d51da2e4e6731daa2ec4178597f92a15",
+    "exactGlobalBiasFreeFiniteSwiGLURejected": true,
+    "gateSlopeExactSigns": {
+      "negative": 1485,
+      "positive": 1587,
+      "zero": 0
+    },
+    "inputRay": "positive t times first external coordinate e0; original residual axis0 for both prefix and spread",
+    "mixedLimitExactSigns": {
+      "negative": 791,
+      "positive": 796,
+      "zero": 1485
+    },
+    "normalizationDenominator": "sqrt(sum of squares of finite original latent output / 3584 + 1e-5), strictly positive and finite",
+    "numeratorBinaryExponent": -394,
+    "numeratorMagnitudeHex": "1d92f5d29b78000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "numeratorSign": 1,
+    "outputCoordinate": 0,
+    "proof": "Every finite bias-free SwiGLU coordinate on a fixed positive ray is t^2 times a finite sum of coefficients times logistic(a_i t). Terms whose input gate slope is zero vanish. If positive-slope leading coefficient sum is nonzero the coordinate diverges quadratically; otherwise exponential tail terms tend to zero. It cannot have a finite nonzero limit. Original SiTU gate and up saturate as 4 or 0 and signed 25, yielding exact mixed limit ±100/0 from original dyadic signs. The source limit is finite; exact unnormalized y0 numerator nonzero and positive finite norm denominator witness nonzero limit.",
+    "schema": "weightlab.kimi-global-swiglu-ray-witness/1",
+    "scope": "Exact ideal real-arithmetic global equality rejection for this declared full source wrapper and bias-free finite SwiGLU coordinates, independent of inner width. Does not exclude approximate finite-domain fitting, biased or additional operators, learned basis or behavior. No runtime, staging, model quality or training claim.",
+    "signTriplesEncoding": "One gate/up/mixed byte triple per original intermediate channel; negative=0, zero=1, positive=2.",
+    "sourceCapsuleSHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+    "upSlopeExactSigns": {
+      "negative": 1511,
+      "positive": 1561,
+      "zero": 0
+    }
+  },
+  "independentActualProbes": {
+    "outputCoordinates": 61440,
+    "originalQwenIntermediates": 9216,
+    "duplicatedReceiverCoords": 24576,
+    "routerLogits": 1792,
+    "fullSoftmax": 1792,
+    "top8Rows": 56,
+    "orderedMapHashes": 6,
+    "gatherHashes": 10,
+    "rawAddressTriples": 6,
+    "comparisonMetrics": 48,
+    "maxOutputAbsDelta": 4.27e-14,
+    "maxKimiAbsDelta": 1.6e-16,
+    "maxRouterAbsDelta": 8.18e-14,
+    "relativeBudgetL2Range": [
+      0.97846968,
+      1.29451017
+    ],
+    "exactSignedOriginalChannels": 9216,
+    "signDigest": "9a0694621467cf7fe67a6aeb9c31a429d51da2e4e6731daa2ec4178597f92a15"
+  },
+  "native": {
+    "threeScales": [
+      {
+        "scale": 1,
+        "captures": 76
+      },
+      {
+        "scale": 1.25,
+        "captures": 76
+      },
+      {
+        "scale": 1.5,
+        "captures": 76
+      }
+    ],
+    "actual200Percent": [
+      400,
+      300
+    ],
+    "sourceExactRanges": 3,
+    "positiveRouterRowsFullyVisible": 8,
+    "exactNestedCopyMatchesStandalone": true,
+    "selectedPositionAndCoordinatePreserved": true,
+    "fullRayWitnessVisible": true
+  },
+  "hardNegatives": {
+    "sameSizeChangedPinnedFiles": 7,
+    "missingEvidenceDirectory": true
+  },
+  "training": false,
+  "checkpointWrites": false,
+  "canStage": false,
+  "scope": "Actual authenticated selected source bytes, isolated FP64 diagnostics and exact global real-arithmetic ray rejection. Not an approximate alignment or actual target quality."
+}

@@ -1,0 +1,120 @@
+{
+  "schema": "weightlab.kimi-wrapper-router-technical-protocol/1",
+  "lockedAtUTC": "2026-12-24T12:41:10.722Z",
+  "selection": "Six predeclared literal controls; positive membership control chosen exclusively from original receiver first-block gate. No foreign outcomes used to select.",
+  "prefixSHA256": "300a034a3212625d44e6ec13c69c372b250befa87d2488eb6189a159daff40d0",
+  "spreadSHA256": "d8b4a2e0f1de33da39af6f1e6bbfea556bd17eff11a510fecb68396e7261f26b",
+  "capsuleSHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+  "fixedOffset": 0.6931471805599453,
+  "originalOnlyThresholdProtocolSHA256": "a798a62c1c9f5efede6859bf32b9d281c48f362a8c082b56b3719d0504a131c8",
+  "originalOnlyThresholdReceiptSHA256": "e0f4e8aa8d716554798ed9869c836d2ec8b177023ee552a8f2bd4e7ae8535195",
+  "thresholdChoice": {
+    "scannedAscendingIDs": [
+      0,
+      19
+    ],
+    "firstQualifiedID": 19,
+    "fixedNextGoldID": 32,
+    "naturalRank": 15,
+    "adjustedRank": 8,
+    "naturalTop8": [
+      9,
+      17,
+      1,
+      6,
+      4,
+      13,
+      31,
+      14
+    ],
+    "adjustedTop8": [
+      9,
+      17,
+      1,
+      6,
+      4,
+      13,
+      31,
+      0
+    ],
+    "bothCutoffGapsGreaterThan1e_10": true
+  },
+  "conditions": [
+    "original",
+    "identity",
+    "prefix-natural",
+    "spread-natural",
+    "original-offset",
+    "prefix-offset",
+    "spread-offset"
+  ],
+  "controls": [
+    {
+      "name": "early",
+      "ids": [
+        39,
+        418,
+        31551
+      ]
+    },
+    {
+      "name": "never",
+      "ids": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "late",
+      "ids": [
+        0,
+        0,
+        39,
+        227
+      ]
+    },
+    {
+      "name": "held-gold",
+      "ids": [
+        39,
+        418,
+        227
+      ]
+    },
+    {
+      "name": "threshold-negative",
+      "ids": [
+        1,
+        32
+      ]
+    },
+    {
+      "name": "threshold-positive",
+      "ids": [
+        19,
+        32
+      ]
+    }
+  ],
+  "extraZeroControl": {
+    "name": "early-zero-score",
+    "ids": [
+      39,
+      418,
+      31551
+    ],
+    "offset": 0
+  },
+  "primary": "Per-target matched policy source effect: prefix-offset minus original-offset and spread-offset minus original-offset",
+  "secondary": [
+    "Router only (original offset minus natural original)",
+    "Natural source effect for both maps",
+    "Difference in differences (matched-offset minus natural source effect)"
+  ],
+  "rules": [
+    "Every predeclared input, target, map and condition retained, including unexposed zero. No dose search, no winner selection, no model quality or general skill claim.",
+    "Exact natural copied identity, no-source and unchanged-policy causal prefixes, held-gold complete distributions and ranks without leakage. Zero score offset reproduces all three natural arms exactly.",
+    "Hypothetical source output under same receiver weights, not original Kimi aggregate or target editing. No training."
+  ]
+}

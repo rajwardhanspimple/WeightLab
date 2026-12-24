@@ -15,6 +15,8 @@ The publisher [quantization config](https://huggingface.co/moonshotai/Kimi-K3.1-
 
 **Matrix map…** displays mean absolute stored coefficients in 8 row bins × 16 group bins. Each matrix uses one linear brightness scale from zero to its brightest tile. Selecting a tile shows exact boundaries and number of finite values; **Open center block** goes to a real row and group in that tile. The map does not encode learned routes, activations or relevance. All coefficients, including zeros, contribute; unavailable groups have no invented numerical mean.
 
-The local matrices are w1/w3 [3072 × 3584] and w2 [3584 × 3072]. They do not contain the surrounding 7168↔3584 transforms, latent norm, router or full SiTU operator. Storage decoding does not prove a no-training mapping to another model or useful quality.
+The local matrices are w1/w3 [3072 × 3584] and w2 [3584 × 3072]. They do not contain the surrounding 7168↔3584 transforms, latent norm, router or full SiTU operator. A separate [latent SiTU math diagnostic](KIMI-LATENT-SITU.md) evaluates the three original matrices on explicit latent coordinates using the pinned activation equation. Storage decoding and this diagnostic do not prove a no-training mapping to another model or useful quality.
 
 [Independent local complete-range census](QA-KIMI-MXFP4.json): all 33,030,144 quantized words, all 1,032,192 native scales and the 384 mean-magnitude matrix tiles were checked against the six original ranges. The real inputs contain signed zeros; no exponent 255 was observed. Manufactured controls separately cover both exponent 0 and reserved 255. No model response was inferred from those counts.
+
+[Save the original source planes in MOEX v4](KIMI-MOEX-V4.md) only after verifying their original range identity.

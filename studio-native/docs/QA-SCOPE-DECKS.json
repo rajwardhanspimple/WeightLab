@@ -1,0 +1,58 @@
+{
+  "schema": "weightlab.scope-decks-qa/1",
+  "executableSHA256": "c35afa84c054ec587de3f5608da81817f69138a45ea279d3ec07e994ab35ca0d",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 73
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 73
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 73
+    }
+  ],
+  "actualOriginalScopeControls": [
+    {
+      "model": "Google T5-small",
+      "descriptorCount": 132,
+      "realRoleSlabs": 38,
+      "physicalGroups": 13,
+      "wideAndCompactBothModesActualPickableGroups": 13
+    },
+    {
+      "model": "Google FLAN-T5-small",
+      "descriptorCount": 190,
+      "realRoleSlabs": 51,
+      "physicalGroups": 17,
+      "wideAndCompactBothModesActualPickableGroups": 17
+    }
+  ],
+  "sameOrdinalEncoderDecoderDistinct": true,
+  "actualIndividualLayerIsolation": true,
+  "syntheticMixedScopeActualGroups": 7,
+  "syntheticMixedDensePhysicalGroups": 136,
+  "syntheticDenseGroupedRoleSlabsPerMode": 70,
+  "noCrossFamilyBuckets": true,
+  "noAnnotationOccludedHits": true,
+  "actualRealMeasuredRouteTable": {
+    "scale": 2,
+    "logicalWorkArea": [
+      400,
+      300
+    ],
+    "slotsPerCompactBank": 4,
+    "exactCompleteCells": 6144,
+    "noElidedExactRankPairs": true,
+    "all32ExpertIDsReachable": true,
+    "actualNextAndPriorBank": true,
+    "actualPointerAndClipboard": true,
+    "activeTargetAndConditionRetained": true,
+    "sourceReceipt": "actual read-only M58 original Kimi-wrapper Granite trial"
+  },
+  "scope": "Actual stored encoder/decoder/language/other group layout and measured route rank cell readability/copy only; no inferred connections, new model execution, universal architecture accuracy or aesthetic approval.",
+  "training": false
+}

@@ -37,7 +37,7 @@ void MainWindow::browseHierarchy(int delta){
     // Select the first real tensor; the inspector, 3D and keyboard focus now agree.
     selectTensor(it.value()[page*hierarchyPageSize]);tree_->setFocus(Qt::OtherFocusReason);
 }
-void MainWindow::annotateSelection(){
+void MainWindow::annotateSelection(){refreshCanvasDetail();
     if(focusTensor_)focusTensor_->setEnabled(model_&&!model_->stale&&selectedTensor_>=0);
     viewport_->setSelection(selectedLayer_,selectedTensor_);updatePageControls();
     if(!model_)return;

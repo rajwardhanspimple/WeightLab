@@ -29,7 +29,7 @@ struct Model {
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
-    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false;
+    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false,kimiLatentCapsule=false,kimiResidualWrapper=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;
@@ -104,6 +104,8 @@ QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const Q
 QJsonObject runRouterPolicyCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject studyRouterFactorial(const QString&index,const QString&source,const QVector<int>&ids,double offset,bool full=false,const Progress&pg={});
+QJsonObject studyKimiWrapperFactorial(const QString&index,const QString&prefix,const QString&spread,const QString&capsule,const QString&sourceIndex,const QString&config,const QString&header,const QString&adapters,const QVector<int>&ids,double offset,bool full=false,const Progress&pg={});
+QJsonObject studyKimiWrapperReceiver(const QString&index,const QString&prefix,const QString&spread,const QString&capsule,const QString&sourceIndex,const QString&config,const QString&header,const QString&adapters,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
 QJsonObject exportProjectedExpert(const QString&source,const QString&receiver,int parity,const QString&destination,const QString&expectedSource={},const QString&expectedReceiver={},const Progress&pg={});

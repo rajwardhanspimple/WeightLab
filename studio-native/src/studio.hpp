@@ -21,6 +21,7 @@
 #include <atomic>
 #include <QtCore/QThread>
 #include <QtWidgets/QProgressDialog>
+#include <QtWidgets/QStackedWidget>
 #include <QtGui/QVector3D>
 #include <functional>
 namespace wl {
@@ -63,6 +64,7 @@ private:
     bool dragging_=false;
     const Hit* hitAt(QPoint)const;
     QRect paintHitClip_;
+    QVector<QRectF> annotationOcclusion_;
     QVector<Hit>hits_;
     QRectF dataBounds_;
     QSet<int> visibleTensorIds_;
@@ -75,6 +77,13 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiBudgetResults(const QJsonObject&,QWidget*parent=nullptr);
+void showQwenSourceReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showQwenProbeResults(const QJsonObject&,QWidget*parent=nullptr,int initialVector=0,int initialCoordinate=0);
+void showKimiRayProof(const QJsonObject&,QWidget*parent=nullptr);
+void showKimiCapsuleReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showKimiWrapperReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showKimiLatentResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
 void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
@@ -132,6 +141,14 @@ private:
     QList<int> wideSplitSizes_;
     int savedWideWidth_=0;bool restoringWide_=false;
     void rememberWideSplit();
+    void setCanvasFocus(bool);
+    void refreshCanvasDetail();
+    bool canvasFocus_=false;
+    QPushButton *canvasFocusButton_=nullptr,*focusFrame_=nullptr,*focusInspect_=nullptr,*focusActions_=nullptr;
+    QWidget*focusStrip_=nullptr,*topChrome_=nullptr,*commandChrome_=nullptr;
+    QLabel*atlasHeading_=nullptr;
+    QLabel *focusTitle_=nullptr,*focusReadout_=nullptr;
+    QString focusSample_;
     bool eventFilter(QObject*,QEvent*)override;
     bool shortScreen_=false;
     QVector<QWidget*> secondaryLabels_;
@@ -162,7 +179,26 @@ private:
     void updateStatus();
     void chooseWorkspaceScope();void chooseIndexMode(const QString&);
     QPushButton*scopeButton_=nullptr;
+    QStackedWidget*workspacePages_=nullptr;
+    QLabel*workspaceHeading_=nullptr;
+    QLabel*brandName_=nullptr;
+    void refreshHeaderLabels();
+    QWidget* makeWelcome();
     void chooseCatalog();
+    void chooseKimiLatent();
+    void chooseKimiCapsuleExport();
+    void chooseKimiCapsuleInspect();
+    void chooseKimiCapsuleReplay();
+    void chooseKimiCapsuleProbe();
+    void chooseKimiResidualProbe();
+    void chooseKimiBudget();
+    void chooseQwenSource();
+    void chooseQwenProbe();
+    void chooseKimiQwenBudget();
+    void chooseKimiWrapperExport();
+    void chooseKimiWrapperInspect();
+    void chooseKimiWrapperReplay();
+    void chooseKimiWrapperProbe();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;
@@ -183,7 +219,9 @@ private:
     void chooseCausalReplay();
     void chooseTokenScore();
     void chooseRouterFactorial();
-    void chooseRouterPolicyCohort();void chooseTokenContrast();void chooseForeignTrial();void chooseForeignCohort();
+    void chooseRouterPolicyCohort();void chooseTokenContrast();void chooseForeignTrial();
+    void chooseKimiWrapperReceiver();
+    void chooseKimiWrapperFactorial();void chooseForeignCohort();
     void chooseRouterBias();
     QPushButton*tokenScore_=nullptr;
     QPushButton*causalReplay_=nullptr;
@@ -204,7 +242,7 @@ private:
     int selectedLayer_=-2,selectedTensor_=-1;
     bool rebuilding_=false,fixture_=false;
     QString error_;
-    QLabel *subtitle_,*modelName_,*formatBadge_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
+    QLabel *subtitle_,*modelName_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
     QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_,*prevPage_,*nextPage_;
     QLabel* pageIndicator_=nullptr;
     QWidget*spreadControls_=nullptr;

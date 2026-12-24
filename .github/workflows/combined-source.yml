@@ -2,16 +2,16 @@ name: Combined source and web verify
 on:
   push:
     branches: [main]
-    paths: ['weightsmith/**', '.github/workflows/combined-source.yml', 'docs/REPOSITORY-INTEGRATION.md', 'README.md']
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   pull_request:
-    paths: ['weightsmith/**', '.github/workflows/combined-source.yml', 'docs/REPOSITORY-INTEGRATION.md', 'README.md']
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify-web-and-history:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
@@ -30,6 +30,9 @@ jobs:
           git merge-base --is-ancestor fbab605ba737e6f6d7f73b5accbf3141de80c1e0 "$joint"
           test "$(git rev-parse "$joint:weightsmith")" = "$(git rev-parse "$smith^{tree}")"
           test "$(git rev-parse "$joint:archives")" = "$(git rev-parse b108ac47e05e2a01934203a237169ca3432c6684:archives)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
       - name: Prepare the pinned Bun 1.5.0 binary
         shell: bash
         run: |
@@ -62,3 +65,17 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4173/ -o "$RUNNER_TEMP/weightlab-index.html"
           cmp dist/index.html "$RUNNER_TEMP/weightlab-index.html"
+      - name: Audit every original and accepted native source in the merged root
+        shell: bash
+        run: node scripts/verify-source-integration.mjs
+      - name: Build and test complete canonical root workbench
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile --ignore-scripts
+          bun run lint
+          bun run test
+          bun run build
+          bun run check-bundle
+          node scripts/verify-loopback.mjs
+          git diff --exit-code

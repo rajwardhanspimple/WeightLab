@@ -7,6 +7,12 @@ on:
     paths:
       - 'studio-native/**'
       - 'CMakeLists.txt'
+      - 'src/**'
+      - 'server.ts'
+      - 'scripts/verify-native-browser-exchange.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'docs/FILE-INTEGRATION-MAP.json'
       - 'archives/WeightLab-v2.6-Basalt.zip'
       - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
@@ -14,6 +20,12 @@ on:
     paths:
       - 'studio-native/**'
       - 'CMakeLists.txt'
+      - 'src/**'
+      - 'server.ts'
+      - 'scripts/verify-native-browser-exchange.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'docs/FILE-INTEGRATION-MAP.json'
       - 'archives/WeightLab-v2.6-Basalt.zip'
       - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
@@ -50,6 +62,21 @@ jobs:
           mkdir -p proof
           QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux | tee proof/linux-test.log
           QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux-dpi125 | tee proof/linux-dpi125.log
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+      - name: Real two-way canonical browser/native file exchange on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 'https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.5.0.tgz' -o "$RUNNER_TEMP/weightlab-bun.tgz"
+          test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/weightlab-bun.tgz" | base64 -w0)" = 'D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg=='
+          mkdir -p "$RUNNER_TEMP/weightlab-bun"
+          tar -xzf "$RUNNER_TEMP/weightlab-bun.tgz" -C "$RUNNER_TEMP/weightlab-bun" package/bin/bun
+          bun="$RUNNER_TEMP/weightlab-bun/package/bin/bun"
+          test "$("$bun" --version)" = 1.5.0
+          "$bun" install --frozen-lockfile --ignore-scripts
+          node --import tsx scripts/verify-native-browser-exchange.ts build-native/weightlab-studio ci-fixtures/WeightLab/tests/fixtures/checkpoint-format > proof/cross-entry-linux.json
       - name: Build versioned native Ubuntu package and digest
         shell: bash
         run: |
@@ -109,6 +136,28 @@ jobs:
         run: |
           set -euo pipefail
           studio-native/packaging/build-windows.sh build-native ci-fixtures/WeightLab/tests/fixtures/checkpoint-format package/WeightLabStudio
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+      - name: Canonical browser and native exchange on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundle = Join-Path $env:RUNNER_TEMP 'weightlab-bun-windows.tgz'
+          Invoke-WebRequest 'https://registry.npmjs.org/@oven/bun-windows-x64/-/bun-windows-x64-1.5.0.tgz' -OutFile $bundle
+          $actual = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $bundle -Algorithm SHA512).Hash))
+          if ($actual -ne '9iCXtcNoh0fpbjttB6ee1m2nAJ2RNQSWbL4gW9DYW5NQfn61Twx/y3E3Ht5vlyD5eN3DKd5DaNJjkhy/IZ3+Fg==') { throw 'Bun Windows binary archive digest mismatch' }
+          $folder = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'weightlab-bun-win')
+          tar -xzf $bundle -C $folder.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Bun archive extraction failed' }
+          $bun = Join-Path $folder.FullName 'package/bin/bun.exe'
+          if ((& $bun --version) -ne '1.5.0') { throw 'Wrong Bun version' }
+          & $bun install --frozen-lockfile --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Frozen install failed' }
+          & $bun run lint
+          if ($LASTEXITCODE -ne 0) { throw 'Typecheck failed' }
+          node --import tsx scripts/verify-native-browser-exchange.ts package/WeightLabStudio/weightlab-studio.exe ci-fixtures/WeightLab/tests/fixtures/checkpoint-format | Set-Content -Encoding utf8 proof/cross-entry-windows.json
+          if ($LASTEXITCODE -ne 0) { throw 'Native/browser exchange failed' }
       - name: Create private portable archive and digest
         shell: pwsh
         run: |

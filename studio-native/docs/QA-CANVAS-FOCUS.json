@@ -1,0 +1,53 @@
+{
+  "schema": "weightlab.canvas-focus-qa/1",
+  "executableSHA256": "63ccf361c5cff916d9e0f5e05371e060f2c7baf69b57d729988db7e2573694b4",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 68
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 68
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 68
+    }
+  ],
+  "actualOriginalNativeKeyboard": {
+    "scale": 1.5,
+    "workerModel": "Pythia-14m",
+    "independentModels": [
+      "Pythia-14m",
+      "T5-small",
+      "Granite-1B-MoE Instruct"
+    ],
+    "actualAlt5EnterExitAfterModalAndResize": true,
+    "widePriorSplit": [
+      231,
+      716,
+      305
+    ],
+    "narrowEnterExit": true,
+    "selectionAndCameraRetained": true,
+    "realPointerFaces": true
+  },
+  "observedDescriptorAudit": {
+    "completeTuples": 1435,
+    "verified": 1435,
+    "storedLayouts": 8,
+    "exactScalarPrefixes": 22256,
+    "exactEncodedQuantBytes": 704
+  },
+  "currentOlmoeCutaway": {
+    "roleRows": 3072,
+    "resident": 835,
+    "indexOnly": 2237,
+    "routerRows": 1024,
+    "residentRouters": 256,
+    "unknownRouters": 768
+  },
+  "scope": "Stored metadata geometry and real UI state only; not architecture inference or universal accuracy.",
+  "training": false
+}
