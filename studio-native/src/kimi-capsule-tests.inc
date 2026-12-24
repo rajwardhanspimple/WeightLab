@@ -10,7 +10,9 @@ void verifyKimiCapsuleCompactReceipt(QApplication&app,const QString&proof){
         if(sc&&table&&range&&digest&&copy){
             table->setCurrentCell(5,0);table->scrollToItem(table->item(5,0));sc->ensureWidgetVisible(range,0,0);app.processEvents();
             const auto rect=QRect(range->mapTo(sc->viewport(),{}),range->size());const auto cell=table->visualItemRect(table->item(5,0));copy->click();
-            checked=d->width()==380&&sc->widget()->width()<=sc->viewport()->width()&&sc->horizontalScrollBar()->value()==0&&rect.left()>=0&&rect.right()<sc->viewport()->width()&&sc->viewport()->rect().contains(rect)&&cell.left()>=0&&cell.right()<table->viewport()->width()&&table->item(5,0)->toolTip()=="w3.weight_scale"&&digest->accessibleDescription()==QString(64,'a')&&QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object()==r&&d->grab().save(QDir(proof).filePath("kimi-v4-compact-range-synthetic.png"));}
+            const auto saved=d->grab().save(QDir(proof).filePath("kimi-v4-compact-range-synthetic.png"));const bool copied=QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object()==r;
+            qInfo()<<"V4 compact receipt geometry"<<"dialog"<<d->size()<<"minimum"<<d->minimumSizeHint()<<"viewport"<<sc->viewport()->size()<<"body"<<sc->widget()->size()<<"hscroll"<<sc->horizontalScrollBar()->value()<<sc->horizontalScrollBar()->maximum()<<"range"<<rect<<"table viewport"<<table->viewport()->size()<<"last cell"<<cell<<"copied"<<copied<<"proof"<<saved;
+            checked=d->width()==380&&sc->widget()->width()<=sc->viewport()->width()&&sc->horizontalScrollBar()->value()==0&&rect.left()>=0&&rect.right()<sc->viewport()->width()&&sc->viewport()->rect().contains(rect)&&cell.left()>=0&&cell.right()<table->viewport()->width()&&table->item(5,0)->toolTip()=="w3.weight_scale"&&digest->accessibleDescription()==QString(64,'a')&&sc->horizontalScrollBar()->maximum()==0&&copied&&saved;}
         d->reject();
     });showKimiCapsuleReceipt(r);assertTest(checked,"V4 compact scrolled exact range, first-column containment and complete receipt clipboard");
 }

@@ -50,7 +50,7 @@
     }
   ],
   "scope": "Pinned original plane identity and declared source operator, no adapters, router, target authority or inference.",
-  "executableSHA256": "2fb60ec0890b514fdddb1a14e46f755364406b8e688b5a63e550b305b6f51458",
+  "executableSHA256": "7c527053804fa34440ff2f0aed3f4680c56ed7201435e728a36e8847fd362f85",
   "localOriginalReplayEqualToExport": true,
   "standaloneInspectionLocalOriginalReplay": false,
   "fixedAndCustomRawProbeReceiptsEqual": true,
@@ -91,15 +91,18 @@
   "nativeSyntheticProofScales": [
     {
       "scale": 1,
-      "visualCaptures": 65
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
     },
     {
       "scale": 1.25,
-      "visualCaptures": 65
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
     },
     {
       "scale": 1.5,
-      "visualCaptures": 65
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
     }
   ],
   "canStage": false,
@@ -113,6 +116,8 @@
     "lastSelectedPlaneRangeFullyVisible": true,
     "firstColumnContained": true,
     "fullDigestAccessible": true,
-    "clipboardUnchanged": true
+    "clipboardUnchanged": true,
+    "wrapHeadingAndStatus": true,
+    "enforceVerticalContentMinimum": true
   }
 }
