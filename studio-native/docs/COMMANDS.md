@@ -132,6 +132,42 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Probe expert response. [Offline guide](PROBE-LAB.md).
 
+## Write a new file
+
+### Save a declared coordinate expert
+
+    weightlab-studio --export-projected-expert SOURCE.moex RECEIVER.moex even|odd NEW.moex
+
+**Result:** New MOEX v3 with three real projected matrices, map, archive identities and output digest.
+
+**Limit:** Never modifies either parent. No learned basis, router or original expert slot.
+
+**In Studio:** Compare cross-width coordinate projections. [Offline guide](DERIVED-EXPERT.md).
+
+## Inspect stored structure
+
+### Replay both original archives
+
+    weightlab-studio --verify-projected-expert DERIVED.moex SOURCE.moex RECEIVER.moex
+
+**Result:** Recomputes the complete header and every projected source word.
+
+**Limit:** Requires two exact parent archives; this proves provenance under the declared map, not translation quality.
+
+**In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
+
+## Run a fresh calculation
+
+### Probe a standalone derived operator
+
+    weightlab-studio --probe-projected-expert DERIVED.moex [VECTORS.json]
+
+**Result:** Isolated SwiGLU response arrays and the complete file digest.
+
+**Limit:** No parent replay, full model, token routing or quality claim.
+
+**In Studio:** Probe derived expert outputs. [Offline guide](DERIVED-EXPERT.md).
+
 ### Compare declared cross-width coordinates
 
     weightlab-studio --coordinate-projection SOURCE.moex RECEIVER.moex [VECTORS.json]

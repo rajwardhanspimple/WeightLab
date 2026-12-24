@@ -216,6 +216,7 @@ QString hashSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevi
       h.addData(a);if(prefix&&U64(prefix->size())<prefixBytes)prefix->append(a.left(int(qMin<U64>(a.size(),prefixBytes-U64(prefix->size())))));if(out)require(out->write(a)==a.size(),"Archive write failed");remaining-=U64(a.size());report(progress,phase,length-remaining,length);
     }return QString::fromLatin1(h.result().toHex());
 }
+#include "derived-reader.inc"
 Model moexModel(QFile&f,Model m,const Progress&progress){
     require(m.fileBytes>=65&&m.fileBytes<=MaxPortable+2*MiB,"Archive size outside v2 limits");auto pre=exact(f,0,64);require(pre.left(8)==QByteArray("MOEX\x02\0\0\0",8),"Expected WeightLab MOEX v2");
     require(std::all_of(pre.begin()+44,pre.end(),[](char v){return v==0;}),"Unsupported MOEX flags");
@@ -230,7 +231,7 @@ Model moexModel(QFile&f,Model m,const Progress&progress){
 }
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
     require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.provenance="Local file · no runtime inference";
-    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
+    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
     m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
@@ -261,7 +262,7 @@ Sample sample(const Model&m,int i,int limit,const Progress&progress){
     int unit=s.rawBytes?1:t.unitBytes;
     U64 count=qMin<U64>(U64(limit),t.bytes/U64(unit));
     QByteArray b;
-    if(m.format=="MOEX v2"){
+    if(m.verifiedArchive||m.derivedOperator){
         const auto chunks=m.archiveManifest["chunks"].toArray();require(i<chunks.size(),"Missing original chunk manifest");
         QString expected=hexHash(chunks[i].toObject()["sha256"]);
         // Capture the preview prefix from the exact same stream that is hashed, never reread unverified bytes.
@@ -314,6 +315,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "probe-core.inc"
 #include "width-study-core.inc"
 #include "coordinate-projection.inc"
+#include "derived-export.inc"
 #include "expert-orbit-core.inc"
 #include "routed-lab.inc"
 #include "causal-replay-core.inc"

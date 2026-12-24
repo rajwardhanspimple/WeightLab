@@ -29,7 +29,7 @@ struct Model {
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
-    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false;
+    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;
@@ -104,6 +104,9 @@ QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const Q
 QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
+QJsonObject exportProjectedExpert(const QString&source,const QString&receiver,int parity,const QString&destination,const QString&expectedSource={},const QString&expectedReceiver={},const Progress&pg={});
+QJsonObject verifyProjectedExpert(const QString&derived,const QString&source,const QString&receiver,const Progress&pg={});
+QJsonObject probeProjectedExpert(const QString&derived,const QString&inputs={},const Progress&pg={});
 QJsonObject olmoeCoverage(const QString&index,const QString&config,const QString&shard,const Progress&pg={});
 bool knownOlmoeShardCandidate(const Model&);
 QJsonObject exportOlmoeShard(const QString&index,const QString&config,const QString&shard,int layer,int slot,const QString&output,const Progress&progress={});

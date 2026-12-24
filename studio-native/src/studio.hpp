@@ -89,7 +89,7 @@ void showTokenContrast(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenScore(const QJsonObject&,QWidget*parent=nullptr);
 void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
 void showExactFoldAssessment(const QJsonObject&,QWidget*parent=nullptr);
-void showCoordinateProjection(const QJsonObject&,QWidget*parent=nullptr);
+int showCoordinateProjection(const QJsonObject&,QWidget*parent=nullptr,bool allowWrite=false);
 void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
 void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -167,7 +167,7 @@ private:
     void chooseTransfer();
     void chooseReindex(bool routerOnly=false);
     QPushButton*redirect_=nullptr;
-    void chooseCoordinateProjection();void chooseGranitePreset();void chooseOlmoeExport();void chooseOlmoeCoverage();
+    void chooseCoordinateProjection();void replayDerived();void probeDerived();void showDerivedReceipt(const QJsonObject&,const QString&);void chooseGranitePreset();void chooseOlmoeExport();void chooseOlmoeCoverage();
     void chooseProbe();
     void chooseExpertOrbit();
     QPushButton*expertOrbit_=nullptr;
