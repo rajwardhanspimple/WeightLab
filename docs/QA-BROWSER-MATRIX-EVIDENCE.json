@@ -108,5 +108,24 @@
     "unalignedUint8ArrayAndNodeBuffer": true,
     "independentActualRC3SparseAndRank3ArtifactsReopenedExact": true,
     "actualRC4Rank3OriginalEightPointerWordsAndAllThreeDerivedChannelsExact": true
+  },
+  "acceptedHosted": {
+    "pr": 94,
+    "head": "8eee64512ec88e289ddc588c4cab38dd863e3e0b",
+    "tree": "c6ce707de64a6c49bc6023b558cc943c8d80771d",
+    "runs": {
+      "native": 51614482088,
+      "web": 51614482017
+    },
+    "jobs": {
+      "web": 159534637727,
+      "linuxNative": 159534638270,
+      "windowsNative": 159534638728,
+      "cleanUbuntu": 159535818308,
+      "cleanWindows": 159537424271
+    },
+    "allGreen": true,
+    "independentScopedScore": 99,
+    "notMerged": true
   }
 }
