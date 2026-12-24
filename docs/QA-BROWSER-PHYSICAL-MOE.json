@@ -233,5 +233,24 @@
     "wideAlt5RestoreWidth": 1172,
     "noBlockedActionRetried": true,
     "finalReceiptSHA256": "600689e0e9e64cb0516383ac82bfeffcdcbc0a29eb68436207ecd1355e500f67"
+  },
+  "acceptedHosted": {
+    "pr": 98,
+    "head": "dddc925c654ed84e6fb35e275010a23710029e8a",
+    "tree": "d24cd63925ad1ea2c51ef23224b3d77a4daab996",
+    "runs": {
+      "native": 51620822011,
+      "web": 51620821707
+    },
+    "jobs": {
+      "web": 159555929281,
+      "linuxNative": 159555930737,
+      "windowsNative": 159555930267,
+      "cleanUbuntu": 159557118256,
+      "cleanWindows": 159559577497
+    },
+    "allGreen": true,
+    "independentScopedScore": 99,
+    "notMerged": true
   }
 }
