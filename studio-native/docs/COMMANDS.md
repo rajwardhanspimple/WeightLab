@@ -206,7 +206,37 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
 
+### Inspect authenticated original Qwen3.6 selected ranges
+
+    weightlab-studio --inspect-qwen36-source EVIDENCE_DIRECTORY
+
+**Result:** Official pinned config/index/two headers and three exact original BF16 range receipts.
+
+**Limit:** No whole shard, checkpoint, target binding or runtime.
+
+**In Studio:** Inspect original Qwen3.6 source evidence. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
+
 ## Run a fresh calculation
+
+### Calculate original Qwen isolated slot and diagnostic router
+
+    weightlab-studio --probe-qwen36-source EVIDENCE_DIRECTORY [VECTORS.json]
+
+**Result:** Full original slot0 SwiGLU response, actual 256 stored router logits, full softmax and selected top8.
+
+**Limit:** Explicit hidden vectors, FP64 lower-slot tie convention, no tokens or original runtime/target writes.
+
+**In Studio:** Probe original Qwen3.6 isolated slot and router. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
+
+### Compare declared Kimi budgets against real Qwen geometry
+
+    weightlab-studio --study-kimi-qwen36-budget CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIRECTORY [VECTORS.json]
+
+**Result:** Two explicit H2048/F512 budgets, actual isolated original Qwen reference/router, exact global standard-SwiGLU ray witness.
+
+**Limit:** No shared basis, actual model/quality or target writes; exact algebra rejection only specific declared full wrapper.
+
+**In Studio:** Compare Kimi budgets to original Qwen3.6 slot. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
 
 ### Matched router policy bench for full Kimi wrappers
 

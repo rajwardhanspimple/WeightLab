@@ -1,0 +1,50 @@
+{
+  "schema": "weightlab.qwen36-kimi-comparison-inputs/1",
+  "preparedAtUTC": "2026-12-24T13:02:12.475Z",
+  "sourcePlanSHA256": "3305793c77b831f95d8efced4d13a0edff2e6f9d290a5ad767f41881bde96c71",
+  "sourceRevision": "345d467b117d1fd5eda9b879a5988de9ae5f47a7",
+  "sourceRanges": [
+    {
+      "role": "actual Qwen gate/up slot0",
+      "sha256": "206ba055b072baaba9eae8807ef79db7bc31e5e33c3d790359c0cec23916d15b"
+    },
+    {
+      "role": "actual Qwen down slot0",
+      "sha256": "41cf9c2086c452e19ba647981d4edab9b5650ba2d70bd021b8ca46e1d3b38437"
+    },
+    {
+      "role": "actual Qwen stored router",
+      "sha256": "7e79efc3ff4f395be4667108f668061a4f40d32db4d0889431ffdbc70aafff40"
+    }
+  ],
+  "comparisonDefault": [
+    "Zero control",
+    "First coordinate",
+    "Last coordinate",
+    "Centered periodic (existing fixed diagnostic rule)"
+  ],
+  "independentAlternateInputSHA256": "369a39e45d67e23c367ffa3e227617d9abb3378cb83855e6b19c7cab6c95e5ef",
+  "separateRouterConstructedInputSHA256": "29fd2986b2f5ae7dc853df8ba0cbfeb7ff707e420ef442e73b556c6c44c38b6a",
+  "ray": "fixed t positive times e0 chosen before proof calculation; output coordinate0, maps share original axis0, no coordinate search",
+  "maps": [
+    "prefix",
+    "uniform-floor-spread"
+  ],
+  "fullSourceWidths": [
+    7168,
+    3584,
+    3072
+  ],
+  "receiverGeometry": [
+    2048,
+    512
+  ],
+  "selectedInnerSourceBudget": [
+    2048,
+    512
+  ],
+  "sourceOriginalNormDenominator": 3584,
+  "training": false,
+  "canStage": false,
+  "scope": "Prespecified original reference and budget/ray checks. All maps and vectors retained; separate original-only positive router diagnostic not selected on Kimi outcomes. No original whole Qwen checkpoint or useful transfer claim."
+}
