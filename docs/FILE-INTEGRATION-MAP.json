@@ -4238,12 +4238,12 @@
       "sha": "b8273b0d075a8c2f9a0676cbc9a298c0ca8270fd",
       "mode": "100644",
       "size": 3267,
-      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.",
+      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.",
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 24024,
-        "sha": "ac6eb6d42cca1649d0a796347eb0b077d38adcf3"
+        "size": 24440,
+        "sha": "2872bb3867cf727a315baa26a4a973bc11e0391c"
       }
     },
     {
@@ -9512,13 +9512,13 @@
         "mode": "100644",
         "size": 803
       },
-      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
+      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.",
       "activeTargets": [
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 24024,
-          "sha": "ac6eb6d42cca1649d0a796347eb0b077d38adcf3"
+          "size": 24440,
+          "sha": "2872bb3867cf727a315baa26a4a973bc11e0391c"
         }
       ]
     },
@@ -10224,13 +10224,13 @@
         "mode": "100644",
         "size": 28590
       },
-      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
+      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.",
       "activeTargets": [
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 29155,
-          "sha": "c5c8ccb55c763e695d3c62a8e779ffa138b384ed"
+          "size": 29414,
+          "sha": "867c088c150c030abe6267a54aa9c704a449279d"
         }
       ]
     },
@@ -10632,13 +10632,13 @@
         "mode": "100644",
         "size": 64740
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #92 actual physical stored matrix coefficient connectivity.",
       "activeTargets": [
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 64740,
-          "sha": "11e1fda1803e5c72c6e8c348b283683d4e2316d3"
+          "size": 67907,
+          "sha": "08d8f3ddfc785affebaa92859bb325e1c1cdc221"
         }
       ]
     },
@@ -10751,13 +10751,13 @@
         "mode": "100644",
         "size": 54220
       },
-      "decision": "Exact canonical source promoted from uploaded blob.; #87 physical group member and actual source-byte coverage correction preserving older originals.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #92 actual physical stored matrix coefficient connectivity.",
       "activeTargets": [
         {
           "path": "src/core/codecs.test.ts",
           "mode": "100644",
-          "size": 56176,
-          "sha": "f6f443d3994f27867b701cbc4b023aa9f73ad2af"
+          "size": 53926,
+          "sha": "87517c74028664045c24649289b5b463e53e3d4e"
         }
       ]
     },
@@ -11210,13 +11210,13 @@
         "mode": "100644",
         "size": 59408
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #92 actual physical stored matrix coefficient connectivity.",
       "activeTargets": [
         {
           "path": "src/core/neuron3DLayout.ts",
           "mode": "100644",
-          "size": 59408,
-          "sha": "c354f38f18b52f2e890b1ed407f220cec2d0e7c5"
+          "size": 23469,
+          "sha": "ba1331a0615285b63ffbbdec462fe905d8164879"
         }
       ]
     },
@@ -11979,8 +11979,8 @@
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
-      "size": 6325,
-      "sha": "1674c099da9e0a4455db134ea10d2ae2ace8ce2f"
+      "size": 6636,
+      "sha": "fd4c5d28a60acda3041bbe8e3d9ed07374037ad4"
     },
     {
       "path": "docs/BROWSER-FRAMED-METADATA.md",
@@ -12007,6 +12007,12 @@
       "sha": "fc60c29dae5271acb3441ec8f8dbbce594505276"
     },
     {
+      "path": "docs/BROWSER-STORED-MATRIX-CONNECTIVITY.md",
+      "mode": "100644",
+      "size": 5520,
+      "sha": "45b3133e98f4530ec65fad6521ed1dc0257ded70"
+    },
+    {
       "path": "docs/BROWSER-WORKBENCH.md",
       "mode": "100644",
       "size": 6541,
@@ -12027,8 +12033,8 @@
     {
       "path": "docs/QA-BROWSER-MATRIX-EVIDENCE.json",
       "mode": "100644",
-      "size": 3435,
-      "sha": "b75240b2b7c897e5d3382830e4e7f214ef1a96e5"
+      "size": 3931,
+      "sha": "77d7833ddd0f8172c0691196459c599d777e648b"
     },
     {
       "path": "docs/QA-BROWSER-MOE-STORAGE-ORACLE.json",
@@ -12053,6 +12059,12 @@
       "mode": "100644",
       "size": 8147,
       "sha": "ed39f926da69e693bbf577356796b046f6784dfc"
+    },
+    {
+      "path": "docs/QA-BROWSER-STORED-MATRIX.json",
+      "mode": "100644",
+      "size": 2751,
+      "sha": "1e40f8a0e3620c8f298611b792cfbe7a2ab7eb1f"
     },
     {
       "path": "docs/QA-FULL-INTEGRATION.json",
@@ -12167,6 +12179,12 @@
       "mode": "100644",
       "size": 1659,
       "sha": "466712fbda1844ec63e02bc58490e4656365ed99"
+    },
+    {
+      "path": "src/core/storedMatrixConnectivity.test.ts",
+      "mode": "100644",
+      "size": 8197,
+      "sha": "2a8654acc56166493645b44edb934c3dec402184"
     },
     {
       "path": "studio-native/docs/KIMI-MOEX-V6.md",

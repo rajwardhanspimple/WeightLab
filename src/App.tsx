@@ -433,8 +433,11 @@ export default function App() {
                           colormap={colormap}
                           editRevision={journal.length + hydrationRevision}
                           getResolvedFloats={getResolvedFloats}
+                          getResolvedRawBytes={getResolvedRawBytes}
+                          getResolvedDtype={getResolvedDtype}
+                          selectedOuterIndex={selectedRegion.outerIndex}
                           onSelectTensor={selectTensor}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
                           onOpenTensor3DEditor={(name) => {
                             selectTensor(name);
                             setEditing3DTensorName(name);
