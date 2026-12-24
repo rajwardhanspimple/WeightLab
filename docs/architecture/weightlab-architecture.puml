@@ -1,0 +1,44 @@
+@startuml WeightLab_architecture
+!include  https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+LAYOUT_LEFT_RIGHT()
+title WeightLab | source architecture and native Studio candidate
+Person(user, "Researcher", "Inspects checkpoints, plans no-training expert operations, verifies exports")
+System_Ext(checkpoints, "Local checkpoints", "GGUF, SafeTensors, ONNX, NPY and synthetic fixtures")
+System_Ext(hub, "Hugging Face Hub", "Optional explicit remote streaming; off by default")
+System_Boundary(weightlab, "WeightLab application source (v2.6 archive, not on main as expanded source)") {
+  Container_Boundary(browser, "Browser workbench | React + TypeScript") {
+    Component(shell, "App shell + state", "React", "Studio lenses, navigation, session and undo/redo")
+    Component(studio, "Studio + visualizations", "React + Three.js", "Architecture graph, 3D scenes, tensor inspection")
+    Component(expert, "Expert Lab + MoE", "React + Workers", "Copy planning, routing, evidence and evaluation")
+    Component(core, "Shared host-neutral core", "TypeScript", "Format readers, exact tensor math, MOEX portability, copy/readback, evidence")
+    Component(browserAdapter, "Browser adapters", "TypeScript", "Files, streaming, integrity-checked WASM")
+  }
+  Container(cli, "CLI", "TypeScript/Node", "Quickstart, expert plan, bind, evaluate and export; calls same core")
+  Container(server, "Loopback app + optional Hub proxy", "Express + Vite", "Serves UI, health and opt-in bounded HF slices")
+  Container(kernel, "Numerical kernel", "Rust -> WASM", "Pinned, digest-checked artifact with TypeScript fallback")
+  Container(tests, "Verification and distribution gates", "Node + browser tests", "Synthetic fixtures, layout, license inventory, typecheck, test, build, bundle and quickstart")
+}
+System_Ext(native, "Native Studio candidate (separate open PR chain)", "C++17/Qt desktop atlas and MOEX v2; not yet merged into main")
+Rel(user, shell, "Uses locally", "UI")
+Rel(user, cli, "Runs locally", "CLI")
+Rel(user, native, "May evaluate separately", "Desktop")
+Rel(checkpoints, browserAdapter, "Local byte slices", "File API")
+Rel(checkpoints, cli, "Local bounded reads", "filesystem")
+Rel(checkpoints, native, "Local bounded reads", "filesystem")
+Rel(shell, studio, "Selects lenses")
+Rel(shell, expert, "Selects workflow")
+Rel(studio, core, "Uses exact descriptors + summaries")
+Rel(expert, core, "Plans / evaluates / verifies")
+Rel(core, browserAdapter, "Requests bytes / kernels")
+Rel(browserAdapter, kernel, "Validates and executes", "WASM")
+Rel(cli, core, "Uses same policy and codecs")
+Rel(cli, kernel, "Uses checked artifact", "WASM")
+Rel(shell, server, "Served from loopback", "HTTP")
+Rel(browserAdapter, server, "Optional bounded slices", "HTTP")
+Rel(server, hub, "Opt-in range reads only", "HTTPS")
+Rel(tests, core, "Checks deterministically")
+Rel(tests, server, "Offline smoke + build")
+Rel(tests, kernel, "Checks integrity + parity")
+SHOW_LEGEND()
+@enduml
