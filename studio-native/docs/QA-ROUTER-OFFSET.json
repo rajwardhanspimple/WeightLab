@@ -1,0 +1,84 @@
+{
+  "schema": "weightlab.fixed-router-qa/1",
+  "tokenIds": [
+    1,
+    39,
+    418
+  ],
+  "offsets": [
+    2,
+    5,
+    -4
+  ],
+  "logitsCompared": 1179648,
+  "selectedRoutesCompared": 4608,
+  "maximumAbsLogitError": 2.0949908474676704e-13,
+  "maximumAbsNLLError": 5.684341886080802e-14,
+  "checks": [
+    {
+      "offset": 2,
+      "positions": [
+        {
+          "naturalRank": null,
+          "adjustedRank": null,
+          "offsetToTieEighthRival": 4.146783706916775,
+          "fixedOffsetMinusNaturalDonorNLL": 0
+        },
+        {
+          "naturalRank": 1,
+          "adjustedRank": 1,
+          "offsetToTieEighthRival": -2.658149698897053,
+          "fixedOffsetMinusNaturalDonorNLL": -1.6320848078235848
+        }
+      ],
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary"
+    },
+    {
+      "offset": 5,
+      "positions": [
+        {
+          "naturalRank": null,
+          "adjustedRank": 4,
+          "offsetToTieEighthRival": 4.146783706916775,
+          "fixedOffsetMinusNaturalDonorNLL": -1.3206934402365516
+        },
+        {
+          "naturalRank": 1,
+          "adjustedRank": 1,
+          "offsetToTieEighthRival": -2.658149698897053,
+          "fixedOffsetMinusNaturalDonorNLL": -2.912988759418555
+        }
+      ],
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary"
+    },
+    {
+      "offset": -4,
+      "positions": [
+        {
+          "naturalRank": null,
+          "adjustedRank": null,
+          "offsetToTieEighthRival": 4.146783706916775,
+          "fixedOffsetMinusNaturalDonorNLL": 0
+        },
+        {
+          "naturalRank": 1,
+          "adjustedRank": null,
+          "offsetToTieEighthRival": -2.658149698897053,
+          "fixedOffsetMinusNaturalDonorNLL": -1.690202876813931
+        }
+      ],
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary"
+    }
+  ],
+  "differentFinalTarget": {
+    "tokenIds": [
+      1,
+      39,
+      31551
+    ],
+    "sameDistributionsAndRoutes": true,
+    "offset": 5,
+    "deltaNLL": 0.3508451965271977
+  },
+  "boundary": "Tiny explicit known target examples. Virtual scalar offset, not stored router changes, general quality evidence, learned acceptance, or training."
+}

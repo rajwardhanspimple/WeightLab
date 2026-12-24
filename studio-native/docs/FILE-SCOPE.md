@@ -1,0 +1,10 @@
+# What can I do with this file?
+
+Open **File scope** from the native Studio workspace or its command picker. The card identifies the current representation and its evidence, states what is not established, and offers only operations that apply. **Copy** records the same scope as JSON.
+
+- A single materialized SafeTensors file supplies real descriptors and locally stored bytes. Seeing a model is not permission or evidence to stage an edit; supported writes have separate verification and never replace the original.
+- A shard index contains names and assignments, not tensor values. Open a complete local shard set for physical inspection, or choose **Browse index names only** to explore a catalog without replacing the current materialized source. A single verified shard remains partial.
+- A portable SafeTensors expert interchange file is a capsule, not a checkpoint to bind. Use the supported restore path.
+- An original v2 MOEX archive and a derived v3 MOEX operator have different contracts. An archive's internal checks do not verify arbitrary parents, guarantee compatible semantic bases, or predict whole-model quality. A v3 parent replay and an isolated probe answer different questions.
+
+The standalone browser workbench and native application are separate entry points. Their labels or extensions alone do not establish interoperability.

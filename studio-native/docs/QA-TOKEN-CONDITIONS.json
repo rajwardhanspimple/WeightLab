@@ -1,0 +1,214 @@
+{
+  "scope": "Complete four-arm original, explicit copied identity, sibling, pinned Instruct. Tiny known vocabulary ID targets only, no confidence or general utility claim.",
+  "firstLayer0TargetPosition": 0,
+  "arms": [
+    {
+      "arm": "original",
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary",
+      "ids": [
+        39,
+        418,
+        31551
+      ],
+      "decoderLayersCompared": 24,
+      "selectedRouteIdsCompared": 384,
+      "vocabularyLogitsCompared": 98304,
+      "maximumLogitAbsoluteDifference": 1.5920598173124745e-13,
+      "maximumTokenNLLAbsoluteDifference": 9.237055564881302e-14,
+      "maximumLayerResidualRMSDifference": 3.2862601528904634e-14,
+      "meanNLL": 10.331635714729526,
+      "summary": [
+        {
+          "position": 0,
+          "targetId": 418,
+          "targetRank": 4405,
+          "targetNLL": 12.68869417069352,
+          "topId": 34
+        },
+        {
+          "position": 1,
+          "targetId": 31551,
+          "targetRank": 326,
+          "targetNLL": 7.97457725876553,
+          "topId": 33
+        }
+      ]
+    },
+    {
+      "arm": "identity",
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary",
+      "ids": [
+        39,
+        418,
+        31551
+      ],
+      "decoderLayersCompared": 24,
+      "selectedRouteIdsCompared": 384,
+      "vocabularyLogitsCompared": 98304,
+      "maximumLogitAbsoluteDifference": 1.5920598173124745e-13,
+      "maximumTokenNLLAbsoluteDifference": 9.237055564881302e-14,
+      "maximumLayerResidualRMSDifference": 3.2862601528904634e-14,
+      "meanNLL": 10.331635714729526,
+      "summary": [
+        {
+          "position": 0,
+          "targetId": 418,
+          "targetRank": 4405,
+          "targetNLL": 12.68869417069352,
+          "topId": 34
+        },
+        {
+          "position": 1,
+          "targetId": 31551,
+          "targetRank": 326,
+          "targetNLL": 7.97457725876553,
+          "topId": 33
+        }
+      ]
+    },
+    {
+      "arm": "sibling",
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary",
+      "ids": [
+        39,
+        418,
+        31551
+      ],
+      "decoderLayersCompared": 24,
+      "selectedRouteIdsCompared": 384,
+      "vocabularyLogitsCompared": 98304,
+      "maximumLogitAbsoluteDifference": 1.4699352846037073e-13,
+      "maximumTokenNLLAbsoluteDifference": 6.217248937900877e-14,
+      "maximumLayerResidualRMSDifference": 2.842170943040401e-14,
+      "meanNLL": 10.013803605086366,
+      "summary": [
+        {
+          "position": 0,
+          "targetId": 418,
+          "targetRank": 3080,
+          "targetNLL": 11.943904887654629,
+          "topId": 30
+        },
+        {
+          "position": 1,
+          "targetId": 31551,
+          "targetRank": 371,
+          "targetNLL": 8.083702322518104,
+          "topId": 33
+        }
+      ]
+    },
+    {
+      "arm": "instruct",
+      "framework": "ONNX Runtime CPU 1.21.0 FP64 prefix per real layer; independent reverse-order raw BF16 experts and tied vocabulary",
+      "ids": [
+        39,
+        418,
+        31551
+      ],
+      "decoderLayersCompared": 24,
+      "selectedRouteIdsCompared": 384,
+      "vocabularyLogitsCompared": 98304,
+      "maximumLogitAbsoluteDifference": 5.502265310042276e-13,
+      "maximumTokenNLLAbsoluteDifference": 1.723066134218243e-13,
+      "maximumLayerResidualRMSDifference": 1.1457501614131615e-13,
+      "meanNLL": 10.325317522340846,
+      "summary": [
+        {
+          "position": 0,
+          "targetId": 418,
+          "targetRank": 4336,
+          "targetNLL": 12.723332060960285,
+          "topId": 34
+        },
+        {
+          "position": 1,
+          "targetId": 31551,
+          "targetRank": 303,
+          "targetNLL": 7.927302983721409,
+          "topId": 33
+        }
+      ]
+    }
+  ],
+  "experiment": {
+    "sourceIndexSHA256": "e6fcaa59c4b5c12de1a6c0a2382a6aeea42ce98d0b1de681e649f85b739e07c8",
+    "sourceShardSHA256": [
+      "6933b6375074dc6cc4c0b98c9e126cd5fc899ef0cd80db0a932a232c6393c9cd",
+      "271870f88e36f28ca87e86e11fa971b0b3e268fb9ac4495d42c66fdd1bc9d060"
+    ],
+    "canonicalDonorArchiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+    "exposedInputIds": [
+      39,
+      418,
+      31551
+    ],
+    "firstLayer0TargetPosition": 0,
+    "fullVocabularyChecks": 393216,
+    "selectedRouteIdsChecked": 1536,
+    "identityFullNumericalReceiptEqual": true,
+    "perTargetDeltas": [
+      {
+        "arm": "sibling",
+        "deltaMeanNLL": -0.31783210964315955,
+        "positions": [
+          {
+            "deltaNLL": -0.7447892830388909,
+            "deltaTargetLogit": 0.3438980565433285,
+            "l0TargetSelectedHere": true,
+            "l0TargetSelectedInPrefix": true,
+            "maxAbsVocabularyShift": 1.2822552368503706,
+            "position": 0,
+            "rmsVocabularyShift": 0.2791490918551367,
+            "targetId": 418
+          },
+          {
+            "deltaNLL": 0.10912506375257358,
+            "deltaTargetLogit": -0.7602639538891527,
+            "l0TargetSelectedHere": false,
+            "l0TargetSelectedInPrefix": true,
+            "maxAbsVocabularyShift": 1.2776401377625497,
+            "position": 1,
+            "rmsVocabularyShift": 0.5037533491382687,
+            "targetId": 31551
+          }
+        ]
+      },
+      {
+        "arm": "instruct",
+        "deltaMeanNLL": -0.006318192388679478,
+        "positions": [
+          {
+            "deltaNLL": 0.034637890266765226,
+            "deltaTargetLogit": -0.15668980953570255,
+            "l0TargetSelectedHere": true,
+            "l0TargetSelectedInPrefix": true,
+            "maxAbsVocabularyShift": 0.6869689508203378,
+            "position": 0,
+            "rmsVocabularyShift": 0.19066461641420832,
+            "targetId": 418
+          },
+          {
+            "deltaNLL": -0.04727427504412063,
+            "deltaTargetLogit": 0.06798741010274156,
+            "l0TargetSelectedHere": false,
+            "l0TargetSelectedInPrefix": true,
+            "maxAbsVocabularyShift": 0.1355716961983333,
+            "position": 1,
+            "rmsVocabularyShift": 0.028415542641975974,
+            "targetId": 31551
+          }
+        ]
+      }
+    ],
+    "unexposedInputIds": [
+      1,
+      32
+    ],
+    "unexposedRerun": {
+      "firstLayer0TargetPosition": null,
+      "fullVOCABPerArm": 49152,
+      "allScoresAndLayerTracesEqual": true
+    }
+  }
+}

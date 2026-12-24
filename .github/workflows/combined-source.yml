@@ -1,0 +1,64 @@
+name: Combined source and web verify
+on:
+  push:
+    branches: [main]
+    paths: ['weightsmith/**', '.github/workflows/combined-source.yml', 'docs/REPOSITORY-INTEGRATION.md', 'README.md']
+  pull_request:
+    paths: ['weightsmith/**', '.github/workflows/combined-source.yml', 'docs/REPOSITORY-INTEGRATION.md', 'README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-web-and-history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify original source identities and both histories
+        shell: bash
+        run: |
+          set -euo pipefail
+          joint=4bfcc32759be83686d476e830da63938129bf292
+          smith=dc61aca461f2e727113e69ced4e399df7cca5cdf
+          git merge-base --is-ancestor "$joint" HEAD
+          git merge-base --is-ancestor "$smith" "$joint"
+          git merge-base --is-ancestor 6ea0e478c96adc56ce2a9131d2684032d5ea46f2 "$smith"
+          git merge-base --is-ancestor 4498543dc5bc3e11f2fa6779f76ebf98bf91d07b "$joint"
+          git merge-base --is-ancestor fbab605ba737e6f6d7f73b5accbf3141de80c1e0 "$joint"
+          test "$(git rev-parse "$joint:weightsmith")" = "$(git rev-parse "$smith^{tree}")"
+          test "$(git rev-parse "$joint:archives")" = "$(git rev-parse b108ac47e05e2a01934203a237169ca3432c6684:archives)"
+      - name: Prepare the pinned Bun 1.5.0 binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 'https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.5.0.tgz' -o weightlab-bun.tgz
+          test "$(openssl dgst -sha512 -binary weightlab-bun.tgz | base64 -w0)" = 'D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg=='
+          mkdir -p weightlab-bun
+          tar -xzf weightlab-bun.tgz -C weightlab-bun package/bin/bun
+          test "$(weightlab-bun/package/bin/bun --version)" = 1.5.0
+          echo "$RUNNER_TEMP/weightlab-bun/package/bin" >> "$GITHUB_PATH"
+      - name: Type-check, run original tests and build production web
+        working-directory: weightsmith
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile --ignore-scripts
+          bun run lint
+          bun test --timeout 60000
+          bun run build
+          test -s dist/index.html
+          git diff --exit-code -- .
+      - name: Exercise the documented loopback-only production preview
+        working-directory: weightsmith
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun run preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/weightlab-web.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4173/ -o "$RUNNER_TEMP/weightlab-index.html"
+          cmp dist/index.html "$RUNNER_TEMP/weightlab-index.html"

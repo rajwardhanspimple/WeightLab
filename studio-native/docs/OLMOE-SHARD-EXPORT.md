@@ -1,0 +1,26 @@
+# Export trained OLMoE experts from one verified shard
+
+You do not need a 13.8 GB checkpoint to archive an expert whose complete matrices are in the final shard. For this exact [AllenAI OLMoE release](https://huggingface.co/allenai/OLMoE-1B-7B-0924/tree/6d84c48581ece794365f2b8e9cfb043c68ade9c5), Studio supports layers **12 through 15**, slots **0 through 63**, from `model-00003-of-00003.safetensors`. Layer 11 straddles files and is not offered. Shards one and two are neither needed nor claimed verified. This is archival export and isolated expert analysis, **not** model-to-model transplantation.
+
+**Local files:** the publisher's original `config.json`, `model.safetensors.index.json`, and **entire third shard** from the pinned revision above. Do not rename the two metadata files if you use the UI. No weights are bundled; Studio never downloads them. The source shard is 3,843,741,912 bytes, SHA-256 `a9abac4ac1b55c9adabac721a02fa39971f103eea9a65c310972b1246de76e04`. Native packaging does not contain any of it.
+
+1. Open the third `.safetensors` file itself, not its incomplete full-checkpoint index. The file inspector identifies its known header and keeps checkpoint-editing controls unavailable. Header recognition alone does **not** authenticate its bytes.
+2. Choose **Export from verified OLMoE shard…** or Ctrl+K → **Export pinned OLMoE shard expert**. Pick the physical layer and slot. The three rows show the actual stored matrix shapes and absolute source offsets. Each BF16 matrix covers 4,194,304 bytes.
+3. Choose a **new** `.moex` filename. Studio verifies the pinned index and config, checks that every one of the 875 shard descriptors matches the publisher index, validates all 64 split experts and their router for the chosen layer, verifies the complete shard digest, and rechecks the exact payload during export. Canceling leaves no new archive. An existing destination is refused.
+4. Copy the resulting JSON receipt. It names the shard, retained matrices, archived digest and three synthetic router controls. Open the new `.moex` to inspect it or use [Probe Lab](PROBE-LAB.md) on your own bounded hidden vectors. You can also [exchange the container](EXPERT-INTERCHANGE.md) without altering its payload. Neither step turns a partial checkpoint into a full model.
+
+Terminal form:
+
+    weightlab-studio --export-olmoe-expert model.safetensors.index.json config.json model-00003-of-00003.safetensors 15 63 olmoe-L15-E63.moex
+
+## What is generalized, and what is not
+
+The v2 binary envelope now supports an explicit **swiglu-export-only-v1** source profile in addition to the existing **swiglu-v1** transfer profile. The producer declares `softmax-topk-no-renorm`; the archive contract marks the router as `source-description-only` and shared weights `not-included`. Older v2 readers that do not recognize this profile should refuse it; existing legacy fixture bytes and canonical receipts remain unchanged. A user-authored declaration for another supported float file is not equivalent to publisher verification through this preset.
+
+The OLMoE expert is bias-free SiLU(gate) × up → down. The stored gate and up shapes are [1024,2048]; down is [2048,1024]. In this model the router first softmaxes over all 64 slots, then keeps eight **without** rescaling their probabilities to sum to one. This differs from the earlier Granite contract. The [publisher config](https://huggingface.co/allenai/OLMoE-1B-7B-0924/blob/6d84c48581ece794365f2b8e9cfb043c68ade9c5/config.json) and [reference implementation](https://github.com/huggingface/transformers/blob/v4.45.2/src/transformers/models/olmoe/modeling_olmoe.py) specify those choices. The new receipt evaluates zero, first-coordinate and fixed periodic hidden inputs against the separately verified real router matrix in binary64. The zero-vector control puts exactly 8/64 = 0.125 mass in the selected group, regardless of which tied slots a runtime picks. Diagnostic tie order is ascending slot ID; no runtime tie rule or actual token trace is inferred.
+
+The physical shard identity anchors its own namespace. It does not establish an external hidden basis. Existing transfer/reindex/router-edit commands refuse this profile or the recognised partial target, including archives restored from standalone SafeTensors. Width analysis of an isolated archive may still find a mathematical map; that does not grant permission to stage an edited checkpoint. No claim about full-model inference, quality, or Kimi support follows.
+
+## Verified examples
+
+At layer 12/expert 0 and layer 15/expert 63, the private optional oracle independently read and compared all 25,165,824 BF16 projection bytes from the publisher shard and both complete restored containers. It recomputed 12,288 isolated expert coordinates by reverse traversal (max |difference| 1.46e−16) and 48 selected router scores/weights for synthetic vectors. A separate native 150% picker selected L13/E27 and staged a new archive with all 12,582,912 projection bytes matching their original source ranges; a canceled run created nothing. See the [aggregate receipt](QA-OLMOE-SHARD.json). These three slots are not an evaluation of all 256 available experts. Reproduce privately with `node tests/olmoe-source-oracle.mjs CONSOLE PINNED_LOCAL_FILES SYNTHETIC_FIXTURES NEW_PRIVATE_DIRECTORY`.

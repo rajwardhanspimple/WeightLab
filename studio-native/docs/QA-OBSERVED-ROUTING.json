@@ -1,0 +1,23 @@
+{
+  "scope": "Imported archived aggregate observations, no fresh inference",
+  "reportFileSHA256": "fa7c0933bbc771d9edd79c32d8a987aef5cd65898f526ba225735f22af9fa2e7",
+  "dataset": "Salesforce/wikitext",
+  "layer": 0,
+  "topK": 8,
+  "experts": 32,
+  "groups": 24,
+  "routePositions": 1536,
+  "assignmentsPerCondition": 12288,
+  "scoredTokensPerCondition": 1512,
+  "verifiedArmSummaries": 8,
+  "verifiedPerExpertCounters": 128,
+  "absentDomainHistograms": 4,
+  "refusedContradictions": 11,
+  "failedControl": "baseline only",
+  "lastExpert": {
+    "slot": 31,
+    "count": 992,
+    "fractionOfPositions": 0.6458333333333334,
+    "fractionOfAssignments": 0.08072916666666667
+  }
+}

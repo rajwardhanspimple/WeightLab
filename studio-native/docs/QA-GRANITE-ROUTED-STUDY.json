@@ -1,0 +1,108 @@
+{
+  "scope": "Pinned Granite Base routed layer-0 branch with synthetic/caller-supplied coordinates; no training, token inference or checkpoint write.",
+  "publisherIndexSHA256": "e6fcaa59c4b5c12de1a6c0a2382a6aeea42ce98d0b1de681e649f85b739e07c8",
+  "publisherBaseShardsSHA256": [
+    "6933b6375074dc6cc4c0b98c9e126cd5fc899ef0cd80db0a932a232c6393c9cd",
+    "271870f88e36f28ca87e86e11fa971b0b3e268fb9ac4495d42c66fdd1bc9d060"
+  ],
+  "publisherInstructFullSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "verifiedDonorArchiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+  "realFileUI": "Actual native 125% index inspector → donor chooser → local vectors chooser → background hash/math → vector, condition, coordinate and full report copy.",
+  "fixedInputs": [
+    {
+      "label": "Zero control",
+      "targetSelected": true,
+      "targetWeight": 0.125,
+      "boundaryTie": true,
+      "sameModelRmsDifference": 0,
+      "instructRmsDifference": 0
+    },
+    {
+      "label": "First coordinate",
+      "targetSelected": true,
+      "targetWeight": 0.1254838239433426,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0.0000123750917992009,
+      "instructRmsDifference": 2.2986998269639316e-7
+    },
+    {
+      "label": "Last coordinate",
+      "targetSelected": true,
+      "targetWeight": 0.12551763338315333,
+      "boundaryTie": true,
+      "sameModelRmsDifference": 0.00000965055359527023,
+      "instructRmsDifference": 1.7672055787065367e-7
+    },
+    {
+      "label": "Centered periodic",
+      "targetSelected": false,
+      "targetWeight": 0,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0,
+      "instructRmsDifference": 0
+    },
+    {
+      "label": "Along base router row 0",
+      "targetSelected": true,
+      "targetWeight": 0.12766625677655322,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0.00002325871793525724,
+      "instructRmsDifference": 5.138803943625831e-7
+    },
+    {
+      "label": "Against base router row 0",
+      "targetSelected": false,
+      "targetWeight": 0,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0,
+      "instructRmsDifference": 0
+    }
+  ],
+  "customInputs": [
+    {
+      "label": "Alternating fixed coordinate control",
+      "targetSelected": false,
+      "targetWeight": 0,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0,
+      "instructRmsDifference": 0
+    },
+    {
+      "label": "Offset staircase control",
+      "targetSelected": true,
+      "targetWeight": 0.12348017581744668,
+      "boundaryTie": false,
+      "sameModelRmsDifference": 0.005247157903509,
+      "instructRmsDifference": 0.00011053256878381824
+    },
+    {
+      "label": "Zero control",
+      "targetSelected": true,
+      "targetWeight": 0.125,
+      "boundaryTie": true,
+      "sameModelRmsDifference": 0,
+      "instructRmsDifference": 0
+    }
+  ],
+  "customInputFileSHA256": "4cdf787cc7adbe5e57660be25e129f3404287fe4304fd558f4df5ab3a2428570",
+  "totalCoordinateComparisons": 27648,
+  "totalGateComparisons": 72,
+  "maxAbsCoordinateError": 7.28583859910259e-17,
+  "maxAbsLogitOrWeightError": 9.992007221626409e-16,
+  "maxAbsRmsDifferenceError": 1.734723475976807e-18,
+  "comparisonMethod": "Separate Node reader of the original two-shard Base and original single-file Instruct. Reverse column-first matvecs and reversed mixture accumulation.",
+  "nativeSuiteCaptures": [
+    34,
+    34
+  ],
+  "refusals": [
+    "Other donor slot",
+    "Other model index",
+    "Malformed vector file"
+  ],
+  "limits": [
+    "Binary64, deterministic slot-ID tie break; not PyTorch BF16 token logits.",
+    "Only the routed MoE sub-block; no residual, attention, embeddings or quality inference.",
+    "Only one published same-architecture Base/Instruct pair."
+  ]
+}

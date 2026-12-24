@@ -1,0 +1,62 @@
+# Historical native Studio draft through #43
+
+> Snapshot preserved for provenance. Statements about draft status and scope below refer to the old #35 head `fbab605…`, not to the later repository consolidation.
+
+This existing private draft is a review target, not a release. It is not merged or tagged. The integration wrapper is not an additional implementation milestone.
+
+## Exact reviewed snapshot
+
+- Baseline [main `b108ac47e05e2a01934203a237169ca3432c6684`](https://github.com/rajwardhanspimple/WeightLab/commit/b108ac47e05e2a01934203a237169ca3432c6684); reviewed source [#43 `cd7e5702099ddf9a866eaa51f8ca5961db636eed`](https://github.com/rajwardhanspimple/WeightLab/commit/cd7e5702099ddf9a866eaa51f8ca5961db636eed); [source comparison](https://github.com/rajwardhanspimple/WeightLab/compare/b108ac47e05e2a01934203a237169ca3432c6684...cd7e5702099ddf9a866eaa51f8ca5961db636eed): 39 commits ahead, none behind, with main as the merge base. The source-side lineage below contains 32 substantive PRs, not 39 different features.
+- The source root tree is `c21998a8c90aaa7ce3eca735003a372d9c168840`; the reviewed `studio-native` subtree is `b53ee4e57c9f05f4f39a2b932525b7134a81d023`; the native verification workflow blob is `93fcb30a5c3488feb03525d79144dc2550de25fc`. The draft uses that source tree plus exactly two review-document exceptions: the repository landing-page README and this guide. C++, native tests, CI, packaging and model interfaces are unmodified from the reviewed source.
+- The prior #35 draft snapshot was `b3f4746cf35596e213c599da256947b32524f216`, covering #34. This refresh preserves that draft's history as its parent; the separate reviewed source ancestry is documented by immutable SHAs below. No later candidates are incorporated.
+
+## How to review
+
+1. Follow the [developer checks](DEVELOPMENT.md) and [private package instructions](INSTALLING.md). The application opens empty. No pretrained model or generated weight archive is bundled; the packaged fixture is synthetic.
+2. Inspect the [exact #43 four-job verification](https://github.com/rajwardhanspimple/WeightLab/actions/runs/51450615112) and the current wrapper's own checks. Require native Windows and Linux plus actual fresh consumer launches on Ubuntu and isolated Windows. Artifact availability is temporary (14 days), not a durable or signed release.
+3. Inspect the [storage-backed expert orbit](EXPERT-ORBIT.md), [tensor focus](TENSOR-FOCUS.md), [recorded routing](OBSERVED-ROUTING.md), [width study](WIDTH-STUDY.md) and [causal replay](CAUSAL-BLOCK-REPLAY.md). Verify limits against the [MOEX interchange](EXPERT-INTERCHANGE.md), [transfer contracts](NO-TRAINING-TRANSFERS.md) and [imported evaluation](EVIDENCE-DESK.md).
+4. Independent #43 review tested 16 positions, 592 attention probabilities, 128 selected routes and 49,152 first-block output coordinates on pinned trained Granite; maximum absolute output difference 7.67e-15. Six prefix/suffix pairs preserved the earlier results, 12 unselected positions were unchanged, and four selected positions had controlled differences. This is one causal block, not a full-model token score, a general capability gain or generation.
+5. Before any distribution decision, separately review licensing, provenance, versions, package digests, intended audience and independent owner authorization. Publication, tagging and merging are outside this draft.
+
+## Reviewed source lineage
+
+Each row identifies the reviewed source at that point. An ancestry check does not assert that every historical CI attempt passed; use exact-head job records when needed.
+
+| PR | Scope | Source |
+|---|---|---|
+| [#5](https://github.com/rajwardhanspimple/WeightLab/pull/5) | Native WeightLab Studio: C++ desktop atlas and verified MOEX v2 foundation | [`96b191486b`](https://github.com/rajwardhanspimple/WeightLab/commit/96b191486b0c01118cd4ff2dabf4e86003ff7129) |
+| [#6](https://github.com/rajwardhanspimple/WeightLab/pull/6) | Native Studio: verify Linux and Windows builds and synthetic UI proofs in CI | [`827a3e51fc`](https://github.com/rajwardhanspimple/WeightLab/commit/827a3e51fc96f203ac94356cf53841711efa81e3) |
+| [#8](https://github.com/rajwardhanspimple/WeightLab/pull/8) | Native Studio: preserve no-overwrite export across Windows file handles | [`f6674e66c0`](https://github.com/rajwardhanspimple/WeightLab/commit/f6674e66c02faf66c2b8e6340dee1fbdbc9bb4c6) |
+| [#9](https://github.com/rajwardhanspimple/WeightLab/pull/9) | Native Studio: evidence-labelled architecture roles and navigable layer atlas | [`83a9613d73`](https://github.com/rajwardhanspimple/WeightLab/commit/83a9613d7317cb8cfd0cbc0d2439344a2c5d4c9e) |
+| [#11](https://github.com/rajwardhanspimple/WeightLab/pull/11) | Native Studio: review and stage witnessed expert-slot clones without training | [`827644ce11`](https://github.com/rajwardhanspimple/WeightLab/commit/827644ce118fe6b44b23eb672f010c7d91ba99a0) |
+| [#12](https://github.com/rajwardhanspimple/WeightLab/pull/12) | Native Studio: fit compact desktop work areas at 125% scaling | [`15fe89f306`](https://github.com/rajwardhanspimple/WeightLab/commit/15fe89f3064188f4c25cec64116ac792830e04de) |
+| [#14](https://github.com/rajwardhanspimple/WeightLab/pull/14) | Native Studio: inspect materialized sharded checkpoints with per-shard sample provenance | [`5d39ea2a11`](https://github.com/rajwardhanspimple/WeightLab/commit/5d39ea2a113c60f0b9bd62fd82fe1e13d3e85f12) |
+| [#15](https://github.com/rajwardhanspimple/WeightLab/pull/15) | Native Studio: browse later layers with lazy, independently paged tensor rows | [`26d77fbd63`](https://github.com/rajwardhanspimple/WeightLab/commit/26d77fbd636b45a9082f353b6fbcbfeb4c3261da) |
+| [#16](https://github.com/rajwardhanspimple/WeightLab/pull/16) | Native Transfer Lab: translate witnessed MOEX projections across finite float formats | [`ff2569995b`](https://github.com/rajwardhanspimple/WeightLab/commit/ff2569995b381176393b70e52a93f2991dd591d2) |
+| [#17](https://github.com/rajwardhanspimple/WeightLab/pull/17) | Package the native desktop app for Windows x64 and Ubuntu, with fresh consumer smoke tests | [`a1f45413f6`](https://github.com/rajwardhanspimple/WeightLab/commit/a1f45413f6b2d6a17e7803f9f4b16021215ddcbc) |
+| [#18](https://github.com/rajwardhanspimple/WeightLab/pull/18) | Native 3D atlas: unfold real layers into banks with adjustable role separation | [`4c24f2789c`](https://github.com/rajwardhanspimple/WeightLab/commit/4c24f2789c64f98ae74ca05748396be7362cccda) |
+| [#19](https://github.com/rajwardhanspimple/WeightLab/pull/19) | Native MOEX: map provably neutral expert channels to a witnessed smaller or wider derivative | [`8864740350`](https://github.com/rajwardhanspimple/WeightLab/commit/886474035032573805bf973d034ec1f7ad4bbc28) |
+| [#21](https://github.com/rajwardhanspimple/WeightLab/pull/21) | Native atlas: reject masked-out 3D hits at every zoom level | [`819612168f`](https://github.com/rajwardhanspimple/WeightLab/commit/819612168fc6b1195fbe81641aacd3d6abd44f94) |
+| [#22](https://github.com/rajwardhanspimple/WeightLab/pull/22) | Native Router Lab: exchange two bound experts and their actual router rows together | [`b65dec7393`](https://github.com/rajwardhanspimple/WeightLab/commit/b65dec739376af07e2c5be26d6f089de58ac83d8) |
+| [#23](https://github.com/rajwardhanspimple/WeightLab/pull/23) | Native atlas: separate encoder/decoder namespaces and identify public Granite expert roles | [`4aec770da5`](https://github.com/rajwardhanspimple/WeightLab/commit/4aec770da593756bc20d0fe6065aa485bced0b24) |
+| [#24](https://github.com/rajwardhanspimple/WeightLab/pull/24) | Native MOEX: export actual pretrained IBM Granite routed experts from fused storage | [`39ee87a4e5`](https://github.com/rajwardhanspimple/WeightLab/commit/39ee87a4e55bfe459c002c23c112d435ffecf0d1) |
+| [#25](https://github.com/rajwardhanspimple/WeightLab/pull/25) | Studio: native evidence desk for paired expert-evaluation reports | [`4b1dda805f`](https://github.com/rajwardhanspimple/WeightLab/commit/4b1dda805fd0cbac1a3b56b4ada835d66fd520fe) |
+| [#27](https://github.com/rajwardhanspimple/WeightLab/pull/27) | Studio: combine local shards to a new single-file checkpoint and verify every tensor | [`4a69dcb4df`](https://github.com/rajwardhanspimple/WeightLab/commit/4a69dcb4df83a34bd00ba13120a502cbc9b21549) |
+| [#29](https://github.com/rajwardhanspimple/WeightLab/pull/29) | Evidence Desk: verify reported point gains against their arm scores | [`8c0a927acb`](https://github.com/rajwardhanspimple/WeightLab/commit/8c0a927acbe8e71593f1344af3d6245bdae371e9) |
+| [#30](https://github.com/rajwardhanspimple/WeightLab/pull/30) | Studio: measured isolated expert responses, with a native coordinate explorer | [`926a45eace`](https://github.com/rajwardhanspimple/WeightLab/commit/926a45eaceb142f17f3174d894963a05062dbb2e) |
+| [#31](https://github.com/rajwardhanspimple/WeightLab/pull/31) | Router Lab: deliberately redirect traffic without moving expert weights | [`b728e6d847`](https://github.com/rajwardhanspimple/WeightLab/commit/b728e6d847424f3a7e4cab8cbabbc43d63ecd81a) |
+| [#32](https://github.com/rajwardhanspimple/WeightLab/pull/32) | Studio UX: searchable actions, above-fold results and honest expert response scales | [`61f950ed41`](https://github.com/rajwardhanspimple/WeightLab/commit/61f950ed4148d797d899c3ebabc8e08d89274c5b) |
+| [#33](https://github.com/rajwardhanspimple/WeightLab/pull/33) | Studio: inspect massive shard indexes without opening checkpoint weights | [`2a97c39ede`](https://github.com/rajwardhanspimple/WeightLab/commit/2a97c39edea16e3593c82ffeb7ec9c21464b0304) |
+| [#34](https://github.com/rajwardhanspimple/WeightLab/pull/34) | Studio: lossless verified expert interchange with standard SafeTensors | [`f1cfc921f3`](https://github.com/rajwardhanspimple/WeightLab/commit/f1cfc921f31927613db8f9e539ffdddd1b6be069) |
+| [#36](https://github.com/rajwardhanspimple/WeightLab/pull/36) | Find catalog names by scope and safely reopen standalone experts | [`f2c80a246f`](https://github.com/rajwardhanspimple/WeightLab/commit/f2c80a246f466fffb61e6081d7e728eb3d97279f) |
+| [#37](https://github.com/rajwardhanspimple/WeightLab/pull/37) | Inspect observed expert routing without implying token order or model quality | [`32478bc604`](https://github.com/rajwardhanspimple/WeightLab/commit/32478bc60424b42895f93894921edb23e2b7003f) |
+| [#38](https://github.com/rajwardhanspimple/WeightLab/pull/38) | Focus an actual tensor with an independent 3D camera and source provenance | [`cdc901631f`](https://github.com/rajwardhanspimple/WeightLab/commit/cdc901631f8cfb84315fd48e85aa2f378b79807d) |
+| [#39](https://github.com/rajwardhanspimple/WeightLab/pull/39) | Measure a pinned trained Granite routed block on explicit diagnostic vectors | [`7477616cb1`](https://github.com/rajwardhanspimple/WeightLab/commit/7477616cb1c7e6fc73e0c8b03904b615d681f122) |
+| [#40](https://github.com/rajwardhanspimple/WeightLab/pull/40) | Studio: inspect the actual signed NVFP4 weight and its verified block scales | [`1e82c8b774`](https://github.com/rajwardhanspimple/WeightLab/commit/1e82c8b7743dd6fec02e253f1e01f792590a6cde) |
+| [#41](https://github.com/rajwardhanspimple/WeightLab/pull/41) | Studio: measure the loss from narrowing a verified expert without training | [`1b03eb2d5b`](https://github.com/rajwardhanspimple/WeightLab/commit/1b03eb2d5b4e400144b2d9e93fac581f2d8f7a56) |
+| [#42](https://github.com/rajwardhanspimple/WeightLab/pull/42) | Studio: explore exact split, stacked and fused expert slices in a native orbit atlas | [`57d7244efb`](https://github.com/rajwardhanspimple/WeightLab/commit/57d7244efb9c1e05074afbaf9ecaa2047cb0727a) |
+| [#43](https://github.com/rajwardhanspimple/WeightLab/pull/43) | Studio: replay real token-conditioned attention, routing and first-block outputs | [`cd7e570209`](https://github.com/rajwardhanspimple/WeightLab/commit/cd7e5702099ddf9a866eaa51f8ca5961db636eed) |
+
+## Boundaries
+
+Kimi index entries are not Kimi weights. The bounded Slice/Router/width experiments do not implement arbitrary model-to-model translation, training or quality certification. A few pinned real models and synthetic controls are not a universal accuracy benchmark. Physical-device coverage, long-duration production use, a durable installed release, unrelated model transfer and general language-quality benefit remain unverified. Pending T5 role work and any later full-model token-scoring work are excluded from this snapshot.

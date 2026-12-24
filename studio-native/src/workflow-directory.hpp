@@ -1,0 +1,358 @@
+#pragma once
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QStringList>
+namespace wl {
+// One embedded ledger used by headless help, packaged docs verification and native browsing.
+inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument::fromJson(R"WLREF({
+  "schema": "weightlab.workflow-directory/1",
+  "scope": "Native, offline C++ Studio. No command trains a model. Guide entries are descriptions; viewing or copying one never runs it.",
+  "categories": {
+    "structure": "Inspect stored structure",
+    "recorded": "Read imported evidence",
+    "fresh": "Run a fresh calculation",
+    "plan": "Review a proposed change",
+    "write": "Write a new file",
+    "qa": "Run a UI check"
+  },
+  "workflows": [
+    {
+      "command": "--open",
+      "arguments": "MODEL",
+      "category": "structure",
+      "title": "Open model atlas",
+      "receipt": "Native window with Stack, Exploded and Layer views.",
+      "limits": "Stored descriptors are not activations. An index needs sibling shards for tensor values.",
+      "guide": "docs/DESIGN.md",
+      "gui": "Open checkpoint or archive"
+    },
+    {
+      "command": "--inspect",
+      "arguments": "MODEL [EXACT_TENSOR_NAME]",
+      "category": "structure",
+      "title": "Inspect stored tensors",
+      "receipt": "weightlab.atlas-summary/1; optional exact tensor location and sample.",
+      "limits": "Samples are prefixes; names do not prove execution order.",
+      "guide": "docs/T5-DENSE.md",
+      "gui": "Focus selected tensor"
+    },
+    {
+      "command": "--catalog-only",
+      "arguments": "INDEX [EXACT_TENSOR_NAME]",
+      "category": "structure",
+      "title": "Read index without weights",
+      "receipt": "weightlab.index-catalog/1 with named membership and shard IDs.",
+      "limits": "No payloads, scalar values or undeclared shapes.",
+      "guide": "docs/INDEX-CATALOG.md",
+      "gui": "Open index catalog without weights"
+    },
+    {"command":"--kimi-storage-block","arguments":"INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP","category":"structure","title":"Inspect one verified Kimi MXFP4 block","receipt":"32 original packed nibbles, scale byte, decoded values and exact source byte positions.","limits":"One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.","guide":"docs/KIMI-MXFP4.md","gui":"Open index catalog without weights"},
+    {"command":"--kimi-storage-map","arguments":"INDEX CONFIG SHARD02_HEADER SLICE.bin","category":"structure","title":"Map Kimi physical coefficient magnitudes","receipt":"384 physical tiles, half-byte and exponent histograms over three original matrices.","limits":"One original L1/E0 range from shard 02, not Kimi inference, a full shard, a native target, or a learned translation.","guide":"docs/KIMI-MXFP4.md","gui":"Open index catalog without weights"},
+    {
+      "command": "--kimi-expert-preflight",
+      "arguments": "INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]",
+      "category": "structure",
+      "title": "Inspect a pinned Kimi slot contract",
+      "receipt": "weightlab.kimi-expert-preflight/1 with known planes and explicitly unknown fields.",
+      "limits": "Metadata only. Matching dimensions do not establish hidden basis or authorization to stage.",
+      "guide": "docs/KIMI-EXPERT-PREFLIGHT.md",
+      "gui": "Open index catalog without weights"
+    },
+    {
+      "command": "--granite-binding",
+      "arguments": "LOCAL_CHECKPOINT LAYER",
+      "category": "structure",
+      "title": "Identify the known Granite profile",
+      "receipt": "weightlab.binding/2 on standard output after full input verification.",
+      "limits": "Applies only to the recognized pinned checkpoint. The command does not save a binding file.",
+      "guide": "docs/GRANITE-EXPERT-EXPORT.md",
+      "gui": "Verify known Granite profile"
+    },
+    {
+      "command": "--expert-orbit",
+      "arguments": "CHECKPOINT.safetensors BINDING.json",
+      "category": "structure",
+      "title": "Locate stored expert slices",
+      "receipt": "weightlab.expert-orbit/1: physical ranges for the bound layer and its router.",
+      "limits": "Packed weights and stored slices are distinct from observations of routing.",
+      "guide": "docs/EXPERT-ORBIT.md",
+      "gui": "Explore bound expert orbit"
+    },
+    {
+      "command": "--olmoe-shard-atlas",
+      "arguments": "INDEX.json CONFIG.json SHARD03.safetensors",
+      "category": "structure",
+      "title": "Map physical OLMoE shard coverage",
+      "receipt": "All 3,072 indexed expert projections and 16 routers; exact local shapes and ranges only for verified resident descriptors.",
+      "limits": "Only source shard 03 is present. Index-only entries have null dtype/shape/offset. No traffic, inference, staging or editing.",
+      "guide": "docs/OLMOE-SHARD-CUTAWAY.md",
+      "gui": "Inspect OLMoE shard coverage"
+    },
+    {
+      "command": "--inspect-quant-block",
+      "arguments": "FILE.moex gate|up|down ROW BLOCK",
+      "category": "structure",
+      "title": "Decode one known quantized block",
+      "receipt": "weightlab.nvfp4-block/1: raw nibbles, scales, decoded values and source offsets.",
+      "limits": "The supported NVFP4 profile is not a generic MXFP4 decoder or an inference trace.",
+      "guide": "docs/QUANT-LENS.md",
+      "gui": "Inspect quantized weights"
+    },
+    {
+      "command": "--report",
+      "arguments": "REPORT.json",
+      "category": "recorded",
+      "title": "Open an archived evaluation",
+      "receipt": "Native Evidence Desk: source, identity control and supported paired outcomes.",
+      "limits": "Imports a previously recorded run; it does not run the model.",
+      "guide": "docs/EVIDENCE-DESK.md",
+      "gui": "Open evaluation report"
+    },
+    {
+      "command": "--inspect-report",
+      "arguments": "REPORT.json",
+      "category": "recorded",
+      "title": "Inspect archived quality contrasts",
+      "receipt": "weightlab.native-evidence/1; no contrasts if the identity check failed.",
+      "limits": "An unavailable interval stays unavailable. A gain on one corpus is not general quality.",
+      "guide": "docs/EVIDENCE-DESK.md",
+      "gui": "Open evaluation report"
+    },
+    {
+      "command": "--inspect-routing",
+      "arguments": "REPORT.json",
+      "category": "recorded",
+      "title": "Inspect archived routing counts",
+      "receipt": "weightlab.imported-routing/1 when a validated trace is present.",
+      "limits": "Positions and assignments have different denominators; a missing histogram is not zero.",
+      "guide": "docs/OBSERVED-ROUTING.md",
+      "gui": "Open evaluation report"
+    },
+    {
+      "command": "--probe-expert",
+      "arguments": "EXPERT.moex [LOCAL_VECTORS.json]",
+      "category": "fresh",
+      "title": "Evaluate one isolated expert",
+      "receipt": "weightlab.isolated-expert-probes/1: per-vector response and intermediate statistics.",
+      "limits": "Diagnostic vectors are not tokens; no router, complete model or training.",
+      "guide": "docs/PROBE-LAB.md",
+      "gui": "Probe expert response"
+    },
+    {"command":"--export-projected-expert","arguments":"SOURCE.moex RECEIVER.moex even|odd NEW.moex","category":"write","title":"Save a declared coordinate expert","receipt":"New MOEX v3 with three real projected matrices, map, archive identities and output digest.","limits":"Never modifies either parent. No learned basis, router or original expert slot.","guide":"docs/DERIVED-EXPERT.md","gui":"Compare cross-width coordinate projections"},
+    {"command":"--verify-projected-expert","arguments":"DERIVED.moex SOURCE.moex RECEIVER.moex","category":"structure","title":"Replay both original archives","receipt":"Recomputes the complete header and every projected source word.","limits":"Requires two exact parent archives; this proves provenance under the declared map, not translation quality.","guide":"docs/DERIVED-EXPERT.md","gui":"Replay derived expert provenance"},
+    {"command":"--probe-projected-expert","arguments":"DERIVED.moex [VECTORS.json]","category":"fresh","title":"Probe a standalone derived operator","receipt":"Isolated SwiGLU response arrays and the complete file digest.","limits":"No parent replay, full model, token routing or quality claim.","guide":"docs/DERIVED-EXPERT.md","gui":"Probe derived expert outputs"},
+    {"command":"--score-matched-router-cohort","arguments":"BASE_INDEX OLMOE_L12_E0.moex PINNED_13_ARTICLE_MANIFEST.json","category":"fresh","title":"Compare matched router policies over predeclared articles","receipt":"Seven complete conditions over 13 fixed article windows, paired descriptive article intervals and all signed article effects.","limits":"One predeclared score offset and two fixed maps; no significance, holdout, training or checkpoint claim.","guide":"docs/ROUTER-COHORT-PROTOCOL.md","gui":"Run predeclared matched router cohort"},
+    {"command":"--foreign-router-factorial","arguments":"BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]","category":"fresh","title":"Separate router policy from foreign expert content","receipt":"Seven fresh model conditions, exact routing exposure, matched NLL effects and paired interaction per target.","limits":"One pinned receiver and source, one fixed L0 score offset. No checkpoint edits, training or evidence of transferable skill.","guide":"docs/FOREIGN-ROUTER-FACTORIAL.md","gui":"Compare router policy versus foreign content"},
+    {
+      "command": "--coordinate-projection",
+      "arguments": "SOURCE.moex RECEIVER.moex [VECTORS.json]",
+      "category": "fresh",
+      "title": "Compare declared cross-width coordinates",
+      "receipt": "Verified archive and index-map hashes, five isolated outputs per vector, crop-vs-full errors.",
+      "limits": "Source must be twice both receiver widths. Fixed even/odd maps are not learned alignment; no staging, tokens or quality measurement.",
+      "guide": "docs/COORDINATE-PROJECTION.md",
+      "gui": "Compare cross-width coordinate projections"
+    },
+    {
+      "command": "--study-width",
+      "arguments": "FILE.moex KEEP [LOCAL-VECTORS.json]",
+      "category": "fresh",
+      "title": "Compare retained widths",
+      "receipt": "weightlab.width-study/1: selected strategies, errors and bounds.",
+      "limits": "Read-only approximate comparison; cannot stage a compact model or guarantee better accuracy.",
+      "guide": "docs/WIDTH-STUDY.md",
+      "gui": "Study narrower expert width"
+    },
+    {
+      "command": "--routed-study",
+      "arguments": "BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]",
+      "category": "fresh",
+      "title": "Compare isolated routed responses",
+      "receipt": "weightlab.routed-operator-study/1: original and two controlled routed branches.",
+      "limits": "Pinned Granite layer zero on explicit hidden vectors, not tokens or a whole-model endpoint.",
+      "guide": "docs/ROUTED-STUDY.md",
+      "gui": "Compare routed Granite responses"
+    },
+    {
+      "command": "--replay-granite-block",
+      "arguments": "BASE.index.json PINNED-DONOR.moex ID[,ID…]",
+      "category": "fresh",
+      "title": "Replay the first causal block",
+      "receipt": "weightlab.granite-first-block-replay/1: causal attention, routes and first-block outputs.",
+      "limits": "Pinned Granite and literal IDs only. Does not score the full vocabulary or all 24 layers.",
+      "guide": "docs/CAUSAL-BLOCK-REPLAY.md",
+      "gui": "Replay first causal Granite block"
+    },
+    {
+      "command": "--score-granite-tokens",
+      "arguments": "BASE.index.json ID,ID[,ID…] [--full-logits]",
+      "category": "fresh",
+      "title": "Score original target IDs",
+      "receipt": "weightlab.granite-token-score/1: teacher-forced logits, rank, NLL and route traces.",
+      "limits": "One original pinned model, at most four next-token targets, no generation or broad benchmark.",
+      "guide": "docs/WHOLE-TOKEN-SCORE.md",
+      "gui": "Score original Granite token sequence"
+    },
+    {
+      "command": "--study-granite-token-conditions",
+      "arguments": "BASE.index.json PINNED-L0E0.moex ID,ID[,ID…] [--full-logits]",
+      "category": "fresh",
+      "title": "Compare four token conditions",
+      "receipt": "weightlab.granite-token-condition-study/1: independent original, identity, sibling and canonical donor forwards.",
+      "limits": "At most three prespecified targets. Route fields derive from this actual calculation, not imported counts.",
+      "guide": "docs/TOKEN-CONDITIONS.md",
+      "gui": "Compare complete token conditions"
+    },
+    {
+      "command": "--trial-foreign-coordinates",
+      "arguments": "BASE.index.json OLMOE-L12-E0.moex ID,ID[,ID…] [--full-logits]",
+      "category": "fresh",
+      "title": "Run fixed cross-family token conditions",
+      "receipt": "Four independently computed full receiver conditions, causal exposure, ranked routes and signed per-target NLL changes.",
+      "limits": "Only pinned Granite Base and pinned OLMoE L12/E0. Three known targets maximum, no fitting, general-quality claim or checkpoint write.",
+      "guide": "docs/FOREIGN-TOKEN-TRIAL.md",
+      "gui": "Score fixed foreign coordinates"
+    },
+    {
+      "command": "--score-foreign-cohort",
+      "arguments": "BASE.index.json OLMOE-L12-E0.moex PINNED-COHORT.json",
+      "category": "fresh",
+      "title": "Score preregistered article openings",
+      "receipt": "24 genuine separate four-arm trials; paired article means and 20,000 prespecified bootstrap draws; exact identity and exposure results.",
+      "limits": "72 known next tokens from very short openings. No fitting, automatic winner, verified pretraining holdout or general quality estimate.",
+      "guide": "docs/FOREIGN-COHORT.md",
+      "gui": "Score preregistered article openings"
+    },
+    {
+      "command": "--study-granite-router-bias",
+      "arguments": "BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]",
+      "category": "fresh",
+      "title": "Test a fixed router offset",
+      "receipt": "weightlab.granite-fixed-router-study/1: four arms, admitted/retained/removed slots and signed target-NLL differences.",
+      "limits": "Caller-fixed layer-0 expert-0 offset, not fitting or an edited router. Target signs can reverse.",
+      "guide": "docs/ROUTER-OFFSET.md",
+      "gui": "Study fixed router offset"
+    },
+    {
+      "command": "--assess-exact-width",
+      "arguments": "VERIFIED_ARCHIVE.moex SMALLER_WIDTH",
+      "category": "plan",
+      "title": "Check an exact contraction",
+      "receipt": "weightlab.exact-width-assessment/1: certified pairs/inert channels or no plan.",
+      "limits": "Successful inspection can return planFound=false. Assessment cannot stage; no hidden-basis adaptation.",
+      "guide": "docs/EXACT-CHANNEL-FOLD.md",
+      "gui": "Check exact channel contraction"
+    },
+    {
+      "command": "--plan-transfer",
+      "arguments": "ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT",
+      "category": "plan",
+      "title": "Review witnessed expert transfer",
+      "receipt": "weightlab.native-transfer/1 with allowed, planned and protected ranges.",
+      "limits": "Status 3 means unsupported after inspection. Use the separate native review to stage a new checkpoint.",
+      "guide": "docs/NO-TRAINING-TRANSFERS.md",
+      "gui": "Compare incoming expert"
+    },
+    {
+      "command": "--plan-reindex",
+      "arguments": "TARGET BINDING SLOT_A SLOT_B",
+      "category": "plan",
+      "title": "Preview joint slot exchange",
+      "receipt": "weightlab.router-reindex/1: router rows and expert ranges together.",
+      "limits": "No write from this CLI; native staging writes a copy. Top-k ties are order-sensitive.",
+      "guide": "docs/NO-TRAINING-TRANSFERS.md",
+      "gui": "Exchange router and experts"
+    },
+    {
+      "command": "--plan-router-redirect",
+      "arguments": "MODEL BINDING A B",
+      "category": "plan",
+      "title": "Preview router-only exchange",
+      "receipt": "weightlab.router-redirect/1 with ranges and review hash.",
+      "limits": "Weights stay in their slots; swapping router coordinates can change behavior.",
+      "guide": "docs/ROUTER-REDIRECT.md",
+      "gui": "Redirect router traffic only"
+    },
+    {
+      "command": "--apply-router-redirect",
+      "arguments": "MODEL BINDING A B REVIEW_SHA NEW.safetensors",
+      "category": "write",
+      "title": "Stage a reviewed router redirect",
+      "receipt": "New checkpoint plus weightlab.router-redirect/1 output receipt.",
+      "limits": "Requires the reviewed plan hash and unused destination. No training or quality certification.",
+      "guide": "docs/ROUTER-REDIRECT.md",
+      "gui": "Redirect router traffic only"
+    },
+    {
+      "command": "--export-expert",
+      "arguments": "MODEL BINDING SLOT NEW.moex",
+      "category": "write",
+      "title": "Export a bound expert",
+      "receipt": "New MOEX v2 archive plus output, sha256, manifestSHA256, bytes and chunks.",
+      "limits": "Full binding and supported dependencies required; refuse existing files.",
+      "guide": "docs/GRANITE-EXPERT-EXPORT.md",
+      "gui": "Export expert .moex"
+    },
+    {
+      "command": "--export-olmoe-expert",
+      "arguments": "INDEX CONFIG SHARD_03 LAYER EXPERT NEW.moex",
+      "category": "write",
+      "title": "Export a trained OLMoE shard expert",
+      "receipt": "New export-only .moex plus weightlab.olmoe-shard-export/1 with exact source matrices and synthetic router controls.",
+      "limits": "Only the pinned complete third shard and layers 12–15, not all model weights. Top eight weights are not renormalized. No target staging or router editing.",
+      "guide": "docs/OLMOE-SHARD-EXPORT.md",
+      "gui": "Export pinned OLMoE shard expert"
+    },
+    {
+      "command": "--bridge-expert",
+      "arguments": "INPUT NEW_OUTPUT",
+      "category": "write",
+      "title": "Convert a portable expert container",
+      "receipt": "New marked .safetensors or restored .moex plus weightlab.expert-interchange-receipt/1.",
+      "limits": "Lossless container bridge for supported archives; the standalone capsule is not a whole model.",
+      "guide": "docs/EXPERT-INTERCHANGE.md",
+      "gui": "Exchange MOEX and standalone SafeTensors"
+    },
+    {
+      "command": "--materialize-set",
+      "arguments": "INDEX.safetensors.index.json NEW.safetensors",
+      "category": "write",
+      "title": "Combine local shards",
+      "receipt": "New single-file checkpoint plus weightlab.materialized-set/1 per-source verification.",
+      "limits": "Every indexed member must be present; cannot materialize a header-only catalog.",
+      "guide": "docs/COMBINE-SHARDS.md",
+      "gui": "Combine local shards"
+    },
+    {
+      "command": "--self-test",
+      "arguments": "FIXTURE_DIRECTORY --proof-dir PROOF_DIRECTORY",
+      "category": "qa",
+      "title": "Exercise synthetic acceptance checks",
+      "receipt": "Native checks, console verdict and PNGs in the requested proof directory.",
+      "limits": "Use the supplied synthetic controls and a fresh private proof directory; no trained checkpoint evaluation.",
+      "guide": "docs/INSTALLING.md",
+      "gui": ""
+    },
+    {
+      "command": "--ui-smoke",
+      "arguments": "NEW.png [--open MODEL]",
+      "category": "qa",
+      "title": "Capture actual startup",
+      "receipt": "New PNG from the live native Qt window; exits after the capture.",
+      "limits": "An offscreen capture is not physical monitor, GPU speed or clean-install proof on its own.",
+      "guide": "docs/INSTALLING.md",
+      "gui": ""
+    }
+  ]
+})WLREF").object();return d;}
+inline QString workflowDescription(const QJsonObject&o){
+    auto d=workflowDirectory();auto category=d["categories"].toObject()[o["category"].toString()].toString();
+    return QString("%1\n%2\n\nweightlab-studio %3 %4\n\nResult: %5\nLimit: %6\nNative action: %7\nOffline guide: %8").arg(o["title"].toString(),category,o["command"].toString(),o["arguments"].toString(),o["receipt"].toString(),o["limits"].toString(),o["gui"].toString().isEmpty()?QString("Console only"):o["gui"].toString(),o["guide"].toString());
+}
+inline QString workflowHelp(){
+    auto d=workflowDirectory();QStringList out{"WeightLab Studio · native, offline, no training","Use weightlab-studio --help COMMAND for its arguments, result, limits and offline guide.","For structured output: weightlab-studio --workflow-guide --json","Start the GUI without arguments. Windows: use weightlab-studio.exe for console output.",{}};
+    QString previous;for(auto v:d["workflows"].toArray()){auto w=v.toObject();auto cat=w["category"].toString();if(cat!=previous){out<<d["categories"].toObject()[cat].toString();previous=cat;}out<<"  "+w["command"].toString().leftJustified(34,' ')+w["title"].toString();}
+    out<<""<<"Other options: -h/--help, --help-all (Qt options), -v/--version; -o is an alias for --open."<<"--proof-dir modifies --self-test; --full-logits modifies only the calls that list it.";return out.join('\n');
+}
+}

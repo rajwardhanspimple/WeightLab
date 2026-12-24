@@ -1,0 +1,523 @@
+{
+  "schema": "weightlab.qa.foreign-router-factorial/1",
+  "receiverIndexSHA256": "e6fcaa59c4b5c12de1a6c0a2382a6aeea42ce98d0b1de681e649f85b739e07c8",
+  "receiverShardSHA256": [
+    "6933b6375074dc6cc4c0b98c9e126cd5fc899ef0cd80db0a932a232c6393c9cd",
+    "271870f88e36f28ca87e86e11fa971b0b3e268fb9ac4495d42c66fdd1bc9d060"
+  ],
+  "verifiedNativeRealGuiFullReceipt": true,
+  "cancelledInOffsetSweep": true,
+  "scope": "Human-chosen literal token controls, not corpus estimates. Original Granite receiver, actual pinned OLMoE projection source, two predeclared coordinate maps. No training or staging.",
+  "independentOriginalFileOracle": {
+    "protocol": "ONNX Runtime FP64 attention and router over original files; reverse-order BF16 expert and vocabulary; explicit full-width input injection and output restriction",
+    "ids": [
+      0,
+      0,
+      39,
+      227
+    ],
+    "offset": 1.4,
+    "arms": 7,
+    "comparedVocabularyLogits": 1032192,
+    "maximumAbsoluteLogitDifference": 1.758593271006248e-13,
+    "maximumAbsoluteNLLDifference": 1.0125233984581428e-13,
+    "maximumLayerRMSDifference": 2.4158453015843406e-13,
+    "orderedRouteIdsCompared": 4032
+  },
+  "examples": [
+    {
+      "tokenIds": [
+        0,
+        0,
+        39,
+        227
+      ],
+      "offset": 1.4,
+      "positions": [
+        {
+          "input": 0,
+          "gold": 0,
+          "naturalRank": null,
+          "offsetRank": 7,
+          "naturalWeight": 0,
+          "offsetWeight": 0.057094483725086166,
+          "naturalInPrefix": false,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": 0.0005457101486783245,
+          "even": {
+            "differenceInDifferencesNLL": -0.0004746668077864058,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.0004746668077864058,
+              "maxAbsLogitShift": 0.22375513366879907
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0.00007104334089191866,
+              "maxAbsLogitShift": 0.21979489069791214
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": -0.017248405210485984,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.017248405210485984,
+              "maxAbsLogitShift": 2.967975560894288
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.01670269506180766,
+              "maxAbsLogitShift": 2.994046647808022
+            }
+          }
+        },
+        {
+          "input": 0,
+          "gold": 39,
+          "naturalRank": null,
+          "offsetRank": 7,
+          "naturalWeight": 0,
+          "offsetWeight": 0.057094483725086166,
+          "naturalInPrefix": false,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": 0.04533501995476996,
+          "even": {
+            "differenceInDifferencesNLL": 0.04260738154426669,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0.04260738154426669,
+              "maxAbsLogitShift": 0.2237551336688084
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0.08794240149903665,
+              "maxAbsLogitShift": 0.21979489069790858
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 1.7484326607227896,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 1.7484326607227896,
+              "maxAbsLogitShift": 2.967975560894272
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 1.7937676806775595,
+              "maxAbsLogitShift": 2.994046647808005
+            }
+          }
+        },
+        {
+          "input": 39,
+          "gold": 227,
+          "naturalRank": 1,
+          "offsetRank": 1,
+          "naturalWeight": 0.47372445295041976,
+          "offsetWeight": 0.7849586828266603,
+          "naturalInPrefix": true,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": -0.030821222782140723,
+          "even": {
+            "differenceInDifferencesNLL": -2.3522440080184026,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.33330465241186147,
+              "maxAbsLogitShift": 5.608769928354087
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -2.685548660430264,
+              "maxAbsLogitShift": 10.659910870469517
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -2.716369883212405,
+              "maxAbsLogitShift": 11.23028327537191
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": -0.6912229708692692,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.7045493175982251,
+              "maxAbsLogitShift": 5.6781659857777065
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -1.3957722884674943,
+              "maxAbsLogitShift": 14.150254551785654
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -1.426593511249635,
+              "maxAbsLogitShift": 14.615566811174208
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tokenIds": [
+        0,
+        0,
+        39,
+        227
+      ],
+      "offset": -4,
+      "positions": [
+        {
+          "input": 0,
+          "gold": 0,
+          "naturalRank": null,
+          "offsetRank": null,
+          "naturalWeight": 0,
+          "offsetWeight": 0,
+          "naturalInPrefix": false,
+          "offsetInPrefix": false,
+          "routerOnlyDeltaNLL": 0,
+          "even": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          }
+        },
+        {
+          "input": 0,
+          "gold": 39,
+          "naturalRank": null,
+          "offsetRank": null,
+          "naturalWeight": 0,
+          "offsetWeight": 0,
+          "naturalInPrefix": false,
+          "offsetInPrefix": false,
+          "routerOnlyDeltaNLL": 0,
+          "even": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          }
+        },
+        {
+          "input": 39,
+          "gold": 227,
+          "naturalRank": 1,
+          "offsetRank": null,
+          "naturalWeight": 0.47372445295041976,
+          "offsetWeight": 0,
+          "naturalInPrefix": true,
+          "offsetInPrefix": false,
+          "routerOnlyDeltaNLL": -0.41177928103704886,
+          "even": {
+            "differenceInDifferencesNLL": 0.33330465241186147,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.33330465241186147,
+              "maxAbsLogitShift": 5.608769928354087
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.41177928103704886,
+              "maxAbsLogitShift": 2.9736318095550587
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0.7045493175982251,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.7045493175982251,
+              "maxAbsLogitShift": 5.6781659857777065
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.41177928103704886,
+              "maxAbsLogitShift": 2.9736318095550587
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tokenIds": [
+        39,
+        418,
+        31551
+      ],
+      "offset": 0.025,
+      "positions": [
+        {
+          "input": 39,
+          "gold": 418,
+          "naturalRank": 2,
+          "offsetRank": 2,
+          "naturalWeight": 0.2726227711266427,
+          "offsetWeight": 0.27760834148830105,
+          "naturalInPrefix": true,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": -0.013589734441538326,
+          "even": {
+            "differenceInDifferencesNLL": 0.0007243737064648315,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.5072038211029017,
+              "maxAbsLogitShift": 1.949536656382607
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.5064794473964369,
+              "maxAbsLogitShift": 1.9770947442528906
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.5200691818379752,
+              "maxAbsLogitShift": 1.9658466997251374
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": -0.004697887057446337,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.8842959252351044,
+              "maxAbsLogitShift": 4.185356303528807
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.8889938122925507,
+              "maxAbsLogitShift": 4.253929143938076
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.902583546734089,
+              "maxAbsLogitShift": 4.23726253808552
+            }
+          }
+        },
+        {
+          "input": 418,
+          "gold": 31551,
+          "naturalRank": null,
+          "offsetRank": null,
+          "naturalWeight": 0,
+          "offsetWeight": 0,
+          "naturalInPrefix": true,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": -0.0026731034920945973,
+          "even": {
+            "differenceInDifferencesNLL": 0.044474787031020924,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 2.027457589215116,
+              "maxAbsLogitShift": 3.880634575249002
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 2.071932376246137,
+              "maxAbsLogitShift": 3.956242451548502
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 2.069259272754042,
+              "maxAbsLogitShift": 3.952358252078519
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0.15717200454047742,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0.24898653061093157,
+              "maxAbsLogitShift": 2.2756532951420922
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0.406158535151409,
+              "maxAbsLogitShift": 2.53744756270392
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0.4034854316593144,
+              "maxAbsLogitShift": 2.5426572051898404
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tokenIds": [
+        0,
+        0,
+        39,
+        227
+      ],
+      "offset": 0,
+      "positions": [
+        {
+          "input": 0,
+          "gold": 0,
+          "naturalRank": null,
+          "offsetRank": null,
+          "naturalWeight": 0,
+          "offsetWeight": 0,
+          "naturalInPrefix": false,
+          "offsetInPrefix": false,
+          "routerOnlyDeltaNLL": 0,
+          "even": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          }
+        },
+        {
+          "input": 0,
+          "gold": 39,
+          "naturalRank": null,
+          "offsetRank": null,
+          "naturalWeight": 0,
+          "offsetWeight": 0,
+          "naturalInPrefix": false,
+          "offsetInPrefix": false,
+          "routerOnlyDeltaNLL": 0,
+          "even": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": 0,
+              "maxAbsLogitShift": 0
+            }
+          }
+        },
+        {
+          "input": 39,
+          "gold": 227,
+          "naturalRank": 1,
+          "offsetRank": 1,
+          "naturalWeight": 0.47372445295041976,
+          "offsetWeight": 0.47372445295041976,
+          "naturalInPrefix": true,
+          "offsetInPrefix": true,
+          "routerOnlyDeltaNLL": 0,
+          "even": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.33330465241186147,
+              "maxAbsLogitShift": 5.608769928354087
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.33330465241186147,
+              "maxAbsLogitShift": 5.608769928354087
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.33330465241186147,
+              "maxAbsLogitShift": 5.608769928354087
+            }
+          },
+          "odd": {
+            "differenceInDifferencesNLL": 0,
+            "foreignAtNaturalRouter": {
+              "deltaNLL": -0.7045493175982251,
+              "maxAbsLogitShift": 5.6781659857777065
+            },
+            "foreignAtOffsetRouter": {
+              "deltaNLL": -0.7045493175982251,
+              "maxAbsLogitShift": 5.6781659857777065
+            },
+            "totalVsNaturalOriginal": {
+              "deltaNLL": -0.7045493175982251,
+              "maxAbsLogitShift": 5.6781659857777065
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

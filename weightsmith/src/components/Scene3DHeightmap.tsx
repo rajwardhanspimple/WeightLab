@@ -1,0 +1,587 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Compass, Grid3x3, Mountain, RotateCcw } from 'lucide-react';
+import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
+import { getMatrixDims, TensorRecord } from '../core/types';
+import { computeLodChannels } from '../core/weightMath';
+
+interface Scene3DHeightmapProps {
+  tensor: TensorRecord;
+  values: Float32Array;
+  gradValues: Float32Array | null;
+  heightSource: 'weights' | 'gradients' | 'delta';
+  onChangeHeightSource: (src: 'weights' | 'gradients' | 'delta') => void;
+  colormap: ColormapName;
+  selectedCell: { row: number; col: number };
+  blastRadiusCoords: [number, number][];
+  onSelectCell: (row: number, col: number) => void;
+}
+
+export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
+  tensor,
+  values,
+  gradValues,
+  heightSource,
+  onChangeHeightSource,
+  colormap,
+  selectedCell,
+  blastRadiusCoords,
+  onSelectCell,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [heightScale, setHeightScale] = useState(2.35);
+  const [wireframe, setWireframe] = useState(false);
+  const [dockExpanded, setDockExpanded] = useState(true);
+  const [contextLost, setContextLost] = useState(false);
+  const [hoverInfo, setHoverInfo] = useState<{ row: number; col: number; value: number } | null>(null);
+
+  const onSelectCellRef = useRef(onSelectCell);
+  onSelectCellRef.current = onSelectCell;
+
+  const { rows: fullRows, cols: fullCols } = useMemo(() => getMatrixDims(tensor.logicalShape), [tensor.logicalShape]);
+
+  // Resolve active display scalar field (Weights, Gradients, or Step Delta -0.05*G)
+  const displaySource = useMemo(() => {
+    if (tensor.wmapTile) {
+      return { tile: tensor.wmapTile, sourceLabel: 'Recorded .wmap LOD' };
+    }
+    let arr = values;
+    let sourceLabel = 'Weights';
+    if (heightSource === 'gradients' && gradValues && gradValues.length === values.length) {
+      arr = gradValues;
+      sourceLabel = 'Gradients (G)';
+    } else if (heightSource === 'delta' && gradValues && gradValues.length === values.length) {
+      const delta = new Float32Array(values.length);
+      for (let i = 0; i < values.length; i++) delta[i] = -0.05 * gradValues[i];
+      arr = delta;
+      sourceLabel = 'Step Delta (-η·G)';
+    }
+    const tile = computeLodChannels(arr, tensor.logicalShape, 64, 64);
+    return { tile, sourceLabel };
+  }, [tensor, values, gradValues, heightSource]);
+
+  const tileRef = useRef(displaySource.tile);
+  tileRef.current = displaySource.tile;
+  const fullDimsRef = useRef({ rows: fullRows, cols: fullCols });
+  fullDimsRef.current = { rows: fullRows, cols: fullCols };
+
+  const sceneApiRef = useRef<{
+    renderer: THREE.WebGLRenderer;
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    terrainMesh: THREE.Mesh | null;
+    markerMesh: THREE.Mesh | null;
+    requestRender: () => void;
+    setCameraPreset: (preset: 'iso' | 'top' | 'low') => void;
+    widthWorld: number;
+    depthWorld: number;
+  } | null>(null);
+
+  // Mount Three.js renderer ONCE
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07090e);
+
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
+    camera.position.set(8.8, 7.6, 9.8);
+
+    let isSoftwareGl = false;
+    try {
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        if (ext) {
+          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
+          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
+        }
+      }
+    } catch {
+      isSoftwareGl = false;
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+      alpha: false,
+      preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+
+    scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0b1220, 0.72));
+    const key = new THREE.DirectionalLight(0xfff4e6, 1.2);
+    key.position.set(10, 16, 12);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x06b6d4, 0.55);
+    fill.position.set(-10, 8, -10);
+    scene.add(fill);
+
+    // Calibrated reference grid positioned cleanly below lowest negative troughs
+    const grid = new THREE.GridHelper(14, 14, 0x1e293b, 0x111827);
+    grid.position.y = -3.0;
+    scene.add(grid);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.maxDistance = 38;
+    controls.minDistance = 2.5;
+    controls.target.set(0, 0, 0);
+    controls.update();
+
+    let pendingRaf = 0;
+    let needsRender = false;
+    let drawing = false;
+    let disposed = false;
+
+    const afterDraw = (done: () => void) => {
+      if (!isSoftwareGl) {
+        done();
+        return;
+      }
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (typeof gl.fenceSync !== 'function') {
+        setTimeout(done, 16);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!sync) {
+        done();
+        return;
+      }
+      gl.flush();
+      const startTs = performance.now();
+      const poll = () => {
+        if (disposed) {
+          gl.deleteSync(sync);
+          return;
+        }
+        const status = gl.clientWaitSync(sync, 0, 0);
+        if (
+          status === gl.ALREADY_SIGNALED ||
+          status === gl.CONDITION_SATISFIED ||
+          status === gl.WAIT_FAILED ||
+          performance.now() - startTs > 120
+        ) {
+          gl.deleteSync(sync);
+          done();
+        } else {
+          setTimeout(poll, 10);
+        }
+      };
+      setTimeout(poll, 10);
+    };
+
+    const doRender = () => {
+      pendingRaf = 0;
+      if (disposed) return;
+      if (drawing) {
+        needsRender = true;
+        return;
+      }
+      drawing = true;
+      needsRender = false;
+      controls.update();
+      renderer.render(scene, camera);
+      afterDraw(() => {
+        drawing = false;
+        if (needsRender && !disposed) requestRender();
+      });
+    };
+
+    const requestRender = () => {
+      if (disposed) return;
+      if (drawing) {
+        needsRender = true;
+        return;
+      }
+      if (!pendingRaf) pendingRaf = requestAnimationFrame(doRender);
+    };
+
+    controls.addEventListener('change', requestRender);
+
+    const setCameraPreset = (preset: 'iso' | 'top' | 'low') => {
+      if (preset === 'iso') camera.position.set(8.8, 7.6, 9.8);
+      else if (preset === 'top') camera.position.set(0.01, 15.5, 0.01);
+      else camera.position.set(0, 3.2, 12.2);
+      controls.target.set(0, 0.4, 0);
+      controls.update();
+      requestRender();
+    };
+
+    // Raycast hover + click to pick tensor cell
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    const pickCell = (clientX: number, clientY: number) => {
+      const api = sceneApiRef.current;
+      if (!api || !api.terrainMesh) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(api.terrainMesh, false);
+      if (hits.length === 0) return null;
+      const pt = hits[0].point;
+      const u = Math.max(0, Math.min(1, (pt.x + api.widthWorld / 2) / api.widthWorld));
+      const v = Math.max(0, Math.min(1, (pt.z + api.depthWorld / 2) / api.depthWorld));
+      const tile = tileRef.current;
+      const tr = Math.min(tile.rows - 1, Math.floor(v * tile.rows));
+      const tc = Math.min(tile.cols - 1, Math.floor(u * tile.cols));
+      const val = tile.signedMean[tr * tile.cols + tc] ?? 0;
+
+      const full = fullDimsRef.current;
+      const row = Math.min(full.rows - 1, Math.floor(v * full.rows));
+      const col = Math.min(full.cols - 1, Math.floor(u * full.cols));
+      return { row, col, value: val };
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      const hit = pickCell(e.clientX, e.clientY);
+      if (hit) {
+        onSelectCellRef.current(hit.row, hit.col);
+      }
+    };
+
+    let lastMove = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMove < 40) return;
+      lastMove = now;
+      const hit = pickCell(e.clientX, e.clientY);
+      setHoverInfo(hit);
+      renderer.domElement.style.cursor = hit ? 'crosshair' : 'grab';
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      setContextLost(false);
+      requestRender();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+    let lastW = width;
+    let lastH = height;
+    const ro = new ResizeObserver(() => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      requestRender();
+    });
+    ro.observe(container);
+
+    sceneApiRef.current = {
+      renderer,
+      scene,
+      camera,
+      controls,
+      terrainMesh: null,
+      markerMesh: null,
+      requestRender,
+      setCameraPreset,
+      widthWorld: 10,
+      depthWorld: 10,
+    };
+
+    return () => {
+      disposed = true;
+      if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      ro.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      controls.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+      sceneApiRef.current = null;
+    };
+  }, []);
+
+  // Rebuild heightmap geometry on data / colormap / blast-radius / wireframe changes
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { scene, requestRender } = api;
+
+    if (api.terrainMesh) {
+      scene.remove(api.terrainMesh);
+      api.terrainMesh.geometry.dispose();
+      (api.terrainMesh.material as THREE.Material).dispose();
+      api.terrainMesh = null;
+    }
+    if (api.markerMesh) {
+      scene.remove(api.markerMesh);
+      api.markerMesh.geometry.dispose();
+      (api.markerMesh.material as THREE.Material).dispose();
+      api.markerMesh = null;
+    }
+
+    const { tile } = displaySource;
+    const rows = Math.max(2, tile.rows);
+    const cols = Math.max(2, tile.cols);
+    const widthWorld = 10;
+    const depthWorld = Math.max(3.5, Math.min(10, (rows / Math.max(1, cols)) * 10));
+    api.widthWorld = widthWorld;
+    api.depthWorld = depthWorld;
+
+    const geo = new THREE.PlaneGeometry(widthWorld, depthWorld, cols - 1, rows - 1);
+    geo.rotateX(-Math.PI / 2);
+
+    // Map blast-radius tensor coords onto LOD tile cells for amber highlight
+    const blastSet = new Set<number>();
+    for (const [r, c] of blastRadiusCoords) {
+      const tr = Math.min(rows - 1, Math.floor((r / Math.max(1, fullRows)) * rows));
+      const tc = Math.min(cols - 1, Math.floor((c / Math.max(1, fullCols)) * cols));
+      blastSet.add(tr * cols + tc);
+    }
+
+    // Compute robust RMS-based dynamic range so single extreme outliers don't wash out terrain contrast
+    let sumSq = 0;
+    for (let i = 0; i < tile.signedMean.length; i++) {
+      const v = tile.signedMean[i];
+      if (Number.isFinite(v)) sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, tile.signedMean.length));
+    const colorBound = Math.max(rms * 2.2, 1e-4);
+    const heightBound = Math.max(rms * 3.0, 1e-4);
+
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const colors = new Float32Array(pos.count * 3);
+    const tmpColor = new THREE.Color();
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const vIdx = r * cols + c;
+        if (vIdx >= pos.count) continue;
+        const srcR = Math.min(tile.rows - 1, r);
+        const srcC = Math.min(tile.cols - 1, c);
+        const tIdx = srcR * tile.cols + srcC;
+        const val = tile.signedMean[tIdx] ?? 0;
+        const clampedH = Math.max(-1.6, Math.min(1.6, val / heightBound));
+        const y = clampedH * heightScale * 0.72;
+        pos.setY(vIdx, y);
+
+        if (blastSet.has(vIdx)) {
+          tmpColor.setHex(0xf59e0b);
+          colors[vIdx * 3] = tmpColor.r;
+          colors[vIdx * 3 + 1] = tmpColor.g;
+          colors[vIdx * 3 + 2] = tmpColor.b;
+        } else {
+          const norm = valueToNormalized(val, -colorBound, colorBound, colormap !== 'viridis');
+          const rgb = sampleColormap(norm, colormap);
+          tmpColor.setRGB(rgb.r / 255, rgb.g / 255, rgb.b / 255, THREE.SRGBColorSpace);
+          colors[vIdx * 3] = tmpColor.r;
+          colors[vIdx * 3 + 1] = tmpColor.g;
+          colors[vIdx * 3 + 2] = tmpColor.b;
+        }
+      }
+    }
+
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.1,
+      envMapIntensity: 0.42,
+      side: THREE.DoubleSide,
+      wireframe,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    scene.add(mesh);
+    api.terrainMesh = mesh;
+
+    // Selected cell beacon pin
+    const selU = (selectedCell.col + 0.5) / Math.max(1, fullCols);
+    const selV = (selectedCell.row + 0.5) / Math.max(1, fullRows);
+    const selTr = Math.min(tile.rows - 1, Math.floor(selV * tile.rows));
+    const selTc = Math.min(tile.cols - 1, Math.floor(selU * tile.cols));
+    const selIdx = selTr * tile.cols + selTc;
+    const selVal = tile.signedMean[selIdx] ?? 0;
+    const selY = Math.max(-1.6, Math.min(1.6, selVal / heightBound)) * heightScale * 0.72;
+
+    const pinGeo = new THREE.SphereGeometry(0.14, 12, 12);
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const pin = new THREE.Mesh(pinGeo, pinMat);
+    pin.position.set(
+      selU * widthWorld - widthWorld / 2,
+      selY + 0.18,
+      selV * depthWorld - depthWorld / 2,
+    );
+    scene.add(pin);
+    api.markerMesh = pin;
+
+    requestRender();
+  }, [displaySource, colormap, heightScale, wireframe, blastRadiusCoords, selectedCell, fullRows, fullCols]);
+
+  const hasGrads = Boolean(gradValues && gradValues.length === values.length && !tensor.wmapTile);
+
+  return (
+    <div
+      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
+      data-testid="scene-3d-heightmap"
+    >
+      <div ref={containerRef} className="w-full h-full" />
+
+      {/* Top-left coordinate & surface readout */}
+      <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="text-[#F8FAFC] font-semibold flex items-center gap-1.5">
+          <Mountain className="w-3.5 h-3.5 text-[#06B6D4]" />
+          <span className="truncate max-w-[260px]">{tensor.name}</span>
+        </div>
+        <div className="text-[10px] text-[#94A3B8] mt-0.5 tabular-nums">
+          {displaySource.sourceLabel} · LOD {displaySource.tile.rows}×{displaySource.tile.cols}
+          {blastRadiusCoords.length > 0 && (
+            <span className="text-[#F59E0B]"> · Blast radius {blastRadiusCoords.length}</span>
+          )}
+        </div>
+      </div>
+
+      {/* Top-right live probe */}
+      <div className="pointer-events-none absolute top-3 right-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
+        {hoverInfo ? (
+          <>
+            <div className="text-[#22D3EE]">
+              [{hoverInfo.row}, {hoverInfo.col}]
+            </div>
+            <div className="text-[#F8FAFC] text-[11px]">{formatNumber(hoverInfo.value)}</div>
+          </>
+        ) : (
+          <>
+            <div className="text-[#64748B]">
+              Selected [{selectedCell.row}, {selectedCell.col}]
+            </div>
+            <div className="text-[#94A3B8] text-[10px]">Click terrain to inspect cell</div>
+          </>
+        )}
+      </div>
+
+      {contextLost && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
+          WebGL context lost — awaiting browser restore...
+        </div>
+      )}
+
+      {/* Collapsible compact bottom dock */}
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1.5 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setDockExpanded((v) => !v)}
+          className="px-1.5 py-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center gap-1"
+          title="Toggle heightmap controls"
+        >
+          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
+          <span className="font-mono text-[10px] uppercase tracking-wider">3D</span>
+        </button>
+
+        {dockExpanded && (
+          <>
+            <span className="w-px h-4 bg-[#1E293B]" />
+            <button
+              type="button"
+              onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
+              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Iso
+            </button>
+            <button
+              type="button"
+              onClick={() => sceneApiRef.current?.setCameraPreset('top')}
+              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+            >
+              Top
+            </button>
+            <button
+              type="button"
+              onClick={() => setWireframe((w) => !w)}
+              className={`px-2 py-0.5 rounded flex items-center gap-1 ${
+                wireframe
+                  ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                  : 'bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]'
+              }`}
+            >
+              <Grid3x3 className="w-3 h-3" />
+              Wire
+            </button>
+            <span className="w-px h-4 bg-[#1E293B]" />
+            <label className="flex items-center gap-1.5 text-[10px] font-mono text-[#94A3B8]">
+              Z
+              <input
+                type="range"
+                min={0.5}
+                max={4.5}
+                step={0.15}
+                value={heightScale}
+                onChange={(e) => setHeightScale(Number(e.target.value))}
+                className="w-16 accent-[#06B6D4]"
+                aria-label="Height displacement scale"
+              />
+            </label>
+            {hasGrads && (
+              <>
+                <span className="w-px h-4 bg-[#1E293B]" />
+                <select
+                  aria-label="3D heightmap data source"
+                  value={heightSource}
+                  onChange={(e) => onChangeHeightSource(e.target.value as 'weights' | 'gradients' | 'delta')}
+                  className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
+                >
+                  <option value="weights">Weights</option>
+                  <option value="gradients">Gradients</option>
+                  <option value="delta">Step Δ (-η·G)</option>
+                </select>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

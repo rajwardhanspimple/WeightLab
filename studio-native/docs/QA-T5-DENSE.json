@@ -1,0 +1,18 @@
+{
+  "scope": "One original T5-Small checkpoint, stored descriptor roles and raw prefix values only; no inference, guessed graph, or expert transfer.",
+  "publisherRevision": "5bf53e1f76b1430d9302d735c613c5f5677e32a6",
+  "sha256": "bd944e5f1b3ad9b70dd9d00010a517059e19265671076b8b0a4a58d9491842bc",
+  "fileBytes": 242043056,
+  "checkedDescriptors": 132,
+  "checkedF32Values": 2112,
+  "roles": {
+    "Attention": 75,
+    "Norm": 32,
+    "Feedforward": 24,
+    "Embedding": 1
+  },
+  "feedforwardByScope": {
+    "decoder": 12,
+    "encoder": 12
+  }
+}

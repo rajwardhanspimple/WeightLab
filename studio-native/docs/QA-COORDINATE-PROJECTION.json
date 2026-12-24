@@ -1,0 +1,99 @@
+{
+  "scope": "Two trained OLMoE→Granite Instruct pairs; independent original BF16 matrix oracle on three synthetic receiver-width inputs. Isolated outputs, not token quality or skill transfer.",
+  "comparedOutputCoordinates": 30720,
+  "verifiedMatrixAndIndexHashes": 48,
+  "maxCoordinateDifference": 6.938893903907228e-17,
+  "negativeInvocations": 4,
+  "records": [
+    {
+      "sourceLayer": 12,
+      "sourceSlot": 0,
+      "receiverLayer": 0,
+      "receiverSlot": 0,
+      "sourceArchiveSHA256": "30d5b32151a81908bdd5bf84fbb307cd5b4e2b418c890b65c71bd9745a7bf794",
+      "receiverArchiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+      "centeredGrid": {
+        "evenCropVsFull": {
+          "maxAbs": 0.014570923128224346,
+          "relativeL2": 0.7470449251258622,
+          "rms": 0.0044216104811434665
+        },
+        "evenCropVsOddCrop": {
+          "maxAbs": 0.025237225487941044,
+          "relativeL2": 1.257072293435723,
+          "rms": 0.006390355275765272
+        },
+        "evenCropVsReceiver": {
+          "maxAbs": 0.0228358184251461,
+          "relativeL2": 1.2901775802677067,
+          "rms": 0.00646050592755274
+        },
+        "evenFullVsReceiver": {
+          "maxAbs": 0.024815685616379958,
+          "relativeL2": 1.575000516043257,
+          "rms": 0.007886743906745576
+        },
+        "oddCropVsFull": {
+          "maxAbs": 0.016148162871457497,
+          "relativeL2": 0.6685565548087438,
+          "rms": 0.004460287425283947
+        },
+        "oddCropVsReceiver": {
+          "maxAbs": 0.021871137624651885,
+          "relativeL2": 1.443928248997037,
+          "rms": 0.007230405452922674
+        },
+        "oddFullVsReceiver": {
+          "maxAbs": 0.027543188628191113,
+          "relativeL2": 1.6690433008552925,
+          "rms": 0.008357658901715226
+        }
+      }
+    },
+    {
+      "sourceLayer": 15,
+      "sourceSlot": 63,
+      "receiverLayer": 23,
+      "receiverSlot": 31,
+      "sourceArchiveSHA256": "a43a7a5bbec84bbbd6e93a7c1ece02a2d556082accad244201940047f4e938d8",
+      "receiverArchiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+      "centeredGrid": {
+        "evenCropVsFull": {
+          "maxAbs": 0.027085033005632846,
+          "relativeL2": 0.6808369511471025,
+          "rms": 0.004806910829855558
+        },
+        "evenCropVsOddCrop": {
+          "maxAbs": 0.02605943994304908,
+          "relativeL2": 1.417969335504725,
+          "rms": 0.006970791100412942
+        },
+        "evenCropVsReceiver": {
+          "maxAbs": 0.04461396053515708,
+          "relativeL2": 1.339375404710325,
+          "rms": 0.007389420964369116
+        },
+        "evenFullVsReceiver": {
+          "maxAbs": 0.04752985984758388,
+          "relativeL2": 1.6117995523332789,
+          "rms": 0.008892402653121882
+        },
+        "oddCropVsFull": {
+          "maxAbs": 0.01986612680860542,
+          "relativeL2": 0.6897783924803079,
+          "rms": 0.005021458942250546
+        },
+        "oddCropVsReceiver": {
+          "maxAbs": 0.046818004228544256,
+          "relativeL2": 1.334450528339516,
+          "rms": 0.007362250102060163
+        },
+        "oddFullVsReceiver": {
+          "maxAbs": 0.050138796254419304,
+          "relativeL2": 1.6421952052406061,
+          "rms": 0.00906009744132629
+        }
+      }
+    }
+  ]
+}
