@@ -1,0 +1,31 @@
+{
+  "scope": "Kimi L1/E0 original six-plane range and pinned metadata, no whole-file or model inference.",
+  "regionSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+  "physicalCoefficientsCompared": 33030144,
+  "independentTileMeansCompared": 384,
+  "individualBlockCoefficientsCompared": 192,
+  "negativeZeroCodes": 1938714,
+  "planes": [
+    {
+      "matrix": "w1",
+      "totalWords": 11010048,
+      "signedZeroWords": 638441,
+      "minimumExponentByte": 112,
+      "maximumExponentByte": 122
+    },
+    {
+      "matrix": "w2",
+      "totalWords": 11010048,
+      "signedZeroWords": 662740,
+      "minimumExponentByte": 119,
+      "maximumExponentByte": 122
+    },
+    {
+      "matrix": "w3",
+      "totalWords": 11010048,
+      "signedZeroWords": 637533,
+      "minimumExponentByte": 112,
+      "maximumExponentByte": 122
+    }
+  ]
+}

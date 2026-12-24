@@ -1,5 +1,7 @@
 # Native development ledger
 
+These are historical notes, not a current feature list. For no-training scope, evidence through M38 and per-run recording instructions, use the [current run ledger](RUN-LEDGER.md) and [executable workflow reference](COMMANDS.md).
+
 ## Milestone 1
 Native C++17/Qt5 Linux build compiled and ran. Native synthetic fixture suite verified exact existing MOEX v2 expected archive bytes, split/stacked projection preservation, GGUF axes and scalar values, corrupt archives, no overwrite, binding mismatch, and native rendered interactions. Nine actual screenshots generated. Source target includes CMake for Windows; Windows runtime not tested. Independent Critic rated 45/100 and found actual compact inspector overlap (#1), stale hash-verified MOEX sample after same-length mutation (#2), and selected tensor beyond 96-block cap hidden in the viewport (#3). Keep those defects open until regression tests and independent review verify corrections.
 

@@ -1,5 +1,15 @@
 #include "float-transfer.inc"
 #include "neutral-width.inc"
+QJsonObject inspectExactWidth(const QString&path,int requested,const Progress&pg){
+    QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));auto m=readModelOpen(f,path,pg);require(m.verifiedArchive&&!m.stale,"A verified .moex v2 expert archive is required");
+    auto src=parseBinding(m.archiveManifest["source"].toObject());require(src.precision!="NVFP4","Exact pair folding does not support packed quantization or scale sidecars");require(requested>=1&&requested<src.intermediate,"Choose a strictly smaller positive intermediate width");
+    auto dst=src;dst.intermediate=requested;const auto plan=neutralWidthPlan(f,m,src,dst,pg);QJsonArray keep;for(int i:plan.map)keep<<i;
+    QJsonObject result{{"schema","weightlab.exact-width-assessment/1"},{"archiveManifestSHA256",m.manifestHash},{"sourcePrecision",src.precision},{"hiddenWidth",src.hidden},{"sourceWidth",src.intermediate},
+        {"requestedWidth",requested},{"planFound",plan.error.isEmpty()},{"reason",plan.error.isEmpty()?"Exact real-arithmetic mapping found for this archive.":plan.error},
+        {"inertChannelsAvailable",plan.inertFound<0?QJsonValue(QJsonValue::Null):QJsonValue(plan.inertFound)},{"remainingRemovals",plan.error.isEmpty()?QJsonValue(0):plan.needed<0?QJsonValue(QJsonValue::Null):QJsonValue(plan.needed)},{"destToSource",keep},{"omittedInert",plan.omitted},{"foldedPairs",plan.folds},
+        {"targetVerified",false},{"canStage",false},{"scope","Read-only archive assessment. Only proven inert channels or deterministic disjoint duplicates with corresponding gate/up rows byte-identical and down-column sums exactly representable qualify. Not exhaustive; hidden basis unchanged. Real-arithmetic equivalence does not guarantee bitwise runtime accumulation. Staging requires a separate, verified same-lineage target witness."}};
+    if(src.source["profile"]==ArchiveOnlyProfile){result["exportOnlyProfile"]=true;result["scope"]="Isolated read-only contraction assessment. This source profile never allows target staging, even if an exact map was found."; }return result;
+}
 // Included by core.cpp to share its single graph validator and checked streaming I/O.
 QJsonObject TransferPlan::json()const {
     QJsonArray rangeArray;
@@ -27,6 +37,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     const int from=archiveModel.archiveManifest["slot"].toInt(-1);
     auto m=readModelOpen(target,targetPath,progress);
     require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Only a single bound SafeTensors target up to 4 GiB is supported");
+    if(a.source["profile"]==ArchiveOnlyProfile||binding.source["profile"]==ArchiveOnlyProfile||m.readOnlySourceShard){p.verdict="Blocked";p.from=from;p.to=slot;p.reason="Export-only source or partial checkpoint: no target staging or router adaptation is supported. Archive verified; the target payload was not authenticated for this refused operation.";if(!destination.isEmpty())throw Error(p.reason);return p;}
     require(hashSegment(target,0,m.fileBytes,nullptr,nullptr,progress,"Checking target identity")==binding.sha,
             "Target bytes do not match the trusted binding");
     p.sourcePrecision=a.precision;p.targetPrecision=binding.precision;p.sourceSha=a.sha;p.targetSha=binding.sha;p.from=from;p.to=slot;p.protectedBytes=m.fileBytes;
@@ -56,6 +67,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         QJsonArray destToSource;for(int old:widthPlan.map)destToSource.append(old<0?QJsonValue(QJsonValue::Null):QJsonValue(old));
         p.widthMapping={{"sourceWidth",a.intermediate},{"targetWidth",binding.intermediate},{"destinationToSource",destToSource},
             {"omitted",widthPlan.omitted},{"padding","null = all-positive-zero channel"},{"operator","bias-free SwiGLU"},{"hiddenBasis","unchanged"}};
+        if(!widthPlan.folds.isEmpty())p.widthMapping["foldedPairs"]=widthPlan.folds;
     }
     if(a.layout!=binding.layout)p.differences<<"layout";
     if(!same)p.differences<<"sha256";
@@ -85,8 +97,8 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         auto before=hashSegment(target,d.offset,d.size,nullptr,nullptr,progress,"Reading planned target range");
         p.ranges.append({d.role,d.dtype,before,e.after,d.offset,d.size});p.plannedBytes+=d.size;cursor=d.offset+d.size;
     }
-    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=width?(binding.intermediate<a.intermediate?"Witnessed inert-channel contraction":"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
-    p.reason=width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(a.precision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
+    p.protectedBytes=m.fileBytes-p.plannedBytes;p.allowed=true;p.verdict=width?(binding.intermediate<a.intermediate?(widthPlan.folds.isEmpty()?"Witnessed inert-channel contraction":"Witnessed duplicate-channel contraction"):"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
+    p.reason=width&&!widthPlan.folds.isEmpty()?QString("Same-basis SwiGLU contraction %1 → %2: byte-identical gate and up rows, exact same-dtype down-column sums. Real-arithmetic expert function is unchanged; finite-precision accumulation order may differ. Original router and protected bytes unchanged.").arg(a.intermediate).arg(binding.intermediate):width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(a.precision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new .safetensors destination; existing files cannot be replaced");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-transfer-XXXXXX");

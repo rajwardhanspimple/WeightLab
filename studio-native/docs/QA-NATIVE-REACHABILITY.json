@@ -1,0 +1,47 @@
+{
+  "scope": "Literal include graph for native application sources and directly dispatched CLI labels. Not branch coverage, proof of all code reachability or a Windows execution result.",
+  "translationUnits": [
+    "src/main.cpp",
+    "src/studio.cpp",
+    "src/core.cpp",
+    "src/architecture.cpp",
+    "src/transfer-review.cpp"
+  ],
+  "nativeSourceFiles": 94,
+  "reachableSourceFiles": 94,
+  "literalIncludeEdges": 113,
+  "unreferencedSourceFiles": [],
+  "optionalStandaloneCppWitnesses": 17,
+  "directCLI": [
+    "--apply-router-redirect",
+    "--bridge-expert",
+    "--catalog-only",
+    "--expert-orbit",
+    "--export-expert",
+    "--granite-binding",
+    "--inspect",
+    "--inspect-quant-block",
+    "--inspect-report",
+    "--inspect-routing",
+    "--kimi-expert-preflight",
+    "--materialize-set",
+    "--plan-reindex",
+    "--plan-router-redirect",
+    "--plan-transfer",
+    "--probe-expert",
+    "--replay-granite-block",
+    "--routed-study",
+    "--score-granite-tokens",
+    "--study-granite-token-conditions",
+    "--study-width"
+  ],
+  "directCLIWithNoMarkdownGuide": [],
+  "windowsGuiLauncherUsesSameObjectTarget": true,
+  "linuxLink": {
+    "removedMangledFunctionSections": 2181,
+    "uniqueMangledNames": 1408,
+    "namesRetainedElsewhereInLinkedExecutable": 1408,
+    "nonRetainedProjectCandidates": [],
+    "interpretation": "Discarded object sections with the same name retained elsewhere are not dead source. Missing functions require investigation, and unused inline definitions may never be emitted. External QA/virtual slots/OS-only entry points remain separate."
+  }
+}

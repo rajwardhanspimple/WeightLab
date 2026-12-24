@@ -1,6 +1,8 @@
 # WeightLab Studio — native desktop candidate
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, no Python, no remote service, and no whole-language-model inference. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; a separate fixed four-condition experiment can compare one pinned expert across up to three targets. Neither is a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+
+**Start here:** [Workflow guide](docs/COMMANDS.md) · [Read a run receipt](docs/RUN-LEDGER.md) · [Install the private build](docs/INSTALLING.md). Ctrl+K → **Browse offline workflow guide** works with an empty workspace. Console `--help COMMAND` and `--workflow-guide --json` do not require a graphical display.
 
 ## Build
 
@@ -12,6 +14,8 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
 On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For private packages and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
 
 ## Features
+
+- [Original token score](docs/WHOLE-TOKEN-SCORE.md): run the real pinned Granite Base end to end on a tiny sequence of known token IDs, inspect target likelihood, rank, route and per-layer residuals, and copy the receipt.
  
 - [Routed Response Lab](docs/ROUTED-STUDY.md) compares the pinned trained Granite Base MoE block and two reported same-architecture expert conditions on explicit diagnostic vectors, without writing weights or rerunning a token holdout.
  
@@ -80,7 +84,9 @@ Stack keeps the entire vertical overview. **Exploded** reorganizes the *same* st
 
 ## Exact intermediate-width translation
 
-For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.
+[Check an archive for an exact contraction](docs/EXACT-CHANNEL-FOLD.md), including a read-only `--assess-exact-width` command, actual witness requirements, and examples of sources that cannot shrink.
+
+For a declared derivative in the same hidden basis and unchanged float precision, Transfer Lab can map its incoming expert to a smaller existing intermediate width **only** when enough whole channels are algebraically inert or duplicate activations have exactly representable down-column sums, or pad a larger intermediate width with zero channels. The original target slot must reproduce the mapped donor bytes. Review the exact destination-to-source coordinate map and per-channel zero evidence, stage to a new file, and re-export the translated expert as MOEX v2 using the copied binding. [Contract, limits, and evidence](docs/NO-TRAINING-TRANSFERS.md#exact-neutral-channel-width-bridge-unchanged-precision). This is not arbitrary Kimi-to-small-model adaptation.
 
 ## Router and expert coordinate edit
 
@@ -123,3 +129,41 @@ Compare retained widths of one same-basis archived expert, including observed lo
 Explore exact bound expert slots in three pickable isometric projection tracks: [Expert Orbit](docs/EXPERT-ORBIT.md).
 
 Trace actual token embeddings through one causal trained Granite decoder block and compare local expert conditions: [Causal Block Replay](docs/CAUSAL-BLOCK-REPLAY.md).
+
+[T5 encoder/decoder role coverage](docs/T5-DENSE.md): ordinary and gated dense projections are not experts.
+
+On narrow desktops the atlas remains visible: **Alt+E / Alt+I** switch Explore and Inspect without losing the current tensor. See [native workspace layout](docs/DESIGN.md).
+
+[Full token conditions](docs/TOKEN-CONDITIONS.md): independently recompute original, identity, same-model sibling and one pinned Instruct donor through all 24 blocks. Honest per-target signed changes, no checkpoint edits or training.
+
+[Measured Route Field](docs/ROUTE-FIELD.md) turns a completed token score or controlled study into a native 3D atlas of its actual top-eight selections, with an exact rank table and provenance for each selectable layer/slot.
+
+[Verified four-condition solver](docs/VERIFIED-FORWARD-PASSES.md): reuse each authenticated layer's fixed coefficients, not activations, while computing all four conditions. See measured reread reduction, wall time and byte-exact parity controls.
+
+[Kimi expert preflight](docs/KIMI-EXPERT-PREFLIGHT.md) checks the pinned config, index and shard-02 header before comparing any optional verified .moex reference. It distinguishes Kimi's residual/latent/FFN dimensions, evidence-backed physical ranges and index-only unknowns. No donor payload or transplant required.
+
+[Linked Stack and Exploded atlas](docs/LINKED-ATLAS.md): look at the same checkpoint with one synchronized camera and exact selected-group counts. Includes the auditable native entry-point and linker-reachability review.
+
+[Fixed router-offset study](docs/ROUTER-OFFSET.md): measure whether a caller-chosen score shift changes a donor’s selection, mixture and next-token loss. Real coordinates, baseline and identity controls, no training or checkpoint write.
+
+**Real OLMoE shard export:** [Archive a trained expert without materializing the whole model](docs/OLMOE-SHARD-EXPORT.md). The preset verifies the complete third publisher shard, preserves the non-renormalizing gate policy and never enables target or router edits.
+
+**Cross-width Projection Bench:** [Inspect two declared index maps](docs/COORDINATE-PROJECTION.md) on a wider source and smaller receiver. Full-FFN, cropped-FFN and receiver outputs stay distinct; no basis inference or checkpoint write.
+
+**Fixed cross-family token trial:** [Calculate whether a declared OLMoE width reduction changes Granite's actual next-token predictions](docs/FOREIGN-TOKEN-TRIAL.md). The receiver router stays original; both index maps and a copied-identity control are reported. No checkpoint is written.
+
+**Paired short-prefix cohort:** [score two fixed foreign maps across 24 preregistered WikiText test articles](docs/FOREIGN-COHORT.md). Every article counts, including cases where the receiver never used the changed expert. The unit of uncertainty is the article, not each token.
+
+The preregistered 24-opening run found **no reliable loss improvement for either fixed map**. Nine articles encountered the intervention; all 24 contributed to the estimate. [Exact effects, intervals and limitations](docs/FOREIGN-COHORT.md).
+
+**Single-shard architecture cutaway:** [Explore the 16-layer OLMoE index versus its verified third shard](docs/OLMOE-SHARD-CUTAWAY.md). The exact partial expert boundary is visible without pretending the other two weight files are available.
+
+**Portable, derived experts:** [Save a cross-width fixed operator as MOEX v3](docs/DERIVED-EXPERT.md), verify its three matrices against both original archives, or open it independently and probe its stored response. This is a reusable mathematical artifact, not checkpoint staging or established skill translation.
+
+**Kimi range microscope:** [Inspect the actual L1/E0 MXFP4 source words](docs/KIMI-MXFP4.md), from a physical matrix-magnitude map down to a 32-coefficient group, its scale address and selected low/high nibble. Only the verified slice is supported; no Kimi model or expert is run or inserted.
+
+[Router Bench](docs/FOREIGN-ROUTER-FACTORIAL.md) compares original, even, and odd expert content under the same natural or manually offset router, with a separately recomputed identity. It is a read-only controlled experiment.
+
+[Matched router policy cohort](docs/ROUTER-COHORT-PROTOCOL.md) predeclares thirteen previously unused article windows, one fixed log-score offset and both matched foreign comparisons. Primary effects resample whole articles, not tokens.
+
+[Prespecified matched-policy cohort and measured limits](docs/RUN-LEDGER.md): both paired intervals included zero on 13 short article windows.

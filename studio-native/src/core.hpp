@@ -29,7 +29,7 @@ struct Model {
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
-    bool verifiedArchive=false,expertInterchange=false,stale=false;
+    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;
@@ -38,7 +38,7 @@ struct Model {
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
     bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
-    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale;}
+    bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale&&!readOnlySourceShard;}
     void index();
 };
 struct Sample {
@@ -85,6 +85,7 @@ struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QStr
 QJsonObject bridgeExpert(const QString&input,const QString&newOutput,const QString&expectedHeader={},const Progress&progress={});
 QJsonObject probeExpert(const QString&archive,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject expertOrbit(const QString&checkpoint,const Binding&,const Progress&progress={});
+QJsonObject inspectExactWidth(const QString&archive,int requested,const Progress&progress={});
 QJsonObject studyWidth(const QString&archive,int retained,const QString&inputs={},const QString&expectedManifest={},const Progress&progress={});
 QJsonObject materializeSet(const Model&,const QString&destination,const Progress&progress={});
 EvidenceReport readEvidence(const QString&path);
@@ -96,7 +97,21 @@ Binding readBinding(const QString &path);
 bool knownRoutedBase(const Model&);
 QVector<int> parseReplayTokens(const QString&);
 QJsonObject replayGraniteBlock(const QString&index,const QString&archive,const QVector<int>&tokens,const Progress&progress={});
+QJsonObject studyGraniteRouterBias(const QString&index,const QString&archive,const QVector<int>&ids,double offset,bool include=false,const Progress&progress={});
+QJsonObject contrastGraniteTokens(const QString&index,const QString&archive,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
+QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
+QJsonObject runRouterPolicyCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
+QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
+QJsonObject studyRouterFactorial(const QString&index,const QString&source,const QVector<int>&ids,double offset,bool full=false,const Progress&pg={});
+QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
+QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
+QJsonObject exportProjectedExpert(const QString&source,const QString&receiver,int parity,const QString&destination,const QString&expectedSource={},const QString&expectedReceiver={},const Progress&pg={});
+QJsonObject verifyProjectedExpert(const QString&derived,const QString&source,const QString&receiver,const Progress&pg={});
+QJsonObject probeProjectedExpert(const QString&derived,const QString&inputs={},const Progress&pg={});
+QJsonObject olmoeCoverage(const QString&index,const QString&config,const QString&shard,const Progress&pg={});
+bool knownOlmoeShardCandidate(const Model&);
+QJsonObject exportOlmoeShard(const QString&index,const QString&config,const QString&shard,int layer,int slot,const QString&output,const Progress&progress={});
 bool knownGraniteCandidate(const Model&);
 Binding knownGraniteBinding(const QString&path,int layer,const Progress&progress={});
 QString hashFile(const QString &path,const Progress& progress={});

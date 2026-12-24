@@ -1,0 +1,20 @@
+// Independent local reader/consumer. Optional ORIGINAL_SHARD is the exact pinned AllenAI third shard.
+// node tests/replay-derived-words.mjs SOURCE.moex RECEIVER.moex DIRECTORY [ORIGINAL_SHARD]
+import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+const [source,receiver,dir,original]=process.argv.slice(2);if(!dir)throw Error('Expected SOURCE RECEIVER OUT_DIR [ORIGINAL_SHARD]');
+const sig=b=>createHash('sha256').update(b).digest('hex'),json=f=>JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'));
+function parse(file,v){let b=fs.readFileSync(file);assert.equal(b.subarray(0,4).toString(),'MOEX');assert.equal(b.readUInt32LE(4),v);let n=b.readUInt32LE(8),base=n+64,j=b.subarray(64,base);assert.equal(sig(j),b.subarray(12,44).toString('hex'));assert.ok(b.subarray(44,64).every(x=>x===0));let o=JSON.parse(j);let m=new Map,at=0;for(const c of o.chunks){assert.equal(c.offset,at);let val=b.subarray(base+at,base+at+c.length);assert.equal(val.length,c.length);assert.equal(sig(val),c.sha256);m.set(c.role,val);at+=c.length;}assert.equal(base+at,b.length);return {id:sig(b),manifest:sig(j),o,m};}
+const src=parse(source,2),rcv=parse(receiver,2),ht=rcv.o.source.hidden,ft=rcv.o.source.intermediate,hs=src.o.source.hidden,ff=src.o.source.intermediate,unit=src.o.source.precision==='F32'?4:2,roles=['gate.weight','up.weight','down.weight'];assert.equal(hs,2*ht);assert.equal(ff,2*ft);
+if(original){let hash=createHash('sha256');for await(const piece of fs.createReadStream(original))hash.update(piece);assert.equal(hash.digest('hex'),'a9abac4ac1b55c9adabac721a02fa39971f103eea9a65c310972b1246de76e04');let fd=fs.openSync(original,'r');try{const read=(pos,n)=>{const b=Buffer.alloc(n);assert.equal(fs.readSync(fd,b,0,n,pos),n);return b;};const n=Number(read(0,8).readBigUInt64LE(0)),head=JSON.parse(read(8,n));for(const role of roles){const name='model.layers.'+src.o.source.layer+'.mlp.experts.'+src.o.slot+'.'+role.replace('.weight','_proj.weight'),entry=head[name];const [a,z]=entry.data_offsets;assert.deepEqual(src.m.get(role),read(8+n+a,z-a));}}finally{fs.closeSync(fd);}}
+const out=[];for(const [p,parity] of ['even','odd'].entries()){
+ const d=parse(path.join(dir,parity+'.moex'),3);assert.equal(d.o.schema,'weightlab.moex/3');assert.equal(d.o.profile,'stride2-prefix-swiglu/1');assert.equal(d.o.source.archiveSHA256,src.id);assert.equal(d.o.receiver.archiveSHA256,rcv.id);assert.equal(d.o.basisCorrespondence,'unknown');assert.equal(d.o.canStage,false);
+ let idx=Buffer.alloc(4*ht),mid=Buffer.alloc(4*ft);for(let j=0;j<ht;j++)idx.writeUInt32LE(2*j+p,4*j);for(let k=0;k<ft;k++)mid.writeUInt32LE(k,4*k);assert.equal(sig(idx),d.o.map.outputIndicesU32LESHA256);assert.equal(sig(idx),d.o.map.inputIndicesU32LESHA256);assert.equal(sig(mid),d.o.map.intermediateIndicesU32LESHA256);
+ for(const role of roles){
+  const got=d.m.get(role),raw=src.m.get(role),want=Buffer.alloc(unit*ft*ht),down=role==='down.weight';
+  // Scan the wider *source* in original order and decide whether each word remains.
+  let at=0;for(let i=0;i<(down?hs:ff);i++)for(let j=0;j<(down?ff:hs);j++){if(down?((i%2!==p)||j>=ft):(i>=ft||j%2!==p))continue;const off=unit*(i*(down?ff:hs)+j);raw.copy(want,at,off,off+unit);at+=unit;}assert.equal(at,want.length);assert.deepEqual(got,want);
+ }
+ let probe=json(parity+'-values.json').vectors,bench=json('bench.json').vectors;assert.equal(probe.length,bench.length);let coords=0;for(let i=0;i<probe.length;i++){assert.deepEqual(probe[i].output,bench[i].coordinates[parity+'Crop']);coords+=probe[i].output.length;}
+ out.push({parity,completeFileSHA256:d.id,independentlyComparedWords:3*ht*ft,probeCoordinatesMatched:coords,sourceArchiveSHA256:src.id,receiverArchiveSHA256:rcv.id});
+}
+console.log(JSON.stringify({schema:'weightlab.derived-local-replay/1',originalFullShardSHA256Checked:!!original,sourceParentChunksComparedWithOriginal:original?3:0,results:out,scope:'Exact words under declared axes and isolated response parity; no basis correspondence, token improvement or staged target.'},null,2));

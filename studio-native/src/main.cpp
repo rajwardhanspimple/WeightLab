@@ -1,19 +1,31 @@
+#include <QtGui/QTextBlock>
+#include <QtWidgets/QTextBrowser>
+#include "workflow-directory.hpp"
+#include "router-bias.hpp"
+#include "kimi-preflight.hpp"
+#include "batch-plan.hpp"
+#include "route-field.hpp"
 #include "studio.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
+#include "score-math.hpp"
 #include "quant-lens.hpp"
 #include "transfer-review.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
+#include <QtGui/QScreen>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QSplitter>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QComboBox>
 #include <QtGui/QClipboard>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QMessageBox>
+#include "cohort-statistics.hpp"
+#include "policy-cohort-stats.hpp"
 #include <iostream>
 #include <QtEndian>
 #include <cstring>
@@ -71,6 +83,10 @@ void verifyRoleTaxonomy(){
 #include "transfer-tests.inc"
 #include "numeric-oracle-tests.inc"
 #include "neutral-width-tests.inc"
+#include "exact-fold-tests.inc"
+#include "workflow-guide-tests.inc"
+#include "olmoe-tests.inc"
+#include "olmoe-coverage-tests.inc"
 #include "router-tests.inc"
 #include "redirect-tests.inc"
 #include "scope-tests.inc"
@@ -88,22 +104,37 @@ void verifyRoleTaxonomy(){
 #include "interchange-quant-tests.inc"
 #include "quant-lens-tests.inc"
 #include "width-study-tests.inc"
+#include "derived-tests.inc"
+#include "coordinate-tests.inc"
 #include "expert-orbit-tests.inc"
 #include "causal-replay-tests.inc"
+#include "full-score-tests.inc"
+#include "token-contrast-tests.inc"
+#include "route-field-tests.inc"
+#include "router-factorial-tests.inc"
+#include "foreign-token-tests.inc"
+#include "cohort-tests.inc"
+#include "policy-cohort-tests.inc"
 #include "hierarchy-tests.inc"
+#include "narrow-tests.inc"
+#include "batch-plan-tests.inc"
+#include "kimi-preflight-tests.inc"
+#include "kimi-block-tests.inc"
+#include "linked-atlas-tests.inc"
+#include "router-bias-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
-    verifyTransfer(fd,tmp.path(),proof);
+    verifyCoordinateProjection(a,fd,tmp.path(),proof);verifyShardCutaway(a,fd,proof);verifyExportOnlyProfile(fd,tmp.path());verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
-    verifyNeutralWidth(fd,tmp.path(),proof);
+    verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyPolicyCohortUi(a,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
-    auto m=loadModel(src);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
+    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
     verifyWidthStudy(a,exportPath,tmp.path(),proof);verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
@@ -187,6 +218,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(realOpen&&realOpen->isEnabled()&&transfer->isEnabled()&&transfer->hasFocus()&&
         sc->viewport()->rect().contains(QRect(transfer->mapTo(sc->viewport(),QPoint()),transfer->size())),
         "available transfer action is keyboard-focusable and entirely inside short viewport");
+    verifyNarrowLayout(w,a,sc,transfer,proof);
     sc->verticalScrollBar()->setValue(0);w.resize(1440,910);a.processEvents();assertTest(w.viewport()->minimumHeight()==280,"full-size layout restores");
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     verifyHierarchyPages(a,w,tmp.path(),proof);
@@ -199,6 +231,30 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
 }
 }
 int main(int argc,char**argv){
+  const QByteArray first=argc>1?QByteArray(argv[1]):QByteArray();
+  if(first=="--workflow-guide"||first=="--help"||first=="-h"||first=="--version"||first=="-v"){
+    QCoreApplication cli(argc,argv);const auto args=cli.arguments();
+    if(first=="--version"||first=="-v"){if(args.size()!=2)return 2;std::cout<<"WeightLab Studio 0.1.0\n";return 0;}
+    if(args.size()==2){std::cout<<workflowHelp().toStdString()<<'\n';return 0;}
+    if(args.size()==3&&first=="--workflow-guide"&&args[2]=="--json"){std::cout<<QJsonDocument(workflowDirectory()).toJson().toStdString();return 0;}
+    if(args.size()==3){for(auto v:workflowDirectory()["workflows"].toArray())if(v.toObject()["command"]==args[2]){std::cout<<workflowDescription(v.toObject()).toStdString()<<'\n';return 0;}}
+    std::cerr<<"Use --help [EXACT_COMMAND] or --workflow-guide --json.\n";return 2;
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--foreign-router-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=6&&a.size()!=7)||(a.size()==7&&a[6]!="--full-logits")){std::cerr<<"Usage: --foreign-router-factorial BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto r=studyRouterFactorial(a[2],a[3],parseReplayTokens(a[4]),checkedRouterBias(a[5]),a.size()==7);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-map"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: --kimi-storage-map INDEX CONFIG SHARD02_HEADER SLICE.bin\n";return 2;}try{auto cat=readCatalog(a[2]);auto meta=readKimiMetadata(cat,a[3],a[4]);auto region=readKimiRegion(cat,meta,a[5]);QJsonArray matrices;for(const auto&m:region.matrix)matrices<<kimiStorageMap(m);QJsonObject result{{"schema","weightlab.kimi-storage-maps/1"},{"regionSHA256",region.sourceDigest},{"wholeShardVerified",false},{"matrices",matrices},{"training",false},{"canStage",false}};std::cout<<QJsonDocument(result).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=9){std::cerr<<"Usage: --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP\n";return 2;}try{bool x=false,y=false;const int row=a[7].toInt(&x),g=a[8].toInt(&y);require(x&&y,"Use a zero-based row and group");const QStringList roles{"w1","w2","w3"};int k=roles.indexOf(a[6]);require(k>=0,"Select physical matrix w1, w2 or w3");auto cat=readCatalog(a[2]);const auto m=readKimiMetadata(cat,a[3],a[4]);auto data=readKimiRegion(cat,m,a[5]);std::cout<<QJsonDocument(kimiStorageBlock(data,k,row,g)).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--kimi-expert-preflight"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=7&&a.size()!=8){std::cerr<<"Usage: --kimi-expert-preflight INDEX CONFIG SHARD_02_RAW_HEADER_JSON_OR_SAFETENSORS_PREFIX LAYER EXPERT [VERIFIED_REFERENCE.moex]\n";return 2;}
+    try{bool la=false,ex=false;int layer=a[5].toInt(&la),expert=a[6].toInt(&ex);require(la&&ex,"Integer layer and expert expected");const auto c=readCatalog(a[2]);auto m=readKimiMetadata(c,a[3],a[4]);Model target;if(a.size()==8)target=readKimiReference(a[7]);auto result=kimiExpertPreflight(c,m,layer,expert,a.size()==8?&target:nullptr);std::cout<<QJsonDocument(result).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--study-granite-router-bias"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if((a.size()!=6&&a.size()!=7)||(a.size()==7&&a[6]!="--full-logits")){std::cerr<<"Usage: --study-granite-router-bias BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]\n";return 2;}
+    try{auto r=studyGraniteRouterBias(a[2],a[3],parseReplayTokens(a[4]),checkedRouterBias(a[5]),a.size()==7);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--export-olmoe-expert"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8){std::cerr<<"Usage: weightlab-studio --export-olmoe-expert INDEX CONFIG SHARD_03 LAYER EXPERT NEW.moex\n";return 2;}bool y=false,z=false;int l=a[5].toInt(&y),e=a[6].toInt(&z);if(!y||!z)return 2;try{std::cout<<QJsonDocument(exportOlmoeShard(a[2],a[3],a[4],l,e,a[7])).toJson().toStdString();return 0;}catch(const std::exception&bad){std::cerr<<bad.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--assess-exact-width"){
+    QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()!=4){std::cerr<<"Usage: --assess-exact-width VERIFIED_ARCHIVE.moex SMALLER_WIDTH\n";return 2;}try{bool ok=false;int width=a[3].toInt(&ok);require(ok,"Integer width expected");std::cout<<QJsonDocument(inspectExactWidth(a[2],width)).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--catalog-only"){
     QCoreApplication cli(argc,argv);auto a=cli.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --catalog-only INDEX [EXACT_TENSOR_NAME]\n";return 2;}
     try{auto c=readCatalog(a[2]);std::cout<<QJsonDocument(catalogSummary(c,a.size()==4?a[3]:QString{})).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
@@ -206,8 +262,18 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--bridge-expert"){
     QCoreApplication app(argc,argv);auto a=app.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --bridge-expert INPUT NEW_OUTPUT\n";return 2;}try{std::cout<<QJsonDocument(bridgeExpert(a[2],a[3])).toJson().toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&QByteArray(argv[1])=="--score-matched-router-cohort"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --score-matched-router-cohort BASE.index.json OLMOE-L12E0.moex PINNED-13-ARTICLE-MANIFEST.json\n";return 2;}try{std::cout<<QJsonDocument(runRouterPolicyCohort(a[2],a[3],a[4])).toJson(QJsonDocument::Compact).constData()<<'\n';return 0;}catch(const Error&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--score-foreign-cohort"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --score-foreign-cohort BASE.index.json OLMOE-L12-E0.moex PINNED-COHORT.json\n";return 2;}try{std::cout<<QJsonDocument(runForeignCohort(a[2],a[3],a[4])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--trial-foreign-coordinates"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=5&&a.size()!=6)||(a.size()==6&&a[5]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --trial-foreign-coordinates BASE.index.json OLMOE-L12-E0.moex ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(studyForeignTokens(a[2],a[3],parseReplayTokens(a[4]),a.size()==6)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--study-granite-token-conditions"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=5&&a.size()!=6)||(a.size()==6&&a[5]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --study-granite-token-conditions BASE.index.json PINNED-L0E0.moex ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(contrastGraniteTokens(a[2],a[3],parseReplayTokens(a[4]),a.size()==6)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--score-granite-tokens"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=4&&a.size()!=5)||(a.size()==5&&a[4]!="--full-logits")){std::cerr<<"Usage: weightlab-studio --score-granite-tokens BASE.index.json ID,ID[,ID…] [--full-logits]\n";return 2;}try{std::cout<<QJsonDocument(scoreGraniteTokens(a[2],parseReplayTokens(a[3]),a.size()==5)).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--replay-granite-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --replay-granite-block BASE.index.json PINNED-DONOR.moex ID[,ID…]\n";return 2;}try{std::cout<<QJsonDocument(replayGraniteBlock(a[2],a[3],parseReplayTokens(a[4]))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--expert-orbit"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=4){std::cerr<<"Usage: weightlab-studio --expert-orbit CHECKPOINT.safetensors BINDING.json\n";return 2;}try{auto report=expertOrbit(a[2],readBinding(a[3]));std::cout<<QJsonDocument(report).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--export-projected-expert"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: weightlab-studio --export-projected-expert SOURCE.moex RECEIVER.moex even|odd NEW.moex\n";return 2;}try{std::cout<<QJsonDocument(exportProjectedExpert(a[2],a[3],a[4]=="even"?0:a[4]=="odd"?1:-1,a[5])).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--verify-projected-expert"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --verify-projected-expert DERIVED.moex SOURCE.moex RECEIVER.moex\n";return 2;}try{std::cout<<QJsonDocument(verifyProjectedExpert(a[2],a[3],a[4])).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--probe-projected-expert"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<3||a.size()>4){std::cerr<<"Usage: weightlab-studio --probe-projected-expert DERIVED.moex [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(probeProjectedExpert(a[2],a.value(3))).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--olmoe-shard-atlas"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=5){std::cerr<<"Usage: weightlab-studio --olmoe-shard-atlas INDEX.json CONFIG.json SHARD03.safetensors\n";return 2;}try{std::cout<<QJsonDocument(olmoeCoverage(a[2],a[3],a[4])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--coordinate-projection"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --coordinate-projection SOURCE.moex RECEIVER.moex [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(compareCoordinateProjection(a[2],a[3],a.value(4))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--study-width"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --study-width FILE.moex KEEP [LOCAL-VECTORS.json]\n";return 2;}try{bool ok=false;const int k=a[3].toInt(&ok);require(ok&&k>0,"Expected a positive retained width");std::cout<<QJsonDocument(studyWidth(a[2],k,a.value(4))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--inspect-quant-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: weightlab-studio --inspect-quant-block FILE.moex gate|up|down ROW BLOCK\n";return 2;}try{bool rowOK=false,blockOK=false;const int row=a[4].toInt(&rowOK),block=a[5].toInt(&blockOK);require(rowOK&&blockOK&&row>=0&&block>=0,"Expected nonnegative row and block indices");auto z=quantBlock(openQuantLens(a[2]),a[3],row,block);std::cout<<QJsonDocument(z).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--routed-study"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()<4||a.size()>5){std::cerr<<"Usage: weightlab-studio --routed-study BASE.index.json INSTRUCT-L0E0.moex [VECTORS.json]\n";return 2;}try{auto o=compareRoutedStudy(a[2],a[3],a.size()==5?a[4]:QString{});std::cout<<QJsonDocument(o).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
@@ -276,7 +342,7 @@ int main(int argc,char**argv){
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.0");installTheme(app);
-  QCommandLineParser parser;parser.setApplicationDescription("Native read-only checkpoint atlas and exact bound expert exporter");parser.addHelpOption();parser.addVersionOption();
+  QCommandLineParser parser;parser.setApplicationDescription("Native checkpoint atlas, controlled no-training studies, and verified new-file workflows. Use --help for the full offline directory.");parser.addHelpOption();parser.addVersionOption();
   parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"report","Open an existing measured evaluation report in native Evidence Desk.","path"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
   try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
     if(parser.isSet("report")){showEvidenceDialog(readEvidence(parser.value("report")));return 0;}

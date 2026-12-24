@@ -1,4 +1,6 @@
+#include "t5-dense-tests.inc"
 void verifyScopes(MainWindow&w,QApplication&app,const QString&tmp,const QString&proof){
+    verifyT5Dense(w,app,tmp,proof);
     const QStringList names{"encoder.block.2.layer.1.mlp.router.classifier.weight","decoder.block.2.layer.2.mlp.router.classifier.weight",
         "model.layers.2.mlp.gate.weight","encoder.block.2.layer.1.mlp.experts.expert_5.wi.weight","decoder.block.2.layer.0.SelfAttention.q.weight",
         "encoder.block.9.layer.1.mlp.wo.weight","decoder.block.9.layer.1.EncDecAttention.o.weight","shared.weight"};

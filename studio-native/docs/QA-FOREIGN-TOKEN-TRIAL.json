@@ -1,0 +1,107 @@
+{
+  "scope": "Three prespecified literal-ID contexts; seven known next-token targets. Complete original Granite Base, copied identity, OLMoE L12/E0 even/odd hidden indices and first 512 source FFN channels. Two independent calculations; no corpus-wide or skill claim.",
+  "framework": "ONNX Runtime CPU 1.21.0 FP64 causal attention and routing with independent reverse-order original BF16 expert/vocabulary evaluation, literal zero-padded larger source inputs.",
+  "vocabularyLogitsCompared": 1376256,
+  "exactRankedRouteIDsCompared": 5376,
+  "maximumAbsoluteLogitDifference": 2.5135449277513544e-13,
+  "maximumAbsoluteNLLDifference": 9.237055564881302e-14,
+  "maximumAbsoluteResidualRMSDifference": 2.469136006766348e-13,
+  "exactIdentityEverywhere": true,
+  "exactNoExposureControls": true,
+  "checkpointWritten": false,
+  "cases": [
+    {
+      "name": "early",
+      "tokenIds": [
+        39,
+        418,
+        31551
+      ],
+      "selectedWeight": [
+        0.2726227711266427,
+        0
+      ],
+      "firstExposure": 0,
+      "evenDeltaNLL": [
+        -0.5072038211029017,
+        2.027457589215116
+      ],
+      "oddDeltaNLL": [
+        -0.8842959252351044,
+        0.24898653061093157
+      ],
+      "evenChangedRankedLayers": [
+        6,
+        23
+      ],
+      "oddChangedRankedLayers": [
+        5,
+        21
+      ]
+    },
+    {
+      "name": "never",
+      "tokenIds": [
+        1,
+        1,
+        1
+      ],
+      "selectedWeight": [
+        0,
+        0
+      ],
+      "firstExposure": null,
+      "evenDeltaNLL": [
+        0,
+        0
+      ],
+      "oddDeltaNLL": [
+        0,
+        0
+      ],
+      "evenChangedRankedLayers": [
+        0,
+        0
+      ],
+      "oddChangedRankedLayers": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "late",
+      "tokenIds": [
+        0,
+        0,
+        39,
+        0
+      ],
+      "selectedWeight": [
+        0,
+        0,
+        0.47372445295041976
+      ],
+      "firstExposure": 2,
+      "evenDeltaNLL": [
+        0,
+        0,
+        -0.18505884392526362
+      ],
+      "oddDeltaNLL": [
+        0,
+        0,
+        -0.37406917696776176
+      ],
+      "evenChangedRankedLayers": [
+        0,
+        0,
+        23
+      ],
+      "oddChangedRankedLayers": [
+        0,
+        0,
+        23
+      ]
+    }
+  ]
+}

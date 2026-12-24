@@ -1,0 +1,77 @@
+{
+  "articleCount": 13,
+  "knownTargetScores": 273,
+  "pairedBootstrapDraws": 20000,
+  "contrastsChecked": 7,
+  "noExposureComparisons": 74,
+  "separatelyExecutedTrialReceiptsCompared": 13,
+  "contrasts": {
+    "evenInteraction": {
+      "meanDeltaNLL": 0.04594276932024491,
+      "pairedArticlePercentile95": [
+        -0.04951899237266225,
+        0.1816206748871997
+      ]
+    },
+    "evenNatural": {
+      "meanDeltaNLL": 0.03441521873029142,
+      "pairedArticlePercentile95": [
+        0.00022708576901455155,
+        0.09377194898355636
+      ]
+    },
+    "evenOffset": {
+      "meanDeltaNLL": 0.08035798805053634,
+      "pairedArticlePercentile95": [
+        -0.04513383027329314,
+        0.2729468337501691
+      ]
+    },
+    "oddInteraction": {
+      "meanDeltaNLL": 0.08316501619202009,
+      "pairedArticlePercentile95": [
+        -0.007408989414230995,
+        0.2138616331905787
+      ]
+    },
+    "oddNatural": {
+      "meanDeltaNLL": 0.02342586082101729,
+      "pairedArticlePercentile95": [
+        -0.002914076978499428,
+        0.07026129839220284
+      ]
+    },
+    "oddOffset": {
+      "meanDeltaNLL": 0.10659087701303736,
+      "pairedArticlePercentile95": [
+        -0.0048708137580137706,
+        0.28114237685770355
+      ]
+    },
+    "routerOnly": {
+      "meanDeltaNLL": -0.009083717138000071,
+      "pairedArticlePercentile95": [
+        -0.03137679782550522,
+        0.010600565784749634
+      ]
+    }
+  },
+  "exposure": {
+    "natural": {
+      "articles": 6,
+      "causallyExposedPositions": 12,
+      "directPositions": 9
+    },
+    "offset": {
+      "articles": 11,
+      "causallyExposedPositions": 29,
+      "directPositions": 24
+    }
+  },
+  "schema": "weightlab.matched-policy-cohort-qa/1",
+  "preregistrationCommit": "4498543dc5bc3e11f2fa6779f76ebf98bf91d07b",
+  "inputManifestSHA256": "ba61ec6fe2380fd0617b65612c74953dac97557650f88e59e17be2cdf7039263",
+  "nativeClipboardEqualsGroupedCLI": true,
+  "training": false,
+  "conclusion": "Both predeclared matched-policy paired article intervals contain zero. No reliable improvement or generalization claim."
+}

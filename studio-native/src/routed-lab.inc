@@ -1,21 +1,26 @@
 // Read-only exact-study adapter. It does not create model files or accept bindings.
 namespace {
 const QString routedIndexHash="e6fcaa59c4b5c12de1a6c0a2382a6aeea42ce98d0b1de681e649f85b739e07c8";
-QVector<float> unpackRouteBf(const QByteArray&v){require(!v.isEmpty()&&v.size()%2==0,"Truncated BF16 diagnostic bank");QVector<float>out(v.size()/2);const auto*b=reinterpret_cast<const uchar*>(v.constData());for(int i=0;i<out.size();++i){quint32 bits=quint32(qFromLittleEndian<quint16>(b+2*i))<<16;float f;std::memcpy(&f,&bits,4);require(std::isfinite(f),"Non-finite diagnostic operator");out[i]=f;}return out;}
+QVector<float> unpackRouteBf(const QByteArray&v){require(!v.isEmpty()&&v.size()%2==0,"Truncated BF16 diagnostic bank");QVector<float>out(v.size()/2);const auto*b=reinterpret_cast<const uchar*>(v.constData());for(int i=0;i<out.size();++i){quint32 bits=quint32(qFromLittleEndian<quint16>(b+2*i))<<16;float f;std::memcpy(&f,&bits,4);if(!std::isfinite(f))throw Error("Non-finite diagnostic operator");out[i]=f;}return out;}
 }
 bool knownRoutedBase(const Model&m){return !m.stale&&m.format=="SafeTensors set"&&m.headerHash==routedIndexHash&&m.shards.size()==2&&m.tensors.size()==218;}
 namespace {
-struct CapturedRoutedStudy{LocalRoutedBank bank;CausalPrefixWeights prefix;QStringList hashes;QString donor;};
-CapturedRoutedStudy captureRoutedStudy(const QString&index,const QString&archive,const QVector<int>&tokenIds,const Progress&pg){
-    QFile ix(index);require(ix.open(QIODevice::ReadOnly)&&ix.size()==19171,"Choose the pinned Granite Base two-shard index");require(digest(ix.readAll())==routedIndexHash,"Index does not match the archived Granite Base study");ix.close();
-    CapturedRoutedStudy out;
+struct CanonicalStudyDonor{QByteArray input,down;QString sha;};
+CanonicalStudyDonor captureRoutedDonor(const QString&archive,const Progress&pg){
     require(QFileInfo(archive).size()==3147049,"Expected the canonical Granite Instruct layer 0 expert 0 archive");
-    auto m=loadModel(index,pg);require(knownRoutedBase(m),"Not the exact local two-shard Granite Base study");const auto mo=loadModel(archive,pg);
+    const auto mo=loadModel(archive,pg);
     require(mo.verifiedArchive&&mo.archiveManifest["slot"].toInt(-1)==0&&mo.tensors.size()==3&&mo.fileBytes<4*MiB,"Expected exact verified Granite Instruct layer 0, slot 0 MOEX");
     const auto binding=parseBinding(mo.archiveManifest["source"].toObject());require(binding.sha=="ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1"&&binding.layer==0&&binding.precision=="BF16"&&binding.hidden==1024&&binding.intermediate==512,"Wrong recorded donor identity, slot, shape or precision");
     QFile ar(archive);require(ar.open(QIODevice::ReadOnly)&&U64(ar.size())==mo.fileBytes,"Cannot read donor");const auto archiveBytes=ar.readAll();require(digest(archiveBytes)=="d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f","Not the exported canonical archived-study donor");
     QMap<QString,QByteArray> donor;for(const auto&t:mo.tensors)donor[t.name]=archiveBytes.mid(int(t.offset),int(t.bytes));
     const auto donorIn=donor["gate.weight"]+donor["up.weight"];require(digest(donorIn)=="ff37ace6d42cdc1fbf74bf5b8bf0ce4de9af5f445f791b9a0cff9fa9495f26e0"&&digest(donor["down.weight"])=="ad684c865fc499b1f6bfec60cf98c119ca04849c3ed9fe89e546eb41f820ee38","Donor slices differ from recorded experiment");
+    return {donorIn,donor["down.weight"],digest(archiveBytes)};
+}
+struct CapturedRoutedStudy{LocalRoutedBank bank;CausalPrefixWeights prefix;QStringList hashes;QString donor;};
+CapturedRoutedStudy captureRoutedStudy(const QString&index,const QString&archive,const QVector<int>&tokenIds,const Progress&pg){
+    QFile ix(index);require(ix.open(QIODevice::ReadOnly)&&ix.size()==19171,"Choose the pinned Granite Base two-shard index");require(digest(ix.readAll())==routedIndexHash,"Index does not match the archived Granite Base study");ix.close();
+    CapturedRoutedStudy out;
+    auto m=loadModel(index,pg);require(knownRoutedBase(m),"Not the exact local two-shard Granite Base study");const auto donor=captureRoutedDonor(archive,pg);
     const QString prefix="model.layers.0.block_sparse_moe.";const QStringList names{prefix+"router.layer.weight",prefix+"input_linear.weight",prefix+"output_linear.weight"};QVector<Tensor> selected;for(const auto&name:names){auto it=std::find_if(m.tensors.cbegin(),m.tensors.cend(),[&](const Tensor&t){return t.name==name;});require(it!=m.tensors.cend()&&it->dtype=="BF16","Missing pinned operator");selected<<*it;}
     require(selected[0].shape==QVector<U64>{32,1024}&&selected[1].shape==QVector<U64>{32,1024,1024}&&selected[2].shape==QVector<U64>{32,1024,512},"Recorded router/expert shape mismatch");
     const int extrasStart=selected.size();if(!tokenIds.isEmpty()){require(tokenIds.size()<=8,"At most eight token positions");const QString p="model.layers.0.";const QStringList suffix{"input_layernorm.weight","post_attention_layernorm.weight","self_attn.q_proj.weight","self_attn.k_proj.weight","self_attn.v_proj.weight","self_attn.o_proj.weight"};const QVector<QVector<U64>> shapes{{1024},{1024},{1024,1024},{512,1024},{512,1024},{1024,1024}};auto descriptor=[&](const QString&name,QVector<U64>shape){auto it=std::find_if(m.tensors.cbegin(),m.tensors.cend(),[&](const Tensor&t){return t.name==name;});require(it!=m.tensors.cend()&&it->dtype=="BF16"&&it->shape==shape,"Missing pinned token-path operator: "+name);return *it;};for(int j=0;j<suffix.size();j++)selected<<descriptor(p+suffix[j],shapes[j]);auto emb=descriptor("model.embed_tokens.weight",{49152,1024});for(int id:tokenIds){require(id>=0&&id<49152,"Token exceeds pinned vocabulary");auto row=emb;row.offset+=U64(id)*2048;row.bytes=2048;selected<<row;}}
@@ -28,10 +33,10 @@ CapturedRoutedStudy captureRoutedStudy(const QString&index,const QString&archive
     }
     for(int j=0;j<selected.size();++j)require(U64(capture[j].size())==selected[j].bytes,"Incomplete local operator capture");
     require(digest(capture[0])=="bf21cc192988149b0bca3296c949a8d80d46d1a9706e245c98ce782cdf8c1182"&&digest(capture[1].left(2*MiB))=="445e993cae99edbd98895337da17e3241514b68a8bc2ed992727df1393ed7ace"&&digest(capture[2].left(MiB))=="3039e9e40aba7ff9464ab86b808de66e39892dda8e3df4f4fae2e60ba1cf9c63"&&digest(capture[1].mid(2*MiB,2*MiB))=="7d72e70aadd95c11df1c83778227f94428fbeafd018233d9c75f2478d84f9b31"&&digest(capture[2].mid(MiB,MiB))=="8a2ea4c277ccd344f97d90074753073b56c15c788c175961b30ced5f5b29d4d8","Stored operators differ from archived evaluation witnesses");
-    LocalRoutedBank b;b.e=32;b.k=8;b.h=1024;b.f=512;b.target=0;b.sibling=1;b.router=unpackRouteBf(capture[0]);capture[0].clear();b.input=unpackRouteBf(capture[1]);capture[1].clear();b.down=unpackRouteBf(capture[2]);capture[2].clear();b.otherInput=unpackRouteBf(donorIn);b.otherDown=unpackRouteBf(donor["down.weight"]);
+    LocalRoutedBank b;b.e=32;b.k=8;b.h=1024;b.f=512;b.target=0;b.sibling=1;b.router=unpackRouteBf(capture[0]);capture[0].clear();b.input=unpackRouteBf(capture[1]);capture[1].clear();b.down=unpackRouteBf(capture[2]);capture[2].clear();b.otherInput=unpackRouteBf(donor.input);b.otherDown=unpackRouteBf(donor.down);
     
     if(!tokenIds.isEmpty()){auto&w=out.prefix;w.h=1024;w.qHeads=16;w.kvHeads=8;w.eps=1e-6;w.theta=1500000.;w.embeddingMultiplier=12.;w.attnScale=.015625;w.residualMultiplier=.22;w.normBefore=unpackRouteBf(capture[extrasStart]);w.normAfter=unpackRouteBf(capture[extrasStart+1]);w.q=unpackRouteBf(capture[extrasStart+2]);w.k=unpackRouteBf(capture[extrasStart+3]);w.v=unpackRouteBf(capture[extrasStart+4]);w.o=unpackRouteBf(capture[extrasStart+5]);for(int j=0;j<tokenIds.size();j++)w.embedRows<<unpackRouteBf(capture[extrasStart+6+j]);}
-    out.bank=std::move(b);out.hashes=hashes;out.donor=digest(archiveBytes);return out;
+    out.bank=std::move(b);out.hashes=hashes;out.donor=donor.sha;return out;
 }
 }
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs,const Progress&pg){

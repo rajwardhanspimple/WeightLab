@@ -1,0 +1,286 @@
+{
+  "schema": "weightlab.foreign-article-cohort/1",
+  "dataset": "Salesforce/wikitext · wikitext-2-raw-v1/test",
+  "datasetRevision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+  "datasetSHA256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+  "receiverTokenizerRevision": "408b6e90baab8cf24f4aa9f8e19703ffa0a53b29",
+  "tokenizerJSONSHA256": "d3b4df07a0ce3940b15c77e2ea17ab5627ca0c4bf982d2eb37966aea0a81c918",
+  "tokenizerConfigSHA256": "0764d3ae3830187f63cfe568c754d99900fed85fc9d071e6cfe2add9f555b6bb",
+  "addSpecialTokens": false,
+  "first24PriorSetSHA256": "002b212d239fcda36b030cd66af646125377c511d77173333587f46c689e2ce9",
+  "selectedArticleSetSHA256": "012c51dbaf86516c0d2c1311950f1e37f6a4dcabbeb72718de8784d97addbca8",
+  "selection": "Eligible distinct articles 25–48 in original order. First four body IDs following the top-level heading, no BOS/EOS, three teacher-forced targets. No selection by model output or exposure.",
+  "estimand": "Mean of the 24 article-level paired mean NLL changes, each using all three known targets. Higher is worse.",
+  "bootstrap": {
+    "unit": "article",
+    "draws": 20000,
+    "seed": 20261223,
+    "algorithm": "xorshift32, unbiased bounded draws, shared resampling across maps, linearly interpolated empirical 2.5/97.5 percentiles"
+  },
+  "groups": [
+    {
+      "eligibleOrdinal": 25,
+      "articleSHA256": "2ec455ba06fe874c14eab0bd1c4b1d0340652737cc40a81596532cc53a6a5e15",
+      "sixtyFourIdPrefixSHA256": "774b5b3f8a4500adea43983030e336af6cdd0188ee0289155247db5da2bd6836",
+      "tokenIds": [
+        1045,
+        43042,
+        1373,
+        476
+      ]
+    },
+    {
+      "eligibleOrdinal": 26,
+      "articleSHA256": "8e3c1317994eb0f46f96eb538b6df78ae97d6b65cb67095022308e4e5ab6319a",
+      "sixtyFourIdPrefixSHA256": "1acc8dd788eace127cc2736d38d1ffa776c3abe19ff192a1ff7b9b1eed77c8ec",
+      "tokenIds": [
+        1318,
+        47075,
+        432,
+        475
+      ]
+    },
+    {
+      "eligibleOrdinal": 27,
+      "articleSHA256": "80ea2b12022bfef1da2b5a41dcadf473533e0d4a1a5121a23270466564e45a8d",
+      "sixtyFourIdPrefixSHA256": "28c32f008652a972dfd94eee8928f830bb0d5700a954d145a2d26358e0508c88",
+      "tokenIds": [
+        13543,
+        454,
+        4896,
+        2489
+      ]
+    },
+    {
+      "eligibleOrdinal": 28,
+      "articleSHA256": "cb94119c103eb7ac21732575c6b34bcde8c1e737d3681e97d1ba600eff785516",
+      "sixtyFourIdPrefixSHA256": "13dedfba3f635233d4af3c1b47f63879073172980c8f886faa6fe0df688240ef",
+      "tokenIds": [
+        5465,
+        831,
+        10582,
+        1717
+      ]
+    },
+    {
+      "eligibleOrdinal": 29,
+      "articleSHA256": "45d7a0cdefdecdb44a4187b21768192750fd5c0745ab54276f76deabee7010f3",
+      "sixtyFourIdPrefixSHA256": "94f85d57892c202502630ae54358822ddc2194d6b455b8ba58922524b996e9ed",
+      "tokenIds": [
+        35,
+        9019,
+        339,
+        638
+      ]
+    },
+    {
+      "eligibleOrdinal": 30,
+      "articleSHA256": "3c9362698bf5b55ea708deb7b169c4f392a8cc04ad68aaf6d52f84715f49b9e5",
+      "sixtyFourIdPrefixSHA256": "e87ce104eb2c6f48c52553463b5490e9eaf1a4a4c26bdd756315b67158af7fa8",
+      "tokenIds": [
+        20,
+        886,
+        40988,
+        8470
+      ]
+    },
+    {
+      "eligibleOrdinal": 31,
+      "articleSHA256": "2c578e79d32a9cdfa580f8782973870983920c7bddb38da7b9d67f76e8e1e0ac",
+      "sixtyFourIdPrefixSHA256": "7a0b0e4ce1605e866faddad10a89eaa08078b595a329eb49fab4b643df14968c",
+      "tokenIds": [
+        2023,
+        32,
+        225,
+        36
+      ]
+    },
+    {
+      "eligibleOrdinal": 32,
+      "articleSHA256": "9de67abf78e32d5985781b855648dbb43cd0f3c9b5bfdf4119b5a33d790533a3",
+      "sixtyFourIdPrefixSHA256": "9dadd83c86b12675b2ba0f035754b20c241f76d37e07aefec53864bdf55812e1",
+      "tokenIds": [
+        1318,
+        14160,
+        394,
+        1369
+      ]
+    },
+    {
+      "eligibleOrdinal": 33,
+      "articleSHA256": "456bed00af03419ee5e4cef1fd36b763f07bbef0a450f2b12c5c86fafe5bd7a7",
+      "sixtyFourIdPrefixSHA256": "0462928bab9403b6780d1369951fd626c1b5e56b0e43b2175d28fca7dc7b14c6",
+      "tokenIds": [
+        1238,
+        459,
+        24678,
+        1717
+      ]
+    },
+    {
+      "eligibleOrdinal": 34,
+      "articleSHA256": "6558fd0abb17e8c507f15e26f2a7d9a3a2573eac7c6ab0930af24081da1a10f2",
+      "sixtyFourIdPrefixSHA256": "4b8d5c925890e4be39b7437c1b63131f5b5c96f0c9303d261ce86a2232c7b69c",
+      "tokenIds": [
+        1318,
+        30084,
+        289,
+        85
+      ]
+    },
+    {
+      "eligibleOrdinal": 35,
+      "articleSHA256": "71b437ae6b1686550561f95f62c3bbe34639d9957f76b8c4d60bb1502b220630",
+      "sixtyFourIdPrefixSHA256": "a21a7999fc9286b748b73a703b7eaf398f2117b959f1977b289f19ef4aa4c90f",
+      "tokenIds": [
+        52,
+        2315,
+        8332,
+        1224
+      ]
+    },
+    {
+      "eligibleOrdinal": 36,
+      "articleSHA256": "48c5768c81520e9943483c98af5e9a3bc3e3ccede9bbd245f279870bbd1d8340",
+      "sixtyFourIdPrefixSHA256": "c49550e9cd37330c329b54b2b93ba3fbd1914b80ca448384ca38cb51e0a33978",
+      "tokenIds": [
+        1189,
+        459,
+        6756,
+        438
+      ]
+    },
+    {
+      "eligibleOrdinal": 37,
+      "articleSHA256": "7639eab34d9d3ba433c5243938a12611615d4fe9acd4f211c12265d9bc66bd6d",
+      "sixtyFourIdPrefixSHA256": "fef91e40e925b57f8314b442d5f57230dafbb3a1ecccd4eb51dcdff37966adce",
+      "tokenIds": [
+        45602,
+        4261,
+        42001,
+        438
+      ]
+    },
+    {
+      "eligibleOrdinal": 38,
+      "articleSHA256": "1492d51fe0bdfa9cb07dcb005e143075a9cce97c7ac39ac6cb742caad1942237",
+      "sixtyFourIdPrefixSHA256": "61e2c3a3e7f689e1d18d2945f59e40f40d5490e22433e1089437ca7e1e2f0b44",
+      "tokenIds": [
+        828,
+        48390,
+        570,
+        686
+      ]
+    },
+    {
+      "eligibleOrdinal": 39,
+      "articleSHA256": "528c291e315592e6c54795d834f5cd08a45f46249fae5eb5ce2ee976485e9edf",
+      "sixtyFourIdPrefixSHA256": "a988adf0402a6b003ba17a108969a6a3df45fc99d3852136cab5da367e776786",
+      "tokenIds": [
+        64,
+        2144,
+        308,
+        517
+      ]
+    },
+    {
+      "eligibleOrdinal": 40,
+      "articleSHA256": "7ee29bca117d5f53856056edaa7a01d849e01261b2680df7d14e320c78563484",
+      "sixtyFourIdPrefixSHA256": "1eec3ea0eccb90a377aa585fd1a1bf1ba4641b31d3c5a29987bfa3d44324a07f",
+      "tokenIds": [
+        1254,
+        16945,
+        308,
+        517
+      ]
+    },
+    {
+      "eligibleOrdinal": 41,
+      "articleSHA256": "b11a09c8c70a52e259c5091065f78b4995dddf9076f66f807b0d7649f254e4ec",
+      "sixtyFourIdPrefixSHA256": "19a459dd5a1fce59f55a3a38e422528bd153ea1c1a39714d2c9480b28b5fa919",
+      "tokenIds": [
+        1076,
+        1349,
+        18176,
+        438
+      ]
+    },
+    {
+      "eligibleOrdinal": 42,
+      "articleSHA256": "9defe324ea1bd0dea1134ad17017971f30435552f4b3b4f88b7c58a4705c346b",
+      "sixtyFourIdPrefixSHA256": "461868fbfe3f060aafe31421c908d35ae01330a02b4f82cb38a5ec98f6b63fde",
+      "tokenIds": [
+        1318,
+        39603,
+        432,
+        516
+      ]
+    },
+    {
+      "eligibleOrdinal": 43,
+      "articleSHA256": "df48193343ebede11567e72fba9f6b0e01841caf632666f13dd6a992eb9d40f9",
+      "sixtyFourIdPrefixSHA256": "f3becd5b2f8c5bc68d2bc922b0ccffdb46f58a4687497f227f4e03f65bcd0dd2",
+      "tokenIds": [
+        7016,
+        475,
+        10257,
+        308
+      ]
+    },
+    {
+      "eligibleOrdinal": 44,
+      "articleSHA256": "ccc58d67dfa276c87b5e6af46d40e286a84dc72720b6e7f0a4e0e4860f833c24",
+      "sixtyFourIdPrefixSHA256": "e888a7e045a27d882f2f69a72c5cc31b3b937d9c938eb5437527dd33508c9ed0",
+      "tokenIds": [
+        41732,
+        6180,
+        308,
+        14503
+      ]
+    },
+    {
+      "eligibleOrdinal": 45,
+      "articleSHA256": "468d6eb97273d7966b32caa0a147df864223f92527749c8a51f3279d724031bf",
+      "sixtyFourIdPrefixSHA256": "d496f042afbd51f9d86540d234df4a5e3ec5cbb32ba6073926662c3741469fe7",
+      "tokenIds": [
+        828,
+        339,
+        4618,
+        312
+      ]
+    },
+    {
+      "eligibleOrdinal": 46,
+      "articleSHA256": "94491e9764d8d19c1cf43b62cc05794d6992f38e36130d4048a5dca5303ec205",
+      "sixtyFourIdPrefixSHA256": "ac4ffc4704fda0cdb74e3749cea4e6f8827335fd1a6e9b802492a5b3014916b5",
+      "tokenIds": [
+        1074,
+        432,
+        322,
+        10896
+      ]
+    },
+    {
+      "eligibleOrdinal": 47,
+      "articleSHA256": "9b8baac76b9ab47ded9648fdc121976e74c0d63ed80a07c901251f7ce9a6e55f",
+      "sixtyFourIdPrefixSHA256": "240a03c1d9e64627b08d4f46f12e8634065b6a27a080ca4c595dee67d9719805",
+      "tokenIds": [
+        52,
+        410,
+        27907,
+        517
+      ]
+    },
+    {
+      "eligibleOrdinal": 48,
+      "articleSHA256": "aa96a7cf339fe01cb353dd2eab1f8ac827c10423ee6e7b5a0304e35bd08929ef",
+      "sixtyFourIdPrefixSHA256": "db965620bb17cc00c798c55d9774cc50ace8aaeaa722c9ecee357448f1b23fdf",
+      "tokenIds": [
+        1318,
+        2523,
+        43164,
+        17689
+      ]
+    }
+  ]
+}

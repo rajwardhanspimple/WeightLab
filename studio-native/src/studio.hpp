@@ -1,3 +1,4 @@
+#include "kimi-preflight.hpp"
 #include <QtWidgets/QSlider>
 #pragma once
 #include "core.hpp"
@@ -24,6 +25,7 @@
 #include <functional>
 namespace wl {
 enum class ViewMode { Stack, Exploded, Layer };
+struct AtlasCamera {float yaw=-.65f,pitch=.43f,zoom=1.f;};
 class AtlasViewport final:public QWidget {
 public:
     explicit AtlasViewport(QWidget*parent=nullptr);
@@ -36,6 +38,9 @@ public:
     ViewMode viewMode()const{return mode_;}
     float zoom() const {return zoom_;}
     float yaw() const {return yaw_;}
+    AtlasCamera camera()const{return {yaw_,pitch_,zoom_};}
+    void adoptCamera(AtlasCamera);
+    std::function<void(AtlasCamera)> onCamera;
     int visibleBoxCount()const{return visibleBoxes_;}
     QRectF topologyBounds()const{return dataBounds_;}
     bool visibleTensor(int i)const{return visibleTensorIds_.contains(i);}
@@ -70,10 +75,24 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
+void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
+void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
 void showCatalog(const CatalogData&,QWidget*parent=nullptr);
 void showInterchangeReceipt(const QJsonObject&,QWidget*parent=nullptr);
+void showOlmoeCoverage(const QJsonObject&,std::function<void(const QString&)>focus={},QWidget*parent=nullptr);
 void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focus={},QWidget*parent=nullptr);
+void showTokenRouteField(const QJsonObject&,QWidget*parent=nullptr);
+void showRouterBiasStudy(const QJsonObject&,QWidget*parent=nullptr);
+void showForeignCohort(const QJsonObject&,QWidget*parent=nullptr);
+void showRouterPolicyCohort(const QJsonObject&,QWidget*parent=nullptr);
+void showRouterFactorial(const QJsonObject&,QWidget*parent=nullptr);
+void showForeignTrial(const QJsonObject&,QWidget*parent=nullptr);
+void showTokenContrast(const QJsonObject&,QWidget*parent=nullptr);
+void showTokenScore(const QJsonObject&,QWidget*parent=nullptr);
 void showCausalReplay(const QJsonObject&,QWidget*parent=nullptr);
+void showExactFoldAssessment(const QJsonObject&,QWidget*parent=nullptr);
+int showCoordinateProjection(const QJsonObject&,QWidget*parent=nullptr,bool allowWrite=false);
 void showWidthStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showQuantLens(const QuantSnapshot&,QWidget*parent=nullptr);
 void showRoutedStudy(const QJsonObject&,QWidget*parent=nullptr);
@@ -105,6 +124,15 @@ protected:
 private:
     void build();
     void setShortScreen(bool);
+    void setNarrowLayout(bool);
+    void showNarrowSide(bool inspector);
+    bool narrow_=false,inspectSide_=false;
+    QWidget *explorerPanel_=nullptr,*inspectorPanel_=nullptr,*paneSwitch_=nullptr,*regularHero_=nullptr;
+    QPushButton *chooseExplore_=nullptr,*chooseInspect_=nullptr;
+    QList<int> wideSplitSizes_;
+    int savedWideWidth_=0;bool restoringWide_=false;
+    void rememberWideSplit();
+    bool eventFilter(QObject*,QEvent*)override;
     bool shortScreen_=false;
     QVector<QWidget*> secondaryLabels_;
     QLayout* bodyLayout_=nullptr;
@@ -142,14 +170,20 @@ private:
     void chooseTransfer();
     void chooseReindex(bool routerOnly=false);
     QPushButton*redirect_=nullptr;
-    void chooseGranitePreset();
+    void chooseCoordinateProjection();void replayDerived();void probeDerived();void showDerivedReceipt(const QJsonObject&,const QString&);void chooseGranitePreset();void chooseOlmoeExport();void chooseOlmoeCoverage();
     void chooseProbe();
     void chooseExpertOrbit();
     QPushButton*expertOrbit_=nullptr;
     void chooseWidthStudy();
+    void chooseExactFold();
     QPushButton*widthStudy_=nullptr;
     void chooseRoutedStudy();
     void chooseCausalReplay();
+    void chooseTokenScore();
+    void chooseRouterFactorial();
+    void chooseRouterPolicyCohort();void chooseTokenContrast();void chooseForeignTrial();void chooseForeignCohort();
+    void chooseRouterBias();
+    QPushButton*tokenScore_=nullptr;
     QPushButton*causalReplay_=nullptr;
     void chooseQuantLens();
     QPushButton*quantLens_=nullptr;
@@ -157,7 +191,7 @@ private:
     QPushButton*probe_=nullptr,*interchange_=nullptr;
     void chooseMaterialization();
     QPushButton*materialize_=nullptr,*routedStudy_=nullptr;
-    QPushButton*granitePreset_=nullptr;
+    QPushButton*olmoeCoverage_=nullptr,*olmoeExport_=nullptr,*granitePreset_=nullptr;
     QPushButton*routerButton_=nullptr;
     QPushButton* transferButton_=nullptr;
     void fail(const QString&,bool);
