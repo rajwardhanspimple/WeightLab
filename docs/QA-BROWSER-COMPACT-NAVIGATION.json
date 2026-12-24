@@ -1,0 +1,104 @@
+{
+  "schema": "weightlab.compact-navigation-qa/1",
+  "candidateDistManifestSHA256": "aa8fbc8784730a528780867e1c4c350753e28048c427b5b019965225ca15117d",
+  "parent": {
+    "pr": 98,
+    "head": "dddc925c654ed84e6fb35e275010a23710029e8a",
+    "tree": "d24cd63925ad1ea2c51ef23224b3d77a4daab996"
+  },
+  "scope": "View-only navigation/keyboard/readability. All prior writer, validator, journal, legacy operation, blocked export and source model paths unchanged; no manipulation or blocked path retry.",
+  "sourceChanges": [
+    "src/App.tsx",
+    "src/components/TopBar.tsx",
+    "src/index.css",
+    "src/core/studioNavigation.ts",
+    "src/core/studioNavigation.test.ts"
+  ],
+  "layoutPolicy": {
+    "workspaceCompactBelowCssWidth": 1180,
+    "studioLensCompactBelowActualCenterCssWidth": 860,
+    "workspaceCount": 6,
+    "lensCount": 7
+  },
+  "keyboardPolicy": {
+    "allowedNavigationInputLabels": [
+      "Selected expert or outer slice",
+      "Selected row",
+      "Selected column",
+      "Filter tensors"
+    ],
+    "requiresCurrentOpenCompactPane": true,
+    "modalNativeSelectImeUnknownInputsExcluded": true,
+    "focusReturnsToPaneToggle": true
+  },
+  "focusedPurePolicyTests": {
+    "pass": 2,
+    "fail": 0,
+    "skip": 0
+  },
+  "priorExactResponsiveEvidence": {
+    "pr": 98,
+    "stageWidths": {
+      "760x460": 760,
+      "912x512": 912,
+      "1280x800-both": 652,
+      "1800x1000-both": 1172
+    },
+    "selectedCell": {
+      "outer": 1,
+      "row": 0,
+      "col": 2,
+      "value": 300
+    },
+    "rotatedWideCropRestoredPixelIdentical": true,
+    "independentReceiptSHA256": "600689e0e9e64cb0516383ac82bfeffcdcbc0a29eb68436207ecd1355e500f67"
+  },
+  "finalActualGui": {
+    "status": "unverified",
+    "independentBrowserHarnessCouldNotLaunchTemporaryTestEnvironment": true,
+    "blockedBrowserOperationRetried": false,
+    "alternateWorkaroundAttempted": false,
+    "priorActualEvidenceOnly": true,
+    "selectorReachabilityAndLiveFocusNotIndependentlyObserved": true
+  },
+  "independentSourceReview": {
+    "exactFiveUIAndPolicyFiles": true,
+    "allOtherExistingFilesUnchanged": true,
+    "categoricalEscapePolicyCases": 5377,
+    "allPass": true,
+    "actualBrowserLaunched": false
+  },
+  "localCanonicalSuite": {
+    "pass": 282,
+    "fail": 0,
+    "skipped": 0
+  },
+  "localTypecheck": true,
+  "localProductionBuild": true,
+  "localBundleBudget": true,
+  "compiledCSSContainerQueryVerified": true,
+  "documentationAudit": {
+    "existingNativeCommandRowsUnchanged": 59,
+    "relativeTargets": {
+      "README": 163,
+      "architecture": 25,
+      "physicalMoE": 5,
+      "paneGuide": 4,
+      "capabilityMatrix": 50
+    },
+    "totalWorkingRelativeTargets": 247
+  },
+  "completeSourcePreservation": {
+    "trackedPaths": 860,
+    "allOtherAcceptedFilesByteIdentical": true,
+    "changedExistingSourceFiles": [
+      "src/App.tsx",
+      "src/components/TopBar.tsx",
+      "src/index.css"
+    ],
+    "newPurePolicyFiles": [
+      "src/core/studioNavigation.test.ts",
+      "src/core/studioNavigation.ts"
+    ]
+  }
+}

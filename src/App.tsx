@@ -12,6 +12,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { shouldDismissCompactPane } from './core/studioNavigation';
 import { DistributionView } from './components/DistributionView';
 import { HeatmapCanvas } from './components/HeatmapCanvas';
 import { LeftExplorer } from './components/LeftExplorer';
@@ -177,10 +178,22 @@ export default function App() {
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
-      const t=e.target as HTMLElement|null;
-      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+      const t=e.target instanceof HTMLElement?e.target:null,tag=t?.tagName??'';
+      const paneId=compactPanel==='left'?'studio-explorer-panel':'studio-inspector-panel';
+      if(shouldDismissCompactPane({
+        key:e.key,defaultPrevented:e.defaultPrevented,isComposing:e.isComposing,modified:e.altKey||e.ctrlKey||e.metaKey||e.shiftKey,
+        modalOpen:document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]')!==null,
+        compactOpen:compactStudio&&!canvasFocus&&compactPanel!==null,
+        targetTag:tag,contentEditable:!!t?.isContentEditable,
+        insideOpenPane:!!t?.closest('[data-testid="'+paneId+'"]'),ariaLabel:t?.getAttribute('aria-label')??null
+      })){
+        e.preventDefault();setCompactPanel(null);
+        const opener=compactPanel==='left'?'studio-explorer-toggle':'studio-inspector-toggle';
+        document.querySelector<HTMLElement>('[data-testid="'+opener+'"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(t&&(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||t.isContentEditable)||e.defaultPrevented||e.isComposing||document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]'))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
-      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){e.preventDefault();setCompactPanel(null);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
   },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
@@ -311,10 +324,16 @@ export default function App() {
                   <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
                     <LeftExplorer store={store} />
                   </div>
-                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+                <section data-testid="studio-center-stage" className="studio-lens-stage flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
                   {/* Studio Lens Bar */}
-                  <div className="h-11 shrink-0 px-3 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">
+                  <div className="h-11 shrink-0 px-2 sm:px-3 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between gap-2">
+                    <label className="studio-lens-selector min-w-0 flex-1 gap-2 items-center">
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400 hidden sm:inline">Lens</span>
+                      <select aria-label="Studio visualization lens" data-testid="compact-lens-select" value={studioLens} onChange={e=>setStudioLens(e.target.value as StudioLens)} className="min-w-0 w-full max-w-64 rounded-md px-2 py-2 bg-[#141B29] border border-[#475569] text-sm text-slate-100 focus:outline-2 focus:outline-[#06B6D4]">
+                        {LENSES.map(lens=><option key={lens.id} value={lens.id}>{lens.label}</option>)}
+                      </select>
+                    </label>
+                    <div className="studio-lens-tabs min-w-0 flex-1 items-center gap-1" role="tablist" aria-label="Studio visualization lenses">
                       {LENSES.map((lens) => {
                         const Icon = lens.icon;
                         const active = studioLens === lens.id;
@@ -375,7 +394,7 @@ export default function App() {
 
                   {/* Subtle Zero-Pill Model Telemetry Strip */}
                   <div className="px-3.5 py-1.5 border-b border-[#1E293B] bg-[#0B0F17] flex items-center justify-between text-[11px] font-mono text-[#94A3B8] tabular-nums">
-                    <div className="truncate">
+                    <div className="min-w-0 truncate" title={model.fileName+" · "+model.formatVersion+" · "+model.arch}>
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
                       <span className="mx-1.5 text-[#475569]">·</span>
                       <span>{model.formatVersion}</span>
@@ -386,10 +405,10 @@ export default function App() {
                       <span className="mx-1.5 text-[#475569]">·</span>
                       <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
                     </div>
-                    <div className="shrink-0 flex items-center gap-3">
+                    <div className="min-w-0 max-w-[55%] shrink flex items-center gap-2 overflow-hidden">
                       {hydratingTensorName && (
-                        <span className="text-[#22D3EE]">
-                          Hydrating {hydratingTensorName}…
+                        <span className="text-[#22D3EE] min-w-0 truncate" title={"Hydrating "+hydratingTensorName}>
+                          Hydrating selection…
                         </span>
                       )}
                       {activeTensor && windowedTensors.has(activeTensor.name) && (

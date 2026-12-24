@@ -67,3 +67,13 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* Switch the lens chooser based on the actual center stage, not window width.
+   The view canvas stays mounted, and both layouts use the same selected lens. */
+.studio-lens-stage { container-type: inline-size; container-name: studio-lens; }
+.studio-lens-selector { display: flex; }
+.studio-lens-tabs { display: none; }
+@container studio-lens (min-width: 860px) {
+  .studio-lens-selector { display: none; }
+  .studio-lens-tabs { display: flex; }
+}
