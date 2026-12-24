@@ -8,6 +8,28 @@ void classifyTensor(Tensor&t){
     if(quickStoredExpert(t))return;
     QString n=t.name.toLower();
     t.layer=-1;t.expert=-1;t.scope="Unclassified";t.role="Other";t.roleEvidence="Unrecognized tensor name; no architecture claim";
+    // GPT-NeoX has a distinct complete named grammar. Only the actual dense
+    // projections are classified; never infer routing or an expert from shape.
+    static const QRegularExpression neox(R"(^(gpt_neox)\.layers\.(\d+)\.(.+)$)");
+    const auto nx=n.startsWith("gpt_neox.layers.")?neox.match(n):QRegularExpressionMatch{};
+    const auto nxSet=[&](const QString&role,const QString&why){t.role=role;t.roleEvidence=why;};
+    if(nx.hasMatch()){
+        bool ok=false;const int ordinal=nx.captured(2).toInt(&ok);if(!ok){t.scope="Non-layer";return;}
+        t.layer=ordinal;t.scope="Language layer";const auto tail=nx.captured(3);
+        static const QRegularExpression nf(R"(^(?:input_layernorm|post_attention_layernorm)\.(?:weight|bias)$)");
+        static const QRegularExpression att(R"(^attention\.(?:dense|query_key_value)\.(?:weight|bias)$)");
+        static const QRegularExpression ff(R"(^mlp\.(?:dense_h_to_4h|dense_4h_to_h)\.(?:weight|bias)$)");
+        if(nf.match(tail).hasMatch())nxSet("Norm","Explicit GPT-NeoX layer normalization");
+        else if(att.match(tail).hasMatch())nxSet("Attention","Explicit GPT-NeoX fused QKV or output projection");
+        else if(ff.match(tail).hasMatch())nxSet("Feedforward","Explicit GPT-NeoX dense FFN, not an expert");
+        return;
+    }
+    if(n=="gpt_neox.embed_in.weight"||n=="embed_out.weight"||n=="gpt_neox.final_layer_norm.weight"||n=="gpt_neox.final_layer_norm.bias"){
+        t.scope="Non-layer";if(n=="gpt_neox.embed_in.weight")nxSet("Embedding","Explicit GPT-NeoX embedding");
+        else if(n=="embed_out.weight")nxSet("Output","Explicit GPT-NeoX vocabulary output");
+        else nxSet("Norm","Explicit GPT-NeoX final layer norm");
+        return;
+    }
     // Scope must precede layer extraction. A multimodal tower can have its own layer 0.
     static const QRegularExpression aux("^(?:(?:model|transformer|language_model)\\.)?(?:vision|visual|vision_tower|vision_model|audio|audio_tower|image_newline|multi_modal_projector|mm_projector|mtp|engram|hyper_connection_mixer|ple)(?:\\.|$)");
     static const QRegularExpression lang("^(?:(?:model\\.)?layers|(?:model\\.)?decoder\\.layers|(?:model\\.)?transformer\\.(?:h|blocks)|(?:model\\.)?blocks|blk|h|(?:model\\.)?language_model\\.(?:model\\.)?layers)\\.(\\d+)\\.(.+)$");

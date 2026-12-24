@@ -171,3 +171,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [File scope](docs/FILE-SCOPE.md) identifies the active file, its proven limits, and available actions. Use Ctrl+K → Explain current file scope for the same panel.
 
 [Measured Kimi latent SiTU diagnostic](docs/KIMI-LATENT-SITU.md) evaluates the two pinned nonlinear limbs from authenticated six-plane MXFP4 bytes using explicit latent coordinates. It cannot stage a target or execute the full Kimi model.
+
+[GPT-NeoX / Pythia atlas coverage](docs/NEOX-ATLAS.md) adds explicit layer and dense FFN roles over the original stored descriptors.

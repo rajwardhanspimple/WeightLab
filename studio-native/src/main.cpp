@@ -78,6 +78,17 @@ void verifyRoleTaxonomy(){
       {"decoder.block.2.layer.1.EncDecAttention.q.weight","Attention","Decoder block",2,-1},
       {"encoder.block.2.layer.1.mlp.not_router.weight","Other","Encoder block",2,-1},
       {"model.layers.0.block_sparse_moe.input_linear.weight","Expert","Language layer",0,-1},
+      {"gpt_neox.layers.5.mlp.dense_h_to_4h.weight","Feedforward","Language layer",5,-1},
+      {"gpt_neox.layers.3.mlp.dense_4h_to_h.bias","Feedforward","Language layer",3,-1},
+      {"gpt_neox.layers.2.attention.query_key_value.weight","Attention","Language layer",2,-1},
+      {"gpt_neox.layers.7.attention.dense.bias","Attention","Language layer",7,-1},
+      {"gpt_neox.layers.0.input_layernorm.bias","Norm","Language layer",0,-1},
+      {"gpt_neox.layers.0.post_attention_layernorm.weight","Norm","Language layer",0,-1},
+      {"gpt_neox.embed_in.weight","Embedding","Non-layer",-1,-1},{"embed_out.weight","Output","Non-layer",-1,-1},{"gpt_neox.final_layer_norm.bias","Norm","Non-layer",-1,-1},
+      {"gpt_neox.layers.4.mlp.dense_h_to_4h_extra.weight","Other","Language layer",4,-1},
+      {"gpt_neox.layers.0.mlp.gate.weight","Other","Language layer",0,-1},
+      {"gpt_neox.layers.0.attention.unknown.weight","Other","Language layer",0,-1},
+      {"fake_gpt_neox.layers.2.mlp.dense_h_to_4h.weight","Other","Non-layer",-1,-1},
       {"lm_head.weight","Output","Non-layer",-1,-1},{"model.norm.weight","Norm","Non-layer",-1,-1},{"model.layers.4.mlp.down_proj.weight","Feedforward","Language layer",4,-1}};
     for(auto&x:cases){Tensor t;t.name=x.name;classifyTensor(t);assertTest(t.role==x.role&&t.scope==x.scope&&t.layer==x.layer&&t.expert==x.expert,"role taxonomy: "+x.name+" got "+t.role+" "+t.scope);}
 }
