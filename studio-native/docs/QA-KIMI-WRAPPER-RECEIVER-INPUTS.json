@@ -1,0 +1,55 @@
+{
+  "schema": "weightlab.kimi-wrapper-receiver-literal-controls/1",
+  "preparedAtUTC": "2026-12-24T12:18:48.011Z",
+  "source": "pinned original Kimi layer1 expert0 and shared BF16 adapter range",
+  "prefixSHA256": "300a034a3212625d44e6ec13c69c372b250befa87d2488eb6189a159daff40d0",
+  "spreadSHA256": "d8b4a2e0f1de33da39af6f1e6bbfea556bd17eff11a510fecb68396e7261f26b",
+  "capsuleSHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+  "naturalReceiverRouterOnly": true,
+  "conditions": [
+    "original",
+    "identity",
+    "prefix-wrapper",
+    "spread-wrapper"
+  ],
+  "controls": [
+    {
+      "name": "early",
+      "ids": [
+        39,
+        418,
+        31551
+      ]
+    },
+    {
+      "name": "never",
+      "ids": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "late",
+      "ids": [
+        0,
+        0,
+        39,
+        227
+      ]
+    },
+    {
+      "name": "held-gold",
+      "ids": [
+        39,
+        418,
+        227
+      ]
+    }
+  ],
+  "rules": [
+    "Both maps remain; no tuning or selecting by outcome.",
+    "Original=identity exact, before exposure exact, held gold identical complete distributions and route traces.",
+    "Preserve every score and report mixed/unfavorable results. No inference about quality, learned basis, training or stage."
+  ]
+}

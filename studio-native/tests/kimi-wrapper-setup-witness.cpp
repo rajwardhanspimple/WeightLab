@@ -1,0 +1,13 @@
+// Optional Linux QtTest witness for actual first-entry native geometry and typed ID/cancel path.
+#include "studio.hpp"
+#include <QtTest/QTest>
+#include <QtWidgets/QDialogButtonBox>
+#include <QtGui/QScreen>
+#include <QtGui/QClipboard>
+#include <iostream>
+using namespace wl;
+int main(int argc,char**argv){QApplication app(argc,argv);installTheme(app);if(app.arguments().size()!=2)return 2;try{
+    MainWindow w;w.resize(884,460);w.show();require(w.openModel(app.arguments()[1],false),"Need original pinned Granite Base");QTest::qWait(180);auto selected=w.selectedTensor();QPushButton*launch=nullptr;for(auto*b:w.findChildren<QPushButton*>())if(b->accessibleName()=="Open Studio actions")launch=b;require(launch,"Actual Actions button missing");
+    int phase=0;bool good=false;QTimer timer;timer.setInterval(120);QObject::connect(&timer,&QTimer::timeout,&app,[&]{auto*d=qobject_cast<QDialog*>(app.activeModalWidget());if(!d)return;if(phase==0&&d->accessibleName()=="Search Studio actions"){QLineEdit*filter=nullptr;QPushButton*run=nullptr;for(auto*x:d->findChildren<QLineEdit*>())if(x->accessibleName()=="Filter Studio actions")filter=x;for(auto*x:d->findChildren<QPushButton*>())if(x->text()=="Open action")run=x;if(filter&&run){filter->setFocus();QTest::keyClicks(filter,"Compare Kimi wrappers in the pinned Granite receiver");if(run->isEnabled()){phase=1;QTest::mouseClick(run,Qt::LeftButton);}}}else if(phase==1&&d->accessibleName()=="Kimi wrapper receiver literal setup"){auto*input=d->findChild<QLineEdit*>();auto*box=d->findChild<QDialogButtonBox*>();if(input&&box){auto*ok=box->button(QDialogButtonBox::Ok);auto*cancel=box->button(QDialogButtonBox::Cancel);const auto a=app.primaryScreen()->availableGeometry().size();const bool contained=a.width()>=d->width()&&a.height()>=d->height()&&d->rect().contains(QRect(ok->mapTo(d,{}),ok->size()))&&d->rect().contains(QRect(cancel->mapTo(d,{}),cancel->size()));input->setFocus();input->selectAll();QTest::keyClicks(input,"39,418,227");good=contained&&input->text()=="39,418,227";std::cout<<"Actual setup "<<d->width()<<"x"<<d->height()<<" logical within "<<a.width()<<"x"<<a.height()<<", visible OK/Cancel, typed IDs.\n";phase=2;QTest::mouseClick(cancel,Qt::LeftButton);}}});
+    app.clipboard()->setText("prior clipboard");QTimer::singleShot(20000,&app,[&]{if(auto*d=qobject_cast<QDialog*>(app.activeModalWidget()))d->reject();});timer.start();QTest::mouseClick(launch,Qt::LeftButton);timer.stop();require(phase==2&&good&&w.selectedTensor()==selected&&app.clipboard()->text()=="prior clipboard","Actual compact setup/cancel should preserve original UI and clipboard");return 0;
+ }catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
