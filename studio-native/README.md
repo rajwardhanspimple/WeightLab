@@ -188,3 +188,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Read-only full Kimi wrapper receiver trial](docs/KIMI-WRAPPER-RECEIVER.md) compares two fully replayed declared external maps under unchanged Granite natural routing, exact independent identity and causal exposure. Literal controls produce mixed target-conditioned outcomes; they do not establish useful transfer.
 
 [Distinct physical scope decks](docs/SCOPE-DECKS.md) spatially separate actual encoder, decoder, language and non-layer/other families when explicitly named; no inferred connections, exact stored role groups and precise same-ordinal drill-down. Short measured rank tables retain complete values and exact selected result/route state.
+
+[Full Kimi wrapper matched router policy](docs/KIMI-WRAPPER-ROUTER.md) isolates source response effects under the same original or explicitly offset Granite receiver policy, retains both maps, and measures literal target effects without training or model edits.

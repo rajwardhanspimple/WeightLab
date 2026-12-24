@@ -91,3 +91,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Full Kimi wrapper in a pinned Granite receiver](KIMI-WRAPPER-RECEIVER.md) is a fresh read-only four-condition natural-router study of a hypothetical single-slot response, not the original Kimi aggregate routing or a weight edit. Both parent maps are authentically replayed before any receiver scoring. Copied identity and before-exposure full-distribution controls must be exact.
 
 [Physical scope decks](SCOPE-DECKS.md) show distinct stored scope families without inferred edges. No model run. The [recent finalized run ledger](RECENT-VERIFIED-RUNS.md) records exact independently accepted source and CI, corrections, controls and evidence boundaries; it does not reconstruct every historical invocation.
+
+[Matched router policy for full Kimi wrappers](KIMI-WRAPPER-ROUTER.md) computes original, exact independent identity, two source maps under natural routing, original under fixed offset and both maps under the same fixed offset. Compare within matched policy; no natural/offset mismatch, training or stage.
