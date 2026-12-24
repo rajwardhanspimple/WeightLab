@@ -1,0 +1,1053 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  ArrowLeft,
+  Binary,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  MousePointerClick,
+  RotateCcw,
+  Zap,
+} from 'lucide-react';
+import { GLYPH_ATLAS_CHARS, GLYPH_ATLAS_COUNT } from '../core/binary3DLayout';
+import { formatBytes } from '../core/colormaps';
+import {
+  buildTensorEditor3DData,
+  describeTensorByte,
+  formatTensorBytecodeLine,
+  TensorEditorPickHitbox,
+  TensorEditorViewMode,
+} from '../core/tensorEditor3DLayout';
+import { getDtypeSpecForName } from '../core/quantCodecs';
+import { getMatrixDims, TensorRecord } from '../core/types';
+
+interface Scene3DTensorEditorProps {
+  tensor: TensorRecord;
+  resolvedDtype: string;
+  rawBytes: Uint8Array;
+  baseRawBytes?: Uint8Array;
+  floats: Float32Array;
+  selectedCell: { row: number; col: number };
+  isReadOnly: boolean;
+  editRevision: number;
+  onSelectCell: (row: number, col: number) => void;
+  onFlipRawBit: (tensorName: string, byteIndex: number, bitIndexFromMsb: number) => void;
+  onPatchRawByte: (tensorName: string, byteIndex: number, newByteValue: number) => void;
+  onEditSingleCellFloat: (row: number, col: number, newValue: number) => void;
+  onBackToFullModel: () => void;
+}
+
+function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (!ext) return false;
+    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
+    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
+    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
+  } catch {
+    return false;
+  }
+}
+
+function createEditorGlyphAtlas(maxAnisotropy: number): THREE.CanvasTexture {
+  const cellW = 102;
+  const cellH = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = cellW * GLYPH_ATLAS_COUNT;
+  canvas.height = cellH;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 90px ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
+    ctx.shadowBlur = 4;
+    for (let i = 0; i < GLYPH_ATLAS_COUNT; i++) {
+      const ch = GLYPH_ATLAS_CHARS[i];
+      if (ch === ' ') continue;
+      ctx.fillText(ch, i * cellW + cellW * 0.5, cellH * 0.52);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createEditorLabelSprite(
+  title: string,
+  subtitle: string,
+  isHighlight: boolean,
+  maxAnisotropy: number,
+  centered = true,
+): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 108;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = centered ? 'center' : 'left';
+    ctx.textBaseline = 'middle';
+    const x = centered ? canvas.width * 0.5 : 14;
+    ctx.font = '700 28px ui-monospace, "JetBrains Mono", Consolas, monospace';
+    ctx.fillStyle = isHighlight ? '#22D3EE' : '#94A3B8';
+    ctx.fillText(title, x, 34, canvas.width - 28);
+
+    ctx.font = '500 21px ui-monospace, "JetBrains Mono", Consolas, monospace';
+    ctx.fillStyle = isHighlight ? '#CBD5E1' : '#64748B';
+    ctx.fillText(subtitle, x, 72, canvas.width - 28);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
+  tex.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(8.8, 1.25, 1);
+  return sprite;
+}
+
+const EDITOR_VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aPos;
+  attribute vec2 aScaleChar;
+  attribute vec3 aColor;
+
+  varying vec2 vUv;
+  varying vec3 vColor;
+  varying float vDepth;
+
+  uniform float uGlyphCount;
+
+  void main() {
+    vUv = vec2((uv.x + aScaleChar.y) / uGlyphCount, uv.y);
+    vColor = aColor;
+
+    vec4 mvCenter = modelViewMatrix * vec4(aPos, 1.0);
+    float s = aScaleChar.x;
+    mvCenter.xy += position.xy * vec2(s, s * 1.24);
+    vDepth = -mvCenter.z;
+    gl_Position = projectionMatrix * mvCenter;
+  }
+`;
+
+const EDITOR_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uAtlas;
+  varying vec2 vUv;
+  varying vec3 vColor;
+  varying float vDepth;
+
+  void main() {
+    vec4 tex = texture2D(uAtlas, vUv);
+    if (tex.a < 0.24) discard;
+
+    float fogFactor = clamp((vDepth - 14.0) / 48.0, 0.0, 0.45);
+    vec3 bg = vec3(0.027, 0.035, 0.055);
+    vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
+    gl_FragColor = vec4(col, tex.a);
+  }
+`;
+
+function cellToInitialByteIndex(tensor: TensorRecord, dtype: string, cell: { row: number; col: number }, totalBytes: number): number {
+  const { cols } = getMatrixDims(tensor.logicalShape);
+  const flatIdx = Math.max(0, cell.row * cols + cell.col);
+  const spec = getDtypeSpecForName(dtype);
+  const blockIdx = Math.floor(flatIdx / Math.max(1, spec.blockElements));
+  const rawIdx = blockIdx * spec.bytesPerBlock;
+  return Math.max(0, Math.min(Math.max(0, totalBytes - 1), rawIdx));
+}
+
+export const Scene3DTensorEditor: React.FC<Scene3DTensorEditorProps> = ({
+  tensor,
+  resolvedDtype,
+  rawBytes,
+  baseRawBytes,
+  floats,
+  selectedCell,
+  isReadOnly,
+  editRevision,
+  onSelectCell,
+  onFlipRawBit,
+  onPatchRawByte,
+  onEditSingleCellFloat,
+  onBackToFullModel,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [viewMode, setViewMode] = useState<TensorEditorViewMode>('all-binary-hex');
+  const [clickMode, setClickMode] = useState<'inspect' | 'flip'>('inspect');
+  const [selectedByteIndex, setSelectedByteIndex] = useState<number>(() =>
+    cellToInitialByteIndex(tensor, resolvedDtype, selectedCell, rawBytes.byteLength),
+  );
+  const [selectedBitIndex, setSelectedBitIndex] = useState<number>(0);
+  const [hexDraft, setHexDraft] = useState<string>('00');
+  const [floatDraft, setFloatDraft] = useState<string>('0');
+  const [hoveredInfo, setHoveredInfo] = useState<{ byteIndex: number; bitIndex: number } | null>(null);
+  const [contextLost, setContextLost] = useState(false);
+
+  // UB-033: Sync selected byte when switching tensor, changing resolved dtype, or selecting a new cell
+  useEffect(() => {
+    setSelectedByteIndex(cellToInitialByteIndex(tensor, resolvedDtype, selectedCell, rawBytes.byteLength));
+    setSelectedBitIndex(0);
+  }, [tensor.name, resolvedDtype, selectedCell.row, selectedCell.col, rawBytes.byteLength]);
+
+  const byteDesc = useMemo(
+    () => describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex),
+    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex, editRevision],
+  );
+
+  const bytecodeLine = useMemo(
+    () => formatTensorBytecodeLine(byteDesc, rawBytes),
+    [byteDesc, rawBytes, editRevision],
+  );
+
+  useEffect(() => {
+    setHexDraft(byteDesc.hex);
+    setFloatDraft(Number.isFinite(byteDesc.decodedFloat) ? byteDesc.decodedFloat.toFixed(5) : String(byteDesc.decodedFloat));
+  }, [byteDesc.byteIndex, byteDesc.hex, byteDesc.decodedFloat]);
+
+  const sceneData = useMemo(
+    () =>
+      buildTensorEditor3DData({
+        tensor,
+        dtype: resolvedDtype,
+        rawBytes,
+        baseRawBytes,
+        floats,
+        selectedByteIndex,
+        selectedBitIndex,
+        viewMode,
+        sliceSpread: 1.0,
+      }),
+    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, selectedByteIndex, selectedBitIndex, viewMode, editRevision],
+  );
+
+  // Latest refs for WebGL event listeners (never tear down renderer on state updates)
+  const pickHitboxesRef = useRef<TensorEditorPickHitbox[]>(sceneData.pickHitboxes);
+  pickHitboxesRef.current = sceneData.pickHitboxes;
+  const sliceHitboxesRef = useRef(sceneData.sliceHitboxes);
+  sliceHitboxesRef.current = sceneData.sliceHitboxes;
+  const clickModeRef = useRef(clickMode);
+  clickModeRef.current = clickMode;
+  const isReadOnlyRef = useRef(isReadOnly);
+  isReadOnlyRef.current = isReadOnly;
+  const tensorRef = useRef(tensor);
+  tensorRef.current = tensor;
+  const resolvedDtypeRef = useRef(resolvedDtype);
+  resolvedDtypeRef.current = resolvedDtype;
+  const rawBytesRef = useRef(rawBytes);
+  rawBytesRef.current = rawBytes;
+  const floatsRef = useRef(floats);
+  floatsRef.current = floats;
+  const bytesPerSliceRef = useRef(sceneData.bytesPerSlice);
+  bytesPerSliceRef.current = sceneData.bytesPerSlice;
+
+  const onSelectCellRef = useRef(onSelectCell);
+  onSelectCellRef.current = onSelectCell;
+  const onFlipRawBitRef = useRef(onFlipRawBit);
+  onFlipRawBitRef.current = onFlipRawBit;
+
+  const sceneApiRef = useRef<{
+    renderer: THREE.WebGLRenderer;
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    atlasTex: THREE.CanvasTexture;
+    glyphMesh: THREE.Mesh | null;
+    pickProxyMesh: THREE.InstancedMesh | null;
+    sliceProxyMesh: THREE.InstancedMesh | null;
+    frameGroup: THREE.Group;
+    labelGroup: THREE.Group;
+    cursorGroup: THREE.Group;
+    requestRender: () => void;
+    setCameraPreset: (preset: 'iso' | 'front' | 'top') => void;
+    maxAnisotropy: number;
+  } | null>(null);
+
+  // Mount WebGLRenderer ONCE
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07090e);
+
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
+    camera.position.set(7.4, 3.8, 25.8);
+
+    const probeCanvas = document.createElement('canvas');
+    let isSoftwareGl = false;
+    try {
+      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        if (ext) {
+          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
+          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
+        }
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {
+      isSoftwareGl = false;
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+      alpha: false,
+      preserveDrawingBuffer: true,
+    });
+    if (!isSoftwareGl && detectSoftwareWebGL(renderer)) {
+      isSoftwareGl = true;
+    }
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.appendChild(renderer.domElement);
+
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const atlasTex = createEditorGlyphAtlas(maxAnisotropy);
+
+    const grid = new THREE.GridHelper(32, 32, 0x162033, 0x0c1320);
+    grid.position.y = -4.8;
+    scene.add(grid);
+
+    const frameGroup = new THREE.Group();
+    scene.add(frameGroup);
+    const labelGroup = new THREE.Group();
+    scene.add(labelGroup);
+    const cursorGroup = new THREE.Group();
+    scene.add(cursorGroup);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.maxDistance = 76;
+    controls.minDistance = 1.4;
+    controls.target.set(-0.3, -0.25, -1.6);
+    controls.update();
+
+    let pendingRaf = 0;
+    let needsRender = false;
+    let drawing = false;
+    let disposed = false;
+
+    const afterDraw = (done: () => void) => {
+      if (!isSoftwareGl) {
+        done();
+        return;
+      }
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (typeof gl.fenceSync !== 'function') {
+        setTimeout(done, 16);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!sync) {
+        done();
+        return;
+      }
+      gl.flush();
+      const startTs = performance.now();
+      const poll = () => {
+        if (disposed) {
+          gl.deleteSync(sync);
+          return;
+        }
+        const status = gl.clientWaitSync(sync, 0, 0);
+        if (
+          status === gl.ALREADY_SIGNALED ||
+          status === gl.CONDITION_SATISFIED ||
+          status === gl.WAIT_FAILED ||
+          performance.now() - startTs > 450
+        ) {
+          gl.deleteSync(sync);
+          done();
+        } else {
+          setTimeout(poll, 12);
+        }
+      };
+      setTimeout(poll, 12);
+    };
+
+    const doRender = () => {
+      pendingRaf = 0;
+      if (disposed) return;
+      if (drawing) {
+        needsRender = true;
+        return;
+      }
+      drawing = true;
+      needsRender = false;
+      controls.update();
+      renderer.render(scene, camera);
+      afterDraw(() => {
+        drawing = false;
+        if (needsRender && !disposed) requestRender();
+      });
+    };
+
+    const requestRender = () => {
+      if (disposed) return;
+      if (drawing) {
+        needsRender = true;
+        return;
+      }
+      if (!pendingRaf) {
+        pendingRaf = requestAnimationFrame(doRender);
+      }
+    };
+
+    controls.addEventListener('change', requestRender);
+
+    const setCameraPreset = (preset: 'iso' | 'front' | 'top') => {
+      if (preset === 'front') {
+        camera.position.set(-0.2, -0.2, 24.8);
+        controls.target.set(-0.2, -0.25, 0);
+      } else if (preset === 'top') {
+        camera.position.set(0.01, 26, 0.01);
+        controls.target.set(0, 0, -4);
+      } else {
+        camera.position.set(7.4, 3.8, 25.8);
+        controls.target.set(-0.3, -0.25, -1.6);
+      }
+      controls.update();
+      requestRender();
+    };
+
+    // High-performance 3D bit & byte raycasting
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    const raycastBitOrSlice = (clientX: number, clientY: number) => {
+      const api = sceneApiRef.current;
+      if (!api) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      if (api.pickProxyMesh) {
+        const hits = raycaster.intersectObject(api.pickProxyMesh, false);
+        if (hits.length > 0 && hits[0].instanceId !== undefined) {
+          const box = pickHitboxesRef.current[hits[0].instanceId];
+          if (box) return { kind: 'cell' as const, box };
+        }
+      }
+      if (api.sliceProxyMesh) {
+        const sHits = raycaster.intersectObject(api.sliceProxyMesh, false);
+        if (sHits.length > 0 && sHits[0].instanceId !== undefined) {
+          const sBox = sliceHitboxesRef.current[sHits[0].instanceId];
+          if (sBox) return { kind: 'slice' as const, sliceIndex: sBox.sliceIndex };
+        }
+      }
+      return null;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      const hit = raycastBitOrSlice(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (hit.kind === 'slice') {
+        const targetByte = hit.sliceIndex * bytesPerSliceRef.current;
+        setSelectedByteIndex(targetByte);
+        setSelectedBitIndex(0);
+        return;
+      }
+
+      const { byteIndex, bitIndex } = hit.box;
+      setSelectedByteIndex(byteIndex);
+      if (bitIndex >= 0) {
+        setSelectedBitIndex(bitIndex);
+      }
+
+      const desc = describeTensorByte(
+        tensorRef.current,
+        resolvedDtypeRef.current,
+        rawBytesRef.current,
+        undefined,
+        floatsRef.current,
+        byteIndex,
+      );
+      onSelectCellRef.current(desc.row, desc.col);
+
+      // Direct 3D bit-flipping when in Flip Bit mode (or Shift+Click)
+      if (!isReadOnlyRef.current && bitIndex >= 0 && (clickModeRef.current === 'flip' || e.shiftKey)) {
+        onFlipRawBitRef.current(tensorRef.current.name, byteIndex, bitIndex);
+      }
+    };
+
+    let lastMoveTs = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMoveTs < 40) return;
+      lastMoveTs = now;
+      const hit = raycastBitOrSlice(e.clientX, e.clientY);
+      if (hit && hit.kind === 'cell') {
+        setHoveredInfo({ byteIndex: hit.box.byteIndex, bitIndex: hit.box.bitIndex });
+        renderer.domElement.style.cursor = clickModeRef.current === 'flip' ? 'crosshair' : 'pointer';
+      } else if (hit && hit.kind === 'slice') {
+        setHoveredInfo(null);
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        setHoveredInfo(null);
+        renderer.domElement.style.cursor = 'grab';
+      }
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      setContextLost(false);
+      requestRender();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+    let lastW = width;
+    let lastH = height;
+    const ro = new ResizeObserver(() => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      requestRender();
+    });
+    ro.observe(container);
+
+    sceneApiRef.current = {
+      renderer,
+      scene,
+      camera,
+      controls,
+      atlasTex,
+      glyphMesh: null,
+      pickProxyMesh: null,
+      sliceProxyMesh: null,
+      frameGroup,
+      labelGroup,
+      cursorGroup,
+      requestRender,
+      setCameraPreset,
+      maxAnisotropy,
+    };
+
+    return () => {
+      disposed = true;
+      if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      ro.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      controls.dispose();
+      atlasTex.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+      sceneApiRef.current = null;
+    };
+  }, []);
+
+  // Sync 3D binary+hex glyphs, slice frames, pick hitboxes, selection cursor, and labels
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { scene, atlasTex, frameGroup, labelGroup, cursorGroup, requestRender, maxAnisotropy } = api;
+
+    if (api.glyphMesh) {
+      scene.remove(api.glyphMesh);
+      api.glyphMesh.geometry.dispose();
+      (api.glyphMesh.material as THREE.Material).dispose();
+      api.glyphMesh = null;
+    }
+    if (api.pickProxyMesh) {
+      scene.remove(api.pickProxyMesh);
+      api.pickProxyMesh.geometry.dispose();
+      (api.pickProxyMesh.material as THREE.Material).dispose();
+      api.pickProxyMesh = null;
+    }
+    if (api.sliceProxyMesh) {
+      scene.remove(api.sliceProxyMesh);
+      api.sliceProxyMesh.geometry.dispose();
+      (api.sliceProxyMesh.material as THREE.Material).dispose();
+      api.sliceProxyMesh = null;
+    }
+    while (frameGroup.children.length > 0) {
+      const child = frameGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
+      child.geometry?.dispose();
+      (child.material as THREE.Material)?.dispose();
+    }
+    while (cursorGroup.children.length > 0) {
+      const child = cursorGroup.children.pop() as THREE.LineSegments;
+      child.geometry?.dispose();
+      (child.material as THREE.Material)?.dispose();
+    }
+    while (labelGroup.children.length > 0) {
+      const child = labelGroup.children.pop() as THREE.Sprite;
+      const mat = child.material as THREE.SpriteMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    }
+
+    if (sceneData.glyphCount === 0) {
+      requestRender();
+      return;
+    }
+
+    // 1. Single zero-matrix-overhead GPU draw call for all 3D binary bits & hex bytecode
+    const basePlane = new THREE.PlaneGeometry(1, 1);
+    const instGeo = new THREE.InstancedBufferGeometry();
+    instGeo.index = basePlane.index;
+    instGeo.setAttribute('position', basePlane.attributes.position);
+    instGeo.setAttribute('uv', basePlane.attributes.uv);
+    instGeo.instanceCount = sceneData.glyphCount;
+    instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(sceneData.positions, 3));
+    instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(sceneData.scaleChar, 2));
+    instGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(sceneData.colorsU8, 3, true));
+
+    const glyphMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAtlas: { value: atlasTex },
+        uGlyphCount: { value: GLYPH_ATLAS_COUNT },
+      },
+      vertexShader: EDITOR_VERTEX_SHADER,
+      fragmentShader: EDITOR_FRAGMENT_SHADER,
+      transparent: false,
+      depthWrite: true,
+      depthTest: true,
+      side: THREE.DoubleSide,
+    });
+
+    const glyphMesh = new THREE.Mesh(instGeo, glyphMat);
+    glyphMesh.frustumCulled = false;
+    scene.add(glyphMesh);
+    api.glyphMesh = glyphMesh;
+
+    // 2. Crisp wireframe frames for each 3D memory slice (bright cyan on active editing slice)
+    for (const sf of sceneData.sliceFrames) {
+      const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(sf.width, sf.height, 0.02));
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: sf.isActiveSlice ? 0x22d3ee : 0x1e2d44,
+        transparent: true,
+        opacity: sf.isActiveSlice ? 0.72 : 0.35,
+      });
+      const frame = new THREE.LineSegments(edgeGeo, edgeMat);
+      frame.position.set(0, 0, sf.z);
+      frameGroup.add(frame);
+
+      if (sf.isActiveSlice) {
+        const tintPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(sf.width, sf.height),
+          new THREE.MeshBasicMaterial({
+            color: 0x0b1526,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          }),
+        );
+        tintPlane.position.set(0, 0, sf.z - 0.04);
+        frameGroup.add(tintPlane);
+      }
+    }
+
+    // 3. Highlighted selection cursors around active byte (cyan) and active bit (bright amber/white)
+    if (sceneData.selectedByteBox) {
+      const b = sceneData.selectedByteBox;
+      const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]));
+      const wire = new THREE.LineSegments(
+        boxEdges,
+        new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95 }),
+      );
+      wire.position.set(b.center[0], b.center[1], b.center[2]);
+      cursorGroup.add(wire);
+    }
+    if (sceneData.selectedBitBox) {
+      const b = sceneData.selectedBitBox;
+      const bitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]));
+      const wire = new THREE.LineSegments(
+        bitEdges,
+        new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 1.0 }),
+      );
+      wire.position.set(b.center[0], b.center[1], b.center[2]);
+      cursorGroup.add(wire);
+    }
+
+    // 4. Invisible raycast proxy hitboxes for direct 3D bit/byte clicking
+    const dummy = new THREE.Object3D();
+    if (sceneData.pickHitboxes.length > 0) {
+      const proxyGeo = new THREE.BoxGeometry(1, 1, 1);
+      const proxyMat = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      });
+      const pickProxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, sceneData.pickHitboxes.length);
+      pickProxyMesh.frustumCulled = false;
+      sceneData.pickHitboxes.forEach((hb, idx) => {
+        dummy.position.set(hb.center[0], hb.center[1], hb.center[2]);
+        dummy.scale.set(hb.size[0], hb.size[1], hb.size[2]);
+        dummy.updateMatrix();
+        pickProxyMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      pickProxyMesh.instanceMatrix.needsUpdate = true;
+      scene.add(pickProxyMesh);
+      api.pickProxyMesh = pickProxyMesh;
+    }
+
+    if (sceneData.sliceHitboxes.length > 0) {
+      const sGeo = new THREE.BoxGeometry(1, 1, 1);
+      const sMat = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      });
+      const sliceProxyMesh = new THREE.InstancedMesh(sGeo, sMat, sceneData.sliceHitboxes.length);
+      sliceProxyMesh.frustumCulled = false;
+      sceneData.sliceHitboxes.forEach((sb, idx) => {
+        dummy.position.set(sb.center[0], sb.center[1], sb.center[2]);
+        dummy.scale.set(sb.size[0], sb.size[1], sb.size[2]);
+        dummy.updateMatrix();
+        sliceProxyMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      sliceProxyMesh.instanceMatrix.needsUpdate = true;
+      scene.add(sliceProxyMesh);
+      api.sliceProxyMesh = sliceProxyMesh;
+    }
+
+    // 5. Floating memory address & section headers
+    for (const lbl of sceneData.labels) {
+      const isLeftOffset = lbl.position[0] < -5;
+      const sprite = createEditorLabelSprite(
+        lbl.text,
+        lbl.subtext,
+        Boolean(lbl.isHighlight),
+        maxAnisotropy,
+        !isLeftOffset,
+      );
+      sprite.position.set(lbl.position[0], lbl.position[1], lbl.position[2]);
+      const sc = lbl.scale ?? 1.0;
+      sprite.scale.set(8.8 * sc, 1.25 * sc, 1);
+      labelGroup.add(sprite);
+    }
+
+    requestRender();
+  }, [sceneData]);
+
+  const handleApplyHex = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isReadOnly) return;
+    const cleaned = hexDraft.trim().replace(/^0x/i, '');
+    if (!/^[0-9a-fA-F]{1,2}$/.test(cleaned)) return;
+    const val = parseInt(cleaned, 16);
+    if (!Number.isNaN(val)) {
+      onPatchRawByte(tensor.name, byteDesc.byteIndex, val);
+    }
+  };
+
+  const handleApplyFloat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isReadOnly) return;
+    const parsed = Number(floatDraft);
+    if (!Number.isFinite(parsed)) return;
+    onEditSingleCellFloat(byteDesc.row, byteDesc.col, parsed);
+  };
+
+  const jumpSlice = (delta: number) => {
+    const nextSlice = Math.max(0, Math.min(sceneData.sliceCount - 1, sceneData.activeSliceIndex + delta));
+    const nextByte = Math.min(Math.max(0, sceneData.totalBytes - 1), nextSlice * sceneData.bytesPerSlice);
+    setSelectedByteIndex(nextByte);
+    setSelectedBitIndex(0);
+    const nextDesc = describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, nextByte);
+    onSelectCell(nextDesc.row, nextDesc.col);
+  };
+
+  return (
+    <div
+      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
+      data-testid="scene-3d-tensor-editor"
+    >
+      <div ref={containerRef} className="w-full h-full" />
+
+      {/* Unified non-colliding Top HUD Strip */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onBackToFullModel}
+            className="pointer-events-auto px-2 py-1.5 rounded bg-[#0E131D] hover:bg-[#141B29] border border-[#06B6D4]/60 text-[#22D3EE] text-[10px] font-mono font-medium flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to 3D Model
+          </button>
+
+          <div className="bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1 text-[10px] font-mono text-[#94A3B8] min-w-0">
+            <div className="text-[#F8FAFC] font-semibold flex items-center gap-1 truncate">
+              <Code2 className="w-3 h-3 text-[#F59E0B] shrink-0" />
+              <span className="truncate">{tensor.name}</span>
+              <span className="text-[#475569]">·</span>
+              <span className="text-[#22D3EE] shrink-0">{resolvedDtype}</span>
+            </div>
+            <div className="text-[9.5px] text-[#64748B] mt-0.5 truncate tabular-nums">
+              {sceneData.totalBytes.toLocaleString()} B ({sceneData.totalBits.toLocaleString()} bits) ·{' '}
+              {sceneData.renderedBytes === sceneData.totalBytes ? '100% in 3D' : `${sceneData.renderedBytes.toLocaleString()} B`} ·{' '}
+              {formatBytes(sceneData.totalBytes)}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Byte Disassembly Readout */}
+        <div className="bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1 text-[10px] font-mono max-w-[290px] shrink-0">
+          <div className="flex items-center justify-between gap-2 text-[#F8FAFC]">
+            <span className="truncate font-semibold">{byteDesc.roleLabel}</span>
+            <span className={byteDesc.isModified ? 'text-[#F59E0B] shrink-0' : 'text-[#22D3EE] shrink-0'}>
+              0x{byteDesc.hex}
+            </span>
+          </div>
+          <div className="text-[#94A3B8] text-[9.5px] mt-0.5 truncate tabular-nums">
+            {bytecodeLine}
+          </div>
+          {hoveredInfo && (
+            <div className="text-[#64748B] text-[9.5px] mt-0.5 tabular-nums">
+              Hover: B#{hoveredInfo.byteIndex}
+              {hoveredInfo.bitIndex >= 0 ? ` · b${7 - hoveredInfo.bitIndex}` : ' (hex)'}
+              {clickMode === 'flip' ? ' · click to flip' : ' · click to select'}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {contextLost && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
+          WebGL context lost — awaiting browser restore...
+        </div>
+      )}
+
+      {/* Bottom 2-Row Compact 3D Binary & Code Editor Dock */}
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
+        {/* Row 1: 3D View Controls, Click-to-Flip Toggle & Slice Pager */}
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5" role="group" aria-label="3D tensor editor code view">
+              {(
+                [
+                  { id: 'all-binary-hex', label: 'Bin+Hex' },
+                  { id: 'binary-only', label: '0/1' },
+                  { id: 'hex-code', label: 'Hex' },
+                ] as { id: TensorEditorViewMode; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setViewMode(m.id)}
+                  className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                    viewMode === m.id
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5" role="group" aria-label="3D click behavior">
+              <button
+                type="button"
+                onClick={() => setClickMode('inspect')}
+                className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer ${
+                  clickMode === 'inspect'
+                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+                title="Click any 3D bit or hex byte to inspect it"
+              >
+                <MousePointerClick className="w-3 h-3" />
+                Inspect
+              </button>
+              <button
+                type="button"
+                disabled={isReadOnly}
+                onClick={() => setClickMode('flip')}
+                className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
+                  clickMode === 'flip'
+                    ? 'bg-[#F59E0B]/25 text-[#FBBF24]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+                title="Click directly on any 0 or 1 in the 3D model to flip that bit live"
+              >
+                <Zap className="w-3 h-3" />
+                3D Flip
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5">
+              <button
+                type="button"
+                onClick={() => jumpSlice(-1)}
+                disabled={sceneData.activeSliceIndex <= 0}
+                aria-label="Previous memory slice"
+                className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronLeft className="w-3 h-3" />
+              </button>
+              <span className="text-[#E2E8F0] px-1 tabular-nums">
+                Slice {sceneData.activeSliceIndex + 1}/{sceneData.sliceCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => jumpSlice(1)}
+                disabled={sceneData.activeSliceIndex >= sceneData.sliceCount - 1}
+                aria-label="Next memory slice"
+                className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => sceneApiRef.current?.setCameraPreset('front')}
+              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+            >
+              Front
+            </button>
+            <button
+              type="button"
+              onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
+              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Iso
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Direct Live 8-Bit Switches + Hex Bytecode Patch + Decoded Float Editor */}
+        <div className="flex items-center gap-2 pt-1 border-t border-[#1E293B] text-[10px] font-mono flex-wrap">
+          <div className="flex items-center gap-1">
+            <Binary className="w-3 h-3 text-[#06B6D4] shrink-0" />
+            <span className="text-[#94A3B8] tabular-nums">B#{byteDesc.byteIndex}</span>
+            <div className="flex items-center gap-0.5" role="group" aria-label="Live byte binary bits">
+              {byteDesc.bits.split('').map((bitChar, idx) => {
+                const bitLabel = `b${7 - idx}`;
+                const isOne = bitChar === '1';
+                const isSel = idx === selectedBitIndex;
+                return (
+                  <button
+                    key={bitLabel}
+                    type="button"
+                    disabled={isReadOnly}
+                    aria-label={`Toggle ${bitLabel} currently ${bitChar}`}
+                    onClick={() => {
+                      setSelectedBitIndex(idx);
+                      onFlipRawBit(tensor.name, byteDesc.byteIndex, idx);
+                    }}
+                    className={`w-6 h-6 rounded border text-[11px] font-bold flex flex-col items-center justify-center leading-none transition-colors cursor-pointer disabled:opacity-40 ${
+                      isSel
+                        ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
+                        : isOne
+                          ? 'border-[#06B6D4]/60 bg-[#06B6D4]/15 text-[#22D3EE] hover:bg-[#06B6D4]/30'
+                          : 'border-[#1E293B] bg-[#07090E] text-[#64748B] hover:text-[#E2E8F0] hover:border-[#334155]'
+                    }`}
+                    title={`Click to flip ${bitLabel} (${bitChar} → ${isOne ? '0' : '1'})`}
+                  >
+                    <span>{bitChar}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <span className="w-px h-5 bg-[#1E293B] shrink-0" />
+
+          <form onSubmit={handleApplyHex} className="flex items-center gap-1">
+            <label className="text-[#94A3B8]" htmlFor="editor-3d-hex-input">
+              Hex 0x
+            </label>
+            <input
+              id="editor-3d-hex-input"
+              type="text"
+              maxLength={2}
+              disabled={isReadOnly}
+              value={hexDraft}
+              onChange={(e) => setHexDraft(e.target.value.toUpperCase())}
+              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-[#1E293B] text-[#34D399] text-center uppercase focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+            />
+            <button
+              type="submit"
+              disabled={isReadOnly}
+              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#334155] text-[#E2E8F0] cursor-pointer disabled:opacity-40"
+            >
+              Patch
+            </button>
+          </form>
+
+          <span className="w-px h-5 bg-[#1E293B] shrink-0" />
+
+          <form onSubmit={handleApplyFloat} className="flex items-center gap-1">
+            <label className="text-[#94A3B8]" htmlFor="editor-3d-float-input">
+              w[{byteDesc.row},{byteDesc.col}]
+            </label>
+            <input
+              id="editor-3d-float-input"
+              type="text"
+              disabled={isReadOnly}
+              value={floatDraft}
+              onChange={(e) => setFloatDraft(e.target.value)}
+              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] tabular-nums focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+            />
+            <button
+              type="submit"
+              disabled={isReadOnly}
+              className="px-1.5 py-0.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] cursor-pointer disabled:opacity-40"
+            >
+              Set
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};

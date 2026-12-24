@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/**
+ * Phase 5 (WP 5.5) bundle-size budget gate.
+ * Scans dist/assets/*.js, computes raw & gzip sizes via node:zlib, and fails
+ * with exit code 1 if any budget is breached.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const ASSETS_DIR = path.resolve(import.meta.dirname, '..', 'dist', 'assets');
+
+const BUDGETS = {
+  // Entry + vendor-react + vendor-three + vendor-icons + default lens (3d-model)
+  firstLoadMaxGzipKb: 700,
+  // Any individual lazy workspace / modal / secondary-lens chunk
+  lazyChunkMaxGzipKb: 150,
+  // Total JS payload across all emitted chunks (pre-split baseline was 534 kB gzip)
+  totalJsMaxGzipKb: 620,
+};
+
+if (!fs.existsSync(ASSETS_DIR)) {
+  console.error(`Bundle check failed: ${ASSETS_DIR} does not exist. Run "npm run build" first.`);
+  process.exit(1);
+}
+
+const files = fs
+  .readdirSync(ASSETS_DIR)
+  .filter((f) => f.endsWith('.js'))
+  .sort();
+
+if (files.length === 0) {
+  console.error(`Bundle check failed: no JS chunks found in ${ASSETS_DIR}.`);
+  process.exit(1);
+}
+
+const chunks = files.map((file) => {
+  const buf = fs.readFileSync(path.join(ASSETS_DIR, file));
+  const gz = zlib.gzipSync(buf, { level: 9 });
+  return {
+    file,
+    rawKb: buf.byteLength / 1024,
+    gzipKb: gz.byteLength / 1024,
+  };
+});
+
+chunks.sort((a, b) => b.gzipKb - a.gzipKb);
+
+console.log('WeightLab JS Bundle Report (Phase 5 WP 5.5):');
+console.log('─'.repeat(72));
+for (const c of chunks) {
+  console.log(
+    `  ${c.file.padEnd(44)} ${c.rawKb.toFixed(1).padStart(8)} kB raw | ${c.gzipKb.toFixed(1).padStart(7)} kB gzip`,
+  );
+}
+console.log('─'.repeat(72));
+
+const totalRawKb = chunks.reduce((s, c) => s + c.rawKb, 0);
+const totalGzipKb = chunks.reduce((s, c) => s + c.gzipKb, 0);
+
+const isFirstLoadChunk = (name) =>
+  /^index-/.test(name) ||
+  /^vendor-react-/.test(name) ||
+  /^vendor-three-/.test(name) ||
+  /^vendor-icons-/.test(name) ||
+  /^Scene3DModel-/.test(name);
+
+const firstLoadGzipKb = chunks.filter((c) => isFirstLoadChunk(c.file)).reduce((s, c) => s + c.gzipKb, 0);
+const lazyChunks = chunks.filter((c) => !isFirstLoadChunk(c.file));
+
+console.log(`  Total JS (${chunks.length} chunks): ${totalRawKb.toFixed(1)} kB raw | ${totalGzipKb.toFixed(1)} kB gzip`);
+console.log(`  First-load budget:     ${firstLoadGzipKb.toFixed(1)} kB / ${BUDGETS.firstLoadMaxGzipKb} kB gzip`);
+console.log(`  Lazy chunks:           ${lazyChunks.length} chunk(s), max ${Math.max(0, ...lazyChunks.map((c) => c.gzipKb)).toFixed(1)} kB / ${BUDGETS.lazyChunkMaxGzipKb} kB gzip`);
+
+const breaches = [];
+if (chunks.length < 4) {
+  breaches.push(`Expected code-split output (>= 4 JS chunks), found only ${chunks.length}`);
+}
+if (firstLoadGzipKb > BUDGETS.firstLoadMaxGzipKb) {
+  breaches.push(
+    `First-load gzip ${firstLoadGzipKb.toFixed(1)} kB exceeds budget ${BUDGETS.firstLoadMaxGzipKb} kB`,
+  );
+}
+if (totalGzipKb > BUDGETS.totalJsMaxGzipKb) {
+  breaches.push(
+    `Total JS gzip ${totalGzipKb.toFixed(1)} kB exceeds budget ${BUDGETS.totalJsMaxGzipKb} kB`,
+  );
+}
+for (const c of lazyChunks) {
+  if (c.gzipKb > BUDGETS.lazyChunkMaxGzipKb) {
+    breaches.push(
+      `Lazy chunk ${c.file} (${c.gzipKb.toFixed(1)} kB gzip) exceeds budget ${BUDGETS.lazyChunkMaxGzipKb} kB`,
+    );
+  }
+}
+
+if (breaches.length > 0) {
+  console.error('\nBundle budget BREACHED:');
+  for (const b of breaches) console.error(`  - ${b}`);
+  process.exit(1);
+}
+
+console.log('\nBundle budgets PASSED.');

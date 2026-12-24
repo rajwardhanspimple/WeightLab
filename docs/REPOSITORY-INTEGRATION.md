@@ -26,3 +26,7 @@ The last command must return `305ac5706e51e06622272097333a03b86366b27d`. Checkin
 [Root build/run instructions](../README.md). The native and web applications build independently; neither compiles or launches the other. The desktop tests run the actual Qt entry on Linux and Windows and install/launch the private packages on clean consumer runners. The browser gate uses Bun 1.5.0, the original frozen lockfile, static type check, original tests, Vite production build and loopback HTTP entry. These checks are separate from real-human physical desktop or GPU performance tests.
 
 The [native cohort QA](../studio-native/docs/QA-ROUTER-POLICY-COHORT.json) records 13 independent article replays / 273 scores and an identical native UI clipboard. Both prespecified matched-offset intervals included zero. [File scope](../studio-native/docs/FILE-SCOPE.md) describes what each available file is and what it cannot establish. Recovered publications, pretrained weights, customer files, personal tokens and build directories have not been added. Private CI previews are not release assets.
+
+## Concurrent main update preserved
+
+During review, the destination main branch advanced independently to `cbdfe1979b9fa270794649ce209efda6150b23b9`. Its sole change from the recorded original baseline was the separate top-level `imports/` tree `dfe78c021388660dd6b632fdec61bae136f6682e`. This integration retains that commit as a Git ancestor and carries the existing tree untouched. It does not fetch from, modify or verify that separate project.
