@@ -1,5 +1,5 @@
 {
-  "schema": "weightlab.full-source-integration/1",
+  "schema": "weightlab.full-source-integration/2",
   "states": {
     "mainBefore": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a",
     "mainTree": "d2a98a3533a0f1740434498d50942cb433885a68",
@@ -4242,8 +4242,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 26359,
-        "sha": "a22bad70ae5a8de52e5a41ab27631405a2296ff5"
+        "size": 26673,
+        "sha": "3172b3f21fc52cbe787d82028fa3bcba79fec147"
       }
     },
     {
@@ -4272,14 +4272,26 @@
       "sha": "7b2dafcc99dc4fad8b035c84be803e2ade378ef5",
       "mode": "100644",
       "size": 8149,
-      "decision": "preserve-exact"
+      "decision": "historical-notebook-link-rebase-only",
+      "current": {
+        "path": "docs/research/BASALT.md",
+        "mode": "100644",
+        "size": 8144,
+        "sha": "ef0a7af896ce80ab4ee3749b2cae6ae7ece4f02f"
+      }
     },
     {
       "path": "docs/research/BASALT_RUNBOOK.md",
       "sha": "576a0aac80f6e038012a3e743d7ebb595907cfb3",
       "mode": "100644",
       "size": 10051,
-      "decision": "preserve-exact"
+      "decision": "historical-notebook-link-rebase-only",
+      "current": {
+        "path": "docs/research/BASALT_RUNBOOK.md",
+        "mode": "100644",
+        "size": 10046,
+        "sha": "f3737376fe3c56cbc489e5582762a4c6f15e2d0f"
+      }
     },
     {
       "path": "notebooks/WeightLab-Basalt.ipynb",
@@ -7236,8 +7248,9 @@
       "newRuntimeExports": [],
       "oldNamedTests": [],
       "newNamedTests": [],
-      "decision": "Identical old/new relative path; exact active source and both preserved originals.",
-      "activeTargets": [
+      "decision": "Identical old/new relative path; exact active source and both preserved originals. Former unused root static asset retired; exact historical identity retained.",
+      "activeTargets": [],
+      "retiredTargets": [
         "public/assets/aistudio/weightlab_master_plan_6569df18.md"
       ]
     },
@@ -9344,8 +9357,8 @@
         {
           "path": "docs/history/weightsmith-browser/BUGS.md",
           "mode": "100644",
-          "size": 19926,
-          "sha": "daf8d169876a4684151eea203505169f7c334c54"
+          "size": 19953,
+          "sha": "bc8ee26d1eec45ae2674da14f649a35adbc999bc"
         }
       ]
     },
@@ -9371,8 +9384,8 @@
         {
           "path": "docs/history/weightsmith-browser/CONTEXT.md",
           "mode": "100644",
-          "size": 353797,
-          "sha": "bdccdcb671e0593ae9297e6eaebb3584872cc627"
+          "size": 353824,
+          "sha": "c0459ea64b09b94dc886fc7d2719858527308ecf"
         }
       ]
     },
@@ -9388,8 +9401,8 @@
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_codecs.md",
           "mode": "100644",
-          "size": 9809,
-          "sha": "0f5eab2ae105a3376f8df7baa12fcb52d573a8fe"
+          "size": 9836,
+          "sha": "7ad7491a12cbd2e4a9bda9d4da52a223053fe685"
         }
       ]
     },
@@ -9405,8 +9418,8 @@
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_hfstore.md",
           "mode": "100644",
-          "size": 10991,
-          "sha": "cc2558602c85438c344d896a39e949525f0efd90"
+          "size": 11018,
+          "sha": "def221a768507a02efc475113b6044c441a2b6bb"
         }
       ]
     },
@@ -9422,8 +9435,8 @@
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_moe.md",
           "mode": "100644",
-          "size": 10841,
-          "sha": "f075674220fb20b04652a55b7049d225555f96b6"
+          "size": 10868,
+          "sha": "9a89ce5dd76e321834c047136eb3bf5950dcf9ed"
         }
       ]
     },
@@ -9439,8 +9452,8 @@
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_ui.md",
           "mode": "100644",
-          "size": 9474,
-          "sha": "f546fc2c6fd1f698f70d7b897d260d6f08e70d4b"
+          "size": 9501,
+          "sha": "7428e84e86005e4cf2a847c4247e93207cabaf40"
         }
       ]
     },
@@ -9456,8 +9469,8 @@
         {
           "path": "docs/history/weightsmith-browser/Development.md",
           "mode": "100644",
-          "size": 52722,
-          "sha": "54e8b3fc8b7df25aef0759e25c583a831f4516e6"
+          "size": 52749,
+          "sha": "a95e9681ef742726693f70da1b3c0e220efc3565"
         }
       ]
     },
@@ -9483,8 +9496,8 @@
         {
           "path": "docs/history/weightsmith-browser/MoE_Arch_Standardization.md",
           "mode": "100644",
-          "size": 19931,
-          "sha": "81a83a21103c2b73efd9f33b54ae6c0571533149"
+          "size": 19958,
+          "sha": "16f61c388321db0ff0f721e68ffdb4cd7cbf1973"
         }
       ]
     },
@@ -9500,8 +9513,8 @@
         {
           "path": "docs/history/weightsmith-browser/Progress.md",
           "mode": "100644",
-          "size": 48174,
-          "sha": "7312500a960588cf0734cddbaf51b5f2f38ed181"
+          "size": 48201,
+          "sha": "3c678a4f9ad6ffe256375bb5b3eda6763c68ba04"
         }
       ]
     },
@@ -9517,8 +9530,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 26359,
-          "sha": "a22bad70ae5a8de52e5a41ab27631405a2296ff5"
+          "size": 26673,
+          "sha": "3172b3f21fc52cbe787d82028fa3bcba79fec147"
         }
       ]
     },
@@ -9534,8 +9547,8 @@
         {
           "path": "docs/history/weightsmith-browser/UNSOLVED_BUGS.md",
           "mode": "100644",
-          "size": 17029,
-          "sha": "99d1763b3a7ea5ceb1382a45f1a89acbf01d4278"
+          "size": 17056,
+          "sha": "29c9d92a8d10f42eff3fb8d75caacfbf23001a04"
         }
       ]
     },
@@ -9568,8 +9581,8 @@
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-A-architecture.md",
           "mode": "100644",
-          "size": 107071,
-          "sha": "22e61b692d5c5f105b8793d7e31022caa7a66426"
+          "size": 107098,
+          "sha": "95a9f6dbb6fce2d9a4247266e3ab185ae1cec4f3"
         }
       ]
     },
@@ -9585,8 +9598,8 @@
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-B-changelog.md",
           "mode": "100644",
-          "size": 37715,
-          "sha": "3c39cade8b05357c6b7c84368833892be9a0a999"
+          "size": 37742,
+          "sha": "fde67cb5b3a019cdae3723747ec400ac0a4c7add"
         }
       ]
     },
@@ -9602,8 +9615,8 @@
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-C-research.md",
           "mode": "100644",
-          "size": 41573,
-          "sha": "f5e5313ba58a54d76e479777cdce5b488c7a9b04"
+          "size": 41600,
+          "sha": "3b7f185fe8791cd593969dd5d1b0cb1ddf6851fb"
         }
       ]
     },
@@ -9619,8 +9632,8 @@
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-D-operations.md",
           "mode": "100644",
-          "size": 48764,
-          "sha": "ce5d83bf6ee8ca41652ce628aa2b7bfd13026b62"
+          "size": 48791,
+          "sha": "d1c289b5001a5bcf6e8ca10c6b1d096decad58e6"
         }
       ]
     },
@@ -9636,8 +9649,8 @@
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-E-roadmap.md",
           "mode": "100644",
-          "size": 78928,
-          "sha": "a5a8d641ba89cf92a71a18e2984b79dd40e82450"
+          "size": 78955,
+          "sha": "203607bc85786382ef3ecc71f08118048ae07d6d"
         }
       ]
     },
@@ -10139,8 +10152,9 @@
         "mode": "100644",
         "size": 101714
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
-      "activeTargets": [
+      "decision": "Exact canonical source promoted from uploaded blob. Former unused root static asset explicitly retired from the current tree; exact original and promoted bytes preserved at pinned historical commits.",
+      "activeTargets": [],
+      "retiredTargets": [
         {
           "path": "public/assets/aistudio/49059_40ff0529.jpg",
           "mode": "100644",
@@ -10156,8 +10170,9 @@
         "mode": "100644",
         "size": 41024
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
-      "activeTargets": [
+      "decision": "Exact canonical source promoted from uploaded blob. Former unused root static asset explicitly retired from the current tree; exact original and promoted bytes preserved at pinned historical commits.",
+      "activeTargets": [],
+      "retiredTargets": [
         {
           "path": "public/assets/aistudio/weightlab_master_plan_6569df18.md",
           "mode": "100644",
@@ -12021,8 +12036,8 @@
     {
       "path": "docs/FULL-INTEGRATION.md",
       "mode": "100644",
-      "size": 9846,
-      "sha": "62cb676b338a86eba21527dd0cc06c40ec488ab8"
+      "size": 10341,
+      "sha": "7ef2261cd692bcd3096a713fce609b09b79625f7"
     },
     {
       "path": "docs/QA-BROWSER-FRAMED-METADATA.json",
@@ -12111,8 +12126,8 @@
     {
       "path": "scripts/verify-source-integration.mjs",
       "mode": "100644",
-      "size": 3575,
-      "sha": "ec6dd2ece02b7b0c6571861ae28b8d8ed5057205"
+      "size": 10415,
+      "sha": "ed8ef8d40a40d9de1bffedf368593dab00c18676"
     },
     {
       "path": "src/components/PhysicalLayerGrid.tsx",
@@ -12297,21 +12312,1575 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7378,
-      "sha": "874ec29c98a87635871f746bb5a4fe9dc014905a"
+      "size": 7710,
+      "sha": "d42374894cde5e11e8f42c583b1bab7dbc648677"
     },
     {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
-      "size": 4724,
-      "sha": "333360eb800996c66ea16f3829b043e01f99c6c3"
+      "size": 4868,
+      "sha": "8251b496c16fd7073dc5e0157e061f6cbb8d778f"
     },
     {
       "path": "docs/history/weightsmith-browser/README.md",
       "mode": "100644",
-      "size": 2522,
-      "sha": "7a5704bab2b090b573b038da5135bb4257d91a39"
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
+    },
+    {
+      "path": "docs/ARCHIVE-PROVENANCE.md",
+      "mode": "100644",
+      "size": 3995,
+      "sha": "7d3d2d85d4cf85f0ef38c1e0114de42986d74076"
+    },
+    {
+      "path": "docs/RELEASE-READINESS.md",
+      "mode": "100644",
+      "size": 4095,
+      "sha": "72cbaa559a9a72d0f1685a7c8627d432d3ef15ee"
     }
   ],
-  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate."
+  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance.",
+  "retiredCurrentPaths": [
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-cli/SKILL.md",
+      "mode": "100644",
+      "size": 8280,
+      "sha": "3a00ab5465ace26ac416e51e1350ea73c00ed4fe",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-debugging/SKILL.md",
+      "mode": "100644",
+      "size": 5222,
+      "sha": "41fb568f84f12ec21af35e0351b4d182e803ca63",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-exploring/SKILL.md",
+      "mode": "100644",
+      "size": 4124,
+      "sha": "46fc187ceaee94d945184f59eb172314cb44783f",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-guide/SKILL.md",
+      "mode": "100644",
+      "size": 10265,
+      "sha": "c96616130a48ae881d6d134e5670a08f00278ca4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-impact-analysis/SKILL.md",
+      "mode": "100644",
+      "size": 7038,
+      "sha": "85d90c90d4071f98d64fc2ca4df727f7049ceaf0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/gitnexus-refactoring/SKILL.md",
+      "mode": "100644",
+      "size": 6339,
+      "sha": "9d63eb6e3ac20a66758afc8c3efd9a538f991dac",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.agents/skills/opencode-warp/SKILL.md",
+      "mode": "100644",
+      "size": 3674,
+      "sha": "7b9c9f7d8e7cb6cd2791ab705fe3e55b6bac3827",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.system_generated/logs/media/step_250_media_0.jpg",
+      "mode": "100644",
+      "size": 101714,
+      "sha": "9ba7d218ed50f8db5a919cf8e06f025dfd4ff989",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/media_1796595708079_5d893db5.jpg",
+      "mode": "100644",
+      "size": 188425,
+      "sha": "4e2466cf50452a7b8cb3154fb64864d6fad48ac0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/media_1796595709332_f347a0a1.jpg",
+      "mode": "100644",
+      "size": 196101,
+      "sha": "aae8bb7e2d9732807a53cef46c0930d9a9c3f87e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/media_1796595709798_3bd940f4.png",
+      "mode": "100644",
+      "size": 161152,
+      "sha": "b3a9b505ed3eb6bec423a4ebc06a1125a7abf888",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/media_1796595710470_51549a2f.png",
+      "mode": "100644",
+      "size": 125726,
+      "sha": "1d0e88b61533c59d631b4d05c47751507beb521f",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/media_1796595711070_f9d96d14.png",
+      "mode": "100644",
+      "size": 67529,
+      "sha": "4810ea6cd6e3d0515728a1c43f5fefad053ad158",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r1-diff.png",
+      "mode": "100644",
+      "size": 103503,
+      "sha": "27e7c4db7f0c0574b8a85435c51058bb1bfaa583",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r1-kimi-deep.png",
+      "mode": "100644",
+      "size": 209146,
+      "sha": "7c2e850d0f6fd27d03ffd0d6895ed6b51979764d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r1-kimi-health.png",
+      "mode": "100644",
+      "size": 205875,
+      "sha": "18bfb0be10885b9936bdebb61813383e72129b00",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r1-kimi-sweep.png",
+      "mode": "100644",
+      "size": 209494,
+      "sha": "73d9e45c2a446417b4109d10786cd615b41c01c6",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r1-metadata.png",
+      "mode": "100644",
+      "size": 71571,
+      "sha": "54861e3ae65dad8ec232df9c6b92b76d79041fae",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-gradients.png",
+      "mode": "100644",
+      "size": 125781,
+      "sha": "3ed6543fe077a912a41578e59995326820b8e4f1",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-kimi-health.png",
+      "mode": "100644",
+      "size": 204886,
+      "sha": "71438949f64dfd28f60f545edf4af30e57713185",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-kimi-sweep.png",
+      "mode": "100644",
+      "size": 204680,
+      "sha": "8dde56b8c6d515699bac73272b462b9fbd2d1caf",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-moe-health-bottom.png",
+      "mode": "100644",
+      "size": 195160,
+      "sha": "9a93ab83c3a2f9ac8a1885706629e852999d51fc",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-moe-health.png",
+      "mode": "100644",
+      "size": 189265,
+      "sha": "c577720c1aa7ce05b676157f97c16fc59b0ba76c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.aistudio/artifacts/brain/e8f8d8fc-91d8-4116-be43-e07ef093f975/.tempmediaStorage/r2-studio-dist.png",
+      "mode": "100644",
+      "size": 159691,
+      "sha": "774ec04d89812322c3617aef46166195749afde0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.env.example",
+      "mode": "100644",
+      "size": 9,
+      "sha": "900692b203ef0c8d7a1bf152409c43631b1b8f8c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.github/workflows/ci.yml",
+      "mode": "100644",
+      "size": 400,
+      "sha": "9751353746176d0d908101701343c80dd2f0d0d8",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.gitignore",
+      "mode": "100644",
+      "size": 73,
+      "sha": "5a86d2a8aeff6b6a27008e3e5f15000b27897f78",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.node-version",
+      "mode": "100644",
+      "size": 3,
+      "sha": "2bd5a0a98a36cc08ada88b804d3be047e6aa5b8a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/plugins/graphify.js",
+      "mode": "100644",
+      "size": 3023,
+      "sha": "953df79868d34c57c7c998620ed2a0b2e6ea7d22",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/.graphify_version",
+      "mode": "100644",
+      "size": 7,
+      "sha": "9ca63fefde5ba5f8315e13dc58b7ee80a8b95a48",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/SKILL.md",
+      "mode": "100644",
+      "size": 51700,
+      "sha": "5f141f9cb7ee0267c7b2b855ab66f2f822762375",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/add-watch.md",
+      "mode": "100644",
+      "size": 2704,
+      "sha": "349f8b409a30a2b53eacacdd390608b96a4d88a3",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/exports.md",
+      "mode": "100644",
+      "size": 4789,
+      "sha": "2c67cbffcb272b6e494226f1d0454d4fbca08dd1",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/extraction-spec.md",
+      "mode": "100644",
+      "size": 9705,
+      "sha": "c3a217f02f5862dfebda7b226029e9e344ed8fe0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/github-and-merge.md",
+      "mode": "100644",
+      "size": 2177,
+      "sha": "a41ea06e17c1676483356a2a06504a1bfb0870e4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/hooks.md",
+      "mode": "100644",
+      "size": 2109,
+      "sha": "fec29d3510841962f5ed41005a274358c0359d7d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/query.md",
+      "mode": "100644",
+      "size": 14775,
+      "sha": "42521d28a63d6761f1614d9b9811c27e7a559f60",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/transcribe.md",
+      "mode": "100644",
+      "size": 3173,
+      "sha": "b967f8379998b890945706b3c95fef23b2ec402f",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.opencode/skills/graphify/references/update.md",
+      "mode": "100644",
+      "size": 12335,
+      "sha": "3e7782f2c72d535311e3df5b56ecfba355c3724d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/.prettierrc",
+      "mode": "100644",
+      "size": 89,
+      "sha": "47174e441851e7811ccf97e9ecd4f0a8f3c63105",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/AGENTS.md",
+      "mode": "100644",
+      "size": 5643,
+      "sha": "2bccee1396747e1aed3ceac71f06a63a2f0ef150",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/BUGS.md",
+      "mode": "100644",
+      "size": 19045,
+      "sha": "c7e52aa0b3648a8df6a8b90650c0ab1d74d1fec0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CLAUDE.md",
+      "mode": "100644",
+      "size": 3581,
+      "sha": "1aa42ccd022372106ae4f6114d5ace9ecbe4a601",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CONTEXT.md",
+      "mode": "100644",
+      "size": 352916,
+      "sha": "4797fa9a09b7f05349076e7c4b60dfe61c9ffee5",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CONTEXT_codecs.md",
+      "mode": "100644",
+      "size": 8928,
+      "sha": "ae3baa6d140c3da62d5e38f8d38d1128973b34ab",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CONTEXT_hfstore.md",
+      "mode": "100644",
+      "size": 10110,
+      "sha": "577bcb8a95e54d0702c8545591733a27adc695b9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CONTEXT_moe.md",
+      "mode": "100644",
+      "size": 9960,
+      "sha": "4b7f410171c0e26faa2779d3a2eb6c6d6524f276",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/CONTEXT_ui.md",
+      "mode": "100644",
+      "size": 8593,
+      "sha": "f395cf8e5c5b7d570f4654c38ec30988159d057d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/Development.md",
+      "mode": "100644",
+      "size": 51841,
+      "sha": "8e4eb700e22f86d44b863a6d2c44d0fcf0a101e4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/IMPORT_PROVENANCE.md",
+      "mode": "100644",
+      "size": 826,
+      "sha": "0cdcd005322567c853cc7d516c67c036ba2be343",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/MoE_Arch_Standardization.md",
+      "mode": "100644",
+      "size": 19050,
+      "sha": "72a7bb06dac98292ab441aef0c9ebe9c52a735d4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/Progress.md",
+      "mode": "100644",
+      "size": 47293,
+      "sha": "e7279533bbc1750f5bc0eee867ce571ae04c5cde",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/README.md",
+      "mode": "100644",
+      "size": 803,
+      "sha": "cea9662e42d4b97ed6fbd0f6e6d0b011155b7d27",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/UNSOLVED_BUGS.md",
+      "mode": "100644",
+      "size": 16148,
+      "sha": "ab269ac16c51ddb7fdefcbb0fc486e17843fe510",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/bun.lock",
+      "mode": "100644",
+      "size": 70033,
+      "sha": "3ea6166c14bf162d264060c3277f19a299914fc1",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/context-sections/section-A-architecture.md",
+      "mode": "100644",
+      "size": 106175,
+      "sha": "bbc9383d6f110715fc0a2a450516e86dad5cf75a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/context-sections/section-B-changelog.md",
+      "mode": "100644",
+      "size": 36819,
+      "sha": "71cac78fe7aa163b227e026920537974a90ef86c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/context-sections/section-C-research.md",
+      "mode": "100644",
+      "size": 40677,
+      "sha": "a89f58f27d82d1d68c04d7cfae2ff3c680896664",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/context-sections/section-D-operations.md",
+      "mode": "100644",
+      "size": 47868,
+      "sha": "7ad821e24b8a0be323078390b358799e509b5cf9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/context-sections/section-E-roadmap.md",
+      "mode": "100644",
+      "size": 78032,
+      "sha": "317311c3ee3d6f9211318fd84e325acc54693e15",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/dist/assets/aistudio/49059_40ff0529.jpg",
+      "mode": "100644",
+      "size": 101714,
+      "sha": "9ba7d218ed50f8db5a919cf8e06f025dfd4ff989",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/dist/assets/aistudio/weightlab_master_plan_6569df18.md",
+      "mode": "100644",
+      "size": 41024,
+      "sha": "b6ffc761cd19d01d50b2c817573458a9fc877377",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/dist/assets/index-BCCA1QH1.css",
+      "mode": "100644",
+      "size": 51618,
+      "sha": "d8c6db209327192a528de5210ef42f8e73b3225b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/dist/assets/index-DXVT86hT.js",
+      "mode": "100644",
+      "size": 1954159,
+      "sha": "d2405173f635e54151200e959bc5db1af30b7694",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/dist/index.html",
+      "mode": "100644",
+      "size": 1498,
+      "sha": "dd1e630419521240da869822c2cc805289c694ae",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_build.json",
+      "mode": "100644",
+      "size": 19,
+      "sha": "1e09681d28f279e29cb0ed7c37fac19efbe019da",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_build_state.json",
+      "mode": "100644",
+      "size": 416,
+      "sha": "5eb691e64c28cd550f180fe64b9fba066ae2fa87",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_labels.json",
+      "mode": "100644",
+      "size": 3861,
+      "sha": "cd17e8453414d93663be079e0799b28f40b86f7d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_labels.json.sig",
+      "mode": "100644",
+      "size": 3643,
+      "sha": "e984aeaab40b35e824db22798e8abe2988af5df9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_labels.pending.json",
+      "mode": "100644",
+      "size": 1337,
+      "sha": "63a75d502e9ecf539108a40c63d9262fae5f1f0e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_partition_cache.json",
+      "mode": "100644",
+      "size": 78735,
+      "sha": "daf36cf57ffecce91218cf22e3ceace148b77902",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_python",
+      "mode": "100644",
+      "size": 68,
+      "sha": "cf46fe241840d27a3290733ba8356b4da2eedef0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/.graphify_root",
+      "mode": "100644",
+      "size": 1,
+      "sha": "945c9b46d684f08ec84cb316e1dc0061e361f794",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/2026-12-09/.graphify_labels.json",
+      "mode": "100644",
+      "size": 3890,
+      "sha": "8a233fd4703b1fd779c8d2005e63b0076cbebd51",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/2026-12-09/GRAPH_REPORT.md",
+      "mode": "100644",
+      "size": 31043,
+      "sha": "a269cc937d97052e0220cdd32f91384eea69d417",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/2026-12-09/cost.json",
+      "mode": "100644",
+      "size": 206,
+      "sha": "fcc4d3a7c0a32089f91064cf11409463741e917b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/2026-12-09/graph.json",
+      "mode": "100644",
+      "size": 1767901,
+      "sha": "0cb93ec16284676a46169e9f57ef728c3d317073",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/2026-12-09/manifest.json",
+      "mode": "100644",
+      "size": 36075,
+      "sha": "05b5ceea1ba47fcf6d5ebb952312548f2ac989ad",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/GRAPH_REPORT.md",
+      "mode": "100644",
+      "size": 32831,
+      "sha": "933f4c9f8c946c05ba23ce40483bfc1d5f68a0d9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/28820fa55ecc56bd814e749dba7d7abcd075a321dd0bd605e40ed92c3bbd3f89.json",
+      "mode": "100644",
+      "size": 25134,
+      "sha": "1f9f0371380b142ace424b14cbb61473bafdb493",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/3bb374fa8aef9c1845e8772cddc71eb2b4da328e7d37091adf4f0afd0254e68c.json",
+      "mode": "100644",
+      "size": 7103,
+      "sha": "3efa57480dd8a06ce3357550352cc79747869f6a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/53fd030e5435804e3955e4901e4e246dd3bb91ff1ee42ed5c2df1823dbdc1656.json",
+      "mode": "100644",
+      "size": 74,
+      "sha": "ca479ef6f7de8ac614983b4c0398339814131582",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/57739dddf6dcb67a2e47fbdacd0acd10e3c93d722795059ef6d7df02ecbab493.json",
+      "mode": "100644",
+      "size": 74,
+      "sha": "ca479ef6f7de8ac614983b4c0398339814131582",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/83e2962ec1dd36a75c200f2f2c2a887fdfe5c242e2701195033baf3a01152e18.json",
+      "mode": "100644",
+      "size": 60,
+      "sha": "cc4a12b7d819ee900e04c0bd05e4d5122356fa0c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/ast/v0.9.129-s66-g8e49138c4a55/f3015fa8aea37e9cd00d0892513ce6d21054a5585cb9e603eaed568fa333820e.json",
+      "mode": "100644",
+      "size": 74,
+      "sha": "ca479ef6f7de8ac614983b4c0398339814131582",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/last_query_stamp",
+      "mode": "100644",
+      "size": 17,
+      "sha": "89ee28b4a5354e3e140d55521255c7a59f0c4460",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/03/0375e0392f3cd9383ec6c8cb005bda5854f091d6aee7bea8cba8257d2f7f13a5.json",
+      "mode": "100644",
+      "size": 6872,
+      "sha": "7636522f32a6ec0d5a057d34fa05c96ee7c400ed",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/10/101484aeb225e383bfa3394a71c4bc2f81f907d2a92da2cf2b2ccd9cb3e391f0.json",
+      "mode": "100644",
+      "size": 1711,
+      "sha": "f584160c139a3025daf19c22f4a7abb3019a0176",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/11/11cacf64dc9896db32cdef453de8928cfccc3e9828c14dfdc2ef3a15b18dcce8.json",
+      "mode": "100644",
+      "size": 3005,
+      "sha": "aab3ff57a60f735762ae262812e3e54e31c41e4c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/17/179d2d230d42ee741d7e1009b94fdc74e49c376050d81137f24dc9c847d2a063.json",
+      "mode": "100644",
+      "size": 13477,
+      "sha": "dda248d29ec8d24fc4e15d0f42d38fc17d9de475",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/1b/1b78ea0a44d181cf5bdc299445c7bbf07b0834cd059612653e6ac27cdbd4472f.json",
+      "mode": "100644",
+      "size": 5516,
+      "sha": "621d7a93052c81af1761e470b45156d6b8cbdc39",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/2a/2a585a32a6b812fc3de5fbfbbc86369e646b590704c91784ccbcf1af71438f33.json",
+      "mode": "100644",
+      "size": 9471,
+      "sha": "aa7ecf376b319e2948951cfb93ed9a31aa1e93a6",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/31/311034c7d82a2697afb6c8f218871192c5852c3599d788b1c299f226eb57338a.json",
+      "mode": "100644",
+      "size": 14748,
+      "sha": "2969c32d773fbd3a729d41d6f8a68d877749b782",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/3e/3e383116f4ab13cb8ad3dccd2890261ba43ab67b34d85c42bd77d5921df2233b.json",
+      "mode": "100644",
+      "size": 1707,
+      "sha": "6940e2e42bcd15d3ea35a79bc4db752c4d445cf0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/5a/5a72b65c416f0a1c248ff7c95f659dc727f49d0393543ed4c81c2df09722aa14.json",
+      "mode": "100644",
+      "size": 8293,
+      "sha": "700ca78a32eebd6eeb081bfefeac6a4a91deba39",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/81/810c789dcbbb7c5c9f0225d2e98c5d21afda7c306ef9ce39cf09dca861c4d8e0.json",
+      "mode": "100644",
+      "size": 8808,
+      "sha": "6f36cd8a2125b30715fbb5fe9677e104156dbc53",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/88/8844a0bb3f6ada61b06cb2ad458ce43d59fd6411eea93bff7a3519a521375f61.json",
+      "mode": "100644",
+      "size": 9045,
+      "sha": "53bd0a263dd50b6ecb351370c5b69637a255b2ab",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/ca/caf57f030f91ac28cfacc6475cf279ed74491f8a00d4f1357af60c1296fe2f8f.json",
+      "mode": "100644",
+      "size": 8007,
+      "sha": "fce624f9deb2c5c750c52fe4c8eb8cc2956fb6b9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/semantic/p138b3f7aa743/f0/f0d1435cfb9191b7ef1b8fbfcf8feb811a4f718bcadd25f19d253c474bb291c4.json",
+      "mode": "100644",
+      "size": 6082,
+      "sha": "d0a7eb7ca9f093feb89cae43dcc19cb72994f0ea",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cache/stat-index.json",
+      "mode": "100644",
+      "size": 47108,
+      "sha": "3c77fea5dcb861c8827d45493dd29205c5dfdb2d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/cost.json",
+      "mode": "100644",
+      "size": 206,
+      "sha": "fcc4d3a7c0a32089f91064cf11409463741e917b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/graph.html",
+      "mode": "100644",
+      "size": 1822639,
+      "sha": "2308180720299962a641bc6e98cfea1d2b61baa4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/graph.json",
+      "mode": "100644",
+      "size": 1844496,
+      "sha": "6beb4cd914ca49d9aec393f102ca3346201728d2",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/graphify-out/manifest.json",
+      "mode": "100644",
+      "size": 37173,
+      "sha": "24193cdd8c02635da7ef49f4612a8eb9b10ca450",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/index.html",
+      "mode": "100644",
+      "size": 1400,
+      "sha": "a811df0a604a7a4d56d35bf43950ab187fa9674f",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/metadata.json",
+      "mode": "100644",
+      "size": 444,
+      "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/package.json",
+      "mode": "100644",
+      "size": 1065,
+      "sha": "e290358f79abc27ad49c88d355fa9ab0db0c71b5",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/public/assets/aistudio/49059_40ff0529.jpg",
+      "mode": "100644",
+      "size": 101714,
+      "sha": "9ba7d218ed50f8db5a919cf8e06f025dfd4ff989",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/public/assets/aistudio/weightlab_master_plan_6569df18.md",
+      "mode": "100644",
+      "size": 41024,
+      "sha": "b6ffc761cd19d01d50b2c817573458a9fc877377",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/schemas/moex.schema.json",
+      "mode": "100644",
+      "size": 14807,
+      "sha": "fad5b9823755ffe9662f8b226c27d285a3a8aafd",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/scripts/check-bundle.mjs",
+      "mode": "100644",
+      "size": 3453,
+      "sha": "90c37afdbceb145c82f6fcd349d5b7ad40feaa14",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/server.ts",
+      "mode": "100644",
+      "size": 4036,
+      "sha": "9ddbbd5f78eafa517d0495edfd1a6ec139e6b13c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/App.tsx",
+      "mode": "100644",
+      "size": 28590,
+      "sha": "08ce4d87a1e009618e35626168e3e7b599e8b0fd",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/AblationWorkspace.tsx",
+      "mode": "100644",
+      "size": 18598,
+      "sha": "c6c103cfd5b1768ddb5744e58adb428f4cda0669",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/ArchitectureGraph.tsx",
+      "mode": "100644",
+      "size": 9926,
+      "sha": "076f979b5aa7228f32b371e5331b2625b69f8729",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/ComparativeExpertProfileView.tsx",
+      "mode": "100644",
+      "size": 48027,
+      "sha": "386bdcc171a2aaa5533519446dea294fe6bf202b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/DiffMergeWorkspace.tsx",
+      "mode": "100644",
+      "size": 17806,
+      "sha": "419bf5125efe747b201b4de754afa3d4c49ecf7e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/DistributionView.tsx",
+      "mode": "100644",
+      "size": 12559,
+      "sha": "0fef47be20b0fca89cda2b7fe5d0bd94cbee4fde",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/ExportVerifyModal.tsx",
+      "mode": "100644",
+      "size": 29882,
+      "sha": "d6201570d2a8d85d4e7d6de6c39105a8429dfa2c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/GradientsWorkspace.tsx",
+      "mode": "100644",
+      "size": 23059,
+      "sha": "5848968099036296f40cd8ce53c45575f1ee43ef",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/HeatmapCanvas.tsx",
+      "mode": "100644",
+      "size": 14232,
+      "sha": "40646bb8852884fab80ed2de4a067923b0b3516d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/KLLayerTrendChart.tsx",
+      "mode": "100644",
+      "size": 9655,
+      "sha": "9c1fa18fe605cf958cb67abb9690f3b22140f1ea",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/LayerAlignmentMapView.tsx",
+      "mode": "100644",
+      "size": 40820,
+      "sha": "0174ea95bbc2e57bd1dfba23d6be5bd45498600d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/LeftExplorer.tsx",
+      "mode": "100644",
+      "size": 22233,
+      "sha": "e499de7a98eba421b58054d40b38d1ffba1b2857",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MetadataLedgerWorkspace.tsx",
+      "mode": "100644",
+      "size": 24289,
+      "sha": "4eda7e0c2471dae58cebf27aa6880d96b17dabb7",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MoEExpertEvaluatorPanel.tsx",
+      "mode": "100644",
+      "size": 71305,
+      "sha": "eece27c2aa1cf48bb666eb91af9efb46dfb1d553",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MoEHealthPanel.tsx",
+      "mode": "100644",
+      "size": 60098,
+      "sha": "c46dd31b89765998eea921f2fd5915e72855af0a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MoEStrategyPanel.tsx",
+      "mode": "100644",
+      "size": 36591,
+      "sha": "a89bb1f48732659511aa7016a772fef128548039",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MoEWorkspace.tsx",
+      "mode": "100644",
+      "size": 112002,
+      "sha": "ca29501a3f943cf1af0ff26274c8406cb89b003b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/MoEXExtractorPanel.tsx",
+      "mode": "100644",
+      "size": 40978,
+      "sha": "110704523a30345954c94108cb1f02b3a378e865",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/NumericGrid.tsx",
+      "mode": "100644",
+      "size": 8398,
+      "sha": "f27ccd8504ee85d7187f3635c118da1f4bf757d2",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/ProjectDocsViewer.tsx",
+      "mode": "100644",
+      "size": 10118,
+      "sha": "262c9663d8631cd9e689fe95089006d67b596fdf",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/RightInspector.tsx",
+      "mode": "100644",
+      "size": 40145,
+      "sha": "732e93d21f3c94bb5c5cdf695bb146f177288564",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/Scene3DHeightmap.tsx",
+      "mode": "100644",
+      "size": 22133,
+      "sha": "d8b41f7ce022be0e3914490509bcd5f4c469164b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/Scene3DMoE.tsx",
+      "mode": "100644",
+      "size": 38094,
+      "sha": "8b6d9afe5c420bb9a6d951f89d75eac474e9fc8b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/Scene3DModel.tsx",
+      "mode": "100644",
+      "size": 46590,
+      "sha": "7e3b3c7390198e0efaeb85ca89cfe67644939cce",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/Scene3DNeurons.tsx",
+      "mode": "100644",
+      "size": 64740,
+      "sha": "11e1fda1803e5c72c6e8c348b283683d4e2316d3",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/Scene3DTensorEditor.tsx",
+      "mode": "100644",
+      "size": 39784,
+      "sha": "65f852dae6ebb6d4c4962cac8d08cd835a357580",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/components/TopBar.tsx",
+      "mode": "100644",
+      "size": 3039,
+      "sha": "cdd9b2367a3accbc65b3f5f80149f34250a528de",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/aimerScorer.ts",
+      "mode": "100644",
+      "size": 11712,
+      "sha": "1e17c27abef135d98aeb7bc4d4b32b795ee0580e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/binary3DLayout.ts",
+      "mode": "100644",
+      "size": 57946,
+      "sha": "4d825c1119ade3995eaf92ca6c77e354f696d5c1",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/byotTelemetry.ts",
+      "mode": "100644",
+      "size": 26427,
+      "sha": "bf84fae461ffb44210129275d37470add33ef431",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/byteSource.ts",
+      "mode": "100644",
+      "size": 8337,
+      "sha": "62705edcc28037e5986ed65f26040d30715ec331",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/codecs.test.ts",
+      "mode": "100644",
+      "size": 54220,
+      "sha": "79b0b74e9f1c6d29bfb85252c6b8f1f0ad7faadd",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/colormaps.ts",
+      "mode": "100644",
+      "size": 2846,
+      "sha": "925bf26fe916460bc423ff0714b089f3e41125e8",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/demoModels.ts",
+      "mode": "100644",
+      "size": 46047,
+      "sha": "324ac2dc2dd11366e1b8106f69cb27eb1d2f9b87",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertEvaluator.test.ts",
+      "mode": "100644",
+      "size": 14128,
+      "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertEvaluator.ts",
+      "mode": "100644",
+      "size": 94611,
+      "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertMatching.ts",
+      "mode": "100644",
+      "size": 15395,
+      "sha": "24cf53f5a6a34175f6ad7ea5d193de2d273a3835",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertProfile.test.ts",
+      "mode": "100644",
+      "size": 5719,
+      "sha": "b380a09ed49ccfafe425f4e3885c42943f5fe160",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertProfile.ts",
+      "mode": "100644",
+      "size": 35299,
+      "sha": "1f0278d8ec81987455d76d608de358ace953092e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertStrategy.test.ts",
+      "mode": "100644",
+      "size": 7090,
+      "sha": "d3b605b76718ae3a784068716795dd1b3c12639b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/expertStrategy.ts",
+      "mode": "100644",
+      "size": 37664,
+      "sha": "b9a5568cb630054f08304a66b2c527dcbce94149",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/formatsCodec.ts",
+      "mode": "100644",
+      "size": 43944,
+      "sha": "cbc4f931ae692e8e872de62ba25dd4c82713d3ad",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/fwhtRotation.ts",
+      "mode": "100644",
+      "size": 13632,
+      "sha": "409c4b0faee4d2bdce6fcc5ca1449da82dc42106",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/ggufCodec.ts",
+      "mode": "100644",
+      "size": 27887,
+      "sha": "95e661cec3e740ac30d07fdb89a14650d5e3bbaa",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/hfLiveLoader.ts",
+      "mode": "100644",
+      "size": 21073,
+      "sha": "9ddf5f3b35fac5608d08ef3c65cb71efd8536096",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/hfProxyCore.test.ts",
+      "mode": "100644",
+      "size": 18493,
+      "sha": "8c12a170c08c97cf7f80e348c031a7d82bd047fb",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/hfProxyCore.ts",
+      "mode": "100644",
+      "size": 56620,
+      "sha": "2ab79b9e2ec6e99bc35aead2309bc2e6d3df8017",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/hopeSolver.ts",
+      "mode": "100644",
+      "size": 17035,
+      "sha": "c548c87f39bac426dc9c91d955f83e3d3e3da803",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/layoutFingerprint.ts",
+      "mode": "100644",
+      "size": 10021,
+      "sha": "0c4f153e8381b5c66b139bef5a4bb23cdaed5893",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/localHessianQuant.ts",
+      "mode": "100644",
+      "size": 17841,
+      "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/meshExport.ts",
+      "mode": "100644",
+      "size": 9327,
+      "sha": "60676c0f344f1b06aeeb2486e9aa58f7a8ca7ad4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moeEngine.test.ts",
+      "mode": "100644",
+      "size": 24146,
+      "sha": "8fb8e57225763e77dfcde5b5477361e8566a9369",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moeEngine.ts",
+      "mode": "100644",
+      "size": 107069,
+      "sha": "4640651a22a264db33469fbecf4b71747ff46608",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moeHealthEngine.test.ts",
+      "mode": "100644",
+      "size": 12107,
+      "sha": "cb90aacd493b161e37bb82cb761c924ae5fade18",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moeHealthEngine.ts",
+      "mode": "100644",
+      "size": 84669,
+      "sha": "044161d562fafb28a69f687949faa1d098ee5ca7",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moex.test.ts",
+      "mode": "100644",
+      "size": 20978,
+      "sha": "28c0a61642ad71a5366fe9db4a78b739533d60d8",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moexCodec.test.ts",
+      "mode": "100644",
+      "size": 14621,
+      "sha": "cdc70dc7265258a3b9d5052624b7370e7963b188",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/moexCodec.ts",
+      "mode": "100644",
+      "size": 93080,
+      "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/neuron3DLayout.ts",
+      "mode": "100644",
+      "size": 59408,
+      "sha": "c354f38f18b52f2e890b1ed407f220cec2d0e7c5",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/patchAlgebra.ts",
+      "mode": "100644",
+      "size": 13470,
+      "sha": "7937c8d68e06422e5613deb1ba365f1b5cd11153",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase0-evaluator.test.ts",
+      "mode": "100644",
+      "size": 11513,
+      "sha": "48eb1bac444e7a0938a1fa5b458b92a59329e7bd",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase0-health.test.ts",
+      "mode": "100644",
+      "size": 6632,
+      "sha": "91de4d60dca9e8aa1dbf85614befb19c09cdd8a9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase0-moeEngine.test.ts",
+      "mode": "100644",
+      "size": 20443,
+      "sha": "b57c250d93d5dd33f6578f291d6a9b56304d1c77",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase0-profile.test.ts",
+      "mode": "100644",
+      "size": 4126,
+      "sha": "2d7da39ff982edd421ea663afecafa25bc4a3412",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase0-quant.test.ts",
+      "mode": "100644",
+      "size": 11966,
+      "sha": "67dd4da3f512fca2cce9bd1a200e7904592fc94d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase1-certificates.test.ts",
+      "mode": "100644",
+      "size": 14214,
+      "sha": "50a64b1adaae647f89fd7b9c5d40c67fd7d27ebc",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase1-evidence.test.ts",
+      "mode": "100644",
+      "size": 6116,
+      "sha": "20467ae8ccbdc91ad4143c1b7d227ceccbc8650d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase1-fingerprint.test.ts",
+      "mode": "100644",
+      "size": 7747,
+      "sha": "5a4201064d80cba9922eae565bd0828da0a75667",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase1-patchAlgebra.test.ts",
+      "mode": "100644",
+      "size": 6354,
+      "sha": "4868c234e56b32f77ed0119da5a540537fd314d4",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase1-structure.test.ts",
+      "mode": "100644",
+      "size": 5426,
+      "sha": "0edf54a046e190df895226b47c4c3303b0335465",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase2-aimer.test.ts",
+      "mode": "100644",
+      "size": 12636,
+      "sha": "ebb92be37156ed4e9cc8059527575aee7553ea2b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase2-live.test.ts",
+      "mode": "100644",
+      "size": 27975,
+      "sha": "34e4809c484eba7bb084f89a5d317fd8b52d17c7",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase2-router.test.ts",
+      "mode": "100644",
+      "size": 9712,
+      "sha": "6c312a64e36550c7fc82915c735e2883b77c5c01",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase2-spectral.test.ts",
+      "mode": "100644",
+      "size": 11465,
+      "sha": "f3380a97a539c09c20f6c1ca0aa7e5334eadde03",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase3-byot.test.ts",
+      "mode": "100644",
+      "size": 13879,
+      "sha": "3320c3063cf41cedc1fbf098f1f957c0bd596487",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase3-hope.test.ts",
+      "mode": "100644",
+      "size": 5196,
+      "sha": "a3b695642059c11d0ded8e1d98cca7a08e7b7972",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase3-matching.test.ts",
+      "mode": "100644",
+      "size": 12664,
+      "sha": "2e7675a8fa341bded1dbaf3e2416f25073e7ecf5",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase3-procrustes.test.ts",
+      "mode": "100644",
+      "size": 20799,
+      "sha": "923a9c3723dedaf60d369e3c89a57c545573bb92",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase4-fwht.test.ts",
+      "mode": "100644",
+      "size": 12248,
+      "sha": "e044208311ac3f5d6973ab805281798b81a9da52",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase4-integration.test.ts",
+      "mode": "100644",
+      "size": 11027,
+      "sha": "6d572cb8dc3069ebf233c80bd90b2c985e1b435d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase4-localhessian.test.ts",
+      "mode": "100644",
+      "size": 16224,
+      "sha": "32b0b6c6af89aee631a48e44668aa65d7912411e",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase4-quant.test.ts",
+      "mode": "100644",
+      "size": 19864,
+      "sha": "9cd953d5355d3d2c02d3aa1e9cf8b005a292e193",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase5-journalCerts.test.ts",
+      "mode": "100644",
+      "size": 3842,
+      "sha": "c2b723c2d9b05111ce55de46588ce60781a6e785",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/phase5-patchLedger.test.ts",
+      "mode": "100644",
+      "size": 7596,
+      "sha": "ecd114122946437639da6cace52b7fba088767e0",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/procrustesTransport.ts",
+      "mode": "100644",
+      "size": 24681,
+      "sha": "28c803071836164385fa4622f01cfcc568ca684b",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/quantCodecs.ts",
+      "mode": "100644",
+      "size": 112167,
+      "sha": "914483f1dac18477b85b4f2a35d58da4fb36dbaa",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/remediation.test.ts",
+      "mode": "100644",
+      "size": 42382,
+      "sha": "05e811cd47ed4092e5df19704e9e11c04604b7de",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/routerGeometry.ts",
+      "mode": "100644",
+      "size": 12440,
+      "sha": "8726a003e0c02210d35ca910df303cf577983bed",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/sha256.ts",
+      "mode": "100644",
+      "size": 6147,
+      "sha": "a0d1a2bfd35245542d7ab43950be00a4d8fb0d73",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/shape3D.ts",
+      "mode": "100644",
+      "size": 5081,
+      "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/structureVerifier.ts",
+      "mode": "100644",
+      "size": 22245,
+      "sha": "0eadd9a2f543a021747f0ac0115b85a2846dbc91",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/tensorEditor3DLayout.ts",
+      "mode": "100644",
+      "size": 24699,
+      "sha": "204444fbee0409da71d88eaae9b866771a943e25",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/tensorIO.ts",
+      "mode": "100644",
+      "size": 17709,
+      "sha": "f3a101fd743653b3e9c3425cb6fa36b6f2119229",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/types.ts",
+      "mode": "100644",
+      "size": 28011,
+      "sha": "c6596a096609748266613446b5d2ba11c0dca33a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/weightMath.ts",
+      "mode": "100644",
+      "size": 36146,
+      "sha": "ba696d48616771538b708d7480ef9a5cf43ffab9",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/core/wmapCodec.ts",
+      "mode": "100644",
+      "size": 27707,
+      "sha": "4176e185f3db641e73a5c9a051e2d22c742b1f4d",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/index.css",
+      "mode": "100644",
+      "size": 1253,
+      "sha": "855968daccd8c8bfe3d5e55aedce93fad279d044",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/main.tsx",
+      "mode": "100644",
+      "size": 159,
+      "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/src/state/useWeightLabStore.ts",
+      "mode": "100644",
+      "size": 163598,
+      "sha": "17656d5549b5f5f45860d8837cb6bf557446fafa",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/tsconfig.json",
+      "mode": "100644",
+      "size": 641,
+      "sha": "c606b97ae9d9e4a7ee5ecdca96c449f5ab0c0ad8",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/vite.config.ts",
+      "mode": "100644",
+      "size": 1962,
+      "sha": "fae246a4d398c458ecfd1625cc702a5201f472b3",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/w1.txt",
+      "mode": "100644",
+      "size": 36353,
+      "sha": "388c866c3fc3561788e9558b24892ffc570124b5",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/w2.txt",
+      "mode": "100644",
+      "size": 28881,
+      "sha": "16b982898db49ba123a44691c8798985cd207539",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/w3.txt",
+      "mode": "100644",
+      "size": 18379,
+      "sha": "b66c28979a1524b979542fb4b3dd19d939e66629",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "imports/W8SMITH2-/w4.txt",
+      "mode": "100644",
+      "size": 20370,
+      "sha": "9815cdfb34943ba39cc8edee30e7f9a706188d5a",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "notebooks/WeightLab-Basalt.ipynb",
+      "mode": "100644",
+      "size": 20247,
+      "sha": "5b2f78bd262ad5111376f085a3a20e4d147452e6",
+      "verifiedAt": "f9c2708392b0bb87b2ddbc4180305db6a2528b2a"
+    },
+    {
+      "path": "public/assets/aistudio/49059_40ff0529.jpg",
+      "mode": "100644",
+      "size": 101714,
+      "sha": "9ba7d218ed50f8db5a919cf8e06f025dfd4ff989",
+      "verifiedAt": "dddc925c654ed84e6fb35e275010a23710029e8a"
+    },
+    {
+      "path": "public/assets/aistudio/weightlab_master_plan_6569df18.md",
+      "mode": "100644",
+      "size": 41024,
+      "sha": "b6ffc761cd19d01d50b2c817573458a9fc877377",
+      "verifiedAt": "dddc925c654ed84e6fb35e275010a23710029e8a"
+    }
+  ]
 }
