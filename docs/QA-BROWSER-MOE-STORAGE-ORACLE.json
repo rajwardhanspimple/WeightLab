@@ -1,0 +1,2925 @@
+{
+  "granite": {
+    "headerSHA256": "e581e46ea7b775bd754b0ea1ee91ab30f4ad433af3c484b6825ace398d26d218",
+    "source": "granite/model.safetensors",
+    "descriptors": [
+      {
+        "name": "model.embed_tokens.weight",
+        "scope": "Global",
+        "ordinal": null,
+        "role": "Embedding",
+        "dtype": "BF16",
+        "shape": [
+          49155,
+          1024
+        ],
+        "byteOffset": 26392,
+        "byteLength": 100669440
+      },
+      {
+        "name": "model.layers.0.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 100695832,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.0.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 167804696,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.0.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 201359128,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.0.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 201424664,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.0.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 201426712,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.0.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 201428760,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.0.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 202477336,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.0.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 204574488,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.0.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 0,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 206671640,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.1.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 207720216,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.1.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 274829080,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.1.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 308383512,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.1.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 308449048,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.1.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 308451096,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.1.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 308453144,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.1.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 309501720,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.1.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 311598872,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.1.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 1,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 313696024,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.10.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 314744600,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.10.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 381853464,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.10.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 415407896,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.10.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 415473432,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.10.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 415475480,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.10.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 415477528,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.10.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 416526104,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.10.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 418623256,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.10.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 10,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 420720408,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.11.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 421768984,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.11.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 488877848,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.11.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 522432280,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.11.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 522497816,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.11.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 522499864,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.11.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 522501912,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.11.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 523550488,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.11.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 525647640,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.11.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 11,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 527744792,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.12.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 528793368,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.12.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 595902232,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.12.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 629456664,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.12.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 629522200,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.12.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 629524248,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.12.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 629526296,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.12.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 630574872,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.12.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 632672024,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.12.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 12,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 634769176,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.13.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 635817752,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.13.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 702926616,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.13.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 736481048,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.13.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 736546584,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.13.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 736548632,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.13.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 736550680,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.13.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 737599256,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.13.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 739696408,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.13.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 13,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 741793560,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.14.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 742842136,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.14.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 809951000,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.14.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 843505432,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.14.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 843570968,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.14.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 843573016,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.14.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 843575064,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.14.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 844623640,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.14.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 846720792,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.14.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 14,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 848817944,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.15.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 849866520,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.15.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 916975384,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.15.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 950529816,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.15.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 950595352,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.15.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 950597400,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.15.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 950599448,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.15.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 951648024,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.15.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 953745176,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.15.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 15,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 955842328,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.16.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 956890904,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.16.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1023999768,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.16.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1057554200,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.16.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1057619736,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.16.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1057621784,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.16.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1057623832,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.16.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1058672408,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.16.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1060769560,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.16.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 16,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1062866712,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.17.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1063915288,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.17.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1131024152,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.17.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1164578584,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.17.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1164644120,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.17.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1164646168,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.17.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1164648216,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.17.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1165696792,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.17.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1167793944,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.17.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 17,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1169891096,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.18.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1170939672,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.18.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1238048536,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.18.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1271602968,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.18.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1271668504,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.18.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1271670552,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.18.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1271672600,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.18.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1272721176,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.18.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1274818328,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.18.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 18,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1276915480,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.19.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1277964056,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.19.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1345072920,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.19.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1378627352,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.19.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1378692888,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.19.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1378694936,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.19.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1378696984,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.19.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1379745560,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.19.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1381842712,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.19.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 19,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1383939864,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.2.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1384988440,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.2.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1452097304,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.2.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1485651736,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.2.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1485717272,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.2.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1485719320,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.2.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1485721368,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.2.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1486769944,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.2.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1488867096,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.2.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 2,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1490964248,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.20.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1492012824,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.20.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1559121688,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.20.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1592676120,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.20.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1592741656,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.20.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1592743704,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.20.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1592745752,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.20.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1593794328,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.20.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1595891480,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.20.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 20,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1597988632,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.21.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1599037208,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.21.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1666146072,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.21.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1699700504,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.21.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1699766040,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.21.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1699768088,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.21.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1699770136,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.21.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1700818712,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.21.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1702915864,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.21.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 21,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1705013016,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.22.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1706061592,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.22.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1773170456,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.22.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1806724888,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.22.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1806790424,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.22.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1806792472,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.22.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1806794520,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.22.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1807843096,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.22.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1809940248,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.22.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 22,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1812037400,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.23.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1813085976,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.23.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1880194840,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.23.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 1913749272,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.23.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1913814808,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.23.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 1913816856,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.23.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1913818904,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.23.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1914867480,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.23.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 1916964632,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.23.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 23,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 1919061784,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.3.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 1920110360,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.3.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 1987219224,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.3.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2020773656,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.3.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2020839192,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.3.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2020841240,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.3.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2020843288,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.3.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2021891864,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.3.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2023989016,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.3.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 3,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2026086168,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.4.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2027134744,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.4.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2094243608,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.4.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2127798040,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.4.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2127863576,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.4.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2127865624,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.4.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2127867672,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.4.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2128916248,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.4.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2131013400,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.4.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 4,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2133110552,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.5.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2134159128,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.5.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2201267992,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.5.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2234822424,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.5.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2234887960,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.5.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2234890008,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.5.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2234892056,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.5.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2235940632,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.5.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2238037784,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.5.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 5,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2240134936,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.6.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2241183512,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.6.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2308292376,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.6.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2341846808,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.6.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2341912344,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.6.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2341914392,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.6.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2341916440,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.6.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2342965016,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.6.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2345062168,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.6.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 6,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2347159320,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.7.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2348207896,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.7.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2415316760,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.7.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2448871192,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.7.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2448936728,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.7.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2448938776,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.7.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2448940824,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.7.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2449989400,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.7.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2452086552,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.7.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 7,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2454183704,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.8.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2455232280,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.8.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2522341144,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.8.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2555895576,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.8.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2555961112,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.8.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2555963160,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.8.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2555965208,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.8.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2557013784,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.8.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2559110936,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.8.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 8,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2561208088,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.9.block_sparse_moe.input_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          1024
+        ],
+        "byteOffset": 2562256664,
+        "byteLength": 67108864
+      },
+      {
+        "name": "model.layers.9.block_sparse_moe.output_linear.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Expert",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024,
+          512
+        ],
+        "byteOffset": 2629365528,
+        "byteLength": 33554432
+      },
+      {
+        "name": "model.layers.9.block_sparse_moe.router.layer.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Router",
+        "dtype": "BF16",
+        "shape": [
+          32,
+          1024
+        ],
+        "byteOffset": 2662919960,
+        "byteLength": 65536
+      },
+      {
+        "name": "model.layers.9.input_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2662985496,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.9.post_attention_layernorm.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2662987544,
+        "byteLength": 2048
+      },
+      {
+        "name": "model.layers.9.self_attn.k_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2662989592,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.layers.9.self_attn.o_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2664038168,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.9.self_attn.q_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          1024,
+          1024
+        ],
+        "byteOffset": 2666135320,
+        "byteLength": 2097152
+      },
+      {
+        "name": "model.layers.9.self_attn.v_proj.weight",
+        "scope": "Language layer",
+        "ordinal": 9,
+        "role": "Attention",
+        "dtype": "BF16",
+        "shape": [
+          512,
+          1024
+        ],
+        "byteOffset": 2668232472,
+        "byteLength": 1048576
+      },
+      {
+        "name": "model.norm.weight",
+        "scope": "Global",
+        "ordinal": null,
+        "role": "Norm",
+        "dtype": "BF16",
+        "shape": [
+          1024
+        ],
+        "byteOffset": 2669281048,
+        "byteLength": 2048
+      }
+    ],
+    "expectedExecutionEdges": 0
+  },
+  "qwenKnownHandleOnly": [
+    {
+      "name": "model.language_model.layers.0.mlp.experts.gate_up_proj",
+      "shard": "00001",
+      "headerSHA256": "69c3b8c645af1e7abc1cd7b02224c7e68571e10e2c15d3b638173d42aa407995",
+      "scope": "Language layer",
+      "ordinal": 0,
+      "role": "Expert",
+      "dtype": "BF16",
+      "shape": [
+        256,
+        1024,
+        2048
+      ],
+      "byteOffset": 1084230432,
+      "byteLength": 1073741824
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.experts.down_proj",
+      "shard": "00002",
+      "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+      "scope": "Language layer",
+      "ordinal": 0,
+      "role": "Expert",
+      "dtype": "BF16",
+      "shape": [
+        256,
+        2048,
+        512
+      ],
+      "byteOffset": 371536,
+      "byteLength": 536870912
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.gate.weight",
+      "shard": "00002",
+      "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+      "scope": "Language layer",
+      "ordinal": 0,
+      "role": "Router",
+      "dtype": "BF16",
+      "shape": [
+        256,
+        2048
+      ],
+      "byteOffset": 537242448,
+      "byteLength": 1048576
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.shared_expert.gate_proj.weight",
+      "shard": "00002",
+      "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+      "scope": "Language layer",
+      "ordinal": 0,
+      "role": "Shared expert projection",
+      "dtype": "BF16",
+      "shape": [
+        512,
+        2048
+      ],
+      "byteOffset": 540388176,
+      "byteLength": 2097152
+    },
+    {
+      "name": "model.language_model.layers.0.mlp.shared_expert_gate.weight",
+      "shard": "00002",
+      "headerSHA256": "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5",
+      "scope": "Language layer",
+      "ordinal": 0,
+      "role": "Shared gate",
+      "dtype": "BF16",
+      "shape": [
+        1,
+        2048
+      ],
+      "byteOffset": 544582480,
+      "byteLength": 4096
+    }
+  ],
+  "notes": "Qwen partial original header only, not full checkpoint or all scope-role claims.",
+  "prescoringCorrection": "Separate shared expert gate and shared expert projection from routed router and expert slots; explicit native known naming, corrected before any new browser implementation was reviewed.",
+  "purpose": "Independent pre-candidate metadata-only actual Granite Instruct original full-header roles and five explicit Qwen3.6 original partial-header handles. No Qwen full checkpoint or inference claim.",
+  "independentPrescoreSHA256": "399ae94228c361c1a1017e665571aac4cd707ba90f78f2ee470aeaa2560f5d89"
+}

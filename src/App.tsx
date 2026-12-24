@@ -412,6 +412,7 @@ export default function App() {
                             editRevision={journal.length + hydrationRevision}
                             getResolvedRawBytes={getResolvedRawBytes}
                             getResolvedFloats={getResolvedFloats}
+                            getResolvedDtype={promotedDtypes.size?getResolvedDtype:undefined}
                             onSelectTensor={selectTensor}
                             onOpenTensor3DEditor={(name) => {
                               selectTensor(name);

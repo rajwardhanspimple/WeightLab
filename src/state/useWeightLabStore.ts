@@ -32,7 +32,6 @@ import {
 } from '../core/expertStrategy';
 import {
   createTensorIO,
-  decodePackedFp4,
 } from '../core/tensorIO';
 import {
   ComparativeExpertProfileReport,
@@ -700,12 +699,9 @@ export function useWeightLabStore() {
             try {
               const head = await t.source.readSlice(t.byteOffset, t.byteOffset + targetLen);
               t.previewBytes = head;
-              // Compute a fast sampled RMS from the first 1-2 blocks (decode packed U8 FP4 accurately; never fake 0.16)
-              const sampleElems = Math.min(t.elementCount, Math.max(64, spec.blockElements * 2));
-              const sampleFloats =
-                t.dtype === 'U8'
-                  ? decodePackedFp4(head, undefined, 1.0, Math.min(512, sampleElems * 2))
-                  : decodeTensorBytesToFloat32(head, t.dtype, sampleElems, 512);
+              // Unknown U8 is encoded storage, not evidence of a specific FP4 operator.
+              const sampleElems=Math.min(t.elementCount,Math.max(64,spec.blockElements*2));
+              const sampleFloats=t.dtype==='U8'||t.isRawOnly?new Float32Array(0):decodeTensorBytesToFloat32(head,t.dtype,sampleElems,512);
               let sumSq = 0;
               let cnt = 0;
               for (let k = 0; k < sampleFloats.length; k++) {
@@ -831,12 +827,13 @@ export function useWeightLabStore() {
     [activateModel, showToast],
   );
 
+  const modelTensorByName=useMemo(()=>new Map((model?.tensors??[]).map(t=>[t.name,t])),[model]);
   const getBaseFloats = useCallback(
     (tensorName: string): Float32Array => {
       if (!model) return new Float32Array(0);
       const cached = baseFloatCacheRef.current.get(tensorName);
       if (cached) return cached;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec) return new Float32Array(0);
       if (rec.wmapTile) return rec.wmapTile.signedMean;
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
@@ -845,7 +842,7 @@ export function useWeightLabStore() {
       putBaseFloatLru(tensorName, decoded, selectedTensorName);
       return decoded;
     },
-    [model, hydrationRevision, putBaseFloatLru, selectedTensorName],
+    [model, modelTensorByName, hydrationRevision, putBaseFloatLru, selectedTensorName],
   );
 
   const getResolvedFloats = useCallback(
@@ -861,9 +858,9 @@ export function useWeightLabStore() {
     (tensorName: string): Uint8Array | undefined => {
       const lru = rawLruCacheRef.current.get(tensorName);
       if (lru) return lru;
-      return model?.tensors.find((t) => t.name === tensorName)?.rawBytes;
+      return modelTensorByName.get(tensorName)?.rawBytes;
     },
-    [model, hydrationRevision],
+    [modelTensorByName, hydrationRevision],
   );
 
   const getResolvedRawBytes = useCallback(
@@ -872,19 +869,19 @@ export function useWeightLabStore() {
       if (over) return over;
       const lru = rawLruCacheRef.current.get(tensorName);
       if (lru) return lru;
-      const rec = model?.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       return rec?.rawBytes ?? new Uint8Array(0);
     },
-    [model, rawOverlays, hydrationRevision],
+    [modelTensorByName, rawOverlays, hydrationRevision],
   );
 
   const getResolvedDtype = useCallback(
     (tensorName: string): string => {
       const prom = promotedDtypes.get(tensorName);
       if (prom) return prom;
-      return model?.tensors.find((t) => t.name === tensorName)?.dtype ?? 'F32';
+      return modelTensorByName.get(tensorName)?.dtype ?? 'F32';
     },
-    [model, promotedDtypes],
+    [modelTensorByName, promotedDtypes],
   );
 
   const activeTensor: TensorRecord | null = useMemo(() => {

@@ -26,6 +26,7 @@ import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
   encodeFloat32ToTensorBytes,
+  getDtypeSpecForName,
   inspectTensorBlock,
   patchQuantizedBlockField,
   quantizeBlock,
@@ -39,6 +40,7 @@ import {
   ggufNeToLogicalShape,
   GGUFValueType,
   logicalShapeToGgufNe,
+  UnifiedModel,
 } from './types';
 import {
   applyBulkOp,
@@ -50,6 +52,15 @@ import {
   verifyStreamingExportIntegrity,
 } from './weightMath';
 import { parseWmap, recordWmap, resolveBaseTensorFloats } from './wmapCodec';
+
+/** Real virtual-fixture geometry is preserved, but glyph coverage is limited to each tensor's own hydrated prefix. */
+function assertOwnOverview(scene:ReturnType<typeof buildBinary3DSceneData>,model:UnifiedModel,targetName:string,targetRaw:Uint8Array){
+  assert.equal(scene.volumes.length,model.tensors.length);
+  assert.equal(scene.totalRepresentedBytes,model.tensors.reduce((a,t)=>a+t.byteLength,0));
+  let totalOwnBytes=0,completeOwn=0;
+  for(const v of scene.volumes){const t=model.tensors.find(t=>t.name===v.tensor.name)!;const own=t.name===targetName?targetRaw:t.previewBytes??new Uint8Array(0);const actualBytes=Math.min(own.byteLength,t.byteLength);const spec=getDtypeSpecForName(t.dtype);const actualElements=Math.min(t.elementCount,Math.floor(actualBytes/spec.bytesPerBlock)*spec.blockElements);assert.equal(v.byteLength,actualBytes,t.name);assert.equal(v.observedElements,actualElements,t.name);assert.ok(v.glyphCount<=actualElements,t.name+' must not invent coordinates');totalOwnBytes+=actualBytes;completeOwn+=actualElements;}
+  assert.equal(scene.observedSourceBytes,totalOwnBytes);assert.equal(scene.observedScalarPositions,completeOwn);assert.equal(scene.isExact100Percent,false);assert.equal(scene.conduitPoints.length,0);assert.ok(scene.glyphCount>0&&scene.glyphCount<=Math.min(MAX_EXACT_3D_WEIGHTS,completeOwn));
+}
 
 test('LogicalShape reverses GGUF ne[] consistently', () => {
   assert.deepEqual(ggufNeToLogicalShape([256, 64]), [64, 256]);
@@ -339,7 +350,8 @@ test('3D binary text layout places 100% of every weight faithfully in stack, byt
   assert.equal(arch.positions.length, arch.glyphCount * 3);
   assert.equal(arch.scaleChar.length, arch.glyphCount * 2);
   assert.equal(arch.colorsU8.length, arch.glyphCount * 3);
-  assert.ok(arch.cornerTickPoints.length > 0 && arch.conduitPoints.length > 0);
+  assert.ok(arch.cornerTickPoints.length > 0);
+  assert.equal(arch.conduitPoints.length,0,'stored descriptors do not establish execution edges');
   let zeros = 0;
   let ones = 0;
   for (let i = 0; i < arch.glyphCount; i++) {
@@ -609,7 +621,7 @@ test('1.22 GB 24-layer Inkling-2-Mini preset parses via zero-RAM streaming, scal
     getResolvedFloats: getFloats,
   });
   assert.equal(stack.isExact100Percent, false);
-  assert.ok(stack.glyphCount > 50_000 && stack.glyphCount <= MAX_EXACT_3D_WEIGHTS);
+  assertOwnOverview(stack,big,qProj.name,qRaw);
   assert.ok(stack.totalRepresentedBytes > 1_000_000_000);
 
   const exploded = buildBinary3DSceneData({
@@ -624,7 +636,7 @@ test('1.22 GB 24-layer Inkling-2-Mini preset parses via zero-RAM streaming, scal
     getResolvedFloats: getFloats,
   });
   assert.equal(exploded.plateFrames.length, 26, 'EMBD + 24 transformer blocks + HEAD = 26 exploded plates');
-  assert.ok(exploded.glyphCount <= MAX_EXACT_3D_WEIGHTS);
+  assertOwnOverview(exploded,big,qProj.name,qRaw);
   assert.ok(exploded.sceneBounds.maxY - exploded.sceneBounds.minY > 40);
 
   // Zero-RAM streaming export + SHA-256 spot-check verification with 1 patched byte in blk.0.attn_q.weight
@@ -874,7 +886,11 @@ test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work ac
   assert.equal(bigTensorExact.modelShape, 'sphere');
   assert.equal(bigTensorExact.exactPage, 1);
   assert.equal(bigTensorExact.exactWindowStart, 262_144);
-  assert.equal(bigTensorExact.glyphCount, 262_144);
+  assert.equal(bigTensorExact.glyphCount,0,'later page is unavailable from own prefix, never modulo repeated');
+  const q=big.tensors.find(t=>t.name==='blk.0.attn_q.weight')!;
+  const ownFull=await q.source!.readSlice(q.byteOffset,q.byteOffset+q.byteLength);
+  const hydratedPage=buildBinary3DSceneData({model:big,selectedTensorName:q.name,modifiedTensorNames:new Set(),glyphMode:'bits',layoutMode:'architecture',modelShape:'sphere',lodScope:'exact-tensor',exactPage:1,colorMode:'role',colormap:'cyan_amber',getResolvedRawBytes:n=>n===q.name?ownFull:new Uint8Array(),getResolvedFloats:()=>new Float32Array(0)});
+  assert.equal(hydratedPage.glyphCount,262144,'same exact page with actual hydrated bytes still renders completely');
   assert.ok(bigTensorExact.totalExactPages > 1);
   assert.equal(bigTensorExact.isExact100Percent, false, 'Paged multi-page exact-tensor view must not claim 100% full-model exactness');
 
@@ -954,7 +970,7 @@ test('Inkling-2-Mini 2B full parameters load fast with pre-populated previews, b
   const tTotal = performance.now() - t0;
 
   assert.equal(scene3D.volumes.length, 219);
-  assert.ok(scene3D.glyphCount > 500_000, `Expected >500K glyphs, got ${scene3D.glyphCount}`);
+  assertOwnOverview(scene3D,big,qProj.name,qRaw);
   assert.ok(tLoad < 500, `Inkling-2-Mini streaming parse took too long: ${tLoad.toFixed(1)}ms`);
   assert.ok(tTotal < 2500, `Full Inkling-2-Mini boot + hydrate + stats + 1M-glyph 3D layout took too long: ${tTotal.toFixed(1)}ms`);
 });
@@ -1007,7 +1023,7 @@ test('Inkling-2-Mini 26B full parameters (48L, 26.07B params, 435 tensors, 15.72
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 435);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,model26b,qProj.name,qRaw);
 
   // Build 100% Exact 3D Neurons (2,166,784 exact neurons across 48L + EMBD + HEAD!)
   const neurons3D = buildNeuron3DSceneData({
@@ -1131,7 +1147,7 @@ test('NVFP4 Inkling-2-Mini 26B streams fast with NVFP4 linear projections, >14 G
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 435);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,model,qProj.name,qRaw);
 
   const neurons3D = buildNeuron3DSceneData({
     model,
@@ -1206,7 +1222,7 @@ test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 
     getResolvedFloats: (n) => (n === qProj.name ? qFloats : new Float32Array(0)),
   });
   assert.equal(scene3D.volumes.length, 579);
-  assert.ok(scene3D.glyphCount > 500_000 && scene3D.glyphCount <= 1_000_000);
+  assertOwnOverview(scene3D,qwen,qProj.name,qRaw);
 
   // Build 100% Exact 3D Neurons (151936*2 + 48*(2048 + 4096 + 7168) = 942,848 exact neurons!)
   const neurons3D = buildNeuron3DSceneData({

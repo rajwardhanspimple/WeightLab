@@ -44,6 +44,7 @@
     "vite.config.ts",
     "scripts/verify-native-browser-exchange.ts",
     "scripts/verify-physical-atlas.ts",
+    "scripts/verify-physical-coverage.ts",
     "scripts/verify-framed-metadata.ts"
   ]
 }
