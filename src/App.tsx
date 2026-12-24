@@ -23,6 +23,7 @@ import { DEMO_FIXTURES } from './core/demoModels';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, and export modal.
+const LocalPhysicalMoEEntry=lazy(()=>import('./components/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
 const MoEWorkspace = lazy(() =>
   import('./components/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
 );
@@ -72,6 +73,21 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
+  // View-only panel preferences. The active model, tensor, editor selection,
+  // and canvas instance remain owned by the existing Studio/store.
+  const [compactStudio,setCompactStudio]=useState(()=>window.innerWidth<1180);
+  const [leftPanel,setLeftPanel]=useState(true),[rightPanel,setRightPanel]=useState(true);
+  const [compactPanel,setCompactPanel]=useState<'left'|'right'|null>(null);
+  const [canvasFocus,setCanvasFocus]=useState(false);
+  useEffect(()=>{const resize=()=>setCompactStudio(window.innerWidth<1180);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
+  const visibleLeft=!canvasFocus&&(compactStudio?compactPanel==='left':leftPanel),visibleRight=!canvasFocus&&(compactStudio?compactPanel==='right':rightPanel);
+  const togglePane=(p:'left'|'right')=>{
+    if(canvasFocus)setCanvasFocus(false);
+    if(compactStudio)setCompactPanel(v=>canvasFocus?p:v===p?null:p);
+    else if(p==='left')setLeftPanel(v=>canvasFocus?true:!v);
+    else setRightPanel(v=>canvasFocus?true:!v);
+  };
+
 
   const {
     model,
@@ -149,6 +165,8 @@ export default function App() {
     loadWmapBytesStandalone,
   } = store;
 
+  const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
+  useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
@@ -156,10 +174,21 @@ export default function App() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
+  useEffect(()=>{
+    const keyboard=(e:KeyboardEvent)=>{
+      if(workspaceTab!=='studio')return;
+      const t=e.target as HTMLElement|null;
+      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
+      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){e.preventDefault();setCompactPanel(null);}
+    };
+    window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
+  },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
+
   // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (readOnlyLocalMoE || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -185,7 +214,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [journal.length, redoStack.length, undo, redo]);
+  }, [journal.length, redoStack.length, undo, redo,readOnlyLocalMoE]);
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
@@ -193,7 +222,8 @@ export default function App() {
       <TopBar
         activeTab={workspaceTab}
         onSelectTab={setWorkspaceTab}
-        onOpenExport={() => setExportOpen(true)}
+        onOpenExport={() => {if(!readOnlyLocalMoE)setExportOpen(true);}}
+        readOnlyAtlas={readOnlyLocalMoE}
         editCount={journal.length}
       />
 
@@ -269,10 +299,19 @@ export default function App() {
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
             {workspaceTab === 'studio' && (
-              <>
-                <LeftExplorer store={store} />
-
-                <section className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden" data-testid="studio-pane-shell">
+                <nav aria-label="Studio canvas and panels" className="h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 flex items-center gap-2 text-xs">
+                  <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
+                  <button type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
+                  <button type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
+                  <div className="flex-1 min-w-0 truncate text-slate-400 font-mono" title={selectedTensorName??''}>{selectedTensorName??'Select a source tensor'}</div>
+                  <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus} title="Alt+5 · Focus or restore canvas" onClick={()=>setCanvasFocus(v=>!v)} className="px-2 py-1 rounded border border-teal-700 text-teal-200 whitespace-nowrap">{canvasFocus?'Restore panels':'Focus canvas'}</button>
+                </nav>
+                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
+                  <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
+                    <LeftExplorer store={store} />
+                  </div>
+                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
                   {/* Studio Lens Bar */}
                   <div className="h-11 shrink-0 px-3 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">
@@ -514,6 +553,7 @@ export default function App() {
                   </div>
                 </section>
 
+                <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
@@ -538,7 +578,9 @@ export default function App() {
                   onPromotePrecision={promoteTensorPrecision}
                   onRevertTensor={revertTensor}
                 />
-              </>
+                </div>
+                </div>
+              </div>
             )}
 
             {/* Lazy-loaded secondary workspaces */}
@@ -554,7 +596,8 @@ export default function App() {
                 }
               >
                 {/* Mixture of Experts 3D & Cross-Model Binary Transfer Workspace */}
-                {workspaceTab === 'moe' && (
+                {workspaceTab === 'moe' && (readOnlyLocalMoE?
+                  <LocalPhysicalMoEEntry model={model} onOpenFiles={store.loadLocalFiles} onReturn={()=>setWorkspaceTab('studio')}/> :
                   <MoEWorkspace
                     store={store}
                     onOpenExport={() => setExportOpen(true)}
@@ -638,7 +681,7 @@ export default function App() {
       </main>
 
       {/* Export, SHA-256 Verification, .wmap Recorder & 3D Mesh Modal */}
-      {model && exportOpen && (
+      {model && exportOpen && !readOnlyLocalMoE && (
         <Suspense fallback={null}>
           <ExportVerifyModal
             key={model.id}
