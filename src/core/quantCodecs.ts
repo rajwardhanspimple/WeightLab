@@ -2337,6 +2337,15 @@ export function getDtypeSpecForName(dtype: string) {
   };
 }
 
+/** Exact complete own stored block for a declared physical matrix coordinate; no clipping or nearest-byte fallback. */
+export function storedBlockAddress(logicalShape:number[],dtype:string,row:number,col:number,outerIndex:number,rawLength:number){
+ const {rows,cols,outerDims}=getMatrixDims(logicalShape),outer=outerDims.reduce((a,b)=>a*b,1),spec=getDtypeSpecForName(dtype);
+ if(![row,col,outerIndex,rawLength,rows,cols,outer].every(Number.isSafeInteger)||row<0||row>=rows||col<0||col>=cols||outerIndex<0||outerIndex>=outer||rawLength<0||spec.blockElements<=0||spec.bytesPerBlock<=0)return null;
+ const flatIndex=(outerIndex*rows+row)*cols+col,blockIndex=Math.floor(flatIndex/spec.blockElements),blockStartByte=blockIndex*spec.bytesPerBlock,blockEndByte=blockStartByte+spec.bytesPerBlock;
+ if(!Number.isSafeInteger(flatIndex)||!Number.isSafeInteger(blockEndByte)||blockEndByte>rawLength)return null;
+ return {flatIndex,blockIndex,indexInBlock:flatIndex%spec.blockElements,blockStartByte,blockEndByte,blockElements:spec.blockElements,blockByteLength:spec.bytesPerBlock};
+}
+
 export function inspectTensorBlock(
   tensorName: string,
   rawBytes: Uint8Array,
@@ -2348,20 +2357,11 @@ export function inspectTensorBlock(
   tensorBaseOffset: number,
 ): BlockInspectionResult {
   const upper = dtype.toUpperCase();
-  const { rows, cols } = getMatrixDims(logicalShape);
-  const safeRow = Math.max(0, Math.min(rows - 1, row));
-  const safeCol = Math.max(0, Math.min(cols - 1, col));
-  const flatIndex = outerIndex * rows * cols + safeRow * cols + safeCol;
-
-  const spec = getDtypeSpecForName(upper);
-  const blockElements = Math.max(1, spec.blockElements);
-  const blockByteLength = Math.max(1, spec.bytesPerBlock);
-  const blockIndex = Math.floor(flatIndex / blockElements);
-  const indexInBlock = flatIndex % blockElements;
-  const blockStartByte = blockIndex * blockByteLength;
-  const blockBytes = new Uint8Array(
-    rawBytes.subarray(blockStartByte, Math.min(rawBytes.length, blockStartByte + blockByteLength)),
-  );
+  const {rows,cols}=getMatrixDims(logicalShape),safeRow=row,safeCol=col;
+  const address=storedBlockAddress(logicalShape,upper,row,col,outerIndex,rawBytes.length);
+  if(!address)throw new RangeError("Selected coordinate has no complete own stored block");
+  const {flatIndex,blockElements,blockByteLength,blockIndex,indexInBlock,blockStartByte,blockEndByte}=address;
+  const blockBytes=new Uint8Array(rawBytes.subarray(blockStartByte,blockEndByte));
 
   const blastRadiusCoords: [number, number][] = [];
   const blockFlatStart = blockIndex * blockElements;

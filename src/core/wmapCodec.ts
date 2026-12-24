@@ -21,6 +21,7 @@ import {
   TensorStats,
   UnifiedModel,
   WmapTileData,
+  WmapPatternScope,
 } from './types';
 import { computeLodChannels, computeTensorStats, sha256Bytes, sha256Hex } from './weightMath';
 
@@ -89,6 +90,7 @@ interface WmapTensorManifest {
   tile_lod_dims: [number, number];
   min_val: number;
   max_val: number;
+  pattern_scope?: WmapPatternScope;
 }
 
 interface WmapSkeleton {
@@ -111,7 +113,7 @@ interface WmapSkeleton {
 export async function recordWmap(
   model: UnifiedModel,
   getResolvedFloats: (tensorName: string) => Float32Array,
-  options: { resolution: 32 | 64 | 128; includeGradients?: boolean } = { resolution: 64 },
+  options: { resolution: 32 | 64 | 128; includeGradients?: boolean; modifiedTensorNames?: ReadonlySet<string>; unresolvedComposedEdits?:ReadonlySet<string>; effectiveDtypes?:ReadonlyMap<string,string> } = { resolution: 64 },
 ): Promise<{ bytes: Uint8Array; tensorCount: number; compressionRatio: number }> {
   const manifestTensors: WmapTensorManifest[] = [];
   const payloadChunks: Uint8Array[] = [];
@@ -132,36 +134,40 @@ export async function recordWmap(
       tile = t.wmapTile;
       stats = t.wmapStats;
     } else {
+      if(options.unresolvedComposedEdits?.has(t.name))throw new TensorDataUnavailableError(t.name,"Materialize current composed/ expert edits in a new checkpoint and reopen before recording its full pattern");
+      if(t.isRawOnly||t.dtype==="U8")throw new TensorDataUnavailableError(t.name,"Raw-only or unverified packed source cannot supply a scalar pattern");
       let vals = getResolvedFloats(t.name);
-      if (vals.length === 0 && t.elementCount > 0) {
-        if (io.hasByteSource(t.name)) {
-          vals = await io.readAllFloats(t.name);
-        } else {
-          throw new TensorDataUnavailableError(
-            t.name,
-            'Cannot record .wmap snapshot from an unhydrated tensor with no ByteSliceSource',
-          );
-        }
+      if(vals.length!==t.elementCount){
+        if(options.modifiedTensorNames?.has(t.name))throw new TensorDataUnavailableError(t.name,"Partial edited window cannot attest to the complete current tensor; export checked current checkpoint and reopen");
+        if(t.elementCount>16*1024*1024||t.byteLength>128*1024*1024)throw new TensorDataUnavailableError(t.name,"Full original pattern exceeds bounded 64 MiB decoded / 128 MiB source read; no partial snapshot written");
+        if(!io.hasByteSource(t.name)||t.elementCount<=0)throw new TensorDataUnavailableError(t.name,"Cannot record .wmap snapshot from an unhydrated tensor with no complete ByteSliceSource");
+        const raw=t.source?await t.source.readSlice(t.byteOffset,t.byteOffset+t.byteLength):await io.readAllBytes(t.name);
+        if(raw.byteLength!==t.byteLength)throw new TensorDataUnavailableError(t.name,"Short complete original source read; no partial snapshot written");
+        const all=decodeTensorBytesToFloat32(raw,t.dtype,t.elementCount);
+        if(all.length!==t.elementCount||vals.length>all.length)throw new TensorDataUnavailableError(t.name,"Complete decode does not match declared scalar geometry");
+        for(let i=0;i<vals.length;i++)if(!Object.is(vals[i],all[i]))throw new TensorDataUnavailableError(t.name,"Resolved prefix differs from original source; materialize current edits before recording");
+        vals=all;
       }
-      stats = computeTensorStats(vals, undefined, t.logicalShape);
-      const { rows, cols } = getMatrixDims(t.logicalShape);
-      const targetR = Math.min(rows, options.resolution);
-      const targetC = Math.min(cols, options.resolution);
-      tile = computeLodChannels(vals, t.logicalShape, targetR, targetC);
+      if(t.elementCount<=0||vals.length!==t.elementCount)throw new TensorDataUnavailableError(t.name,"No complete nonempty scalar pattern");
+      for(const x of vals)if(!Number.isFinite(x))throw new TensorDataUnavailableError(t.name,"Nonfinite scalar pattern cannot be represented by finite WMAP v1 channels; no artifact written");
+      stats=computeTensorStats(vals,undefined,t.logicalShape);
+      const {rows,cols,outerDims}=getMatrixDims(t.logicalShape),outerCount=outerDims.reduce((a,b)=>a*b,1);
+      const targetR=Math.min(rows,options.resolution),targetC=Math.min(cols,options.resolution);
+      tile=computeLodChannels(vals,t.logicalShape,targetR,targetC,"all");
+      tile.patternScope={kind:"complete-all-outer",outerCount,observedScalarCount:vals.length,declaredScalarCount:t.elementCount};
+      for(const channel of [tile.absMax,tile.signedMean,tile.stdDev])for(const x of channel)if(!Number.isFinite(x))throw new TensorDataUnavailableError(t.name,"Pooled Float32 channel exceeds finite WMAP v1 contract");
     }
 
     const cellCount = tile.rows * tile.cols;
     // Pack 3 Float32 channels: absMax, signedMean, stdDev
     const chunk = new Uint8Array(cellCount * 3 * 4);
-    const fView = new Float32Array(chunk.buffer);
-    fView.set(tile.absMax, 0);
-    fView.set(tile.signedMean, cellCount);
-    fView.set(tile.stdDev, cellCount * 2);
+    const wire=new DataView(chunk.buffer);
+    for(const [channel,values] of [tile.absMax,tile.signedMean,tile.stdDev].entries())for(let i=0;i<cellCount;i++)wire.setFloat32((channel*cellCount+i)*4,values[i],true);
 
     manifestTensors.push({
       name: t.name,
       logical_shape: t.logicalShape,
-      dtype: t.dtype,
+      dtype: options.effectiveDtypes?.get(t.name)??t.dtype,
       layer_idx: t.layerIndex,
       role: t.role,
       stats,
@@ -169,6 +175,7 @@ export async function recordWmap(
       tile_lod_dims: [tile.rows, tile.cols],
       min_val: tile.minVal,
       max_val: tile.maxVal,
+      pattern_scope:tile.patternScope??{kind:"legacy-unknown"},
     });
 
     payloadChunks.push(chunk);
@@ -278,8 +285,9 @@ export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: stri
     ) {
       throw new Error(`Corrupted .wmap tile offset for tensor "${tm.name}" (out of payload bounds)`);
     }
-    const chunkSlice = payloadBytes.slice(tm.tile_offset, tm.tile_offset + chunkByteLen);
-    const fView = new Float32Array(chunkSlice.buffer, chunkSlice.byteOffset, cellCount * 3);
+    // Explicit little-endian wire read; accepts ordinary or unaligned Uint8Array/Buffer views.
+    const chunkView=new DataView(payloadBytes.buffer,payloadBytes.byteOffset+tm.tile_offset,chunkByteLen),fView=new Float32Array(cellCount*3);
+    for(let i=0;i<fView.length;i++)fView[i]=chunkView.getFloat32(i*4,true);
 
     const wmapTile: WmapTileData = {
       rows: r,
@@ -289,8 +297,13 @@ export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: stri
       stdDev: new Float32Array(fView.subarray(cellCount * 2, cellCount * 3)),
       minVal: tm.min_val,
       maxVal: tm.max_val,
+      patternScope:tm.pattern_scope??{kind:"legacy-unknown"},
     };
 
+    const scope=wmapTile.patternScope!;
+    if(scope.kind==="complete-all-outer"){const d=getMatrixDims(tm.logical_shape),total=computeElementCount(tm.logical_shape),outer=d.outerDims.reduce((a,b)=>a*b,1);if(scope.outerCount!==outer||scope.declaredScalarCount!==total||scope.observedScalarCount!==total||tm.stats.count!==total||[...wmapTile.absMax,...wmapTile.signedMean,...wmapTile.stdDev].some(x=>!Number.isFinite(x)))throw new Error("Inconsistent claimed complete WMAP pattern");}
+    else if(scope.kind==="sample-prefix"&&(!Number.isSafeInteger(scope.observedScalarCount)||scope.observedScalarCount<0||scope.declaredScalarCount!==computeElementCount(tm.logical_shape)||scope.observedScalarCount>scope.declaredScalarCount))throw new Error("Invalid WMAP sample scope");
+    else if(!["sample-prefix","unavailable","legacy-unknown"].includes(scope.kind))throw new Error("Unknown WMAP pattern scope");
     const inferred = inferTensorLayerAndRole(tm.name);
     tensors.push({
       name: tm.name,
@@ -631,6 +644,7 @@ export async function recordMoEWmap(options: {
       stats = computeTensorStats(sampled, undefined, t.logicalShape);
       const side = Math.max(1, Math.min(8, Math.floor(Math.sqrt(sampled.length))));
       tile = computeLodChannels(sampled, [Math.ceil(sampled.length / side), side], side, side);
+      tile.patternScope={kind:"sample-prefix",observedScalarCount:sampled.length,declaredScalarCount:t.elementCount};
     } else {
       tile = {
         rows: 1,
@@ -640,6 +654,7 @@ export async function recordMoEWmap(options: {
         stdDev: new Float32Array([0]),
         minVal: 0,
         maxVal: 0,
+        patternScope:{kind:"unavailable"},
       };
       stats = {
         count: 0,
@@ -666,10 +681,8 @@ export async function recordMoEWmap(options: {
     const c = tile.cols;
     const cellCount = r * c;
     const chunk = new Uint8Array(cellCount * 3 * 4);
-    const fView = new Float32Array(chunk.buffer);
-    fView.set(tile.absMax, 0);
-    fView.set(tile.signedMean, cellCount);
-    fView.set(tile.stdDev, cellCount * 2);
+    const wire=new DataView(chunk.buffer);
+    for(const [channel,values] of [tile.absMax,tile.signedMean,tile.stdDev].entries())for(let i=0;i<cellCount;i++)wire.setFloat32((channel*cellCount+i)*4,values[i],true);
 
     manifestTensors.push({
       name: t.name,
@@ -682,6 +695,7 @@ export async function recordMoEWmap(options: {
       tile_lod_dims: [r, c],
       min_val: stats.min,
       max_val: stats.max,
+      pattern_scope:tile.patternScope??{kind:"legacy-unknown"},
     });
     payloadChunks.push(chunk);
     payloadCursor += chunk.byteLength;

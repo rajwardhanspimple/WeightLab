@@ -248,7 +248,13 @@ export interface ByteMapSegment {
   dtype?: string;
 }
 
+export type WmapPatternScope = {kind:"complete-all-outer";outerCount:number;observedScalarCount:number;declaredScalarCount:number} | {kind:"sample-prefix";observedScalarCount:number;declaredScalarCount:number} | {kind:"unavailable"} | {kind:"legacy-unknown"};
 export interface WmapTileData {
+  /** Counts are present for fresh live pooling, not fabricated for older wire snapshots. */
+  observedCounts?: Float64Array;
+  finiteCounts?: Float64Array;
+  expectedCounts?: Float64Array;
+  patternScope?: WmapPatternScope;
   rows: number;
   cols: number;
   absMax: Float32Array;

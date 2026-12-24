@@ -4238,12 +4238,12 @@
       "sha": "b8273b0d075a8c2f9a0676cbc9a298c0ca8270fd",
       "mode": "100644",
       "size": 3267,
-      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.",
+      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.",
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 23402,
-        "sha": "9e945aaaa2f9f24b3adf982053f44dfcf80a3164"
+        "size": 24024,
+        "sha": "ac6eb6d42cca1649d0a796347eb0b077d38adcf3"
       }
     },
     {
@@ -5063,12 +5063,12 @@
       "sha": "a8607739635273cfa9f72e6889fc0ca567be0e74",
       "mode": "100644",
       "size": 5683,
-      "decision": "add-exact-accepted-81-82-lineage-and-repair-table",
+      "decision": "add-exact-accepted-81-82-lineage-and-repair-table; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.",
       "current": {
         "path": "studio-native/docs/RECENT-VERIFIED-RUNS.md",
         "mode": "100644",
-        "size": 6099,
-        "sha": "485d08f3e5802b56be58cff915bacf739911c8a5"
+        "size": 6685,
+        "sha": "7ff0b1d244b1c4226994a6beab87bf19962107d6"
       }
     },
     {
@@ -9512,13 +9512,13 @@
         "mode": "100644",
         "size": 803
       },
-      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.",
+      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 23402,
-          "sha": "9e945aaaa2f9f24b3adf982053f44dfcf80a3164"
+          "size": 24024,
+          "sha": "ac6eb6d42cca1649d0a796347eb0b077d38adcf3"
         }
       ]
     },
@@ -10224,13 +10224,13 @@
         "mode": "100644",
         "size": 28590
       },
-      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.",
+      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 29063,
-          "sha": "4a1c56166b50ac84abad34d1f3657d10770ce7c7"
+          "size": 29155,
+          "sha": "c5c8ccb55c763e695d3c62a8e779ffa138b384ed"
         }
       ]
     },
@@ -10326,13 +10326,13 @@
         "mode": "100644",
         "size": 29882
       },
-      "decision": "Exact canonical source promoted from uploaded blob.; #85 exact metadata/guarded save correction preserving original snapshots.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #85 exact metadata/guarded save correction preserving original snapshots.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30101,
-          "sha": "e6b6d71b74c7f1b8a26b0fa99cba854fc638b5f0"
+          "size": 30481,
+          "sha": "3972b73bc6c2103d32dac643559c9a44cd15cbed"
         }
       ]
     },
@@ -10360,13 +10360,13 @@
         "mode": "100644",
         "size": 14232
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/components/HeatmapCanvas.tsx",
           "mode": "100644",
-          "size": 14232,
-          "sha": "40646bb8852884fab80ed2de4a067923b0b3516d"
+          "size": 14974,
+          "sha": "d516a0950276970607b5d2b9884814e1f6cd131e"
         }
       ]
     },
@@ -10530,13 +10530,13 @@
         "mode": "100644",
         "size": 8398
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 8398,
-          "sha": "f27ccd8504ee85d7187f3635c118da1f4bf757d2"
+          "size": 8714,
+          "sha": "cc99b57cec248de5223dcd0abf1e1363303bdbd9"
         }
       ]
     },
@@ -10564,13 +10564,13 @@
         "mode": "100644",
         "size": 40145
       },
-      "decision": "Exact canonical source promoted from uploaded blob.; #87 physical group member and actual source-byte coverage correction preserving older originals.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 40435,
-          "sha": "2d4151ed50c00257a7c7e35f874c9bc5704c2823"
+          "size": 41714,
+          "sha": "ab59364f44385e981a779136ff7dee71fe3945d7"
         }
       ]
     },
@@ -10581,13 +10581,13 @@
         "mode": "100644",
         "size": 22133
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 22133,
-          "sha": "d8b41f7ce022be0e3914490509bcd5f4c469164b"
+          "size": 23479,
+          "sha": "acdd7fad5b25592d959b3e7a021179d9865e3176"
         }
       ]
     },
@@ -11074,13 +11074,13 @@
         "mode": "100644",
         "size": 9327
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/core/meshExport.ts",
           "mode": "100644",
-          "size": 9327,
-          "sha": "60676c0f344f1b06aeeb2486e9aa58f7a8ca7ad4"
+          "size": 9399,
+          "sha": "5be2c2d30d93a04c7bb79bb55b61b83602e9a16a"
         }
       ]
     },
@@ -11669,13 +11669,13 @@
         "mode": "100644",
         "size": 112167
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 112167,
-          "sha": "914483f1dac18477b85b4f2a35d58da4fb36dbaa"
+          "size": 112985,
+          "sha": "8402972a5e4b5b015632998045c7fd14fd9cecc3"
         }
       ]
     },
@@ -11805,13 +11805,13 @@
         "mode": "100644",
         "size": 28011
       },
-      "decision": "Exact canonical source promoted from uploaded blob.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/core/types.ts",
           "mode": "100644",
-          "size": 28325,
-          "sha": "a1ef567f901c57cf7d311f43f302739fd40ea321"
+          "size": 28810,
+          "sha": "ffc9ee4bfb1c55ac3d5b484b46d6870d36fa0563"
         }
       ]
     },
@@ -11822,13 +11822,13 @@
         "mode": "100644",
         "size": 36146
       },
-      "decision": "Exact canonical source promoted from uploaded blob.; #85 exact metadata/guarded save correction preserving original snapshots.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #85 exact metadata/guarded save correction preserving original snapshots.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/core/weightMath.ts",
           "mode": "100644",
-          "size": 41958,
-          "sha": "e59555bb3dc8c8354ee8cc360896abfab6f104b3"
+          "size": 42923,
+          "sha": "aa6f43d3c0ceba79d1fe7cafecaa1aede33aba37"
         }
       ]
     },
@@ -11839,13 +11839,13 @@
         "mode": "100644",
         "size": 27707
       },
-      "decision": "Exact canonical source promoted from uploaded blob.",
+      "decision": "Exact canonical source promoted from uploaded blob.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 27707,
-          "sha": "4176e185f3db641e73a5c9a051e2d22c742b1f4d"
+          "size": 31545,
+          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
         }
       ]
     },
@@ -11890,13 +11890,13 @@
         "mode": "100644",
         "size": 163598
       },
-      "decision": "Retain all new workspace API operations; refuse incomplete live catalog as full runnable checkpoint.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.",
+      "decision": "Retain all new workspace API operations; refuse incomplete live catalog as full runnable checkpoint.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.",
       "activeTargets": [
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 163832,
-          "sha": "1c5ec0af63ec92d1c02c55da2b4d64299f130f7a"
+          "size": 164611,
+          "sha": "e21e0657c4a72d9f96ff3cfdc9faef1a1cfdcb25"
         }
       ]
     },
@@ -11977,10 +11977,22 @@
   ],
   "newIntegrationFiles": [
     {
+      "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
+      "mode": "100644",
+      "size": 6325,
+      "sha": "1674c099da9e0a4455db134ea10d2ae2ace8ce2f"
+    },
+    {
       "path": "docs/BROWSER-FRAMED-METADATA.md",
       "mode": "100644",
       "size": 4889,
       "sha": "1d6e2843e96afd1f87ca95b923d3b611675c406c"
+    },
+    {
+      "path": "docs/BROWSER-MATRIX-EVIDENCE.md",
+      "mode": "100644",
+      "size": 6845,
+      "sha": "cb96d672d887b1c6561fef97be8ae90423d098b0"
     },
     {
       "path": "docs/BROWSER-PHYSICAL-ATLAS.md",
@@ -12011,6 +12023,12 @@
       "mode": "100644",
       "size": 6488,
       "sha": "36f151e062ec80e745d923027800c1b7040b561f"
+    },
+    {
+      "path": "docs/QA-BROWSER-MATRIX-EVIDENCE.json",
+      "mode": "100644",
+      "size": 3435,
+      "sha": "b75240b2b7c897e5d3382830e4e7f214ef1a96e5"
     },
     {
       "path": "docs/QA-BROWSER-MOE-STORAGE-ORACLE.json",
@@ -12113,6 +12131,18 @@
       "mode": "100644",
       "size": 4022,
       "sha": "55432f0f13bef9c0e92bf5159559f9e06808fb49"
+    },
+    {
+      "path": "src/core/matrixEvidence.test.ts",
+      "mode": "100644",
+      "size": 6110,
+      "sha": "45a07a4dddcd4a2fc5ded2395518277e40b2c10f"
+    },
+    {
+      "path": "src/core/matrixEvidence.ts",
+      "mode": "100644",
+      "size": 1537,
+      "sha": "676961e2b849373d3ab1b10e6d280ebc46956b38"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",

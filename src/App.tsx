@@ -449,6 +449,7 @@ export default function App() {
                           values={activeFloats}
                           gradValues={activeGradFloats}
                           heightSource={heightSource}
+                          outerIndex={selectedRegion.outerIndex}
                           learningRate={gradientLearningRate}
                           onChangeHeightSource={setHeightSource}
                           colormap={colormap}
@@ -635,6 +636,7 @@ export default function App() {
       {model && exportOpen && (
         <Suspense fallback={null}>
           <ExportVerifyModal
+            key={model.id}
             isOpen={exportOpen}
             onClose={() => setExportOpen(false)}
             model={model}

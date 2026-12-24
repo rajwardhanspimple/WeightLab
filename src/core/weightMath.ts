@@ -258,12 +258,16 @@ export function computeLodChannels(
   logicalShape: number[],
   targetRows: number,
   targetCols: number,
-  outerIndex = 0,
+  outerIndex: number | "all" = 0,
 ): WmapTileData {
-  const { rows, cols } = getMatrixDims(logicalShape);
+  const { rows, cols, outerDims } = getMatrixDims(logicalShape);
+  const outerCount=outerDims.reduce((a,b)=>a*b,1);
+  const firstOuter=outerIndex==="all"?0:outerIndex;
+  const lastOuter=outerIndex==="all"?outerCount:firstOuter+1;
+  if(!Number.isSafeInteger(firstOuter)||firstOuter<0||lastOuter>outerCount)throw new Error("Matrix outer index unavailable");
   const outRows = Math.max(1, Math.min(rows, targetRows));
   const outCols = Math.max(1, Math.min(cols, targetCols));
-  const baseOffset = outerIndex * rows * cols;
+  const observedCounts=new Float64Array(outRows*outCols),finiteCounts=new Float64Array(outRows*outCols),expectedCounts=new Float64Array(outRows*outCols);
 
   const absMax = new Float32Array(outRows * outCols);
   const signedMean = new Float32Array(outRows * outCols);
@@ -283,12 +287,14 @@ export function computeLodChannels(
       let peakSigned = 0;
       let sum = 0;
       let sumSq = 0;
-      let cnt = 0;
+      let cnt = 0,observed=0;
 
-      for (let r = r0; r < r1; r++) {
-        const rowBase = baseOffset + r * cols;
-        for (let c = c0; c < c1; c++) {
-          const v = values[rowBase + c];
+      for(let outer=firstOuter,observedOuterEnd=Math.min(lastOuter,Math.ceil(values.length/Math.max(1,rows*cols)));outer<observedOuterEnd;outer++)for (let r=r0,observedRowEnd=Math.min(r1,Math.ceil((values.length-outer*rows*cols)/Math.max(1,cols)));r<observedRowEnd;r++){
+        const rowBase=outer*rows*cols+r*cols;
+        for(let c=c0,observedColEnd=Math.min(c1,values.length-rowBase);c<observedColEnd;c++){
+          const i=rowBase+c;
+          if(i>=values.length)continue;
+          observed++;const v=values[i];
           if (!Number.isFinite(v)) continue;
           const av = Math.abs(v);
           if (av >= peak) {
@@ -302,10 +308,11 @@ export function computeLodChannels(
       }
 
       const idx = tr * outCols + tc;
-      const mean = cnt > 0 ? sum / cnt : 0;
-      const variance = cnt > 0 ? Math.max(0, sumSq / cnt - mean * mean) : 0;
+      observedCounts[idx]=observed;finiteCounts[idx]=cnt;expectedCounts[idx]=(r1-r0)*(c1-c0)*(lastOuter-firstOuter);
+      const mean = cnt > 0 ? sum / cnt : NaN;
+      const variance = cnt > 0 ? Math.max(0, sumSq / cnt - mean * mean) : NaN;
       // Preserve sign on absMax for diverging 3D peaks when needed, store magnitude in absMax
-      absMax[idx] = peak;
+      absMax[idx] = cnt>0?peak:NaN;
       signedMean[idx] = cnt === 1 ? peakSigned : mean;
       stdDev[idx] = Math.sqrt(variance);
 
@@ -317,7 +324,7 @@ export function computeLodChannels(
   if (!Number.isFinite(minVal)) minVal = 0;
   if (!Number.isFinite(maxVal)) maxVal = 0;
 
-  return { rows: outRows, cols: outCols, absMax, signedMean, stdDev, minVal, maxVal };
+  return { rows: outRows, cols: outCols, absMax, signedMean, stdDev, minVal, maxVal, observedCounts,finiteCounts,expectedCounts };
 }
 
 export function applyBulkOp(

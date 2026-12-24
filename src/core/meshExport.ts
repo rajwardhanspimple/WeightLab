@@ -31,11 +31,11 @@ export function buildTensorTerrainGeometry(
       const idx = r * cols + c;
       if (idx >= pos.count) continue;
       const val = signedMean[idx];
-      const h = (absMax[idx] / maxMag) * heightScale * (val < 0 ? -0.45 : 1.0);
+      const h=Number.isFinite(val)&&Number.isFinite(absMax[idx])?(absMax[idx]/maxMag)*heightScale*(val<0?-.45:1):0;
       pos.setY(idx, h);
 
       const t = valueToNormalized(val, minVal, maxVal, cmap !== 'viridis');
-      const rgb = sampleColormap(t, cmap);
+      const rgb=Number.isFinite(val)?sampleColormap(t,cmap):{r:71,g:85,b:105};
       colors[idx * 3] = rgb.r / 255;
       colors[idx * 3 + 1] = rgb.g / 255;
       colors[idx * 3 + 2] = rgb.b / 255;

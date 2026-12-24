@@ -1,0 +1,112 @@
+{
+  "schema": "weightlab.browser-matrix-evidence-qa/1",
+  "finalBrowserDistManifestSHA256": "d4d0c9594fa0b1ba5b58cbd683ae2f84202bf038c62201cf9cb9be72735c2914",
+  "originalSparseControl": {
+    "sourceSHA256": "5a29d16da94e191179179a2f973aee95f74a869b810556cbd4b7fff1b0177774",
+    "shape": [
+      2049,
+      4096
+    ],
+    "declaredScalars": 8392704,
+    "loadedOwnPositions": 1048576,
+    "declaredRawBytes": 33570816,
+    "unavailablePointer": [
+      1024,
+      2048
+    ],
+    "trueOriginalScalar": 123.5,
+    "expectedZeros": 8376319,
+    "fullOriginalOracleSHA256": "974364d6926fe1b2815a4f5bc0575817ff2bff554811bc5316076ea26ec8d1b0",
+    "actualRC2DownloadedWMAP": {
+      "sha256": "d2e76411b6ed2713ac087855dbf25af0c664a604342d710e346224e775ef2b70",
+      "bytes": 13584,
+      "tiles": 1024,
+      "exactChannelValues": 3072,
+      "selectedTile": [
+        16,
+        16
+      ],
+      "mean": 61.75,
+      "absMax": 123.5,
+      "stdDev": 61.75,
+      "fullCount": 8392704
+    },
+    "actualRC3UnavailableClick": {
+      "noException": true,
+      "workspaceMounted": true,
+      "rawBlockUnavailable": true,
+      "scalarEditDisabled": true,
+      "knownLoadedCellEdit": [
+        1,
+        2
+      ],
+      "partialEditedWMAPRefused": true,
+      "noDownload": true,
+      "originalUnchanged": true
+    }
+  },
+  "rankThree": {
+    "sourceSHA256": "6a3286729cfb5a477add7559c300e95413c1170bd3bc5243315a5433f9514ce1",
+    "shape": [
+      2,
+      2,
+      2
+    ],
+    "actualOriginalPointerRawWordsChecked": 8,
+    "allOuterMeans": [
+      50.5,
+      101,
+      151.5,
+      202
+    ],
+    "allOuterPeaks": [
+      100,
+      200,
+      300,
+      400
+    ],
+    "allOuterStdDev": [
+      49.5,
+      99,
+      148.5,
+      198
+    ],
+    "scalars": 8,
+    "actualRC2WMAPSHA256": "d45313b10d080e34d8d6bb82076b0228ab25c4b7356c228adf14635c7b31eac5",
+    "actualDerivedHeatmapPointers": 4,
+    "derivedGridReadOnly": true,
+    "heightmapExplicitOuterAndDerivedScope": true
+  },
+  "candidateCorrections": [
+    {
+      "dist": "44d2a28a27267934516b895ea913edaa5ae79d62ecf65de7abeb76b56fc1e962",
+      "found": "Parent rerender reset recorder tab while complete original read was in progress."
+    },
+    {
+      "dist": "8496a49d33d917d5363a25438e5f46a166806da7cb72b3bc3092410117797e6d",
+      "found": "Actual complete WMAP recording/reopen worked; click of unavailable physical scalar still crashed inherited raw inspector."
+    }
+  ],
+  "scopedFinalControls": 10,
+  "canonicalCurrentTests": {
+    "pass": 268,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 86603.482425
+  },
+  "typecheck": true,
+  "productionBuild": true,
+  "bundleBudget": true,
+  "offHostRequests": 0,
+  "javascriptExceptionsInFinalMissingGuard": 0,
+  "training": false,
+  "scope": "Live own matrix availability, complete bounded original-source pattern, explicitly all outer slices, derived WMAP scope, stable export and exact complete-block selected inspector guard. No universal model, editing or architecture score.",
+  "priorActualRC3DistManifestSHA256": "01e9226ac9bc6a8a511e2837297a8ad98ca8ff58e14d723cbcde69c6c60535eb",
+  "finalWireCompatibility": {
+    "explicitLittleEndianReadAndWrite": true,
+    "ordinaryAndMoEPatterns": true,
+    "unalignedUint8ArrayAndNodeBuffer": true,
+    "independentActualRC3SparseAndRank3ArtifactsReopenedExact": true,
+    "actualRC4Rank3OriginalEightPointerWordsAndAllThreeDerivedChannelsExact": true
+  }
+}

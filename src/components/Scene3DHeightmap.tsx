@@ -6,12 +6,14 @@ import { Compass, Grid3x3, Mountain, RotateCcw } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
 import { getMatrixDims, TensorRecord } from '../core/types';
 import { computeLodChannels } from '../core/weightMath';
+import {matrixEvidenceText,patternScopeLabel} from '../core/matrixEvidence';
 
 interface Scene3DHeightmapProps {
   tensor: TensorRecord;
   values: Float32Array;
   gradValues: Float32Array | null;
   heightSource: 'weights' | 'gradients' | 'delta';
+  outerIndex:number;
   learningRate?: number;
   onChangeHeightSource: (src: 'weights' | 'gradients' | 'delta') => void;
   colormap: ColormapName;
@@ -25,6 +27,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
   values,
   gradValues,
   heightSource,
+  outerIndex,
   learningRate = 0.05,
   onChangeHeightSource,
   colormap,
@@ -37,18 +40,18 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
   const [wireframe, setWireframe] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(true);
   const [contextLost, setContextLost] = useState(false);
-  const [hoverInfo, setHoverInfo] = useState<{ row: number; col: number; value: number } | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<{ row: number; col: number; value: number|undefined;observed?:number;expected?:number;finite?:number } | null>(null);
 
   const onSelectCellRef = useRef(onSelectCell);
   onSelectCellRef.current = onSelectCell;
 
-  const { rows: fullRows, cols: fullCols } = useMemo(() => getMatrixDims(tensor.logicalShape), [tensor.logicalShape]);
+  const { rows: fullRows, cols: fullCols } = useMemo(() => tensor.wmapTile?{rows:tensor.wmapTile.rows,cols:tensor.wmapTile.cols}:getMatrixDims(tensor.logicalShape), [tensor]);
 
   // Resolve active display scalar field (Weights, Gradients, or Step Delta -η*G)
   const effectiveEta = Number.isFinite(learningRate) ? Math.abs(learningRate) : 0.05;
   const displaySource = useMemo(() => {
     if (tensor.wmapTile) {
-      return { tile: tensor.wmapTile, sourceLabel: 'Recorded .wmap LOD' };
+      return { tile: tensor.wmapTile, sourceLabel: 'Derived WMAP · '+patternScopeLabel(tensor.wmapTile) };
     }
     let arr = values;
     let sourceLabel = 'Weights';
@@ -61,9 +64,10 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       arr = delta;
       sourceLabel = `Step Delta (-η·G, η=${effectiveEta})`;
     }
-    const tile = computeLodChannels(arr, tensor.logicalShape, 64, 64);
-    return { tile, sourceLabel };
-  }, [tensor, values, gradValues, heightSource, effectiveEta]);
+    if(heightSource!=="weights"&&sourceLabel==="Weights"){arr=new Float32Array(0);sourceLabel="Requested gradient/delta field unavailable";}
+    const tile = computeLodChannels(arr, tensor.logicalShape, 64, 64, outerIndex);
+    return { tile, sourceLabel:sourceLabel+` · outer ${outerIndex} · pooled observed values` };
+  }, [tensor, values, gradValues, heightSource, effectiveEta,outerIndex]);
 
   const tileRef = useRef(displaySource.tile);
   tileRef.current = displaySource.tile;
@@ -252,12 +256,12 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       const tile = tileRef.current;
       const tr = Math.min(tile.rows - 1, Math.floor(v * tile.rows));
       const tc = Math.min(tile.cols - 1, Math.floor(u * tile.cols));
-      const val = tile.signedMean[tr * tile.cols + tc] ?? 0;
+      const idx=tr*tile.cols+tc;const observed=tile.observedCounts?.[idx],expected=tile.expectedCounts?.[idx],finite=tile.finiteCounts?.[idx];const val=tile.patternScope?.kind==="unavailable"||observed===0?undefined:tile.signedMean[idx];
 
       const full = fullDimsRef.current;
       const row = Math.min(full.rows - 1, Math.floor(v * full.rows));
       const col = Math.min(full.cols - 1, Math.floor(u * full.cols));
-      return { row, col, value: val };
+      return { row,col,value:val,observed,expected,finite };
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -384,12 +388,8 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     }
 
     // Compute robust RMS-based dynamic range so single extreme outliers don't wash out terrain contrast
-    let sumSq = 0;
-    for (let i = 0; i < tile.signedMean.length; i++) {
-      const v = tile.signedMean[i];
-      if (Number.isFinite(v)) sumSq += v * v;
-    }
-    const rms = Math.sqrt(sumSq / Math.max(1, tile.signedMean.length));
+    let sumSq=0,nFinite=0;for(const v of tile.signedMean)if(Number.isFinite(v)){sumSq+=v*v;nFinite++;}
+    const rms=Math.sqrt(sumSq/Math.max(1,nFinite));
     const colorBound = Math.max(rms * 2.2, 1e-4);
     const heightBound = Math.max(rms * 3.0, 1e-4);
 
@@ -404,13 +404,13 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
         const srcR = Math.min(tile.rows - 1, r);
         const srcC = Math.min(tile.cols - 1, c);
         const tIdx = srcR * tile.cols + srcC;
-        const val = tile.signedMean[tIdx] ?? 0;
-        const clampedH = Math.max(-1.6, Math.min(1.6, val / heightBound));
+        const val=tile.signedMean[tIdx],observed=tile.observedCounts?.[tIdx],finite=tile.finiteCounts?.[tIdx],expected=tile.expectedCounts?.[tIdx],missing=tile.patternScope?.kind==="unavailable"||observed===0,nonfinite=!missing&&!Number.isFinite(val),partial=observed!==undefined&&expected!==undefined&&finite!==expected;
+        const clampedH=missing||nonfinite?0:Math.max(-1.6,Math.min(1.6,val/heightBound));
         const y = clampedH * heightScale * 0.72;
         pos.setY(vIdx, y);
 
-        if (blastSet.has(vIdx)) {
-          tmpColor.setHex(0xf59e0b);
+        if (missing||nonfinite||partial||blastSet.has(vIdx)) {
+          tmpColor.setHex(missing?0x475569:nonfinite?0xf43f5e:0xf59e0b);
           colors[vIdx * 3] = tmpColor.r;
           colors[vIdx * 3 + 1] = tmpColor.g;
           colors[vIdx * 3 + 2] = tmpColor.b;
@@ -446,8 +446,8 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     const selTr = Math.min(tile.rows - 1, Math.floor(selV * tile.rows));
     const selTc = Math.min(tile.cols - 1, Math.floor(selU * tile.cols));
     const selIdx = selTr * tile.cols + selTc;
-    const selVal = tile.signedMean[selIdx] ?? 0;
-    const selY = Math.max(-1.6, Math.min(1.6, selVal / heightBound)) * heightScale * 0.72;
+    const selVal=tile.signedMean[selIdx];
+    const selY=Number.isFinite(selVal)?Math.max(-1.6,Math.min(1.6,selVal/heightBound))*heightScale*.72:0;
 
     const pinGeo = new THREE.SphereGeometry(0.14, 12, 12);
     const pinMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
@@ -480,6 +480,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
         </div>
         <div className="text-[10px] text-[#94A3B8] mt-0.5 tabular-nums">
           {displaySource.sourceLabel} · LOD {displaySource.tile.rows}×{displaySource.tile.cols}
+          {!tensor.wmapTile&&<div>Grey: unavailable · pink: no finite value · amber: partial/marked</div>}
           {blastRadiusCoords.length > 0 && (
             <span className="text-[#F59E0B]"> · Blast radius {blastRadiusCoords.length}</span>
           )}
@@ -493,7 +494,8 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
             <div className="text-[#22D3EE]">
               [{hoverInfo.row}, {hoverInfo.col}]
             </div>
-            <div className="text-[#F8FAFC] text-[11px]">{formatNumber(hoverInfo.value)}</div>
+            <div className="text-[#F8FAFC] text-[11px]">{matrixEvidenceText(hoverInfo.value,formatNumber)}{hoverInfo.value!==undefined?" · pooled mean":""}</div>
+            {hoverInfo.expected!==undefined&&<div className="text-[10px] text-[#94A3B8]">{hoverInfo.finite}/{hoverInfo.expected} finite · {hoverInfo.observed}/{hoverInfo.expected} observed</div>}
             {(fullRows > displaySource.tile.rows || fullCols > displaySource.tile.cols) && (
               <div className="text-[9px] text-[#64748B]">
                 Pooled {displaySource.tile.rows}×{displaySource.tile.cols} LOD mean
