@@ -393,9 +393,10 @@ export default function App() {
                             baseRawBytes={getBaseRawBytes(activeTensor.name)}
                             floats={activeFloats}
                             selectedCell={selectedCell}
+                            selectedOuterIndex={selectedRegion.outerIndex}
                             isReadOnly={model.isReadOnly}
                             editRevision={journal.length + hydrationRevision}
-                            onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                            onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
                             onFlipRawBit={flipRawTensorBit}
                             onPatchRawByte={patchRawTensorByte}
                             onEditSingleCellFloat={editSingleCellFloat}
@@ -415,7 +416,7 @@ export default function App() {
                             getResolvedDtype={promotedDtypes.size?getResolvedDtype:undefined}
                             onSelectTensor={selectTensor}
                             onOpenTensor3DEditor={(name) => {
-                              selectTensor(name);
+                              if(name!==selectedTensorName)selectTensor(name);
                               setEditing3DTensorName(name);
                             }}
                             onDrillToHeightmap={(name) => {
@@ -439,7 +440,7 @@ export default function App() {
                           onSelectTensor={selectTensor}
                           onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
                           onOpenTensor3DEditor={(name) => {
-                            selectTensor(name);
+                            if(name!==selectedTensorName)selectTensor(name);
                             setEditing3DTensorName(name);
                             setStudioLens('3d-model');
                           }}
@@ -521,6 +522,7 @@ export default function App() {
                   isReadOnly={model.isReadOnly}
                   values={activeFloats}
                   baseValues={activeBaseFloats}
+                  baseRawBytes={activeTensor?getBaseRawBytes(activeTensor.name):undefined}
                   stats={activeStats}
                   blockInspection={activeBlockInspection}
                   selectedCell={selectedCell}

@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatBytes, formatNumber } from '../core/colormaps';
-import { decodeIEEE754Bits, getDtypeSpecForName } from '../core/quantCodecs';
+import { decodeIEEE754Bits, getDtypeSpecForName,exactWideScalarLabel,isWideSourceScalar,storedBlockAddress } from '../core/quantCodecs';
 import {
   BlockInspectionResult,
   getMatrixDims,
@@ -28,6 +28,7 @@ interface RightInspectorProps {
   isReadOnly: boolean;
   values: Float32Array;
   baseValues: Float32Array;
+  baseRawBytes?:Uint8Array;
   stats: TensorStats | null;
   blockInspection: BlockInspectionResult | null;
   selectedCell: { row: number; col: number };
@@ -53,7 +54,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   isModified,
   isReadOnly,
   values,
-  baseValues,
+  baseValues,baseRawBytes,
   stats,
   blockInspection,
   selectedCell,
@@ -89,7 +90,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   const dims = tensor ? getMatrixDims(tensor.logicalShape) : { rows: 1, cols: 1, outerDims: [] };
   const flatIdx = selectedRegion.outerIndex * dims.rows * dims.cols + selectedCell.row * dims.cols + selectedCell.col;
   const ownCurrent=valueAt(values,flatIdx),ownBaseline=valueAt(baseValues,flatIdx);
-  const currentVal=ownCurrent??NaN,baselineVal=ownBaseline??NaN;
+  const wide=isWideSourceScalar(resolvedDtype);const exact=wide&&blockInspection?exactWideScalarLabel(resolvedDtype,blockInspection.blockBytes):null;
+  const baseAddress=tensor&&baseRawBytes&&isWideSourceScalar(tensor.dtype)?storedBlockAddress(tensor.logicalShape,tensor.dtype,selectedCell.row,selectedCell.col,selectedRegion.outerIndex,baseRawBytes.length):null;const exactBase=baseAddress&&tensor&&baseRawBytes?exactWideScalarLabel(tensor.dtype,baseRawBytes.subarray(baseAddress.blockStartByte,baseAddress.blockEndByte)):null;
+  const currentVal=wide?(exact?.numeric??NaN):(ownCurrent??NaN),baselineVal=ownBaseline??NaN;
 
   const ieee754 = useMemo(() => {
     if (!blockInspection) return null;
@@ -99,7 +102,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   }, [blockInspection, resolvedDtype]);
 
   useEffect(() => {
-    setCellDraft(Number.isFinite(currentVal) ? String(Number(currentVal.toFixed(6))) : String(currentVal));
+    setCellDraft(wide?(exact?.label??"Unavailable"):Number.isFinite(currentVal)?String(Number(currentVal.toFixed(6))):String(currentVal));
   }, [currentVal, selectedCell.row, selectedCell.col, tensor?.name]);
 
   useEffect(() => {
@@ -131,6 +134,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   };
 
   const handleBulkApply = () => {
+    if(wide)return;
     let op: BulkOpSpec;
     if (bulkKind === 'scale') op = { kind: 'scale', factor: parseFiniteOr(bulkFactor, 1) };
     else if (bulkKind === 'shift') op = { kind: 'shift', delta: parseFiniteOr(bulkDelta, 0) };
@@ -241,18 +245,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
           <div className="text-right">
             <span className={!Number.isFinite(currentVal) ? 'text-[#F43F5E] font-semibold' : 'text-[#F8FAFC]'}>
-              {matrixEvidenceText(ownCurrent,formatNumber)}
+              {wide?(exact?.label??"Unavailable"):matrixEvidenceText(ownCurrent,formatNumber)}
             </span>
           </div>
         </div>
 
+        {wide&&<div className="text-[10px] text-[#94A3B8] mt-1" data-testid="exact-wide-scalar-label">Exact selected raw scalar · Float32 projection for statistics/other previews; numeric/bulk conversion disabled to preserve wide source words.</div>}
         {/* Compact Tensor Health Strip */}
         {stats && (() => {
           const k = stats.excessKurtosis ?? 0;
           const outPct = stats.outlier4SigmaPct ?? 0;
           const hasNf = stats.nanCount + stats.infCount > 0;
           const stateLabel = hasNf
-            ? 'NaN/Inf'
+            ? (wide?'Preview NaN/Inf':'NaN/Inf')
             : k > 6 || outPct > 0.35
               ? 'Outliers'
               : stats.sparsity > 0.55
@@ -429,7 +434,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
 
                 <div className="text-[10px] font-mono text-[#64748B] pt-1 border-t border-[#1E293B] tabular-nums">
-                  File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {matrixEvidenceText(ownBaseline,formatNumber)}
+                  File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):matrixEvidenceText(ownBaseline,formatNumber)}
                 </div>
               </div>
             )}
@@ -503,7 +508,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           </span>
                           <span className="text-[#22D3EE]">{field.rawHex}</span>
                         </div>
-                        {field.editable && !isReadOnly && (
+                        {field.editable && !isReadOnly&&!wide && (
                           <div className="flex items-center gap-1.5 pt-1">
                             <input
                               type="number"
@@ -545,12 +550,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2">
               <div className="text-[11px] font-mono text-[#94A3B8] flex justify-between">
                 <span>Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</span>
-                <span className="text-[#64748B]">Base {formatNumber(baselineVal, 4)}</span>
+                <span className="text-[#64748B]">Base {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):formatNumber(baselineVal,4)}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <input
                   type="text"
-                  disabled={isReadOnly||ownCurrent===undefined}
+                  disabled={isReadOnly||ownCurrent===undefined||wide}
                   value={cellDraft}
                   onChange={(e) => setCellDraft(e.target.value)}
                   aria-label="Direct cell float value"
@@ -558,7 +563,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 />
                 <button
                   type="button"
-                  disabled={isReadOnly||ownCurrent===undefined}
+                  disabled={isReadOnly||ownCurrent===undefined||wide}
                   onClick={() => {
                     const v = Number(cellDraft);
                     if (Number.isFinite(v)) {
@@ -790,7 +795,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
               <button
                 type="button"
-                disabled={isReadOnly||ownCurrent===undefined}
+                disabled={isReadOnly||ownCurrent===undefined||wide}
                 onClick={handleBulkApply}
                 className="w-full py-1.5 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40"
               >
@@ -816,7 +821,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <button
                     key={target}
                     type="button"
-                    disabled={isReadOnly || resolvedDtype === target}
+                    disabled={isReadOnly||wide||resolvedDtype===target}
                     onClick={() => onPromotePrecision(tensor.name, target)}
                     className={`py-1.5 rounded font-mono text-xs border transition-colors ${
                       resolvedDtype === target
