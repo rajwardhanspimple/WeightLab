@@ -2,48 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
-import { ByteMapSegment, TensorRecord } from '../core/types';
+import { ByteMapSegment } from '../core/types';
+import { PhysicalLayerGrid } from './PhysicalLayerGrid';
+import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
-}
-
-const ROLE_ORDER = [
-  'attn_norm',
-  'attn_q_norm',
-  'attn_k_norm',
-  'attn_q',
-  'attn_k',
-  'attn_v',
-  'attn_output',
-  'ffn_norm',
-  'ffn_router',
-  'ffn_gate',
-  'ffn_up',
-  'ffn_down',
-];
-
-function shortRoleHeader(role: string, compact = false): string {
-  if (compact) {
-    if (role === 'attn_norm') return 'an';
-    if (role === 'attn_q_norm') return 'qn';
-    if (role === 'attn_k_norm') return 'kn';
-    if (role === 'attn_q') return 'q';
-    if (role === 'attn_k') return 'k';
-    if (role === 'attn_v') return 'v';
-    if (role === 'attn_output') return 'o';
-    if (role === 'ffn_norm') return 'fn';
-    if (role === 'ffn_router') return 'rt';
-    if (role === 'ffn_gate') return 'fg';
-    if (role === 'ffn_up') return 'fu';
-    if (role === 'ffn_down') return 'fd';
-    return role.slice(0, 2);
-  }
-  if (role === 'attn_q_norm') return 'q_nm';
-  if (role === 'attn_k_norm') return 'k_nm';
-  if (role === 'ffn_router') return 'rtr';
-  return role.replace('attn_', 'a_').replace('ffn_', 'f_').slice(0, 4);
 }
 
 function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: boolean): string {
@@ -84,7 +49,6 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [roleCategory, setRoleCategory] = useState<'all' | 'attn' | 'ffn' | 'norm'>('all');
   const [modifiedOnly, setModifiedOnly] = useState(false);
   const [showByteMap, setShowByteMap] = useState(true);
-  const [showLayerGrid, setShowLayerGrid] = useState(true);
   const [hoveredSeg, setHoveredSeg] = useState<ByteMapSegment | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -101,49 +65,21 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
     return Array.from(s).sort();
   }, [model, getResolvedDtype]);
 
+  const physicalIdentities=useMemo(()=>new Map(storedAtlasIdentities(model?.tensors??[]).map(t=>[t.name,t])),[model]);
   const filteredTensors = useMemo(() => {
     if (!model) return [];
     const q = query.trim().toLowerCase();
     return model.tensors.filter((t) => {
       if (modifiedOnly && !modifiedTensorNames.has(t.name)) return false;
       if (dtypeFilter !== 'ALL' && getResolvedDtype(t.name) !== dtypeFilter) return false;
-      if (roleCategory === 'attn' && !/attn|q_proj|k_proj|v_proj|o_proj/i.test(t.role + t.name)) return false;
-      if (
-        roleCategory === 'ffn' &&
-        !/ffn|mlp|moe|expert|router|gate_proj|up_proj|down_proj/i.test(t.role + t.name)
-      ) {
-        return false;
-      }
-      if (roleCategory === 'norm' && !/norm|layernorm|embedding|output/i.test(t.role + t.name)) return false;
-      if (q && !t.name.toLowerCase().includes(q) && !t.role.toLowerCase().includes(q)) return false;
+      const id=physicalIdentities.get(t.name);
+      if(roleCategory==='attn'&&id?.role!=='Attention')return false;
+      if(roleCategory==='ffn'&&(!id||!['Feedforward','Expert','Router','Shared expert projection','Shared gate'].includes(id.role)))return false;
+      if(roleCategory==='norm'&&(!id||!['Norm','Embedding','Output'].includes(id.role)))return false;
+      if(q&&!t.name.toLowerCase().includes(q)&&!t.role.toLowerCase().includes(q)&&!id?.role.toLowerCase().includes(q)&&!id?.groupLabel.toLowerCase().includes(q))return false;
       return true;
     });
-  }, [model, query, dtypeFilter, roleCategory, modifiedOnly, modifiedTensorNames, getResolvedDtype]);
-
-  // Build blk.N x role matrix for LayerGrid
-  const layerGrid = useMemo(() => {
-    if (!model) return { layers: [] as number[], roles: [] as string[], map: new Map<string, TensorRecord>() };
-    const layerSet = new Set<number>();
-    const roleSet = new Set<string>();
-    const map = new Map<string, TensorRecord>();
-    for (const t of model.tensors) {
-      if (t.layerIndex !== null && t.layerIndex >= 0 && t.layerIndex < 9000) {
-        layerSet.add(t.layerIndex);
-        roleSet.add(t.role);
-        map.set(`${t.layerIndex}:${t.role}`, t);
-      }
-    }
-    const layers = Array.from(layerSet).sort((a, b) => a - b);
-    const roles = Array.from(roleSet).sort((a, b) => {
-      const ia = ROLE_ORDER.indexOf(a);
-      const ib = ROLE_ORDER.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b);
-    });
-    return { layers, roles, map };
-  }, [model]);
+  }, [model, query, dtypeFilter, roleCategory, modifiedOnly, modifiedTensorNames, getResolvedDtype,physicalIdentities]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -334,78 +270,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
         </div>
       )}
 
-      {/* blk.N x Role LayerGrid */}
-      {layerGrid.layers.length > 0 && (
-        <div className="border-b border-[#1E293B]">
-          <button
-            type="button"
-            onClick={() => setShowLayerGrid((v) => !v)}
-            className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
-          >
-            <span>LayerGrid (blk.N × role)</span>
-            {showLayerGrid ? <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" /> : <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />}
-          </button>
-          {showLayerGrid && (
-            <div className="px-3.5 pb-3 max-h-[192px] overflow-y-auto overflow-x-auto">
-              <div className="inline-block min-w-full">
-                <div
-                  className="grid gap-[2px]"
-                  style={{
-                    gridTemplateColumns: `${layerGrid.roles.length > 9 ? 26 : 36}px repeat(${layerGrid.roles.length}, minmax(${layerGrid.roles.length > 9 ? 14 : 20}px, 1fr))`,
-                  }}
-                >
-                  <div className="text-[10px] font-mono text-[#64748B]">blk</div>
-                  {layerGrid.roles.map((r) => (
-                    <div key={r} title={r} className="text-[9px] font-mono text-[#64748B] text-center truncate">
-                      {shortRoleHeader(r, layerGrid.roles.length > 9)}
-                    </div>
-                  ))}
-                  {layerGrid.layers.map((layerIdx) => (
-                    <React.Fragment key={layerIdx}>
-                      <div className="text-[10px] font-mono tabular-nums text-[#94A3B8] flex items-center">
-                        L{layerIdx}
-                      </div>
-                      {layerGrid.roles.map((role) => {
-                        const t = layerGrid.map.get(`${layerIdx}:${role}`);
-                        if (!t) {
-                          return <div key={role} className="h-4 bg-[#07090E] rounded-[2px]" />;
-                        }
-                        const isSel = t.name === selectedTensorName;
-                        const isMod = modifiedTensorNames.has(t.name);
-                        const dt = getResolvedDtype(t.name);
-                        return (
-                          <button
-                            key={role}
-                            type="button"
-                            onClick={() => selectTensor(t.name)}
-                            title={`${t.name} · ${dt} · [${t.logicalShape.join('×')}]`}
-                            aria-label={`Select ${t.name}`}
-                            className={`h-4 rounded-[2px] transition-transform cursor-pointer ${
-                              isSel
-                                ? 'bg-[#06B6D4] ring-1 ring-[#F8FAFC]'
-                                : isMod
-                                  ? 'bg-[#F59E0B]'
-                                  : dt.includes('NVFP4') || dt.includes('MXFP4')
-                                    ? 'bg-[#059669]/85 hover:bg-[#10B981]'
-                                    : dt.includes('Q4_K')
-                                      ? 'bg-[#0E7490]/80 hover:bg-[#06B6D4]/70'
-                                      : dt.includes('Q4')
-                                        ? 'bg-[#1D4ED8]/80 hover:bg-[#3B82F6]/80'
-                                        : dt.includes('Q8')
-                                          ? 'bg-[#0F766E]/80 hover:bg-[#14B8A6]/80'
-                                          : 'bg-[#334155] hover:bg-[#475569]'
-                            }`}
-                          />
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {model&&<PhysicalLayerGrid modelId={model.id} tensors={model.tensors} selectedTensorName={selectedTensorName} selectTensor={selectTensor} modifiedTensorNames={modifiedTensorNames}/>}
 
       {/* Tensor Search & Filter Controls */}
       <div className="p-3 border-b border-[#1E293B] space-y-2">

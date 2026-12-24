@@ -2,6 +2,7 @@ import { ColormapName, sampleColormap } from './colormaps';
 import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
 import { Model3DShape, projectPointToShape, ShapeProjectionBounds } from './shape3D';
 import { getMatrixDims, TensorRecord, UnifiedModel } from './types';
+import { physicalStorageGroups, storedAtlasIdentities } from './storageTopology';
 
 export type BinaryGlyphMode = 'bits' | 'hex' | 'float';
 export type BinaryLayoutMode = 'architecture' | 'exploded' | 'bytestream' | 'tensor-cube';
@@ -32,7 +33,11 @@ export interface TensorVolumeBox {
   size: [number, number, number];
   rms: number;
   layerTag: string;
+  /** Own observed byte prefix (zero if unavailable or derived). */
   byteLength: number;
+  declaredByteLength: number;
+  observedElements: number;
+  evidence: 'own-full' | 'own-prefix' | 'unavailable' | 'derived-wmap';
   glyphCount: number;
   gridDims: [number, number, number];
 }
@@ -73,14 +78,20 @@ export interface Binary3DSceneData {
   volumes: TensorVolumeBox[];
   /** Floating text-only layer/section margin labels */
   labels: LayerLabelAnchor[];
-  /** Inter-layer & intra-layer data-bus conduit line endpoints (pairs of [x,y,z]) */
+  /** Reserved geometry guide points; stored descriptors never generate execution edges. */
   conduitPoints: [number, number, number][];
   /** Delicate 3D CAD corner tick endpoints around each tensor prism (pairs of [x,y,z]) */
   cornerTickPoints: [number, number, number][];
   /** Distinct vertically stacked horizontal layer plates (populated in 'exploded' mode) */
   plateFrames: ExplodedPlateFrame[];
-  /** Total real bytes represented */
+  /** Declared storage bytes in this represented scope; not read/verified bytes. */
   totalRepresentedBytes: number;
+  observedSourceBytes: number;
+  observedScalarPositions: number;
+  unavailableTensors: number;
+  partialTensors: number;
+  glyphDenominator: number;
+  glyphUnit: 'scalar-position fragments' | 'raw bits' | 'raw nibbles' | 'magnitude digits';
   /** True if source was a standalone .wmap (LOD-derived bits) */
   isWmapDerived: boolean;
   /** Active exact LOD scope & optional contiguous page window (zero summarization!) */
@@ -165,8 +176,9 @@ function getDtypeRgb(dtype: string): [number, number, number] {
 
 function computeSampledRms(tensor: TensorRecord, getResolvedFloats: (name: string) => Float32Array): number {
   if (tensor.wmapStats) return tensor.wmapStats.rms;
+  if(tensor.isRawOnly||tensor.dtype.toUpperCase()==='U8')return 0;
   const vals = getResolvedFloats(tensor.name);
-  if (vals.length === 0) return tensor.previewRms ?? 0.16;
+  if (vals.length === 0) return tensor.previewBytes?.byteLength && tensor.previewRms!==undefined ? tensor.previewRms : 0;
   const stride = Math.max(1, Math.floor(vals.length / 256));
   let sumSq = 0;
   let cnt = 0;
@@ -180,36 +192,58 @@ function computeSampledRms(tensor: TensorRecord, getResolvedFloats: (name: strin
   return cnt > 0 ? Math.sqrt(sumSq / cnt) : 0;
 }
 
-function resolveBytesForGlyphs(
-  tensor: TensorRecord,
-  getResolvedRawBytes: (name: string) => Uint8Array,
-  layerFallbackBytes?: Map<number, Uint8Array>,
-  globalFallbackBytes?: Uint8Array,
-): { bytes: Uint8Array; isDerived: boolean } {
-  const raw = getResolvedRawBytes(tensor.name);
-  if (raw && raw.byteLength > 0) {
-    return { bytes: raw, isDerived: false };
+function resolveBytesForGlyphs(tensor:TensorRecord,getResolvedRawBytes:(name:string)=>Uint8Array):{bytes:Uint8Array;isDerived:boolean}{
+  const raw=getResolvedRawBytes(tensor.name);
+  if(raw?.byteLength)return {bytes:raw.subarray(0,tensor.byteLength),isDerived:false};
+  if(tensor.previewBytes?.byteLength)return {bytes:tensor.previewBytes.subarray(0,tensor.byteLength),isDerived:false};
+  if(tensor.wmapTile?.signedMean.length){
+    const src=tensor.wmapTile.signedMean;const copy=new Float32Array(src);
+    return {bytes:new Uint8Array(copy.buffer),isDerived:true};
   }
-  if (tensor.previewBytes && tensor.previewBytes.byteLength > 0) {
-    return { bytes: tensor.previewBytes, isDerived: false };
+  return {bytes:new Uint8Array(0),isDerived:false};
+}
+
+const KNOWN_SCALAR_STORAGE=new Set(['F64','F32','F16','BF16','I64','I32','I16','I8','U64','U32','U16','U8','BOOL','F8_E4M3','F8_E5M2']);
+function ownCompleteElements(t:TensorRecord,bytes:Uint8Array):number{
+  const spec=getDtypeSpecForName(t.dtype);
+  if(spec.id===-1&&!KNOWN_SCALAR_STORAGE.has(t.dtype.toUpperCase()))return 0;
+  return spec.bytesPerBlock>0&&spec.blockElements>0?Math.min(t.elementCount,Math.floor(bytes.byteLength/spec.bytesPerBlock)*spec.blockElements):0;
+}
+function sourceEvidence(t:TensorRecord,bytes:Uint8Array,derived:boolean):Pick<TensorVolumeBox,'byteLength'|'declaredByteLength'|'observedElements'|'evidence'>{
+  const observed=derived?0:bytes.byteLength;
+  return {byteLength:observed,declaredByteLength:t.byteLength,observedElements:derived?0:ownCompleteElements(t,bytes),evidence:derived?'derived-wmap':observed===0?'unavailable':observed===t.byteLength?'own-full':'own-prefix'};
+}
+
+/** Actual stored fragment for each complete own element/block. Multi-plane formats expose a lower-code fragment, not the complete decoded coefficient. */
+export function storedGlyphFragment(dtype:string,element:number,bytes:Uint8Array):{value:number;width:number;absoluteByteIndex:number}|null{
+  return resolveStoredGlyphFragment(dtype.toUpperCase(),element,bytes,getDtypeSpecForName(dtype));
+}
+function resolveStoredGlyphFragment(dt:string,element:number,bytes:Uint8Array,spec:ReturnType<typeof getDtypeSpecForName>):{value:number;width:number;absoluteByteIndex:number}|null{
+  if(spec.blockElements<=0||spec.bytesPerBlock<=0||element<0)return null;
+  const block=Math.floor(element/spec.blockElements),lane=element%spec.blockElements,base=block*spec.bytesPerBlock;
+  if(base+spec.bytesPerBlock>bytes.byteLength)return null;
+  let offset=0,shift=0,width=4;
+  if(dt==='Q4_0'||dt==='Q4_1'||dt==='Q5_0'||dt==='Q5_1'||dt==='MXFP4'){
+    const header=dt==='Q4_0'?2:dt==='Q4_1'?4:dt==='Q5_0'?6:dt==='Q5_1'?8:1;
+    offset=header+(lane%16);shift=lane>=16?4:0;
+  }else if(dt==='NVFP4'){
+    offset=4+Math.floor(lane/16)*8+(lane%8);shift=lane%16>=8?4:0;
+  }else if(dt==='Q4_K'||dt==='Q5_K'){
+    offset=(dt==='Q4_K'?16:48)+Math.floor(lane/64)*32+(lane%32);shift=lane%64>=32?4:0;
+  }else if(dt==='Q6_K'){
+    const group=lane%128;offset=Math.floor(lane/128)*64+(group%32)+(Math.floor(group/32)%2)*32;shift=group>=64?4:0;
+  }else if(dt==='Q3_K'||dt==='Q2_K'){
+    offset=(dt==='Q3_K'?32:16)+Math.floor(lane/128)*32+lane%32;shift=Math.floor((lane%128)/32)*2;width=2;
+  }else if(dt==='Q8_0'||dt==='Q8_1'||dt==='Q8_K'){
+    offset=(dt==='Q8_0'?2:4)+lane;shift=(lane&1)*4;
+  }else {
+    // Scalars: one deterministic nibble of the actual word. Other block formats: one actual storage-byte fragment, not inferred quantization layout.
+    offset=spec.blockElements===1?element%spec.bytesPerBlock:Math.min(spec.bytesPerBlock-1,Math.floor(lane*spec.bytesPerBlock/spec.blockElements));
+    shift=(element&1)*4;
   }
-  if (tensor.wmapTile && tensor.wmapTile.signedMean.length > 0) {
-    const src = tensor.wmapTile.signedMean;
-    const buf = new ArrayBuffer(src.length * 4);
-    const view = new Float32Array(buf);
-    view.set(src);
-    return { bytes: new Uint8Array(buf), isDerived: true };
-  }
-  // For disk/HF-streamed checkpoints where a non-selected tensor's slice isn't hydrated yet,
-  // use real sampled bytes from the same layer (or model) rather than fake all-zero bytes.
-  const layerBytes = tensor.layerIndex !== null ? layerFallbackBytes?.get(tensor.layerIndex) : undefined;
-  if (layerBytes && layerBytes.byteLength > 0) {
-    return { bytes: layerBytes, isDerived: false };
-  }
-  if (globalFallbackBytes && globalFallbackBytes.byteLength > 0) {
-    return { bytes: globalFallbackBytes, isDerived: false };
-  }
-  return { bytes: new Uint8Array(16), isDerived: false };
+  const absoluteByteIndex=base+offset;
+  if(absoluteByteIndex>=base+spec.bytesPerBlock)return null;
+  return {value:(bytes[absoluteByteIndex]>>>shift)&((1<<width)-1),width,absoluteByteIndex};
 }
 
 function getBaseColorForTensor(
@@ -321,9 +355,10 @@ export function buildBinary3DSceneData(params: {
   blastRadiusCoords?: [number, number][];
   getResolvedRawBytes: (name: string) => Uint8Array;
   getResolvedFloats: (name: string) => Float32Array;
+  getResolvedDtype?: (name:string)=>string;
 }): Binary3DSceneData {
   const {
-    model,
+    model:inputModel,
     selectedTensorName,
     modifiedTensorNames,
     glyphMode,
@@ -338,7 +373,9 @@ export function buildBinary3DSceneData(params: {
     blastRadiusCoords = [],
     getResolvedRawBytes,
     getResolvedFloats,
+    getResolvedDtype,
   } = params;
+  const model=getResolvedDtype?{...inputModel,tensors:inputModel.tensors.map(t=>{const dtype=getResolvedDtype(t.name);if(dtype===t.dtype)return t;const spec=getDtypeSpecForName(dtype);return {...t,dtype,byteLength:Math.ceil(t.elementCount/spec.blockElements)*spec.bytesPerBlock,isRawOnly:false,previewBytes:undefined,previewRms:undefined};})}:inputModel;
 
   const volumes: TensorVolumeBox[] = [];
   const labels: LayerLabelAnchor[] = [];
@@ -360,6 +397,7 @@ export function buildBinary3DSceneData(params: {
       cornerTickPoints,
       plateFrames,
       totalRepresentedBytes: 0,
+      observedSourceBytes:0,observedScalarPositions:0,unavailableTensors:0,partialTensors:0,glyphDenominator:0,glyphUnit:'scalar-position fragments',
       isWmapDerived: model.format === 'wmap',
       lodScope,
       modelShape,
@@ -371,24 +409,24 @@ export function buildBinary3DSceneData(params: {
     };
   }
 
-  // Precompute RMS across tensors & collect real sampled byte buffers per layer
-  const rmsMap = new Map<string, number>();
-  const layerFallbackBytes = new Map<number, Uint8Array>();
-  let globalFallbackBytes: Uint8Array | undefined;
-  let maxRms = 1e-4;
-  for (const t of model.tensors) {
-    const r = computeSampledRms(t, getResolvedFloats);
-    rmsMap.set(t.name, r);
-    if (r > maxRms) maxRms = r;
-    const realSample = t.previewBytes && t.previewBytes.byteLength > 0 ? t.previewBytes : getResolvedRawBytes(t.name);
-    if (realSample && realSample.byteLength > 0) {
-      if (!globalFallbackBytes) globalFallbackBytes = realSample;
-      if (t.layerIndex !== null && !layerFallbackBytes.has(t.layerIndex)) {
-        layerFallbackBytes.set(t.layerIndex, realSample);
-      }
-    }
+  // Real own value previews only; never source bytes from another tensor.
+  const rmsMap = new Map<string,number>();let maxRms=1e-4;
+  for(const t of model.tensors){const r=computeSampledRms(t,getResolvedFloats);rmsMap.set(t.name,r);if(r>maxRms)maxRms=r;}
+  const identities=new Map(storedAtlasIdentities(model.tensors).map(t=>[t.name,t]));
+  const physicalGroups=physicalStorageGroups(model.tensors);
+  function macroKey(t:TensorRecord):string{
+    const id=identities.get(t.name)!;
+    if(id.scope==='Global'&&id.role==='Embedding')return 'global-embedding';
+    if(id.scope==='Global'&&(id.role==='Output'||id.role==='Norm'))return 'global-output-norm';
+    return id.groupKey;
   }
-
+  function macroLabel(key:string):string{
+    if(key==='global-embedding')return 'EMBD';if(key==='global-output-norm')return 'HEAD';
+    const g=physicalGroups.find(g=>g.key===key);if(!g)return 'GLOBAL';
+    return g.scope==='Language layer'&&g.ordinal!==null?'BLK.'+g.ordinal:g.label.toUpperCase();
+  }
+  const macroOrder=new Map<string,number>(physicalGroups.map((g,i)=>[g.key,i]));macroOrder.set('global-embedding',-1);macroOrder.set('global-output-norm',physicalGroups.length+1);
+  function evidenceCounters(vols:TensorVolumeBox[]){return {observedSourceBytes:vols.reduce((a,v)=>a+v.byteLength,0),observedScalarPositions:vols.reduce((a,v)=>a+v.observedElements,0),unavailableTensors:vols.filter(v=>v.evidence==='unavailable').length,partialTensors:vols.filter(v=>v.evidence==='own-prefix').length};}
   let totalRepresentedBytes = 0;
   let anyDerived = model.format === 'wmap';
 
@@ -399,9 +437,14 @@ export function buildBinary3DSceneData(params: {
     const target = model.tensors.find((t) => t.name === selectedTensorName) ?? model.tensors[0];
     const { bytes, isDerived } = resolveBytesForGlyphs(target, getResolvedRawBytes);
     if (isDerived) anyDerived = true;
-    totalRepresentedBytes = target.byteLength || bytes.byteLength;
+    totalRepresentedBytes = target.byteLength;
 
-    const floats = getResolvedFloats(target.name);
+    const ownElements=ownCompleteElements(target,bytes);
+    let floats=getResolvedFloats(target.name);
+    if(isDerived)floats=target.wmapTile?.signedMean??new Float32Array(0);
+    else if(target.isRawOnly||target.dtype.toUpperCase()==='U8')floats=new Float32Array(0);
+    else if(!floats.length&&ownElements>0)floats=decodeTensorBytesToFloat32(bytes,target.dtype,ownElements,65536);
+    if(!isDerived&&floats.length>ownElements)floats=floats.subarray(0,ownElements);
     const { cols } = getMatrixDims(target.logicalShape);
     const isModified = modifiedTensorNames.has(target.name);
     const rms = rmsMap.get(target.name) ?? 0.2;
@@ -514,7 +557,7 @@ export function buildBinary3DSceneData(params: {
         size: [boxW, boxH, boxD],
         rms,
         layerTag: target.name,
-        byteLength: bytes.byteLength,
+        ...sourceEvidence(target,bytes,isDerived),
         glyphCount,
         gridDims: [64, rowsPerSlice, slices],
       });
@@ -529,7 +572,7 @@ export function buildBinary3DSceneData(params: {
       return {
         glyphCount,
         totalScopeWeights: target.elementCount,
-        isExact100Percent: maxBytes === bytes.byteLength,
+        isExact100Percent: !isDerived && bytes.byteLength===target.byteLength && maxBytes===bytes.byteLength,
         positions,
         scaleChar,
         colorsU8,
@@ -539,6 +582,7 @@ export function buildBinary3DSceneData(params: {
         cornerTickPoints,
         plateFrames,
         totalRepresentedBytes,
+        ...evidenceCounters(volumes),glyphDenominator:target.byteLength*8,glyphUnit:'raw bits',
         isWmapDerived: anyDerived,
         lodScope,
         modelShape,
@@ -638,7 +682,7 @@ export function buildBinary3DSceneData(params: {
       size: [volW + 0.5, volH + 0.5, volD + 0.5],
       rms,
       layerTag: target.name,
-      byteLength: bytes.byteLength,
+      ...sourceEvidence(target,bytes,isDerived),
       glyphCount: outIdx,
       gridDims: [nx, ny, nz],
     });
@@ -652,7 +696,7 @@ export function buildBinary3DSceneData(params: {
     return {
       glyphCount: outIdx,
       totalScopeWeights: target.elementCount,
-      isExact100Percent: isHex ? itemCount === bytes.byteLength : itemCount === floats.length,
+      isExact100Percent: !isDerived && (isHex ? itemCount===target.byteLength && bytes.byteLength===target.byteLength : itemCount===target.elementCount),
       positions,
       scaleChar,
       colorsU8,
@@ -662,6 +706,7 @@ export function buildBinary3DSceneData(params: {
       cornerTickPoints,
       plateFrames,
       totalRepresentedBytes,
+      ...evidenceCounters(volumes),glyphDenominator:isHex?target.byteLength*2:target.elementCount,glyphUnit:isHex?'raw nibbles':'magnitude digits',
       isWmapDerived: anyDerived,
       lodScope,
       modelShape,
@@ -685,47 +730,12 @@ export function buildBinary3DSceneData(params: {
   let scopeTensors: TensorRecord[] = model.tensors;
   if (lodScope === 'exact-tensor' && selectedRec) {
     scopeTensors = [selectedRec];
-  } else if (lodScope === 'exact-layer' && selectedRec) {
-    const selKey =
-      selectedRec.role === 'embedding'
-        ? -1
-        : selectedRec.role === 'output_norm' || selectedRec.role === 'output'
-          ? 10000
-          : selectedRec.layerIndex ?? 0;
-    const matched = model.tensors.filter((t) => {
-      if (t.role === 'quant_scale') return false;
-      const k =
-        t.role === 'embedding'
-          ? -1
-          : t.role === 'output_norm' || t.role === 'output'
-            ? 10000
-            : t.layerIndex ?? 0;
-      return k === selKey;
-    });
-    if (matched.length > 0) scopeTensors = matched;
-  } else if (layoutMode === 'architecture' || layoutMode === 'exploded') {
-    // In macro 3D transformer stack views, exclude quantization scale sidecars & auxiliary vision/mtp
-    // towers when primary transformer layers exist (so 1,500 vision/scale tensors never spike out of layer 0).
-    // All excluded tensors remain 100% inspectable via LeftExplorer, Exact Tensor, and Bit-Cube.
-    const hasCoreLayers = model.tensors.some(
-      (t) => t.layerIndex !== null && t.layerIndex >= 0 && t.layerIndex < 9000 && t.role !== 'quant_scale',
-    );
-    if (hasCoreLayers) {
-      const coreFiltered = model.tensors.filter((t) => {
-        if (t.role === 'quant_scale') return false;
-        if (t.group === 'Vision Encoder' || t.group === 'Auxiliary') return false;
-        // Drop stray root/unmapped non-embedding non-head metadata tensors from language layer 0
-        if (t.layerIndex === null && t.role !== 'embedding' && t.role !== 'output' && t.role !== 'output_norm') {
-          return false;
-        }
-        return true;
-      });
-      if (coreFiltered.length > 0) scopeTensors = coreFiltered;
-    }
+  } else if(lodScope==='exact-layer'&&selectedRec){
+    const key=macroKey(selectedRec);scopeTensors=model.tensors.filter(t=>macroKey(t)===key);
   }
 
   let totalModelWeights = 0;
-  for (const t of scopeTensors) totalModelWeights += t.elementCount;
+  for (const t of scopeTensors){totalModelWeights+=t.elementCount;totalRepresentedBytes+=t.byteLength;}
 
   // In exact-layer / exact-tensor scopes, NEVER summarize or drop weights:
   // if scope fits within MAX_EXACT_3D_WEIGHTS, render 100% simultaneously;
@@ -785,21 +795,9 @@ export function buildBinary3DSceneData(params: {
   const isExploded = layoutMode === 'exploded';
 
   if (layoutMode === 'architecture' || isExploded) {
-    const buckets = new Map<number, TensorRecord[]>();
-    for (const t of scopeTensors) {
-      if (totalExactPages > 1 && !tensorExactWindow.has(t.name)) continue;
-      let key = 0;
-      if (t.role === 'embedding') key = -1;
-      else if (t.role === 'output_norm' || t.role === 'output') key = 10000;
-      else if (t.layerIndex !== null) key = t.layerIndex;
-      else key = 0;
-
-      const list = buckets.get(key) ?? [];
-      list.push(t);
-      buckets.set(key, list);
-    }
-
-    const sortedKeys = Array.from(buckets.keys()).sort((a, b) => a - b);
+    const buckets=new Map<string,TensorRecord[]>();
+    for(const t of scopeTensors){if(totalExactPages>1&&!tensorExactWindow.has(t.name))continue;const key=macroKey(t);const list=buckets.get(key)??[];list.push(t);buckets.set(key,list);}
+    const sortedKeys=[...buckets.keys()].sort((a,b)=>(macroOrder.get(a)??0)-(macroOrder.get(b)??0)||a.localeCompare(b));
     const totalLayers = Math.max(1, sortedKeys.length);
     const compactFactor = totalLayers > 8 ? Math.pow(8 / totalLayers, 0.52) : 1.0;
     const layerYSpacing =
@@ -811,25 +809,17 @@ export function buildBinary3DSceneData(params: {
     const plateD = 10.6 * Math.max(0.92, Math.min(1.25, spread));
     const labelStride = totalLayers > 40 ? 4 : totalLayers > 16 ? 2 : 1;
 
-    // Track centroids per layer to wire authentic 3D inter-layer & intra-layer data conduits
-    const layerCentroids: {
-      y: number;
-      attnCenter: [number, number, number] | null;
-      spineCenter: [number, number, number];
-      ffnCenter: [number, number, number] | null;
-    }[] = [];
-
     sortedKeys.forEach((layerKey, yIdx) => {
       const list = buckets.get(layerKey) ?? [];
       const y = (yIdx - (totalLayers - 1) / 2) * layerYSpacing;
-      const layerTag = layerKey === -1 ? 'EMBD' : layerKey === 10000 ? 'HEAD' : `BLK.${layerKey}`;
+      const layerTag = macroLabel(layerKey);
       const isLayerSelected = list.some((t) => t.name === selectedTensorName);
       const layerParams = list.reduce((acc, item) => acc + item.elementCount, 0);
 
       if (isExploded) {
         const accentHex = isLayerSelected
           ? 0x22d3ee
-          : layerKey === -1 || layerKey === 10000
+          : layerKey === 'global-embedding' || layerKey === 'global-output-norm'
             ? 0xa78bfa
             : 0x334155;
         plateFrames.push({
@@ -844,8 +834,8 @@ export function buildBinary3DSceneData(params: {
         });
       }
 
-      const attnList = list.filter((t) => t.role.startsWith('attn') && !t.role.includes('norm'));
-      const ffnList = list.filter((t) => t.role.startsWith('ffn') && !t.role.includes('norm'));
+      const attnList=list.filter(t=>identities.get(t.name)?.role==='Attention');
+      const ffnList=list.filter(t=>['Feedforward','Router','Expert','Shared expert projection','Shared gate'].includes(identities.get(t.name)?.role??'Other'));
       const spineList = list.filter((t) => !attnList.includes(t) && !ffnList.includes(t));
 
       const scheduleRow = (items: TensorRecord[], zPos: number, xOffset: number, baseSpacing: number) => {
@@ -865,7 +855,7 @@ export function buildBinary3DSceneData(params: {
             ? win.count
             : isExact100Percent
               ? t.elementCount
-              : Math.min(maxGlyphsPerTensor, Math.max(minGlyphsPerTensor, Math.round(t.elementCount * globalRatio)));
+              : Math.min(t.elementCount,maxGlyphsPerTensor,Math.max(minGlyphsPerTensor,Math.round(t.elementCount*globalRatio)));
 
           let volW: number;
           let volH: number;
@@ -927,17 +917,11 @@ export function buildBinary3DSceneData(params: {
         scheduleRow(list, 0, 0, isExploded ? 6.4 : 4.9);
       }
 
-      layerCentroids.push({
-        y,
-        attnCenter: attnList.length > 0 ? [0, y, zAttn] : null,
-        spineCenter: [0, y, 0],
-        ffnCenter: ffnList.length > 0 ? [0, y, zFfn] : null,
-      });
 
       const showLayerLabel =
         labelStride === 1 ||
-        layerKey === -1 ||
-        layerKey === 10000 ||
+        layerKey === 'global-embedding' ||
+        layerKey === 'global-output-norm' ||
         isLayerSelected ||
         yIdx % labelStride === 0;
       if (showLayerLabel) {
@@ -956,56 +940,21 @@ export function buildBinary3DSceneData(params: {
     if (sortedKeys.length > 2) {
       labels.push(
         {
-          text: 'ATTENTION BANK',
-          subtext: 'Q · K · V · OUT',
+          text: 'ATTENTION STORAGE',
+          subtext: 'NAMED PROJECTIONS',
           position: [isExploded ? 0 : -0.35 * spread, topY, (isExploded ? 2.75 : 2.85) * (isExploded ? Math.max(0.92, Math.min(1.25, spread)) : spread)],
           scale: 0.8,
         },
         {
-          text: 'FFN PROJECTIONS',
-          subtext: 'GATE · UP · DOWN',
+          text: 'FFN / EXPERT STORAGE',
+          subtext: 'NAMED ROLES',
           position: [isExploded ? 0 : 0.35 * spread, topY, (isExploded ? -2.45 : -2.95) * (isExploded ? Math.max(0.92, Math.min(1.25, spread)) : spread)],
           scale: 0.8,
         },
       );
     }
 
-    // Wire vertical corner alignment rails in exploded mode + residual spine conduits
-    if (isExploded && plateFrames.length >= 2) {
-      const botY = plateFrames[0].y;
-      const topPlateY = plateFrames[plateFrames.length - 1].y;
-      const hw = plateW * 0.5;
-      const hd = plateD * 0.5;
-      for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          conduitPoints.push([sx * hw, botY, sz * hd], [sx * hw, topPlateY, sz * hd]);
-        }
-      }
-    }
-
-    for (let i = 0; i < layerCentroids.length; i++) {
-      const c = layerCentroids[i];
-      if (!isExploded) {
-        if (c.attnCenter) {
-          conduitPoints.push(c.spineCenter, c.attnCenter);
-        }
-        if (c.ffnCenter) {
-          conduitPoints.push(c.spineCenter, c.ffnCenter);
-        }
-      }
-      if (i < layerCentroids.length - 1) {
-        const next = layerCentroids[i + 1];
-        conduitPoints.push(c.spineCenter, next.spineCenter);
-        if (!isExploded) {
-          if (c.attnCenter && next.attnCenter) {
-            conduitPoints.push(c.attnCenter, next.attnCenter);
-          }
-          if (c.ffnCenter && next.ffnCenter) {
-            conduitPoints.push(c.ffnCenter, next.ffnCenter);
-          }
-        }
-      }
-    }
+    // Physical tensor containers do not declare computation edges. Corner/plate guides are geometry only.
   } else {
     // MODE 2: EXACT FILE BYTE STREAM (Sorted strictly by ascending file byteOffset)
     const ordered = [...scopeTensors]
@@ -1036,7 +985,7 @@ export function buildBinary3DSceneData(params: {
         ? win.count
         : isExact100Percent
           ? t.elementCount
-          : Math.min(maxGlyphsPerTensor, Math.max(minGlyphsPerTensor, Math.round(t.elementCount * globalRatio)));
+          : Math.min(t.elementCount,maxGlyphsPerTensor,Math.max(minGlyphsPerTensor,Math.round(t.elementCount*globalRatio)));
       const gridDims = factorizeWeightsTo3DGrid(targetCount, t.logicalShape, t.role);
 
       planned.push({
@@ -1052,11 +1001,6 @@ export function buildBinary3DSceneData(params: {
         elemStartOffset,
         gridDims,
       });
-
-      if (idx > 0) {
-        const prev = planned[planned.length - 2];
-        conduitPoints.push([prev.cx, prev.cy, prev.cz], [x, y, z]);
-      }
 
       if (colIdx === 0 && (trackIdx % trackLabelStride === 0 || t.name === selectedTensorName)) {
         labels.push({
@@ -1076,7 +1020,7 @@ export function buildBinary3DSceneData(params: {
     const shrink = MAX_EXACT_3D_WEIGHTS / totalGlyphs;
     totalGlyphs = 0;
     for (const p of planned) {
-      p.targetCount = Math.max(16, Math.floor(p.targetCount * shrink));
+      p.targetCount = Math.min(p.targetCount,p.tensor.elementCount,Math.max(0,Math.floor(p.targetCount*shrink)));
       p.gridDims = isExploded
         ? [Math.max(2, Math.round(Math.sqrt(p.targetCount))), 1, Math.max(1, Math.ceil(p.targetCount / Math.max(2, Math.round(Math.sqrt(p.targetCount)))))]
         : factorizeWeightsTo3DGrid(p.targetCount, p.tensor.logicalShape, p.tensor.role);
@@ -1103,15 +1047,17 @@ export function buildBinary3DSceneData(params: {
   for (const p of planned) {
     const { tensor, cx, cy, cz, volW, volH, volD, layerTag, targetCount, elemStartOffset, gridDims } = p;
     const [nx, ny, nz] = gridDims;
-    const { bytes, isDerived } = resolveBytesForGlyphs(tensor, getResolvedRawBytes, layerFallbackBytes, globalFallbackBytes);
+    const { bytes, isDerived } = resolveBytesForGlyphs(tensor,getResolvedRawBytes);
+    const ownElements=ownCompleteElements(tensor,bytes);
+    const ownSpec=getDtypeSpecForName(tensor.dtype),ownDtype=tensor.dtype.toUpperCase();
     if (isDerived) anyDerived = true;
-    totalRepresentedBytes += tensor.byteLength || bytes.byteLength;
 
-    let floats = getResolvedFloats(tensor.name);
+    let floats = isDerived?tensor.wmapTile?.signedMean??new Float32Array(0):getResolvedFloats(tensor.name);
+    if(!isDerived&&(tensor.isRawOnly||tensor.dtype.toUpperCase()==='U8'))floats=new Float32Array(0);
     if (floats.length === 0 && bytes.byteLength > 0) {
       if (isDerived && tensor.wmapTile?.signedMean && tensor.wmapTile.signedMean.length > 0) {
         floats = tensor.wmapTile.signedMean;
-      } else if (tensor.dtype.toUpperCase() !== 'U8') {
+      } else if (!tensor.isRawOnly && tensor.dtype.toUpperCase() !== 'U8') {
         const spec = getDtypeSpecForName(tensor.dtype);
         const maxPreviewElems = Math.min(
           65536,
@@ -1122,6 +1068,7 @@ export function buildBinary3DSceneData(params: {
         }
       }
     }
+    if(!isDerived&&floats.length>ownElements)floats=floats.subarray(0,ownElements);
     const isSelected = tensor.name === selectedTensorName;
     const isModified = modifiedTensorNames.has(tensor.name);
     const rms = Math.max(rmsMap.get(tensor.name) ?? 0.15, 1e-4);
@@ -1144,9 +1091,7 @@ export function buildBinary3DSceneData(params: {
           : 1;
 
     const hasBlast = isSelected && blastFlatSet.size > 0;
-    const byteLen = bytes.byteLength;
     const floatLen = floats.length;
-    const hasDecodedFloat = floatLen > 0;
     const maxElemIdx = tensor.elementCount - 1;
     const nxNz = nx * nz;
     const xStart = nx === 1 ? cx : cx - volW * 0.5;
@@ -1157,26 +1102,6 @@ export function buildBinary3DSceneData(params: {
     const baseG = baseRgb[1];
     const baseB = baseRgb[2];
 
-    // Hoist dtype classification outside the up-to-1,000,000-iteration inner loop (zero allocations!)
-    const dtUpper = tensor.dtype.toUpperCase();
-    const dtCode =
-      dtUpper === 'NVFP4'
-        ? 8
-        : dtUpper === 'Q4_K'
-          ? 4
-          : dtUpper === 'Q6_K'
-            ? 5
-            : dtUpper === 'Q8_0'
-              ? 1
-              : dtUpper === 'Q4_0'
-                ? 2
-                : dtUpper === 'Q3_K'
-                  ? 3
-                  : dtUpper === 'F16' || dtUpper === 'BF16'
-                    ? 6
-                    : dtUpper === 'F32'
-                      ? 7
-                      : 0;
     const glyphModeCode = glyphMode === 'bits' ? 0 : glyphMode === 'hex' ? 1 : 2;
     const brightBase = isExploded ? 0.82 : 0.62;
     const brightGain = isExploded ? 0.48 : 0.52;
@@ -1186,82 +1111,27 @@ export function buildBinary3DSceneData(params: {
     const startCursor = cursor;
     for (let i = 0; i < targetCount; i++) {
       let elemIdx = elemStride === 1 ? elemStartOffset + i : Math.floor(i * elemStride);
-      if (elemIdx > maxElemIdx) elemIdx = maxElemIdx;
-
+      if (elemIdx > maxElemIdx) continue;
+      if(maxElemIdx<0)continue;
+      if(isDerived){
+        if(i>=floatLen)continue;elemIdx=i;
+      }else if(elemIdx>=ownElements)continue;
+      if(glyphModeCode===2&&elemIdx>=floatLen)continue;
+      const fragment=isDerived?null:resolveStoredGlyphFragment(ownDtype,elemIdx,bytes,ownSpec);
+      if(!isDerived&&glyphModeCode!==2&&!fragment)continue;
       const iy = (i / nxNz) | 0;
       const rem = i - iy * nxNz;
       const iz = (rem / nx) | 0;
       const ix = rem - iz * nx;
 
-      // Inlined zero-allocation elementToRawByteIndex
-      let rawIdx = 0;
-      let bitOffset = 0;
-      let isHeaderAdjacent = false;
-      if (byteLen > 0) {
-        if (dtCode === 8) {
-          // NVFP4: 64 elems, 36 bytes (4 UE4M3 micro-scales @0..3 + 32 bytes E2M1 nibbles @4..35)
-          const blk = elemIdx >>> 6;
-          const inBlk = elemIdx & 63;
-          const sb = inBlk >>> 4;
-          const inSb = inBlk & 15;
-          rawIdx = blk * 36 + 4 + (sb << 3) + (inSb & 7);
-          bitOffset = inSb >= 8 ? 4 : 0;
-          isHeaderAdjacent = inSb === 0;
-        } else if (dtCode === 4) {
-          // Q4_K: 256 elems, 144 bytes, 16-byte header
-          const blk = elemIdx >>> 8;
-          const inBlk = elemIdx & 255;
-          rawIdx = blk * 144 + 16 + (inBlk >>> 1);
-          bitOffset = (inBlk & 1) ? 4 : 0;
-          isHeaderAdjacent = inBlk < 4;
-        } else if (dtCode === 5) {
-          // Q6_K: 256 elems, 210 bytes
-          const blk = elemIdx >>> 8;
-          const inBlk = elemIdx & 255;
-          rawIdx = blk * 210 + (inBlk >>> 1);
-          bitOffset = (inBlk & 1) ? 4 : 0;
-          isHeaderAdjacent = inBlk < 4;
-        } else if (dtCode === 1) {
-          // Q8_0: 32 elems, 34 bytes
-          const blk = elemIdx >>> 5;
-          const inBlk = elemIdx & 31;
-          rawIdx = blk * 34 + 2 + inBlk;
-          bitOffset = inBlk & 7;
-          isHeaderAdjacent = inBlk === 0;
-        } else if (dtCode === 2) {
-          // Q4_0: 32 elems, 18 bytes
-          const blk = elemIdx >>> 5;
-          const inBlk = elemIdx & 31;
-          rawIdx = blk * 18 + 2 + (inBlk >>> 1);
-          bitOffset = (inBlk & 1) ? 4 : 0;
-          isHeaderAdjacent = inBlk === 0;
-        } else if (dtCode === 3) {
-          // Q3_K: 256 elems, 110 bytes
-          const blk = elemIdx >>> 8;
-          const inBlk = elemIdx & 255;
-          rawIdx = blk * 110 + 32 + (inBlk >>> 2);
-          bitOffset = (inBlk & 3) << 1;
-          isHeaderAdjacent = inBlk < 4;
-        } else if (dtCode === 6) {
-          rawIdx = elemIdx * 2 + (elemIdx & 1);
-          bitOffset = elemIdx & 7;
-        } else if (dtCode === 7) {
-          rawIdx = elemIdx * 4 + (elemIdx & 3);
-          bitOffset = elemIdx & 7;
-        } else {
-          rawIdx = elemIdx;
-          bitOffset = elemIdx & 7;
-        }
-        if (rawIdx >= byteLen) rawIdx %= byteLen;
-      }
-
-      const byteVal = byteLen > 0 ? bytes[rawIdx] : 0;
-
-      // Use real dequantized float weights (decoded via decodeTensorBytesToFloat32 above when not cached in store);
-      // never interpret raw quantized file bytes (packed nibbles or scale headers) directly as signed float weights.
-      const wVal = hasDecodedFloat
-        ? floats[elemIdx < floatLen ? elemIdx : elemIdx % floatLen]
-        : 0;
+      // No cross-tensor or modulo repetition. A missing decoded sample has no value magnitude.
+      const hasDecodedFloat=elemIdx<floatLen&&Number.isFinite(floats[elemIdx]);
+      if(glyphModeCode===2&&!hasDecodedFloat)continue;
+      const wVal=hasDecodedFloat?floats[elemIdx]:0;
+      // Derived WMAP glyphs encode tile-pattern magnitude only; never original stored bits/bytes.
+      const derivedCode=Math.min(15,Math.round(Math.abs(wVal)*15));
+      const fragmentValue=isDerived?derivedCode:(fragment?.value??0);
+      const fragmentWidth=isDerived?4:(fragment?.width??4);
       const absMag = wVal < 0 ? -wVal : wVal;
       let magNorm = absMag * invRms;
       if (magNorm > 1) magNorm = 1;
@@ -1276,11 +1146,11 @@ export function buildBinary3DSceneData(params: {
       let isBright: boolean;
 
       if (glyphModeCode === 0) {
-        const bit = (byteVal >> (7 - bitOffset)) & 1;
+        const bit = (fragmentValue >> (fragmentWidth-1-(elemIdx%fragmentWidth))) & 1;
         glyphIdx = bit;
         isBright = bit === 1;
       } else if (glyphModeCode === 1) {
-        glyphIdx = bitOffset >= 4 ? (byteVal >> 4) & 0xf : byteVal & 0xf;
+        glyphIdx = fragmentValue;
         isBright = glyphIdx >= 5;
       } else {
         glyphIdx = isZeroed ? 0 : Math.min(9, Math.max(1, (magNorm * 9 + 0.5) | 0));
@@ -1310,10 +1180,6 @@ export function buildBinary3DSceneData(params: {
         cr = Math.min(255, (rgb.r * boost + 0.5) | 0);
         cg = Math.min(255, (rgb.g * boost + 0.5) | 0);
         cb = Math.min(255, (rgb.b * boost + 0.5) | 0);
-      } else if (isHeaderAdjacent && !isModified) {
-        cr = isBright ? 248 : 112;
-        cg = isBright ? 214 : 122;
-        cb = isBright ? 92 : 140;
       } else if (isBright) {
         const lum = brightBase + magNorm * brightGain;
         const rVal = (baseR * lum + 0.5) | 0;
@@ -1362,14 +1228,14 @@ export function buildBinary3DSceneData(params: {
       size: [boxW, boxH, boxD],
       rms,
       layerTag,
-      byteLength: bytes.byteLength,
+      ...sourceEvidence(tensor,bytes,isDerived),
       glyphCount: cursor - startCursor,
       gridDims,
     });
   }
 
   // Apply selectable 3D model shape transform (Sphere / Helix / Torus / Cylinder / Pyramid)
-  if (modelShape !== 'stack' && cursor > 0) {
+  if (modelShape !== 'stack' && volumes.length > 0) {
     const rawBounds: ShapeProjectionBounds = {
       minX: Infinity,
       maxX: -Infinity,
@@ -1378,6 +1244,7 @@ export function buildBinary3DSceneData(params: {
       minZ: Infinity,
       maxZ: -Infinity,
     };
+    for(const v of volumes){rawBounds.minX=Math.min(rawBounds.minX,v.center[0]-v.size[0]/2);rawBounds.maxX=Math.max(rawBounds.maxX,v.center[0]+v.size[0]/2);rawBounds.minY=Math.min(rawBounds.minY,v.center[1]-v.size[1]/2);rawBounds.maxY=Math.max(rawBounds.maxY,v.center[1]+v.size[1]/2);rawBounds.minZ=Math.min(rawBounds.minZ,v.center[2]-v.size[2]/2);rawBounds.maxZ=Math.max(rawBounds.maxZ,v.center[2]+v.size[2]/2);}
     for (let i = 0; i < cursor; i++) {
       const p3 = i * 3;
       const px = positions[p3];
@@ -1477,16 +1344,17 @@ export function buildBinary3DSceneData(params: {
   return {
     glyphCount: cursor,
     totalScopeWeights: totalModelWeights,
-    isExact100Percent,
-    positions,
-    scaleChar,
-    colorsU8,
+    isExact100Percent: isExact100Percent&&!anyDerived&&cursor===totalModelWeights&&volumes.every(v=>v.evidence==='own-full'),
+    positions:positions.subarray(0,cursor*3),
+    scaleChar:scaleChar.subarray(0,cursor*2),
+    colorsU8:colorsU8.subarray(0,cursor*3),
     volumes,
     labels,
     conduitPoints,
     cornerTickPoints,
     plateFrames,
     totalRepresentedBytes,
+    ...evidenceCounters(volumes),glyphDenominator:totalModelWeights,glyphUnit:glyphMode==='float'?'magnitude digits':'scalar-position fragments',
     isWmapDerived: anyDerived,
     lodScope,
     modelShape,

@@ -323,7 +323,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         {isReadOnly && (
           <div className="p-2.5 rounded bg-[#141B29] border border-[#F59E0B]/40 text-[11px] text-[#FDE68A] font-mono">
-            Read-only .wmap topography snapshot (contains zero runnable weights). Editing controls are disabled.
+            {tensor?.wmapTile?'Read-only .wmap topography snapshot (contains zero runnable weights). Editing controls are disabled.':'Read-only source. Editing controls are disabled.'}
           </div>
         )}
 
@@ -332,7 +332,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           <div className="space-y-4">
             {!blockInspection && (
               <div className="text-xs text-[#64748B] font-mono">
-                Raw binary block inspection is unavailable for .wmap LOD snapshots.
+                {tensor?.wmapTile?'Raw binary block inspection is unavailable for .wmap LOD snapshots.':tensor?.source?'Own raw block bytes are not loaded at this coordinate yet. Select the exact tensor/cell to load its available source window.':'Own raw block bytes are unavailable for this tensor.'}
               </div>
             )}
 
