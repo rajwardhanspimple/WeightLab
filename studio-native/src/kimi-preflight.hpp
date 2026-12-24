@@ -6,6 +6,8 @@ struct KimiMetadata { QJsonObject text,header;QString configSHA,headerSHA;U64 he
 struct KimiStoredMatrix{QString name,packedHash,scaleHash;int rows=0,cols=0;U64 packedStart=0,scaleStart=0;QByteArray packed,scales;};
 struct KimiRegion{QVector<KimiStoredMatrix> matrix;QString sourceDigest,indexDigest,headerDigest,configDigest;};
 KimiRegion readKimiRegion(const CatalogData&,const KimiMetadata&,const QString&,const Progress&pg={});
+QJsonObject probeKimiLatent(const KimiRegion&,const QString&input={},const Progress&pg={});
+QJsonObject kimiLatentSyntheticControl();
 QJsonObject kimiStorageMap(const KimiStoredMatrix&,const Progress&pg={});
 QJsonObject kimiStorageBlock(const KimiRegion&,int matrix,int row,int group);
 Model readKimiReference(const QString&,const Progress&progress={});

@@ -75,6 +75,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiLatentResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
 void showKimiPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,QWidget*parent=nullptr);
 void showLinkedAtlas(const Model&,int initial,AtlasCamera,int separation,QWidget*parent=nullptr);
@@ -163,6 +164,7 @@ private:
     void chooseWorkspaceScope();void chooseIndexMode(const QString&);
     QPushButton*scopeButton_=nullptr;
     void chooseCatalog();
+    void chooseKimiLatent();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;

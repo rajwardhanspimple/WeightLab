@@ -14,6 +14,7 @@ void MainWindow::chooseAction(){
     add("Help","Browse offline workflow guide","Find what each command reads, computes or writes. Copying a template never runs it.",true,{},[this]{showWorkflowGuide(this);});
     add("Files","Open checkpoint or archive","Browse a local file or sharded SafeTensors index.",true,{},[this]{chooseFile();});
     add("Evidence","Open evaluation report","Read imported outcomes, identity checks and paired intervals. No rerun.",true,{},[this]{auto p=QFileDialog::getOpenFileName(this,"Open recorded evaluation report",{},"WeightLab evaluation report (*.json)");if(p.isEmpty())return;try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}});
+    add("Expert","Probe pinned Kimi latent SiTU","Evaluate one authenticated L1/E0 range on explicit latent coordinates. No router or target writes.",true,{},[this]{chooseKimiLatent();});
     add("Catalog","Open index catalog without weights","Explore named tensor membership by shard and layer; local weight files not required.",true,{},[this]{chooseCatalog();});
     add("Files","Combine local shards","Write a verified new single-file checkpoint, preserving each tensor.",opened&&!model_->shards.isEmpty(),"Open a local .safetensors.index.json set first.",[this]{chooseMaterialization();});
     add("Atlas","Search tensor hierarchy","Focus the explorer search field.",opened,"Open a checkpoint first.",[this]{showNarrowSide(false);search_->setFocus();search_->selectAll();});

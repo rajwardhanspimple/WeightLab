@@ -178,6 +178,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Run a fresh calculation
 
+### Calculate one pinned Kimi latent SiTU response
+
+    weightlab-studio --kimi-latent-probe INDEX CONFIG SHARD02_HEADER SLICE.bin [VECTORS.json]
+
+**Result:** weightlab.kimi-latent-situ/1 with exact local range provenance and seven binary64 mathematical stages.
+
+**Limit:** One isolated 3584-wide latent expert only. No original kernel parity, external adapter, router, compatible target basis, staging, or model quality.
+
+**In Studio:** Probe pinned Kimi latent SiTU. [Offline guide](KIMI-LATENT-SITU.md).
+
 ### Probe a standalone derived operator
 
     weightlab-studio --probe-projected-expert DERIVED.moex [VECTORS.json]

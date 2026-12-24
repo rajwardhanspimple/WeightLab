@@ -440,6 +440,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "quant-lens-view.inc"
 #include "interchange-view.inc"
 #include "linked-atlas-view.inc"
+#include "kimi-latent-view.inc"
 #include "kimi-block-view.inc"
 #include "kimi-preflight-view.inc"
 #include "catalog-view.inc"

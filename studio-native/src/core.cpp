@@ -325,4 +325,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "expert-interchange.inc"
 #include "kimi-preflight-core.inc"
 #include "kimi-block-core.inc"
+#include "kimi-latent-core.inc"
 }
