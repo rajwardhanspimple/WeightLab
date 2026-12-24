@@ -188,6 +188,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Probe derived expert outputs. [Offline guide](DERIVED-EXPERT.md).
 
+### Compare matched router policies over predeclared articles
+
+    weightlab-studio --score-matched-router-cohort BASE_INDEX OLMOE_L12_E0.moex PINNED_13_ARTICLE_MANIFEST.json
+
+**Result:** Seven complete conditions over 13 fixed article windows, paired descriptive article intervals and all signed article effects.
+
+**Limit:** One predeclared score offset and two fixed maps; no significance, holdout, training or checkpoint claim.
+
+**In Studio:** Run predeclared matched router cohort. [Offline guide](ROUTER-COHORT-PROTOCOL.md).
+
 ### Separate router policy from foreign expert content
 
     weightlab-studio --foreign-router-factorial BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]

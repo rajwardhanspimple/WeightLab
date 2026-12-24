@@ -433,6 +433,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "token-contrast-view.inc"
 #include "foreign-token-view.inc"
 #include "router-factorial-view.inc"
+
 #include "router-bias-view.inc"
 #include "exact-fold-view.inc"
 #include "quant-lens-view.inc"
@@ -444,6 +445,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "offline-guide-reader.inc"
 #include "workflow-guide-view.inc"
 #include "cohort-view.inc"
+#include "policy-cohort-view.inc"
 #include "olmoe-view.inc"
 #include "olmoe-coverage-view.inc"
 #include "coordinate-view.inc"

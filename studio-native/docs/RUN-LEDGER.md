@@ -67,3 +67,7 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Kimi MXFP4 source storage](KIMI-MXFP4.md) differs from the metadata-only preflight and the NVFP4 Lens. It needs one pinned six-plane range, not the entire checkpoint, to compute actual coefficient magnitudes and inspect source nibbles. The two CLI outputs are read-only storage evidence, not inference results.
 
 [Matched foreign router bench](FOREIGN-ROUTER-FACTORIAL.md) computes seven independent conditions from verified originals. Separate changing router policy from changing content at that policy. An illustrative difference is not evidence of generally effective transfer.
+
+[Prespecified matched router cohort](ROUTER-COHORT-PROTOCOL.md) uses thirteen four-ID windows; seven model conditions run per article with fixed +ln(2). Compare each foreign map with the original under the same router policy.
+
+[Matched-policy cohort results](QA-ROUTER-POLICY-COHORT.json): 13 predeclared articles, 39 known targets and 273 scores. All 13 separate runs matched the grouped implementation; native clipboard matched CLI. Adding +ln(2) raised exposure from 6 to 11 articles, but neither matched-offset interval excludes zero: even +0.08036 [−0.04513, +0.27295]; odd +0.10659 [−0.00487, +0.28114] nats. This is not a generally useful-transplant result.

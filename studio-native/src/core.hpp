@@ -101,6 +101,7 @@ QJsonObject studyGraniteRouterBias(const QString&index,const QString&archive,con
 QJsonObject contrastGraniteTokens(const QString&index,const QString&archive,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&tokens,bool includeLogits=false,const Progress&progress={});
 QJsonObject compareRoutedStudy(const QString&index,const QString&archive,const QString&inputs={},const Progress&progress={});
+QJsonObject runRouterPolicyCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject runForeignCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg={});
 QJsonObject studyRouterFactorial(const QString&index,const QString&source,const QVector<int>&ids,double offset,bool full=false,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});

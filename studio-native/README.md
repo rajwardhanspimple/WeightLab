@@ -163,3 +163,7 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 **Kimi range microscope:** [Inspect the actual L1/E0 MXFP4 source words](docs/KIMI-MXFP4.md), from a physical matrix-magnitude map down to a 32-coefficient group, its scale address and selected low/high nibble. Only the verified slice is supported; no Kimi model or expert is run or inserted.
 
 [Router Bench](docs/FOREIGN-ROUTER-FACTORIAL.md) compares original, even, and odd expert content under the same natural or manually offset router, with a separately recomputed identity. It is a read-only controlled experiment.
+
+[Matched router policy cohort](docs/ROUTER-COHORT-PROTOCOL.md) predeclares thirteen previously unused article windows, one fixed log-score offset and both matched foreign comparisons. Primary effects resample whole articles, not tokens.
+
+[Prespecified matched-policy cohort and measured limits](docs/RUN-LEDGER.md): both paired intervals included zero on 13 short article windows.

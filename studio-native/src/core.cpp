@@ -5,6 +5,7 @@
 #include "batch-plan.hpp"
 #include "cohort-statistics.hpp"
 #include "core.hpp"
+#include "policy-cohort-stats.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
