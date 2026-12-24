@@ -17,7 +17,8 @@ import {
   UnifiedModel,
 } from './types';
 
-const TEXT_DECODER = new TextDecoder('utf-8');
+// A length-delimited string has no transport BOM. U+FEFF is literal content.
+const TEXT_DECODER = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 const TEXT_ENCODER = new TextEncoder();
 
 export const GGUF_VALUE_TYPE_NAMES: Record<number, string> = {
@@ -115,11 +116,12 @@ class BinaryReader {
     return Number(v);
   }
 
-  i64(): number {
+  integer64Value(signed: boolean): number | string {
     this.ensure(8);
-    const v = this.dv.getBigInt64(this.offset, this.littleEndian);
+    const v = signed ? this.dv.getBigInt64(this.offset, this.littleEndian) : this.dv.getBigUint64(this.offset, this.littleEndian);
     this.offset += 8;
-    return Number(v);
+    // Metadata values can exceed the safe integer range; decimal strings retain every bit.
+    return v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString();
   }
 
   f32(): number {
@@ -175,9 +177,9 @@ function readGGUFValue(
     case GGUFValueType.STRING:
       return { value: reader.str() };
     case GGUFValueType.UINT64:
-      return { value: reader.u64() };
+      return { value: reader.integer64Value(false) };
     case GGUFValueType.INT64:
-      return { value: reader.i64() };
+      return { value: reader.integer64Value(true) };
     case GGUFValueType.FLOAT64:
       return { value: reader.f64() };
     case GGUFValueType.ARRAY: {
@@ -259,14 +261,19 @@ function parseGGUFInternal(
 
   const metaStart = reader.offset;
   const metadata: MetadataEntry[] = [];
+  const metadataKeys = new Set<string>();
   let alignment = 32;
   let arch = 'transformer';
   const layoutFlags: string[] = [];
 
   for (let i = 0; i < metadataKvCount; i++) {
     const key = reader.str();
+    if (metadataKeys.has(key)) throw new Error('Duplicate GGUF metadata key: '+key);
+    metadataKeys.add(key);
     const valType = reader.u32();
+    const valueStart = reader.offset;
     const { value, arrayElemTypeId } = readGGUFValue(reader, valType);
+    const ggufOriginalWire = littleEndian ? { typeId: valType, arrayElemTypeId, bytes: headerBytes.slice(valueStart, reader.offset) } : undefined;
 
     if (key === 'general.alignment') {
       if (valType !== GGUFValueType.UINT32 || typeof value !== 'number' || !isPowerOfTwo(value)) {
@@ -289,6 +296,7 @@ function parseGGUFInternal(
       valueType: GGUF_VALUE_TYPE_NAMES[valType] ?? `TYPE_${valType}`,
       ggufTypeId: valType,
       arrayElemTypeId,
+      ggufOriginalWire,
       value,
       originalValue: Array.isArray(value) ? [...value] : value,
     });
@@ -554,10 +562,10 @@ class BinaryWriter {
     this.push(b);
   }
 
-  i64(v: number) {
+  integer64(v: bigint, signed: boolean) {
     const b = new Uint8Array(8);
-    const safe = Number.isFinite(v) ? Math.trunc(v) : 0;
-    new DataView(b.buffer).setBigInt64(0, BigInt(safe), true);
+    const dv = new DataView(b.buffer);
+    if (signed) dv.setBigInt64(0, v, true); else dv.setBigUint64(0, v, true);
     this.push(b);
   }
 
@@ -575,6 +583,7 @@ class BinaryWriter {
 
   str(s: string) {
     const encoded = TEXT_ENCODER.encode(s);
+    if (TEXT_DECODER.decode(encoded) !== s) throw new Error("GGUF string contains an unpaired UTF-16 surrogate");
     this.u64(encoded.byteLength);
     this.push(encoded);
   }
@@ -597,62 +606,90 @@ class BinaryWriter {
   }
 }
 
-function writeGGUFValue(writer: BinaryWriter, valType: number, value: unknown, arrayElemTypeId?: number) {
-  switch (valType) {
-    case GGUFValueType.UINT8:
-      writer.u8(Number(value));
-      return;
-    case GGUFValueType.INT8:
-      writer.i8(Number(value));
-      return;
-    case GGUFValueType.UINT16:
-      writer.u16(Number(value));
-      return;
-    case GGUFValueType.INT16:
-      writer.i16(Number(value));
-      return;
-    case GGUFValueType.UINT32:
-      writer.u32(Number(value));
-      return;
-    case GGUFValueType.INT32:
-      writer.i32(Number(value));
-      return;
-    case GGUFValueType.FLOAT32:
-      writer.f32(Number(value));
-      return;
-    case GGUFValueType.BOOL:
-      writer.u8(value ? 1 : 0);
-      return;
-    case GGUFValueType.STRING:
-      writer.str(String(value));
-      return;
+type GGUFMetaValue = MetadataEntry['value'];
+
+export function equalGGUFMetadataValue(a: GGUFMetaValue | undefined, b: GGUFMetaValue | undefined): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v,i)=>Object.is(v,b[i]));
+  return Object.is(a,b);
+}
+
+export function ggufMetadataType(m: MetadataEntry): number {
+  if (m.ggufTypeId !== undefined) return m.ggufTypeId;
+  if (m.key === 'general.alignment') return GGUFValueType.UINT32;
+  const vt = (m.valueType || '').toUpperCase();
+  const found=Object.entries(GGUF_VALUE_TYPE_NAMES).find(([,name])=>name===vt);
+  return found?Number(found[0]):GGUFValueType.STRING;
+}
+
+function exactInteger(value: unknown, signed: boolean, bits: number): bigint {
+  if (!(typeof value === 'number' && Number.isSafeInteger(value)) && !(typeof value === 'string' && /^-?\d+$/.test(value))) {
+    throw new Error('GGUF integer metadata requires an exact integer');
+  }
+  const v = BigInt(value as number | string);
+  const limit = 1n << BigInt(signed ? bits-1 : bits);
+  if (v < (signed ? -limit : 0n) || v >= limit) throw new Error('GGUF integer metadata out of range');
+  return v;
+}
+
+/** Canonical decoded value for an intentional edit; notably F32 rounds once and 64-bit integers retain exact decimal form. */
+export function normalizedGGUFMetadataValue(type: number, value: unknown, arrayElemTypeId?: number): GGUFMetaValue {
+  switch (type) {
+    case GGUFValueType.UINT8: return Number(exactInteger(value,false,8));
+    case GGUFValueType.INT8: return Number(exactInteger(value,true,8));
+    case GGUFValueType.UINT16: return Number(exactInteger(value,false,16));
+    case GGUFValueType.INT16: return Number(exactInteger(value,true,16));
+    case GGUFValueType.UINT32: return Number(exactInteger(value,false,32));
+    case GGUFValueType.INT32: return Number(exactInteger(value,true,32));
     case GGUFValueType.UINT64:
-      writer.u64(Number(value));
-      return;
-    case GGUFValueType.INT64:
-      writer.i64(Number(value));
-      return;
-    case GGUFValueType.FLOAT64:
-      writer.f64(Number(value));
-      return;
+    case GGUFValueType.INT64: {
+      const v=exactInteger(value,type===GGUFValueType.INT64,64);
+      return v>=BigInt(Number.MIN_SAFE_INTEGER)&&v<=BigInt(Number.MAX_SAFE_INTEGER)?Number(v):v.toString();
+    }
+    case GGUFValueType.FLOAT32: {
+      const n=Number(value), rounded=Math.fround(n);
+      if(Number.isFinite(n)&&!Number.isFinite(rounded))throw new Error('GGUF FLOAT32 metadata overflows its stored type');
+      if(typeof value!=='number'&&!Number.isFinite(n))throw new Error('GGUF FLOAT32 metadata requires a valid number');
+      return rounded;
+    }
+    case GGUFValueType.FLOAT64: {
+      const n=Number(value);
+      if(typeof value!=='number'&&!Number.isFinite(n))throw new Error('GGUF FLOAT64 metadata requires a valid number');
+      return n;
+    }
+    case GGUFValueType.BOOL: return Boolean(value);
+    case GGUFValueType.STRING: return String(value);
     case GGUFValueType.ARRAY: {
-      if (!Array.isArray(value)) {
-        throw new Error('GGUF ARRAY value must be an array');
-      }
-      const elemType = arrayElemTypeId ?? GGUFValueType.STRING;
-      // Strict gguf.cpp invariant: NEVER emit nested arrays
-      if (elemType === GGUFValueType.ARRAY || value.some((v) => Array.isArray(v))) {
-        throw new Error('Cannot serialize nested GGUF ARRAY (forbidden by gguf.cpp)');
-      }
-      writer.u32(elemType);
-      writer.u64(value.length);
-      for (const item of value) {
-        writeGGUFValue(writer, elemType, item);
-      }
+      if (!Array.isArray(value)) throw new Error('GGUF ARRAY value must be an array');
+      const elemType=arrayElemTypeId??GGUFValueType.STRING;
+      if (elemType===GGUFValueType.ARRAY||value.some(Array.isArray)) throw new Error('Cannot serialize nested GGUF ARRAY (forbidden by gguf.cpp)');
+      return value.map(item=>normalizedGGUFMetadataValue(elemType,item) as string|number|boolean);
+    }
+    default: throw new Error('Unknown GGUF metadata value type: '+type);
+  }
+}
+
+function writeGGUFValue(writer: BinaryWriter, valType: number, value: unknown, arrayElemTypeId?: number) {
+  const v=normalizedGGUFMetadataValue(valType,value,arrayElemTypeId);
+  switch (valType) {
+    case GGUFValueType.UINT8: writer.u8(Number(v)); return;
+    case GGUFValueType.INT8: writer.i8(Number(v)); return;
+    case GGUFValueType.UINT16: writer.u16(Number(v)); return;
+    case GGUFValueType.INT16: writer.i16(Number(v)); return;
+    case GGUFValueType.UINT32: writer.u32(Number(v)); return;
+    case GGUFValueType.INT32: writer.i32(Number(v)); return;
+    case GGUFValueType.FLOAT32: writer.f32(Number(v)); return;
+    case GGUFValueType.FLOAT64: writer.f64(Number(v)); return;
+    case GGUFValueType.BOOL: writer.u8(v?1:0); return;
+    case GGUFValueType.STRING: writer.str(String(v)); return;
+    case GGUFValueType.UINT64: writer.integer64(BigInt(v as number|string),false); return;
+    case GGUFValueType.INT64: writer.integer64(BigInt(v as number|string),true); return;
+    case GGUFValueType.ARRAY: {
+      const items=v as (string|number|boolean)[];
+      const elemType=arrayElemTypeId??GGUFValueType.STRING;
+      writer.u32(elemType);writer.u64(items.length);
+      for(const item of items)writeGGUFValue(writer,elemType,item);
       return;
     }
-    default:
-      writer.str(String(value));
   }
 }
 
@@ -724,28 +761,18 @@ export function buildGGUFHeaderBytes(
   writer.u64(tensors.length);
   writer.u64(activeMeta.length);
 
+  const writtenMetaKeys = new Set<string>();
   for (const m of activeMeta) {
+    if(writtenMetaKeys.has(m.key))throw new Error('Duplicate GGUF metadata key: '+m.key);
+    writtenMetaKeys.add(m.key);
     writer.str(m.key);
-    let typeId = m.ggufTypeId;
-    if (typeId === undefined) {
-      const vt = (m.valueType || '').toUpperCase();
-      if (m.key === 'general.alignment') typeId = GGUFValueType.UINT32;
-      else if (vt === 'UINT8') typeId = GGUFValueType.UINT8;
-      else if (vt === 'INT8') typeId = GGUFValueType.INT8;
-      else if (vt === 'UINT16') typeId = GGUFValueType.UINT16;
-      else if (vt === 'INT16') typeId = GGUFValueType.INT16;
-      else if (vt === 'UINT32') typeId = GGUFValueType.UINT32;
-      else if (vt === 'INT32') typeId = GGUFValueType.INT32;
-      else if (vt === 'UINT64') typeId = GGUFValueType.UINT64;
-      else if (vt === 'INT64') typeId = GGUFValueType.INT64;
-      else if (vt === 'FLOAT32') typeId = GGUFValueType.FLOAT32;
-      else if (vt === 'FLOAT64') typeId = GGUFValueType.FLOAT64;
-      else if (vt === 'BOOL') typeId = GGUFValueType.BOOL;
-      else if (vt === 'ARRAY') typeId = GGUFValueType.ARRAY;
-      else typeId = GGUFValueType.STRING;
-    }
+    const typeId=ggufMetadataType(m);
     writer.u32(typeId);
-    writeGGUFValue(writer, typeId, m.value, m.arrayElemTypeId);
+    const wire=m.ggufOriginalWire;
+    if(wire && !m.isAdded && wire.typeId===typeId && wire.arrayElemTypeId===m.arrayElemTypeId && equalGGUFMetadataValue(m.value,m.originalValue)) {
+      // Exact original value bytes preserve tokenizer strings, integer words, signed zero and NaN payloads.
+      writer.push(wire.bytes);
+    }else writeGGUFValue(writer,typeId,m.value,m.arrayElemTypeId);
   }
 
   let currentRelOffset = 0;

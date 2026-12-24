@@ -1,0 +1,183 @@
+{
+  "sourceSHA256": "6151b1929d7f5aa3385d9ddef3393e55587c0a55de661562322bc51dfda93a04",
+  "outputSHA256": "cfa57327955650d11bb835af86e1bb4f60d12d501c3b9922093761d287edf9de",
+  "sourceBytes": 19077344,
+  "outputBytes": 19077344,
+  "descriptors": 57,
+  "metadataEntries": 20,
+  "metadataValueCount": 96017,
+  "metadataWireAllExact": true,
+  "fullFileOnlyOneByteChanged": true,
+  "absoluteByteOffset": 15704290,
+  "byteBefore": 156,
+  "byteAfter": 157,
+  "originalSourceUnchanged": true,
+  "memoryReport": [
+    {
+      "name": "Finite Weights Guard (NaN / ±Inf)",
+      "passed": true,
+      "detail": "All tensor values finite."
+    },
+    {
+      "name": "Binary Container Re-Parse (GGUF)",
+      "passed": true,
+      "detail": "Re-parsed 57 tensors (19,077,344 bytes)."
+    },
+    {
+      "name": "GGUF Power-of-Two Alignment",
+      "passed": true,
+      "detail": "general.alignment = 32 bytes."
+    },
+    {
+      "name": "GGUF Tensor Name ≤ 64 Bytes",
+      "passed": true,
+      "detail": "All tensor names satisfy GGML_MAX_NAME."
+    },
+    {
+      "name": "GGUF No Nested Arrays",
+      "passed": true,
+      "detail": "Metadata satisfies gguf.cpp strict C-reader rules."
+    },
+    {
+      "name": "GGUF Metadata Preservation (all entries)",
+      "passed": true,
+      "detail": "20/20 complete typed entries; 20 unchanged original value frames byte-identical; 0 intentional added/changed; 0 intentionally removed."
+    },
+    {
+      "name": "Per-Tensor SHA-256 Untouched Integrity",
+      "passed": true,
+      "detail": "56/56 untouched tensors byte-identical (full 256-bit SHA-256)."
+    }
+  ],
+  "streamingReport": [
+    {
+      "name": "Finite Weights Guard (NaN / ±Inf)",
+      "passed": true,
+      "detail": "All edited tensor values finite."
+    },
+    {
+      "name": "Zero-RAM Streaming Header Re-Parse (GGUF)",
+      "passed": true,
+      "detail": "Header re-parsed 57 tensors across 19,077,344 bytes without RAM copy."
+    },
+    {
+      "name": "GGUF Power-of-Two Alignment",
+      "passed": true,
+      "detail": "general.alignment = 32 bytes."
+    },
+    {
+      "name": "GGUF Tensor Name ≤ 64 Bytes",
+      "passed": true,
+      "detail": "All tensor names satisfy GGML_MAX_NAME."
+    },
+    {
+      "name": "GGUF No Nested Arrays",
+      "passed": true,
+      "detail": "Metadata satisfies gguf.cpp strict C-reader rules."
+    },
+    {
+      "name": "GGUF Metadata Preservation (all entries)",
+      "passed": true,
+      "detail": "20/20 complete typed entries; 20 unchanged original value frames byte-identical; 0 intentional added/changed; 0 intentionally removed."
+    },
+    {
+      "name": "Streaming Zero-Copy Head+Tail SHA-256 Spot Check",
+      "passed": true,
+      "detail": "16/16 sampled untouched tensors verified (first 64 KB + last 4 KB full 256-bit SHA-256; 40 unsampled passthrough tensors skipped)."
+    }
+  ],
+  "schema": "weightlab.browser-framed-metadata-qa/1",
+  "actualIndependentGui": {
+    "buildManifestSHA256": "dd9f825ab2714d1801c4b24f9b60e00162efb0e6e671324c08d2b875a4c1c504",
+    "realPublisherExactExportSHA256": "cfa57327955650d11bb835af86e1bb4f60d12d501c3b9922093761d287edf9de",
+    "actualMetadata20of20Verified": true,
+    "allOriginalFileExceptOneByte": true,
+    "nativeReopen": true,
+    "protectedTensorCount": 56,
+    "comparedTensorBytes": 18350208,
+    "oldCorruptedOutputRejectedMemoryAndStreaming": true,
+    "oldCorruptedOutputSHA256": "2c1d4d06de378763f6b51f9d3c99bcf4bf77fd30147c351e4ff1782fb50504db",
+    "independentAuthoredFixtures": [
+      {
+        "name": "prescore-framed-bom.gguf",
+        "sha256": "a6f213a072d9aadd002b69de92e705534c27c93277fc0782effea76b1cc295d7"
+      },
+      {
+        "name": "prescore-framed-unsafe-i64.gguf",
+        "sha256": "505a334d8a1522a13943ea8b11a011b4208e09ac1e4e29c8c5e4a6016499dd8c"
+      },
+      {
+        "name": "prescore-framed-raw-floats.gguf",
+        "sha256": "17a6af81e2678d84cef95450be3a9951c393cc8989f7f0aae14f6d61e768d98e"
+      },
+      {
+        "name": "prescore-framed-malformed-utf8.gguf",
+        "sha256": "f954c960271969bae98c677d6ada9deaede7a5c9b5f7ec8714cf9730b2f9d25a"
+      },
+      {
+        "name": "prescore-framed-bom.onnx",
+        "sha256": "3415df3a19deabe90a3c51fe06b72d657a247548fe29dbd8ebfbf3c11b884003"
+      },
+      {
+        "name": "prescore-onnx-unsafe-model-version.onnx",
+        "sha256": "f228ae5bbb4e374c6834691a63cf08a6d5b756fd1faa7193eccd2faebae52afc"
+      }
+    ],
+    "actualSignedIntegerEdit": {
+      "sourceSHA256": "505a334d8a1522a13943ea8b11a011b4208e09ac1e4e29c8c5e4a6016499dd8c",
+      "newSHA256": "2f5eaa46eb2e7d8f2e6f93122620cca6d276d75d301fe211adebae08f272674e",
+      "valueBefore": "9007199254740993",
+      "valueAfter": "9007199254740995",
+      "outOfRangeRefused": true
+    },
+    "actualONNXRequiredIRDelete": {
+      "verifyFailed": true,
+      "saveBlocked": true,
+      "originalIntact": true
+    },
+    "javascriptExceptions": 0,
+    "offHostRequests": 0,
+    "sourceUnchanged": true
+  },
+  "focusedTests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "training": false,
+  "bundle": [
+    "  Total JS (19 chunks): 1944.3 kB raw | 544.6 kB gzip",
+    "  First-load budget:     385.7 kB / 700 kB gzip",
+    "  Lazy chunks:           14 chunk(s), max 56.8 kB / 150 kB gzip",
+    "Bundle budgets PASSED."
+  ],
+  "scope": "Original little-endian GGUF frames, intended metadata, ONNX supported framed strings/int64 and retained declared graph frames; independent actual single-file editing path. Streaming tensors remain sampled; no training or general model-quality claim. Hosted tests pending.",
+  "canonicalFirstRun": {
+    "tests": 258,
+    "pass": 257,
+    "fail": 1,
+    "intentionalRetiredExpectation": "BUG-013 had required silent NaN-as-UINT64 coercion to zero. Canonical test now requires explicit refusal and retains all positive original numeric type assertions. Original archived historical file unchanged."
+  },
+  "previousExactGraphPR": {
+    "pr": 86,
+    "head": "997a2e81e307e249cc2b5586ccb965dbc02d01c5",
+    "nativeRun": 51602825787,
+    "combinedRun": 51602825717,
+    "jobs": {
+      "web": 159495550608,
+      "linuxNative": 159495550784,
+      "windowsNative": 159495551457,
+      "cleanUbuntu": 159496949127,
+      "cleanWindows": 159498085687
+    },
+    "allGreen": true,
+    "independentScopedRating": 98,
+    "notMerged": true
+  },
+  "canonicalFinalTests": {
+    "tests": 258,
+    "pass": 258,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 154109.851133
+  }
+}

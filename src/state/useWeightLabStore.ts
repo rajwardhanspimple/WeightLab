@@ -3881,6 +3881,7 @@ export function useWeightLabStore() {
           new Set(promotedDtypes.keys()),
           hasAnyNonFinite,
           allowNonFinite,
+          metadataState,
         );
 
         return {
@@ -3998,6 +3999,7 @@ export function useWeightLabStore() {
         new Set(promotedDtypes.keys()),
         hasAnyNonFinite,
         allowNonFinite,
+        metadataState,
       );
 
       const copy = new Uint8Array(exportedBytes.byteLength);
