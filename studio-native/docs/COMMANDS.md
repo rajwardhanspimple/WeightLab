@@ -260,6 +260,52 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Write a new file
 
+### Save a pinned two-slot Kimi composition
+
+    weightlab-studio --export-kimi-mixture V5.moex V4.moex INDEX CONFIG HEADER ADAPTERS.bin E1.bin NEW.moex
+
+**Result:** Fifteen exact chunks, both original source ranges, replay of the shared gathered adapter parent.
+
+**Limit:** No overwrite, target staging, router, training or shared receiver basis.
+
+**In Studio:** Save Kimi two-slot composition. [Offline guide](KIMI-MOEX-V6.md).
+
+## Inspect stored structure
+
+### Inspect two-slot source composition storage
+
+    weightlab-studio --inspect-kimi-mixture V6.moex
+
+**Result:** Both original source pins, original gamma, embedded v5 identity and stored digests.
+
+**Limit:** Gathered parent provenance is not replayed.
+
+**In Studio:** Inspect Kimi two-slot composition. [Offline guide](KIMI-MOEX-V6.md).
+
+### Replay two-slot source composition parents
+
+    weightlab-studio --verify-kimi-mixture V6.moex V5.moex V4.moex INDEX CONFIG HEADER ADAPTERS.bin E1.bin
+
+**Result:** Full parent replay of all fifteen chunks and the exact file.
+
+**Limit:** No claim whole checkpoint, actual router, quality or target compatibility.
+
+**In Studio:** Replay Kimi composition parents. [Offline guide](KIMI-MOEX-V6.md).
+
+## Run a fresh calculation
+
+### Calculate caller-fixed two-slot latent aggregation
+
+    weightlab-studio --probe-kimi-mixture V6.moex COEFF_E0 COEFF_E1 [VECTORS.json]
+
+**Result:** Both isolated latent outputs, weighted sum, shared post-mix norm and up; separately normalized wrong-order control.
+
+**Limit:** Declared mathematical FP64 operator, no real router, inference, basis fit or staging.
+
+**In Studio:** Probe Kimi two-slot mixture. [Offline guide](KIMI-MOEX-V6.md).
+
+## Write a new file
+
 ### Write a portable external coordinate wrapper
 
     weightlab-studio --export-kimi-wrapper CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin WIDTH prefix|spread NEW.moex

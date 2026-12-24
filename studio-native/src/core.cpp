@@ -221,6 +221,7 @@ QString hashSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevi
 #include "kimi-capsule-reader.inc"
 #include "kimi-coordinate-map.inc"
 #include "kimi-wrapper-reader.inc"
+#include "kimi-mixture-reader.inc"
 Model moexModel(QFile&f,Model m,const Progress&progress){
     require(m.fileBytes>=65&&m.fileBytes<=MaxPortable+2*MiB,"Archive size outside v2 limits");auto pre=exact(f,0,64);require(pre.left(8)==QByteArray("MOEX\x02\0\0\0",8),"Expected WeightLab MOEX v2");
     require(std::all_of(pre.begin()+44,pre.end(),[](char v){return v==0;}),"Unsupported MOEX flags");
@@ -235,8 +236,8 @@ Model moexModel(QFile&f,Model m,const Progress&progress){
 }
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
     require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.provenance="Local file · no runtime inference";
-    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
-    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
+    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
+    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
@@ -262,11 +263,11 @@ Sample sample(const Model&m,int i,int limit,const Progress&progress){
     QFile f(m.path);require(f.open(QIODevice::ReadOnly),readError(m.path));
     require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed; reopen");
     require(hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Checking source header")==m.headerHash,"Source header changed; reopen");
-    Sample s;s.rawBytes=m.kimiLatentCapsule||(m.kimiResidualWrapper&&t.dtype=="U8")||t.blockElements!=1||!nativeScalar(t.dtype);
+    Sample s;s.rawBytes=m.kimiLatentCapsule||((m.kimiResidualWrapper||m.kimiMixture)&&t.dtype=="U8")||t.blockElements!=1||!nativeScalar(t.dtype);
     int unit=s.rawBytes?1:t.unitBytes;
     U64 count=qMin<U64>(U64(limit),t.bytes/U64(unit));
     QByteArray b;
-    if(m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper){
+    if(m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){
         const auto chunks=m.archiveManifest["chunks"].toArray();require(i<chunks.size(),"Missing original chunk manifest");
         QString expected=hexHash(chunks[i].toObject()["sha256"]);
         // Capture the preview prefix from the exact same stream that is hashed, never reread unverified bytes.
@@ -335,5 +336,6 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "kimi-asymptote.inc"
 #include "qwen36-source-core.inc"
 #include "kimi-wrapper-core.inc"
+#include "kimi-mixture-core.inc"
 #include "kimi-wrapper-receiver-core.inc"
 }

@@ -259,5 +259,24 @@
       "offHostRequests": 0,
       "javascriptExceptions": 0
     }
+  },
+  "acceptedHosted": {
+    "pr": 89,
+    "head": "cab4e0fe596e258a5af264d8332cb93f1807fee1",
+    "tree": "51f67c1b31d0727cb12cdaaf541807b8313d6008",
+    "runs": {
+      "native": 51608805077,
+      "web": 51608805125
+    },
+    "jobs": {
+      "web": 159515603573,
+      "linuxNative": 159515603486,
+      "windowsNative": 159515604028,
+      "cleanUbuntu": 159517013206,
+      "cleanWindows": 159518672458
+    },
+    "allGreen": true,
+    "independentScopedScore": 98,
+    "notMerged": true
   }
 }

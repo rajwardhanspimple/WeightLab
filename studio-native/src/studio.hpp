@@ -195,6 +195,10 @@ private:
     void chooseQwenSource();
     void chooseQwenProbe();
     void chooseKimiQwenBudget();
+    void chooseKimiMixtureExport();
+    void chooseKimiMixtureInspect();
+    void chooseKimiMixtureReplay();
+    void chooseKimiMixtureProbe();
     void chooseKimiWrapperExport();
     void chooseKimiWrapperInspect();
     void chooseKimiWrapperReplay();
