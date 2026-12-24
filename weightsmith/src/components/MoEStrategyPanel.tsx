@@ -1,0 +1,738 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  ClipboardCopy,
+  GitBranch,
+  Link2,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Unlink2,
+} from 'lucide-react';
+import { formatBytes } from '../core/colormaps';
+import { DemoModelId } from '../core/demoModels';
+import {
+  AlignedExpertCandidate,
+  CompiledExpertStrategyPlan,
+  compileExpertStrategyPlan,
+  createPresetStrategyRules,
+  DonorLayerMappingMode,
+  DonorSlotMappingMode,
+  ExpertStrategyRule,
+  formatExpertIndexList,
+  ModelLayerAlignmentMap,
+  parseExpertIndexList,
+} from '../core/expertStrategy';
+import {
+  CrossArchAlignmentMethod,
+  MoEArchitectureInfo,
+  MoEHealthReport,
+} from '../core/moeEngine';
+import { LayerAlignmentMapView } from './LayerAlignmentMapView';
+
+type StrategySubTab = 'builder' | 'alignment';
+
+interface MoEStrategyPanelProps {
+  moeArchitecture: MoEArchitectureInfo;
+  moeHealthReport: MoEHealthReport | null;
+  selectedLayer: number;
+  selectedExpert: number;
+  editRevision: number;
+  isReadOnly: boolean;
+  busyLabel: string | null;
+  onSelectExpert: (layerIndex: number, expertIndex: number) => void;
+  buildMoeLayerAlignmentMap: (donorDemoId: DemoModelId) => Promise<ModelLayerAlignmentMap | null>;
+  evaluateMoeAlignedLayerExperts: (
+    donorDemoId: DemoModelId,
+    activeLayerIndex: number,
+    donorLayerIndex: number,
+  ) => Promise<AlignedExpertCandidate[]>;
+  onExecuteStrategy: (plan: CompiledExpertStrategyPlan) => Promise<void>;
+  queuedExternalRule?: ExpertStrategyRule | null;
+  onConsumeQueuedRule?: () => void;
+}
+
+const STRATEGY_DONOR_OPTIONS: { id: DemoModelId; label: string }[] = [
+  { id: 'inkling_26b_nvfp4', label: 'Inkling-2-Mini 26B · NVFP4 (Dense 32 Clusters)' },
+  { id: 'bigllm_26b_stream', label: 'Inkling-2-Mini 26B · Q4_K_M (Dense 32 Clusters)' },
+  { id: 'qwen4_35b_a3b_coder_nvfp4', label: 'Qwen4-35B-A3B-Coder · NVFP4 (MoE 128E)' },
+  { id: 'bigllm_2b_stream', label: 'Inkling-2-Mini 2B · Q4_K_M (24L Dense)' },
+  { id: 'qwen4_35b_a3b_nvfp4', label: 'Qwen4-35B-A3B · NVFP4 (MoE 128E)' },
+];
+
+const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
+  { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Procrustes' },
+  { id: 'ties_sign_consensus', label: 'TIES Sign-Consensus Trim' },
+  { id: 'salience_subspace_fold', label: 'Salience Subspace Fold' },
+];
+
+export function MoEStrategyPanel({
+  moeArchitecture,
+  moeHealthReport,
+  selectedLayer,
+  selectedExpert,
+  editRevision,
+  isReadOnly,
+  busyLabel,
+  onSelectExpert,
+  buildMoeLayerAlignmentMap,
+  evaluateMoeAlignedLayerExperts,
+  onExecuteStrategy,
+  queuedExternalRule,
+  onConsumeQueuedRule,
+}: MoEStrategyPanelProps) {
+  const [subTab, setSubTab] = useState<StrategySubTab>('builder');
+  const [alignmentDonorId, setAlignmentDonorId] = useState<DemoModelId>('inkling_26b_nvfp4');
+
+  const initialPreset = useMemo(
+    () => createPresetStrategyRules('mid_reasoning_graft', moeArchitecture, moeHealthReport),
+    // Initialize once per loaded MoE model
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [moeArchitecture.modelId],
+  );
+
+  const [strategyName, setStrategyName] = useState<string>(initialPreset.name);
+  const [rules, setRules] = useState<ExpertStrategyRule[]>(initialPreset.rules);
+  const [expertInputDrafts, setExpertInputDrafts] = useState<Record<string, string>>({});
+  const [linkedRatioRules, setLinkedRatioRules] = useState<Record<string, boolean>>({});
+  const [copiedJson, setCopiedJson] = useState<boolean>(false);
+
+  // Consume rules sent from Comparative Expert Profile
+  useEffect(() => {
+    if (!queuedExternalRule) return;
+    setRules((prev) => [...prev, queuedExternalRule]);
+    setSubTab('builder');
+    onConsumeQueuedRule?.();
+  }, [queuedExternalRule, onConsumeQueuedRule]);
+
+  const minLayer = moeArchitecture.layers[0]?.layerIndex ?? 0;
+  const maxLayer = moeArchitecture.layers[moeArchitecture.layers.length - 1]?.layerIndex ?? 47;
+  const maxExpert = Math.max(0, moeArchitecture.expertsPerLayer - 1);
+
+  const compiledPlan = useMemo(
+    () =>
+      compileExpertStrategyPlan({
+        strategyName: strategyName.trim() || 'Custom Qwen × Inkling Strategy',
+        moeArch: moeArchitecture,
+        rules,
+      }),
+    [strategyName, moeArchitecture, rules],
+  );
+
+  const queuedLayers = useMemo(
+    () => new Set<number>(compiledPlan.uniqueLayersTouched),
+    [compiledPlan.uniqueLayersTouched],
+  );
+
+  const updateRule = (id: string, patch: Partial<ExpertStrategyRule>) => {
+    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
+
+  const removeRule = (id: string) => {
+    setRules((prev) => prev.filter((r) => r.id !== id));
+    setExpertInputDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+
+  const addBlankRule = () => {
+    const id = `rule_${Date.now()}_${rules.length + 1}`;
+    const nextRule: ExpertStrategyRule = {
+      id,
+      label: `Custom blk.${selectedLayer} · E${selectedExpert}`,
+      enabled: true,
+      donorDemoId: alignmentDonorId,
+      targetLayerStart: selectedLayer,
+      targetLayerEnd: selectedLayer,
+      targetExperts: [selectedExpert],
+      donorLayerMapping: 'depth_proportional',
+      fixedDonorLayer: selectedLayer,
+      donorSlotMapping: 'matched_stride',
+      donorSlotStart: selectedExpert % 32,
+      alignmentMethod: 'coupled_svd_procrustes',
+      gateRatio: 0.65,
+      upRatio: 0.55,
+      downRatio: 0.35,
+      rmsEnergyMatch: true,
+      tiesTrimPercent: 30,
+    };
+    setRules((prev) => [...prev, nextRule]);
+  };
+
+  const applyPreset = (presetId: 'mid_reasoning_graft' | 'degrading_rescue' | 'gate_heavy_ties') => {
+    const p = createPresetStrategyRules(presetId, moeArchitecture, moeHealthReport);
+    setStrategyName(p.name);
+    setRules(p.rules);
+    setExpertInputDrafts({});
+  };
+
+  const handleAddFromAlignmentMap = (ruleBody: Omit<ExpertStrategyRule, 'id'>) => {
+    const id = `rule_align_${Date.now()}_${rules.length + 1}`;
+    setRules((prev) => [...prev, { ...ruleBody, id }]);
+    setSubTab('builder');
+  };
+
+  const handleCopyStrategyJson = () => {
+    const payload = {
+      engine: 'native-swiglu-subspace-strategy-v1',
+      mergekitBypassed: true,
+      strategyName: compiledPlan.strategyName,
+      activeModel: compiledPlan.activeModelFileName,
+      summary: {
+        uniqueExperts: compiledPlan.uniqueExpertsCount,
+        layersTouched: compiledPlan.uniqueLayersTouched,
+        avgRatios: {
+          gate: compiledPlan.avgGateRatio,
+          up: compiledPlan.avgUpRatio,
+          down: compiledPlan.avgDownRatio,
+        },
+      },
+      rules,
+      resolvedOperations: compiledPlan.operations,
+    };
+    void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
+    setCopiedJson(true);
+    window.setTimeout(() => setCopiedJson(false), 1800);
+  };
+
+  return (
+    <div className="space-y-3" data-testid="moe-strategy-panel">
+      {/* Segmented Sub-Tab Bar: Strategy Builder vs Layer Alignment Map */}
+      <div className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-[#1E293B]">
+        <button
+          type="button"
+          onClick={() => setSubTab('builder')}
+          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+            subTab === 'builder'
+              ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45'
+              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Strategy Builder ({rules.filter((r) => r.enabled).length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('alignment')}
+          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+            subTab === 'alignment'
+              ? 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45'
+              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
+          }`}
+        >
+          <GitBranch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Alignment Map</span>
+        </button>
+      </div>
+
+      {/* ================================================================ */}
+      {/* SUB-TAB 1: EXPERT STRATEGY BUILDER                               */}
+      {/* ================================================================ */}
+      {subTab === 'builder' && (
+        <div className="space-y-3" data-testid="expert-strategy-builder">
+          {/* Strategy Header + Preset Templates */}
+          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#F8FAFC]">Expert Strategy Builder</span>
+              <div className="flex items-center gap-2 text-[10px] font-mono">
+                <span className="text-[#94A3B8]">Native · Bypasses MergeKit</span>
+                <button
+                  type="button"
+                  onClick={handleCopyStrategyJson}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] cursor-pointer"
+                >
+                  {copiedJson ? <Check className="w-3 h-3 text-[#34D399]" /> : <ClipboardCopy className="w-3 h-3" />}
+                  <span>{copiedJson ? 'Copied' : 'JSON'}</span>
+                </button>
+              </div>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-[10px] font-mono text-[#94A3B8]">Strategy Recipe Name</span>
+              <input
+                type="text"
+                aria-label="Strategy recipe name"
+                value={strategyName}
+                onChange={(e) => setStrategyName(e.target.value)}
+                className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+              />
+            </label>
+
+            <div className="space-y-1">
+              <div className="text-[10px] font-mono text-[#64748B]">Load Native Strategy Preset</div>
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
+                <button
+                  type="button"
+                  onClick={() => applyPreset('mid_reasoning_graft')}
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] cursor-pointer truncate"
+                >
+                  Mid Reasoning
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('degrading_rescue')}
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#34D399] cursor-pointer truncate"
+                >
+                  Rescue Bad
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('gate_heavy_ties')}
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#D8B4FE] cursor-pointer truncate"
+                >
+                  Gate TIES
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Rule List */}
+          <div className="space-y-2.5">
+            {rules.length === 0 ? (
+              <div className="p-4 rounded border border-dashed border-[#1E293B] bg-[#0B0F17] text-center space-y-2">
+                <div className="text-xs font-mono text-[#94A3B8]">
+                  No custom expert merge rules yet. Add a rule or pick compatible experts in the Alignment Map.
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={addBlankRule}
+                    className="px-3 py-1.5 rounded bg-[#06B6D4] text-[#07090E] text-xs font-semibold cursor-pointer"
+                  >
+                    Add First Rule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('alignment')}
+                    className="px-3 py-1.5 rounded bg-[#141B29] border border-[#1E293B] text-[#D8B4FE] text-xs font-mono cursor-pointer"
+                  >
+                    Open Alignment Map
+                  </button>
+                </div>
+              </div>
+            ) : (
+              rules.map((rule, rIdx) => {
+                const isLinked = Boolean(linkedRatioRules[rule.id]);
+                const draftText =
+                  expertInputDrafts[rule.id] ?? rule.targetExperts.join(', ');
+                const maxDonorSlots =
+                  rule.donorDemoId === 'qwen4_35b_a3b_coder_nvfp4' ||
+                  rule.donorDemoId === 'qwen4_35b_a3b_nvfp4'
+                    ? 128
+                    : 32;
+
+                const setProjRatio = (proj: 'gateRatio' | 'upRatio' | 'downRatio', value: number) => {
+                  if (isLinked) {
+                    updateRule(rule.id, { gateRatio: value, upRatio: value, downRatio: value });
+                  } else {
+                    updateRule(rule.id, { [proj]: value });
+                  }
+                };
+
+                return (
+                  <div
+                    key={rule.id}
+                    className={`p-3 rounded border space-y-2.5 transition-colors ${
+                      rule.enabled
+                        ? 'border-[#1E293B] bg-[#0B0F17]'
+                        : 'border-[#1E293B]/60 bg-[#090C12] opacity-65'
+                    }`}
+                  >
+                    {/* Rule Header */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          aria-label={`Enable rule ${rIdx + 1}`}
+                          checked={rule.enabled}
+                          onChange={(e) => updateRule(rule.id, { enabled: e.target.checked })}
+                          className="accent-[#06B6D4] shrink-0"
+                        />
+                        <input
+                          type="text"
+                          aria-label={`Rule ${rIdx + 1} label`}
+                          value={rule.label}
+                          onChange={(e) => updateRule(rule.id, { label: e.target.value })}
+                          className="w-full min-w-0 bg-transparent border-b border-transparent focus:border-[#06B6D4] text-xs font-mono font-semibold text-[#F8FAFC] focus:outline-none truncate"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove rule ${rule.label}`}
+                        onClick={() => removeRule(rule.id)}
+                        className="p-1 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#FDA4AF] cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Donor Model Selector */}
+                    <label className="block space-y-1">
+                      <span className="text-[10px] font-mono text-[#94A3B8]">Donor Model</span>
+                      <select
+                        aria-label={`Rule ${rIdx + 1} donor model`}
+                        value={rule.donorDemoId}
+                        onChange={(e) => updateRule(rule.id, { donorDemoId: e.target.value as DemoModelId })}
+                        className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                      >
+                        {STRATEGY_DONOR_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {/* Target Layer Range + Target Expert Indices */}
+                    <div className="grid grid-cols-12 gap-1.5 font-mono text-[11px]">
+                      <label className="col-span-3 space-y-0.5">
+                        <span className="text-[10px] text-[#94A3B8]">Layer From</span>
+                        <input
+                          type="number"
+                          aria-label={`Rule ${rIdx + 1} start layer`}
+                          min={minLayer}
+                          max={maxLayer}
+                          value={rule.targetLayerStart}
+                          onChange={(e) => {
+                            const v = Number.parseInt(e.target.value, 10);
+                            if (Number.isFinite(v)) {
+                              const clamped = Math.max(minLayer, Math.min(maxLayer, v));
+                              updateRule(rule.id, {
+                                targetLayerStart: clamped,
+                                targetLayerEnd: Math.max(clamped, rule.targetLayerEnd),
+                              });
+                            }
+                          }}
+                          className="w-full bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                        />
+                      </label>
+                      <label className="col-span-3 space-y-0.5">
+                        <span className="text-[10px] text-[#94A3B8]">Layer To</span>
+                        <input
+                          type="number"
+                          aria-label={`Rule ${rIdx + 1} end layer`}
+                          min={rule.targetLayerStart}
+                          max={maxLayer}
+                          value={rule.targetLayerEnd}
+                          onChange={(e) => {
+                            const v = Number.parseInt(e.target.value, 10);
+                            if (Number.isFinite(v)) {
+                              updateRule(rule.id, {
+                                targetLayerEnd: Math.max(rule.targetLayerStart, Math.min(maxLayer, v)),
+                              });
+                            }
+                          }}
+                          className="w-full bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                        />
+                      </label>
+                      <label className="col-span-6 space-y-0.5">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-[#94A3B8]">Target Experts</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const merged = Array.from(new Set([...rule.targetExperts, selectedExpert])).sort(
+                                (a, b) => a - b,
+                              );
+                              updateRule(rule.id, { targetExperts: merged });
+                              setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: merged.join(', ') }));
+                            }}
+                            className="text-[#22D3EE] hover:underline cursor-pointer"
+                          >
+                            +E{selectedExpert}
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          aria-label={`Rule ${rIdx + 1} target experts`}
+                          value={draftText}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: raw }));
+                            updateRule(rule.id, { targetExperts: parseExpertIndexList(raw, maxExpert) });
+                          }}
+                          placeholder="e.g. 3, 11, 24-26"
+                          className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Donor Layer & Cluster Mapping + Alignment Bridge */}
+                    <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] text-[#94A3B8]">Donor Layer Map</span>
+                        <select
+                          aria-label={`Rule ${rIdx + 1} donor layer mapping`}
+                          value={rule.donorLayerMapping}
+                          onChange={(e) =>
+                            updateRule(rule.id, { donorLayerMapping: e.target.value as DonorLayerMappingMode })
+                          }
+                          className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[#E2E8F0]"
+                        >
+                          <option value="depth_proportional">Depth Proportional</option>
+                          <option value="exact_index">Exact Layer Index</option>
+                          <option value="fixed_layer">Fixed Donor Layer</option>
+                        </select>
+                      </label>
+
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] text-[#94A3B8]">
+                          Donor Cluster Start (0–{maxDonorSlots - 1})
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            aria-label={`Rule ${rIdx + 1} donor cluster start`}
+                            min={0}
+                            max={maxDonorSlots - 1}
+                            value={rule.donorSlotStart}
+                            onChange={(e) => {
+                              const v = Number.parseInt(e.target.value, 10);
+                              if (Number.isFinite(v)) {
+                                updateRule(rule.id, {
+                                  donorSlotStart: Math.max(0, Math.min(maxDonorSlots - 1, v)),
+                                });
+                              }
+                            }}
+                            className="w-16 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                          <select
+                            aria-label={`Rule ${rIdx + 1} donor slot stride`}
+                            value={rule.donorSlotMapping}
+                            onChange={(e) =>
+                              updateRule(rule.id, { donorSlotMapping: e.target.value as DonorSlotMappingMode })
+                            }
+                            className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-1 text-[10px] text-[#CBD5E1]"
+                          >
+                            <option value="matched_stride">Stride +1</option>
+                            <option value="fixed_cluster">Fixed #</option>
+                          </select>
+                        </div>
+                      </label>
+                    </div>
+
+                    {rule.donorLayerMapping === 'fixed_layer' && (
+                      <label className="flex items-center justify-between gap-2 text-[11px] font-mono bg-[#101521] border border-[#1E293B] rounded px-2 py-1">
+                        <span className="text-[#94A3B8]">Fixed Donor Block Index</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={47}
+                          value={rule.fixedDonorLayer}
+                          onChange={(e) => {
+                            const v = Number.parseInt(e.target.value, 10);
+                            if (Number.isFinite(v)) {
+                              updateRule(rule.id, { fixedDonorLayer: Math.max(0, Math.min(47, v)) });
+                            }
+                          }}
+                          className="w-16 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-right text-[#F8FAFC] tabular-nums"
+                        />
+                      </label>
+                    )}
+
+                    {/* Alignment Method & RMS Match */}
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                      <select
+                        aria-label={`Rule ${rIdx + 1} alignment bridge`}
+                        value={rule.alignmentMethod}
+                        onChange={(e) =>
+                          updateRule(rule.id, { alignmentMethod: e.target.value as CrossArchAlignmentMethod })
+                        }
+                        className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[#E2E8F0]"
+                      >
+                        {BRIDGE_OPTIONS.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <label className="inline-flex items-center gap-1.5 text-[10px] text-[#CBD5E1] shrink-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={rule.rmsEnergyMatch}
+                          onChange={(e) => updateRule(rule.id, { rmsEnergyMatch: e.target.checked })}
+                          className="accent-[#06B6D4]"
+                        />
+                        <span>RMS Match</span>
+                      </label>
+                    </div>
+
+                    {/* Custom Per-Projection Weighting Ratios (Qwen vs Donor) */}
+                    <div className="pt-2 border-t border-[#1E293B] space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-mono">
+                        <span className="text-[#CBD5E1] font-semibold">
+                          Custom SwiGLU Weighting Ratios (Qwen : Donor)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLinkedRatioRules((prev) => ({ ...prev, [rule.id]: !prev[rule.id] }))
+                          }
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border cursor-pointer ${
+                            isLinked
+                              ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
+                              : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                          }`}
+                        >
+                          {isLinked ? <Link2 className="w-3 h-3" /> : <Unlink2 className="w-3 h-3" />}
+                          <span>{isLinked ? 'Linked' : 'Per-Proj'}</span>
+                        </button>
+                      </div>
+
+                      {(
+                        [
+                          { key: 'gateRatio', label: 'Gate', accent: 'accent-[#06B6D4]', bar: 'bg-[#06B6D4]' },
+                          { key: 'upRatio', label: 'Up', accent: 'accent-[#A855F7]', bar: 'bg-[#A855F7]' },
+                          { key: 'downRatio', label: 'Down', accent: 'accent-[#F59E0B]', bar: 'bg-[#F59E0B]' },
+                        ] as const
+                      ).map((p) => {
+                        const donorPct = Math.round(rule[p.key] * 100);
+                        const qwenPct = 100 - donorPct;
+                        return (
+                          <div key={p.key} className="space-y-0.5">
+                            <div className="flex items-center justify-between text-[10px] font-mono tabular-nums">
+                              <span className="text-[#CBD5E1] w-10">{p.label}</span>
+                              <span className="text-[#94A3B8]">
+                                Qwen {qwenPct}% · <strong className="text-[#F8FAFC]">Donor {donorPct}%</strong>
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="range"
+                                aria-label={`Rule ${rIdx + 1} ${p.label} donor ratio`}
+                                min={0}
+                                max={1}
+                                step={0.05}
+                                value={rule[p.key]}
+                                onChange={(e) => setProjRatio(p.key, Number.parseFloat(e.target.value))}
+                                className={`flex-1 ${p.accent}`}
+                              />
+                              <div className="w-12 h-1.5 rounded-xs bg-[#1E293B] overflow-hidden shrink-0">
+                                <div className={`h-full ${p.bar}`} style={{ width: `${donorPct}%` }} />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Rule Footer Summary */}
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B] pt-1 border-t border-[#1E293B]/70 tabular-nums">
+                      <span className="truncate">
+                        blk.{rule.targetLayerStart}
+                        {rule.targetLayerEnd > rule.targetLayerStart ? `–${rule.targetLayerEnd}` : ''} ·{' '}
+                        {formatExpertIndexList(rule.targetExperts)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectExpert(rule.targetLayerStart, rule.targetExperts[0] ?? selectedExpert);
+                          setAlignmentDonorId(rule.donorDemoId);
+                          setSubTab('alignment');
+                        }}
+                        className="text-[#D8B4FE] hover:underline shrink-0 ml-2 cursor-pointer"
+                      >
+                        Align Map →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Add Rule Button */}
+          <button
+            type="button"
+            onClick={addBlankRule}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#CBD5E1] cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+            <span>Add Custom Expert Layer Rule</span>
+          </button>
+
+          {/* Compiled Execution Plan & Warnings */}
+          <div className="p-3 rounded border border-[#1E293B] bg-[#101521] space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              <span className="text-[#F8FAFC] font-semibold">Compiled Strategy Plan</span>
+              <span className="text-[#22D3EE] tabular-nums">
+                {compiledPlan.uniqueExpertsCount} op{compiledPlan.uniqueExpertsCount === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px] tabular-nums">
+              <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="text-[#64748B]">Layers</div>
+                <div className="text-[#F8FAFC] font-bold">{compiledPlan.uniqueLayersTouched.length}L</div>
+              </div>
+              <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="text-[#64748B]">Avg G / U / D</div>
+                <div className="text-[#F8FAFC] font-bold">
+                  {Math.round(compiledPlan.avgGateRatio * 100)}/{Math.round(compiledPlan.avgUpRatio * 100)}/
+                  {Math.round(compiledPlan.avgDownRatio * 100)}
+                </div>
+              </div>
+              <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="text-[#64748B]">Patched</div>
+                <div className="text-[#F8FAFC] font-bold">
+                  {formatBytes(compiledPlan.estimatedPatchedBytes)}
+                </div>
+              </div>
+            </div>
+
+            {compiledPlan.warnings.length > 0 && (
+              <div className="space-y-1">
+                {compiledPlan.warnings.map((w, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start gap-1.5 px-2 py-1.5 rounded border border-[#F59E0B]/40 bg-[#1B160F] text-[10px] text-[#FDE68A] leading-snug"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{w}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={isReadOnly || compiledPlan.operations.length === 0 || Boolean(busyLabel)}
+              onClick={() => void onExecuteStrategy(compiledPlan)}
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Execute Strategy ({compiledPlan.uniqueExpertsCount} Expert
+                {compiledPlan.uniqueExpertsCount === 1 ? '' : 's'})
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================ */}
+      {/* SUB-TAB 2: VISUAL LAYER ALIGNMENT MAP (QWEN VS INKLING)          */}
+      {/* ================================================================ */}
+      {subTab === 'alignment' && (
+        <LayerAlignmentMapView
+          moeArchitecture={moeArchitecture}
+          selectedLayer={selectedLayer}
+          selectedExpert={selectedExpert}
+          editRevision={editRevision}
+          donorDemoId={alignmentDonorId}
+          onDonorDemoIdChange={setAlignmentDonorId}
+          queuedLayers={queuedLayers}
+          buildMoeLayerAlignmentMap={buildMoeLayerAlignmentMap}
+          evaluateMoeAlignedLayerExperts={evaluateMoeAlignedLayerExperts}
+          onSelectExpert={onSelectExpert}
+          onAddSelectionToStrategy={handleAddFromAlignmentMap}
+        />
+      )}
+    </div>
+  );
+}

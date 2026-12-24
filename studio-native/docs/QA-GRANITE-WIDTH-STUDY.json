@@ -1,0 +1,211 @@
+{
+  "scope": "Two original trained IBM Granite Instruct experts on five explicit synthetic vectors at three retained widths. No training, checkpoint modification or quality test.",
+  "publisherSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "hidden": 1024,
+  "sourceWidth": 512,
+  "checkedCoordinates": 92160,
+  "checkedRankFactors": 3072,
+  "checkedErrorBounds": 60,
+  "maximumCoordinateAbsoluteDifference": 1.214306433183765e-17,
+  "maximumRankingFactorAbsoluteDifference": 5.551115123125783e-17,
+  "results": [
+    {
+      "layer": 0,
+      "expert": 0,
+      "kept": 97,
+      "omittedFactorSum": 40.7451645738154,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0.8432138472655385,
+          "prefixRelativeL2": 0.8947477786866156
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0.8273691674983438,
+          "prefixRelativeL2": 0.8775507960836659
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0.9393052588588732,
+          "prefixRelativeL2": 0.9274185328640704
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0.7836031522334396,
+          "prefixRelativeL2": 0.902347790941015
+        }
+      ]
+    },
+    {
+      "layer": 0,
+      "expert": 0,
+      "kept": 256,
+      "omittedFactorSum": 22.689620877600266,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0.6529672849461415,
+          "prefixRelativeL2": 0.6535016120201472
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0.5985582013170953,
+          "prefixRelativeL2": 0.6768670318427346
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0.6821452734020044,
+          "prefixRelativeL2": 0.7179260519710118
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0.6384543673164736,
+          "prefixRelativeL2": 0.6944728395594161
+        }
+      ]
+    },
+    {
+      "layer": 0,
+      "expert": 0,
+      "kept": 512,
+      "omittedFactorSum": 0,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        }
+      ]
+    },
+    {
+      "layer": 23,
+      "expert": 31,
+      "kept": 97,
+      "omittedFactorSum": 36.83963444636205,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0.7189295266835478,
+          "prefixRelativeL2": 0.9196362050722149
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0.7954292007911188,
+          "prefixRelativeL2": 0.9143722724087832
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0.8261408546164614,
+          "prefixRelativeL2": 0.9310330903948494
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0.8151590287184831,
+          "prefixRelativeL2": 0.8514300099306724
+        }
+      ]
+    },
+    {
+      "layer": 23,
+      "expert": 31,
+      "kept": 256,
+      "omittedFactorSum": 18.19775176604133,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0.5292130427721573,
+          "prefixRelativeL2": 0.7134781005399756
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0.5166136537125088,
+          "prefixRelativeL2": 0.6689171130661823
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0.49761840496213094,
+          "prefixRelativeL2": 0.7489093772809261
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0.4894794120110017,
+          "prefixRelativeL2": 0.66838304957363
+        }
+      ]
+    },
+    {
+      "layer": 23,
+      "expert": 31,
+      "kept": 512,
+      "omittedFactorSum": 0,
+      "examples": [
+        {
+          "input": "zero",
+          "rankedRelativeL2": null,
+          "prefixRelativeL2": null
+        },
+        {
+          "input": "edge pair",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "dyadic wave",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "four sparse",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        },
+        {
+          "input": "small dense",
+          "rankedRelativeL2": 0,
+          "prefixRelativeL2": 0
+        }
+      ]
+    }
+  ]
+}

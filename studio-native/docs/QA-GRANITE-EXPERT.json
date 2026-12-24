@@ -1,0 +1,33 @@
+{
+  "source": "ibm-granite/granite-3.1-1b-a400m-instruct",
+  "revision": "0da7a48b0276d500ce5922fd2b33944091fc6c09",
+  "sourceSHA256": "ac02591061f1344027a7e7b11dbb4143f75f166c47dc09b742f5de3ab1dde1d1",
+  "wholeFileBytes": 2669283096,
+  "results": [
+    {
+      "layer": 0,
+      "slot": 0,
+      "verifiedPayloadBytes": 3145728,
+      "archiveBytes": 3147049,
+      "archiveSHA256": "d1f33b4a5100d48ab8533f1923ca219e419f6de8427c0e55a7835ad5f1167e5f",
+      "roles": {
+        "gate.weight": "22dcfe5dd52a56f5717c79c71536751346d1997d28db874e895e4f8da888f8ac",
+        "up.weight": "b8563f68a4609e74644e94e510a9adeb70708c60b528a1446649ec961df6d2ea",
+        "down.weight": "ad684c865fc499b1f6bfec60cf98c119ca04849c3ed9fe89e546eb41f820ee38"
+      }
+    },
+    {
+      "layer": 23,
+      "slot": 31,
+      "verifiedPayloadBytes": 3145728,
+      "archiveBytes": 3147051,
+      "archiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+      "roles": {
+        "gate.weight": "45d0950e30bae2b87fafde0ea7e3ff5017960da9a5c9e6a7948a9d59007168e7",
+        "up.weight": "7091beacd9d38ab3b711833fe6b4c9c875c8d7b31f73c70255f71c899bf324e5",
+        "down.weight": "520632e18559a82a9b43b251b6a9bbaf43898f53742045f5c4d458bedd33cf7c"
+      }
+    }
+  ],
+  "scope": "Extracted trained BF16 weights and checked every output payload byte; no inference, quality, transplantation, or rewriting source."
+}

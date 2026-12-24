@@ -1,0 +1,103 @@
+Worker Scope & Files Read
+Read in full (zero files modified):
+File	Lines
+package.json	39
+vite.config.ts	44
+tsconfig.json	28
+server.ts	110
+metadata.json	8
+README.md	20
+.env.example	1
+index.html	29
+BUGS.md (cross-reference for Section 3)	196
+src/core/hfProxyCore.ts	1,378 (read in 6 chunks, ending at line 1,378)
+src/core/hfLiveLoader.ts	477
+src/core/demoModels.ts	1,049 (read in 4 chunks, ending at line 1,049)
+src/state/useWeightLabStore.ts	3,585 (read in 6 chunks, ending at line 3,585)
+src/core/hfProxyCore.test.ts	246
+Partial signature/behavior checks only (not full reads): src/core/quantCodecs.ts:1165-1209, src/core/types.ts:529-598, src/core/weightMath.ts:505-549 and :739-883, src/core/formatsCodec.ts:955-1024. Read-only external verification: Hugging Face API lookups for the 5 Live-HF repo IDs.
+Section 1: Confirmed Bugs
+[W1-BUG-01] Split-expert live reads >4 experts silently return zero-filled tail bytes — High
+- Location: src/core/hfLiveLoader.ts:194-209 (createHfTensorByteSource → readSlice)
+- Root Cause: The output buffer is sized to the entire requested cross-expert span (new Uint8Array(totalLen)), but the fetch loop is capped to firstExp + 3. Experts beyond that cap are never fetched; their region remains zero, is cached, and is returned as if it were real tensor data.
+- Quoted Evidence: const out = new Uint8Array(totalLen); (195); const maxSpan = Math.min(lastExp, firstExp + 3); (197); for (let e = firstExp; e <= maxSpan; e++) { ... } (198-207); remember(cacheKey, out); return out.slice(); (208-209).
+- Impact / Trigger: Any read spanning ≥5 experts on a live HF split-expert preset (DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, GLM-5.3, Qwen4) — e.g., a wide 3D window or full virtual gate/up/down tensor inspection — silently returns zeros for the tail. Corrupts 3D rendering, sampled RMS/health stats, expert reads for editing, and any export that slices those virtual tensors.
+[W1-BUG-02] Attached gradient model survives model switch; stale gradients corrupt new model tensors — High
+- Location: src/state/useWeightLabStore.ts:305-353 (activateModel) + src/state/useWeightLabStore.ts:1342-1369 (commitOfflineGradientStep); behavior confirmed in src/core/weightMath.ts:521 (applyOfflineGradientStep)
+- Root Cause: activateModel clears float/raw/MoE overlays, metadata, journal and redo, but never clears gradModel/gradOverlays. commitOfflineGradientStep matches tensors by name only. applyOfflineGradientStep truncates to Math.min(weights.length, gradients.length), so a small gradient array is applied to the head of a much larger weight tensor without warning.
+- Quoted Evidence: setFloatOverlays(new Map()); setRawOverlays(new Map()); ... setJournal([]); setRedoStack([]); (326-337) — no setGradModel. const g = getGradientFloats(name); const rec = model.tensors.find((t) => t.name === name); ... const step = applyOfflineGradientStep(w, g, learningRate); (1347-1351). const n = Math.min(weights.length, gradients.length); (weightMath.ts:521).
+- Impact / Trigger: Attach the demo gradients (blk.0.attn_q.weight [64×64]), then switch to an Inkling/GGUF model with identically named blk.0.attn_q.weight [5120×5120] and commit a gradient step. The first 4,096 elements are modified with unrelated gradients; the rest untouched. Silent, non-verifiable corruption of the active checkpoint.
+[W1-BUG-03] Undo/redo desynchronizes MoE binary diffs and transfer provenance — High
+- Location: src/state/useWeightLabStore.ts:2817-2944 (undo, redo); journal schema src/core/types.ts:529-553 (JournalEntry); injection journal at src/state/useWeightLabStore.ts:2781-2797
+- Root Cause: JournalEntry has fields for slices, layer overrides and expert statuses, but no fields for expertBinaryDiffs or moeTransfers. undo deletes diff entries when the pre-edit status was undefined, and redo's MoE branch restores slices/overrides/status but never restores diffs. moeTransfers is never touched by either function.
+- Quoted Evidence: setExpertBinaryDiffs((prev) => { const next = new Map(prev); for (const [k, v] of top.beforeModifiedExperts!.entries()) { if (v === undefined) next.delete(k); } return next; }); (2855-2861). Redo MoE branch: if (top.afterExpertSlices) {...} if (top.afterLayerOverrides) {...} if (top.afterModifiedExperts) {...} setHydrationRevision((r) => r + 1); (2900-2931) — no diff restore. JournalEntry (types.ts:539-552) ends at afterModifiedExperts? with no diff/transfer fields.
+- Impact / Trigger: Edit an expert → Ctrl+Z → Ctrl+Y: the slice and status return but expertBinaryDiffs is permanently gone, so the UI reports 0% byte change for an actually edited expert. Undoing a .moex splice or cross-arch mix leaves moeTransfers entries claiming a transplant that no longer exists in the active overlays (provenance/export manifest desync).
+[W1-BUG-04] Truncated .npy export race with full-shape header; verifier cannot detect it — Medium
+- Location: src/state/useWeightLabStore.ts:3081-3113 (buildVerifiedExport, disk-backed .npy branch) + src/state/useWeightLabStore.ts:697-712 (getBaseFloats); verifier blind spot in src/core/formatsCodec.ts:1003-1016 (parseNpy) and src/core/weightMath.ts:776-788
+- Root Cause: The windowed guard checks windowedTensors.has(rec.name), but that set is only updated after async hydration resolves (useWeightLabStore.ts:528-535). A non-windowed but not-yet-hydrated disk-backed tensor has no rawBytes and no LRU entry, so getBaseFloats returns an empty Float32Array; serializeNpy still writes the full rec.logicalShape. parseNpy never validates payload length against elementCount, and verifyExportIntegrity only re-parses and checks format/untouched hashes.
+- Quoted Evidence: if (windowedTensors.has(rec.name)) { throw new Error(...) } (3083-3087); const floats = getResolvedFloats(rec.name); const npyBytes = serializeNpy({ ..., logicalShape: rec.logicalShape, rawBytes: encodeFloat32ToTensorBytes(floats, 'F32') }); (3088-3094). if (!raw || raw.byteLength === 0) return new Float32Array(0); (706). const rawSlice = bytes.slice(dataStart); ... byteLength: rawSlice.byteLength, (formatsCodec.ts:1003,1015) while elementCount = computeElementCount(shape) (1005).
+- Impact / Trigger: Select a second large disk-backed tensor and export .npy before its 8 MB hydration promise completes (or for a tensor never hydrated): produces a file declaring e.g. [131072,5120] with an empty/tiny payload, yet the export verification report can report passed: true.
+[W1-BUG-05] revertTensor is not journaled; Ctrl+Y resurrects reverted edits — Medium
+- Location: src/state/useWeightLabStore.ts:2946-3045 (revertTensor) + src/state/useWeightLabStore.ts:2892-2944 (redo) + src/state/useWeightLabStore.ts:844-854 (pushJournal)
+- Root Cause: Revert deletes overlays directly but neither calls pushJournal nor clears redoStack. A prior redo entry still holds afterFloat/afterRaw/afterExpertSlices, so the standard redo shortcut reapplies the reverted state.
+- Quoted Evidence: setFloatOverlays(... next.delete(tensorName) ...); ... setBlastRadiusCoords([]); showToast('info', \Reverted all edits on ${tensorName}`);(2948-3042) — nopushJournal, no setRedoStack([]). Redo: if (top.afterFloat) { setFloatOverlays((prev) => new Map(prev).set(top.tensorName, top.afterFloat!)); }` (2933-2935).
+- Impact / Trigger: Edit a cell or patch an expert, click Revert, then press Ctrl+Y — the edit silently returns and modifiedTensorNames reports it modified again.
+[W1-BUG-06] Streaming export drops windowed float edits when expert patches coexist on the same tensor — Medium
+- Location: src/state/useWeightLabStore.ts:3170-3193 (GGUF streaming loop) and src/state/useWeightLabStore.ts:3244-3260 (SafeTensors streaming loop), both in buildVerifiedExport
+- Root Cause: The windowed head-window patch branch is an else if after the moeComposite branch. buildCompositeSegmentsWithExpertPatches(orig, ...) is called with only expert/layer overrides — it does not receive rawOverlays. If a tensor is both windowed+float-edited and expert-patched, the composite path streams base bytes and the float-edit patch is never emitted.
+- Quoted Evidence: if (moeComposite) { for (const seg of moeComposite) { compositeSegments.push(seg); ... } } else if (windowedTensors.has(orig.name) && overRaw && orig.source) { compositeSegments.push({ kind: 'bytes', bytes: overRaw }); ... } (3171-3184); identical structure at 3244-3252.
+- Impact / Trigger: Make an expert edit and a float/bulk edit on the same >24 MB tensor of a disk-backed MoE checkpoint, then export in native format. The float edit is silently absent from the exported binary. This is a residual of BUGS.md BUG-003 (claimed Fixed).
+[W1-BUG-07] .moex session vault is never cleared on model switch — Low
+- Location: src/state/useWeightLabStore.ts:208-210 (moexSessionVault state), :305-353 (activateModel), :2597-2605 and :2625-2633 (vault writes)
+- Root Cause: activateModel resets every other edit/overlay/journal state but not moexSessionVault; vault entries are appended and capped at 12 with no model identity.
+- Quoted Evidence: const [moexSessionVault, setMoexSessionVault] = useState<...>([]); (208-210); ...prev.slice(0, 11) (2604, 2632) — no corresponding clear in activateModel (311-342).
+- Impact / Trigger: Extract/import a .moex archive, switch models, and the stale archive remains selectable for injection into the new model. checkMoexInjectionCompatibility (2674) prevents bit-exact mismatches, but the session/provenance shown to the user is from a different checkpoint.
+Section 2: Fake / Synthetic / Deceptive Data & Hardcoded Fallbacks
+[W1-FAKE-01] "Real HF router" expertRms is a fabricated linear function of bias rank, not expert-weight RMS — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS]
+- Location: src/core/hfProxyCore.ts:903-904 (claim), :956 (layerBaseRms fallback), :1224-1230 (computeRealRouterMetricsFromSlice, Case A); surfaced via src/core/hfLiveLoader.ts:357-362 (realMoEMetrics)
+- What Code Actually Does: Real bias values are min-max normalized to [0,1]; routerScores[e] = 0.04 + 0.96*norm. expertRms[e] is then invented as base * (0.76 + 0.48*norm), where base is either a sampled RMS of an unrelated attention/FFN tensor (layerRmsMap) or the hardcoded default 0.14. No expert weight RMS is computed.
+- Quoted Evidence: // ... so MoE 3D router scores, Top-K highlights, routing arcs, and RMS profiles are 100% real (zero PRNG) (903-904); const layerBaseRms = layerRmsMap.get(lIdx) ?? 0.14; (956); expertRms[e] = Number(Math.max(0.015, base * (0.76 + 0.48 * norm)).toFixed(5)); (1230).
+- Note: A unit test asserts only rank ordering (hfProxyCore.test.ts:124-127), not that expertRms is a real measurement.
+[W1-FAKE-02] NVFP4 "Real RMS" uses an invented fixed 0.06 scale on raw nibbles — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS]
+- Location: src/core/hfProxyCore.ts:87-90 (HfManifestTensor.previewRms doc), :1094 (E2M1_MAGNITUDE_LUT), :1162-1173 (computeSampledByteRms); also :1137-1156 (decodeSliceByDtype fallback)
+- What Code Actually Does: For U8/NVFP4/FP4, each byte's two E2M1 nibbles are mapped through a magnitude LUT and multiplied by a hardcoded 0.06; real NVFP4 UE4M3 block scales are never read. For any dtype not F32/BF16/F16, bytes are converted as (byte-128)/128, an arbitrary heuristic. Both results are stored as previewRms and documented as "Real RMS computed directly from sampled Hugging Face bytes".
+- Quoted Evidence: /** Real RMS computed directly from sampled Hugging Face bytes */ (89); const v0 = E2M1_MAGNITUDE_LUT[b & 0x07] * 0.06; (1168); out[i] = (bytes[i] - 128) / 128; (1154).
+[W1-FAKE-03] Fabricated dtype/shape/byteLength for SafeTensors tensors whose headers were not sampled — [SILENT SYNTHETIC FALLBACK]
+- Location: src/core/hfProxyCore.ts:746-766 (loadHfRepoIndexInternal, ultra-scale branch)
+- What Code Actually Does: Only 8–14 representative shard headers are fetched (maxSampleShards, 698). For a non-expert tensor whose exact header is absent and whose normalized name is not in templateEntryByNormName, the emitted tensor uses dtype: 'BF16', shape: [hiddenSize || 1], byteLength: 0 — no real header data. The server nevertheless advertises "binary SafeTensors headers" (server.ts:43-44).
+- Quoted Evidence: const dtype = entry?.dtype ?? 'BF16'; const shape = entry?.shape ?? [hiddenSize || 1]; const byteLength = entry ? Math.max(0, entry.data_offsets[1] - entry.data_offsets[0]) : 0; (756-758).
+- Impact: Byte map, 3D layout, stats and SafeTensors streaming export headers (useWeightLabStore.ts:3231) inherit fake shapes/zero-length offsets for those tensors.
+[W1-FAKE-04] Synthetic previewRms for offline Inkling fixtures computed from tensor index — [PSEUDO-METRIC / TOY MATH CLAIMING REAL ANALYSIS]
+- Location: src/core/demoModels.ts:961-976 (populateFastInklingPreviews)
+- What Code Actually Does: Real preview bytes are read, but the RMS is not computed from them. It is a bank RMS multiplied by a deterministic function of the tensor's array index.
+- Quoted Evidence: t.previewRms = baseRms * (0.88 + ((idx * 17) % 25) * 0.01); (972).
+- Classification context: These are explicitly labeled offline synthetic fixtures (DEMO_FIXTURES, lines 54-98), so this is not hidden deception — but the displayed RMS is still a fabricated metric, not a measurement.
+[W1-FAKE-05] Synthetic PRNG/sinusoidal checkpoints disclosed as offline fixtures — [DISCLOSED OFFLINE DEMO]
+- Location: src/core/demoModels.ts:54-134 (DEMO_FIXTURES), :136-154 (generateStructuredMatrix), :439-555 (buildVirtualGGUFByteSourceFromDescs), :571-959 (virtual Inkling/Qwen/MoE sources)
+- What Code Actually Does: Weights come from mulberry32, Math.sin/Math.cos waves, Box–Muller Gaussian and deterministic Math.imul bank selection — not from real checkpoints. Model names Inkling-2-Mini 26B/2B are fictional demo identities.
+- Quoted Evidence: summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture in NVIDIA NVFP4 (435 tensors · 13.98 GB virtual stream)' (60); const rng = mulberry32(seed); (137); const rowWave = Math.sin(...) (140); const slotHash = ((Math.imul(...)) >>> 0) % 100; (517-518).
+- Verdict: Properly disclosed via (Offline Fixture) labels and "Offline synthetic" summaries. Not deceptive.
+[W1-FAKE-06] Hardcoded Live-HF preset specs and labels — [HARDCODED MODEL/DATA]
+- Location: src/core/hfLiveLoader.ts:33-88 (HF_LIVE_PRESETS), mirrored into src/core/demoModels.ts:40-52 (LIVE_HF_FIXTURES)
+- What Code Actually Does: Layer counts, expert counts, h= dimensions and storage sizes are compile-time strings, while actual manifest values come from the live config. Verified externally (read-only HF API, this session): all 5 repo IDs exist and are public; shard counts (48/96/50/11/65), storage figures (632 GB / 1.605 TB / 464.1 GB / 46.9 GB / 659.8 GB) and ERGO's num_experts: 256, num_experts_per_tok: 8 match the hardcoded text (ERGO canonical ID is Tesseract3D/Ergo-NVFP4; the code's uppercase ERGO-NVFP4 resolves to the same repo). DeepSeek's hardcoded "510.3 GB" does not equal the API's usedStorage of 632 GB — different metrics may explain this, so I do not classify it as fabricated.
+- Quoted Evidence: summary: 'Live Hugging Face SafeTensors (nvidia/DeepSeek-V4.1-Flash-NVFP4): 40L CED · 384E Top-6 + Shared + Engram · 510.3 GB across 48 shards' (42-43); moeArchTag: '93L KDA/DSA 896E+Shared · h=7168' (56).
+- Impact: These strings can drift from upstream config without any code path updating them; they are presented as live facts in the UI (fileName/label flow into store toasts).
+Section 3: Cross-Checks (BUGS.md, Tests, Schema & Docs Drift)
+BUGS.md status in my scope:
+Bug	Status in BUGS.md	My finding
+BUG-003 (export dropped MoE overlays)	Fixed	In-memory path fixed (useWeightLabStore.ts:3331-3359); residual defect in streaming path — W1-BUG-06.
+BUG-004 (windowed .npy truncation)	Fixed	Guard present (3083-3087), but async hydration race still produces truncated files — W1-BUG-04.
+BUG-005 (commitFloatEdit over-decode)	Fixed	Confirmed: const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount; (1072).
+BUG-006 (promotion corrupts windowed tensors)	Fixed	Confirmed: if (windowedTensors.has(tensorName)) { showToast('warn', ...); return; } (1215-1221).
+BUG-018 (orphaned MoE state on revert)	Fixed	Confirmed cleanup + setHydrationRevision at 2963-3039. Revert/journal issue is separate — W1-BUG-05.
+BUG-001, 002, 007-017, 019-021	Fixed	Outside Worker 3 scope; not audited.
+BUG-022, BUG-023	Not Fixed	Outside Worker 3 scope (quantCodecs.ts, ExportVerifyModal.tsx); no verdict offered.
+Test gaps (src/core/hfProxyCore.test.ts, 246 lines, 6 test(...) blocks):
+- Lines 171-191 and 193-245 are live-network tests: they call getOrLoadHfRepoIndex('Tesseract3D/ERGO-NVFP4'), fetchHfTensorSlice(...), and buildUnifiedModelFromHfManifest against huggingface.co with no fetch mock. They assert exact live values (numLayers === 64, numExperts === 384, shardCount === 48, etc.), so they are environment-dependent and will fail offline or on upstream config changes.
+- Lines 34-169 are pure unit tests (validators, JSON error handling, router decode math, name inference) — these pass/fail independently of network but do not cover: the >4-expert readSlice cap (W1-BUG-01), undo/redo state, .npy export truncation, stale gradient model, or fabricated previewRms.
+- No commands were executed: node_modules does not exist (Test-Path node_modules → False), so npm run lint and node --experimental-strip-types --test ... could not be run without a prohibited install. No pass/fail counts are claimed.
+Schema / documentation contradictions:
+- README.md:18 instructs Set the GEMINI_API_KEY in [.env.local](.env.local); .env.example:1 contains only HF_TOKEN=, and server.ts:249 reads process.env.HF_TOKEN. No Gemini route exists in server.ts:19-85. The setup doc points at an unused credential and omits the one theHF proxy needs.
+- metadata.json:6 declares MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API; server.ts exposes only /api/health, /api/hf/model-status, /api/hf/model, /api/hf/tensor-slice (lines 19-80). Claimed capability is not implemented in the audited server surface.
+- package.json:2 "name": "react-example" vs metadata.json:2 "name": "WeightLab" — inconsistent project identity (Low, informational).
+- schemas/moex.schema.json was not in Worker 3's scope; no schema verdict offered.

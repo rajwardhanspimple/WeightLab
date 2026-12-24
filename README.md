@@ -1,21 +1,47 @@
 # WeightLab
 
-Inspect real expert weights, plan exact copies without training, and compare patches on real model outputs. WeightLab starts empty. It does not invent weights, runtime observations, or quality scores.
+WeightLab contains a native desktop Studio, the original WeightSmith browser workbench, and the archived Basalt project. A separate W8SMITH2- snapshot is preserved under [`imports/W8SMITH2-/`](imports/W8SMITH2-/IMPORT_PROVENANCE.md). Choose the entry point you want; they are not three interchangeable runtimes.
 
-## Current checkout
+| Start with | Use it for |
+| --- | --- |
+| [Native Studio](studio-native/README.md) · [Windows / Linux installation](studio-native/docs/INSTALLING.md) | Inspect actual stored model layers in Stack, Exploded and Layer views; inspect or export verified expert data under explicitly supported contracts. |
+| [WeightSmith browser workbench](weightsmith/) · [original development notes](weightsmith/Development.md) | Run the original React/TypeScript and Three.js project locally. Its complete Git history and source tree are preserved. |
+| [Basalt archive](archives/WeightLab-v2.6-Basalt.zip) · [runbook](docs/research/BASALT_RUNBOOK.md) | Reproduce the older WeightLab project from the extracted `WeightLab/` folder, including its evaluation tooling and fixtures. |
 
-`main` is a **private source backup**, not a runnable application. The v2.6 React/TypeScript/Rust source is preserved in [`archives/WeightLab-v2.6-Basalt.zip`](archives/WeightLab-v2.6-Basalt.zip). [Archive checksum](archives/SHA256SUMS.txt) · [Architecture and integration map](docs/architecture/CONVERGENCE.md).
+## Run native Studio
 
-The separate C++/Qt native Studio is in the [open foundation PR](https://github.com/rajwardhanspimple/WeightLab/pull/5) and [draft integration PR](https://github.com/rajwardhanspimple/WeightLab/pull/35); it is not merged into `main`. The archive itself contains its own README, scripts, no-training guides, tests and `LICENSE_STATUS.md`. Verify ownership and license permissions before publishing the expanded source or frontend builds.
+Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. From this repository root:
 
-## No-training policy
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel 2
+```
 
-WeightLab inspects checkpoints and evaluates exact-copy plans without training. The archived app starts empty: it does not invent weights, runtime observations or quality scores. Its recorded Granite/WikiText aggregate does not establish transfer quality for different architectures. Raw pretrained weights, corpus text, token IDs, logits and private traces are not distributed in this backup.
+On Linux with a single-config generator, run `./build/weightlab-studio`. On Windows with Visual Studio, run `build\Release\WeightLabStudio.exe` for the GUI or `build\Release\weightlab-studio.exe --help` for the console. With a single-config Windows generator the executables are directly under `build\`. If building locally, use the Qt DLLs/plugins from your matching SDK; the [private package instructions](studio-native/docs/INSTALLING.md) cover the bundled distribution.
 
-## Basalt experiment
+Studio opens empty. Open your own file and choose **File scope** to see what can actually be inspected, exported, or verified. **Ctrl+K** opens the command picker. See [source capabilities](studio-native/docs/FILE-SCOPE.md), the [workflow guide](studio-native/docs/COMMANDS.md), and the [evidence ledger](studio-native/docs/RUN-LEDGER.md). No Python, browser runtime or pretrained weights are required for the native synthetic checks.
 
-[Open the notebook](notebooks/WeightLab-Basalt.ipynb) to inspect a captured MoE run. The [status ledger](docs/research/BASALT.md) and [runbook](docs/research/BASALT_RUNBOOK.md) separate hardware placement from model changes. The audit host could not run Blackwell inference. **No Basalt trace or quality result is bundled.** Existing Granite results are independent.
+## Run WeightSmith in a browser
 
-## Next steps
+Install Bun 1.5.0. From the root:
 
-[The convergence map](docs/architecture/CONVERGENCE.md) explains how the archived application and W8SMITH2- overlap, the independent native Studio PR chain, verification boundaries, and the release gate. No files from either application should be copied blindly into `main`.
+```sh
+cd weightsmith
+bun install --frozen-lockfile --ignore-scripts
+bun run lint
+bun run build
+bun test --timeout 60000
+bun run dev --host 127.0.0.1
+```
+
+Visit **http://127.0.0.1:3000**. No API keys are needed for the build or synthetic tests. This checkout preserves the original project, including its historical development notes. Do not treat the browser project's simulated metrics, file formats or examples as independently verified native results.
+
+## Historical and scientific evidence
+
+- The [archive checksum](archives/SHA256SUMS.txt), [original Basalt notebook](notebooks/WeightLab-Basalt.ipynb) and historical research files are unchanged.
+- Read the [consolidation record](docs/REPOSITORY-INTEGRATION.md) for source identities, test scope and exclusions. Private CI packages are not a public release.
+- The [predeclared matched router-policy study](studio-native/docs/QA-ROUTER-POLICY-COHORT.json) did not show a reliable improvement on its 13 short article windows. It does not establish a general expert translator, cross-model skill transfer or model quality.
+
+## Architecture and convergence
+
+[The C4 diagram and convergence map](docs/architecture/CONVERGENCE.md) distinguish the archived TypeScript/Rust application, the native Studio now on `main`, and the isolated W8SMITH2- snapshot. The Basalt archive remains unexpanded and its application license is still unresolved.

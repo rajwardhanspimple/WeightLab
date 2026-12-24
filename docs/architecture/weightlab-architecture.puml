@@ -2,7 +2,7 @@
 !include  https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
 LAYOUT_LEFT_RIGHT()
-title WeightLab | source architecture and native Studio candidate
+title WeightLab | archived application architecture and separate native Studio
 Person(user, "Researcher", "Inspects checkpoints, plans no-training expert operations, verifies exports")
 System_Ext(checkpoints, "Local checkpoints", "GGUF, SafeTensors, ONNX, NPY and synthetic fixtures")
 System_Ext(hub, "Hugging Face Hub", "Optional explicit remote streaming; off by default")
@@ -19,7 +19,7 @@ System_Boundary(weightlab, "WeightLab application source (v2.6 archive, not on m
   Container(kernel, "Numerical kernel", "Rust -> WASM", "Pinned, digest-checked artifact with TypeScript fallback")
   Container(tests, "Verification and distribution gates", "Node + browser tests", "Synthetic fixtures, layout, license inventory, typecheck, test, build, bundle and quickstart")
 }
-System_Ext(native, "Native Studio candidate (separate open PR chain)", "C++17/Qt desktop atlas and MOEX v2; not yet merged into main")
+System_Ext(native, "Native Studio (in main; separate runtime)", "C++17/Qt desktop atlas and MOEX v2; separate from archived browser app")
 Rel(user, shell, "Uses locally", "UI")
 Rel(user, cli, "Runs locally", "CLI")
 Rel(user, native, "May evaluate separately", "Desktop")

@@ -1,0 +1,35 @@
+{
+  "schema": "weightlab-local-cohort-replay-v1",
+  "preregisteredInputSHA256": "ec9c8af8d068fa0a67164aae590fa04722354061bfc06aafd7cafb0070d12a95",
+  "articleSetSHA256": "012c51dbaf86516c0d2c1311950f1e37f6a4dcabbeb72718de8784d97addbca8",
+  "fourArmStandaloneReceiptsCompared": 24,
+  "targetsPerArm": 72,
+  "knownTargetScoresCompared": 288,
+  "unexposedMapPositionComparisons": 96,
+  "meanNatsByArm": [
+    6.168477440459004,
+    6.168477440459004,
+    6.160300764264512,
+    6.163061871198972
+  ],
+  "even": {
+    "meanDeltaNLL": -0.00817667619449088,
+    "pairedArticlePercentile95": [
+      -0.0415461904810091,
+      0.014451100198818477
+    ]
+  },
+  "odd": {
+    "meanDeltaNLL": -0.005415569260030791,
+    "pairedArticlePercentile95": [
+      -0.05431788392798497,
+      0.03349797328439298
+    ]
+  },
+  "articleBootstrapDraws": 20000,
+  "exposedArticles": 9,
+  "directPositions": 11,
+  "causallyExposedPositions": 24,
+  "nativeGUIReceiptMatched": true,
+  "interpretation": "Both preregistered paired article intervals span zero. No reliable benefit demonstrated on this short-opening cohort; no basis correspondence, skill transfer, checkpoint edit or wider model-quality conclusion."
+}

@@ -1,0 +1,181 @@
+{
+  "schema": "weightlab.router-policy-article-inputs/1",
+  "datasetRevision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+  "datasetSHA256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+  "receiverTokenizerRevision": "408b6e90baab8cf24f4aa9f8e19703ffa0a53b29",
+  "tokenizerJSONSHA256": "d3b4df07a0ce3940b15c77e2ea17ab5627ca0c4bf982d2eb37966aea0a81c918",
+  "tokenizerConfigSHA256": "0764d3ae3830187f63cfe568c754d99900fed85fc9d071e6cfe2add9f555b6bb",
+  "addSpecialTokens": false,
+  "bodyWindowZeroBased": [
+    4,
+    8
+  ],
+  "priorSetSHA256": [
+    "002b212d239fcda36b030cd66af646125377c511d77173333587f46c689e2ce9",
+    "012c51dbaf86516c0d2c1311950f1e37f6a4dcabbeb72718de8784d97addbca8"
+  ],
+  "selectedArticleSetSHA256": "f5b274a10e1b346e1eaab644dda61b327c7b396cb68b3a9a915ef15e9070fca6",
+  "orderedInputArraysSHA256": "658925a6d98bcb593e02bb74f8fc59361a5c9127a8f92081815eb731819a0935",
+  "eligibleArticles": 61,
+  "groups": [
+    {
+      "eligibleOrdinal": 49,
+      "articleSHA256": "0b8697d011c6c06744b84bab81d8c492a387cebf04819ff97b0e4f9a950ee5f1",
+      "sixtyFourIdPrefixSHA256": "030e5f7273b98488032a1a45fbac50c5d4593834e53392ff59a465f178a0e12f",
+      "tokenIds": [
+        18314,
+        624,
+        906,
+        5862
+      ]
+    },
+    {
+      "eligibleOrdinal": 50,
+      "articleSHA256": "81ea785d8fdf1df3ece44a72cc171adee12d4a903fb663613e278edc46e05ed0",
+      "sixtyFourIdPrefixSHA256": "15b728a6a18b8b3e4416ad6c021b60d90fbd5050f25bb46d0e63358d46b3d490",
+      "tokenIds": [
+        3611,
+        1691,
+        342,
+        308
+      ]
+    },
+    {
+      "eligibleOrdinal": 51,
+      "articleSHA256": "8b7ac010862a09b217f6a075d38e36708a03084a677c1240af830765d41963b0",
+      "sixtyFourIdPrefixSHA256": "9dcf0d50bf819efdcf195e4fa2993a1d198e31af3f7620356c057ca81ea2027c",
+      "tokenIds": [
+        225,
+        43,
+        37,
+        308
+      ]
+    },
+    {
+      "eligibleOrdinal": 52,
+      "articleSHA256": "7aada557e03e3c884b465318bebb3c77efda4a25971734254486b89fbef9d7fd",
+      "sixtyFourIdPrefixSHA256": "6f9a715cf8c67cf4697c56cd5a7746e72ca14bf2e94546977045bf004bd63871",
+      "tokenIds": [
+        32713,
+        1717,
+        11950,
+        34296
+      ]
+    },
+    {
+      "eligibleOrdinal": 53,
+      "articleSHA256": "ea35b5796d9293bf22816565e6dbf3bcb7ec8d592393dbc14cb3590044a4f687",
+      "sixtyFourIdPrefixSHA256": "dc39697b736ae2f38c829afea7c26aaf575e988d87da312270ab216d808ac3a8",
+      "tokenIds": [
+        290,
+        2496,
+        1717,
+        8967
+      ]
+    },
+    {
+      "eligibleOrdinal": 54,
+      "articleSHA256": "12e9203fe0da4e37f32c6d5622e5422cb003b8e2756c4e4f6f8ec5e355ad23b2",
+      "sixtyFourIdPrefixSHA256": "47c9c6e44c3dd7c22e4b02eb3700eca241e81ad4cfffb608754f7c3cc7e14b70",
+      "tokenIds": [
+        101,
+        6575,
+        46386,
+        438
+      ]
+    },
+    {
+      "eligibleOrdinal": 55,
+      "articleSHA256": "18bbd70875e978fbbc46869ea05aa7b951ac926a5dc0128240a9005f3c0ea1a8",
+      "sixtyFourIdPrefixSHA256": "4ec771fff4d5b0e18b149caa0706de9fc772fa3f4df9c76b7e5eb48802babb6d",
+      "tokenIds": [
+        12173,
+        308,
+        47212,
+        225
+      ]
+    },
+    {
+      "eligibleOrdinal": 56,
+      "articleSHA256": "c303bdcee4cfbec12b22230ad85067bbead479e831d6aa342ab8db687eea8b32",
+      "sixtyFourIdPrefixSHA256": "a9f3b8aabaa1f26757faea28055e01914605099e33fc0e9ba929344688f7c62b",
+      "tokenIds": [
+        34571,
+        8080,
+        7757,
+        2764
+      ]
+    },
+    {
+      "eligibleOrdinal": 57,
+      "articleSHA256": "69e45ce031fa113304d946b31d9a2dae28b26a1b6d1b5e9ef90af7607ebcf491",
+      "sixtyFourIdPrefixSHA256": "fb216248efa5ba8e83c1fe256c7f41eb50b495d20b7173b45a21e75d7c17b95b",
+      "tokenIds": [
+        394,
+        269,
+        4463,
+        308
+      ]
+    },
+    {
+      "eligibleOrdinal": 58,
+      "articleSHA256": "6655513677ca5b76e8fc864f867dffc374c62cbdb1053509b75ad3c6ab0ce734",
+      "sixtyFourIdPrefixSHA256": "e4e895327604c7b2bd12498d4f676f6e647b9deb3492b1a4338d13af22e9578a",
+      "tokenIds": [
+        439,
+        1597,
+        312,
+        443
+      ]
+    },
+    {
+      "eligibleOrdinal": 59,
+      "articleSHA256": "8665d725a907628a8a65a38fcd2e940172e208495deb2ce771aa88e7aacc4f10",
+      "sixtyFourIdPrefixSHA256": "c0dc1ecc3b8f4a32601edc74c1080e70282262883de65529453db8b5993e2565",
+      "tokenIds": [
+        432,
+        570,
+        11710,
+        3825
+      ]
+    },
+    {
+      "eligibleOrdinal": 60,
+      "articleSHA256": "12d9806348cc7e5ecaccce1e93b5104baface84e6e8964d9ce87b3d95b14ecb3",
+      "sixtyFourIdPrefixSHA256": "5d9fbe9fe3c0f427678fcd97be0cf7214cf90a9993179425b4fdb3e51279c16f",
+      "tokenIds": [
+        19190,
+        266,
+        499,
+        8359
+      ]
+    },
+    {
+      "eligibleOrdinal": 61,
+      "articleSHA256": "a3e51707992354a64e9363b362b06e1bcbcdeb05b9b2d7e19ec3ce9d0e23fa91",
+      "sixtyFourIdPrefixSHA256": "af32cb3e34635ca60917a83a2a85f89ee06c724ea245b3dcc74392f83eb4b399",
+      "tokenIds": [
+        438,
+        312,
+        225,
+        35
+      ]
+    }
+  ],
+  "policy": {
+    "receiverLayer": 0,
+    "slot": 0,
+    "scoreOffset": 0.6931471805599453,
+    "search": false
+  },
+  "inclusion": "All remaining eligible articles 49–61, one fixed four-ID window each, passed alone with no prior context. No article selected on model outcomes or on expert exposure.",
+  "primary": "Even-offset minus original-offset and odd-offset minus original-offset. Each article contributes equally via its three known target NLLs; negative is lower.",
+  "secondary": "Original-offset minus original, and each same-policy foreign effect under offset minus its same-policy foreign effect under natural routing.",
+  "resampling": {
+    "unit": "whole article paired across all contrasts",
+    "draws": 20000,
+    "seed": 20261224,
+    "algorithm": "xorshift32 nonzero states, rejection above floor((2^32-1)/13)*13, inclusive; linear 2.5/97.5 percentiles"
+  },
+  "limits": "13 short, descriptive units on familiar public data; no pretraining-holdout, generalization, selected-winning-map or durable model edit claim."
+}

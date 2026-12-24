@@ -1,0 +1,62 @@
+{
+  "backend": "Debian Linux x86-64, GCC 14.2, -O2, Qt 5; four separate fresh processes per block, serial ABBA, shared host, warm OS cache",
+  "tokenIds": [
+    39,
+    418,
+    31551
+  ],
+  "fullVocabularyLogitsPerResult": 393216,
+  "measurements": [
+    {
+      "position": "before-A",
+      "candidate": "sequential",
+      "elapsedMilliseconds": 140742,
+      "peakResidentKiB": 233624,
+      "materializations": 872,
+      "distinctOriginalTensors": 218,
+      "cumulativeAuthenticatedTensorBytes": "10677002240",
+      "fullResultSHA256": "1fe96570e012799ad635f0f75fa688e54f4dc671695587af1f3d0fbebcc62034"
+    },
+    {
+      "position": "final-B",
+      "candidate": "layer-major",
+      "elapsedMilliseconds": 68931,
+      "peakResidentKiB": 232504,
+      "materializations": 218,
+      "distinctOriginalTensors": 218,
+      "cumulativeAuthenticatedTensorBytes": "2669250560",
+      "fullResultSHA256": "1fe96570e012799ad635f0f75fa688e54f4dc671695587af1f3d0fbebcc62034"
+    },
+    {
+      "position": "final-C",
+      "candidate": "layer-major",
+      "elapsedMilliseconds": 67593,
+      "peakResidentKiB": 232504,
+      "materializations": 218,
+      "distinctOriginalTensors": 218,
+      "cumulativeAuthenticatedTensorBytes": "2669250560",
+      "fullResultSHA256": "1fe96570e012799ad635f0f75fa688e54f4dc671695587af1f3d0fbebcc62034"
+    },
+    {
+      "position": "before-D",
+      "candidate": "sequential",
+      "elapsedMilliseconds": 135108,
+      "peakResidentKiB": 233592,
+      "materializations": 872,
+      "distinctOriginalTensors": 218,
+      "cumulativeAuthenticatedTensorBytes": "10677002240",
+      "fullResultSHA256": "1fe96570e012799ad635f0f75fa688e54f4dc671695587af1f3d0fbebcc62034"
+    }
+  ],
+  "meanOldMilliseconds": 137925,
+  "meanFinalMilliseconds": 68262,
+  "observedTimeRatio": 2.0205238639360115,
+  "independentGuards": {
+    "originalConfigIndexAndBothCompleteShardsRecheckedEachRun": true,
+    "realIdentityAttentionCancellation": true,
+    "singleOriginalFullReportByteParity": true,
+    "neverExposedFourArmFullReportByteParity": true,
+    "actualCompactGUICopyByteParity": true
+  },
+  "boundary": "Per-tensor materializations only; initial complete full-shard scan is compulsory and excluded from byte totals. Two timing samples per build, no hardware/throughput generalization; no training."
+}
