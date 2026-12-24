@@ -208,6 +208,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Run a fresh calculation
 
+### Compute a Kimi single-slot residual counterfactual
+
+    weightlab-studio --probe-kimi-residual CAPSULE.moex INDEX CONFIG SHARD02_HEADER ADAPTERS.bin [VECTORS.json]
+
+**Result:** Ten stages, original BF16 adapter ranges, unit-mixture post-output RMS and residual-coordinate output.
+
+**Limit:** One fixed unit mixture. No real router, aggregate or additive marginal output, adapters outside pinned range, kernel parity, target edits or model quality.
+
+**In Studio:** Probe Kimi unit-mix residual counterfactual. [Offline guide](KIMI-UNIT-RESIDUAL.md).
+
 ### Probe a pinned Kimi v4 operator
 
     weightlab-studio --probe-kimi-capsule CAPSULE.moex [VECTORS.json]

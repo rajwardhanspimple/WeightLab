@@ -79,3 +79,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Welcome and source capability QA](WELCOME-WORKSPACE.md) checks native entry choices and exact source classes, including GGUF v2/v3. This is UI and file-type correctness, not a scientific quality run.
 
 [MOEX v4](KIMI-MOEX-V4.md) writes exactly the original verified packed-source planes and an explicit SiTU contract; inspecting a pinned range, replaying originals and fresh mathematical probing are distinct operations. No conversion or target stage.
+
+[Fixed unit-mix residual counterfactual](KIMI-UNIT-RESIDUAL.md) is a fresh original-byte mathematical calculation using actual shared layer adapters after explicit unit mixing, not token routing or additive contribution.

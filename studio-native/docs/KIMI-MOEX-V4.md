@@ -29,3 +29,5 @@ The isolated gate/up/down operator is defined on original 3584-dimensional laten
 The optional independent [original-range provenance](KIMI-MXFP4.md) and reproducible `tests/verify-kimi-capsule.mjs CAPSULE HEADER SLICE [RECEIPT]` check the entire private local source archive without distributing its weights. Native synthetic tests also deliberately build a self-consistent counterfeit payload and contradictory manifest: pinned-source and canonical guards must refuse.
 
 [Verified local byte and control results](QA-KIMI-MOEX-V4.json) cover all 17,547,264 original bytes, two identical mathematical probe paths, strict malformed cases and genuine late-destination/cancel cleanup. No source weights or actual probe arrays are in the package.
+
+[Actual separately authenticated shared adapter unit-mix residual calculation](KIMI-UNIT-RESIDUAL.md) does not change this original source file or add target authority.
