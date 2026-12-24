@@ -20,3 +20,5 @@ A **declared MOEX v5 wrapper** checks its original embedded expert/norm pins and
 The original verified Granite Base shard-set can run a read-only full Kimi wrapper receiver trial after reauthenticating both original source maps. No target staging or router edit, and no claim that this reproduces Kimi's actual aggregate routing.
 
 On the original pinned Granite Base shard-set, the matched full-wrapper policy study computes seven independent conditions after exact original wrapper replay. Offset is an explicitly declared receiver score only, not a persisted gate edit or learned source placement.
+
+- The pinned original Qwen3.6 source evidence directory contains exact two headers and three selected original payload ranges, not a materialized checkpoint or eligible target. [Inspect/numerical reference and exact same-coordinate ray test](KIMI-QWEN36-COMPATIBILITY.md) are distinct from native staging.

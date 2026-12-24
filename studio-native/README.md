@@ -190,3 +190,6 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Distinct physical scope decks](docs/SCOPE-DECKS.md) spatially separate actual encoder, decoder, language and non-layer/other families when explicitly named; no inferred connections, exact stored role groups and precise same-ordinal drill-down. Short measured rank tables retain complete values and exact selected result/route state.
 
 [Full Kimi wrapper matched router policy](docs/KIMI-WRAPPER-ROUTER.md) isolates source response effects under the same original or explicitly offset Granite receiver policy, retains both maps, and measures literal target effects without training or model edits.
+
+- [Pinned original Qwen3.6 selected original range and Kimi comparison](docs/KIMI-QWEN36-COMPATIBILITY.md) measures original isolated Qwen and both declared fixed source maps; the exact nonzero ray rejects same-coordinate global finite bias-free SwiGLU equivalence only, not all approximate or other operators.
+- [Historical independently verified research and build runs](docs/HISTORICAL-VERIFIED-RUNS.md) and [declared native acceptance matrix](docs/NATIVE-ACCEPTANCE-MATRIX.md) distinguish actual stored source and mathematical evidence from synthetic tests and unsupported cases.

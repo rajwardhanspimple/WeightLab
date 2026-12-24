@@ -1,0 +1,28 @@
+# Historical meaningful verification bridge (#45–#66)
+
+Exact private PR source heads and associated `Native Studio Verify` pull-request run conclusions were retrieved from the repository during the current no-training Qwen/source-proof work. These are genuine historical finalized run groups with existing contemporaneous evidence below, not freshly executed original model results or reconstructed shell/GUI invocations. All listed exact-head workflow runs concluded success; earlier Critic reviewed actual native/clean gates and scoped evidence. Freshness and detailed checks belong to the original linked guides. No model weights, user tokens, signed links or credentials are bundled.
+
+| Private source/head and run | Existing evidence and bounded result |
+|---|---|
+| #45 `374bbcbc006167783320855f968c07421f173ddb` / 51452227672 | [T5-DENSE.md ](T5-DENSE.md), [QA](QA-T5-DENSE.json). Original T5 physical scopes and dense roles; not graph inference. |
+| #47 `7b50d5141a71d24321481b67d90c856a1a36a501` / 51453032011 | [WHOLE-TOKEN-SCORE.md ](WHOLE-TOKEN-SCORE.md), [QA](QA-GRANITE-TOKEN-SCORE.json). Actual pinned 24-layer literal teacher forcing; not corpus or generation. |
+| #48 `edebcc51d1051ace9d5574ee118ccd72e1b13192` / 51454441793 | [DESIGN.md ](DESIGN.md), [QA](QA-NATIVE-REACHABILITY.json). Native 150% narrow inspector and restored actual splitter; no physical PC. |
+| #49 `9422cb4d18b12f20cf5346face34c3b224129cdb` / 51455052172 | [TOKEN-CONDITIONS.md ](TOKEN-CONDITIONS.md), [QA](QA-TOKEN-CONDITIONS.json). Original/identity, sibling and pinned Instruct causal conditions; literal targets only. |
+| #50 `c9a738dc3625f29c8210118c64125ddc1ff5c7f3` / 51456174106 | [ROUTE-FIELD.md ](ROUTE-FIELD.md). Exact observed rank/absence and actual 3D/table; not probability or connectivity. |
+| #51 `4de63e4464402e2c8452b981e8f39c03c917e27c` / 51458612789 | [VERIFIED-FORWARD-PASSES.md ](VERIFIED-FORWARD-PASSES.md), [QA](QA-VERIFIED-FORWARD.json). Layer-major immutable coefficient reuse; separate actual independent forward states. Same-host timing only. |
+| #52 `84ebf030ca1318c382efb23bfd001c1378de7598` / 51458641762 | [KIMI-EXPERT-PREFLIGHT.md ](KIMI-EXPERT-PREFLIGHT.md), [QA](QA-KIMI-CATALOG.json). Original metadata/index range evidence, no weights for index-only and no target stage. |
+| #53 `d9a48046d17dd718a06cf8609df2a1e34c9d6365` / 51458673334 | [LINKED-ATLAS.md ](LINKED-ATLAS.md). Shared camera and exact scope selection; authentic visual metadata, not model behavior. |
+| #54 `410833001bf0c7c24f64c8a43f8619672189755a` / 51459329204 | [ROUTER-OFFSET.md ](ROUTER-OFFSET.md), [QA](QA-ROUTER-OFFSET.json). Read-only fixed receiver policy and actual tie/cutoff controls; no router training or useful skill. |
+| #56 `5492a494128db82f89d27fbe8ae9a595b91928f7` / 51461493791 | [EXACT-CHANNEL-FOLD.md ](EXACT-CHANNEL-FOLD.md), [QA](QA-EXACT-CHANNEL-FOLD.json). Exact representable duplicate-channel folding under witnessed same lineage; algebraic identity, not general bitwise runtime. |
+| #58 `a1515f3cabfe46619fd80ca9e677d35eecbffefa` / 51463439402 | [RUN-LEDGER.md ](RUN-LEDGER.md). Offline command discovery and native guide accessibility. Not every historical invocation retained. |
+| #59 `b96b4ed5f9ec6446e844d10886b72ec30027745e` / 51464470182 | [OLMOE-SHARD-EXPORT.md ](OLMOE-SHARD-EXPORT.md), [QA](QA-OLMOE-SHARD.json). One complete verified original third shard; only four complete physical layers, no whole checkpoint. |
+| #60 `944eb20455920881413ea52af421a3411217ad64` / 51465556077 | [COORDINATE-PROJECTION.md ](COORDINATE-PROJECTION.md), [QA](QA-COORDINATE-PROJECTION.json). Both fixed coordinate maps, separate source error and receiver response; no learned basis. |
+| #61 `24cd64c7b8107dd116593ecf1b0a87d2b83041d8` / 51466573782 | [FOREIGN-TOKEN-TRIAL.md ](FOREIGN-TOKEN-TRIAL.md), [QA](QA-FOREIGN-TOKEN-TRIAL.json). Actual complete pinned receiver literal trial under natural routing; no generalized transfer claim. |
+| #62 `40b79baa3afab83b0a9fe444f22644c25c85d1e1` / 51471483385 | [FOREIGN-COHORT.md ](FOREIGN-COHORT.md), [QA](QA-FOREIGN-COHORT.json). 24 predeclared short article openings; both intervals cross zero; 15 unexposed exactly unchanged. |
+| #63 `716a2bd0dc09a48f93e84919f312b9e910ff58a3` / 51471637335 | [OLMOE-SHARD-CUTAWAY.md ](OLMOE-SHARD-CUTAWAY.md), [QA](QA-OLMOE-CUTAWAY.json). 3,072 indexed relevant roles with 835 exact resident and 2,237 index-only; missing ranges remain unknown. |
+| #64 `6c500efea27a580c7b315a4fbf8cfb52a8e1dd30` / 51471989548 | [DERIVED-EXPERT.md ](DERIVED-EXPERT.md), [QA](QA-DERIVED-EXPERT.json). Derived v3 parent replay distinct from standalone self-hash; exact isolated mapped words only, no target stage. |
+| #65 `099ff727bc57814cdb352b95138bdd82d9c16e24` / 51472108977 | [KIMI-MXFP4.md ](KIMI-MXFP4.md), [QA](QA-KIMI-MXFP4-RANGES.json). 33,030,144 raw nibble codes, 384 exact source-range tiles; one original range, no actual model inference. |
+| #66 `12fb1429522e71cffd63a1937b922bd86575de49` / 51473760761 | [FOREIGN-ROUTER-FACTORIAL.md ](FOREIGN-ROUTER-FACTORIAL.md), [QA](QA-FOREIGN-ROUTER-FACTORIAL.json). Seven separate matched-policy literal conditions, actual exposure controls; no useful acceptance or fitting. |
+
+Prior foundation and old source snapshots are indexed in [integration lineage](INTEGRATION-CANDIDATE.md), while the later reviewed runs are recorded in [recent verification](RECENT-VERIFIED-RUNS.md). The actual consolidation preserves reviewed source ancestry. No wording turns an expiring private package into a durable release or physical workstation verification. No training in these newly implemented Studio run groups; imported historical evaluation reports retain their own provenance and are not freshly reproduced.
+

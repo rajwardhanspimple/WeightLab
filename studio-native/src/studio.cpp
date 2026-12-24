@@ -450,6 +450,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "kimi-latent-view.inc"
 #include "kimi-capsule-view.inc"
 #include "kimi-budget-view.inc"
+#include "qwen36-view.inc"
 #include "kimi-wrapper-view.inc"
 #include "kimi-wrapper-receiver-view.inc"
 #include "kimi-block-view.inc"

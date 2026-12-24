@@ -23,6 +23,11 @@ QJsonObject exportKimiWrapper(const QString&capsule,const QString&index,const QS
 QJsonObject inspectKimiWrapper(const QString&,const Progress&pg={});
 QJsonObject verifyKimiWrapper(const QString&wrapper,const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const Progress&pg={});
 QJsonObject probeKimiWrapper(const QString&,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
+QJsonObject qwen36ProbeEnvelope(const QJsonObject&source,const QJsonArray&probes,const QJsonValue&inputHash);
+QJsonObject inspectQwen36Source(const QString&,const Progress&pg={});
+QJsonObject probeQwen36Source(const QString&directory,const QString&inputs={},const Progress&pg={});
+QJsonObject studyKimiQwen36Budget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&qwenDirectory,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
+void verifyKimiRayDyadicControls();
 QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs={},const QString&expectedManifest={},const QString&expectedReceiver={},const Progress&pg={});
 QJsonObject verifyKimiBudgetSyntheticMath();
 void verifyKimiWrapperSyntheticGuards(const QString&directory);
