@@ -37,7 +37,7 @@ If Bun is installed for the browser tools, root conveniences `bun run native:con
 
 ## 2. Run the integrated browser workbench
 
-Install Node.js 22 or newer and Bun 1.5.0; the frozen source uses TypeScript/React/Vite/Three.js. From the same repository root (**not** `cd weightsmith`):
+Install Node.js 22.12 or newer and Bun 1.5.0; the frozen source uses TypeScript/React/Vite/Three.js. From the same repository root (**not** `cd weightsmith`):
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

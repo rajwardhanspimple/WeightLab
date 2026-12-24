@@ -46,8 +46,8 @@
     },
     "actualProductionBuild": true,
     "bundleBudget": [
-      "  Total JS (19 chunks): 1928.9 kB raw | 539.0 kB gzip",
-      "  First-load budget:     382.7 kB / 700 kB gzip",
+      "  Total JS (19 chunks): 1930.8 kB raw | 540.0 kB gzip",
+      "  First-load budget:     382.8 kB / 700 kB gzip",
       "  Lazy chunks:           14 chunk(s), max 56.8 kB / 150 kB gzip",
       "Bundle budgets PASSED."
     ],
@@ -70,7 +70,8 @@
       "actualExportReopenedInNative": true,
       "actualNativeMaterializationReopenedEditedExportedInBrowser": true,
       "externalRequests": 0,
-      "javascriptExceptions": 0
+      "javascriptExceptions": 0,
+      "visibleSyntheticFixtureLabel": true
     },
     "actualDevelopmentLoopback": {
       "actualDevelopmentEntry": true,
@@ -78,7 +79,14 @@
       "remoteDisabled": true,
       "separateHmrListenerDisabled": true,
       "actualPort24678AbsentInCIMode": true
-    }
+    },
+    "sourceCaptionCorrection": "independent actual production Chrome confirmed synthetic-only badge and center Virtual Stream/virtual byte suffix; local actual file removes synthetic caption and shows actual source",
+    "historicalBrowserDocuments": {
+      "explicitScopeAndNoTrainingNotes": 15,
+      "allOriginalBodiesByteExact": true,
+      "allArchivedOriginalFilesUnchanged": true
+    },
+    "supportedNodeMinimumByLockedVite": "22.12.0"
   },
   "actualSharedExchange": {
     "schema": "weightlab.cross-entry-exchange/1",

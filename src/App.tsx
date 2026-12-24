@@ -19,6 +19,7 @@ import { NumericGrid } from './components/NumericGrid';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
+import { DEMO_FIXTURES } from './core/demoModels';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, and export modal.
@@ -74,6 +75,7 @@ export default function App() {
 
   const {
     model,
+    activeDemoId,
     loadingMessage,
     loadingPercent,
     errorMessage,
@@ -147,6 +149,7 @@ export default function App() {
     loadWmapBytesStandalone,
   } = store;
 
+  const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
   useEffect(() => {
@@ -342,7 +345,7 @@ export default function App() {
                       <span className="mx-1.5 text-[#475569]">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
                       <span className="mx-1.5 text-[#475569]">·</span>
-                      <span>{formatBytes(model.byteSize)}</span>
+                      <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
                       {hydratingTensorName && (
@@ -356,7 +359,7 @@ export default function App() {
                         </span>
                       )}
                       {model.isDiskBacked && (
-                        <span className="text-[#22D3EE]">Disk Stream</span>
+                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
                       )}
                       {modifiedTensorNames.size > 0 && (
                         <span className="text-[#F59E0B]">

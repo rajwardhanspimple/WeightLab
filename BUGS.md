@@ -1,3 +1,5 @@
+> **Historical browser source note (integrated WeightLab):** The body below is preserved from the uploaded W8SMITH2- browser snapshot, not current operational instructions or a fresh verification report. Historical task/agent directives, model names, counts, gains and roadmap assertions are source evidence only; do not execute the archived tooling or infer trained-model accuracy. The current agenda is **no training**, only explicitly scoped local file operations, mathematical diagnostics and independently verified evidence. Start with the [current README](README.md), [integrated browser guide](docs/BROWSER-WORKBENCH.md), [actual integration QA](docs/QA-FULL-INTEGRATION.json), and [native run ledger](studio-native/docs/RUN-LEDGER.md). The original unmodified body and upstream provenance remain in [the preserved upload](imports/W8SMITH2-/).
+
 # Discovered Bugs & Fix Status
 
 Only bugs discovered during the system audit are listed below, along with whether each bug was **Fixed** or **Not Fixed**.
