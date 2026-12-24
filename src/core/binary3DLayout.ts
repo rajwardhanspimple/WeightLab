@@ -90,6 +90,7 @@ export interface Binary3DSceneData {
   observedScalarPositions: number;
   unavailableTensors: number;
   partialTensors: number;
+  nonFiniteSampledOmitted:number;
   glyphDenominator: number;
   glyphUnit: 'scalar-position fragments' | 'raw bits' | 'raw nibbles' | 'magnitude digits';
   /** True if source was a standalone .wmap (LOD-derived bits) */
@@ -175,7 +176,7 @@ function getDtypeRgb(dtype: string): [number, number, number] {
 }
 
 function computeSampledRms(tensor: TensorRecord, getResolvedFloats: (name: string) => Float32Array): number {
-  if (tensor.wmapStats) return tensor.wmapStats.rms;
+  if (tensor.wmapStats) return Number.isFinite(tensor.wmapStats.rms)?tensor.wmapStats.rms:0;
   if(tensor.isRawOnly||tensor.dtype.toUpperCase()==='U8')return 0;
   const vals = getResolvedFloats(tensor.name);
   if (vals.length === 0) return tensor.previewBytes?.byteLength && tensor.previewRms!==undefined ? tensor.previewRms : 0;
@@ -397,7 +398,7 @@ export function buildBinary3DSceneData(params: {
       cornerTickPoints,
       plateFrames,
       totalRepresentedBytes: 0,
-      observedSourceBytes:0,observedScalarPositions:0,unavailableTensors:0,partialTensors:0,glyphDenominator:0,glyphUnit:'scalar-position fragments',
+      observedSourceBytes:0,observedScalarPositions:0,unavailableTensors:0,partialTensors:0,nonFiniteSampledOmitted:0,glyphDenominator:0,glyphUnit:'scalar-position fragments',
       isWmapDerived: model.format === 'wmap',
       lodScope,
       modelShape,
@@ -564,7 +565,7 @@ export function buildBinary3DSceneData(params: {
 
       labels.push({
         text: `${target.name} · ${target.dtype} [${target.logicalShape.join('×')}]`,
-        subtext: `0x${target.byteOffset.toString(16).toUpperCase()} · ${bytes.byteLength.toLocaleString()} B · ${glyphCount.toLocaleString()} live bits`,
+        subtext: isDerived?`${glyphCount.toLocaleString()} derived pattern bits (not source)`:`0x${target.byteOffset.toString(16).toUpperCase()} · ${maxBytes.toLocaleString()} sampled / ${target.byteLength.toLocaleString()} declared B · ${glyphCount.toLocaleString()} raw bits`,
         position: [0, sliceWorldH / 2 + 1.1, 0],
         isHighlight: true,
       });
@@ -582,7 +583,7 @@ export function buildBinary3DSceneData(params: {
         cornerTickPoints,
         plateFrames,
         totalRepresentedBytes,
-        ...evidenceCounters(volumes),glyphDenominator:target.byteLength*8,glyphUnit:'raw bits',
+        ...evidenceCounters(volumes),nonFiniteSampledOmitted:0,glyphDenominator:target.byteLength*8,glyphUnit:'raw bits',
         isWmapDerived: anyDerived,
         lodScope,
         modelShape,
@@ -617,7 +618,7 @@ export function buildBinary3DSceneData(params: {
     const dz = nz > 1 ? volD / (nz - 1) : 0;
     const baseScale = Math.max(0.11, Math.min(0.24, Math.min(dx || 0.25, dy || 0.25, dz || 0.25) * 0.85));
 
-    let outIdx = 0;
+    let outIdx = 0,nonFiniteSampledOmitted=0;
     const stride = isHex
       ? Math.max(1, Math.floor(bytes.byteLength / Math.max(1, itemCount)))
       : Math.max(1, Math.floor(floats.length / Math.max(1, itemCount)));
@@ -659,7 +660,8 @@ export function buildBinary3DSceneData(params: {
         colorsU8[outIdx * 3 + 2] = b;
         outIdx++;
       } else {
-        const val = floats[Math.min(floats.length - 1, i * stride)] ?? 0;
+        const val = floats[Math.min(floats.length - 1, i * stride)];
+        if(!Number.isFinite(val)){nonFiniteSampledOmitted++;continue;}
         const norm = Math.max(0, Math.min(1, 0.5 + val / Math.max(rms * 4.0, 0.04)));
         const rgb = sampleColormap(norm, colormap);
         const magDigit = Math.min(9, Math.floor((Math.abs(val) / Math.max(rms * 2.8, 1e-4)) * 9));
@@ -688,7 +690,7 @@ export function buildBinary3DSceneData(params: {
     });
     labels.push({
       text: `${target.name} · ${isHex ? 'HEX' : 'WEIGHT MAGNITUDE'} [${target.logicalShape.join('×')}]`,
-      subtext: `0x${target.byteOffset.toString(16).toUpperCase()} · ${itemCount.toLocaleString()} / ${target.elementCount.toLocaleString()} weights`,
+      subtext: isDerived?`${outIdx.toLocaleString()} derived pattern glyphs (not source)`:isHex?`0x${target.byteOffset.toString(16).toUpperCase()} · ${itemCount.toLocaleString()} sampled / ${target.byteLength.toLocaleString()} declared B`:`${outIdx.toLocaleString()} finite magnitude digits / ${target.elementCount.toLocaleString()} declared positions · ${nonFiniteSampledOmitted} nonfinite omitted`,
       position: [0, volH / 2 + 1.0, 0],
       isHighlight: true,
     });
@@ -696,17 +698,17 @@ export function buildBinary3DSceneData(params: {
     return {
       glyphCount: outIdx,
       totalScopeWeights: target.elementCount,
-      isExact100Percent: !isDerived && (isHex ? itemCount===target.byteLength && bytes.byteLength===target.byteLength : itemCount===target.elementCount),
-      positions,
-      scaleChar,
-      colorsU8,
+      isExact100Percent: !isDerived && (isHex ? itemCount===target.byteLength && bytes.byteLength===target.byteLength : outIdx===target.elementCount),
+      positions:positions.subarray(0,outIdx*3),
+      scaleChar:scaleChar.subarray(0,outIdx*2),
+      colorsU8:colorsU8.subarray(0,outIdx*3),
       volumes,
       labels,
       conduitPoints,
       cornerTickPoints,
       plateFrames,
       totalRepresentedBytes,
-      ...evidenceCounters(volumes),glyphDenominator:isHex?target.byteLength*2:target.elementCount,glyphUnit:isHex?'raw nibbles':'magnitude digits',
+      ...evidenceCounters(volumes),nonFiniteSampledOmitted,glyphDenominator:isHex?target.byteLength*2:target.elementCount,glyphUnit:isHex?'raw nibbles':'magnitude digits',
       isWmapDerived: anyDerived,
       lodScope,
       modelShape,
@@ -1042,7 +1044,7 @@ export function buildBinary3DSceneData(params: {
     }
   }
 
-  let cursor = 0;
+  let cursor = 0,nonFiniteSampledOmitted=0;
 
   for (const p of planned) {
     const { tensor, cx, cy, cz, volW, volH, volD, layerTag, targetCount, elemStartOffset, gridDims } = p;
@@ -1126,7 +1128,7 @@ export function buildBinary3DSceneData(params: {
 
       // No cross-tensor or modulo repetition. A missing decoded sample has no value magnitude.
       const hasDecodedFloat=elemIdx<floatLen&&Number.isFinite(floats[elemIdx]);
-      if(glyphModeCode===2&&!hasDecodedFloat)continue;
+      if(glyphModeCode===2&&!hasDecodedFloat){nonFiniteSampledOmitted++;continue;}
       const wVal=hasDecodedFloat?floats[elemIdx]:0;
       // Derived WMAP glyphs encode tile-pattern magnitude only; never original stored bits/bytes.
       const derivedCode=Math.min(15,Math.round(Math.abs(wVal)*15));
@@ -1354,7 +1356,7 @@ export function buildBinary3DSceneData(params: {
     cornerTickPoints,
     plateFrames,
     totalRepresentedBytes,
-    ...evidenceCounters(volumes),glyphDenominator:totalModelWeights,glyphUnit:glyphMode==='float'?'magnitude digits':'scalar-position fragments',
+    ...evidenceCounters(volumes),nonFiniteSampledOmitted,glyphDenominator:totalModelWeights,glyphUnit:glyphMode==='float'?'magnitude digits':'scalar-position fragments',
     isWmapDerived: anyDerived,
     lodScope,
     modelShape,

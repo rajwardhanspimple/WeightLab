@@ -1000,7 +1000,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           <span>3D Binary Model</span>
           <span className="text-[#475569]">·</span>
           <span className="text-[#22D3EE] tabular-nums">
-            {sceneData.glyphCount.toLocaleString()} / {sceneData.glyphDenominator.toLocaleString()} ({pctLabel})
+            {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>
         </div>
         <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
@@ -1010,7 +1010,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         <div className="text-[10px] text-[#CBD5E1] mt-0.5 tabular-nums">
           {sceneData.isWmapDerived?'Derived .wmap tiles · not original weight bytes':`Own loaded bytes ${formatBytes(sceneData.observedSourceBytes)} / ${formatBytes(sceneData.totalRepresentedBytes)} declared`}
         </div>
-        <div className="text-[10px] text-[#94A3B8] mt-0.5">Physical storage only · no execution edges{sceneData.unavailableTensors||sceneData.partialTensors?` · ${sceneData.unavailableTensors} unavailable / ${sceneData.partialTensors} partial`:''}</div>
+        <div className="text-[10px] text-[#94A3B8] mt-0.5">Physical storage only · no execution edges{sceneData.unavailableTensors||sceneData.partialTensors?` · ${sceneData.unavailableTensors} unavailable / ${sceneData.partialTensors} partial`:''}{sceneData.nonFiniteSampledOmitted?` · ${sceneData.nonFiniteSampledOmitted} nonfinite sampled values omitted`:''}</div>
       </div>
 
       {/* Hover / Active tensor volumetric readout */}

@@ -95,8 +95,8 @@
     "notMerged": true
   },
   "focusedOwnCoverage": {
-    "authoredTests": 4,
-    "passed": 4,
+    "authoredTests": 5,
+    "passed": 5,
     "ffnOwnMissing": {
       "declaredPositions": 14,
       "declaredBytes": 56,
@@ -200,18 +200,64 @@
     "offHostRequests": 0,
     "limitations": "Browser fixed sidebars at 912x512 leave a narrow center; dark sparse own-prefix geometry is honest but not a premium responsive redesign. This fix is scope/coverage accuracy only."
   },
-  "buildManifestSHA256": "974eeae752300b8362db1b02016d2570af815a3ead9510862638b4ede4067dd6",
+  "buildManifestSHA256": "4ab5f82e2ca508189375e76a17201d51f57d639a8aab270b5f6620a804945664",
   "scope": "Declared physical storage graph, LayerGrid membership, own-source browser 3D Model coverage and exact known scoped descriptor grammar; no other view, complete Qwen weights, quality or training claim.",
   "canonicalFinalTests": {
-    "pass": 262,
+    "pass": 263,
     "fail": 0,
     "skipped": 0,
-    "durationMs": 195245.427463
+    "durationMs": 85866.529671
   },
   "bundle": [
-    "  Total JS (20 chunks): 1952.6 kB raw | 547.1 kB gzip",
+    "  Total JS (20 chunks): 1953.3 kB raw | 547.3 kB gzip",
     "  First-load budget:     375.2 kB / 700 kB gzip",
     "  Lazy chunks:           15 chunk(s), max 56.8 kB / 150 kB gzip",
     "Bundle budgets PASSED."
-  ]
+  ],
+  "firstCorrectedCandidate": {
+    "buildManifestSHA256": "974eeae752300b8362db1b02016d2570af815a3ead9510862638b4ede4067dd6",
+    "tests": {
+      "pass": 262,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 195245.427463
+    },
+    "scope": "Initial own-source and scoped-grid correction; reviewer then found Cube Float nonfinite glyphs and raw mixed-unit labels."
+  },
+  "nonfiniteCorrection": {
+    "rawWordsLE": [
+      "00000000",
+      "3412c07f",
+      "0000807f",
+      "000080ff",
+      "00000040",
+      "000040c0"
+    ],
+    "floatModes": [
+      "stack",
+      "exploded",
+      "bytestream",
+      "cube"
+    ],
+    "finiteShown": 3,
+    "nonfiniteOmitted": 3,
+    "declared": 6,
+    "allPositionsShown": false,
+    "finiteGpuArrays": true,
+    "rawCubeBits": 192,
+    "rawCubeNibbles": 48,
+    "rawBytes": 24,
+    "allRawWordsPreserved": true,
+    "rawUnit": "bytes",
+    "independentActualBrowser": {
+      "stackFloat": 3,
+      "cubeFloat": 3,
+      "visibleOmissionCount": 3,
+      "rawBits": 192,
+      "rawNibbles": 48,
+      "encoderScopedGroupExact": true,
+      "offHostRequests": 0,
+      "javascriptExceptions": 0
+    }
+  }
 }
