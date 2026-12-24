@@ -206,7 +206,51 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Replay derived expert provenance. [Offline guide](DERIVED-EXPERT.md).
 
+## Write a new file
+
+### Write a portable external coordinate wrapper
+
+    weightlab-studio --export-kimi-wrapper CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin WIDTH prefix|spread NEW.moex
+
+**Result:** Complete new derived v5 wrapper, original pins, exact gathered-word replay and full digest.
+
+**Limit:** No staging, overwrite, smaller inner widths or shared basis.
+
+**In Studio:** Save declared Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
+
+## Inspect stored structure
+
+### Inspect Kimi external wrapper storage
+
+    weightlab-studio --inspect-kimi-wrapper WRAPPER.moex
+
+**Result:** Nine stored chunks, original expert and norm pins; declared map and digests.
+
+**Limit:** Gathered adapter provenance is not replayed.
+
+**In Studio:** Inspect Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
+
+### Replay external wrapper source parents
+
+    weightlab-studio --verify-kimi-wrapper WRAPPER.moex CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin
+
+**Result:** Rebuild exact map, all nine chunks and full canonical file.
+
+**Limit:** This authenticates derivation, not recipient compatibility or useful skill.
+
+**In Studio:** Replay Kimi external wrapper parents. [Offline guide](KIMI-MOEX-V5.md).
+
 ## Run a fresh calculation
+
+### Calculate stored Kimi external wrapper responses
+
+    weightlab-studio --probe-kimi-wrapper WRAPPER.moex [VECTORS.json]
+
+**Result:** Five explicit mathematical stages, per-input exact selected coordinates and norm witness.
+
+**Limit:** Stored math only; no fresh parent replay, actual router, quality or staging.
+
+**In Studio:** Probe Kimi external wrapper. [Offline guide](KIMI-MOEX-V5.md).
 
 ### Compare two declared smaller Kimi coordinate budgets
 

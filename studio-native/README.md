@@ -182,3 +182,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Original Kimi shared adapter unit-mix diagnostic](docs/KIMI-UNIT-RESIDUAL.md) computes the authenticated BF16 layer projections and post-unit-mix RMSNorm around the pinned source operator.
 
 [Declared smaller Kimi residual budgets](docs/KIMI-RESIDUAL-BUDGET.md) compare exact full-source external coordinate gathers against smaller physically restricted source axes, without a learned basis or target edit. The tested smaller internal budgets exhibit substantial source-response loss.
+
+[MOEX v5 declared Kimi full-latent external wrapper](docs/KIMI-MOEX-V5.md) uses exact original packed expert/norm and gathered shared BF16 external coordinates, with full original-source replay kept separate from standalone integrity and mathematical probe. No normal receiver or target authority.

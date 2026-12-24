@@ -14,3 +14,5 @@ The standalone browser workbench and native application are separate entry point
 - A pinned Kimi MOEX v4 is a standalone source-operator capsule with exact range identity, no model or target authority. File scope offers inspect, original replay and mathematical probing.
 
 The pinned v4 source can also compare declared smaller budgets; it remains an explicitly non-target source.
+
+A **declared MOEX v5 wrapper** checks its original embedded expert/norm pins and stored derived data, but does not establish original gathered BF16 derivation until explicit parent replay. Native actions expose inspect, source replay and fresh probe; no target binding, standard expert interop or staging.

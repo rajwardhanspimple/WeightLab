@@ -1,0 +1,92 @@
+{
+  "schema": "weightlab.kimi-wrapper-qa/1",
+  "executableSHA256": "a52ebe833abf012c772735d3e903663de2b52d5a72a0b4f29c4ee41098b31e1d",
+  "sourceRevision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "parentV4SHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+  "originalSharedAdapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+  "h1024WorkerAudits": [
+    {
+      "schema": "weightlab.kimi-wrapper-independent-qa/1",
+      "map": "prefix",
+      "wrapperSHA256": "300a034a3212625d44e6ec13c69c372b250befa87d2488eb6189a159daff40d0",
+      "manifestSHA256": "fd41c0e661de32ee3c6b7d92ef2cf1302274ad5334bb4f489b2580e35e54bb69",
+      "exactPayloadBytes": 32234496,
+      "sourceWordsAndChunksVerified": 9,
+      "orderedMapSHA256": "c89db7222126863309183fc023c7091fb18392d16a397dac76a96a022cd62cef",
+      "outputCoordinatesCompared": 4096,
+      "maxAbsDelta": 0,
+      "scope": "Exact original-byte gather vs authenticated local parents, output compared with previous independent source-only wrapper proof. Standalone self hashes do not establish gathered parent provenance."
+    },
+    {
+      "schema": "weightlab.kimi-wrapper-independent-qa/1",
+      "map": "uniform-floor-spread",
+      "wrapperSHA256": "d8b4a2e0f1de33da39af6f1e6bbfea556bd17eff11a510fecb68396e7261f26b",
+      "manifestSHA256": "b6e226b144ce6fdcfabcd504bfca9e22bad11db7387eb14938809bcf0e1e3008",
+      "exactPayloadBytes": 32234496,
+      "sourceWordsAndChunksVerified": 9,
+      "orderedMapSHA256": "ced28c6ae262a14b3955cb59040c3588877b78f5213aff6d24a19e687e73d5b3",
+      "outputCoordinatesCompared": 4096,
+      "maxAbsDelta": 0,
+      "scope": "Exact original-byte gather vs authenticated local parents, output compared with previous independent source-only wrapper proof. Standalone self hashes do not establish gathered parent provenance."
+    }
+  ],
+  "independentOriginalOracle": {
+    "externalWidths": [
+      1024,
+      137,
+      1
+    ],
+    "maps": [
+      "prefix",
+      "uniform-floor-spread"
+    ],
+    "archiveCount": 6,
+    "chunks": 54,
+    "originalAndGatheredRawBytes": 138643456,
+    "orderedMapDigests": 6,
+    "fullOutputCoordinates": 13116,
+    "maxAbsoluteOutputDelta": 1.735e-16,
+    "finiteStageCoordinateStatisticsChecks": 284280
+  },
+  "nativeActualCompactProof": {
+    "scale": 2,
+    "logicalDesktop": [
+      400,
+      300
+    ],
+    "dialog": [
+      380,
+      256
+    ],
+    "receiptBodyAndViewport": [
+      350,
+      350
+    ],
+    "horizontalScrollMaximum": 0,
+    "ninthChunkContained": true,
+    "standaloneReplayStatusSeparated": true,
+    "actualExportSourceReplayAndProbeCopy": true
+  },
+  "atomicControl": {
+    "cancellationDuringNewFileStage": "no output or stage remained",
+    "lateDestination": "original separately written sentinel unchanged, no stage remained"
+  },
+  "guardPolicy": "Internally self-consistent finite modified gathered BF16 word can be inspected only as declared-not-replayed and non-stageable; replay against original authentic source must refuse. Original expert/gamma, parent identity, map, operator and manifest integrity cannot be re-declared. Existing destination and legacy probe/bridge/transfer refuse.",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 70
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 70
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 70
+    }
+  ],
+  "scope": "Exact declared external source injection/readback, every original latent/FFN axis retained. No full original checkpoint, actual router, compatible target basis, smaller inner weights, kernel parity, skill or model quality. No source or target write.",
+  "training": false,
+  "canStage": false
+}

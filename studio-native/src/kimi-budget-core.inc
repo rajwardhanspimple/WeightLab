@@ -1,8 +1,4 @@
 namespace {
-QVector<int> declaredCoordinates(int original,int selected,bool spread){
-    require(selected>0&&selected<=original,"Coordinate budget outside source geometry");QVector<int> result;result.reserve(selected);for(int j=0;j<selected;++j)result<<int(spread?U64(j)*U64(original)/U64(selected):U64(j));return result;
-}
-QJsonObject declaredMapReceipt(const QVector<int>&v){QByteArray raw;QJsonArray ids;for(int i:v){char b[4];qToLittleEndian<quint32>(quint32(i),reinterpret_cast<uchar*>(b));raw.append(b,4);ids<<i;}return{{"indices",ids},{"u32leSHA256",digest(raw)}};}
 KimiAdapterPlane gatherAdapter(const KimiAdapterPlane&p,const QVector<int>&rows,const QVector<int>&cols){
     require(p.dims.size()==2&&!rows.isEmpty()&&!cols.isEmpty(),"Invalid BF16 gather geometry");KimiAdapterPlane out;out.name=p.name;out.dims={U64(rows.size()),U64(cols.size())};out.bytes.resize(2*rows.size()*cols.size());auto*dst=out.bytes.data();const auto*src=p.bytes.constData();for(int i=0;i<rows.size();++i){require(rows[i]>=0&&U64(rows[i])<p.dims[0],"BF16 selected row outside source");for(int j=0;j<cols.size();++j){require(cols[j]>=0&&U64(cols[j])<p.dims[1],"BF16 selected column outside source");std::memcpy(dst+2*(i*cols.size()+j),src+2*(U64(rows[i])*p.dims[1]+cols[j]),2);}}
     out.hash=digest(out.bytes);return out;
