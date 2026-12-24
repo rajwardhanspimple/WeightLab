@@ -444,6 +444,9 @@ export interface GraphNode {
   paramCount: number;
   x: number;
   y: number;
+  storageScope?: string;
+  storageRole?: string;
+  storedBytes?: number;
 }
 
 export interface GraphEdge {
@@ -487,6 +490,7 @@ export interface UnifiedModel {
   graph: {
     nodes: GraphNode[];
     edges: GraphEdge[];
+    evidence?: "stored-name-scope" | "declared-onnx";
   };
   totalParams: number;
   isDiskBacked?: boolean;

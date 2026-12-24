@@ -1,0 +1,101 @@
+{
+  "schema": "weightlab.browser-physical-atlas-qa/1",
+  "originalSourceHeaders": [
+    {
+      "model": "Pythia14m",
+      "headerSHA256": "da85647d12efa36759dba812776603f6989559e6bf75446d3273c5fd0fe0e11d",
+      "descriptors": 76,
+      "groups": 21,
+      "storedBytes": 28135424,
+      "elements": 14067712,
+      "scopeBanks": 2,
+      "executionEdges": 0,
+      "headerReadCalls": 2,
+      "headerBytesRead": 8497
+    },
+    {
+      "model": "T5Small",
+      "headerSHA256": "30a02952d200b1506c055369694f465a40c59cd67ff43cf8a6686e44832dfda9",
+      "descriptors": 132,
+      "groups": 38,
+      "storedBytes": 242027520,
+      "elements": 60506880,
+      "scopeBanks": 3,
+      "executionEdges": 0,
+      "headerReadCalls": 2,
+      "headerBytesRead": 15537
+    },
+    {
+      "model": "FLANT5Small",
+      "headerSHA256": "18e32ff0d9253b1fc96a4eb9e7d1739f8d89a93857b8e1cb9e9845a1f4c1d326",
+      "descriptors": 190,
+      "groups": 51,
+      "storedBytes": 307844608,
+      "elements": 76961152,
+      "scopeBanks": 3,
+      "executionEdges": 0,
+      "headerReadCalls": 2,
+      "headerBytesRead": 22441
+    }
+  ],
+  "totalExactDescriptors": 398,
+  "onnxDeclaredControl": {
+    "nodes": 5,
+    "exactDeclaredEdges": 4,
+    "branchSynchronizedRank": true,
+    "independentNodeNoEdge": true
+  },
+  "training": false,
+  "payloadReads": false,
+  "buildManifestSHA256": "110312fe6b1ea7ff1bb72867a69caad807a61249ac7041322c1a777ba7a6e902",
+  "originalOraclePrescoreSHA256": "849926d75981bda6ef829850c167a7621f385205247dacccd66a620480404f48",
+  "canonicalBrowserTests": {
+    "pass": 255,
+    "fail": 0,
+    "skipped": 0
+  },
+  "bundle": [
+    "  Total JS (19 chunks): 1937.7 kB raw | 542.4 kB gzip",
+    "  First-load budget:     383.9 kB / 700 kB gzip",
+    "  Lazy chunks:           14 chunk(s), max 56.8 kB / 150 kB gzip",
+    "Bundle budgets PASSED."
+  ],
+  "actualIndependentGui": {
+    "storedGroupCenters": {
+      "pythia": 21,
+      "t5": 38,
+      "flan": 51,
+      "passed": 110,
+      "total": 110
+    },
+    "allSelectedTensorAndMembersExact": true,
+    "declaredONNX": {
+      "nodes": 5,
+      "edges": 4,
+      "diamondBranchesVisible": true
+    },
+    "compactKeyboard": {
+      "flan": [
+        1092,
+        550
+      ],
+      "pythia": [
+        912,
+        512
+      ],
+      "actualTabEnterSelectionsPerLayout": 6
+    },
+    "footerOutsideGraph": true,
+    "actualEditingRegression": {
+      "heatmapCells": 6,
+      "bitUndoRedoRevertExact": true,
+      "verifiedGridEditExportSHA256": "626359b6ff8a895e80e7f6a1c7de6b8a46c41647bccd252e9b3008eda9bb64d4",
+      "protectedTensorBytesExact": true,
+      "sourceUnchanged": true
+    },
+    "offHostRequests": 0,
+    "javascriptExceptions": 0,
+    "review": "Independent local Critic accepted exact bundle. Hosted checks pending source PR."
+  },
+  "scope": "Exact stored physical header metadata (three dense architecture families) and declared ONNX graph; other graph grammar/3D lens coverage not certified. Fit overview text may be small on short screens; zoom for detail. No training, inference, or model-quality claim."
+}

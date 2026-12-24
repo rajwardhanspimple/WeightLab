@@ -797,6 +797,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
     outputs: string[];
   }
   const parsedNodes: ParsedNode[] = [];
+  const nodeIds=new Set<string>();
 
   const byteMapSegments: ByteMapSegment[] = [
     { id: 'onnx_hdr', label: 'ModelProto Header & Graph', kind: 'header', byteOffset: 0, byteLength: Math.min(bytes.byteLength, 128) },
@@ -817,8 +818,10 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
         else if (f.tag === 3 && f.bytes) nName = TEXT_DECODER.decode(f.bytes);
         else if (f.tag === 4 && f.bytes) opType = TEXT_DECODER.decode(f.bytes);
       }
+      const baseId=nName||(opType+"_"+parsedNodes.length);
+      let uniqueId=baseId, seen=1;while(nodeIds.has(uniqueId))uniqueId=baseId+"#"+seen++;nodeIds.add(uniqueId);
       parsedNodes.push({
-        id: nName || `${opType}_${parsedNodes.length}`,
+        id: uniqueId || `${opType}_${parsedNodes.length}`,
         name: nName || `${opType}_${parsedNodes.length}`,
         opType,
         inputs,
@@ -850,7 +853,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   const tensorMap = new Map(tensors.map((t) => [t.name, t]));
   const producerByOutput = new Map<string, string>();
   for (const n of parsedNodes) {
-    for (const out of n.outputs) producerByOutput.set(out, n.id);
+    for (const out of n.outputs) if(out)producerByOutput.set(out, n.id);
   }
 
   const graphNodes: GraphNode[] = parsedNodes.map((n, idx) => {
@@ -872,6 +875,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   const graphEdges: GraphEdge[] = [];
   for (const n of parsedNodes) {
     for (const inp of n.inputs) {
+      if(!inp)continue;
       const fromId = producerByOutput.get(inp);
       if (fromId && fromId !== n.id) {
         graphEdges.push({ from: fromId, to: n.id, label: inp });
@@ -894,7 +898,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
     metadata,
     tensors,
     byteMapSegments,
-    graph: graphNodes.length > 0 ? { nodes: graphNodes, edges: graphEdges } : buildInferredArchitectureGraph(tensors),
+    graph: graphNodes.length > 0 ? { nodes: graphNodes, edges: graphEdges, evidence:"declared-onnx" } : buildInferredArchitectureGraph(tensors),
     totalParams,
     rawSource: {
       onnxUnknownFields,

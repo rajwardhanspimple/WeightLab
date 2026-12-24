@@ -42,6 +42,7 @@
     "src",
     "server.ts",
     "vite.config.ts",
-    "scripts/verify-native-browser-exchange.ts"
+    "scripts/verify-native-browser-exchange.ts",
+    "scripts/verify-physical-atlas.ts"
   ]
 }

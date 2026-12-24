@@ -1,3 +1,4 @@
+import { buildStoredAtlasGraph } from "./storageTopology.js";
 import {
   ByteMapSegment,
   ByteSliceSource,
@@ -203,73 +204,8 @@ function readGGUFValue(
   }
 }
 
-export function buildInferredArchitectureGraph(tensors: TensorRecord[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
-  const groups = new Map<string, { label: string; layerIndex: number | null; tensorNames: string[]; paramCount: number }>();
-
-  for (const t of tensors) {
-    let key = t.group;
-    let label = t.group;
-    if (t.layerIndex !== null && t.layerIndex >= 0 && t.layerIndex < 9000) {
-      const isAttn = t.role.startsWith('attn');
-      key = `blk.${t.layerIndex}.${isAttn ? 'attn' : 'ffn'}`;
-      label = `Block ${t.layerIndex} · ${isAttn ? 'Attention' : 'FFN / MLP'}`;
-    } else if (t.role === 'embedding') {
-      key = 'embedding';
-      label = 'Token / Patch Embedding';
-    } else if (t.role === 'output_norm') {
-      key = 'output_norm';
-      label = 'Output Normalization';
-    } else if (t.role === 'output') {
-      key = 'output_head';
-      label = 'Output Projection Head';
-    }
-
-    const existing = groups.get(key);
-    if (existing) {
-      existing.tensorNames.push(t.name);
-      existing.paramCount += t.elementCount;
-    } else {
-      groups.set(key, {
-        label,
-        layerIndex: t.layerIndex,
-        tensorNames: [t.name],
-        paramCount: t.elementCount,
-      });
-    }
-  }
-
-  const ordered = Array.from(groups.entries()).sort((a, b) => {
-    const la = a[1].layerIndex ?? 5000;
-    const lb = b[1].layerIndex ?? 5000;
-    if (la !== lb) return la - lb;
-    return a[0].localeCompare(b[0]);
-  });
-
-  const nodes: GraphNode[] = ordered.map(([id, info], idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    return {
-      id,
-      label: info.label,
-      opType: id.includes('attn') ? 'MultiHeadAttention' : id.includes('ffn') ? 'SwiGLU / MLP' : id.includes('embed') ? 'Embedding' : 'Linear / Norm',
-      group: id.startsWith('blk.') ? id.split('.').slice(0, 2).join('.') : info.label,
-      layerIndex: info.layerIndex,
-      tensorNames: info.tensorNames,
-      paramCount: info.paramCount,
-      x: 100 + col * 320,
-      y: 60 + row * 116,
-    };
-  });
-
-  const edges: GraphEdge[] = [];
-  for (let i = 0; i < nodes.length - 1; i++) {
-    edges.push({
-      from: nodes[i].id,
-      to: nodes[i + 1].id,
-    });
-  }
-
-  return { nodes, edges };
+export function buildInferredArchitectureGraph(tensors: TensorRecord[]): { nodes: GraphNode[]; edges: GraphEdge[]; evidence: "stored-name-scope" } {
+  return buildStoredAtlasGraph(tensors);
 }
 
 function parseGGUFInternal(
