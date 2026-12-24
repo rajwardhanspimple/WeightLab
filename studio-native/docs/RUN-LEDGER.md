@@ -81,3 +81,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [MOEX v4](KIMI-MOEX-V4.md) writes exactly the original verified packed-source planes and an explicit SiTU contract; inspecting a pinned range, replaying originals and fresh mathematical probing are distinct operations. No conversion or target stage.
 
 [Fixed unit-mix residual counterfactual](KIMI-UNIT-RESIDUAL.md) is a fresh original-byte mathematical calculation using actual shared layer adapters after explicit unit mixing, not token routing or additive contribution.
+
+[Full atlas focus](CANVAS-FOCUS.md) is a native visual state operation, not a model execution. [Architecture coverage](ARCHITECTURE-COVERAGE.md) identifies observed independent descriptor/byte controls and a same-host index workload, not performance on a user's hardware or a universal accuracy estimate.

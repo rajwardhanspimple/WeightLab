@@ -135,6 +135,14 @@ private:
     QList<int> wideSplitSizes_;
     int savedWideWidth_=0;bool restoringWide_=false;
     void rememberWideSplit();
+    void setCanvasFocus(bool);
+    void refreshCanvasDetail();
+    bool canvasFocus_=false;
+    QPushButton *canvasFocusButton_=nullptr,*focusFrame_=nullptr,*focusInspect_=nullptr,*focusActions_=nullptr;
+    QWidget*focusStrip_=nullptr,*topChrome_=nullptr,*commandChrome_=nullptr;
+    QLabel*atlasHeading_=nullptr;
+    QLabel *focusTitle_=nullptr,*focusReadout_=nullptr;
+    QString focusSample_;
     bool eventFilter(QObject*,QEvent*)override;
     bool shortScreen_=false;
     QVector<QWidget*> secondaryLabels_;
