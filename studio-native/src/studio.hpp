@@ -21,6 +21,7 @@
 #include <atomic>
 #include <QtCore/QThread>
 #include <QtWidgets/QProgressDialog>
+#include <QtWidgets/QStackedWidget>
 #include <QtGui/QVector3D>
 #include <functional>
 namespace wl {
@@ -163,6 +164,11 @@ private:
     void updateStatus();
     void chooseWorkspaceScope();void chooseIndexMode(const QString&);
     QPushButton*scopeButton_=nullptr;
+    QStackedWidget*workspacePages_=nullptr;
+    QLabel*workspaceHeading_=nullptr;
+    QLabel*brandName_=nullptr;
+    void refreshHeaderLabels();
+    QWidget* makeWelcome();
     void chooseCatalog();
     void chooseKimiLatent();
     void chooseAction();
@@ -206,7 +212,7 @@ private:
     int selectedLayer_=-2,selectedTensor_=-1;
     bool rebuilding_=false,fixture_=false;
     QString error_;
-    QLabel *subtitle_,*modelName_,*formatBadge_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
+    QLabel *subtitle_,*modelName_,*sourceBadge_,*metrics_,*viewCaption_,*treeCount_,*inspectorTitle_,*inspectorInfo_,*sampleText_,*footer_,*bindingText_,*fileState_,*selectionTag_;
     QPushButton *bindButton_,*exportButton_,*stack_,*explode_,*layerButton_,*prevPage_,*nextPage_;
     QLabel* pageIndicator_=nullptr;
     QWidget*spreadControls_=nullptr;

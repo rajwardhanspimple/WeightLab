@@ -8,3 +8,5 @@ Open **File scope** from the native Studio workspace or its command picker. The 
 - An original v2 MOEX archive and a derived v3 MOEX operator have different contracts. An archive's internal checks do not verify arbitrary parents, guarantee compatible semantic bases, or predict whole-model quality. A v3 parent replay and an isolated probe answer different questions.
 
 The standalone browser workbench and native application are separate entry points. Their labels or extensions alone do not establish interoperability.
+
+- Supported GGUF v2 and v3 sources are physical storage views. Their card explicitly refuses MOEX target staging; actual quantized previews may be encoded raw bytes rather than decoded values.
