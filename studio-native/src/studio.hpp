@@ -76,6 +76,7 @@ public:
 protected:void paintEvent(QPaintEvent*)override;
 private:Sample sample_;
 };
+void showKimiBudgetResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiCapsuleReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiLatentResults(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiBlockLab(const KimiRegion&,QWidget*parent=nullptr);
@@ -185,6 +186,7 @@ private:
     void chooseKimiCapsuleReplay();
     void chooseKimiCapsuleProbe();
     void chooseKimiResidualProbe();
+    void chooseKimiBudget();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;

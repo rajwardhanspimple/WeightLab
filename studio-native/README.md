@@ -180,3 +180,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [MOEX v4 pinned Kimi latent source](docs/KIMI-MOEX-V4.md) preserves the six authenticated MXFP4 planes and explicit SiTU contract, with no target write authority.
 
 [Original Kimi shared adapter unit-mix diagnostic](docs/KIMI-UNIT-RESIDUAL.md) computes the authenticated BF16 layer projections and post-unit-mix RMSNorm around the pinned source operator.
+
+[Declared smaller Kimi residual budgets](docs/KIMI-RESIDUAL-BUDGET.md) compare exact full-source external coordinate gathers against smaller physically restricted source axes, without a learned basis or target edit. The tested smaller internal budgets exhibit substantial source-response loss.

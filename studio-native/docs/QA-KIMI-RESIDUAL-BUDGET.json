@@ -1,0 +1,135 @@
+{
+  "schema": "weightlab.kimi-residual-budget-qa/1",
+  "executableSHA256": "8983b751f28944807cebd75610f34bc3d1b0c6f209009895d59226e8d329be64",
+  "workerFixed": {
+    "schema": "weightlab.kimi-residual-budget-independent-qa/1",
+    "inputCount": 4,
+    "maps": 2,
+    "coordinatesCompared": 24576,
+    "maxAbsoluteCoordinateDelta": 1.249000902703301e-16,
+    "verifiedGatherAndScaleCounts": [
+      {
+        "map": "prefix",
+        "fullGatheredBF16Bytes": 14687232,
+        "budgetGatheredBF16Bytes": 4196352,
+        "fullExpertLogicalCoefficients": 33030144,
+        "budgetExpertLogicalCoefficients": 1572864
+      },
+      {
+        "map": "uniform-floor-spread",
+        "fullGatheredBF16Bytes": 14687232,
+        "budgetGatheredBF16Bytes": 4196352,
+        "fullExpertLogicalCoefficients": 33030144,
+        "budgetExpertLogicalCoefficients": 1572864
+      }
+    ],
+    "sourceOnlyBudgetDeltas": [
+      {
+        "map": "prefix",
+        "label": "Zero control",
+        "relativeL2": null,
+        "maxAbs": 0,
+        "cosine": null
+      },
+      {
+        "map": "prefix",
+        "label": "First coordinate",
+        "relativeL2": 0.9962485098856212,
+        "maxAbs": 0.013311144778794257,
+        "cosine": 0.09291241613176292
+      },
+      {
+        "map": "prefix",
+        "label": "Last coordinate",
+        "relativeL2": 0.9945315934465693,
+        "maxAbs": 0.012421349403881145,
+        "cosine": 0.12622924199097857
+      },
+      {
+        "map": "prefix",
+        "label": "Centered periodic",
+        "relativeL2": 1.3302562698835592,
+        "maxAbs": 0.044166327368717825,
+        "cosine": 0.10478964181311275
+      },
+      {
+        "map": "uniform-floor-spread",
+        "label": "Zero control",
+        "relativeL2": null,
+        "maxAbs": 0,
+        "cosine": null
+      },
+      {
+        "map": "uniform-floor-spread",
+        "label": "First coordinate",
+        "relativeL2": 0.9961946845865692,
+        "maxAbs": 0.015017030445645863,
+        "cosine": 0.10044638069314309
+      },
+      {
+        "map": "uniform-floor-spread",
+        "label": "Last coordinate",
+        "relativeL2": 0.9955923338172212,
+        "maxAbs": 0.016611837411623042,
+        "cosine": 0.10641255820940691
+      },
+      {
+        "map": "uniform-floor-spread",
+        "label": "Centered periodic",
+        "relativeL2": 1.2880786553415133,
+        "maxAbs": 0.04511152368792687,
+        "cosine": 0.09080103020210714
+      }
+    ],
+    "scope": "Both prespecified source-coordinate wrappers and actual BF16 receiver probe; no cross-basis correspondence or quality claim."
+  },
+  "independentPrespecifiedControls": {
+    "vectors": 6,
+    "uniqueCoordinates": 30720,
+    "numericOutputValuesIncludingRepeatedReceiver": 36864,
+    "maxAbsoluteCoordinateDelta": 7.39e-13,
+    "originalOrderedMapGatherHashes": 16,
+    "comparisonMetrics": 48,
+    "nonzeroRelativeL2": [
+      0.99721193,
+      1.34781165
+    ],
+    "zeroExact": true
+  },
+  "nativeActualCompactControl": {
+    "scale": 2,
+    "logicalDesktop": [
+      400,
+      300
+    ],
+    "dialog": [
+      380,
+      256
+    ],
+    "firstPlotY": 31,
+    "plotHeight": 104,
+    "viewportHeight": 144,
+    "sourceAndReceiverExactClipboard": true,
+    "coordinatePointerAndArrow": true
+  },
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 69
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 69
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 69
+    }
+  ],
+  "sourceExpertRangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+  "sharedAdapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+  "receiverArchiveSHA256": "bc8debe4a8ab4d54c4e85c28bb738ecc2e5aca39a0fbc3adb6e5204e46363045",
+  "scope": "Empirical mathematical source-only error under prespecified coordinate mappings. The tested smaller internal budget loses considerable source response. Separate receiver response does not imply compatible basis, usefulness, target edits or model quality.",
+  "training": false,
+  "canStage": false
+}

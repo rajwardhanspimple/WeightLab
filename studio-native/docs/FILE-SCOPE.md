@@ -12,3 +12,5 @@ The standalone browser workbench and native application are separate entry point
 - Supported GGUF v2 and v3 sources are physical storage views. Their card explicitly refuses MOEX target staging; actual quantized previews may be encoded raw bytes rather than decoded values.
 
 - A pinned Kimi MOEX v4 is a standalone source-operator capsule with exact range identity, no model or target authority. File scope offers inspect, original replay and mathematical probing.
+
+The pinned v4 source can also compare declared smaller budgets; it remains an explicitly non-target source.

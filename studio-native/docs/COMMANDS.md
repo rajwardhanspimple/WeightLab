@@ -208,6 +208,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Run a fresh calculation
 
+### Compare two declared smaller Kimi coordinate budgets
+
+    weightlab-studio --study-kimi-budget CAPSULE.moex INDEX CONFIG HEADER ADAPTERS.bin RECEIVER.moex [VECTORS.json]
+
+**Result:** Exact gathered external source wrapper, verified full injection/readback, physically restricted latent/FF budget, source-only errors and separate receiver responses.
+
+**Limit:** No outcome-selected map, learned basis, actual router or quality, standard SwiGLU equivalence or staging.
+
+**In Studio:** Compare declared smaller Kimi residual budgets. [Offline guide](KIMI-RESIDUAL-BUDGET.md).
+
 ### Compute a Kimi single-slot residual counterfactual
 
     weightlab-studio --probe-kimi-residual CAPSULE.moex INDEX CONFIG SHARD02_HEADER ADAPTERS.bin [VECTORS.json]
