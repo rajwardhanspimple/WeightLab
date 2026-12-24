@@ -121,8 +121,15 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     }
     if (valueType.startsWith('UINT') || valueType.startsWith('INT')) {
       const trimmed = raw.trim();
+      if((model.format==='gguf'||(model.format==='onnx'&&key==='onnx.model_version')) && /^(?:U?INT)(?:8|16|32|64)$/.test(valueType)){
+        if(!/^-?\d+$/.test(trimmed)){setMetaError('Enter an exact decimal integer.');return null;}
+        const bits=Number(valueType.match(/\d+$/)![0]);const signed=valueType.startsWith('INT');
+        const num=BigInt(trimmed),limit=1n<<BigInt(signed?bits-1:bits);
+        if(num<(signed?-limit:0n)||num>=limit){setMetaError(valueType+' value is outside its stored range.');return null;}
+        return num>=BigInt(Number.MIN_SAFE_INTEGER)&&num<=BigInt(Number.MAX_SAFE_INTEGER)?Number(num):num.toString();
+      }
       const n = Number(trimmed);
-      if (!trimmed || !Number.isInteger(n)) {
+      if (!trimmed || !Number.isSafeInteger(n)) {
         setMetaError(`Key "${key}" requires an integer value (${valueType}).`);
         return null;
       }
@@ -135,7 +142,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     if (valueType.startsWith('FLOAT')) {
       const trimmed = raw.trim();
       const n = Number(trimmed);
-      if (!trimmed || !Number.isFinite(n)) {
+      if (!trimmed || !Number.isFinite(n) || (model.format==='gguf'&&valueType==='FLOAT32'&&!Number.isFinite(Math.fround(n)))) {
         setMetaError(`Key "${key}" requires a finite float value (${valueType}).`);
         return null;
       }

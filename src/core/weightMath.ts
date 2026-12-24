@@ -1,11 +1,13 @@
-import { detectModelFormat, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
-import { isPowerOfTwo, parseGGUF, parseGGUFStreaming } from './ggufCodec';
+import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
+import { equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
 import { decodeTensorBytesToFloat32 } from './quantCodecs';
 import { Sha256, sha256BytesHex } from './sha256';
 import {
   ByteSliceSource,
   DiffTensorSummary,
   getMatrixDims,
+  GGUFValueType,
+  MetadataEntry,
   SliceRegion,
   TensorRecord,
   TensorStats,
@@ -736,6 +738,68 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
     .join('');
 }
 
+/** Same-format GGUF export compares every key, value and type, not only tensor hashes.
+ * The workspace's explicitly intended metadata is separate from the independently retained source.
+ * Only truly unchanged entries may use original raw frames; edited values are checked against their typed encoding.
+ */
+export function verifyGGUFMetadataIntegrity(original: UnifiedModel, actual: UnifiedModel, intended: MetadataEntry[]=original.metadata): VerificationReport['invariantChecks'][number] {
+  const active=intended.filter(m=>!m.isDeleted);
+  const originalMap=new Map(original.metadata.map(m=>[m.key,m]));
+  const actualMap=new Map(actual.metadata.map(m=>[m.key,m]));
+  const seen=new Set<string>();
+  const failures:string[]=[];
+  let unchangedExact=0, intentional=0, typedVerified=0, wireUnavailable=0;
+  for(const want of active){
+    if(seen.has(want.key)){failures.push('duplicate intended key '+want.key);continue;}seen.add(want.key);
+    const got=actualMap.get(want.key), prev=originalMap.get(want.key);
+    try{
+      const type=ggufMetadataType(want);
+      const elem=type===GGUFValueType.ARRAY?(want.arrayElemTypeId??GGUFValueType.STRING):undefined;
+      const value=normalizedGGUFMetadataValue(type,want.value,elem);
+      if(!got||got.ggufTypeId!==type||got.arrayElemTypeId!==elem||!equalGGUFMetadataValue(value,got.value)){
+        failures.push('value/type mismatch: '+want.key);continue;
+      }
+      typedVerified++;
+      const unchanged=prev && prev.ggufTypeId===type && prev.arrayElemTypeId===elem && equalGGUFMetadataValue(prev.value,value);
+      if(unchanged){
+        const w=prev.ggufOriginalWire?.bytes, g=got.ggufOriginalWire?.bytes;
+        if(!w||!g){wireUnavailable++;}
+        else if(w.byteLength!==g.byteLength||sha256BytesHex(w)!==sha256BytesHex(g))failures.push('original wire mismatch: '+want.key);
+        else unchangedExact++;
+      }else intentional++;
+    }catch(err){failures.push(want.key+': '+(err instanceof Error?err.message:String(err)));}
+  }
+  const removed=original.metadata.filter(m=>!seen.has(m.key)).length;
+  for(const got of actual.metadata)if(!seen.has(got.key))failures.push('unexpected key: '+got.key);
+  if(actual.metadata.length!==active.length||actualMap.size!==actual.metadata.length)failures.push('metadata key count mismatch');
+  const details=typedVerified+'/'+active.length+' complete typed entries; '+unchangedExact+' unchanged original value frames byte-identical; '+intentional+' intentional added/changed; '+removed+' intentionally removed.'+(wireUnavailable?' '+wireUnavailable+' unchanged frame(s) lacked original wire bytes; typed comparison only.':'');
+  return {name:'GGUF Metadata Preservation (all entries)',passed:failures.length===0,detail:details+(failures.length?' '+failures.slice(0,3).join('; ')+(failures.length>3?' (+'+(failures.length-3)+' more)':''):'')};
+}
+
+/** Same-format ONNX supported ModelProto metadata and raw declared graph frames, independent of tensor checks. */
+function verifyONNXMetadataIntegrity(original:UnifiedModel,actual:UnifiedModel,intended:MetadataEntry[]=original.metadata):VerificationReport['invariantChecks'][number]{
+  const desired=intended.filter(m=>!m.isDeleted), byKey=new Map(actual.metadata.map(m=>[m.key,m.value]));
+  const seen=new Set<string>(),failures:string[]=[];
+  let checked=0;
+  for(const m of desired){
+    if(seen.has(m.key)){failures.push('duplicate key '+m.key);continue;}seen.add(m.key);
+    try{
+      const got=byKey.get(m.key), numeric=m.key==='onnx.ir_version'||m.key==='onnx.model_version';
+      if(got===undefined||(numeric?exactONNXInt64(got)!==exactONNXInt64(m.value):got!==String(m.value)))failures.push('value mismatch: '+m.key);else checked++;
+    }catch(err){failures.push(m.key+': '+(err instanceof Error?err.message:String(err)));}
+  }
+  for(const m of actual.metadata){if(seen.has(m.key))continue;
+    if(m.key==='onnx.ir_version'&&!original.metadata.some(x=>x.key===m.key)&&m.value===8)continue;
+    failures.push('unexpected key: '+m.key);
+  }
+  const frameSets=['onnxNodesRaw','onnxGraphUnknownFields','onnxUnknownFields'] as const;
+  let nFrames=0;
+  for(const kind of frameSets){const a=original.rawSource?.[kind]??[],b=actual.rawSource?.[kind]??[];nFrames+=a.length;
+    if(a.length!==b.length||a.some((bytes,i)=>bytes.byteLength!==b[i]?.byteLength||sha256BytesHex(bytes)!==sha256BytesHex(b[i])))failures.push(kind+' changed');}
+  if(original.rawSource?.onnxGraphName!==actual.rawSource?.onnxGraphName)failures.push('declared graph name changed');
+  return {name:'ONNX Framed Metadata and Declared Graph Preservation',passed:failures.length===0,detail:checked+'/'+desired.length+' intended metadata entries; '+nFrames+' retained original graph/model frames compared.'+(failures.length?' '+failures.slice(0,3).join('; '):'')};
+}
+
 /**
  * Re-parses exported bytes, enforces GGUF/SafeTensors/ONNX structural invariants,
  * and checks per-tensor SHA-256 hashes on 100% of untouched tensors.
@@ -748,6 +812,7 @@ export async function verifyExportIntegrity(
   promotedTensorNames: Set<string>,
   hasNonFinite: boolean,
   allowNonFinite: boolean,
+  intendedMetadata?: MetadataEntry[],
 ): Promise<VerificationReport> {
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
@@ -818,7 +883,12 @@ export async function verifyExportIntegrity(
       { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
       { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
     );
+    if(originalModel.format==='gguf'){
+      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
+      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
+    }
   }
+  if(targetFormat==='onnx'&&originalModel.format==='onnx')invariantChecks.push(verifyONNXMetadataIntegrity(originalModel,reparsed,intendedMetadata));
 
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
   const tensorDigests: VerificationReport['tensorDigests'] = [];
@@ -925,6 +995,7 @@ export async function verifyStreamingExportIntegrity(
   promotedTensorNames: Set<string>,
   hasNonFinite: boolean,
   allowNonFinite: boolean,
+  intendedMetadata?: MetadataEntry[],
 ): Promise<VerificationReport> {
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
@@ -996,6 +1067,10 @@ export async function verifyStreamingExportIntegrity(
       { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
       { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
     );
+    if(originalModel.format==='gguf'){
+      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
+      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
+    }
   }
 
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));

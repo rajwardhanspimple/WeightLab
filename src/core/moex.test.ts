@@ -347,15 +347,16 @@ test('BUG-009, BUG-010, BUG-011: extractExpertsToMoex tracks canonical modifiedE
   await assert.rejects(() => parseMoex(badManifestLen, 'truncated.moex'), /manifest byte length exceeds file size/i);
 });
 
-test('BUG-013: buildGGUFHeaderBytes preserves integer/float64 metadata types and handles NaN safely', () => {
+test('BUG-013: buildGGUFHeaderBytes preserves integer/float64 metadata types and refuses NaN-as-integer', () => {
   const meta: MetadataEntry[] = [
     { key: 'general.architecture', valueType: 'STRING', value: 'llama', isModified: false },
     { key: 'test.u8', valueType: 'UINT8', value: 7, isModified: false },
     { key: 'test.i16', valueType: 'INT16', value: -123, isModified: false },
     { key: 'test.u64', valueType: 'UINT64', value: 4200000000, isModified: false },
     { key: 'test.f64', valueType: 'FLOAT64', value: 3.1415926535, isModified: false },
-    { key: 'test.nan_u64', valueType: 'UINT64', value: NaN, isModified: false },
   ];
+  const invalidMeta: MetadataEntry[] = [...meta, {key:"test.nan_u64",valueType:"UINT64",value:NaN}];
+  assert.throws(()=>buildGGUFHeaderBytes(invalidMeta,[],32), /requires an exact integer/);
   const raw = new Uint8Array(16);
   const { headerBytes } = buildGGUFHeaderBytes(
     meta,
@@ -376,7 +377,6 @@ test('BUG-013: buildGGUFHeaderBytes preserves integer/float64 metadata types and
   assert.equal(byKey.get('test.u64')?.value, 4200000000);
   assert.equal(byKey.get('test.f64')?.valueType, 'FLOAT64');
   assert.ok(Math.abs(Number(byKey.get('test.f64')?.value) - 3.1415926535) < 1e-9);
-  assert.equal(byKey.get('test.nan_u64')?.value, 0);
 });
 
 test('BUG-014 & BUG-015: prune_percent 0% prunes zero elements and computePairwiseDiff handles zero-vs-nonzero', () => {

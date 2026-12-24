@@ -80,6 +80,7 @@ async function streamArtifactToDisk(
   artifact: ExportArtifactResult,
   onProgress: (pct: number) => void,
 ): Promise<'picker' | 'blob'> {
+  if(!artifact.report.passed)throw new Error('Save blocked: artifact verification did not pass.');
   const win = window as SaveFilePickerWindow;
   if (artifact.isStreamingExport && typeof win.showSaveFilePicker === 'function') {
     const handle = await win.showSaveFilePicker({ suggestedName: artifact.fileName });
@@ -201,6 +202,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   const handleRunVerifyExport = async () => {
     setBusy(true);
     setError(null);
+    setExportArtifact(null);
     try {
       const res = await onBuildVerifiedExport(targetFormat, allowNonFinite);
       setExportArtifact(res);
@@ -212,7 +214,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   };
 
   const handleDownloadArtifact = async () => {
-    if (!exportArtifact) return;
+    if (!exportArtifact || !exportArtifact.report.passed) return;
     setError(null);
     setStreamSavePct(exportArtifact.isStreamingExport ? 0 : null);
     try {
@@ -432,7 +434,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <input
                           type="checkbox"
                           checked={allowNonFinite}
-                          onChange={(e) => setAllowNonFinite(e.target.checked)}
+                          onChange={(e) => {setAllowNonFinite(e.target.checked);setExportArtifact(null);}}
                           className="accent-[#F43F5E]"
                         />
                         Override NaN/Inf safety guard and allow export
@@ -468,7 +470,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     >
                       {busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
                     </button>
-                    {exportArtifact && (
+                    {exportArtifact?.report.passed && (
                       <button
                         type="button"
                         disabled={streamSavePct !== null}
@@ -497,7 +499,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           <CheckCircle2
                             className={`w-4 h-4 ${exportArtifact.report.passed ? 'text-[#10B981]' : 'text-[#F43F5E]'}`}
                           />
-                          {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed'}
+                          {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed · Save blocked'}
                           {exportArtifact.report.isStreamingExport && (
                             <span className="text-[10px] font-normal text-[#22D3EE] ml-1">
                               (Zero-RAM Stream)
