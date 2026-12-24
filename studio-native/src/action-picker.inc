@@ -28,6 +28,7 @@ void MainWindow::chooseAction(){
     add("Atlas","Compare linked layouts","Inspect the same stored role groups in Stack and Exploded with one camera.",opened&&!model_->layers.isEmpty(),"Open a local checkpoint with indexed tensor groups.",[this]{showLinkedAtlas(*model_,selectedLayer_,viewport_->camera(),viewport_->separation(),this);});
     add("Atlas","Isolate selected layer","Inspect individual tensors and page dense layers.",opened,"Open a checkpoint first.",[this]{setMode(ViewMode::Layer);});
     add("Atlas","Focus selected tensor","Inspect exact stored shape, role family and source interval.",opened&&selectedTensor_>=0,"Select a tensor in the hierarchy or Layer view.",[this]{chooseTensorFocus();});
+    add("Atlas","Maximize or restore atlas canvas","Hide or recover both side panels, keeping actual selection and camera. Alt+5.",opened,"Open a model first.",[this]{setCanvasFocus(!canvasFocus_);});
     add("Atlas","Reset camera","Restore the spatial view without changing the loaded file.",opened,"Open a checkpoint first.",[this]{viewport_->resetCamera();});
     add("Binding","Load trusted binding","Match the single-file checkpoint digest before enabling edits.",single,"Open a full single-file SafeTensors checkpoint, not a standalone expert.",[this]{chooseBinding();});
     add("Cohort","Score preregistered article openings","Compute 24 independent paired article trials; no exposure selection or training.",opened&&knownRoutedBase(*model_),"Open the original local two-shard Granite Base index.",[this]{chooseForeignCohort();});

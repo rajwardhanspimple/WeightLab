@@ -27,3 +27,5 @@ The first two-pane revision preserved the selected tensor, but could silently ch
 **Data-driven 3D vs checkpoint storage.** The original/exploded/layer atlas describes stored tensors. In contrast, the [Measured Route Field](ROUTE-FIELD.md) requires a completed token forward run and represents actual ordered selections. Its paint and hit test use the same clipped, depth-ordered faces; the text table is authoritative when surfaces overlap. The rank diagram intentionally has no fabricated inter-layer edges.
 
 [First-open source workspace](WELCOME-WORKSPACE.md) replaces the empty three-pane layout with useful native source choices until a real local source opens.
+
+[Full canvas focus](CANVAS-FOCUS.md) expands the actual 3D storage view and restores the hierarchy/inspector with the original camera, filter, selection and user-sized splitter.
