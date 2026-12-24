@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { BookOpen, FileText } from 'lucide-react';
-import progressDocRaw from '../../Progress.md?raw';
-import developmentDocRaw from '../../Development.md?raw';
+import progressDocRaw from '../../docs/history/weightsmith-browser/Progress.md?raw';
+import developmentDocRaw from '../../docs/history/weightsmith-browser/Development.md?raw';
 
 interface ProjectDocsViewerProps {
   docKind: 'progress' | 'development';
