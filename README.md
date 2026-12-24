@@ -1,53 +1,43 @@
 # WeightLab
 
-Inspect real expert weights, plan exact copies without training, and compare patches on real model outputs. WeightLab starts empty. It does not invent weights, runtime observations, or quality scores.
+WeightLab contains a native desktop Studio, the original WeightSmith browser workbench, and the archived Basalt project. Choose the entry point you want; they are not three interchangeable runtimes.
 
-## Native Windows and Linux Studio
+| Start with | Use it for |
+| --- | --- |
+| [Native Studio](studio-native/README.md) · [Windows / Linux installation](studio-native/docs/INSTALLING.md) | Inspect actual stored model layers in Stack, Exploded and Layer views; inspect or export verified expert data under explicitly supported contracts. |
+| [WeightSmith browser workbench](weightsmith/) · [original development notes](weightsmith/Development.md) | Run the original React/TypeScript and Three.js project locally. Its complete Git history and source tree are preserved. |
+| [Basalt archive](archives/WeightLab-v2.6-Basalt.zip) · [runbook](docs/research/BASALT_RUNBOOK.md) | Reproduce the older WeightLab project from the extracted `WeightLab/` folder, including its evaluation tooling and fixtures. |
 
-The native desktop app is in [studio-native](studio-native/README.md). It runs locally using C++17 and Qt Widgets, with no Python or embedded browser runtime. Start with the [Windows / Ubuntu installation guide](studio-native/docs/INSTALLING.md) or [build from source](studio-native/README.md#build).
+## Run native Studio
 
-Open a model to browse its actual stored layers in Stack, Exploded or Layer view. Use **Ctrl+K** for actions, including [index-only inspection](studio-native/docs/INDEX-CATALOG.md) when you do not have all shards, or [standalone SafeTensors interchange](studio-native/docs/EXPERT-INTERCHANGE.md) for a verified expert archive. There is no general cross-model translator or inferred model-quality score.
+Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. From this repository root:
 
-[Integration evidence, known limits and private package gates](studio-native/docs/INTEGRATION-CANDIDATE.md). CI downloads are short-lived private previews, not published release assets.
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel 2
+```
 
-## Archived web application
+On Linux with a single-config generator, run `./build/weightlab-studio`. On Windows with Visual Studio, run `build\Release\WeightLabStudio.exe` for the GUI or `build\Release\weightlab-studio.exe --help` for the console. With a single-config Windows generator the executables are directly under `build\`. If building locally, use the Qt DLLs/plugins from your matching SDK; the [private package instructions](studio-native/docs/INSTALLING.md) cover the bundled distribution.
 
-The remainder describes the earlier web project. Run its commands from the extracted `WeightLab/` project inside [the original source archive](archives/WeightLab-v2.6-Basalt.zip), not the root of this repository.
+Studio opens empty. Open your own file and choose **File scope** to see what can actually be inspected, exported, or verified. **Ctrl+K** opens the command picker. See [source capabilities](studio-native/docs/FILE-SCOPE.md), the [workflow guide](studio-native/docs/COMMANDS.md), and the [evidence ledger](studio-native/docs/RUN-LEDGER.md). No Python, browser runtime or pretrained weights are required for the native synthetic checks.
 
-### Start locally
+## Run WeightSmith in a browser
 
-Requires Node.js 22.12+. Install dependencies once, then:
+Install Bun 1.5.0. From the root:
 
-~~~sh
-npm ci --ignore-scripts
-npm run dev
-~~~
+```sh
+cd weightsmith
+bun install --frozen-lockfile --ignore-scripts
+bun run lint
+bun run build
+bun test --timeout 60000
+bun run dev --host 127.0.0.1
+```
 
-Open **http://127.0.0.1:3000**. In **Expert Lab** open a real checkpoint binding, weights, or an evaluation capture. **Studio** starts empty and opens local files. Optional Hub streaming requires both explicit enablement and a repository choice.
+Visit **http://127.0.0.1:3000**. No API keys are needed for the build or synthetic tests. This checkout preserves the original project, including its historical development notes. Do not treat the browser project's simulated metrics, file formats or examples as independently verified native results.
 
-## Real expert evaluation
+## Historical and scientific evidence
 
-~~~sh
-npm run -s evaluate:expert -- --recorded
-npm run -s evaluate:expert -- /your/private/evaluation.json --json
-~~~
-
-The recorded benchmark uses pretrained **IBM Granite 3.1 1B MoE** and real **Salesforce WikiText-2 Raw test** articles. It compares the original, an exact identity copy, a Base donor from the same layer, and an exact-shape donor from Granite Instruct. [See the measured result and reproduce it locally](docs/guides/GRANITE_REAL_EVALUATION.md).
-
-[Expert Evaluation](docs/guides/EXPERT_EVALUATION.md) separates scores from routing, occupancy, and activation drift. The product ships only an aggregate receipt: **no pretrained weights, corpus text, token IDs, logits, or raw traces**. The recorded result does not establish skill transfer or compatibility across architectures.
-
-## Basalt experiment
-
-[Open the notebook](notebooks/WeightLab-Basalt.ipynb) to inspect a captured MoE run. The [status ledger](docs/research/BASALT.md) and [runbook](docs/research/BASALT_RUNBOOK.md) separate hardware placement from model changes. The audit host could not run Blackwell inference. **No Basalt trace or quality result is bundled.** Existing Granite results are independent.
-
-## Expert copy and code
-
-Open a checkpoint with its binding, pack or import an expert archive, inspect the intended target slot, then stage a verified copy. Copies never overwrite the original, and the exact-copy path preserves the router. [File contracts](docs/guides/EXPERT_LAB.md) · [Rust/WASM](docs/guides/RUST_KERNEL.md) · [Repo map](docs/architecture/REPOSITORY.md).
-
-~~~sh
-npm run verify
-~~~
-
-Numerical edge cases are isolated under [tests/fixtures](tests/fixtures/README.md) and are never loaded by the product. [Contribution guide](CONTRIBUTING.md) · [License and third-party notices](LICENSE_STATUS.md).
-
-The app binds to loopback, has no analytics, and does not upload local files. Optional Hub access needs **npm run dev -- --hf**. This private candidate has not been published.
+- The [archive checksum](archives/SHA256SUMS.txt), [original Basalt notebook](notebooks/WeightLab-Basalt.ipynb) and historical research files are unchanged.
+- Read the [consolidation record](docs/REPOSITORY-INTEGRATION.md) for source identities, test scope and exclusions. Private CI packages are not a public release.
+- The [predeclared matched router-policy study](studio-native/docs/QA-ROUTER-POLICY-COHORT.json) did not show a reliable improvement on its 13 short article windows. It does not establish a general expert translator, cross-model skill transfer or model quality.

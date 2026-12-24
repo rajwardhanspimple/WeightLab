@@ -1,4 +1,6 @@
-# Native Studio integration review
+# Historical native Studio draft through #43
+
+> Snapshot preserved for provenance. Statements about draft status and scope below refer to the old #35 head `fbab605…`, not to the later repository consolidation.
 
 This existing private draft is a review target, not a release. It is not merged or tagged. The integration wrapper is not an additional implementation milestone.
 

@@ -167,3 +167,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 [Matched router policy cohort](docs/ROUTER-COHORT-PROTOCOL.md) predeclares thirteen previously unused article windows, one fixed log-score offset and both matched foreign comparisons. Primary effects resample whole articles, not tokens.
 
 [Prespecified matched-policy cohort and measured limits](docs/RUN-LEDGER.md): both paired intervals included zero on 13 short article windows.
+
+[File scope](docs/FILE-SCOPE.md) identifies the active file, its proven limits, and available actions. Use Ctrl+K → Explain current file scope for the same panel.

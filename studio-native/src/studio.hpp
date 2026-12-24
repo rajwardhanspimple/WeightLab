@@ -160,6 +160,8 @@ private:
     QLabel*hierarchyRange_=nullptr;
     void renderDetails();
     void updateStatus();
+    void chooseWorkspaceScope();void chooseIndexMode(const QString&);
+    QPushButton*scopeButton_=nullptr;
     void chooseCatalog();
     void chooseAction();
     void chooseTensorFocus();

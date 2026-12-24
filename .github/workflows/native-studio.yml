@@ -6,12 +6,14 @@ on:
       - 'main'
     paths:
       - 'studio-native/**'
+      - 'CMakeLists.txt'
       - 'archives/WeightLab-v2.6-Basalt.zip'
       - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
   pull_request:
     paths:
       - 'studio-native/**'
+      - 'CMakeLists.txt'
       - 'archives/WeightLab-v2.6-Basalt.zip'
       - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
@@ -39,7 +41,7 @@ jobs:
           (cd archives && sha256sum -c SHA256SUMS.txt)
           mkdir ci-fixtures
           (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
-          cmake -S studio-native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-native --parallel 2
       - name: Run native synthetic core and actual offscreen widget checks
         shell: bash
@@ -93,7 +95,7 @@ jobs:
           (cd archives && sha256sum -c SHA256SUMS.txt)
           mkdir ci-fixtures
           (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
-          cmake -S studio-native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-native --parallel 2
       - name: Run Windows native synthetic core and actual offscreen widget checks
         shell: msys2 {0}
