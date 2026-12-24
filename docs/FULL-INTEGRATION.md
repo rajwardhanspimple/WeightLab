@@ -1,5 +1,7 @@
 # Functional integration and every-file preservation
 
+**Current-tree note:** This document records the original functional integration and its exact historical source paths. The redundant current W8SMITH2- upload, historical notebook and two unused promoted root assets were later retired under [pinned archive provenance](ARCHIVE-PROVENANCE.md). The original source identities and Git history remain exact; the current map verifies them through the pinned historical ancestors. No source repository or historical archive was deleted or rewritten.
+
 ## Original inputs and exact source identity
 
 The previous consolidated main `f9c2708392b0bb87b2ddbc4180305db6a2528b2a` preserved 594 tracked files: 66 original WeightSmith files, 217 uploaded W8SMITH2- snapshot files, 287 native Studio files and 24 other root/workflow/research/archive files. The older original WeightSmith parent `dc61aca461f2e727113e69ced4e399df7cca5cdf` (tree `305ac5706e51e06622272097333a03b86366b27d`) remains in main ancestry. The later upload source is a different newer private repository W8SMITH2-, commit `cd2e394dbc881d590cda6f65f9d68e6823a30f84`, tree `43c6a295341f9aaecf37c97c56c7c26831cfae3d`. Its 216 original file blobs plus the existing import provenance are preserved exactly in `imports/W8SMITH2-/`. That snapshot is not a claim that the third repository's entire previously deleted history was imported; original Git repository and history remain untouched.

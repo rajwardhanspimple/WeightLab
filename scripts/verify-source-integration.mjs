@@ -1,49 +1,161 @@
-/** Verify the exact reviewed per-file integration map. No external services needed. */
+/** Verify every current tracked file and the exact pinned Git provenance of explicitly retired paths. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 const root=fileURLToPath(new URL('../',import.meta.url));
 const map=JSON.parse(readFileSync(resolve(root,'docs/FILE-INTEGRATION-MAP.json'),'utf8'));
-assert.equal(map.schema,'weightlab.full-source-integration/1');
+assert.equal(map.schema,'weightlab.full-source-integration/2');
 const digest=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-let modes=null;
-if(existsSync(resolve(root,'.git'))){
-  const raw=execFileSync('git',['ls-files','--stage','-z'],{cwd:root,encoding:'utf8'});
-  modes=new Map(raw.split('\0').filter(Boolean).map(row=>{const [meta,p]=row.split('\t');return [p,meta.split(' ')[0]]}));
+const git=(args,encoding)=>execFileSync('git',args,{cwd:root,encoding,maxBuffer:32*1024*1024});
+function pinnedBlob(row){
+  assert.match(row.sha,/^[0-9a-f]{40}$/);
+  assert(Number.isSafeInteger(row.size)&&row.size>=0&&row.size<=32*1024*1024,'Unexpected historical blob size '+row.path);
+  let b;
+  try{
+    assert.equal(git(['cat-file','-s',row.sha],'utf8').trim(),String(row.size),'Historical object length');
+    b=execFileSync('git',['cat-file','blob',row.sha],{cwd:root,maxBuffer:Math.max(4096,row.size+1024),stdio:['ignore','pipe','pipe']});
+  }catch{
+    throw new Error('Unable to verify pinned historical object: '+row.path);
+  }
+  assert.equal(b.length,row.size,'Historical blob size '+row.path);
+  assert.equal(digest(b),row.sha,'Historical blob digest '+row.path);
+  return b;
 }
-const checked=new Map();
+const before='f9c2708392b0bb87b2ddbc4180305db6a2528b2a';
+const promoted='dddc925c654ed84e6fb35e275010a23710029e8a';
+assert.ok(existsSync(resolve(root,'.git')),'Full Git history is required to verify retired source paths; a source archive alone cannot establish the historical proof.');
+assert.equal(git(['rev-parse','--is-shallow-repository'],'utf8').trim(),'false','Full Git history required');
+for(const ref of [before,promoted,map.states.originalWeightSmith,map.states.nativeAcceptedHead])git(['merge-base','--is-ancestor',ref,'HEAD'],'utf8');
+assert.equal(map.states.mainBefore,before);
+assert.equal(git(['rev-parse',before+'^{tree}'],'utf8').trim(),'d2a98a3533a0f1740434498d50942cb433885a68');
+assert.equal(git(['rev-parse',promoted+'^{tree}'],'utf8').trim(),'d24cd63925ad1ea2c51ef23224b3d77a4daab996');
+assert.equal(git(['rev-parse',before+':imports'],'utf8').trim(),'dfe78c021388660dd6b632fdec61bae136f6682e');
+assert.equal(git(['rev-parse',before+':imports/W8SMITH2-'],'utf8').trim(),'73d966559cc7adab56b966a9ed680553a4f3f228');
+
+const raw=git(['ls-files','--stage','-z'],'utf8');
+const modes=new Map(raw.split('\0').filter(Boolean).map(line=>{const [meta,path]=line.split('\t');return [path,meta.split(' ')[0]]}));
+const checked=new Map(), historicalChecked=new Map();
+const validPath=path=>typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.split('/').includes('..');
+const identity=row=>({path:row.path,sha:row.sha,mode:row.mode,size:row.size});
+const currentOf=r=>r.current??identity(r);
+const retired=new Map();
+assert.equal(map.retiredCurrentPaths.length,220);
+for(const row of map.retiredCurrentPaths){
+  assert.ok(validPath(row.path),row.path);
+  assert.ok(!retired.has(row.path),'Duplicate retired path '+row.path);
+  assert.ok(row.verifiedAt===before||row.verifiedAt===promoted,'Unknown historical parent '+row.path);
+  assert.ok(!modes.has(row.path)&&!existsSync(resolve(root,row.path)),'Retired path still present '+row.path);
+  retired.set(row.path,row);
+}
+const assets=[
+  'public/assets/aistudio/49059_40ff0529.jpg',
+  'public/assets/aistudio/weightlab_master_plan_6569df18.md'
+];
+const uploaded=map.baseline.filter(r=>r.path.startsWith('imports/W8SMITH2-/'));
+const notebook=map.baseline.find(r=>r.path==='notebooks/WeightLab-Basalt.ipynb');
+assert.equal(uploaded.length,217);assert.ok(notebook);
+const expectedRetired=new Set([...uploaded.map(x=>x.path),notebook.path,...assets]);
+assert.deepEqual([...retired.keys()].sort(),[...expectedRetired].sort(),'Retirement scope must be exactly the individually reviewed files');
+const retiredTSV=[...retired.values()].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(r=>[r.path,r.sha,r.mode,r.size].join('\t')).join('\n')+'\n';
+assert.equal(createHash('sha256').update(retiredTSV).digest('hex'),'5d082e756820efe7ccebbb59b00f22bb377e81c369b615c519c965e0a3af7e8a','Retired identity ledger');
+
+function treeEntries(ref,paths){
+  const entries=new Map();
+  for(const line of git(['ls-tree','-r','-z',ref,'--',...paths],'utf8').split('\0').filter(Boolean)){
+    const tab=line.indexOf('\t');assert.ok(tab>0,'Malformed history tree');
+    const [mode,type,sha]=line.slice(0,tab).split(' '),path=line.slice(tab+1);
+    assert.equal(type,'blob');assert.ok(!entries.has(path));
+    entries.set(path,{mode,sha});
+  }
+  return entries;
+}
+const historicalTrees=new Map([
+  [before,treeEntries(before,['imports/W8SMITH2-','notebooks/WeightLab-Basalt.ipynb'])],
+  [promoted,treeEntries(promoted,assets)]
+]);
+assert.equal(historicalTrees.get(before).size,218);
+assert.equal(historicalTrees.get(promoted).size,2);
+for(const row of retired.values()){
+  const expectedRef=assets.includes(row.path)?promoted:before;
+  assert.equal(row.verifiedAt,expectedRef,'Incorrect pinned ancestor for '+row.path);
+  assert.deepEqual(historicalTrees.get(expectedRef).get(row.path),{mode:row.mode,sha:row.sha},'Historical tree mismatch '+row.path);
+  const blob=pinnedBlob(row);
+  assert.equal(blob.length,row.size,'Historical byte length '+row.path);
+  assert.equal(digest(blob),row.sha,'Historical Git blob '+row.path);
+}
 function verify(row){
-  assert.ok(row.path&&!row.path.startsWith('/')&&!row.path.split('/').includes('..'),row.path);
+  assert.ok(validPath(row.path),row.path);
+  if(retired.has(row.path)){
+    assert.deepEqual(identity(row),identity(retired.get(row.path)),'Retired map identity mismatch '+row.path);
+    if(historicalChecked.has(row.path))assert.deepEqual(historicalChecked.get(row.path),identity(row));
+    historicalChecked.set(row.path,identity(row));
+    return;
+  }
   const f=resolve(root,row.path);assert.ok(f.startsWith(resolve(root)+sep)&&existsSync(f),'Missing '+row.path);
   const b=readFileSync(f);
   assert.equal(b.length,row.size,'Size '+row.path);
   assert.equal(digest(b),row.sha,'Git blob '+row.path);
-  if(modes)assert.equal(modes.get(row.path),row.mode,'Git mode '+row.path);
-  if(checked.has(row.path))assert.deepEqual(checked.get(row.path),row);
-  checked.set(row.path,row);
+  assert.equal(modes.get(row.path),row.mode,'Git mode '+row.path);
+  if(checked.has(row.path))assert.deepEqual(checked.get(row.path),identity(row));
+  checked.set(row.path,identity(row));
 }
+
 assert.equal(map.baseline.length,594);
-const currentOf=r=>r.current??{path:r.path,sha:r.sha,mode:r.mode,size:r.size};
-for(const r of map.baseline){const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);if(r.decision==='preserve-exact')assert.equal(r.sha,cur.sha,'Historical blob changed '+r.path);}
+const linkRebasePaths=['docs/research/BASALT.md','docs/research/BASALT_RUNBOOK.md'];
+const originalResearchTree=treeEntries(before,linkRebasePaths);
+assert.equal(originalResearchTree.size,2);
+for(const r of map.baseline){
+  const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);
+  if(linkRebasePaths.includes(r.path)){
+    assert.equal(r.decision,'historical-notebook-link-rebase-only');
+    assert.deepEqual(originalResearchTree.get(r.path),{mode:r.mode,sha:r.sha},'Original research doc identity');
+    const original=pinnedBlob(r);
+    assert.equal(original.length,r.size);assert.equal(digest(original),r.sha);
+    const previous='(../../notebooks/WeightLab-Basalt.ipynb)';
+    const revised='(../ARCHIVE-PROVENANCE.md#notebook)';
+    const text=original.toString('utf8');assert.equal(text.split(previous).length-1,1);
+    const expected=Buffer.from(text.replace(previous,revised),'utf8');
+    assert.ok(readFileSync(resolve(root,cur.path)).equals(expected),'Only historical notebook link may change in '+cur.path);
+  } else if(r.decision==='preserve-exact')assert.equal(r.sha,cur.sha,'Historical blob changed '+r.path);
+}
 const old=map.baseline.filter(r=>r.path.startsWith('weightsmith/'));
-const uploaded=map.baseline.filter(r=>r.path.startsWith('imports/W8SMITH2-/'));
-assert.equal(old.length,66);assert.equal(uploaded.length,217);
+assert.equal(old.length,66);
 assert.ok([...old,...uploaded].every(r=>{const cur=currentOf(r);return r.sha===cur.sha&&r.mode===cur.mode&&r.size===cur.size;}));
 assert.equal(map.nativeAccepted.length,367);
 for(const r of map.nativeAccepted){const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);if(r.decision==='exact-accepted-native')assert.equal(r.sha,cur.sha);}
 assert.equal(map.olderOverlaps.length,66);
 assert.equal(map.olderOverlaps.filter(x=>x.sameSourceBlob).length,14);
 assert.equal(map.olderOverlaps.filter(x=>!x.sameSourceBlob).length,52);
-for(const r of map.uploadedMappings){assert.ok(uploaded.some(x=>x.path===r.source.path&&x.sha===r.source.sha));for(const target of r.activeTargets)verify(target);}
 assert.equal(map.uploadedMappings.length,217);
-for(const r of map.newIntegrationFiles)verify(r);
-if(modes){
-  const expected=new Set([...checked.keys(),'docs/FILE-INTEGRATION-MAP.json']);
-  for(const path of modes.keys())assert.ok(expected.has(path),'Unaccounted tracked file '+path);
-  for(const path of expected)assert.ok(modes.has(path),'Expected tracked file missing '+path);
-  for(const ref of [map.states.mainBefore,map.states.originalWeightSmith,map.states.nativeAcceptedHead])execFileSync('git',['merge-base','--is-ancestor',ref,'HEAD'],{cwd:root});
+const runtime=map.uploadedMappings.filter(r=>r.source.path.startsWith('imports/W8SMITH2-/src/'));
+assert.equal(runtime.length,99);
+assert.ok(runtime.every(r=>r.activeTargets.length>0&&r.activeTargets.every(t=>!retired.has(t.path))),'All uploaded runtime source files must have current mapped targets');
+const retiredAssetTargets=[];
+for(const r of map.uploadedMappings){
+  assert.ok(uploaded.some(x=>x.path===r.source.path&&x.sha===r.source.sha&&x.mode===r.source.mode&&x.size===r.source.size));
+  for(const target of r.activeTargets){
+    assert.ok(!retired.has(target.path),'Active target is retired '+target.path);
+    verify(target);
+  }
+  for(const target of r.retiredTargets??[]){
+    assert.ok(assets.includes(target.path),'Unexpected retired promoted target '+target.path);
+    assert.equal(r.source.path,'imports/W8SMITH2-/'+target.path);
+    assert.equal(r.source.sha,target.sha);assert.equal(r.source.mode,target.mode);assert.equal(r.source.size,target.size);
+    verify(target);retiredAssetTargets.push(target.path);
+  }
 }
-console.log(JSON.stringify({schema:'weightlab.full-source-integration-verification/1',baselineFiles:594,originalWeightSmith:66,uploadedSnapshot:217,acceptedNative:367,olderIdentical:14,olderCollisions:52,uniqueMappedCurrentFiles:checked.size,fileModesChecked:!!modes,ancestryChecked:!!modes},null,2));
+assert.deepEqual(retiredAssetTargets.sort(),[...assets].sort());
+for(const r of map.newIntegrationFiles)verify(r);
+const expected=new Set([...checked.keys(),'docs/FILE-INTEGRATION-MAP.json']);
+for(const path of modes.keys())assert.ok(expected.has(path),'Unaccounted tracked file '+path);
+for(const path of expected)assert.ok(modes.has(path),'Expected tracked file missing '+path);
+for(const r of map.olderOverlaps){
+  for(const path of r.activeTargets)assert.ok(checked.has(path),'Missing current overlap target '+path);
+  for(const path of r.retiredTargets??[])assert.ok(assets.includes(path)&&historicalChecked.has(path),'Missing explicit historical overlap target '+path);
+}
+assert.equal(historicalChecked.size,220);
+console.log(JSON.stringify({schema:'weightlab.full-source-integration-verification/2',baselineFiles:594,originalWeightSmith:66,uploadedSnapshot:217,acceptedNative:367,olderIdentical:14,olderCollisions:52,uploadedRuntimeActiveTargets:99,retiredHistoricalFiles:historicalChecked.size,retiredHistoricalBytes:[...retired.values()].reduce((n,r)=>n+r.size,0),uniqueMappedCurrentFiles:checked.size,fileModesChecked:true,ancestryChecked:true},null,2));

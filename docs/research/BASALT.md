@@ -2,7 +2,7 @@
 
 **Result: REPLAY_ONLY. No Basalt generation, live trace, accuracy or speed claim.** The release CLI runs on the audit host. Its hardware checks fail before inference. No benchmark questions were opened. The earlier Granite/WikiText receipt is a separate experiment; it is not used here.
 
-Start with the [notebook](../../notebooks/WeightLab-Basalt.ipynb) in an extracted WeightLab tree. See the [step-by-step runbook](BASALT_RUNBOOK.md) for capture commands, experiment controls and scoring. The [protocol](../../scripts/research/basalt/protocol.json) is the machine-readable specification. Replaying captures does not need CUDA, a model file, a network connection, or a Basalt checkout.
+Start with the [notebook](../ARCHIVE-PROVENANCE.md#notebook) in an extracted WeightLab tree. See the [step-by-step runbook](BASALT_RUNBOOK.md) for capture commands, experiment controls and scoring. The [protocol](../../scripts/research/basalt/protocol.json) is the machine-readable specification. Replaying captures does not need CUDA, a model file, a network connection, or a Basalt checkout.
 
 ## What to measure
 

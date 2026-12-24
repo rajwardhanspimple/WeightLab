@@ -1,6 +1,6 @@
 # WeightLab × Basalt | reproduce the study
 
-[Findings and status ledger](BASALT.md) · [Notebook](../../notebooks/WeightLab-Basalt.ipynb) · [Protocol](../../scripts/research/basalt/protocol.json)
+[Findings and status ledger](BASALT.md) · [Notebook](../ARCHIVE-PROVENANCE.md#notebook) · [Protocol](../../scripts/research/basalt/protocol.json)
 
 Use Bash, Python 3.12 and a new **private directory outside the repository**. These commands are staged. The plan uses metadata only. No script downloads a model automatically.
 

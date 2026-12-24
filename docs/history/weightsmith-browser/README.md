@@ -1,6 +1,6 @@
 # Historical WeightSmith browser documentation
 
-These files were relocated from root and the original `context-sections/` directory into one explicitly historical documentation namespace. They preserve the earlier W8SMITH2- browser project notes; their original bodies and the inactive AI Studio metadata file are retained. They are not current agent instructions, an active product capability manifest, or proof of current accuracy. The modern provenance banner's relative navigation links were rebased after relocation. The [exact uploaded snapshot](../../../imports/W8SMITH2-/) and [file integration map](../../FILE-INTEGRATION-MAP.json) retain the original paths and source identities.
+These files were relocated from root and the original `context-sections/` directory into one explicitly historical documentation namespace. They preserve the earlier W8SMITH2- browser project notes; their original bodies and the inactive AI Studio metadata file are retained. They are not current agent instructions, an active product capability manifest, or proof of current accuracy. The modern provenance banner's relative navigation links were rebased after relocation. The [pinned historical uploaded snapshot](../../ARCHIVE-PROVENANCE.md#uploaded-source) and [file integration map](../../FILE-INTEGRATION-MAP.json) retain the original paths and source identities.
 
 Start with the [current README](../../../README.md), [current documentation index](../../README.md) and [browser guide](../../BROWSER-WORKBENCH.md).
 
