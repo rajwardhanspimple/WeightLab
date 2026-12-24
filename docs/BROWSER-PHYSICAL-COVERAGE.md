@@ -12,6 +12,17 @@ For every volume, the descriptor's declared byte length is distinct from its cur
 
 HUD labels show drawn glyphs versus declared scope denominator, own available bytes versus declared bytes, and unavailable/partial counts; hovered/selected volumes give their own evidence. “All positions shown” means positional display coverage for the displayed glyph mode, not all numeric bits or generalized model accuracy. Edited precision uses the current actual effective dtype/overlay; the recorded source tensor remains intact. Storage guides and hollow bounds are not activation/routing arrows.
 
+## Segment-map coordinate provenance
+
+The Explorer's segment map is a **schematic navigation overview, not to scale**: small segments have a minimum display width, and it is not a complete contiguous physical coverage map. The visible heading, detail, tooltip and accessible labels distinguish these existing metadata sources:
+
+- Known single-file GGUF v2/v3 or SafeTensors v1: declared file-relative positions and segment extents, not evidence that the payload has been loaded or every original byte has been inspected.
+- Known sharded SafeTensors v1: positions in the reader's virtual concatenation of separate files; reported combined file sizes are not a single physical file address space. The existing segment name retains its shard attribution.
+- Live HF: virtual catalog order and provisional segment extents/size, not a physical publisher shard byte offset. Synthetic fixture offsets are also virtual and not downloaded weights.
+- WMAP snapshot and browser MOEX v1 archive: positions within the derived snapshot or archive only, not original source-model positions. An unknown or ambiguous format/scope retains a declared map label without claiming physical origin.
+
+The map now labels existing offset numbers and reported sizes explicitly, displaying exact nonnegative safe integers or an unavailable-exact-value label. No address, geometry, segment sizing, source reader, selection operation or model/edit/export/writer/validator behavior is changed. [Static presentation tests](../src/core/byteMapPresentation.test.ts) use only authored metadata values; the current live browser UI is not independently observed by these tests. The existing source and architecture receipts remain separate.
+
 ## Reproducible original-header checks
 
 The [dense metadata-only oracle](QA-BROWSER-PHYSICAL-ATLAS-ORACLE.json) and [Granite / Qwen known physical handles oracle](QA-BROWSER-MOE-STORAGE-ORACLE.json) contain independent exact descriptor rows only. The original public checkpoints are **not bundled**. Keep authorized originals locally as `pythia/model.safetensors`, `t5/model.safetensors`, `flan/model.safetensors`, `granite/model.safetensors` under source root; place exact Qwen3.6 original `00001-raw-header.json`, `00002-raw-header.json` in a separate local header directory. The test authenticates each raw header SHA and uses original file lengths, refuses any payload read and verifies every known physical group/member/role and no execution edges.
