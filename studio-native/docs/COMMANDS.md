@@ -192,6 +192,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Score fixed foreign coordinates. [Offline guide](FOREIGN-TOKEN-TRIAL.md).
 
+### Score preregistered article openings
+
+    weightlab-studio --score-foreign-cohort BASE.index.json OLMOE-L12-E0.moex PINNED-COHORT.json
+
+**Result:** 24 genuine separate four-arm trials; paired article means and 20,000 prespecified bootstrap draws; exact identity and exposure results.
+
+**Limit:** 72 known next tokens from very short openings. No fitting, automatic winner, verified pretraining holdout or general quality estimate.
+
+**In Studio:** Score preregistered article openings. [Offline guide](FOREIGN-COHORT.md).
+
 ### Test a fixed router offset
 
     weightlab-studio --study-granite-router-bias BASE_INDEX CANONICAL_DONOR TOKEN_IDS FIXED_OFFSET [--full-logits]

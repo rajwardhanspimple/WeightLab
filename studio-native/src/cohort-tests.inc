@@ -1,0 +1,16 @@
+void verifyPreregisteredCohort(QApplication&app,const QDir&fixtures,const QString&proof){
+    QVector<double> a,b;for(int i=0;i<24;i++){double x=(i-11)/16.;a<<x;b<<-.5*x+(i%3)/32.;}const auto stats=pairedArticleStats(a,b);
+    assertTest(stats.even["meanDeltaNLL"]==.03125&&stats.odd["meanDeltaNLL"]==.015625,"Equal-weight article means");
+    assertTest(stats.even["pairedArticlePercentile95"].toArray()==QJsonArray{-.140625,.20572916666666666}&&stats.odd["pairedArticlePercentile95"].toArray()==QJsonArray{-.0703125,.1015625},"Independent deterministic whole-article bootstrap percentile controls");
+    auto control=pairedArticleStats(QVector<double>(24,0),QVector<double>(24,.25));assertTest(control.even["pairedArticlePercentile95"].toArray()==QJsonArray{0,0}&&control.odd["pairedArticlePercentile95"].toArray()==QJsonArray{.25,.25},"Include equal and unexposed units");bool refused=false;try{auto p=fixtures.filePath("small.binding.json");runForeignCohort(p,p,p);}catch(const Error&e){refused=QString::fromUtf8(e.what()).contains("pinned");}assertTest(refused,"Reject mutated/unrelated preregistration before touching models");
+    QVector<QVector<ForwardUse>> use(36);for(int branch=0;branch<16;branch++){auto arm=branch%4==3?TokenArm::ProjectedOdd:TokenArm::ProjectedEven;scheduleForwardUses(use,arm,branch,0,{{0,1,2,3,4,5,6,7}},16);}
+    int seen=0;for(auto &row:use)seen+=row.size();assertTest(seen==128&&use[34].size()==12&&use[35].size()==4,"Four independent article groups get distinct arm destinations");
+    QJsonArray rows;for(int i=0;i<24;i++){rows<<QJsonObject{{"eligibleOrdinal",25+i},{"articleSHA256",QString(64,'a')},{"evenArticleMeanDeltaNLL",a[i]},{"oddArticleMeanDeltaNLL",b[i]},{"directTargetUses",i%2},{"causallyExposedPositions",i%2?2:0}};}
+    QJsonObject r{{"schema","weightlab.foreign-article-cohort-result/1"},{"articleCount",24},{"targetCount",72},{"identityAllExact",true},{"articles",rows},{"even",stats.even},{"odd",stats.odd},{"exposedArticles",12}};bool ok=false;
+    QTimer::singleShot(80,[&](){auto*d=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!d)return;QComboBox*sel=nullptr;QLabel*line=nullptr;QPushButton*copy=nullptr;QWidget*chart=nullptr;for(auto*c:d->findChildren<QComboBox*>())if(c->accessibleName()=="Cohort source article")sel=c;
+        for(auto*c:d->findChildren<QLabel*>())if(c->accessibleName()=="Selected article measured change")line=c;
+        for(auto*c:d->findChildren<QPushButton*>())if(c->text()=="Copy full JSON")copy=c;
+        for(auto*c:d->findChildren<QWidget*>())if(c->accessibleName()=="Paired article NLL intervals")chart=c;
+        if(sel&&line&&copy&&chart){sel->setFocus();QKeyEvent end(QEvent::KeyPress,Qt::Key_End,Qt::NoModifier);app.sendEvent(sel,&end);copy->click();app.processEvents();ok=sel->currentIndex()==23&&line->text().contains("Article 48")&&chart->accessibleDescription().contains("48")&&d->rect().contains(QRect(copy->mapTo(d,{}),copy->size()))&&QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object()==r&&d->grab().save(QDir(proof).filePath("paired-article-cohort.png"));}d->reject();});
+    showForeignCohort(r);assertTest(ok,"Actual native article selector, paired chart and receipt");
+}
