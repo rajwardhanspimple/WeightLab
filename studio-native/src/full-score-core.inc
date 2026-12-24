@@ -33,4 +33,5 @@ QJsonObject scoreGraniteTokens(const QString&index,const QVector<int>&ids,bool i
 #include "token-contrast-core.inc"
 #include "foreign-token-core.inc"
 #include "foreign-cohort-core.inc"
+#include "router-factorial-core.inc"
 #include "router-bias-core.inc"

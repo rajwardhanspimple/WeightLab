@@ -2,13 +2,15 @@
 // weights can be shared; attention, router decisions, expert outputs and state never are.
 struct TrialProjectionPair{CoordinateExpert even,odd;};
 QVector<QJsonObject> forwardGroups(const ScoreSource&src,const QVector<QVector<int>>&groups,bool include,
-                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr,double fixedOffset=0,QJsonArray*interventions=nullptr,const TrialProjectionPair*foreign=nullptr,QVector<QJsonArray>*mixtures=nullptr){
+                                 const Progress&pg,const QVector<TokenArm>&arms,const CanonicalStudyDonor*donor=nullptr,double fixedOffset=0,QJsonArray*interventions=nullptr,const TrialProjectionPair*foreign=nullptr,QVector<QJsonArray>*mixtures=nullptr,QVector<QJsonArray>*uniformPolicyEvidence=nullptr){
+    const bool sharedOffset=uniformPolicyEvidence!=nullptr;require(!sharedOffset||(foreign&&!donor&&!interventions&&std::isfinite(fixedOffset)&&std::abs(fixedOffset)<=8),"Uniform router comparison requires pinned foreign pair and bounded finite score offset");
     bool projected=arms.contains(TokenArm::ProjectedEven)||arms.contains(TokenArm::ProjectedOdd);require(projected==bool(foreign)&&projected==bool(mixtures),"Foreign study requires distinct frozen sources and mixture receipt");
-    if(foreign){require(arms==QVector<TokenArm>{TokenArm::Original,TokenArm::Identity,TokenArm::ProjectedEven,TokenArm::ProjectedOdd}&&!donor&&!interventions&&fixedOffset==0,"Mixed experimental conditions not supported");for(auto*w:{&foreign->even,&foreign->odd})require(w->dtype=="BF16"&&w->h==1024&&w->f==512&&w->gate.size()==1048576&&w->up.size()==1048576&&w->down.size()==1048576,"Invalid receiver-shaped maps");}
+    if(foreign){const QVector<TokenArm> wanted=sharedOffset?QVector<TokenArm>{TokenArm::Original,TokenArm::ProjectedEven,TokenArm::ProjectedOdd}:QVector<TokenArm>{TokenArm::Original,TokenArm::Identity,TokenArm::ProjectedEven,TokenArm::ProjectedOdd};require(arms==wanted&&!donor&&!interventions&&(sharedOffset||fixedOffset==0),"Unsupported foreign experiment arms or policy");for(auto*w:{&foreign->even,&foreign->odd})require(w->dtype=="BF16"&&w->h==1024&&w->f==512&&w->gate.size()==1048576&&w->up.size()==1048576&&w->down.size()==1048576,"Invalid receiver-shaped maps");}
     require(!groups.isEmpty()&&groups.size()<=4&&(groups.size()==1||foreign)&&!arms.isEmpty()&&arms.size()<=4,"Unsupported independent group or condition count");
     const int H=1024,F=512,E=32,T=groups[0].size()-1,C=arms.size(),A=C*groups.size();require(T>=1&&T<=4,"Unsupported per-context length");
     for(const auto&g:groups){require(g.size()==T+1,"Independent batch contexts must have equal length");for(int id:g)require(id>=0&&id<49152,"Invalid batch vocabulary ID");}
     if(mixtures)*mixtures=QVector<QJsonArray>(groups.size());
+    if(sharedOffset)*uniformPolicyEvidence=QVector<QJsonArray>(groups.size());
     const U64 plane=U64(H)*F*2;
     const auto embeddings=scoreTensor(src,"model.embed_tokens.weight",{49152,1024},pg);
     using Vector=QVector<double>;using Positions=QVector<Vector>;
@@ -34,9 +36,10 @@ QVector<QJsonObject> forwardGroups(const ScoreSource&src,const QVector<QVector<i
             // Even equal identity conditions run the operators independently.
             const Progress armProgress=pg?Progress([&](const QString&stage,U64 n,U64 limit){return pg(QString("%1 · layer %2 · %3").arg(armName(arms[a%C])).arg(layer).arg(stage),n,limit);}):Progress{};
             causal<<causalPrefix(w,armProgress,branches[a].states);
-            const bool adjust=layer==0&&arms[a%C]==TokenArm::InstructBiased;
-            require(!adjust||interventions,"Missing intervention audit");
-            routed<<fullRoutes(gate,causal[a].routerInput,E,8,adjust?fixedOffset:0,adjust?interventions:nullptr);
+            const bool adjust=layer==0&&(sharedOffset||arms[a%C]==TokenArm::InstructBiased);QJsonArray ownPolicy;
+            require(!adjust||interventions||sharedOffset,"Missing intervention audit");
+            routed<<fullRoutes(gate,causal[a].routerInput,E,8,adjust?fixedOffset:0,adjust?(sharedOffset?&ownPolicy:interventions):nullptr);
+            if(layer==0&&sharedOffset){const int g=a/C;if(a%C==0)(*uniformPolicyEvidence)[g]=ownPolicy;else require((*uniformPolicyEvidence)[g]==ownPolicy,"Raw router evidence differs before substitution under a common policy");}
             if(foreign&&layer==0){int group=a/C,original=group*C;if(a==original){for(int t=0;t<T;t++){const auto&slotsHere=routed[original].ids[t];const auto&weights=routed[original].weights[t];int k=slotsHere.indexOf(0);QJsonArray slotNames,masses;for(int i=0;i<8;i++){slotNames<<slotsHere[i];masses<<weights[i];}(*mixtures)[group].append(QJsonObject{{"position",t},{"slots",slotNames},{"weights",masses},{"selected",k>=0},{"selectedRank",k<0?QJsonValue(QJsonValue::Null):QJsonValue(k+1)},{"selectedWeight",k<0?0.:weights[k]}});}}else require(routed[a].ids==routed[original].ids&&routed[a].weights==routed[original].weights,"Layer-zero receiver route changed before the expert");}
             scheduleForwardUses(uses,arms[a%C],a,layer,routed[a].ids,A);
         }

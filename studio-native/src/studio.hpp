@@ -85,6 +85,7 @@ void showExpertOrbit(const QJsonObject&,std::function<void(const QString&)> focu
 void showTokenRouteField(const QJsonObject&,QWidget*parent=nullptr);
 void showRouterBiasStudy(const QJsonObject&,QWidget*parent=nullptr);
 void showForeignCohort(const QJsonObject&,QWidget*parent=nullptr);
+void showRouterFactorial(const QJsonObject&,QWidget*parent=nullptr);
 void showForeignTrial(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenContrast(const QJsonObject&,QWidget*parent=nullptr);
 void showTokenScore(const QJsonObject&,QWidget*parent=nullptr);
@@ -178,7 +179,7 @@ private:
     void chooseRoutedStudy();
     void chooseCausalReplay();
     void chooseTokenScore();
-    void chooseTokenContrast();void chooseForeignTrial();void chooseForeignCohort();
+    void chooseRouterFactorial();void chooseTokenContrast();void chooseForeignTrial();void chooseForeignCohort();
     void chooseRouterBias();
     QPushButton*tokenScore_=nullptr;
     QPushButton*causalReplay_=nullptr;

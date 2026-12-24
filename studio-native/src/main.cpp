@@ -110,6 +110,7 @@ void verifyRoleTaxonomy(){
 #include "full-score-tests.inc"
 #include "token-contrast-tests.inc"
 #include "route-field-tests.inc"
+#include "router-factorial-tests.inc"
 #include "foreign-token-tests.inc"
 #include "cohort-tests.inc"
 #include "hierarchy-tests.inc"
@@ -128,7 +129,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyForeignTokenTrial(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
     verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
@@ -237,6 +238,7 @@ int main(int argc,char**argv){
     if(args.size()==3){for(auto v:workflowDirectory()["workflows"].toArray())if(v.toObject()["command"]==args[2]){std::cout<<workflowDescription(v.toObject()).toStdString()<<'\n';return 0;}}
     std::cerr<<"Use --help [EXACT_COMMAND] or --workflow-guide --json.\n";return 2;
   }
+  if(argc>=2&&QByteArray(argv[1])=="--foreign-router-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if((a.size()!=6&&a.size()!=7)||(a.size()==7&&a[6]!="--full-logits")){std::cerr<<"Usage: --foreign-router-factorial BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto r=studyRouterFactorial(a[2],a[3],parseReplayTokens(a[4]),checkedRouterBias(a[5]),a.size()==7);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-map"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: --kimi-storage-map INDEX CONFIG SHARD02_HEADER SLICE.bin\n";return 2;}try{auto cat=readCatalog(a[2]);auto meta=readKimiMetadata(cat,a[3],a[4]);auto region=readKimiRegion(cat,meta,a[5]);QJsonArray matrices;for(const auto&m:region.matrix)matrices<<kimiStorageMap(m);QJsonObject result{{"schema","weightlab.kimi-storage-maps/1"},{"regionSHA256",region.sourceDigest},{"wholeShardVerified",false},{"matrices",matrices},{"training",false},{"canStage",false}};std::cout<<QJsonDocument(result).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-storage-block"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=9){std::cerr<<"Usage: --kimi-storage-block INDEX CONFIG SHARD02_HEADER SLICE.bin w1|w2|w3 ROW GROUP\n";return 2;}try{bool x=false,y=false;const int row=a[7].toInt(&x),g=a[8].toInt(&y);require(x&&y,"Use a zero-based row and group");const QStringList roles{"w1","w2","w3"};int k=roles.indexOf(a[6]);require(k>=0,"Select physical matrix w1, w2 or w3");auto cat=readCatalog(a[2]);const auto m=readKimiMetadata(cat,a[3],a[4]);auto data=readKimiRegion(cat,m,a[5]);std::cout<<QJsonDocument(kimiStorageBlock(data,k,row,g)).toJson(QJsonDocument::Compact).constData()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-expert-preflight"){

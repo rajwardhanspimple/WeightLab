@@ -188,6 +188,16 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Probe derived expert outputs. [Offline guide](DERIVED-EXPERT.md).
 
+### Separate router policy from foreign expert content
+
+    weightlab-studio --foreign-router-factorial BASE_INDEX OLMOE_L12_E0.moex ID,ID,... OFFSET [--full-logits]
+
+**Result:** Seven fresh model conditions, exact routing exposure, matched NLL effects and paired interaction per target.
+
+**Limit:** One pinned receiver and source, one fixed L0 score offset. No checkpoint edits, training or evidence of transferable skill.
+
+**In Studio:** Compare router policy versus foreign content. [Offline guide](FOREIGN-ROUTER-FACTORIAL.md).
+
 ### Compare declared cross-width coordinates
 
     weightlab-studio --coordinate-projection SOURCE.moex RECEIVER.moex [VECTORS.json]

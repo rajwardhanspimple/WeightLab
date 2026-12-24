@@ -161,3 +161,5 @@ The preregistered 24-opening run found **no reliable loss improvement for either
 **Portable, derived experts:** [Save a cross-width fixed operator as MOEX v3](docs/DERIVED-EXPERT.md), verify its three matrices against both original archives, or open it independently and probe its stored response. This is a reusable mathematical artifact, not checkpoint staging or established skill translation.
 
 **Kimi range microscope:** [Inspect the actual L1/E0 MXFP4 source words](docs/KIMI-MXFP4.md), from a physical matrix-magnitude map down to a 32-coefficient group, its scale address and selected low/high nibble. Only the verified slice is supported; no Kimi model or expert is run or inserted.
+
+[Router Bench](docs/FOREIGN-ROUTER-FACTORIAL.md) compares original, even, and odd expert content under the same natural or manually offset router, with a separately recomputed identity. It is a read-only controlled experiment.
