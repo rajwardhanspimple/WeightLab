@@ -4242,8 +4242,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 26990,
-        "sha": "55a0795938166e35fa54ed562bdff14bfa1b05e3"
+        "size": 27186,
+        "sha": "7d56ef3a119a96c3528e8fb50609ac04f0054442"
       }
     },
     {
@@ -9536,8 +9536,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 26990,
-          "sha": "55a0795938166e35fa54ed562bdff14bfa1b05e3"
+          "size": 27186,
+          "sha": "7d56ef3a119a96c3528e8fb50609ac04f0054442"
         }
       ]
     },
@@ -12306,8 +12306,8 @@
     {
       "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
       "mode": "100644",
-      "size": 10559,
-      "sha": "f2c5c01e3075568b553cc29fc12cab09ad816686"
+      "size": 14411,
+      "sha": "311f11f3f9ffab434d1a8f3d3dd949e0659bb71f"
     },
     {
       "path": "docs/QA-BROWSER-PHYSICAL-MOE.json",
