@@ -4242,8 +4242,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 26009,
-        "sha": "f9a843131fa4f42f9cda4572a1cff96b784b1f69"
+        "size": 26624,
+        "sha": "d2d084639be78ae72f938f0d4432f26caeae6ec3"
       }
     },
     {
@@ -7112,7 +7112,7 @@
       "newNamedTests": [],
       "decision": "Newer architecture, bug-fix/feature and evidence documentation supersedes old prose for canonical browser; retain old as historical and clearly label synthetic/experimental claims.",
       "activeTargets": [
-        "Development.md"
+        "docs/history/weightsmith-browser/Development.md"
       ]
     },
     {
@@ -7130,7 +7130,7 @@
       "newNamedTests": [],
       "decision": "New schema/layout standard additions match newer v1 browser contract; native v2–v5 separately documented and never implied interoperable.",
       "activeTargets": [
-        "MoE_Arch_Standardization.md"
+        "docs/history/weightsmith-browser/MoE_Arch_Standardization.md"
       ]
     },
     {
@@ -7148,7 +7148,7 @@
       "newNamedTests": [],
       "decision": "Newer development/QA history adds real features and fixes; preserve older historical progress; new root guide references current verification.",
       "activeTargets": [
-        "Progress.md"
+        "docs/history/weightsmith-browser/Progress.md"
       ]
     },
     {
@@ -7202,7 +7202,7 @@
       "newNamedTests": [],
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
-        "metadata.json"
+        "docs/history/weightsmith-browser/metadata.json"
       ]
     },
     {
@@ -9342,10 +9342,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "BUGS.md",
+          "path": "docs/history/weightsmith-browser/BUGS.md",
           "mode": "100644",
-          "size": 19897,
-          "sha": "0ec37cd6db9b13d967c1462d2136df98e2c02abd"
+          "size": 19926,
+          "sha": "daf8d169876a4684151eea203505169f7c334c54"
         }
       ]
     },
@@ -9369,10 +9369,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "CONTEXT.md",
+          "path": "docs/history/weightsmith-browser/CONTEXT.md",
           "mode": "100644",
-          "size": 353768,
-          "sha": "c4ff56759fe013cfe8b2e6fa1ea7d30d7fa9da32"
+          "size": 353797,
+          "sha": "bdccdcb671e0593ae9297e6eaebb3584872cc627"
         }
       ]
     },
@@ -9386,10 +9386,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "CONTEXT_codecs.md",
+          "path": "docs/history/weightsmith-browser/CONTEXT_codecs.md",
           "mode": "100644",
-          "size": 9780,
-          "sha": "81602bebcd2d901c3a2d7fde7b11a43cb29efdee"
+          "size": 9809,
+          "sha": "0f5eab2ae105a3376f8df7baa12fcb52d573a8fe"
         }
       ]
     },
@@ -9403,10 +9403,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "CONTEXT_hfstore.md",
+          "path": "docs/history/weightsmith-browser/CONTEXT_hfstore.md",
           "mode": "100644",
-          "size": 10962,
-          "sha": "c218534551ea806158b9729bf9cca6436872c59d"
+          "size": 10991,
+          "sha": "cc2558602c85438c344d896a39e949525f0efd90"
         }
       ]
     },
@@ -9420,10 +9420,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "CONTEXT_moe.md",
+          "path": "docs/history/weightsmith-browser/CONTEXT_moe.md",
           "mode": "100644",
-          "size": 10812,
-          "sha": "1a3e7d1420c0bd0fc83f8e11a0fe13fa366622a3"
+          "size": 10841,
+          "sha": "f075674220fb20b04652a55b7049d225555f96b6"
         }
       ]
     },
@@ -9437,10 +9437,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "CONTEXT_ui.md",
+          "path": "docs/history/weightsmith-browser/CONTEXT_ui.md",
           "mode": "100644",
-          "size": 9445,
-          "sha": "dd9b7301c3c1f5630f1e93bb0fe08d2e3444b66f"
+          "size": 9474,
+          "sha": "f546fc2c6fd1f698f70d7b897d260d6f08e70d4b"
         }
       ]
     },
@@ -9454,10 +9454,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "Development.md",
+          "path": "docs/history/weightsmith-browser/Development.md",
           "mode": "100644",
-          "size": 52693,
-          "sha": "60a37d9e6f051c5eb1c678179048fc7195bc5e51"
+          "size": 52722,
+          "sha": "54e8b3fc8b7df25aef0759e25c583a831f4516e6"
         }
       ]
     },
@@ -9481,10 +9481,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "MoE_Arch_Standardization.md",
+          "path": "docs/history/weightsmith-browser/MoE_Arch_Standardization.md",
           "mode": "100644",
-          "size": 19902,
-          "sha": "2a031f429b0ad26f116bb2df4960437ae4b80223"
+          "size": 19931,
+          "sha": "81a83a21103c2b73efd9f33b54ae6c0571533149"
         }
       ]
     },
@@ -9498,10 +9498,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "Progress.md",
+          "path": "docs/history/weightsmith-browser/Progress.md",
           "mode": "100644",
-          "size": 48145,
-          "sha": "da9c649a195544ffa2ae646a23102901f70c7822"
+          "size": 48174,
+          "sha": "7312500a960588cf0734cddbaf51b5f2f38ed181"
         }
       ]
     },
@@ -9517,8 +9517,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 26009,
-          "sha": "f9a843131fa4f42f9cda4572a1cff96b784b1f69"
+          "size": 26624,
+          "sha": "d2d084639be78ae72f938f0d4432f26caeae6ec3"
         }
       ]
     },
@@ -9532,10 +9532,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "UNSOLVED_BUGS.md",
+          "path": "docs/history/weightsmith-browser/UNSOLVED_BUGS.md",
           "mode": "100644",
-          "size": 17000,
-          "sha": "cfef1d16e8acbf8dffd5d2e910677082f9ccd8de"
+          "size": 17029,
+          "sha": "99d1763b3a7ea5ceb1382a45f1a89acbf01d4278"
         }
       ]
     },
@@ -9566,10 +9566,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "context-sections/section-A-architecture.md",
+          "path": "docs/history/weightsmith-browser/context-sections/section-A-architecture.md",
           "mode": "100644",
-          "size": 107042,
-          "sha": "c9f3e4e8f65540335b418db8c1bfaaab5cd61505"
+          "size": 107071,
+          "sha": "22e61b692d5c5f105b8793d7e31022caa7a66426"
         }
       ]
     },
@@ -9583,10 +9583,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "context-sections/section-B-changelog.md",
+          "path": "docs/history/weightsmith-browser/context-sections/section-B-changelog.md",
           "mode": "100644",
-          "size": 37686,
-          "sha": "b1495dbd2de039a2f4e2049d5f88c9c614b7ec0a"
+          "size": 37715,
+          "sha": "3c39cade8b05357c6b7c84368833892be9a0a999"
         }
       ]
     },
@@ -9600,10 +9600,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "context-sections/section-C-research.md",
+          "path": "docs/history/weightsmith-browser/context-sections/section-C-research.md",
           "mode": "100644",
-          "size": 41544,
-          "sha": "1a5b34fb47f3efb41d5c4b7688702457268f0f5d"
+          "size": 41573,
+          "sha": "f5e5313ba58a54d76e479777cdce5b488c7a9b04"
         }
       ]
     },
@@ -9617,10 +9617,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "context-sections/section-D-operations.md",
+          "path": "docs/history/weightsmith-browser/context-sections/section-D-operations.md",
           "mode": "100644",
-          "size": 48735,
-          "sha": "f851b5f6954eed5187b30cf989b9e664ccc0ecef"
+          "size": 48764,
+          "sha": "ce5d83bf6ee8ca41652ce628aa2b7bfd13026b62"
         }
       ]
     },
@@ -9634,10 +9634,10 @@
       "decision": "Exact canonical source promoted from uploaded blob. Active original text preserved verbatim below explicit historical/non-training/current QA notice; archived original bytes unchanged.",
       "activeTargets": [
         {
-          "path": "context-sections/section-E-roadmap.md",
+          "path": "docs/history/weightsmith-browser/context-sections/section-E-roadmap.md",
           "mode": "100644",
-          "size": 78899,
-          "sha": "09f9f4cf4a82666939473af1e2492dd82402d585"
+          "size": 78928,
+          "sha": "a5a8d641ba89cf92a71a18e2984b79dd40e82450"
         }
       ]
     },
@@ -10108,7 +10108,7 @@
       "decision": "Exact canonical source promoted from uploaded blob.",
       "activeTargets": [
         {
-          "path": "metadata.json",
+          "path": "docs/history/weightsmith-browser/metadata.json",
           "mode": "100644",
           "size": 444,
           "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728"
@@ -10552,8 +10552,8 @@
         {
           "path": "src/components/ProjectDocsViewer.tsx",
           "mode": "100644",
-          "size": 10118,
-          "sha": "262c9663d8631cd9e689fe95089006d67b596fdf"
+          "size": 10184,
+          "sha": "009b9e9112e09a156191ba675bd230a7a670e84c"
         }
       ]
     },
@@ -11181,8 +11181,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14621,
-          "sha": "cdc70dc7265258a3b9d5052624b7370e7963b188"
+          "size": 14654,
+          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
         }
       ]
     },
@@ -12015,8 +12015,8 @@
     {
       "path": "docs/BROWSER-WORKBENCH.md",
       "mode": "100644",
-      "size": 6541,
-      "sha": "42a3d3a960b2d51504e3f67579c1938574cbfa6a"
+      "size": 6666,
+      "sha": "b610b5d71af6527feb054a7b9d94675c0e102d43"
     },
     {
       "path": "docs/FULL-INTEGRATION.md",
@@ -12311,7 +12311,25 @@
       "mode": "100644",
       "size": 3042,
       "sha": "49c777a9fec454bf50a18a2137ca19cb32fdb177"
+    },
+    {
+      "path": "docs/README.md",
+      "mode": "100644",
+      "size": 7416,
+      "sha": "4c19e8d4eebeb4fe3793a46783bc489dc095520c"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "size": 4724,
+      "sha": "333360eb800996c66ea16f3829b043e01f99c6c3"
+    },
+    {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2522,
+      "sha": "7a5704bab2b090b573b038da5135bb4257d91a39"
     }
   ],
-  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged."
+  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Hosted current-head acceptance and live GUI verification remain separate."
 }

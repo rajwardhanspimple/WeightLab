@@ -9,6 +9,8 @@
 | **Safe hand-off** · [Shared file contract and exact cross-entry test](docs/BROWSER-WORKBENCH.md#native-file-handoff) | You want to export a supported local SafeTensors file from one entry point and inspect it in the other without changing the original. |
 | **Evidence and source integration** · [File mapping and collision decisions](docs/FULL-INTEGRATION.md) · [Native acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md) | You want to review exactly what was preserved, what changed intentionally, and what has actually been tested. |
 
+**Maintainer navigation:** [Repository and documentation index](docs/README.md) · [Contributor quickstart and review checklist](CONTRIBUTING.md) · [Historical browser notes](docs/history/weightsmith-browser/README.md).
+
 ## 1. Run the native desktop application (Windows and Linux)
 
 Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
@@ -67,7 +69,7 @@ For built production assets, run with `NODE_ENV=production` and `bun run start` 
 | [Gradients](src/components/GradientsWorkspace.tsx), [Ablation](src/components/AblationWorkspace.tsx), [Diff & Merge](src/components/DiffMergeWorkspace.tsx), [Metadata & Ledger](src/components/MetadataLedgerWorkspace.tsx) | Attach local/synthetic gradient input, explicitly requested offline arithmetic on a copy; suppress/select, compare/merge tensor content, inspect/edit metadata and journal. No hidden optimizer/training or automatic model overwrite. |
 | [Patch algebra](src/core/patchAlgebra.ts), [layout fingerprint](src/core/layoutFingerprint.ts), [structure verifier](src/core/structureVerifier.ts), [export verification](src/components/ExportVerifyModal.tsx) | Byte-level patch algebra, fingerprints, SHA-256, supported structure and untouched-byte verification, certificates, reviewed new export. |
 | [Hugging Face local proxy](server.ts), [manifest/ranges](src/core/hfProxyCore.ts), [bounded transport](src/core/hfTransport.ts) | Optional explicit local opt-in, immutable revision, exact bounded ranges, no default remote requests; unverified U8 and provisional template geometry distinguished from authenticated observations. |
-| [Progress](Progress.md), [Development](Development.md), [context](CONTEXT.md), [known bugs](BUGS.md), [unsolved bugs](UNSOLVED_BUGS.md), [architecture conventions](MoE_Arch_Standardization.md) | The uploaded project's retained historical development notes; original assertions are source history, not today's acceptance claims. |
+| [Progress](docs/history/weightsmith-browser/Progress.md), [Development](docs/history/weightsmith-browser/Development.md), [context](docs/history/weightsmith-browser/CONTEXT.md), [known bugs](docs/history/weightsmith-browser/BUGS.md), [unsolved bugs](docs/history/weightsmith-browser/UNSOLVED_BUGS.md), [architecture conventions](docs/history/weightsmith-browser/MoE_Arch_Standardization.md) | The uploaded project's retained historical development notes; original assertions are source history, not today's acceptance claims. |
 
 Exact GGUF metadata frames, literal tokenizer UTF-8, exact typed 64-bit fields, framed ONNX names and guarded same-format Save: [Browser framed metadata integrity](docs/BROWSER-FRAMED-METADATA.md) · [independent actual QA](docs/QA-BROWSER-FRAMED-METADATA.json).
 
@@ -188,7 +190,8 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 |---|---|
 | `src/`, `server.ts`, `public/`, `schemas/`, root `package.json` and `bun.lock` | **Canonical active browser workbench**, from the newer uploaded implementation with audited compatibility/security refinements. |
 | `CMakeLists.txt`, `studio-native/` | **Canonical native Windows/Linux application**; C++ source, tests, offline guides, packages. |
-| `scripts/`, `.github/workflows/`, `docs/` | Shared root checks, exact runtime handoff, source identity, and preserved historical research files. |
+| `scripts/`, `.github/workflows/`, `docs/` | Shared root checks, exact runtime handoff, source identity, indexed current guides and preserved historical research. |
+| `docs/history/weightsmith-browser/` | Relocated historical browser notes and inherited inactive AI Studio metadata; original bodies and original uploaded snapshot preserved. |
 | `weightsmith/` | Byte-identical original older browser sources and original Git history; reproducible legacy entry retained but not active root implementation. |
 | `imports/W8SMITH2-/` | Byte-identical newer uploaded snapshot including its original source, docs, logs, generated output and agent configs; archived only, not loaded or executed. Active root code is separately audited. |
 | `archives/`, `notebooks/`, `docs/research/`, `scripts/research/` | Original historical WeightLab material, unchanged. |

@@ -8,7 +8,7 @@ Install Node.js 22.12 or newer (the integration QA pins 24.24.0) and Bun 1.5.0. 
 
 The source retains six original workspaces (Studio, MoE3D, Gradients, Ablation, Diff & Merge, Metadata & Ledger), seven original lenses (model, neuron, heightmap, DAG, heatmap, distribution, grid), original 3D geometry and byte layouts, copy-on-write edits, formats, export, profile/strategy and developed additional research panels. See comprehensive [root README](../README.md) and [actual code](../src/). Root commands, all source tests and bundle budget run on the canonical active implementation, not generated historical dist.
 
-Historical [Development](../Development.md), [Progress](../Progress.md), [architecture conventions](../MoE_Arch_Standardization.md), [CONTEXT sections](../CONTEXT.md) and [known bugs](../BUGS.md) retain original author content. Treat claims contained in them as historical, not current verified performance, model identity or accuracy. [Original weightsmith/](../weightsmith/) remains frozen and independently built/tested for reproducibility.
+Historical [Development](history/weightsmith-browser/Development.md), [Progress](history/weightsmith-browser/Progress.md), [architecture conventions](history/weightsmith-browser/MoE_Arch_Standardization.md), [CONTEXT sections](history/weightsmith-browser/CONTEXT.md) and [known bugs](history/weightsmith-browser/BUGS.md) retain original author content. Treat claims contained in them as historical, not current verified performance, model identity or accuracy. [Original weightsmith/](../weightsmith/) remains frozen and independently built/tested for reproducibility.
 
 ## Native file handoff
 

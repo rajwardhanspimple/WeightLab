@@ -247,7 +247,7 @@ test('EXPX-to-MOEX Draft 2020-12 JSON Schema & GGUF/SafeTensors layout standards
   assert.equal(diskSchema.properties.format.const, 'MOEX');
 
   // 2) Verify standardization report exists and documents GGUF/SafeTensors gate & expert indexing
-  const reportText = fs.readFileSync(path.resolve(process.cwd(), 'MoE_Arch_Standardization.md'), 'utf-8');
+  const reportText = fs.readFileSync(path.resolve(process.cwd(), 'docs/history/weightsmith-browser/MoE_Arch_Standardization.md'), 'utf-8');
   assert.ok(reportText.includes('ffn_gate_inp'));
   assert.ok(reportText.includes('ffn_gate_exps'));
   assert.ok(reportText.includes('e_score_correction_bias'));
