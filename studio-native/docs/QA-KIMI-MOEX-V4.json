@@ -1,0 +1,123 @@
+{
+  "schema": "weightlab.kimi-v4-original-byte-qa/1",
+  "originalRegionSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+  "fileSHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+  "manifestSHA256": "0b7000c41f560f96f628bfcc72177a759080951dde3c1a9fb8a37ab791018c70",
+  "verifiedOriginalBytes": 17547264,
+  "manifestCanonical": true,
+  "parts": [
+    {
+      "name": "w1.weight_packed",
+      "sourceBegin": 1268562960,
+      "sourceEndExclusive": 1274067984,
+      "bytes": 5505024,
+      "sha256": "18868b221a89c81e795e9c44474cd11700f12fd3e2236c635652a482e8ea1782"
+    },
+    {
+      "name": "w1.weight_scale",
+      "sourceBegin": 1274067984,
+      "sourceEndExclusive": 1274412048,
+      "bytes": 344064,
+      "sha256": "b3c8cdbcba0f537334efda479cdc15479f0f8c2e089ab3b9c6c499721ace2a57"
+    },
+    {
+      "name": "w2.weight_packed",
+      "sourceBegin": 1274412048,
+      "sourceEndExclusive": 1279917072,
+      "bytes": 5505024,
+      "sha256": "3f334073724f0978b5136a2edbe7176480164b1a1f919ff01854bce4bfc02307"
+    },
+    {
+      "name": "w2.weight_scale",
+      "sourceBegin": 1279917072,
+      "sourceEndExclusive": 1280261136,
+      "bytes": 344064,
+      "sha256": "29c9401dda0fb369043b157f5043600ea268ea3c7565165b9640bd1c053490e1"
+    },
+    {
+      "name": "w3.weight_packed",
+      "sourceBegin": 1280261136,
+      "sourceEndExclusive": 1285766160,
+      "bytes": 5505024,
+      "sha256": "06b878d184b9c8f73575db7edf8c9b09eee5cab79dbc7ccd1cb6f25d4eb609d7"
+    },
+    {
+      "name": "w3.weight_scale",
+      "sourceBegin": 1285766160,
+      "sourceEndExclusive": 1286110224,
+      "bytes": 344064,
+      "sha256": "6e618753c13f1fe862eabdcbe40884a130f7ccb1db8e84c2302eca5c1849e270"
+    }
+  ],
+  "scope": "Pinned original plane identity and declared source operator, no adapters, router, target authority or inference.",
+  "executableSHA256": "7c527053804fa34440ff2f0aed3f4680c56ed7201435e728a36e8847fd362f85",
+  "localOriginalReplayEqualToExport": true,
+  "standaloneInspectionLocalOriginalReplay": false,
+  "fixedAndCustomRawProbeReceiptsEqual": true,
+  "verifiedRawSampleBytes": 96,
+  "refusals": [
+    "activation.err Unsupported v4 pinned source, operator or packed range contract",
+    "alternate-whitespace.err V4 manifest must use canonical unique-key compact JSON",
+    "duplicate-key.err Duplicate JSON key: canStage",
+    "rehash-foreign-payload.err V4 aggregate payload does not match pinned original source range",
+    "role-swap.err Unsupported v4 pinned source, operator or packed range contract",
+    "shape.err Unsupported v4 pinned source, operator or packed range contract",
+    "stage-authority.err Unsupported v4 pinned source, operator or packed range contract",
+    "trailing.err V4 manifest or payload length mismatch"
+  ],
+  "additionalRefusals": [
+    {
+      "case": "older-reader",
+      "reason": "Expected WeightLab MOEX v2"
+    },
+    {
+      "case": "v4-bridge",
+      "reason": "Expected a verified MOEX v2 or labeled expert interchange"
+    },
+    {
+      "case": "v4-existing",
+      "reason": "Choose a new .moex path; no overwrite"
+    },
+    {
+      "case": "v4-source-plan",
+      "reason": "A verified MOEX v2 archive is required"
+    },
+    {
+      "case": "v4-target-plan",
+      "reason": "Only a single bound SafeTensors target up to 4 GiB is supported"
+    }
+  ],
+  "atomicStageControls": "Genuine late arrival preserved; actual staged cancellation removes temp and returns no result.",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 65,
+      "geometry": "V4 compact receipt geometry dialog QSize(380, 256) minimum QSize(197, 152) viewport QSize(350, 158) body QSize(350, 284) hscroll 0 0 range QRect(2,133 343x25) table viewport QSize(331, 157) last cell QRect(0,126 224x30) copied true proof true"
+    }
+  ],
+  "canStage": false,
+  "training": false,
+  "compactReceiptChecks": {
+    "logicalDialog": [
+      380,
+      256
+    ],
+    "bodyWidthContained": true,
+    "lastSelectedPlaneRangeFullyVisible": true,
+    "firstColumnContained": true,
+    "fullDigestAccessible": true,
+    "clipboardUnchanged": true,
+    "wrapHeadingAndStatus": true,
+    "enforceVerticalContentMinimum": true
+  }
+}

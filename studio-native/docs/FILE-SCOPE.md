@@ -10,3 +10,5 @@ Open **File scope** from the native Studio workspace or its command picker. The 
 The standalone browser workbench and native application are separate entry points. Their labels or extensions alone do not establish interoperability.
 
 - Supported GGUF v2 and v3 sources are physical storage views. Their card explicitly refuses MOEX target staging; actual quantized previews may be encoded raw bytes rather than decoded values.
+
+- A pinned Kimi MOEX v4 is a standalone source-operator capsule with exact range identity, no model or target authority. File scope offers inspect, original replay and mathematical probing.

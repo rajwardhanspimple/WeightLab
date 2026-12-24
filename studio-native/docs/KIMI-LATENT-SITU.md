@@ -15,3 +15,5 @@ Select any stage and vector. The plot uses the **same symmetric scale across all
 The 7168↔3584 layer-wide projections, latent norm, router, other experts, residual stream, model quality, quantized-kernel parity, and a target model's learned basis are **not established**. This result does not make SiTU a valid SwiGLU MOEX or authorize staging. It is mathematical evidence for one verified original range, and a prerequisite for considering any explicitly declared latent mapping.
 
 [Recorded numerical and native checks](QA-KIMI-LATENT-SITU.json) measure six local diagnostic inputs (four fixed, two separately supplied), each compared across all seven stage arrays with a separate reverse-order compensated original-byte reference. No real prompt, corpus or target score was tested.
+
+[Lossless pinned MOEX v4 source](KIMI-MOEX-V4.md) preserves the six authenticated planes and identical mathematical probe without authorizing a target.

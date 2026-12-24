@@ -77,3 +77,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [GPT-NeoX atlas](NEOX-ATLAS.md) classifies explicit stored names, never an inferred inference graph or universal target layout.
 
 [Welcome and source capability QA](WELCOME-WORKSPACE.md) checks native entry choices and exact source classes, including GGUF v2/v3. This is UI and file-type correctness, not a scientific quality run.
+
+[MOEX v4](KIMI-MOEX-V4.md) writes exactly the original verified packed-source planes and an explicit SiTU contract; inspecting a pinned range, replaying originals and fresh mathematical probing are distinct operations. No conversion or target stage.

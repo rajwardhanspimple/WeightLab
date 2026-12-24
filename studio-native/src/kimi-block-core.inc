@@ -1,8 +1,4 @@
 // Pinned transport slice only; this is not a whole-shard digest or model loading contract.
-namespace {
-constexpr U64 KimiBegin=1268562960,KimiEnd=1286110224;
-constexpr auto KimiRegionID="627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684";
-}
 KimiRegion readKimiRegion(const CatalogData&cat,const KimiMetadata&meta,const QString&file,const Progress&pg){
     const auto pre=kimiExpertPreflight(cat,meta,1,0);
     require(pre["knownExpertStorageBytes"].toString()==QString::number(KimiEnd-KimiBegin),"Pinned Kimi L1/E0 descriptor coverage does not match the materialized region");
