@@ -1,0 +1,148 @@
+{
+  "schema": "weightlab.kimi-unit-residual-qa/1",
+  "executableSHA256": "5ef89e59ba796f4920dfb767c00a69fd588855d117282c98026e99c6071cffc8",
+  "sourceRevision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+  "sourceCapsuleSHA256": "943e0f85ec7c72cf99e42bb09385909d028400e4be8b36835d05178d49107b54",
+  "sourceExpertRangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+  "sharedAdapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+  "sharedAdapterOriginalBytes": 102767616,
+  "independentContiguousAndThreePlanePublisherRangesMatched": true,
+  "adapterPlanes": [
+    {
+      "dtype": "BF16",
+      "name": "language_model.model.layers.1.block_sparse_moe.routed_expert_down_proj.weight",
+      "sha256": "630e60eec15d4760f1323987a90177f4e5e03b85570ddac61e3182a036eafcb6",
+      "shape": [
+        3584,
+        7168
+      ],
+      "sourceBegin": "14307344",
+      "sourceEndExclusive": "65687568"
+    },
+    {
+      "dtype": "BF16",
+      "name": "language_model.model.layers.1.block_sparse_moe.routed_expert_norm.weight",
+      "sha256": "fa90ca474be73004c05bef2f09c7da7f1ba4cdf5fcb37b568c0efe8d7cae805d",
+      "shape": [
+        3584
+      ],
+      "sourceBegin": "65687568",
+      "sourceEndExclusive": "65694736"
+    },
+    {
+      "dtype": "BF16",
+      "name": "language_model.model.layers.1.block_sparse_moe.routed_expert_up_proj.weight",
+      "sha256": "54ff8d1747e2bbe177b70a87647bd5e4046d47e6a9b11b942523c833125927cf",
+      "shape": [
+        7168,
+        3584
+      ],
+      "sourceBegin": "65694736",
+      "sourceEndExclusive": "117074960"
+    }
+  ],
+  "workerFixed": {
+    "schema": "weightlab.kimi-unit-residual-independent-qa/1",
+    "expertRangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+    "adapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+    "inputCount": 4,
+    "coordinateCounts": {
+      "input": 28672,
+      "downLatent": 14336,
+      "gate": 12288,
+      "up": 12288,
+      "gateActivated": 12288,
+      "upClipped": 12288,
+      "mixed": 12288,
+      "latentExpertOutput": 14336,
+      "postUnitMixNorm": 14336,
+      "output": 28672
+    },
+    "maxAbsoluteStageErrors": {
+      "input": 0,
+      "downLatent": 0,
+      "gate": 0,
+      "up": 0,
+      "gateActivated": 8.881784197001252e-16,
+      "upClipped": 8.881784197001252e-16,
+      "mixed": 3.552713678800501e-15,
+      "latentExpertOutput": 4.796163466380676e-14,
+      "postUnitMixNorm": 7.979727989493313e-17,
+      "output": 2.498001805406602e-16
+    },
+    "statisticChecks": 80,
+    "scope": "Fixed unit mixing in one original layer slot; reverse compensated raw-byte binary64 reference, no router/aggregate/kernel/quality claim."
+  },
+  "workerCustom": {
+    "schema": "weightlab.kimi-unit-residual-independent-qa/1",
+    "expertRangeSHA256": "627e8079e3ac133a93d922cae5813378a3c8b74dcf984efb3cfc22196453f684",
+    "adapterRangeSHA256": "25d10cd5a2c279a8a9f079ca0125fcec2c74560aaa57c8452bc0be575d4a1d71",
+    "inputCount": 2,
+    "coordinateCounts": {
+      "input": 14336,
+      "downLatent": 7168,
+      "gate": 6144,
+      "up": 6144,
+      "gateActivated": 6144,
+      "upClipped": 6144,
+      "mixed": 6144,
+      "latentExpertOutput": 7168,
+      "postUnitMixNorm": 7168,
+      "output": 14336
+    },
+    "maxAbsoluteStageErrors": {
+      "input": 0,
+      "downLatent": 0,
+      "gate": 0,
+      "up": 0,
+      "gateActivated": 4.440892098500626e-16,
+      "upClipped": 0,
+      "mixed": 1.4210854715202004e-14,
+      "latentExpertOutput": 7.958078640513122e-13,
+      "postUnitMixNorm": 1.0234868508263162e-16,
+      "output": 1.8735013540549517e-16
+    },
+    "statisticChecks": 40,
+    "scope": "Fixed unit mixing in one original layer slot; reverse compensated raw-byte binary64 reference, no router/aggregate/kernel/quality claim."
+  },
+  "workerCoordinatesCompared": 242688,
+  "workerCustomReceiptExactAfterCompactFix": true,
+  "negativeGuards": [
+    {
+      "case": "altered-norm",
+      "reason": "BF16 adapter plane differs from original publisher range"
+    },
+    {
+      "case": "incorrect-size",
+      "reason": "Choose the exact local 102,767,616-byte adapter range, not the shard or six-plane expert capture"
+    },
+    {
+      "case": "latent-width",
+      "reason": "Wrong probe hidden width"
+    },
+    {
+      "case": "legacy-archive",
+      "reason": "Choose the verified pinned v4 capsule; opened identity may have changed"
+    }
+  ],
+  "realCancellation": "Cancelled after authenticated original shared-down work started; no returned report, both source files unchanged.",
+  "nativeSyntheticProofScales": [
+    {
+      "scale": 1,
+      "visualCaptures": 66
+    },
+    {
+      "scale": 1.25,
+      "visualCaptures": 66
+    },
+    {
+      "scale": 1.5,
+      "visualCaptures": 66
+    }
+  ],
+  "training": false,
+  "inference": false,
+  "canStage": false,
+  "scope": "Fixed unit mixture, original BF16 post-latent transform, no actual router, additive contribution, runtime parity or target quality.",
+  "inheritedV4Geometry": "Corrected compact receipt controls; 66 actual visual captures per native synthetic scale; complete real original response JSON byte-identical after rebuild."
+}

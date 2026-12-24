@@ -12,8 +12,8 @@ void showKimiCapsuleReceipt(const QJsonObject&r,QWidget*parent){
 }
 namespace{
 struct KimiLocalFiles{QString index,config,header,slice;bool valid()const{return !index.isEmpty()&&!config.isEmpty()&&!header.isEmpty()&&!slice.isEmpty();}};
-KimiLocalFiles selectKimiLocalFiles(QWidget*parent){
-    KimiLocalFiles f;f.index=QFileDialog::getOpenFileName(parent,"Choose pinned Kimi index",{},"Index (*.json)");if(f.index.isEmpty())return f;f.config=QFileDialog::getOpenFileName(parent,"Choose pinned Kimi config",{},"Config (*.json)");if(f.config.isEmpty())return f;f.header=QFileDialog::getOpenFileName(parent,"Choose pinned shard-02 header",{},"Header (*.json *.bin);;All files (*)");if(f.header.isEmpty())return f;f.slice=QFileDialog::getOpenFileName(parent,"Choose pinned L1/E0 range",{},"Original range (*.bin)");return f;
+KimiLocalFiles selectKimiLocalFiles(QWidget*parent,const QString&rangeTitle="Choose pinned L1/E0 range"){
+    KimiLocalFiles f;f.index=QFileDialog::getOpenFileName(parent,"Choose pinned Kimi index",{},"Index (*.json)");if(f.index.isEmpty())return f;f.config=QFileDialog::getOpenFileName(parent,"Choose pinned Kimi config",{},"Config (*.json)");if(f.config.isEmpty())return f;f.header=QFileDialog::getOpenFileName(parent,"Choose pinned shard-02 header",{},"Header (*.json *.bin);;All files (*)");if(f.header.isEmpty())return f;f.slice=QFileDialog::getOpenFileName(parent,rangeTitle,{},"Original range (*.bin)");return f;
 }
 KimiRegion captureKimiFiles(const KimiLocalFiles&f,const Progress&pg){const auto cat=readCatalog(f.index,pg);auto meta=readKimiMetadata(cat,f.config,f.header);return readKimiRegion(cat,meta,f.slice,pg);}
 }
@@ -32,4 +32,11 @@ void MainWindow::chooseKimiCapsuleReplay(){
 void MainWindow::chooseKimiCapsuleProbe(){
     if(!model_||model_->stale||!model_->kimiLatentCapsule){return;}
     auto path=model_->path,expected=model_->manifestHash;QString inputs;if(!chooseKimiLatentInput(this,inputs))return;auto r=std::make_shared<QJsonObject>();runJob("Checking the saved Kimi capsule and probing latent coordinates…",[=](const Progress&pg){*r=probeKimiCapsule(path,inputs,expected,pg);},[=](QString error){if(!error.isEmpty()){fail(error,false);return;}showKimiLatentResults(*r,this);});
+}
+
+void MainWindow::chooseKimiResidualProbe(){
+    if(!model_||model_->stale||!model_->kimiLatentCapsule){return;}
+    const auto path=model_->path,expected=model_->manifestHash;const auto f=selectKimiLocalFiles(this,"Choose pinned layer-1 shared BF16 adapter range");if(!f.valid())return;
+    QString input;if(!chooseKimiLatentInput(this,input,7168))return;auto r=std::make_shared<QJsonObject>();
+    runJob("Authenticating original adapter planes and computing fixed unit mixing…",[=](const Progress&pg){*r=probeKimiUnitResidual(path,f.index,f.config,f.header,f.slice,input,expected,pg);},[=](QString e){if(!e.isEmpty()){fail(e,false);return;}showKimiLatentResults(*r,this);});
 }

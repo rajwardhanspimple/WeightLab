@@ -176,6 +176,7 @@ private:
     void chooseKimiCapsuleInspect();
     void chooseKimiCapsuleReplay();
     void chooseKimiCapsuleProbe();
+    void chooseKimiResidualProbe();
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;
