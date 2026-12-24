@@ -1,0 +1,11 @@
+# Physical scope decks
+
+On a source with explicitly named encoder/decoder blocks, Stack and Exploded show each observed family as its **own physical deck**, not a single mixed ordinal sequence. Language layers (if present) and the actual non-layer/auxiliary group remain separate. Every rendered role slab comes from its actual stored descriptor group and byte total. Identical ordinal 0 in encoder and decoder remains two distinct selectable group keys. No extra graph edges, fake expert roles, routing or inferred signal-flow topology.
+
+The view shares one row/group layout for face geometry, exploded shelves, labels, exact selection and underlying storage counts. Dense grouped view is bounded by grouping **within** each family, never across family boundaries. Missing roles remain holes. Scope bank headings identify actual observed family counts, and the selected physical scope/name appears above the canvas; exact tensor selection and stored byte metadata remain in the hierarchy and inspector. Scope identifiers are not inferred from arbitrary weights. Sources without explicit encoder/decoder scopes retain the normal existing atlas.
+
+The non-pickable heading and row label paint regions cannot select obscured geometry. Click a visible face, hover for exact stored role/byte identity, orbit, zoom, fit, Focus canvas and Layer drill-down as before. This is native projected 3D storage geometry, not measured token traffic.
+
+See [observed architecture coverage](ARCHITECTURE-COVERAGE.md), [full canvas focus](CANVAS-FOCUS.md), and the separate [measured route field](ROUTE-FIELD.md). The latter now uses four expert cells per page on very short work areas to keep entire rank pairs, including absence, readable; all 32 IDs remain reachable.
+
+[Exact actual and synthetic QA](QA-SCOPE-DECKS.json) verifies official original T5/FLAN all 13/17 scoped groups pickable in both Stack and Exploded on wide and compact 150% layouts, exact role counts 38/51, same-ordinal drill-down isolation, deliberately mixed families and bounded 136-group stress. The measured route-table companion checked all 6,144 cells on a real earlier full receiver result, complete absent values, exact pointer/copy and correct active target/condition; this is not new inference. Optional original-only UI witnesses in tests use the local caller's original files, never bundled weights.

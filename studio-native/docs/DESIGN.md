@@ -29,3 +29,5 @@ The first two-pane revision preserved the selected tensor, but could silently ch
 [First-open source workspace](WELCOME-WORKSPACE.md) replaces the empty three-pane layout with useful native source choices until a real local source opens.
 
 [Full canvas focus](CANVAS-FOCUS.md) expands the actual 3D storage view and restores the hierarchy/inspector with the original camera, filter, selection and user-sized splitter.
+
+[Scoped physical decks](SCOPE-DECKS.md) separate explicitly observed encoder and decoder blocks (even with the same ordinal) instead of mixing them into one stack. Labels derive from the actual projected family bounds and can be suppressed at occluded deep zoom, with full scope counts retained in the caption. Exact stored role colors and physical group bytes remain unchanged.

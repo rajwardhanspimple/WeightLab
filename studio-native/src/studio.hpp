@@ -64,6 +64,7 @@ private:
     bool dragging_=false;
     const Hit* hitAt(QPoint)const;
     QRect paintHitClip_;
+    QVector<QRectF> annotationOcclusion_;
     QVector<Hit>hits_;
     QRectF dataBounds_;
     QSet<int> visibleTensorIds_;
