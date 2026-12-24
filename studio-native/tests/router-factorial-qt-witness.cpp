@@ -1,0 +1,27 @@
+// Optional original-files native UI witness. Never distributes a trained model.
+// BASE.index.json OLMOE-L12E0.moex IDs offset NEW_PRIVATE_DIRECTORY [cancel]
+#include "studio.hpp"
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QProgressDialog>
+#include <QtGui/QClipboard>
+#include <QtGui/QScreen>
+#include <cstdio>
+using namespace wl;
+int main(int argc,char**argv){QApplication app(argc,argv);app.setAttribute(Qt::AA_DontUseNativeDialogs);installTheme(app);auto a=app.arguments();if(a.size()!=6&&a.size()!=7)return 2;bool cancel=a.size()==7&&a[6]=="cancel";QDir out(a[5]);if(!out.exists()||out.exists("receipt.json"))return 2;MainWindow w;w.resize(884,460);w.show();if(!w.openModel(a[1],false))return 3;int orig=w.selectedTensor(),phase=0;bool saved=false;QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(65);
+ auto key=[&](QWidget*o,int k,Qt::KeyboardModifiers mod=Qt::NoModifier){QKeyEvent ev(QEvent::KeyPress,k,mod);app.sendEvent(o,&ev);};
+ QObject::connect(&timer,&QTimer::timeout,[&]{auto fail=[&](int n){std::fprintf(stderr,"factorial Qt phase %d error %d\n",phase,n);app.exit(n);};if(elapsed.elapsed()>900000){fail(20);return;}auto*d=qobject_cast<QDialog*>(app.activeModalWidget());if(!d){if(phase==8&&(!cancel||!w.findChild<QProgressDialog*>())){if(w.selectedTensor()!=orig){fail(18);return;}app.exit(0);}return;}
+ auto button=[&](QString name)->QPushButton*{for(auto*b:d->findChildren<QPushButton*>())if(b->text()==name)return b;return nullptr;};
+ auto combo=[&](QString name)->QComboBox*{for(auto*c:d->findChildren<QComboBox*>())if(c->accessibleName()==name)return c;return nullptr;};
+ if(phase==0&&d->accessibleName()=="Search Studio actions"){auto*q=d->findChild<QLineEdit*>();q->setText("Compare router policy versus foreign content");phase++;key(q,Qt::Key_Return);return;}
+ if(phase==1&&d->accessibleName()=="Configure foreign router factorial"){for(auto*q:d->findChildren<QLineEdit*>()){if(q->accessibleName()=="Factorial receiver token IDs")q->setText(a[3]);else if(q->accessibleName()=="Fixed receiver router score offset")q->setText(a[4]);}auto*b=d->findChild<QDialogButtonBox*>();phase++;QTimer::singleShot(0,b->button(QDialogButtonBox::Ok),&QPushButton::click);return;}
+ if(phase==2&&qobject_cast<QFileDialog*>(d)){auto*q=static_cast<QFileDialog*>(d);QFileInfo target(a[2]);q->setDirectory(target.absolutePath());auto*e=q->findChild<QLineEdit*>("fileNameEdit");if(!e){fail(4);return;}e->setText(target.fileName());if(q->selectedFiles().size()!=1||QFileInfo(q->selectedFiles()[0]).absoluteFilePath()!=target.absoluteFilePath()){fail(13);return;}phase++;QMetaObject::invokeMethod(q,"accept",Qt::QueuedConnection);return;}
+ if(phase==3&&cancel){auto*p=qobject_cast<QProgressDialog*>(d);if(p&&p->labelText().contains("Fixed-offset router")){auto*b=button("Cancel");if(b){phase=8;QTimer::singleShot(0,b,&QPushButton::click);} }return;}
+ if(phase==3&&d->accessibleName()=="Foreign router factorial results"){auto*p=combo("Factorial target"),*map=combo("Foreign coordinate parity"),*policy=combo("Router policy for exact rank view");auto*f=button("Matched 3D");if(!p||!map||!policy||!f||p->count()!=a[3].split(',').size()-1){fail(5);return;}p->setFocus();key(p,Qt::Key_End);map->setFocus();key(map,Qt::Key_Down);policy->setFocus();key(policy,Qt::Key_Up);key(policy,Qt::Key_Down);if(p->currentIndex()!=p->count()-1||map->currentIndex()!=1||policy->currentIndex()!=1||!d->grab().save(out.filePath("factorial.png"))){fail(7);return;}phase++;QTimer::singleShot(0,f,&QPushButton::click);return;}
+ if(phase==4&&d->accessibleName()=="Measured token route field"){auto*mode=combo("Route field condition"),*t=combo("Route field token position");auto*c=button("Copy selected route");QSpinBox*expert=nullptr;for(auto*s:d->findChildren<QSpinBox*>())if(s->accessibleName()=="Exact route expert slot")expert=s;
+ if(!t||t->currentIndex()!=t->count()-1||!mode||mode->currentText()!="Odd · same router"||!c||!expert){fail(8);return;}expert->setFocus();key(expert,Qt::Key_Up);c->click();auto tile=QJsonDocument::fromJson(app.clipboard()->text().toUtf8()).object();auto*sc=d->findChild<QScrollArea*>();if(sc)sc->ensureWidgetVisible(expert);app.processEvents();if(tile["referenceCondition"]!="original-offset"||tile["condition"]!="odd-offset"||tile["expertSlot"]!=1||tile["inputPosition"]!=t->currentIndex()||!d->rect().contains(QRect(expert->mapTo(d,{}),expert->size()))||!d->grab().save(out.filePath("matched-routes.png"))){fail(14);return;}phase++;QTimer::singleShot(0,d,&QDialog::reject);return;}
+ if(phase==5&&d->accessibleName()=="Foreign router factorial results"){auto*c=button("Copy JSON");if(!c||!d->rect().contains(QRect(c->mapTo(d,{}),c->size()))){fail(9);return;}c->click();QByteArray bytes=app.clipboard()->text().toUtf8();auto report=QJsonDocument::fromJson(bytes).object();QFile f(out.filePath("receipt.json"));if(report["schema"]!="weightlab.foreign-router-factorial/1"||report["identityRecomputed"]!=true||report["fixedL0Slot0ScoreOffset"].toDouble()!=a[4].toDouble()||!f.open(QIODevice::WriteOnly|QIODevice::NewOnly)||f.write(bytes)!=bytes.size()){fail(10);return;}saved=true;phase=8;d->reject();}
+ });timer.start();QTimer::singleShot(240,[&]{w.activateWindow();w.setFocus();key(&w,Qt::Key_K,Qt::ControlModifier);});const int ret=app.exec();return ret?ret:(saved||cancel?0:19);}

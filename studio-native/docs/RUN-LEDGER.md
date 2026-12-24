@@ -65,3 +65,5 @@ On that preregistered cohort, neither even nor odd showed a clear benefit: both 
 [Derived MOEX](DERIVED-EXPERT.md) is a new local file, not an edit to either source. Standalone payload verification and original-pair provenance replay have separate receipts. An isolated probe reconstructs the cropped operator from its saved words; it does not establish a useful cross-family basis.
 
 [Kimi MXFP4 source storage](KIMI-MXFP4.md) differs from the metadata-only preflight and the NVFP4 Lens. It needs one pinned six-plane range, not the entire checkpoint, to compute actual coefficient magnitudes and inspect source nibbles. The two CLI outputs are read-only storage evidence, not inference results.
+
+[Matched foreign router bench](FOREIGN-ROUTER-FACTORIAL.md) computes seven independent conditions from verified originals. Separate changing router policy from changing content at that policy. An illustrative difference is not evidence of generally effective transfer.
