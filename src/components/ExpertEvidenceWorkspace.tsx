@@ -5,6 +5,7 @@ import {
   type EvidenceStudy, type ExpertEvidenceView, type EvidenceModelProfile,
 } from '../core/expertEvidence';
 import { REVIEWED_EXPERT_RECEIPTS } from '../core/expertEvidenceReceipts';
+import { MoexContractReference } from './MoexContractReference';
 
 const sourceOnly = '__source_only__';
 const selectClass = 'block w-full min-w-0 rounded border border-[#334155] bg-[#0B111B] px-3 py-2 text-xs text-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE]';
@@ -148,6 +149,7 @@ export function ExpertEvidenceWorkspace() {
         </div>
       </div>
       <ExpertEvidenceReadout view={view} />
+      <MoexContractReference sourceId={sourceId} receiverId={receiverId === sourceOnly ? null : receiverId} />
     </article>
   );
 }

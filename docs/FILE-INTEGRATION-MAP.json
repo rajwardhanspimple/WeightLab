@@ -4238,12 +4238,12 @@
       "sha": "b8273b0d075a8c2f9a0676cbc9a298c0ca8270fd",
       "mode": "100644",
       "size": 3267,
-      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence documentation/navigation.",
+      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence documentation/navigation.; metadata-only MOEX representation reference documentation.",
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 26848,
-        "sha": "8a91ebbfe990c38fbcd02c23839f54d97759717d"
+        "size": 26990,
+        "sha": "55a0795938166e35fa54ed562bdff14bfa1b05e3"
       }
     },
     {
@@ -9531,13 +9531,13 @@
         "mode": "100644",
         "size": 803
       },
-      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence navigation/documentation; original uploaded source retained.",
+      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence navigation/documentation; original uploaded source retained.; read-only MOEX format reference documentation.",
       "activeTargets": [
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 26848,
-          "sha": "8a91ebbfe990c38fbcd02c23839f54d97759717d"
+          "size": 26990,
+          "sha": "55a0795938166e35fa54ed562bdff14bfa1b05e3"
         }
       ]
     },
@@ -12036,8 +12036,8 @@
     {
       "path": "docs/BROWSER-WORKBENCH.md",
       "mode": "100644",
-      "size": 6666,
-      "sha": "b610b5d71af6527feb054a7b9d94675c0e102d43"
+      "size": 6844,
+      "sha": "7d22565825c77030b670e31e19498d96b4cab8f9"
     },
     {
       "path": "docs/FULL-INTEGRATION.md",
@@ -12318,8 +12318,8 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7941,
-      "sha": "f913df0cdc7dced623c703e4daead17db3d246a3"
+      "size": 8080,
+      "sha": "29ea26471d506419399adc332e16c08ea6a0545d"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -12360,8 +12360,8 @@
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 10651,
-      "sha": "567eccdb221f075d35f99581e428a7e0759b7ccc"
+      "size": 10827,
+      "sha": "06fc7d7fefc0e543758017dbb2e8116a284abb53"
     },
     {
       "path": "src/core/expertEvidence.test.ts",
@@ -12372,11 +12372,35 @@
     {
       "path": "docs/EXPERT-COMPATIBILITY-EVIDENCE.md",
       "mode": "100644",
-      "size": 7204,
-      "sha": "7b8792de7d44c5946858e371820a8b3f732b7e3e"
+      "size": 7450,
+      "sha": "92109f7fc5cfc1d54090c383ab5687666f19ce46"
+    },
+    {
+      "path": "src/core/moexContractReference.ts",
+      "mode": "100644",
+      "size": 10960,
+      "sha": "39e1278ed509c8635a35940aa9d5ddd255ae39b8"
+    },
+    {
+      "path": "src/components/MoexContractReference.tsx",
+      "mode": "100644",
+      "size": 6824,
+      "sha": "17867eaae9f5c411ba92330d34a72ac5d991c0ec"
+    },
+    {
+      "path": "src/core/moexContractReference.test.ts",
+      "mode": "100644",
+      "size": 6935,
+      "sha": "72e63f1de15416624e0c8ebb6a1d4fbf6687dbb8"
+    },
+    {
+      "path": "docs/MOEX-CONTRACT-REFERENCE.md",
+      "mode": "100644",
+      "size": 6086,
+      "sha": "2336e67cf55ca87695cdca2cb2b538417b653b27"
     }
   ],
-  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes.",
+  "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
   "retiredCurrentPaths": [
     {
       "path": "imports/W8SMITH2-/.agents/skills/gitnexus-cli/SKILL.md",
