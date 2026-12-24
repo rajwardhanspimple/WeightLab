@@ -1,0 +1,237 @@
+{
+  "schema": "weightlab.readonly-physical-moe-and-panels-qa/1",
+  "candidateBrowserDistManifestSHA256": "f7b00ef3064b01e69aaaaeb7b91709b908ea4a06f75f3134dfdaf21b824e6a55",
+  "sourceParent": {
+    "pr": 97,
+    "head": "2bd5ad0d4ea90ed6bdcceeafa0277e36ce58561f",
+    "tree": "be14a2e3a8f00853c570165c6ef941e003bd52af"
+  },
+  "currentRuntimeSourceDiffOnly": [
+    "src/App.tsx",
+    "src/components/PhysicalMoEWorkspace.tsx",
+    "src/core/physicalMoEInventory.ts",
+    "src/core/physicalMoEInventory.test.ts",
+    "src/components/TopBar.tsx"
+  ],
+  "existingWriterStoreValidatorAndPatchEngineUnchanged": true,
+  "preregisteredIndependentOriginalHeaderOracleSHA256": "9bce5a1b5d863850c2bf9ab96dee8a53582111f5506f8531b10870a92d1b26c7",
+  "originalHeaderOracle": {
+    "graniteInstruct": {
+      "headerSHA256": "e581e46ea7b775bd754b0ea1ee91ab30f4ad433af3c484b6825ace398d26d218",
+      "layers": 24,
+      "expertAxis": 32,
+      "roleRangeRows": 3072,
+      "knownGateUpDownSets": 768,
+      "payloadRequired": false
+    },
+    "olmoeThirdShard": {
+      "headerSHA256": "ff4cdc437da412bfc099adeedd6a12017ceec674453e7ba66a98b9d0757674c7",
+      "localLayers": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "localProjectionRanges": 835,
+      "localRouterRows": 256,
+      "roleRangeRows": 1091,
+      "knownGateUpDownSets": 278,
+      "withRouterSets": 256,
+      "layer11": {
+        "observedSlotsLowerBound": 64,
+        "completeGateUpDownSets": 22,
+        "routerRanges": 0,
+        "slot41DownInterval": [
+          206158040,
+          210352344
+        ]
+      },
+      "browserIndexOnlyEvidence": false,
+      "payloadRequired": false
+    },
+    "qwen36TwoOriginalHeaders": {
+      "headerSHA256": [
+        "69c3b8c645af1e7abc1cd7b02224c7e68571e10e2c15d3b638173d42aa407995",
+        "88769fdfc34f169920bc4130ef6b601399c05c3a5931a5248a6be39750f208b5"
+      ],
+      "sourceLayers": [
+        0,
+        1
+      ],
+      "expertAxis": 256,
+      "routedRanges": 2048,
+      "separateSharedRanges": 8,
+      "roleRangeRows": 2056,
+      "payloadRequired": false
+    },
+    "totalRoleRangeRows": 6219,
+    "runtimeTopKEstablished": false
+  },
+  "independentMixedAuthoredOracle": {
+    "sourceSHA256": "da79e660ea507250b148653647b9e6b870b37e6d9b32ea18490c78e2f4678c6e",
+    "oracleSHA256": "d20ce848efbd6ae276e9765a198d8602ad0e90884b557649e8d5febd6540bf22",
+    "fusedLayer0Ranges": 16,
+    "splitLayer1AtLeastSlots": 6,
+    "splitLayer1Ranges": 4,
+    "stridedLayer2Expert1AddressSet": {
+      "absoluteFirstByte": 2737,
+      "strideBytes": 8,
+      "wordBytes": 4,
+      "wordCount": 3
+    },
+    "ambiguousSquareRouterUnestablished": true,
+    "sharedOnlyLayerNotPromotedToRoutedLayer": true
+  },
+  "priorAcceptedResponsiveBaseline": {
+    "source": "PR #97 exact browser",
+    "1800x1000": {
+      "canvasWidth": 1172,
+      "canvasHeight": 831
+    },
+    "1280x800": {
+      "canvasWidth": 652,
+      "canvasHeight": 614.5
+    },
+    "912x512": {
+      "canvasWidth": 284,
+      "canvasHeight": 326.5,
+      "stageScrollWidth": 590
+    },
+    "760x460": {
+      "canvasWidth": 132,
+      "canvasHeight": 274.5,
+      "stageScrollWidth": 590
+    },
+    "physicalOuterSelectionRetained": true,
+    "noEditOrExportAttempt": true
+  },
+  "readOnlyNewScope": true,
+  "topKUnknown": true,
+  "canEdit": false,
+  "priorBlockedLegacyPath": {
+    "actualEligibleLocalSourceSHA256": "2bdfee24eed2bd6a7ea3ec392449265a8d6088f0df8f053d963694edba1c910e",
+    "previousActualLegacySave": "blocked/unverified due to unknown top-K structure assertion",
+    "blockedGuardChanged": false,
+    "blockedPathRetried": false,
+    "newSaveVerified": false
+  },
+  "localReadOnlyMetadataTests": {
+    "pass": 4,
+    "fail": 0,
+    "skipped": 0
+  },
+  "localTypecheck": true,
+  "localProductionBuild": true,
+  "localBundleBudget": true,
+  "scope": "Local read-only descriptor metadata and view-only panel layout. Exact current GUI and hosted review reported separately. No new writer, patch or validator change; no original payload, new model export, model manipulation, training, runtime routing or generalized compatibility authority.",
+  "localCanonicalCoreIdenticalSuite": {
+    "pass": 280,
+    "fail": 0,
+    "skipped": 0
+  },
+  "readOnlyViewGlobalExportActionHidden": true,
+  "readOnlyViewWriteShortcutsDisabled": true,
+  "currentIndependentActualResponsive": {
+    "wide1800Both": 1172,
+    "wide1800ExplorerHidden": 1464,
+    "wide1280EarlierExplorerHidden": 944,
+    "wide1280Both": 652,
+    "compact912Canvas": 912,
+    "compact912ScrollWidth": 912,
+    "compact912OuterControlRectX": [
+      276,
+      332
+    ],
+    "compact760Canvas": 760,
+    "compact760ScrollWidth": 760,
+    "compactOverlayExclusivity": true,
+    "compactFocusRetainedAcrossWideResize": true,
+    "wideAlt5Restores1172": true,
+    "selectedPhysicalCell": {
+      "outer": 1,
+      "row": 0,
+      "col": 2,
+      "storedValue": 300
+    },
+    "escapeInputGuard": true,
+    "visibleToggleCloses": true
+  },
+  "currentReadOnlyActualEarlierEquivalentUI": {
+    "graniteExact3072": true,
+    "olmoeExact1091": true,
+    "mixedPhysicalAddressExact": true,
+    "globalExportActionAbsent": true,
+    "readOnlyStatusVisible": true,
+    "writeHandoffControlsAbsent": true,
+    "canEdit": false,
+    "topK": null,
+    "noJavaScriptException": true,
+    "noNonlocalRequest": true
+  },
+  "actualCameraPriorExactUI": {
+    "distSHA256": "abfccdeee162b76dae81e3a286ec4ac4171c7e920e12f5d99100173a23ddd617",
+    "actualPointerOrbitChangedPixels": true,
+    "rotatedCropSHA256": "8cfabd4de60c8a2a93d8ffd0a8b1df9f8afb1b1eebe20c5f1a6d6eb691d39820",
+    "focusedWidths": [
+      1800,
+      1280,
+      912,
+      760,
+      1800
+    ],
+    "sameWebGLCanvasDOMInstance": true,
+    "restoreWideX292Width1172": true,
+    "restoredRotatedCropPixelIdentical": true,
+    "physicalCellRetained": {
+      "outer": 1,
+      "row": 0,
+      "col": 2,
+      "storedValue": 300
+    },
+    "noJavaScriptException": true,
+    "noNonlocalRequest": true
+  },
+  "documentationAudit": {
+    "actualNativeCompiledWorkflowCommands": 59,
+    "rootReadmeCommandRows": 59,
+    "missing": 0,
+    "extra": 0,
+    "relativeLinkTargets": {
+      "README": 162,
+      "architectureIndex": 23,
+      "physicalMoEGuide": 5,
+      "responsivePanesGuide": 3,
+      "viewAndEditCapabilityMatrix": 49
+    },
+    "existingLegacyWriterSHA256": "e6e826da2c675404eef0a548f71cbb30ac8f345feaa49a6dd21f3abab1b9654c",
+    "existingStructureVerifierSHA256": "d5a82d8486b75ef2fc70191a3d4f03d771ca95e7da67d0d2c9e8c9a11c5f2e22",
+    "existingStoreSHA256": "57c327e84bf258403e0d919326b47e72e25f41827c0ead3bfead3e4d41e80000",
+    "existingModalSHA256": "11347e553bcdba755c98389b18fec83d4f5b95229400440f36b52129c4cd5227"
+  },
+  "currentExactFinalIndependentAcceptance": {
+    "distSHA256": "f7b00ef3064b01e69aaaaeb7b91709b908ea4a06f75f3134dfdaf21b824e6a55",
+    "all6219HeaderRowsRepeated": true,
+    "mixedPhysicalMetadataRepeated": true,
+    "actualCompactOLMoEClipboard1091Exact": true,
+    "readOnlyGlobalStatusVisible": true,
+    "globalExportButtonAbsent": true,
+    "canEdit": false,
+    "topK": null,
+    "explicitSyntheticDemoDisclosurePreserved": true,
+    "focusThenSameCompactInspectorOpensAndExitsFocus": true,
+    "selectedPhysicalCell": {
+      "outer": 1,
+      "row": 0,
+      "col": 2,
+      "storedValue": 300
+    },
+    "actualFinalResponsiveStageWidths": [
+      912,
+      760
+    ],
+    "wideAlt5RestoreWidth": 1172,
+    "noBlockedActionRetried": true,
+    "finalReceiptSHA256": "600689e0e9e64cb0516383ac82bfeffcdcbc0a29eb68436207ecd1355e500f67"
+  }
+}

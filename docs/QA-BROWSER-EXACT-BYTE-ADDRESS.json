@@ -3,25 +3,57 @@
   "finalBrowserDistManifestSHA256": "014f394818127a8e6d97790ea479b8946e2d9fd616e0ab4b43d76d1a237c985d",
   "actualRankThreeF32": {
     "originalSHA256": "6a3286729cfb5a477add7559c300e95413c1170bd3bc5243315a5433f9514ce1",
-    "shape": [2, 2, 2],
-    "selectedPhysicalCell": [1, 0, 0],
+    "shape": [
+      2,
+      2,
+      2
+    ],
+    "selectedPhysicalCell": [
+      1,
+      0,
+      0
+    ],
     "relativeByte": 16,
     "absoluteByte": 112,
-    "changedRawByte": ["00", "80"],
-    "selectedScalar": [100, 100.0009765625],
+    "changedRawByte": [
+      "00",
+      "80"
+    ],
+    "selectedScalar": [
+      100,
+      100.0009765625
+    ],
     "actualVerifiedNewFileSHA256": "269f790e8a14e84866912468e77738588ee8c86b5bda73b1edc92fcbabdb6e93",
     "otherSevenScalarsUnchanged": true,
     "originalUnchanged": true
   },
   "actualRankThreeQ4_0": {
     "originalSHA256": "08f993ef67fe2463385f67c5daaddcd0f204f8f021beacd00df3a5df876b63c4",
-    "shape": [2, 1, 32],
-    "selectedPhysicalCell": [1, 0, 20],
-    "sharedRepresentativeCell": [1, 0, 4],
+    "shape": [
+      2,
+      1,
+      32
+    ],
+    "selectedPhysicalCell": [
+      1,
+      0,
+      20
+    ],
+    "sharedRepresentativeCell": [
+      1,
+      0,
+      4
+    ],
     "relativeByte": 24,
     "absoluteByte": 120,
-    "changedRawByte": ["C4", "44"],
-    "selectedHighNibbleScalar": [8, -8],
+    "changedRawByte": [
+      "C4",
+      "44"
+    ],
+    "selectedHighNibbleScalar": [
+      8,
+      -8
+    ],
     "sharedLowNibbleScalar": -8,
     "actualVerifiedNewFileSHA256": "0e27e1c32c2b0737fd571c8b392ec255715e23e68123dfcb9c2fea08708b74d8",
     "fullFileBytes": 132,
@@ -30,13 +62,17 @@
   },
   "actualWideF64": {
     "originalSHA256": "8b9136cd14e4c0707525efc6a4228e6753207490df71c53a8524a34ab2aa819f",
-    "selectedPhysicalCell": [0, 0, 1],
+    "selectedPhysicalCell": [
+      0,
+      0,
+      1
+    ],
     "relativeByte": 8,
     "absoluteByte": 90,
     "originalExactRawLE": "7D C3 94 25 AD 49 B2 54",
     "editedExactRawLE": "FD C3 94 25 AD 49 B2 54",
-    "originalExactSourceValue": 1e100,
-    "editedExactSourceValue": 1.0000000000000249e100,
+    "originalExactSourceValue": 1e+100,
+    "editedExactSourceValue": 1.0000000000000249e+100,
     "originalBaselineRemainsExact": true,
     "float32PreviewOverflowSeparatelyDisclosed": true,
     "unsafeDirectFloatEditDisabled": true,
@@ -46,7 +82,11 @@
   },
   "actualUnavailable": {
     "originalSHA256": "5a29d16da94e191179179a2f973aee95f74a869b810556cbd4b7fff1b0177774",
-    "requestedPhysicalCell": [0, 1024, 2048],
+    "requestedPhysicalCell": [
+      0,
+      1024,
+      2048
+    ],
     "loadedOwnRawBytes": 4194304,
     "declaredRawBytes": 33570816,
     "noNeighborOrByteSubstitution": true,
@@ -54,7 +94,33 @@
     "backRetainsRequestedCoordinate": true,
     "originalUnchanged": true
   },
-  "localCanonicalTests": {"pass": 276, "fail": 0, "skipped": 0},
-  "independentActualGUI": {"noJavaScriptException": true, "noNonlocalNetworkRequests": true},
-  "scope": "Actual authored stored F32, Q4_0 and F64 complete independent whole-file raw comparisons; source-specific unavailable refusal. No training, no universal format or physical user PC claim. Hosted gates recorded separately after exact private source review."
+  "localCanonicalTests": {
+    "pass": 276,
+    "fail": 0,
+    "skipped": 0
+  },
+  "independentActualGUI": {
+    "noJavaScriptException": true,
+    "noNonlocalNetworkRequests": true
+  },
+  "scope": "Actual authored stored F32, Q4_0 and F64 complete independent whole-file raw comparisons; source-specific unavailable refusal. No training, no universal format or physical user PC claim. Hosted gates recorded separately after exact private source review.",
+  "acceptedHosted": {
+    "pr": 97,
+    "head": "2bd5ad0d4ea90ed6bdcceeafa0277e36ce58561f",
+    "tree": "be14a2e3a8f00853c570165c6ef941e003bd52af",
+    "runs": {
+      "native": 51617173070,
+      "web": 51617172976
+    },
+    "jobs": {
+      "web": 159543691190,
+      "linuxNative": 159543691220,
+      "windowsNative": 159543691879,
+      "cleanUbuntu": 159545105808,
+      "cleanWindows": 159545749566
+    },
+    "allGreen": true,
+    "independentScopedScore": 99,
+    "notMerged": true
+  }
 }

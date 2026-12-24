@@ -4238,12 +4238,12 @@
       "sha": "b8273b0d075a8c2f9a0676cbc9a298c0ca8270fd",
       "mode": "100644",
       "size": 3267,
-      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.",
+      "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.",
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 24800,
-        "sha": "7dba6e0f23751d79083ff606f7fe3d5b386594b7"
+        "size": 25744,
+        "sha": "b293f7e4d1889fefcc212b1cb017ceb179946a6a"
       }
     },
     {
@@ -9512,13 +9512,13 @@
         "mode": "100644",
         "size": 803
       },
-      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.",
+      "decision": "Rewrite an accurate comprehensive shared project entry, all 55 actual native workflows and browser features.; #84 verified browser physical storage / declared graph correction.; #85 exact metadata/guarded save correction preserving original snapshots.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.",
       "activeTargets": [
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 24800,
-          "sha": "7dba6e0f23751d79083ff606f7fe3d5b386594b7"
+          "size": 25744,
+          "sha": "b293f7e4d1889fefcc212b1cb017ceb179946a6a"
         }
       ]
     },
@@ -10224,13 +10224,13 @@
         "mode": "100644",
         "size": 28590
       },
-      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.",
+      "decision": "Exact canonical source promoted from uploaded blob. Central source telemetry preserves real local disk/HTTP and labels synthetic virtual bytes truthfully.; #87 physical group member and actual source-byte coverage correction preserving older originals.; #90 actual own matrix availability/complete WMAP pattern correction.; #92 actual physical stored matrix coefficient connectivity.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.",
       "activeTargets": [
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 29694,
-          "sha": "969340226221f08d2025c51da14cf8f742a0afea"
+          "size": 34263,
+          "sha": "9d6cc64bfd97370148d99f30b266ea11b05fa219"
         }
       ]
     },
@@ -10666,13 +10666,13 @@
         "mode": "100644",
         "size": 3039
       },
-      "decision": "Retain tabs/export and add local native handoff guidance (no process execution). Native ordinary inspection does not require a binding.",
+      "decision": "Retain tabs/export and add local native handoff guidance (no process execution). Native ordinary inspection does not require a binding.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.",
       "activeTargets": [
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 4908,
-          "sha": "e17c7100373cd87c53a1ce67426ea36e11410513"
+          "size": 5213,
+          "sha": "b4ac505dbb5f921976e751f6a38e038309b2636c"
         }
       ]
     },
@@ -11979,8 +11979,8 @@
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
-      "size": 7241,
-      "sha": "5277c50298e64e959ef9629fc044da73d9693eec"
+      "size": 7938,
+      "sha": "dd43faa32fa040b9e34feb33d886552b2cf2fb7a"
     },
     {
       "path": "docs/BROWSER-FRAMED-METADATA.md",
@@ -12249,8 +12249,50 @@
     {
       "path": "docs/QA-BROWSER-EXACT-BYTE-ADDRESS.json",
       "mode": "100644",
-      "size": 2780,
-      "sha": "a3ddf7d094f792200e227494c83d7a407a31452b"
+      "size": 3546,
+      "sha": "ca472e982f247359cbb8b7627a8263bf8a7e0112"
+    },
+    {
+      "path": "src/components/PhysicalMoEWorkspace.tsx",
+      "mode": "100644",
+      "size": 11155,
+      "sha": "4be90c9a7f4b4d936a5ddabf0f125013e8c89754"
+    },
+    {
+      "path": "src/core/physicalMoEInventory.test.ts",
+      "mode": "100644",
+      "size": 3894,
+      "sha": "3e0b691520d25d1b4dcfc7a17287b4eeedd2519d"
+    },
+    {
+      "path": "src/core/physicalMoEInventory.ts",
+      "mode": "100644",
+      "size": 12672,
+      "sha": "e36bb21a2979d420bb17e9c1c835b3a499450ac3"
+    },
+    {
+      "path": "docs/BROWSER-PHYSICAL-MOE.md",
+      "mode": "100644",
+      "size": 6410,
+      "sha": "464845cafa14020f9ab46164b31ef66eec13faac"
+    },
+    {
+      "path": "docs/BROWSER-STUDIO-PANES.md",
+      "mode": "100644",
+      "size": 3017,
+      "sha": "85ee9a82bdd27302ae3e10603d4afe22f06e30f6"
+    },
+    {
+      "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
+      "mode": "100644",
+      "size": 10559,
+      "sha": "f2c5c01e3075568b553cc29fc12cab09ad816686"
+    },
+    {
+      "path": "docs/QA-BROWSER-PHYSICAL-MOE.json",
+      "mode": "100644",
+      "size": 7603,
+      "sha": "703ff65020e79188a1a5eb09c61885da6b47bd24"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged."
