@@ -408,7 +408,154 @@ test('End-to-end native C++ -> browser workbench artifact parity within float32 
     });
     const svdBrowserGate = decodeTensorBytesToFloat32(svdBrowserRes.nextProjectionBytes.gate!, 'F32', Ftgt * Htgt);
     assert.ok(maxDiff(svdBrowserGate, svdNativeGate) < 1e-5, `svd gate maxDiff=${maxDiff(svdBrowserGate, svdNativeGate)}`);
+
+    // Verify native MOEX v7 archive produced by --align-expert parses read-only in browser moexCodec.ts
+    const { parseMoex, moexArchiveToUnifiedModel, checkMoexInjectionCompatibility } = await import('./moexCodec');
+    const moexBytes = new Uint8Array(readFileSync(outMoexPath));
+    const parsedMoexV7 = await parseMoex(moexBytes, 'aligned-native.moex');
+    assert.equal(parsedMoexV7.verification.valid, true);
+    assert.equal(parsedMoexV7.nativeFormat?.version, 7);
+    assert.equal(parsedMoexV7.nativeFormat?.schema, 'weightlab.moex/7');
+    assert.equal(parsedMoexV7.nativeFormat?.readOnly, true);
+    const unifiedMoexV7 = moexArchiveToUnifiedModel(parsedMoexV7);
+    assert.equal(unifiedMoexV7.isReadOnly, true);
+    assert.equal(unifiedMoexV7.tensors.length, 3);
+    const compat = checkMoexInjectionCompatibility(
+      parsedMoexV7,
+      parsedMoexV7.manifest.experts[0]!,
+      targetMoe,
+      0,
+    );
+    assert.equal(compat.bitExactPossible, false);
+    assert.match(compat.reason, /read-only/i);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
+});
+
+test('parseNativeBasisAlignmentArtifact and transplantCrossArchExpert support asymmetric low_rank (outputRank=6, inputRank=4) without truncation', async () => {
+  const srcHidden = 12;
+  const tgtHidden = 8;
+  const srcIntermediate = 4;
+  const tgtIntermediate = 4;
+  const outputRank = 6;
+  const inputRank = 4;
+
+  // Build deterministic full-rank factor matrices:
+  // inputLeft [12 x 4], inputRight [8 x 4], outputLeft [12 x 6], outputRight [8 x 6]
+  const inputLeftVals: number[] = [];
+  for (let s = 0; s < srcHidden; s++) {
+    for (let r = 0; r < inputRank; r++) {
+      inputLeftVals.push(s === r ? 1 : 0);
+    }
+  }
+  const inputRightVals: number[] = [];
+  for (let t = 0; t < tgtHidden; t++) {
+    for (let r = 0; r < inputRank; r++) {
+      inputRightVals.push(t === r ? 1 : 0);
+    }
+  }
+  const outputLeftVals: number[] = [];
+  for (let s = 0; s < srcHidden; s++) {
+    for (let r = 0; r < outputRank; r++) {
+      outputLeftVals.push(s === r ? 1 : 0);
+    }
+  }
+  const outputRightVals: number[] = [];
+  for (let t = 0; t < tgtHidden; t++) {
+    for (let r = 0; r < outputRank; r++) {
+      outputRightVals.push(t === r ? 1 : 0);
+    }
+  }
+
+  const inLBytes = encodeF32LE(inputLeftVals);
+  const inRBytes = encodeF32LE(inputRightVals);
+  const outLBytes = encodeF32LE(outputLeftVals);
+  const outRBytes = encodeF32LE(outputRightVals);
+
+  const asymArtifact: NativeBasisAlignmentArtifact = {
+    schema: NATIVE_BASIS_ALIGNMENT_SCHEMA,
+    mode: 'whitened_ridge',
+    basisCorrespondence: 'verified-whitened-ridge',
+    calibrated: true,
+    srcHidden,
+    tgtHidden,
+    srcIntermediate,
+    tgtIntermediate,
+    representation: 'low_rank',
+    rank: Math.min(outputRank, inputRank),
+    outputRank,
+    inputRank,
+    matrixDtype: 'F32',
+    neuronMap: [0, 1, 2, 3],
+    operators: {
+      inputLeftB64: toBase64(inLBytes),
+      inputRightB64: toBase64(inRBytes),
+      outputLeftB64: toBase64(outLBytes),
+      outputRightB64: toBase64(outRBytes),
+      inputLeftSHA256: sha256(inLBytes),
+      inputRightSHA256: sha256(inRBytes),
+      outputLeftSHA256: sha256(outLBytes),
+      outputRightSHA256: sha256(outRBytes),
+    },
+  };
+
+  const parsed = await parseNativeBasisAlignmentArtifact(asymArtifact);
+  assert.equal(parsed.rank, 4);
+  assert.equal(parsed.outputRank, 6);
+  assert.equal(parsed.inputRank, 4);
+  assert.equal(parsed.inputLeft?.length, srcHidden * inputRank);
+  assert.equal(parsed.inputRight?.length, tgtHidden * inputRank);
+  assert.equal(parsed.outputLeft?.length, srcHidden * outputRank);
+  assert.equal(parsed.outputRight?.length, tgtHidden * outputRank);
+
+  // Verify signal in coordinates 4 and 5 is preserved in output (down) projection and zeroed in input (gate/up)
+  const srcGate = new Array<number>(srcIntermediate * srcHidden).fill(0);
+  const srcUp = new Array<number>(srcIntermediate * srcHidden).fill(0);
+  const srcDown = new Array<number>(srcHidden * srcIntermediate).fill(0);
+  for (let s = 0; s < 6; s++) {
+    srcGate[s] = s + 1;
+    srcUp[s] = (s + 1) * 0.5;
+    srcDown[s * srcIntermediate + 0] = (s + 1) * 2;
+  }
+
+  const donorModel = buildMoEModel('asym-donor.safetensors', srcHidden, srcIntermediate, srcGate, srcUp, srcDown);
+  const targetModel = buildMoEModel(
+    'asym-target.safetensors',
+    tgtHidden,
+    tgtIntermediate,
+    new Array<number>(tgtIntermediate * tgtHidden).fill(0),
+    new Array<number>(tgtIntermediate * tgtHidden).fill(0),
+    new Array<number>(tgtHidden * tgtIntermediate).fill(0),
+  );
+  const targetMoe = extractMoEArchitecture(targetModel)!;
+
+  const res = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer: targetMoe.layers[0]!,
+    targetExpertIndex: 0,
+    alignmentMethod: 'native_basis_alignment',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    nativeAlignmentArtifact: parsed,
+  });
+
+  const outGate = decodeTensorBytesToFloat32(res.nextProjectionBytes.gate!, 'F32', tgtIntermediate * tgtHidden);
+  const outDown = decodeTensorBytesToFloat32(res.nextProjectionBytes.down!, 'F32', tgtHidden * tgtIntermediate);
+
+  // Gate uses inputRank=4 -> coords 0..3 preserved, coords 4..7 zero
+  assert.deepEqual(Array.from(outGate.slice(0, 8)), [1, 2, 3, 4, 0, 0, 0, 0]);
+  // Down uses outputRank=6 -> rows 0..5 col 0 preserved (no truncation of coords 4, 5!)
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7].map((r) => outDown[r * tgtIntermediate + 0]),
+    [2, 4, 6, 8, 10, 12, 0, 0],
+  );
+
+  // Reject mismatched outputRank byte lengths
+  await assert.rejects(
+    () => parseNativeBasisAlignmentArtifact({ ...asymArtifact, outputRank: 5 }),
+    /outputLeft byte length/,
+  );
 });

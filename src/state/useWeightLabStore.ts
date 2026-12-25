@@ -39,6 +39,10 @@ import type {
   MoEXExtractionResult,
   ParsedMoEXArchive,
 } from '../core/moexCodec';
+import type {
+  NativeBasisAlignmentArtifact,
+  ParsedNativeBasisAlignment,
+} from '../core/nativeAlignmentArtifact';
 import {
   detectModelFormat,
   detectModelFormatFromFile,
@@ -224,6 +228,10 @@ export function useWeightLabStore() {
   const [moexSessionVault, setMoexSessionVault] = useState<
     { id: string; fileName: string; bytes: Uint8Array; archive: ParsedMoEXArchive }[]
   >([]);
+  const [nativeAlignmentArtifact, setNativeAlignmentArtifact] = useState<{
+    fileName: string;
+    parsed: ParsedNativeBasisAlignment;
+  } | null>(null);
   // Phase-3 BYOT offline telemetry (HOPE F matrices + REAP scores imported from a
   // runtime-calibrated sidecar JSON). Per-model: cleared on model switch in activateModel.
   const [byotTelemetry, setByotTelemetry] = useState<ByotTelemetry | null>(null);
@@ -2378,6 +2386,38 @@ export function useWeightLabStore() {
     [getOrLoadDonorModel],
   );
 
+  const importNativeAlignmentArtifact = useCallback(
+    async (file: File): Promise<ParsedNativeBasisAlignment | null> => {
+      const MAX_JSON_BYTES = 256 * 1024 * 1024;
+      if (file.size > MAX_JSON_BYTES) {
+        showToast('error', `Alignment artifact "${file.name}" exceeds 256 MiB JSON limit.`);
+        return null;
+      }
+      try {
+        const [rawText, { parseNativeBasisAlignmentArtifact }] = await Promise.all([
+          file.text(),
+          import('../core/nativeAlignmentArtifact'),
+        ]);
+        const parsed = await parseNativeBasisAlignmentArtifact(rawText);
+        setNativeAlignmentArtifact({ fileName: file.name, parsed });
+        showToast(
+          'success',
+          `Loaded ${file.name}: ${parsed.artifact.mode} (${parsed.representation}, outputRank=${parsed.outputRank}, inputRank=${parsed.inputRank}, ${parsed.srcHidden}→${parsed.tgtHidden})`,
+        );
+        return parsed;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Invalid native alignment artifact: ${msg}`);
+        return null;
+      }
+    },
+    [showToast],
+  );
+
+  const clearNativeAlignmentArtifact = useCallback(() => {
+    setNativeAlignmentArtifact(null);
+  }, []);
+
   const mixCrossArchExpert = useCallback(
     async (options: {
       donorDemoId?: StrategyDonorId;
@@ -2389,6 +2429,7 @@ export function useWeightLabStore() {
       alignmentMethod: CrossArchAlignmentMethod;
       blendAlpha: number;
       tiesTrimPercent?: number;
+      nativeAlignmentArtifact?: string | NativeBasisAlignmentArtifact | ParsedNativeBasisAlignment;
     }) => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
       const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === options.targetLayerIndex);
@@ -2408,6 +2449,10 @@ export function useWeightLabStore() {
       const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
         await loadMoeEngine();
 
+      const resolvedNativeArtifact =
+        options.nativeAlignmentArtifact ??
+        (options.alignmentMethod === 'native_basis_alignment' ? nativeAlignmentArtifact?.parsed : undefined);
+
       const result = await transplantCrossArchExpert({
         donorModel,
         donorLayerIndex: options.donorLayerIndex,
@@ -2420,6 +2465,7 @@ export function useWeightLabStore() {
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
+        nativeAlignmentArtifact: resolvedNativeArtifact,
       });
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
@@ -2847,6 +2893,8 @@ export function useWeightLabStore() {
           expertSliceOverlays: nextSlices,
           layerBinaryOverrides,
           rawOverlays,
+          nativeAlignmentArtifact:
+            op.alignmentMethod === 'native_basis_alignment' ? nativeAlignmentArtifact?.parsed : undefined,
         });
 
         for (const proj of projections) {
@@ -4371,6 +4419,9 @@ export function useWeightLabStore() {
     compareMoeExpertProfiles,
     findBestProfileDonorSlot,
     moexSessionVault,
+    nativeAlignmentArtifact,
+    importNativeAlignmentArtifact,
+    clearNativeAlignmentArtifact,
     extractMoeExpertsToMoex,
     importLocalMoexFile,
     openMoexArchiveInStudio,

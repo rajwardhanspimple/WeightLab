@@ -30,6 +30,10 @@ struct RidgeDiagnostics {
     double outputMaxSingularValue = 0.0;
     int sampleCount = 0;
     int effectiveRank = 0;
+    int outputEffectiveRank = 0;
+    int inputEffectiveRank = 0;
+    bool rankIsLowerBound = false;
+    int rankProbeCap = 0;
     bool usedDualSolver = false;
     bool whitened = false;
     QString whiteningMethod;
@@ -51,6 +55,8 @@ struct BasisAlignmentOperator {
     int srcHidden = 0;
     int tgtHidden = 0;
     int rank = 0;
+    int outputRank = 0;
+    int inputRank = 0;
     bool calibrated = false;
     bool lowRankStored = false;
     QString basisCorrespondence;

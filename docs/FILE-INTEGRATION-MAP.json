@@ -7804,7 +7804,9 @@
       "decision": "New donor options/strategy mappings, declared sign alignment and current source selection, preserve old strategy and weight ratio controls.",
       "activeTargets": [
         "src/components/MoEStrategyPanel.tsx"
-      ]
+      ],
+      "sha": "903bc47459bf6bbaf2a2ec467cb84fee632817f3",
+      "size": 41104
     },
     {
       "path": "src/components/MoEWorkspace.tsx",
@@ -7826,7 +7828,9 @@
       "decision": "Expanded actual custom/live repo choices, roster sort/filter, MoEHealthPanel and deeper diagnostics; explicit static/synthetic/measured distinction and local-only opt-in.",
       "activeTargets": [
         "src/components/MoEWorkspace.tsx"
-      ]
+      ],
+      "sha": "11dd2846d221b30f88f19ce60b4050b684f038ae",
+      "size": 117124
     },
     {
       "path": "src/components/MoEXExtractorPanel.tsx",
@@ -8710,7 +8714,9 @@
       "decision": "Strict manifest schema/no extra roles, physical tensor fingerprints and checks, 64-byte alignment, dense down-column slicing, transposed router, packed raw bit-exact extraction; browser v1 not native v2–v5.",
       "activeTargets": [
         "src/core/moexCodec.ts"
-      ]
+      ],
+      "sha": "726214065439f4c2ae45c702ba8d5abee638f5a0",
+      "size": 108914
     },
     {
       "path": "src/core/neuron3DLayout.ts",
@@ -9054,7 +9060,9 @@
       "decision": "New cancel/retry/live loader, patch ledger conflict/rebuild, certificate recording, deep health/BYOT/HOPE, while all 108 original public returned operation/state properties remain.",
       "activeTargets": [
         "src/state/useWeightLabStore.ts"
-      ]
+      ],
+      "sha": "dd4355db2e3b64f64bb4296b2d4a22dadd304474",
+      "size": 178902
     },
     {
       "path": "tsconfig.json",
@@ -10703,8 +10711,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36737,
-          "sha": "c728b566d3529f3c18e478cdc58f558b90927d5c"
+          "size": 41104,
+          "sha": "903bc47459bf6bbaf2a2ec467cb84fee632817f3"
         }
       ]
     },
@@ -10720,8 +10728,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112303,
-          "sha": "090228a429138b84b2f4c41e686651001cae1bbc"
+          "size": 117124,
+          "sha": "11dd2846d221b30f88f19ce60b4050b684f038ae"
         }
       ]
     },
@@ -11383,8 +11391,8 @@
         {
           "path": "src/core/moex.test.ts",
           "mode": "100644",
-          "size": 21040,
-          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76"
+          "size": 27635,
+          "sha": "2f353576981127e2e07ca20c81f9fb448de6f04e"
         }
       ]
     },
@@ -11417,8 +11425,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 94802,
-          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
+          "size": 108914,
+          "sha": "726214065439f4c2ae45c702ba8d5abee638f5a0"
         }
       ]
     },
@@ -12114,8 +12122,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 178902,
+          "sha": "dd4355db2e3b64f64bb4296b2d4a22dadd304474"
         }
       ]
     },
@@ -12390,8 +12398,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 5820,
+      "sha": "eefef51eebeb5583bdd251f966bc08257aa0e77c"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12852,14 +12860,14 @@
     {
       "path": "src/core/nativeAlignmentArtifact.test.ts",
       "mode": "100644",
-      "size": 16268,
-      "sha": "6c5093614d75eb2ee3b30e64ce541481af55c24b"
+      "size": 21926,
+      "sha": "7f3888bcef87e3d849119986590f8189b9de260a"
     },
     {
       "path": "src/core/nativeAlignmentArtifact.ts",
       "mode": "100644",
-      "size": 13274,
-      "sha": "e788f1fe0c196a4dc2803fb1a5ecf7d529aa64fc"
+      "size": 14424,
+      "sha": "2e7355c16491aaaf46f6c385d3937ab428ee215a"
     },
     {
       "path": "studio-native/docs/BASIS-ALIGNMENT.md",
@@ -12870,26 +12878,26 @@
     {
       "path": "studio-native/src/alignment-core.inc",
       "mode": "100644",
-      "size": 29586,
-      "sha": "1a41b00e4ed5e245b360a9fc68b8e9373cce8f18"
+      "size": 29856,
+      "sha": "d55c79c5e412a4a20637a80a4b25ba906c7b857e"
     },
     {
       "path": "studio-native/src/alignment-tests.inc",
       "mode": "100644",
-      "size": 29781,
-      "sha": "40ece43290208fb385575e42f9034df5398df618"
+      "size": 37631,
+      "sha": "f4d7db75cb3c45b414731572c8400725c074490a"
     },
     {
       "path": "studio-native/src/basis-alignment.cpp",
       "mode": "100644",
-      "size": 40517,
-      "sha": "571c1042b8004ba0beb073bb169dd6ec2f39c985"
+      "size": 43609,
+      "sha": "3efe3a5721db432d99a4f8d69842ccc64509ac49"
     },
     {
       "path": "studio-native/src/basis-alignment.hpp",
       "mode": "100644",
-      "size": 5594,
-      "sha": "ccd2f57b007de2e993b78a5a6024b7b9bb859a84"
+      "size": 5767,
+      "sha": "dfd780181b5e9f88a0085e82f0c67c6811f2a9a4"
     },
     {
       "path": "studio-native/src/expert-matching.hpp",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -31,6 +31,7 @@ import {
   MoEArchitectureInfo,
   MoEHealthReport,
 } from '../core/moeEngine';
+import type { ParsedNativeBasisAlignment } from '../core/nativeAlignmentArtifact';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
 
 type StrategySubTab = 'builder' | 'alignment';
@@ -45,6 +46,9 @@ interface MoEStrategyPanelProps {
   busyLabel: string | null;
   hasCustomDonor?: boolean;
   customDonorLabel?: string;
+  nativeAlignmentArtifact?: { fileName: string; parsed: ParsedNativeBasisAlignment } | null;
+  onImportNativeAlignmentArtifact?: (file: File) => Promise<ParsedNativeBasisAlignment | null>;
+  onClearNativeAlignmentArtifact?: () => void;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
   buildMoeLayerAlignmentMap: (donorDemoId: StrategyDonorId) => Promise<ModelLayerAlignmentMap | null>;
   evaluateMoeAlignedLayerExperts: (
@@ -71,6 +75,7 @@ const STRATEGY_DONOR_OPTIONS: { id: StrategyDonorId; label: string }[] = [
 ];
 
 const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
+  { id: 'native_basis_alignment', label: 'Native Basis Alignment (C++ Artifact)' },
   { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Tap-Fold Sign Align (Unaligned Stride Fold)' },
   { id: 'ties_sign_consensus', label: 'TIES Sign-Consensus Trim' },
   { id: 'salience_subspace_fold', label: 'Salience Subspace Fold' },
@@ -86,6 +91,9 @@ export function MoEStrategyPanel({
   busyLabel,
   hasCustomDonor = false,
   customDonorLabel,
+  nativeAlignmentArtifact = null,
+  onImportNativeAlignmentArtifact,
+  onClearNativeAlignmentArtifact,
   onSelectExpert,
   buildMoeLayerAlignmentMap,
   evaluateMoeAlignedLayerExperts,
@@ -119,6 +127,11 @@ export function MoEStrategyPanel({
   const [expertInputDrafts, setExpertInputDrafts] = useState<Record<string, string>>({});
   const [linkedRatioRules, setLinkedRatioRules] = useState<Record<string, boolean>>({});
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
+  const nativeArtifactInputRef = useRef<HTMLInputElement | null>(null);
+  const usesNativeBasisAlignment = useMemo(
+    () => rules.some((r) => r.enabled && r.alignmentMethod === 'native_basis_alignment'),
+    [rules],
+  );
 
   // UB-016: Sync strategy name & preset rules whenever the loaded MoE model changes
   useEffect(() => {
@@ -686,6 +699,73 @@ export function MoEStrategyPanel({
             <span>Add Custom Expert Layer Rule</span>
           </button>
 
+          {usesNativeBasisAlignment && (
+            <div
+              className="p-3 rounded border border-[#06B6D4]/40 bg-[#0B0F17] space-y-2 text-[11px] font-mono"
+              data-testid="strategy-native-alignment-picker"
+            >
+              <input
+                ref={nativeArtifactInputRef}
+                type="file"
+                accept=".json,application/json"
+                aria-label="Upload native basis alignment JSON artifact for strategy"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file && onImportNativeAlignmentArtifact) {
+                    void onImportNativeAlignmentArtifact(file);
+                  }
+                }}
+                className="hidden"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#E2E8F0] font-semibold">
+                  Native Basis Alignment Artifact
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => nativeArtifactInputRef.current?.click()}
+                    disabled={!onImportNativeAlignmentArtifact}
+                    className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/50 text-[#22D3EE] text-[10px] cursor-pointer disabled:opacity-40"
+                  >
+                    {nativeAlignmentArtifact ? 'Replace JSON' : 'Upload JSON'}
+                  </button>
+                  {nativeAlignmentArtifact && onClearNativeAlignmentArtifact && (
+                    <button
+                      type="button"
+                      onClick={onClearNativeAlignmentArtifact}
+                      className="px-1.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#94A3B8] text-[10px] cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+              {nativeAlignmentArtifact ? (
+                <div className="space-y-1 text-[10px] text-[#CBD5E1]" data-testid="strategy-native-alignment-summary">
+                  <div className="truncate text-[#E2E8F0]">{nativeAlignmentArtifact.fileName}</div>
+                  <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[#94A3B8]">
+                    <span>mode: {nativeAlignmentArtifact.parsed.artifact.mode}</span>
+                    <span>repr: {nativeAlignmentArtifact.parsed.representation}</span>
+                    <span>
+                      hidden: {nativeAlignmentArtifact.parsed.srcHidden}→{nativeAlignmentArtifact.parsed.tgtHidden}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[#22D3EE]">
+                    <span>outputRank = {nativeAlignmentArtifact.parsed.outputRank}</span>
+                    <span>inputRank = {nativeAlignmentArtifact.parsed.inputRank}</span>
+                    <span>rank = {nativeAlignmentArtifact.parsed.rank}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[10px] text-[#F59E0B] font-sans">
+                  Upload a <code>weightlab.basis-alignment/1</code> JSON artifact to execute Native Basis Alignment rules.
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Compiled Execution Plan & Warnings */}
           <div className="p-3 rounded border border-border-subtle bg-[#101521] space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-mono">
@@ -731,7 +811,12 @@ export function MoEStrategyPanel({
 
             <button
               type="button"
-              disabled={isReadOnly || compiledPlan.operations.length === 0 || Boolean(busyLabel)}
+              disabled={
+                isReadOnly ||
+                compiledPlan.operations.length === 0 ||
+                Boolean(busyLabel) ||
+                (usesNativeBasisAlignment && !nativeAlignmentArtifact)
+              }
               onClick={() => void onExecuteStrategy(compiledPlan)}
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
             >

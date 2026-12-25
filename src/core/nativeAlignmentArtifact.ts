@@ -21,6 +21,10 @@ export interface NativeBasisAlignmentRidgeMetadata {
   outputMaxSingularValue?: number;
   sampleCount: number;
   effectiveRank: number;
+  outputEffectiveRank?: number;
+  inputEffectiveRank?: number;
+  rankIsLowerBound?: boolean;
+  rankProbeCap?: number;
   usedDualSolver?: boolean;
   whitened?: boolean;
   whiteningMethod?: string;
@@ -48,6 +52,10 @@ export interface NativeBasisAlignmentArtifact {
   tgtIntermediate: number;
   representation: 'dense' | 'low_rank';
   rank: number;
+  outputRank?: number;
+  inputRank?: number;
+  rankIsLowerBound?: boolean;
+  rankProbeCap?: number;
   matrixDtype: 'F32' | 'F64';
   neuronMap: number[];
   neuronMatching?: {
@@ -82,11 +90,14 @@ export interface ParsedNativeBasisAlignment {
   tgtIntermediate: number;
   representation: 'dense' | 'low_rank';
   rank: number;
+  outputRank: number;
+  inputRank: number;
   neuronMap: Int32Array;
   // Dense [srcHidden x tgtHidden]
   inputMap?: Float64Array;
   outputMap?: Float64Array;
-  // Low-rank: left [srcHidden x rank], right [tgtHidden x rank]
+  // Low-rank: inputLeft [srcHidden x inputRank], inputRight [tgtHidden x inputRank],
+  //           outputLeft [srcHidden x outputRank], outputRight [tgtHidden x outputRank]
   inputLeft?: Float64Array;
   inputRight?: Float64Array;
   outputLeft?: Float64Array;
@@ -185,9 +196,18 @@ export async function parseNativeBasisAlignmentArtifact(
   const tgtHidden = assertPositiveDim(raw.tgtHidden, 'tgtHidden');
   const srcIntermediate = assertPositiveDim(raw.srcIntermediate, 'srcIntermediate');
   const tgtIntermediate = assertPositiveDim(raw.tgtIntermediate, 'tgtIntermediate');
+  const minHidden = Math.min(srcHidden, tgtHidden);
   const rank = assertPositiveDim(raw.rank, 'rank');
-  if (rank > Math.min(srcHidden, tgtHidden)) {
+  if (rank > minHidden) {
     throw new Error(`Native alignment artifact rank ${rank} exceeds min(${srcHidden}, ${tgtHidden})`);
+  }
+  const outputRank = raw.outputRank !== undefined ? assertPositiveDim(raw.outputRank, 'outputRank') : rank;
+  if (outputRank > minHidden) {
+    throw new Error(`Native alignment artifact outputRank ${outputRank} exceeds min(${srcHidden}, ${tgtHidden})`);
+  }
+  const inputRank = raw.inputRank !== undefined ? assertPositiveDim(raw.inputRank, 'inputRank') : rank;
+  if (inputRank > minHidden) {
+    throw new Error(`Native alignment artifact inputRank ${inputRank} exceeds min(${srcHidden}, ${tgtHidden})`);
   }
 
   if (!Array.isArray(raw.neuronMap) || raw.neuronMap.length !== tgtIntermediate) {
@@ -244,6 +264,8 @@ export async function parseNativeBasisAlignmentArtifact(
       tgtIntermediate,
       representation: 'dense',
       rank,
+      outputRank,
+      inputRank,
       neuronMap,
       inputMap,
       outputMap,
@@ -254,7 +276,7 @@ export async function parseNativeBasisAlignmentArtifact(
     ops.inputLeftB64,
     ops.inputLeftSHA256,
     srcHidden,
-    rank,
+    inputRank,
     dtype,
     'inputLeft',
   );
@@ -262,7 +284,7 @@ export async function parseNativeBasisAlignmentArtifact(
     ops.inputRightB64,
     ops.inputRightSHA256,
     tgtHidden,
-    rank,
+    inputRank,
     dtype,
     'inputRight',
   );
@@ -270,7 +292,7 @@ export async function parseNativeBasisAlignmentArtifact(
     ops.outputLeftB64,
     ops.outputLeftSHA256,
     srcHidden,
-    rank,
+    outputRank,
     dtype,
     'outputLeft',
   );
@@ -278,7 +300,7 @@ export async function parseNativeBasisAlignmentArtifact(
     ops.outputRightB64,
     ops.outputRightSHA256,
     tgtHidden,
-    rank,
+    outputRank,
     dtype,
     'outputRight',
   );
@@ -290,6 +312,8 @@ export async function parseNativeBasisAlignmentArtifact(
     tgtIntermediate,
     representation: 'low_rank',
     rank,
+    outputRank,
+    inputRank,
     neuronMap,
     inputLeft,
     inputRight,
@@ -387,7 +411,8 @@ export function applyNativeBasisAlignmentToExpert(
   const alignedGate = new Float32Array(targetFfnDim * targetHiddenDim);
   const alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
   const alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
-  const scratch = parsed.representation === 'low_rank' ? new Float64Array(parsed.rank) : null;
+  const inputScratch = parsed.representation === 'low_rank' ? new Float64Array(parsed.inputRank) : null;
+  const outputScratch = parsed.representation === 'low_rank' ? new Float64Array(parsed.outputRank) : null;
 
   for (let k = 0; k < targetFfnDim; k++) {
     const sk = parsed.neuronMap[k]!;
@@ -401,18 +426,18 @@ export function applyNativeBasisAlignmentToExpert(
     } else {
       projectRowLowRank(
         srcGate, srcOff, srcHiddenDim,
-        parsed.inputLeft!, parsed.inputRight!, parsed.rank,
-        alignedGate, dstOff, targetHiddenDim, scratch!,
+        parsed.inputLeft!, parsed.inputRight!, parsed.inputRank,
+        alignedGate, dstOff, targetHiddenDim, inputScratch!,
       );
       projectRowLowRank(
         srcUp, srcOff, srcHiddenDim,
-        parsed.inputLeft!, parsed.inputRight!, parsed.rank,
-        alignedUp, dstOff, targetHiddenDim, scratch!,
+        parsed.inputLeft!, parsed.inputRight!, parsed.inputRank,
+        alignedUp, dstOff, targetHiddenDim, inputScratch!,
       );
       projectRowLowRank(
         srcDownT, srcOff, srcHiddenDim,
-        parsed.outputLeft!, parsed.outputRight!, parsed.rank,
-        alignedDownT, dstOff, targetHiddenDim, scratch!,
+        parsed.outputLeft!, parsed.outputRight!, parsed.outputRank,
+        alignedDownT, dstOff, targetHiddenDim, outputScratch!,
       );
     }
   }
