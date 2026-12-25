@@ -11081,8 +11081,8 @@
         {
           "path": "src/core/hfProxyCore.test.ts",
           "mode": "100644",
-          "size": 19520,
-          "sha": "ae8ac4435934658a6de4bb56597c6f31c9bf793f"
+          "size": 26796,
+          "sha": "1814d53aa398e74817987ec3b94b986b87920fef"
         }
       ]
     },
@@ -11098,8 +11098,8 @@
         {
           "path": "src/core/hfProxyCore.ts",
           "mode": "100644",
-          "size": 59726,
-          "sha": "fd07322ff1ccfacc364b0114d72f9beb70104ab0"
+          "size": 61104,
+          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
         }
       ]
     },
@@ -11149,8 +11149,8 @@
         {
           "path": "src/core/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17841,
-          "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be"
+          "size": 17758,
+          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93"
         }
       ]
     },
@@ -11183,8 +11183,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 24146,
-          "sha": "8fb8e57225763e77dfcde5b5477361e8566a9369"
+          "size": 33812,
+          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
         }
       ]
     },
@@ -11200,8 +11200,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107069,
-          "sha": "4640651a22a264db33469fbecf4b71747ff46608"
+          "size": 107017,
+          "sha": "d9bdd126a084136229b42ee1a40ea9a9094795ee"
         }
       ]
     },
@@ -11370,8 +11370,8 @@
         {
           "path": "src/core/phase0-moeEngine.test.ts",
           "mode": "100644",
-          "size": 20443,
-          "sha": "b57c250d93d5dd33f6578f291d6a9b56304d1c77"
+          "size": 20360,
+          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004"
         }
       ]
     },
@@ -11693,8 +11693,8 @@
         {
           "path": "src/core/phase4-quant.test.ts",
           "mode": "100644",
-          "size": 19864,
-          "sha": "9cd953d5355d3d2c02d3aa1e9cf8b005a292e193"
+          "size": 24302,
+          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09"
         }
       ]
     },
@@ -11761,8 +11761,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 113850,
-          "sha": "1041d5a3a994b82b1894d80789adea2cb070a4c5"
+          "size": 124284,
+          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
         }
       ]
     },
@@ -11931,8 +11931,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 31545,
-          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
+          "size": 34942,
+          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
         }
       ]
     },
@@ -12354,14 +12354,14 @@
     {
       "path": "src/core/hfTransport.test.ts",
       "mode": "100644",
-      "size": 3274,
-      "sha": "967ac375fb7692d718fd25d54c202e28b3648824"
+      "size": 4500,
+      "sha": "e6cae8985a025b0e86c277c9d3773d567e65b64b"
     },
     {
       "path": "src/core/hfTransport.ts",
       "mode": "100644",
-      "size": 4022,
-      "sha": "55432f0f13bef9c0e92bf5159559f9e06808fb49"
+      "size": 5150,
+      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
     },
     {
       "path": "src/core/matrixEvidence.test.ts",
@@ -12626,6 +12626,12 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
     },
     {
       "path": "src/components/ResponsiveToolbar.tsx",
