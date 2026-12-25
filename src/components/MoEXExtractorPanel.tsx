@@ -34,6 +34,8 @@ import {
   ParsedMoEXArchive,
 } from '../core/moexCodec';
 import { UnifiedModel } from '../core/types';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 
 export interface MoEXVaultEntry {
   id: string;
@@ -93,6 +95,8 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
   onInjectMoexExpert,
   onOpenArchiveInStudio,
 }) => {
+  const announce = useAnnounce();
+  const lastAnnouncedVaultIdRef = useRef<string | null>(null);
   const detected = useMemo(
     () => detectModelMoEFamily(model, moeArchitecture),
     [model, moeArchitecture],
@@ -164,6 +168,24 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
       selectedLayer,
     );
   }, [activeVaultEntry, activeArchiveExpert, moeArchitecture, selectedLayer]);
+
+  useEffect(() => {
+    if (!activeVaultEntry) {
+      lastAnnouncedVaultIdRef.current = null;
+      return;
+    }
+    if (lastAnnouncedVaultIdRef.current === activeVaultEntry.id) return;
+    lastAnnouncedVaultIdRef.current = activeVaultEntry.id;
+    const { bitExactVerified, checkedTensors } = activeVaultEntry.archive.verification;
+    if (bitExactVerified) {
+      announce(
+        `${activeVaultEntry.fileName}: bit-exact verified across ${checkedTensors} tensors.`,
+        'polite',
+      );
+    } else {
+      announce(`${activeVaultEntry.fileName}: integrity check failed.`, 'assertive');
+    }
+  }, [activeVaultEntry, announce]);
 
   const handleExtract = async (downloadImmediately: boolean) => {
     setExtracting(true);
@@ -607,18 +629,16 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
               {/* Active .moex Cryptographic Verification & Details */}
               {activeVaultEntry && activeArchiveExpert && (
                 <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
-                  <div
-                    className={`px-2.5 py-1.5 rounded border flex items-center justify-between text-[11px] font-mono ${
-                      activeVaultEntry.archive.verification.bitExactVerified
-                        ? 'border-[#10B981]/45 bg-[#10B981]/10 text-[#34D399]'
-                        : 'border-[#F43F5E]/45 bg-[#F43F5E]/10 text-[#FDA4AF]'
-                    }`}
+                  <InlineAlert
+                    severity={activeVaultEntry.archive.verification.bitExactVerified ? 'success' : 'error'}
+                    announceMode="none"
+                    className="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono"
                   >
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       {activeVaultEntry.archive.verification.bitExactVerified ? (
-                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                       ) : (
-                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       <span>
                         {activeVaultEntry.archive.verification.bitExactVerified
@@ -629,7 +649,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     <span className="text-[10px] tabular-nums">
                       {activeVaultEntry.archive.verification.checkedTensors} tensors
                     </span>
-                  </div>
+                  </InlineAlert>
 
                   {/* Metadata Summary */}
                   <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
@@ -704,15 +724,13 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
 
                   {/* Compatibility & Direct Lossless Splice */}
                   {injectionCompat && (
-                    <div
-                      className={`p-2 rounded border text-[10px] font-mono ${
-                        injectionCompat.bitExactPossible
-                          ? 'border-[#06B6D4]/40 bg-[#06B6D4]/10 text-[#A5F3FC]'
-                          : 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FDE68A]'
-                      }`}
+                    <InlineAlert
+                      severity={injectionCompat.bitExactPossible ? 'info' : 'warning'}
+                      announceMode="none"
+                      className="p-2 text-[10px] font-mono"
                     >
                       {injectionCompat.reason}
-                    </div>
+                    </InlineAlert>
                   )}
 
                   <div className="grid grid-cols-2 gap-1.5">
@@ -877,6 +895,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                 onClick={() => {
                   void navigator.clipboard?.writeText(JSON.stringify(MOEX_EXPX_JSON_SCHEMA, null, 2));
                   setSchemaCopied(true);
+                  announce('Copied MOEX JSON schema to clipboard.', 'polite');
                   setTimeout(() => setSchemaCopied(false), 1800);
                 }}
                 className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer"
