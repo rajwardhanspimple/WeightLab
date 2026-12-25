@@ -10557,8 +10557,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 40978,
-          "sha": "110704523a30345954c94108cb1f02b3a378e865"
+          "size": 40943,
+          "sha": "fda37f1a3950ec3550afe2fae710ae363ffed230"
         }
       ]
     },
@@ -11220,8 +11220,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14654,
-          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
+          "size": 15927,
+          "sha": "f6f59beec9f4396f7f1992a0eb7d7beb22cddeaf"
         }
       ]
     },
@@ -11237,8 +11237,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 93784,
+          "sha": "96c9d29cbfede52176825a294e656ac3920031c1"
         }
       ]
     },
@@ -11475,8 +11475,8 @@
         {
           "path": "src/core/phase2-live.test.ts",
           "mode": "100644",
-          "size": 28303,
-          "sha": "b6ada568542d2da33006db7df2ca6d9e4d0304db"
+          "size": 28277,
+          "sha": "1f8bf038ac8511c2bca2ec4640ebf516633ca495"
         }
       ]
     },
@@ -12084,8 +12084,8 @@
     {
       "path": "docs/BROWSER-WORKBENCH.md",
       "mode": "100644",
-      "size": 6844,
-      "sha": "7d22565825c77030b670e31e19498d96b4cab8f9"
+      "size": 8252,
+      "sha": "a108e3d4fa16537eb84dd6dfd47c08a245eba224"
     },
     {
       "path": "docs/EXPERT-COMPATIBILITY-EVIDENCE.md",
@@ -12337,7 +12337,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "15cf4f9436c38a57b1aa3022ce2771f0e4a858e3"
+      "sha": "2b068141b1a8049a0369d37e9e29fe88e99530da"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",

@@ -169,14 +169,14 @@ test('extractExpertsToMoex handles multi-expert ranges with 64-byte aligned payl
   assert.ok(tampered.byteLength > MOEX_HEADER_BYTES);
 });
 
-test('checkMoexInjectionCompatibility approves bit-exact splice for matching MoE and flags cross-arch dense Inkling .moex', async () => {
+test('MOEX v1 never authorizes a splice: matching bytes and foreign widths stay read-only', async () => {
   const [qwen, inkling] = await Promise.all([
     loadDemoModel('qwen4_35b_a3b_nvfp4'),
     loadDemoModel('inkling_26b_nvfp4'),
   ]);
   const qwenMoE = extractMoEArchitecture(qwen)!;
 
-  // 1) Matching Qwen expert -> lossless direct splice
+  // 1) Matching synthetic model layouts are not a source/basis/target witness
   const qwenArchiveRes = await extractExpertsToMoex({
     model: qwen,
     moeArch: qwenMoE,
@@ -184,10 +184,12 @@ test('checkMoexInjectionCompatibility approves bit-exact splice for matching MoE
   });
   const qwenArchive = await parseMoex(qwenArchiveRes.bytes, qwenArchiveRes.fileName);
   const matchCompat = checkMoexInjectionCompatibility(qwenArchive, qwenArchive.manifest.experts[0], qwenMoE, 0);
-  assert.equal(matchCompat.mode, 'lossless_direct_splice');
-  assert.equal(matchCompat.bitExactPossible, true);
+  assert.equal(matchCompat.mode, 'layout_match_unverified');
+  assert.equal(matchCompat.bitExactPossible, false);
+  assert.equal(matchCompat.matchedTensorCount, 3);
+  assert.match(matchCompat.reason, /router policy are unverified/);
 
-  // Verify live Copy-on-Write slice injection matches extracted bytes bit-for-bit
+  // Byte equality in a synthetic isolated overlay is possible but not an authorization
   const targetLayer = qwenMoE.layers[0];
   const overlays = new Map<string, Uint8Array>();
   const gEntry = qwenArchive.manifest.experts[0].tensors.find((t) => t.role === 'ffn_gate')!;
@@ -228,6 +230,21 @@ test('checkMoexInjectionCompatibility approves bit-exact splice for matching MoE
   );
   assert.equal(crossCompat.mode, 'cross_arch_subspace_required');
   assert.equal(crossCompat.bitExactPossible, false);
+
+  const missingLayer = checkMoexInjectionCompatibility(qwenArchive, qwenArchive.manifest.experts[0], qwenMoE, 999);
+  assert.equal(missingLayer.mode, 'incompatible');
+  assert.match(missingLayer.reason, /not present/);
+  const foreignRecord = {...qwenArchive.manifest.experts[0]};
+  assert.equal(checkMoexInjectionCompatibility(qwenArchive, foreignRecord, qwenMoE, 0).mode, 'incompatible');
+  const tampered = qwenArchiveRes.bytes.slice();
+  tampered[tampered.length - 1] ^= 1;
+  const corruptArchive = await parseMoex(tampered, 'corrupt.moex');
+  assert.equal(corruptArchive.verification.valid, false);
+  assert.equal(checkMoexInjectionCompatibility(corruptArchive, corruptArchive.manifest.experts[0], qwenMoE, 0).mode, 'incompatible');
+  const sameSizeForeign = {...qwenArchive, manifest: {...qwenArchive.manifest, sourceModel: {...qwenArchive.manifest.sourceModel, fileName: 'other-checkpoint.safetensors'}}};
+  const foreignCompat = checkMoexInjectionCompatibility(sameSizeForeign, sameSizeForeign.manifest.experts[0], qwenMoE, 0);
+  assert.equal(foreignCompat.mode, 'layout_match_unverified');
+  assert.equal(foreignCompat.bitExactPossible, false);
 
   // 3) Convert .moex archive into inspectable UnifiedModel for Studio
   const studioModel = moexArchiveToUnifiedModel(inklingArchive);

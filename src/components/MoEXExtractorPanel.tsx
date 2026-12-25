@@ -702,7 +702,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     ))}
                   </div>
 
-                  {/* Compatibility & Direct Lossless Splice */}
+                  {/* Read-only compatibility assessment */}
                   {injectionCompat && (
                     <div
                       className={`p-2 rounded border text-[10px] font-mono ${
@@ -727,7 +727,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                       <span>
                         {injecting
                           ? 'Splicing…'
-                          : `Inject Losslessly into blk.${selectedLayer} · E${selectedExpert}`}
+                          : `MOEX v1 · target edit unavailable`}
                       </span>
                     </button>
                     <button
