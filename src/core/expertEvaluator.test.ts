@@ -332,3 +332,138 @@ test('generateSwapConfidenceReport flags latent space mismatches between Qwen an
   assert.equal(microConf.confidenceLevel, 'low');
 });
 
+test('KL evaluator multi-band sampling and self-base reuse stay within I/O budget with zero duplicate reads', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(qwen);
+  assert.ok(moeArch, 'Qwen4-35B-A3B should parse as MoE');
+
+  const seenRanges = new Set<string>();
+  const ioStats = { calls: 0, bytes: 0, duplicateCalls: 0, duplicateBytes: 0 };
+  const wrappedSources = new WeakMap<object, NonNullable<(typeof qwen.tensors)[number]['source']>>();
+
+  for (const tensor of qwen.tensors) {
+    if (!tensor.source) continue;
+    let wrapped = wrappedSources.get(tensor.source);
+    if (!wrapped) {
+      const original = tensor.source;
+      const nextWrapped: NonNullable<(typeof qwen.tensors)[number]['source']> = {
+        ...original,
+        readSlice: async (start: number, end: number) => {
+          const len = Math.max(0, end - start);
+          const key = `${start}:${end}`;
+          ioStats.calls += 1;
+          ioStats.bytes += len;
+          if (seenRanges.has(key)) {
+            ioStats.duplicateCalls += 1;
+            ioStats.duplicateBytes += len;
+          } else {
+            seenRanges.add(key);
+          }
+          return original.readSlice(start, end);
+        },
+      };
+      wrappedSources.set(original, nextWrapped);
+      wrapped = nextWrapped;
+    }
+    tensor.source = wrapped;
+  }
+
+  const resetStats = () => {
+    seenRanges.clear();
+    ioStats.calls = 0;
+    ioStats.bytes = 0;
+    ioStats.duplicateCalls = 0;
+    ioStats.duplicateBytes = 0;
+  };
+
+  // 1) Layer 0 self_base: <= 8 MiB, <= 1,600 readSlice calls, 0 duplicate range reads
+  resetStats();
+  const layer0Report = await evaluateLayerExpertsKL({
+    activeModel: qwen,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+  });
+  assert.equal(layer0Report.baselineMode, 'self_base');
+  assert.equal(layer0Report.maxKL, 0);
+  assert.ok(
+    ioStats.bytes <= 8 * 1024 * 1024,
+    `Layer 0 self_base read ${(ioStats.bytes / (1024 * 1024)).toFixed(2)} MiB, expected <= 8 MiB`,
+  );
+  assert.ok(
+    ioStats.calls <= 1600,
+    `Layer 0 self_base issued ${ioStats.calls} readSlice calls, expected <= 1600`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `Layer 0 self_base issued ${ioStats.duplicateCalls} duplicate range reads (${ioStats.duplicateBytes} B), expected 0`,
+  );
+
+  // 2) 48-layer cross-layer self_base trend (8 experts/layer): <= 21 MiB, <= 4,608 calls, 0 duplicates
+  resetStats();
+  const trendReport = await evaluateCrossLayerKLTrend({
+    activeModel: qwen,
+    moeArch,
+    baselineModel: null,
+    samplePerLayer: 8,
+  });
+  assert.equal(trendReport.baselineMode, 'self_base');
+  assert.equal(trendReport.overallMeanKL, 0);
+  assert.ok(
+    ioStats.bytes <= 21 * 1024 * 1024,
+    `48L trend self_base read ${(ioStats.bytes / (1024 * 1024)).toFixed(2)} MiB, expected <= 21 MiB`,
+  );
+  assert.ok(
+    ioStats.calls <= 4608,
+    `48L trend self_base issued ${ioStats.calls} readSlice calls, expected <= 4608`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `48L trend self_base issued ${ioStats.duplicateCalls} duplicate range reads, expected 0`,
+  );
+
+  // 3) Single-projection overlay on expert 0: only that projection reads baseline; untouched projections & experts are not re-read
+  const layer0 = moeArch.layers[0];
+  const gateSlice = await readExpertProjectionBytes(layer0, 'gate', 0);
+  assert.ok(gateSlice);
+  const ablatedGate = transformExpertBinarySlice(
+    gateSlice.rawBytes,
+    gateSlice.tensor.dtype,
+    gateSlice.sliceShape,
+    { kind: 'ablate' },
+  );
+  const gateResolved = resolveMoEProjectionTensor(layer0, 'gate', 0);
+  assert.ok(gateResolved);
+  const expertSliceOverlays = new Map<string, Uint8Array>([
+    [makeExpertSliceKey(gateResolved.tensor.name, 0), ablatedGate.nextBytes],
+  ]);
+  const modifiedExperts = new Map<string, MoEExpertStatus>([[makeExpertIdKey(0, 0), 'edited']]);
+
+  resetStats();
+  const partialReport = await evaluateLayerExpertsKL({
+    activeModel: qwen,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+    modifiedExperts,
+    expertSliceOverlays,
+  });
+  assert.ok(
+    ioStats.calls <= 1600,
+    `Single-projection overlay self_base issued ${ioStats.calls} readSlice calls, expected <= 1600`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `Single-projection overlay self_base issued ${ioStats.duplicateCalls} duplicate range reads, expected 0`,
+  );
+  const e0 = partialReport.expertByIndex.get(0);
+  const e1 = partialReport.expertByIndex.get(1);
+  assert.ok(e0 && e1);
+  assert.ok(e0.klDivergence > 0.05, `Ablated gate on expert 0 should produce KL drift, got ${e0.klDivergence}`);
+  assert.equal(e1.klDivergence, 0, 'Untouched expert 1 should remain at zero KL');
+});
+
+
