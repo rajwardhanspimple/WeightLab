@@ -28,6 +28,14 @@ import { computeLodChannels, computeTensorStats, sha256Bytes, sha256Hex } from '
 const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder('utf-8');
 
+export const MAX_WMAP_TENSORS = 65_536;
+export const MAX_WMAP_DECODED_TILE_BYTES = 512 * 1024 * 1024; // 512 MiB decoded tile budget
+
+export interface ParseWmapOptions {
+  maxTensors?: number;
+  maxDecodedTileBytes?: number;
+}
+
 export interface MoEWmapValidationCheck {
   id: string;
   label: string;
@@ -229,7 +237,14 @@ export async function recordWmap(
  * Parses a standalone .wmap v1 file with zero dependency on the original multi-GB checkpoint.
  * Verifies the 8-byte SHA-256 integrity prefix and reconstructs an interactive 3D/2D model view.
  */
-export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: string): Promise<UnifiedModel> {
+export async function parseWmap(
+  buffer: ArrayBuffer | Uint8Array,
+  fileName: string,
+  options?: ParseWmapOptions,
+): Promise<UnifiedModel> {
+  const maxTensors = options?.maxTensors ?? MAX_WMAP_TENSORS;
+  const maxDecodedTileBytes = options?.maxDecodedTileBytes ?? MAX_WMAP_DECODED_TILE_BYTES;
+
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.byteLength < 32) {
     throw new Error('Invalid .wmap file (< 32 bytes header)');
@@ -248,7 +263,7 @@ export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: stri
   const payloadLen = Number(dv.getBigUint64(16, true));
   const storedPrefix = bytes.subarray(24, 32);
 
-  if (32 + jsonMetaLen + payloadLen > bytes.byteLength) {
+  if (!Number.isSafeInteger(payloadLen) || 32 + jsonMetaLen + payloadLen > bytes.byteLength) {
     throw new Error('Truncated .wmap binary container');
   }
 
@@ -264,6 +279,95 @@ export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: stri
   }
 
   const skeleton = JSON.parse(TEXT_DECODER.decode(jsonBytes)) as WmapSkeleton;
+  if (!skeleton || typeof skeleton !== 'object' || Array.isArray(skeleton) || !Array.isArray(skeleton.tensors)) {
+    throw new Error('Invalid .wmap skeleton: expected tensors array');
+  }
+  if (skeleton.tensors.length > maxTensors) {
+    throw new Error(
+      `WMAP tensor count (${skeleton.tensors.length}) exceeds maximum allowed (${maxTensors})`,
+    );
+  }
+
+  interface ValidatedWmapEntry {
+    tm: WmapTensorManifest;
+    rows: number;
+    cols: number;
+    cellCount: number;
+    chunkByteLen: number;
+    begin: number;
+    end: number;
+  }
+
+  // Phase 1: Validate every tensor entry and tile interval before allocating any Float32Array.
+  const validatedEntries: ValidatedWmapEntry[] = [];
+  for (let i = 0; i < skeleton.tensors.length; i++) {
+    const tm = skeleton.tensors[i] as unknown;
+    if (!tm || typeof tm !== 'object' || Array.isArray(tm)) {
+      throw new Error(`Invalid .wmap tensor entry at index ${i}`);
+    }
+    const manifest = tm as WmapTensorManifest;
+    if (typeof manifest.name !== 'string') {
+      throw new Error(`Invalid .wmap tensor name at index ${i}`);
+    }
+    const dims = manifest.tile_lod_dims as unknown;
+    if (!Array.isArray(dims) || dims.length !== 2) {
+      throw new Error(`Invalid .wmap LOD dimensions for tensor "${manifest.name}"`);
+    }
+    const [r, c] = dims;
+    if (!Number.isSafeInteger(r) || !Number.isSafeInteger(c) || r <= 0 || c <= 0) {
+      throw new Error(`Invalid .wmap LOD dimensions for tensor "${manifest.name}"`);
+    }
+    const cellCount = r * c;
+    const chunkByteLen = cellCount * 3 * 4;
+    if (!Number.isSafeInteger(cellCount) || cellCount <= 0 || !Number.isSafeInteger(chunkByteLen) || chunkByteLen <= 0) {
+      throw new Error(`Invalid .wmap tile size for tensor "${manifest.name}"`);
+    }
+    const begin = manifest.tile_offset;
+    const end = begin + chunkByteLen;
+    if (
+      !Number.isSafeInteger(begin) ||
+      begin < 0 ||
+      !Number.isSafeInteger(end) ||
+      end > payloadBytes.byteLength
+    ) {
+      throw new Error(`Corrupted .wmap tile offset for tensor "${manifest.name}" (out of payload bounds)`);
+    }
+    validatedEntries.push({
+      tm: manifest,
+      rows: r,
+      cols: c,
+      cellCount,
+      chunkByteLen,
+      begin,
+      end,
+    });
+  }
+
+  // Sort a copy of intervals by begin offset to reject overlapping tile byte ranges
+  // (trailing payload bytes after the last tile remain allowed for v2 MoE binaryPatches).
+  const sortedByBegin = [...validatedEntries].sort((a, b) => a.begin - b.begin || a.end - b.end);
+  let cursor = 0;
+  let totalDecodedTileBytes = 0;
+  for (const entry of sortedByBegin) {
+    if (entry.begin < cursor) {
+      throw new Error(
+        `Overlapping .wmap tile ranges detected at tensor "${entry.tm.name}" (${entry.begin} < ${cursor})`,
+      );
+    }
+    totalDecodedTileBytes += entry.chunkByteLen;
+    if (!Number.isSafeInteger(totalDecodedTileBytes) || totalDecodedTileBytes > payloadBytes.byteLength) {
+      throw new Error(
+        `Decoded .wmap tile bytes (${totalDecodedTileBytes}) exceed payload size (${payloadBytes.byteLength})`,
+      );
+    }
+    if (totalDecodedTileBytes > maxDecodedTileBytes) {
+      throw new Error(
+        `Decoded .wmap tile bytes (${totalDecodedTileBytes}) exceed maximum budget (${maxDecodedTileBytes})`,
+      );
+    }
+    cursor = entry.end;
+  }
+
   const tensors: TensorRecord[] = [];
   const byteMapSegments: ByteMapSegment[] = [
     { id: 'wmap_hdr', label: 'WMAP Header (32B)', kind: 'header', byteOffset: 0, byteLength: 32 },
@@ -271,20 +375,8 @@ export async function parseWmap(buffer: ArrayBuffer | Uint8Array, fileName: stri
   ];
 
   const payloadStart = 32 + jsonMetaLen;
-  for (const tm of skeleton.tensors) {
-    const [r, c] = tm.tile_lod_dims;
-    if (!Number.isInteger(r) || !Number.isInteger(c) || r <= 0 || c <= 0) {
-      throw new Error(`Invalid .wmap LOD dimensions for tensor "${tm.name}"`);
-    }
-    const cellCount = r * c;
-    const chunkByteLen = cellCount * 3 * 4;
-    if (
-      !Number.isInteger(tm.tile_offset) ||
-      tm.tile_offset < 0 ||
-      tm.tile_offset + chunkByteLen > payloadBytes.byteLength
-    ) {
-      throw new Error(`Corrupted .wmap tile offset for tensor "${tm.name}" (out of payload bounds)`);
-    }
+  // Phase 2: Allocate and decode tiles in original skeleton.tensors order.
+  for (const { tm, rows: r, cols: c, cellCount, chunkByteLen } of validatedEntries) {
     // Explicit little-endian wire read; accepts ordinary or unaligned Uint8Array/Buffer views.
     const chunkView=new DataView(payloadBytes.buffer,payloadBytes.byteOffset+tm.tile_offset,chunkByteLen),fView=new Float32Array(cellCount*3);
     for(let i=0;i<fView.length;i++)fView[i]=chunkView.getFloat32(i*4,true);
