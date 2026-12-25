@@ -29,7 +29,7 @@ struct Model {
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
-    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false,kimiLatentCapsule=false,kimiResidualWrapper=false,kimiMixture=false;
+    bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false,alignedExpert=false,kimiLatentCapsule=false,kimiResidualWrapper=false,kimiMixture=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;

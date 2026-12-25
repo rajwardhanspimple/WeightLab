@@ -32,6 +32,7 @@ struct RidgeDiagnostics {
     int effectiveRank = 0;
     bool usedDualSolver = false;
     bool whitened = false;
+    QString whiteningMethod;
     QString srcActivationsSHA256;
     QString tgtActivationsSHA256;
 };

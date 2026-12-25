@@ -23,6 +23,7 @@ export interface NativeBasisAlignmentRidgeMetadata {
   effectiveRank: number;
   usedDualSolver?: boolean;
   whitened?: boolean;
+  whiteningMethod?: string;
   srcActivationsSHA256?: string;
   tgtActivationsSHA256?: string;
 }

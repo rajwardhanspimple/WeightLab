@@ -311,7 +311,34 @@ test('End-to-end native C++ -> browser workbench artifact parity within float32 
     const receipt = JSON.parse(receiptRaw);
     assert.equal(receipt.schema, 'weightlab.align-expert-receipt/1');
     assert.equal(receipt.calibrated, true);
+    assert.equal(receipt.basisCorrespondence, 'verified-whitened-ridge');
+    assert.equal(receipt.ridge.whitened, true);
+    assert.equal(receipt.ridge.whiteningMethod, 'diagonal_rms');
     assert.ok(receipt.verification.alignedRelativeL2 < 1e-3);
+
+    // Also verify native MOEX v7 export + --inspect readback contract via CLI
+    const outMoexPath = join(workDir, 'aligned-native.moex');
+    const outMoexArtifactPath = join(workDir, 'aligned-moex-artifact.json');
+    const moexReceiptRaw = execFileSync(nativeBin, [
+      '--align-expert',
+      srcPath,
+      tgtPath,
+      outMoexPath,
+      outMoexArtifactPath,
+      '--mode', 'whitened-ridge',
+      '--activations', actPath,
+      '--lambda', '1e-6',
+      '--dtype', 'F32',
+    ], { encoding: 'utf8', env: { ...process.env, QT_QPA_PLATFORM: 'offscreen' } });
+    const moexReceipt = JSON.parse(moexReceiptRaw);
+    assert.equal(moexReceipt.exportedTarget.format, 'MOEX v7');
+    const inspectMoexRaw = execFileSync(nativeBin, ['--inspect', outMoexPath, 'gate.weight'], {
+      encoding: 'utf8',
+      env: { ...process.env, QT_QPA_PLATFORM: 'offscreen' },
+    });
+    const inspectMoex = JSON.parse(inspectMoexRaw);
+    assert.equal(inspectMoex.format, 'MOEX v7');
+    assert.equal(inspectMoex.tensorCount, 3);
 
     // Load native-exported F32 expert weights
     const nativeAligned = parseSafetensors(readFileSync(outExpertPath), outExpertPath);

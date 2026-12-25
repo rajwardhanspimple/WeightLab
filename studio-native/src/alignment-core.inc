@@ -60,7 +60,7 @@ LoadedSwiGLUExpert loadSwiGLUExpertFromFile(const QString& path, const Progress&
     QFile file(path);
     require(file.open(QIODevice::ReadOnly) && file.size() > 16, readError(path));
     const Model m = readModelOpen(file, path, pg);
-    require(m.verifiedArchive || m.derivedOperator || m.format == "SafeTensors",
+    require(m.verifiedArchive || m.derivedOperator || m.alignedExpert || m.format == "SafeTensors",
             "Alignment input must be a verified MOEX archive or SafeTensors file");
 
     int gateIdx = -1, upIdx = -1, downIdx = -1;
@@ -279,39 +279,41 @@ QJsonObject writeNativeAlignedExpert(const SwiGLUWeights& aligned,
                 stage.write(downBytes) == downBytes.size(),
                 "Cannot write SafeTensors payload");
     } else {
-        // MOEX v3 aligned capsule
+        // MOEX v7 aligned SwiGLU expert capsule (matches readAlignedMoexModel contract)
         QJsonArray chunks;
-        int off = 0;
+        U64 off = 0;
         auto addChunk = [&](const QString& role, const QByteArray& bytes, const QJsonArray& sh, const QString& sha) {
             chunks << QJsonObject{
-                {"role", role}, {"dtype", targetDtype}, {"offset", off},
+                {"role", role}, {"dtype", targetDtype}, {"offset", double(off)},
                 {"length", bytes.size()}, {"shape", sh}, {"sha256", sha}
             };
-            off += bytes.size();
+            off += U64(bytes.size());
         };
         addChunk("gate.weight", gateBytes, gateShape, gateSha);
         addChunk("up.weight", upBytes, gateShape, upSha);
         addChunk("down.weight", downBytes, downShape, downSha);
         const QJsonObject manifest{
-            {"schema", "weightlab.moex/3"},
-            {"profile", DerivationProfile},
+            {"schema", "weightlab.moex/7"},
+            {"profile", AlignedExpertProfile},
             {"alignmentMode", modeStr},
             {"basisCorrespondence", basisCorrespondence},
             {"receiver", QJsonObject{{"hidden", aligned.hidden}, {"intermediate", aligned.intermediate}, {"dtype", targetDtype}}},
             {"chunks", chunks},
+            {"canStage", false},
+            {"router", "not included"},
             {"runtimeWrapperRequired", false},
             {"training", false}
         };
         const QByteArray json = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
         QByteArray prefix(64, '\0');
-        std::memcpy(prefix.data(), "MOEX\x03", 5);
+        std::memcpy(prefix.data(), "MOEX\x07", 5);
         qToLittleEndian<quint32>(quint32(json.size()), reinterpret_cast<uchar*>(prefix.data() + 8));
         std::memcpy(prefix.data() + 12, rawHash(json).constData(), 32);
         require(stage.write(prefix) == prefix.size() && stage.write(json) == json.size() &&
                 stage.write(gateBytes) == gateBytes.size() &&
                 stage.write(upBytes) == upBytes.size() &&
                 stage.write(downBytes) == downBytes.size(),
-                "Cannot write MOEX aligned expert");
+                "Cannot write MOEX v7 aligned expert");
     }
 
     require(stage.flush(), "Failed to flush aligned expert stage");
@@ -321,13 +323,17 @@ QJsonObject writeNativeAlignedExpert(const SwiGLUWeights& aligned,
     // Readback verification before atomic commit
     const Model verified = loadModel(tmpPath, pg);
     require(verified.tensors.size() == 3, "Aligned expert readback tensor count mismatch");
+    if (writeMoex) {
+        require(verified.alignedExpert && verified.format == "MOEX v7",
+                "MOEX v7 aligned expert readback contract mismatch");
+    }
     const QString fileSha = hashFile(tmpPath, pg);
     require(!entryPresent(outPath) && stage.rename(outPath),
             "Output path appeared or commit failed; no overwrite");
     stage.setAutoRemove(false);
 
     return QJsonObject{
-        {"format", writeSafe ? "SafeTensors" : "MOEX"},
+        {"format", writeSafe ? "SafeTensors" : "MOEX v7"},
         {"dtype", targetDtype},
         {"path", QFileInfo(outPath).fileName()},
         {"fileSHA256", fileSha},

@@ -215,13 +215,15 @@ struct RidgeDirectionResult {
     bool usedDual = false;
 };
 
-// Solve T = (X^T X + lambda I)^{-1} X^T Y  in FP64.
+// Solve T = (X^T X + lambda I)^{-1} X^T Y  in FP64 (or explicitly diagonal-RMS-whitened
+// T = D^{-1} (X_w^T X_w + lambda I)^{-1} X_w^T Y where X_w = X D^{-1} when whiten == true).
 // X: [N x dIn], Y: [N x dOut] -> T: [dIn x dOut].
 RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
                                          const RowMatrixXd& Y,
                                          double lambda,
                                          double maxCond,
-                                         int maxRank) {
+                                         int maxRank,
+                                         bool whiten) {
     const Eigen::Index N = X.rows();
     const Eigen::Index dIn = X.cols();
     const Eigen::Index dOut = Y.cols();
@@ -231,14 +233,31 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
     require(std::isfinite(maxCond) && maxCond >= 1.0, "maxConditionNumber must be finite and >= 1");
     require(X.allFinite() && Y.allFinite(), "Non-finite value in calibration activations");
 
+    Eigen::VectorXd invScale;
+    RowMatrixXd Xeff;
+    const RowMatrixXd* Xptr = &X;
+    if (whiten) {
+        invScale.resize(dIn);
+        const double invN = 1.0 / double(N);
+        for (Eigen::Index j = 0; j < dIn; ++j) {
+            const double rms = std::sqrt(X.col(j).squaredNorm() * invN);
+            require(std::isfinite(rms), "Non-finite channel RMS during activation whitening");
+            invScale(j) = (rms > 1e-12) ? (1.0 / rms) : 1.0;
+        }
+        Xeff = X * invScale.asDiagonal();
+        require(Xeff.allFinite(), "Non-finite value in whitened activations");
+        Xptr = &Xeff;
+    }
+    const RowMatrixXd& Xw = *Xptr;
+
     RidgeDirectionResult out;
     const bool useDual = (N < dIn);
     out.usedDual = useDual;
 
     if (useDual) {
         // Primal-dual Woodbury identity:
-        //   (X^T X + lambda I)^{-1} X^T Y = X^T (X X^T + lambda I_N)^{-1} Y
-        Eigen::MatrixXd K = X * X.transpose(); // [N x N]
+        //   (Xw^T Xw + lambda I)^{-1} Xw^T Y = Xw^T (Xw Xw^T + lambda I_N)^{-1} Y
+        Eigen::MatrixXd K = Xw * Xw.transpose(); // [N x N]
         Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(K, Eigen::EigenvaluesOnly);
         require(es.info() == Eigen::Success, "Eigenvalue computation failed on activation Gram matrix");
         const double maxEig = std::max(0.0, es.eigenvalues()(N - 1));
@@ -256,22 +275,26 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
         Eigen::MatrixXd W = llt.solve(Y); // [N x dOut]
         require(W.allFinite(), "Non-finite solution in dual Ridge solve");
 
+        Eigen::MatrixXd unwhitenedXt = whiten
+            ? Eigen::MatrixXd(invScale.asDiagonal() * Xw.transpose())
+            : Eigen::MatrixXd(Xw.transpose());
+
         const bool wantTrunc = (maxRank > 0 && maxRank < int(std::min(dIn, dOut)));
         if (wantTrunc) {
-            auto fac = truncateFactoredProduct(X.transpose(), W.transpose(), maxRank);
+            auto fac = truncateFactoredProduct(unwhitenedXt, W.transpose(), maxRank);
             out.lowRank = true;
             out.effectiveRank = fac.rank;
             out.left = std::move(fac.left);
             out.right = std::move(fac.right);
             out.map = out.left * out.right.transpose();
         } else {
-            out.map = X.transpose() * W;
+            out.map = unwhitenedXt * W;
             out.effectiveRank = int(std::min({N, dIn, dOut}));
         }
     } else {
         // Primal normal equations:
-        //   (X^T X + lambda I) T = X^T Y
-        Eigen::MatrixXd G = X.transpose() * X; // [dIn x dIn]
+        //   (Xw^T Xw + lambda I) Tw = Xw^T Y
+        Eigen::MatrixXd G = Xw.transpose() * Xw; // [dIn x dIn]
         double maxEig = 0.0;
         double minEig = 0.0;
         if (dIn <= 1024) {
@@ -294,11 +317,11 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
         G.diagonal().array() += lambda;
         Eigen::LLT<Eigen::MatrixXd> llt(G);
         require(llt.info() == Eigen::Success, "Cholesky factorization failed on regularized primal Gram matrix");
-        Eigen::MatrixXd rhs = X.transpose() * Y;
-        Eigen::MatrixXd T = llt.solve(rhs);
-        require(T.allFinite(), "Non-finite solution in primal Ridge solve");
+        Eigen::MatrixXd rhs = Xw.transpose() * Y;
+        Eigen::MatrixXd Tw = llt.solve(rhs);
+        require(Tw.allFinite(), "Non-finite solution in primal Ridge solve");
 
-        out.map = T;
+        out.map = whiten ? RowMatrixXd(invScale.asDiagonal() * Tw) : RowMatrixXd(Tw);
         if (maxRank > 0 && maxRank < int(std::min(dIn, dOut))) {
             auto fac = truncateDenseMatrix(out.map, maxRank);
             out.lowRank = true;
@@ -392,18 +415,21 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
             "Activation hidden dimensions outside [1, 8192]");
 
     // Output map: T_out = (H_src^T H_src + lambda I)^{-1} H_src^T H_tgt  [dSrc x dTgt]
-    auto outSol = solveRidgeDirection(hSrc, hTgt, opts.lambda, opts.maxConditionNumber, opts.maxRank);
+    // (or explicitly diagonal-RMS-whitened when opts.whiten == true)
+    auto outSol = solveRidgeDirection(hSrc, hTgt, opts.lambda, opts.maxConditionNumber, opts.maxRank, opts.whiten);
 
     // Input map: T_in = (H_tgt^T H_tgt + lambda I)^{-1} H_tgt^T H_src    [dTgt x dSrc]
     // Stored as P = T_in^T [dSrc x dTgt] so alignedGate = srcGate * P and alignedUp = srcUp * P.
-    auto inSol = solveRidgeDirection(hTgt, hSrc, opts.lambda, opts.maxConditionNumber, opts.maxRank);
+    auto inSol = solveRidgeDirection(hTgt, hSrc, opts.lambda, opts.maxConditionNumber, opts.maxRank, opts.whiten);
 
     BasisAlignmentOperator op;
     op.mode = AlignmentMode::WhitenedRidge;
     op.srcHidden = int(dSrc);
     op.tgtHidden = int(dTgt);
     op.calibrated = true;
-    op.basisCorrespondence = QStringLiteral("verified-whitened-ridge");
+    op.basisCorrespondence = opts.whiten
+        ? QStringLiteral("verified-whitened-ridge")
+        : QStringLiteral("verified-tikhonov-ridge");
     op.outputMap = std::move(outSol.map);
     op.inputMap = inSol.map.transpose();
 
@@ -429,6 +455,7 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
     op.ridge.effectiveRank = op.rank;
     op.ridge.usedDualSolver = outSol.usedDual || inSol.usedDual;
     op.ridge.whitened = opts.whiten;
+    op.ridge.whiteningMethod = opts.whiten ? QStringLiteral("diagonal_rms") : QStringLiteral("none");
     op.ridge.srcActivationsSHA256 = srcActSha;
     op.ridge.tgtActivationsSHA256 = tgtActSha;
     return op;
@@ -687,6 +714,7 @@ QJsonObject buildBasisAlignmentArtifact(
             {QStringLiteral("effectiveRank"), op.ridge.effectiveRank},
             {QStringLiteral("usedDualSolver"), op.ridge.usedDualSolver},
             {QStringLiteral("whitened"), op.ridge.whitened},
+            {QStringLiteral("whiteningMethod"), op.ridge.whiteningMethod},
             {QStringLiteral("srcActivationsSHA256"), op.ridge.srcActivationsSHA256},
             {QStringLiteral("tgtActivationsSHA256"), op.ridge.tgtActivationsSHA256}
         };

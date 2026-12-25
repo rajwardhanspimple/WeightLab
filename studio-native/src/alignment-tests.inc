@@ -90,12 +90,75 @@ void verifyBasisAlignment(const QString& tmpDir) {
         RowMat Hill(4, 6);
         Hill.setZero();
         Hill(0, 0) = 1e8;
-        AlignmentOptions strictCond;
-        strictCond.lambda = 1e-4;
-        strictCond.maxConditionNumber = 1e10;
+        AlignmentOptions strictCondUnwhitened;
+        strictCondUnwhitened.lambda = 1e-4;
+        strictCondUnwhitened.maxConditionNumber = 1e10;
+        strictCondUnwhitened.whiten = false;
         threw = false;
-        try { fitWhitenedRidgeAlignment(Hill, Hill.leftCols(4), strictCond); } catch (...) { threw = true; }
-        assertTest(threw, "Ridge rejects ill-conditioned system exceeding maxConditionNumber");
+        try { fitWhitenedRidgeAlignment(Hill, Hill.leftCols(4), strictCondUnwhitened); } catch (...) { threw = true; }
+        assertTest(threw, "Unwhitened Ridge rejects ill-conditioned system exceeding maxConditionNumber");
+
+        AlignmentOptions strictCondWhitened;
+        strictCondWhitened.lambda = 1e-12;
+        strictCondWhitened.maxConditionNumber = 1e10;
+        strictCondWhitened.whiten = true;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(Hill, Hill.leftCols(4), strictCondWhitened); } catch (...) { threw = true; }
+        assertTest(threw, "Whitened Ridge rejects ill-conditioned system exceeding maxConditionNumber");
+    }
+
+    // 2b. Explicit diagonal RMS whitening behavior and accurate whitening labels
+    {
+        const int N = 16;
+        const int d = 4;
+        RowMat Hsrc(N, d);
+        RowMat Htgt(N, d);
+        // Heterogeneous channel scales spanning 4 orders of magnitude (100x vs 0.01x)
+        const double scales[d]{100.0, 1.0, 0.01, 0.01};
+        Eigen::MatrixXd trueT(d, d);
+        trueT << 0.5, -0.2, 0.1, 0.0,
+                 0.0,  0.8, 0.3,-0.1,
+                 0.2,  0.0, 0.9, 0.4,
+                -0.1,  0.3,-0.2, 0.7;
+        for (int i = 0; i < N; ++i) {
+            for (int j = 0; j < d; ++j) {
+                const double base = std::sin(double((i + 1) * (j + 2) * 7 + i * 5) * 0.37) +
+                                    0.4 * std::cos(double((i + 3) * (j + 1) * 11) * 0.29);
+                Hsrc(i, j) = base * scales[j];
+            }
+        }
+        Htgt = Hsrc * trueT;
+
+        AlignmentOptions whitenedOpts;
+        whitenedOpts.mode = AlignmentMode::WhitenedRidge;
+        whitenedOpts.lambda = 1e-3;
+        whitenedOpts.whiten = true;
+        const BasisAlignmentOperator opW = fitWhitenedRidgeAlignment(Hsrc, Htgt, whitenedOpts);
+        assertTest(opW.ridge.whitened && opW.ridge.whiteningMethod == "diagonal_rms",
+                   "Whitened Ridge records explicit diagonal_rms whitening");
+        assertTest(opW.basisCorrespondence == "verified-whitened-ridge",
+                   "Whitened Ridge sets verified-whitened-ridge correspondence");
+
+        AlignmentOptions unwhitenedOpts;
+        unwhitenedOpts.mode = AlignmentMode::WhitenedRidge;
+        unwhitenedOpts.lambda = 1e-3;
+        unwhitenedOpts.whiten = false;
+        const BasisAlignmentOperator opU = fitWhitenedRidgeAlignment(Hsrc, Htgt, unwhitenedOpts);
+        assertTest(!opU.ridge.whitened && opU.ridge.whiteningMethod == "none",
+                   "Unwhitened Ridge records whitened=false and whiteningMethod=none");
+        assertTest(opU.basisCorrespondence == "verified-tikhonov-ridge" &&
+                   !opU.basisCorrespondence.contains("whitened"),
+                   "Unwhitened Ridge does not label result as whitened");
+
+        // On small-scale channels (rows 2..3 of T_out), diagonal RMS whitening avoids
+        // catastrophic shrinkage and achieves much lower operator error than unwhitened Ridge.
+        const double errW = (opW.outputMap.bottomRows(2) - trueT.bottomRows(2)).norm();
+        const double errU = (opU.outputMap.bottomRows(2) - trueT.bottomRows(2)).norm();
+        assertTest((opW.outputMap - opU.outputMap).norm() > 0.1,
+                   "Whitened and unwhitened Ridge produce distinct operators on heterogeneously scaled features");
+        assertTest(errW < 0.1 && errW < errU * 0.2,
+                   QString("Whitened Ridge should recover small-scale channels far more accurately than unwhitened (errW=%1, errU=%2)")
+                       .arg(errW).arg(errU));
     }
 
     // 3. High-dimensional 7168 -> 2048 and 3584 -> 2048 whitened Ridge + low-rank SVD solves
@@ -282,6 +345,51 @@ void verifyBasisAlignment(const QString& tmpDir) {
         assertTest(exportedModel.format == "SafeTensors" && exportedModel.tensors.size() == 3, "Exported SafeTensors readback");
         assertTest(hashFile(outExpert) == receipt["exportedTarget"].toObject()["fileSHA256"].toString(),
                    "Exported SafeTensors SHA-256 matches receipt");
+
+        // Verify native MOEX v7 export passes full round-trip readback, sampling, scope, and tamper rejection
+        const QString outMoex = QDir(tmpDir).filePath("aligned-target.moex");
+        const QString outMoexArtifact = QDir(tmpDir).filePath("aligned-moex-artifact.json");
+        const QJsonObject moexReceipt = alignExpertOffline(
+            srcPath, tgtPath, outMoex, outMoexArtifact, "whitened-ridge", actPath, 1e-6, 0, "F32", {});
+        assertTest(moexReceipt["exportedTarget"].toObject()["format"] == "MOEX v7",
+                   "MOEX export receipt reports MOEX v7 format");
+        const Model moexModel = loadModel(outMoex);
+        assertTest(moexModel.format == "MOEX v7" && moexModel.alignedExpert && !moexModel.derivedOperator &&
+                   !moexModel.verifiedArchive && !moexModel.editableCheckpoint() && moexModel.tensors.size() == 3,
+                   "Exported MOEX v7 round-trip readback contract");
+        assertTest(moexModel.tensors[0].name == "gate.weight" && moexModel.tensors[0].dtype == "F32" &&
+                   moexModel.tensors[0].shape == QVector<U64>({U64(Ftgt), U64(Htgt)}) &&
+                   moexModel.tensors[2].name == "down.weight" &&
+                   moexModel.tensors[2].shape == QVector<U64>({U64(Htgt), U64(Ftgt)}),
+                   "Exported MOEX v7 tensor names, dtype, and shapes");
+        assertTest(hashFile(outMoex) == moexReceipt["exportedTarget"].toObject()["fileSHA256"].toString(),
+                   "Exported MOEX v7 SHA-256 matches receipt");
+        const Sample moexSample = sample(moexModel, 0, 16);
+        assertTest(moexSample.values.size() == 16 && moexSample.nonFinite == 0,
+                   "Exported MOEX v7 chunk-verified sample readback");
+        const WorkspaceScope moexScope = workspaceScope(&moexModel, nullptr);
+        assertTest(moexScope.type == "aligned-v7", "MOEX v7 workspace scope is aligned-v7");
+        for (const auto& t : moexScope.tasks) {
+            assertTest(t.key != "transfer" && t.key != "binding" && t.key != "export" && t.key != "derivedReplay",
+                       "MOEX v7 scope never promises staging, binding, export, or v3 replay");
+        }
+        // Tamper a payload byte -> must fail closed on readback
+        QByteArray badMoex = readBytes(outMoex);
+        badMoex[badMoex.size() - 1] = char(badMoex.back() ^ 0x01);
+        const QString tamperedMoexPath = QDir(tmpDir).filePath("aligned-target-tampered.moex");
+        putNew(tamperedMoexPath, badMoex);
+        bool moexTamperRejected = false;
+        try { loadModel(tamperedMoexPath); } catch (...) { moexTamperRejected = true; }
+        assertTest(moexTamperRejected, "Tampered MOEX v7 payload fails closed");
+
+        // Reload MOEX v7 as an input to alignExpertOffline (full input->output MOEX round-trip)
+        const QString outMoexRoundTrip = QDir(tmpDir).filePath("aligned-roundtrip.safetensors");
+        const QString outMoexRoundTripArtifact = QDir(tmpDir).filePath("aligned-roundtrip.json");
+        const QJsonObject rtReceipt = alignExpertOffline(
+            outMoex, tgtPath, outMoexRoundTrip, outMoexRoundTripArtifact, "weight-svd", {}, 1e-2, 8, "F32", {});
+        assertTest(rtReceipt["schema"] == "weightlab.align-expert-receipt/1" &&
+                   rtReceipt["srcHidden"] == Htgt && rtReceipt["srcIntermediate"] == Ftgt,
+                   "MOEX v7 reloads cleanly as alignment input");
 
         // Verify weight-svd mode runs without activations and marks uncalibrated
         const QString outSvdExpert = QDir(tmpDir).filePath("aligned-svd.safetensors");
