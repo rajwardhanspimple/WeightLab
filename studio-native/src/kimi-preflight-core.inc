@@ -4,20 +4,29 @@ Model readKimiReference(const QString&path,const Progress&pg){
     QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.read(8)==QByteArray("MOEX\x02\0\0\0",8),"Reference must be a native .moex v2 expert");f.close();
     auto r=loadModel(path,pg);require(r.verifiedArchive,"Reference is not a verified .moex v2 expert");return r;
 }
-KimiMetadata readKimiMetadata(const CatalogData&c,const QString&configPath,const QString&headerPath){
+KimiMetadata readKimiMetadata(const CatalogData&c,const QString&configPath,const QString&headerPath,const Progress&progress){
+    report(progress,"Checking pinned Kimi index",0,4);
     require(c.indexHash==kimiIndexPin()&&c.shards.size()==96,"Expected the exact pinned Kimi K3.1-Pro 96-shard index");
-    auto read=[](const QString&path,int size,const QString&expected,QString&sha){
+    auto read=[&](const QString&path,int size,const QString&expected,QString&sha){
+        report(progress,"Reading pinned Kimi config",1,4);
         QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.size()==size,"Expected exact pinned local metadata file length");
-        auto raw=f.readAll();sha=digest(raw);require(raw.size()==size&&sha==expected,"Metadata file differs from pinned Kimi source");
+        auto raw=f.readAll();
+        report(progress,"Hashing pinned Kimi config",1,4);
+        sha=digest(raw);require(raw.size()==size&&sha==expected,"Metadata file differs from pinned Kimi source");
+        report(progress,"Validating pinned Kimi config",1,4);
         return object(raw);
     };
     KimiMetadata m;m.text=read(configPath,7303,"d95037631e3f23bf527a9f476f25209b231b46853a84877b9c56d5672b8d1202",m.configSHA)["text_config"].toObject();
+    report(progress,"Reading Kimi shard-02 header",2,4);
     QFile h(headerPath);require(h.open(QIODevice::ReadOnly),"Cannot open local Kimi shard-02 header");
     QByteArray header;
     if(h.size()==818696)header=h.read(818696);
     else {auto prefix=h.read(8);require(prefix.size()==8&&qFromLittleEndian<quint64>(reinterpret_cast<const uchar*>(prefix.constData()))==818696&&h.size()>=818704,"Expected raw pinned shard-02 JSON or its SafeTensors prefix and header");header=h.read(818696);}
+    report(progress,"Hashing Kimi shard-02 header",2,4);
     m.headerSHA=digest(header);require(header.size()==818696&&m.headerSHA=="b91d17c110908e42f20e36949c0267fa43248364201a81a6db57dace3bf29776","Shard-02 header differs from pinned Kimi source");
+    report(progress,"Validating Kimi shard-02 header",3,4);
     m.header=object(header);m.headerSize=818696;
+    report(progress,"Verified Kimi metadata",4,4);
     return m;
 }
 QJsonObject kimiExpertPreflight(const CatalogData&c,const KimiMetadata&m,int layer,int expert,const Model*reference){
