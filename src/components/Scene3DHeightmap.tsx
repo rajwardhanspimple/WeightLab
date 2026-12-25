@@ -7,6 +7,8 @@ import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '.
 import { getMatrixDims, TensorRecord } from '../core/types';
 import { computeLodChannels } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel} from '../core/matrixEvidence';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DHeightmapProps {
   tensor: TensorRecord;
@@ -81,6 +83,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     controls: OrbitControls;
     terrainMesh: THREE.Mesh | null;
     markerMesh: THREE.Mesh | null;
+    stateMarkers: THREE.Object3D[];
     requestRender: () => void;
     setCameraPreset: (preset: 'iso' | 'top' | 'low') => void;
     widthWorld: number;
@@ -323,6 +326,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       controls,
       terrainMesh: null,
       markerMesh: null,
+      stateMarkers: [],
       requestRender,
       setCameraPreset,
       widthWorld: 10,
@@ -339,6 +343,26 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
+      const apiOnUnmount = sceneApiRef.current;
+      if (apiOnUnmount) {
+        if (apiOnUnmount.terrainMesh) {
+          apiOnUnmount.terrainMesh.geometry.dispose();
+          const tMat = apiOnUnmount.terrainMesh.material as THREE.MeshStandardMaterial;
+          tMat.map?.dispose();
+          tMat.dispose();
+        }
+        if (apiOnUnmount.markerMesh) {
+          apiOnUnmount.markerMesh.geometry.dispose();
+          (apiOnUnmount.markerMesh.material as THREE.Material).dispose();
+        }
+        for (const obj of apiOnUnmount.stateMarkers) {
+          const meshLike = obj as THREE.Mesh;
+          meshLike.geometry?.dispose();
+          const m = meshLike.material;
+          if (Array.isArray(m)) m.forEach((mat) => mat.dispose());
+          else if (m) m.dispose();
+        }
+      }
       envTex.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -358,7 +382,9 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     if (api.terrainMesh) {
       scene.remove(api.terrainMesh);
       api.terrainMesh.geometry.dispose();
-      (api.terrainMesh.material as THREE.Material).dispose();
+      const tMat = api.terrainMesh.material as THREE.MeshStandardMaterial;
+      tMat.map?.dispose();
+      tMat.dispose();
       api.terrainMesh = null;
     }
     if (api.markerMesh) {
@@ -366,6 +392,17 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       api.markerMesh.geometry.dispose();
       (api.markerMesh.material as THREE.Material).dispose();
       api.markerMesh = null;
+    }
+    if (api.stateMarkers.length > 0) {
+      for (const obj of api.stateMarkers) {
+        scene.remove(obj);
+        const meshLike = obj as THREE.Mesh;
+        meshLike.geometry?.dispose();
+        const m = meshLike.material;
+        if (Array.isArray(m)) m.forEach((mat) => mat.dispose());
+        else if (m) m.dispose();
+      }
+      api.stateMarkers = [];
     }
 
     const { tile } = displaySource;
@@ -397,6 +434,25 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     const colors = new Float32Array(pos.count * 3);
     const tmpColor = new THREE.Color();
 
+    // Procedural surface pattern texture (white on normal vertices so vertexColors pass through untouched)
+    const tilePx = 8;
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = Math.max(8, cols * tilePx);
+    texCanvas.height = Math.max(8, rows * tilePx);
+    const texCtx = texCanvas.getContext('2d');
+    if (texCtx) {
+      texCtx.fillStyle = '#FFFFFF';
+      texCtx.fillRect(0, 0, texCanvas.width, texCanvas.height);
+    }
+
+    const nonfinitePositions: [number, number, number][] = [];
+    const blastPositions: [number, number, number][] = [];
+    const maxBeacons = 512;
+
+    const unHex = new THREE.Color(VISUAL_ENCODING_TOKENS.unavailable.color).getHex();
+    const nfHex = new THREE.Color(VISUAL_ENCODING_TOKENS.nonfinite.color).getHex();
+    const brHex = new THREE.Color(VISUAL_ENCODING_TOKENS.blast_radius.color).getHex();
+
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const vIdx = r * cols + c;
@@ -409,11 +465,55 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
         const y = clampedH * heightScale * 0.72;
         pos.setY(vIdx, y);
 
-        if (missing||nonfinite||partial||blastSet.has(vIdx)) {
-          tmpColor.setHex(missing?0x475569:nonfinite?0xf43f5e:0xf59e0b);
+        const isBlastOrPartial = partial || blastSet.has(vIdx);
+        if (missing || nonfinite || isBlastOrPartial) {
+          tmpColor.setHex(missing ? unHex : nonfinite ? nfHex : brHex);
           colors[vIdx * 3] = tmpColor.r;
           colors[vIdx * 3 + 1] = tmpColor.g;
           colors[vIdx * 3 + 2] = tmpColor.b;
+
+          if (texCtx) {
+            const tx = c * tilePx;
+            const ty = r * tilePx;
+            if (missing) {
+              // Diagonal hatch pattern for unavailable cells
+              texCtx.fillStyle = '#B8C4D4';
+              texCtx.fillRect(tx, ty, tilePx, tilePx);
+              texCtx.strokeStyle = '#334155';
+              texCtx.lineWidth = 1.4;
+              texCtx.beginPath();
+              texCtx.moveTo(tx, ty + tilePx);
+              texCtx.lineTo(tx + tilePx, ty);
+              texCtx.stroke();
+            } else if (nonfinite) {
+              // High-contrast crosshatch for non-finite cells
+              texCtx.fillStyle = '#FFE4E6';
+              texCtx.fillRect(tx, ty, tilePx, tilePx);
+              texCtx.strokeStyle = '#1E293B';
+              texCtx.lineWidth = 1.5;
+              texCtx.beginPath();
+              texCtx.moveTo(tx, ty);
+              texCtx.lineTo(tx + tilePx, ty + tilePx);
+              texCtx.moveTo(tx + tilePx, ty);
+              texCtx.lineTo(tx, ty + tilePx);
+              texCtx.stroke();
+            } else {
+              // Dotted corner brackets for partial / blast-radius cells
+              texCtx.fillStyle = '#FEF3C7';
+              texCtx.fillRect(tx, ty, tilePx, tilePx);
+              texCtx.strokeStyle = '#1E293B';
+              texCtx.lineWidth = 1.3;
+              texCtx.strokeRect(tx + 1, ty + 1, tilePx - 2, tilePx - 2);
+            }
+          }
+
+          const wx = pos.getX(vIdx);
+          const wz = pos.getZ(vIdx);
+          if (nonfinite && nonfinitePositions.length < maxBeacons) {
+            nonfinitePositions.push([wx, y, wz]);
+          } else if (isBlastOrPartial && blastPositions.length < maxBeacons) {
+            blastPositions.push([wx, y, wz]);
+          }
         } else {
           const norm = valueToNormalized(val, -colorBound, colorBound, colormap !== 'viridis');
           const rgb = sampleColormap(norm, colormap);
@@ -428,8 +528,15 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
+    const patternTex = new THREE.CanvasTexture(texCanvas);
+    patternTex.colorSpace = THREE.SRGBColorSpace;
+    patternTex.minFilter = THREE.LinearFilter;
+    patternTex.magFilter = THREE.NearestFilter;
+    patternTex.needsUpdate = true;
+
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
+      map: patternTex,
       roughness: 0.56,
       metalness: 0.1,
       envMapIntensity: 0.42,
@@ -439,6 +546,51 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     const mesh = new THREE.Mesh(geo, mat);
     scene.add(mesh);
     api.terrainMesh = mesh;
+
+    // Instanced 3D non-color beacon markers for non-finite (pyramids) and blast-radius/partial (rings)
+    const dummy = new THREE.Object3D();
+    if (nonfinitePositions.length > 0) {
+      const nfGeo = new THREE.ConeGeometry(0.11, 0.28, 4);
+      const nfMat = new THREE.MeshStandardMaterial({
+        color: VISUAL_ENCODING_TOKENS.nonfinite.color,
+        roughness: 0.3,
+        metalness: 0.2,
+      });
+      const nfInst = new THREE.InstancedMesh(nfGeo, nfMat, nonfinitePositions.length);
+      for (let i = 0; i < nonfinitePositions.length; i++) {
+        const [bx, by, bz] = nonfinitePositions[i];
+        dummy.position.set(bx, by + 0.16, bz);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        nfInst.setMatrixAt(i, dummy.matrix);
+      }
+      nfInst.instanceMatrix.needsUpdate = true;
+      scene.add(nfInst);
+      api.stateMarkers.push(nfInst);
+    }
+
+    if (blastPositions.length > 0) {
+      const brGeo = new THREE.TorusGeometry(0.12, 0.03, 6, 12);
+      brGeo.rotateX(Math.PI / 2);
+      const brMat = new THREE.MeshStandardMaterial({
+        color: VISUAL_ENCODING_TOKENS.blast_radius.color,
+        roughness: 0.3,
+        metalness: 0.2,
+      });
+      const brInst = new THREE.InstancedMesh(brGeo, brMat, blastPositions.length);
+      for (let i = 0; i < blastPositions.length; i++) {
+        const [bx, by, bz] = blastPositions[i];
+        dummy.position.set(bx, by + 0.08, bz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        brInst.setMatrixAt(i, dummy.matrix);
+      }
+      brInst.instanceMatrix.needsUpdate = true;
+      scene.add(brInst);
+      api.stateMarkers.push(brInst);
+    }
 
     // Selected cell beacon pin
     const selU = (selectedCell.col + 0.5) / Math.max(1, fullCols);
@@ -478,11 +630,23 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
           <Mountain className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span className="truncate max-w-[260px]">{tensor.name}</span>
         </div>
-        <div className="text-[10px] text-[#94A3B8] mt-0.5 tabular-nums">
-          {displaySource.sourceLabel} · LOD {displaySource.tile.rows}×{displaySource.tile.cols}
-          {!tensor.wmapTile&&<div>Grey: unavailable · pink: no finite value · amber: partial/marked</div>}
-          {blastRadiusCoords.length > 0 && (
-            <span className="text-[#F59E0B]"> · Blast radius {blastRadiusCoords.length}</span>
+        <div className="text-[10px] text-[#94A3B8] mt-0.5 tabular-nums space-y-1">
+          <div>
+            {displaySource.sourceLabel} · LOD {displaySource.tile.rows}×{displaySource.tile.cols}
+            {blastRadiusCoords.length > 0 && (
+              <span className="text-[#F59E0B]"> · Blast radius {blastRadiusCoords.length}</span>
+            )}
+          </div>
+          {!tensor.wmapTile && (
+            <EncodingLegend
+              compact
+              ariaLabel="3D heightmap diagnostic pattern legend"
+              items={[
+                { tokenKey: 'unavailable', label: 'Hatch: unavailable' },
+                { tokenKey: 'nonfinite', label: 'Crosshatch + pyramid: non-finite' },
+                { tokenKey: 'blast_radius', label: 'Brackets + ring: partial/blast' },
+              ]}
+            />
           )}
         </div>
       </div>

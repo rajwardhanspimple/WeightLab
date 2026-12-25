@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckSquare,
@@ -18,6 +18,12 @@ import {
   StrategyDonorId,
 } from '../core/expertStrategy';
 import { MoEArchitectureInfo } from '../core/moeEngine';
+import {
+  getNamespacedPatternId,
+  VISUAL_ENCODING_TOKENS,
+  VisualEncodingKey,
+} from '../core/visualEncoding';
+import { EncodingLegend, EncodingSvgPatternDefs } from './EncodingLegend';
 
 interface LayerAlignmentMapViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -85,6 +91,7 @@ export function LayerAlignmentMapView({
   const [filterMode, setFilterMode] = useState<SuitabilityFilter>('all');
   const [pickedExperts, setPickedExperts] = useState<Set<number>>(new Set());
   const [hoveredKvGroup, setHoveredKvGroup] = useState<number | null>(null);
+  const patternNamespace = useId();
 
   // Build structural Layer Alignment Map whenever active model or donor model changes
   useEffect(() => {
@@ -355,6 +362,17 @@ export function LayerAlignmentMapView({
               role="img"
               aria-label={`Visual alignment of ${alignMap.activeArch} attention heads and MoE experts against ${alignMap.donorArch} attention heads and feed-forward clusters`}
             >
+              <defs>
+                <EncodingSvgPatternDefs
+                  namespace={patternNamespace}
+                  tokenKeys={[
+                    'suitability_prime_swap',
+                    'suitability_compatible',
+                    'suitability_caution',
+                    'suitability_protected',
+                  ]}
+                />
+              </defs>
               {/* Subtle column headers */}
               <text x="10" y="13" fill="#22D3EE" fontSize="8.5" fontFamily="monospace" fontWeight="700">
                 ACTIVE ({alignMap.activeAttention.hiddenDim}d)
@@ -545,17 +563,33 @@ export function LayerAlignmentMapView({
                   const isPicked = pickedExperts.has(eIdx);
                   const isSel = eIdx === selectedExpert;
                   const cand = candidates[eIdx];
+                  const suitKey: VisualEncodingKey | null =
+                    cand?.suitability === 'prime_swap'
+                      ? 'suitability_prime_swap'
+                      : cand?.suitability === 'compatible'
+                        ? 'suitability_compatible'
+                        : cand?.suitability === 'caution'
+                          ? 'suitability_caution'
+                          : cand?.suitability === 'protected'
+                            ? 'suitability_protected'
+                            : null;
+                  const usePattern = cellW >= 3.2 && cellH >= 3.2 && suitKey !== null && !isSel && !isPicked;
                   const fill = isSel
                     ? '#F8FAFC'
                     : isPicked
                       ? '#22D3EE'
-                      : cand?.suitability === 'prime_swap'
-                        ? '#10B981'
-                        : cand?.suitability === 'compatible'
-                          ? '#0284C7'
-                          : cand?.suitability === 'protected'
-                            ? '#475569'
-                            : '#334155';
+                      : usePattern && suitKey
+                        ? `url(#${getNamespacedPatternId(patternNamespace, suitKey)})`
+                        : suitKey
+                          ? VISUAL_ENCODING_TOKENS[suitKey].color
+                          : '#334155';
+                  const stroke = isSel
+                    ? '#F8FAFC'
+                    : isPicked
+                      ? '#E0F2FE'
+                      : suitKey
+                        ? VISUAL_ENCODING_TOKENS[suitKey].color
+                        : undefined;
                   return (
                     <rect
                       key={`ae_${eIdx}`}
@@ -565,7 +599,9 @@ export function LayerAlignmentMapView({
                       height={Math.max(1.2, cellH - padY)}
                       rx={cellW >= 5 ? 1 : 0.3}
                       fill={fill}
-                      fillOpacity={isSel || isPicked ? 1 : 0.78}
+                      stroke={stroke}
+                      strokeWidth={isSel || isPicked ? 0.8 : cellW >= 3.2 ? 0.45 : 0}
+                      fillOpacity={isSel || isPicked || usePattern ? 1 : 0.82}
                       className="cursor-pointer"
                       onClick={() => toggleExpertSelection(eIdx)}
                     >
@@ -680,6 +716,18 @@ export function LayerAlignmentMapView({
                 {alignMap.donorFfn.hiddenDim}d → {alignMap.activeFfn.hiddenDim}d
               </text>
             </svg>
+            <div className="mt-1.5 pt-1.5 border-t border-[#1E293B]">
+              <EncodingLegend
+                compact
+                ariaLabel="Expert suitability pattern legend"
+                items={[
+                  'suitability_prime_swap',
+                  'suitability_compatible',
+                  'suitability_caution',
+                  'suitability_protected',
+                ]}
+              />
+            </div>
           </div>
 
           {/* Concise Attention vs FFN Alignment Guidance */}
@@ -710,33 +758,56 @@ export function LayerAlignmentMapView({
               {alignMap.layers.map((l) => {
                 const isSel = l.activeLayerIndex === selectedLayer;
                 const hasRule = queuedLayers.has(l.activeLayerIndex);
+                const verdictKey: VisualEncodingKey =
+                  l.ffnVerdict === 'direct_swap'
+                    ? 'verdict_direct_swap'
+                    : l.ffnVerdict === 'safe_interpolate'
+                      ? 'verdict_safe_interpolate'
+                      : l.ffnVerdict === 'subspace_bridge'
+                        ? 'verdict_subspace_bridge'
+                        : 'verdict_incompatible';
+                const verdictToken = VISUAL_ENCODING_TOKENS[verdictKey];
                 const bg =
                   l.ffnVerdict === 'direct_swap'
-                    ? 'bg-[#10B981]/65'
+                    ? 'bg-[#10B981]/65 border-[#10B981]'
                     : l.ffnVerdict === 'safe_interpolate'
-                      ? 'bg-[#0EA5E9]/65'
+                      ? 'bg-[#0EA5E9]/65 border-[#0EA5E9]'
                       : l.ffnVerdict === 'subspace_bridge'
-                        ? 'bg-[#A855F7]/65'
-                        : 'bg-[#F43F5E]/50';
+                        ? 'bg-[#A855F7]/65 border-[#A855F7] border-dashed'
+                        : 'bg-[#F43F5E]/50 border-[#F43F5E] border-dotted';
+                const ariaText = `Active block ${l.activeLayerIndex} aligned to donor block ${l.donorLayerIndex}, ${verdictToken.label}, FFN score ${l.ffnAlignScore} of 100${hasRule ? ', queued in strategy' : ''}`;
                 return (
                   <button
                     key={l.activeLayerIndex}
                     type="button"
-                    title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
+                    aria-label={ariaText}
+                    aria-pressed={isSel}
+                    title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · ${verdictToken.label} (${verdictToken.shortCode}) · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
                     onClick={() => onSelectExpert(l.activeLayerIndex, selectedExpert)}
-                    className={`h-4 rounded-[2px] font-mono text-[8px] flex items-center justify-center cursor-pointer transition-opacity ${bg} ${
+                    className={`h-7 rounded-[2px] border font-mono leading-none flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-opacity ${bg} ${
                       isSel
                         ? 'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
                         : hasRule
                           ? 'ring-1 ring-[#F59E0B] text-[#FEF3C7] opacity-95'
-                          : 'text-white/75 opacity-75 hover:opacity-100'
+                          : 'text-white/90 opacity-85 hover:opacity-100'
                     }`}
                   >
-                    {l.activeLayerIndex}
+                    <span className="text-[8px]">{l.activeLayerIndex}</span>
+                    <span className="text-[6.5px] tracking-tighter opacity-90">{verdictToken.shortCode}</span>
                   </button>
                 );
               })}
             </div>
+            <EncodingLegend
+              compact
+              ariaLabel="Depth alignment verdict legend"
+              items={[
+                { tokenKey: 'verdict_direct_swap', label: `${VISUAL_ENCODING_TOKENS.verdict_direct_swap.shortCode} Direct swap` },
+                { tokenKey: 'verdict_safe_interpolate', label: `${VISUAL_ENCODING_TOKENS.verdict_safe_interpolate.shortCode} Safe interpolate` },
+                { tokenKey: 'verdict_subspace_bridge', label: `${VISUAL_ENCODING_TOKENS.verdict_subspace_bridge.shortCode} Subspace bridge` },
+                { tokenKey: 'verdict_incompatible', label: `${VISUAL_ENCODING_TOKENS.verdict_incompatible.shortCode} Incompatible` },
+              ]}
+            />
           </div>
         </div>
       )}

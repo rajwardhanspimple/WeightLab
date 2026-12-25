@@ -1,5 +1,7 @@
 import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { CrossLayerKLTrendPoint, CrossLayerKLTrendReport } from '../core/expertEvaluator';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface KLLayerTrendChartProps {
   report: CrossLayerKLTrendReport;
@@ -104,12 +106,13 @@ export function KLLayerTrendChart({
       ctx.fillText(tv.toFixed(tv >= 2 ? 1 : 2), PAD_LEFT - 5, y);
     }
 
-    // 3. Degrading threshold dashed horizontal reference line
+    // 3. Degrading threshold dotted horizontal reference line
     if (report.degradingThreshold <= maxY) {
       const ty = Math.round(yOf(report.degradingThreshold)) + 0.5;
       ctx.save();
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+      ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_threshold.dashArray]);
+      ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_threshold.color;
+      ctx.globalAlpha = 0.72;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(PAD_LEFT, ty);
@@ -118,7 +121,9 @@ export function KLLayerTrendChart({
       ctx.restore();
     }
 
-    // 4. Max-KL peak envelope (translucent amber line)
+    // 4. Max-KL peak envelope (dashed line from shared visual encoding token)
+    ctx.save();
+    ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_max.dashArray]);
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = xOf(i);
@@ -126,11 +131,13 @@ export function KLLayerTrendChart({
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.38)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_max.color;
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = 1.35;
     ctx.stroke();
+    ctx.restore();
 
-    // 5. Mean-KL gradient area fill + crisp trend line
+    // 5. Mean-KL gradient area fill + crisp solid trend line
     const grad = ctx.createLinearGradient(0, PAD_TOP, 0, PAD_TOP + plotH);
     grad.addColorStop(0, 'rgba(6, 182, 212, 0.28)');
     grad.addColorStop(1, 'rgba(6, 182, 212, 0.02)');
@@ -147,6 +154,8 @@ export function KLLayerTrendChart({
     ctx.fillStyle = grad;
     ctx.fill();
 
+    ctx.save();
+    ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_mean.dashArray]);
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = xOf(i);
@@ -154,9 +163,10 @@ export function KLLayerTrendChart({
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = '#22D3EE';
-    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_mean.color;
+    ctx.lineWidth = 1.85;
     ctx.stroke();
+    ctx.restore();
 
     // 6. Selected layer vertical cursor + Hover cursor
     const drawCursor = (layerIdx: number, color: string, dashed: boolean) => {
@@ -178,25 +188,41 @@ export function KLLayerTrendChart({
       drawCursor(hoverLayer, 'rgba(148, 163, 184, 0.6)', true);
     }
 
-    // 7. Hotspot dots (rose) & Swapped/Modified layer diamonds (purple/amber)
+    // 7. Distinct point shapes: Swapped (square), Modified (diamond), Hotspot (triangle)
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       const x = xOf(i);
       const y = yOf(p.meanKL);
-      if (p.modifiedCount > 0) {
-        ctx.fillStyle = p.swappedCount > 0 ? '#C084FC' : '#F59E0B';
+      if (p.modifiedCount > 0 && p.swappedCount > 0) {
+        const half = 3.6;
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_swapped.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
+        ctx.fillRect(x - half, y - half, half * 2, half * 2);
+        ctx.strokeRect(x - half, y - half, half * 2, half * 2);
+      } else if (p.modifiedCount > 0) {
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_modified.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.moveTo(x, y - 4.5);
-        ctx.lineTo(x + 4.5, y);
-        ctx.lineTo(x, y + 4.5);
-        ctx.lineTo(x - 4.5, y);
+        ctx.moveTo(x, y - 4.6);
+        ctx.lineTo(x + 4.6, y);
+        ctx.lineTo(x, y + 4.6);
+        ctx.lineTo(x - 4.6, y);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       } else if (p.isHotspot) {
-        ctx.fillStyle = '#F43F5E';
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_hotspot.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+        ctx.moveTo(x, y - 4.2);
+        ctx.lineTo(x + 4.1, y + 3.4);
+        ctx.lineTo(x - 4.1, y + 3.4);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
       if (p.layerIndex === selectedLayer) {
         ctx.strokeStyle = '#F8FAFC';
@@ -257,6 +283,13 @@ export function KLLayerTrendChart({
           }}
         />
       </div>
+
+      {/* Shared non-color encoding legend below chart */}
+      <EncodingLegend
+        compact
+        ariaLabel="KL trend chart legend"
+        items={['kl_mean', 'kl_max', 'kl_threshold', 'kl_hotspot', 'kl_modified', 'kl_swapped']}
+      />
 
       {/* Live readout for hovered or selected layer */}
       {activePoint && (

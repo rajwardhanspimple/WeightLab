@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { formatNumber } from '../core/colormaps';
 import { TensorRecord } from '../core/types';
 import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { formatAccessibleStateSuffix, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface NumericGridProps {
   tensor: TensorRecord;
@@ -76,8 +78,18 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
             {rows} rows × {cols} cols
           </span>
         </div>
-        <div className="text-[#64748B]">
-          {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?`Read-only source · ${available}/${declared} own positions`:`${available}/${declared} own positions · loaded cells only`}
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          <EncodingLegend
+            compact
+            ariaLabel="Numeric grid cell state legend"
+            items={[
+              { tokenKey: 'modified', label: `${VISUAL_ENCODING_TOKENS.modified.glyph} Modified` },
+              { tokenKey: 'blast_radius', label: `${VISUAL_ENCODING_TOKENS.blast_radius.glyph} Blast radius` },
+            ]}
+          />
+          <div className="text-[#64748B]">
+            {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?`Read-only source · ${available}/${declared} own positions`:`${available}/${declared} own positions · loaded cells only`}
+          </div>
         </div>
       </div>
 
@@ -194,7 +206,11 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     ? 'Unavailable'
                     : !Number.isFinite(val) ? `Nonfinite preview ${display}`
                     : `${derived ? 'Tile mean preview' : 'Value preview'} ${display}`;
-                  const label = `${coordinate}; ${evidence}; ${derived ? 'derived aggregate, not a source scalar; ' : ''}read-only selection`;
+                  const stateSuffix = formatAccessibleStateSuffix({
+                    isModified,
+                    isBlastRadius: isBlast,
+                  });
+                  const label = `${coordinate}; ${evidence}; ${derived ? 'derived aggregate, not a source scalar; ' : ''}read-only selection${stateSuffix ? `; ${stateSuffix}` : ''}`;
                   return (
                     <button
                       key={`cell-${r}-${c}`}
@@ -214,16 +230,26 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         height: ROW_H,
                       }}
                       onClick={() => onSelectCell(r, c)}
-                      className={`flex items-center justify-end px-2 border-r border-[#1E293B]/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
+                      className={`flex items-center justify-end gap-1 px-2 border-r border-[#1E293B]/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
                         isSelected
                           ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                           : isBlast
-                            ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
+                            ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
                             : isModified
-                              ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                              ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
                               : 'hover:bg-[#141B29] text-[#CBD5E1]'
                       }`}
                     >
+                      {isBlast && (
+                        <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
+                          {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
+                        </span>
+                      )}
+                      {isModified && (
+                        <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
+                          {VISUAL_ENCODING_TOKENS.modified.glyph}
+                        </span>
+                      )}
                       <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
                         {display}
                       </span>
@@ -231,9 +257,23 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                   );
                 }
 
+                const editableDisplay = matrixEvidenceText(val, v => formatNumber(v, 4));
+                const editableStateSuffix = formatAccessibleStateSuffix({
+                  isUnavailable: val === undefined,
+                  isNonFinite: val !== undefined && !Number.isFinite(val),
+                  isModified,
+                  isBlastRadius: isBlast,
+                });
+                const editableLabel = `Row ${r}, column ${c}; ${editableDisplay}${editableStateSuffix ? `; ${editableStateSuffix}` : ''}`;
+
                 return (
                   <div
                     key={`cell-${r}-${c}`}
+                    data-testid="editable-grid-cell"
+                    data-row={r}
+                    data-col={c}
+                    aria-label={editableLabel}
+                    title={editableLabel}
                     style={{
                       position: 'absolute',
                       top: 0,
@@ -248,13 +288,13 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                       setEditingCell({ row: r, col: c });
                       setDraft(String(val));
                     }}
-                    className={`flex items-center justify-end px-2 border-r border-[#1E293B]/50 cursor-pointer select-none ${
+                    className={`flex items-center justify-end gap-1 px-2 border-r border-[#1E293B]/50 cursor-pointer select-none ${
                       isSelected
                         ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                         : isBlast
-                          ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
+                          ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
                           : isModified
-                            ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                            ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
                             : 'hover:bg-[#141B29] text-[#CBD5E1]'
                     }`}
                   >
@@ -262,6 +302,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                       <input
                         type="text"
                         autoFocus
+                        aria-label={`Edit ${editableLabel}`}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onBlur={commitDraft}
@@ -272,9 +313,21 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right outline-none px-1 border border-[#06B6D4]"
                       />
                     ) : (
-                      <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
-                        {matrixEvidenceText(val,v=>formatNumber(v,4))}
-                      </span>
+                      <>
+                        {isBlast && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
+                          </span>
+                        )}
+                        {isModified && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.modified.glyph}
+                          </span>
+                        )}
+                        <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+                          {editableDisplay}
+                        </span>
+                      </>
                     )}
                   </div>
                 );

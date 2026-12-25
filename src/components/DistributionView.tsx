@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { TensorRecord, TensorStats } from '../core/types';
+import { getNamespacedPatternId, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend, EncodingSvgPatternDefs } from './EncodingLegend';
 
 interface DistributionViewProps {
   tensor: TensorRecord;
@@ -11,6 +13,8 @@ interface DistributionViewProps {
 
 export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stats, onJumpToCell }) => {
   const [logScale, setLogScale] = useState(false);
+  const patternNamespace = useId();
+  const baselinePatternId = getNamespacedPatternId(patternNamespace, 'dist_baseline');
 
   const bins = stats.histBins;
   const baseBins = stats.baselineBins;
@@ -175,7 +179,10 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
           </div>
         </div>
 
-        <svg viewBox="0 0 600 220" className="w-full h-56 block">
+        <svg viewBox="0 0 600 220" className="w-full h-56 block" role="img" aria-label={`Weight value distribution histogram for ${tensor.name}`}>
+          <defs>
+            <EncodingSvgPatternDefs namespace={patternNamespace} tokenKeys={['dist_baseline']} />
+          </defs>
           {/* Horizontal gridlines */}
           {[0.25, 0.5, 0.75, 1].map((frac) => {
             const y = 188 - frac * 158;
@@ -184,7 +191,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             );
           })}
 
-          {/* Baseline ghosted bars (if modified) */}
+          {/* Baseline ghosted bars (if modified) — shared SVG diagonal-stripe pattern */}
           {baseBins &&
             baseBins.map((count, i) => {
               const barW = 536 / nBins;
@@ -196,26 +203,45 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
                   y={188 - h}
                   width={Math.max(1, barW - 1)}
                   height={h}
-                  fill="#475569"
-                  opacity={0.45}
+                  fill={`url(#${baselinePatternId})`}
+                  stroke={VISUAL_ENCODING_TOKENS.dist_baseline.color}
+                  strokeWidth={h > 0.5 ? 0.75 : 0}
+                  opacity={0.9}
                 />
               );
             })}
 
-          {/* Active histogram bars */}
+          {/* Active histogram bars — solid fill with crisp top stroke cap */}
           {bins.map((count, i) => {
             const barW = 536 / nBins;
             const h = heightFor(count) * 158;
+            const x = 44 + i * barW + 0.5;
+            const w = Math.max(1, barW - 1.5);
+            const y = 188 - h;
+            const activeToken = baseBins
+              ? VISUAL_ENCODING_TOKENS.dist_active_modified
+              : VISUAL_ENCODING_TOKENS.dist_active;
             return (
-              <rect
-                key={`a-${i}`}
-                x={44 + i * barW + 0.5}
-                y={188 - h}
-                width={Math.max(1, barW - 1.5)}
-                height={h}
-                fill={baseBins ? '#F59E0B' : '#06B6D4'}
-                opacity={0.85}
-              />
+              <g key={`a-${i}`}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={w}
+                  height={h}
+                  fill={activeToken.color}
+                  opacity={0.85}
+                />
+                {h > 0.5 && (
+                  <line
+                    x1={x}
+                    x2={x + w}
+                    y1={y}
+                    y2={y}
+                    stroke="#F8FAFC"
+                    strokeWidth={1.5}
+                  />
+                )}
+              </g>
             );
           })}
 
@@ -244,6 +270,12 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             {formatNumber(stats.histMax, 3)}
           </text>
         </svg>
+        <div className="mt-2 pt-2 border-t border-[#1E293B]">
+          <EncodingLegend
+            ariaLabel="Histogram series legend"
+            items={baseBins ? ['dist_baseline', 'dist_active_modified'] : ['dist_active']}
+          />
+        </div>
       </div>
 
       {/* Calibrated Statistics Grid */}
