@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -2614,8 +2614,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -2681,8 +2681,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -2865,8 +2865,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 37127,
+        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
       }
     },
     {
@@ -2999,7 +2999,13 @@
       "sha": "7b0850e4b9df9a118ec2e31ab329b6229323944d",
       "mode": "100644",
       "size": 3670,
-      "decision": "preserve-exact"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/float-transfer.inc",
+        "mode": "100644",
+        "size": 3904,
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
+      }
     },
     {
       "path": "studio-native/src/foreign-cohort-core.inc",
@@ -3206,8 +3212,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -3233,8 +3239,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 68270,
-        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
+        "size": 69903,
+        "sha": "0c80da0ea3b760418dba5b11e058c62a9f3fb773"
       }
     },
     {
@@ -3249,7 +3255,13 @@
       "sha": "63ad07040979d98dec30df9d2b4724c2ea069c3d",
       "mode": "100644",
       "size": 6630,
-      "decision": "preserve-exact"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/materialize.inc",
+        "mode": "100644",
+        "size": 7683,
+        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+      }
     },
     {
       "path": "studio-native/src/narrow-tests.inc",
@@ -3270,7 +3282,13 @@
       "sha": "36a511c05a15e516ed7e548751e910f745275101",
       "mode": "100644",
       "size": 5839,
-      "decision": "preserve-exact"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/neutral-width.inc",
+        "mode": "100644",
+        "size": 5994,
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
+      }
     },
     {
       "path": "studio-native/src/numeric-oracle-tests.inc",
@@ -3445,7 +3463,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "preserve-exact"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "mode": "100644",
+        "size": 7859,
+        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -3640,8 +3664,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85337,
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
+        "size": 85373,
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
       }
     },
     {
@@ -3653,8 +3677,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -3710,7 +3734,13 @@
       "sha": "af6a50c8a1008db9c4a46ace54dde229c3e389e2",
       "mode": "100644",
       "size": 14210,
-      "decision": "preserve-exact"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/transfer-impl.inc",
+        "mode": "100644",
+        "size": 14879,
+        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+      }
     },
     {
       "path": "studio-native/src/transfer-review.cpp",
@@ -3763,8 +3793,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -4532,8 +4562,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -5274,8 +5304,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -5341,8 +5371,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -5528,8 +5558,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 37127,
+        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
       }
     },
     {
@@ -5662,7 +5692,13 @@
       "sha": "7b0850e4b9df9a118ec2e31ab329b6229323944d",
       "mode": "100644",
       "size": 3670,
-      "decision": "exact-accepted-native"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/float-transfer.inc",
+        "mode": "100644",
+        "size": 3904,
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
+      }
     },
     {
       "path": "studio-native/src/foreign-cohort-core.inc",
@@ -5929,8 +5965,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -6032,8 +6068,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 68270,
-        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
+        "size": 69903,
+        "sha": "0c80da0ea3b760418dba5b11e058c62a9f3fb773"
       }
     },
     {
@@ -6048,7 +6084,13 @@
       "sha": "63ad07040979d98dec30df9d2b4724c2ea069c3d",
       "mode": "100644",
       "size": 6630,
-      "decision": "exact-accepted-native"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/materialize.inc",
+        "mode": "100644",
+        "size": 7683,
+        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+      }
     },
     {
       "path": "studio-native/src/narrow-tests.inc",
@@ -6069,7 +6111,13 @@
       "sha": "36a511c05a15e516ed7e548751e910f745275101",
       "mode": "100644",
       "size": 5839,
-      "decision": "exact-accepted-native"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/neutral-width.inc",
+        "mode": "100644",
+        "size": 5994,
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
+      }
     },
     {
       "path": "studio-native/src/numeric-oracle-tests.inc",
@@ -6265,7 +6313,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "exact-accepted-native"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "mode": "100644",
+        "size": 7859,
+        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -6437,8 +6491,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85337,
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
+        "size": 85373,
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
       }
     },
     {
@@ -6450,8 +6504,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -6501,7 +6555,13 @@
       "sha": "af6a50c8a1008db9c4a46ace54dde229c3e389e2",
       "mode": "100644",
       "size": 14210,
-      "decision": "exact-accepted-native"
+      "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/src/transfer-impl.inc",
+        "mode": "100644",
+        "size": 14879,
+        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+      }
     },
     {
       "path": "studio-native/src/transfer-review.cpp",
@@ -6568,8 +6628,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -10318,8 +10378,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 3453,
-          "sha": "90c37afdbceb145c82f6fcd349d5b7ad40feaa14"
+          "size": 4396,
+          "sha": "8f8bc52752fe087159e497fb7fe0a67a1af05a6e"
         }
       ]
     },
@@ -10352,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34509,
-          "sha": "f2bfaeb234387b30b1946bc06687afdce24cddaa"
+          "size": 34713,
+          "sha": "ee176edfa21fdd62626e87cc10ecfa4a66ce60f3"
         }
       ]
     },
@@ -10658,8 +10718,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 11777,
-          "sha": "a0526237f25f18216ef0034c6fa2aa7714eecd9c"
+          "size": 19826,
+          "sha": "1ed11e105cf7aa38c67f89f0c03813e6af5317c1"
         }
       ]
     },
@@ -10913,8 +10973,8 @@
         {
           "path": "src/core/demoModels.ts",
           "mode": "100644",
-          "size": 46047,
-          "sha": "324ac2dc2dd11366e1b8106f69cb27eb1d2f9b87"
+          "size": 46199,
+          "sha": "62acbb9fb3dace978525595f4344385cd4cc0081"
         }
       ]
     },
@@ -10930,8 +10990,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 14128,
-          "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73"
+          "size": 27947,
+          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba"
         }
       ]
     },
@@ -10947,8 +11007,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 94611,
-          "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300"
+          "size": 100754,
+          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa"
         }
       ]
     },
@@ -11100,8 +11160,8 @@
         {
           "path": "src/core/hfLiveLoader.ts",
           "mode": "100644",
-          "size": 24032,
-          "sha": "5ab9e76fb244f8df53d8598d82455b1f918b93e7"
+          "size": 21708,
+          "sha": "dfa921b39f306e69f3a62e98eb712019fe424ddc"
         }
       ]
     },
@@ -11219,8 +11279,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 33812,
-          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
+          "size": 39856,
+          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae"
         }
       ]
     },
@@ -11236,8 +11296,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 111004,
-          "sha": "59f6b0fe8092a0073decb4d6eceab22183ed48a6"
+          "size": 110194,
+          "sha": "162b98f3af515c6f891f788bb636f121fe8cbd80"
         }
       ]
     },
@@ -11304,8 +11364,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14654,
-          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
+          "size": 32383,
+          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf"
         }
       ]
     },
@@ -11321,8 +11381,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 94802,
+          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
         }
       ]
     },
@@ -11916,8 +11976,8 @@
         {
           "path": "src/core/tensorIO.ts",
           "mode": "100644",
-          "size": 17709,
-          "sha": "f3a101fd743653b3e9c3425cb6fa36b6f2119229"
+          "size": 34465,
+          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b"
         }
       ]
     },
@@ -11967,8 +12027,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 34942,
-          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
+          "size": 34671,
+          "sha": "747b17ede40c263334ca583da943521ed6e7276d"
         }
       ]
     },
@@ -12018,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165484,
-          "sha": "88fc51d5a18ab37663f773be131a2b9421aafa19"
+          "size": 176893,
+          "sha": "80e1a4459ecd7e5ed8a10187b7a3b27a27b5133c"
         }
       ]
     },
@@ -12444,8 +12504,8 @@
     {
       "path": "src/core/readonlyNumericGrid.test.ts",
       "mode": "100644",
-      "size": 4612,
-      "sha": "62b46d4fa198f4d7f502e80c4a7471ec430de122"
+      "size": 8402,
+      "sha": "2c0fbeadef21baa49e4d9cc01f5fbea3aa3e5bdd"
     },
     {
       "path": "src/core/storageTopology.test.ts",
@@ -12664,10 +12724,52 @@
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
     },
     {
+      "path": "src/core/hfLivePresets.ts",
+      "mode": "100644",
+      "size": 2441,
+      "sha": "9adcd5c0c4c1ed3762de1e774085e520c1a527e8"
+    },
+    {
+      "path": "src/core/lazyEngines.ts",
+      "mode": "100644",
+      "size": 4264,
+      "sha": "ae551fa77566adf1ddfc38edc4804181459dc1d6"
+    },
+    {
+      "path": "src/core/lazyLoading.test.ts",
+      "mode": "100644",
+      "size": 6210,
+      "sha": "45c907c59a5b74e37c1303234c2b9c6508cdfa6c"
+    },
+    {
+      "path": "src/core/moeKeys.ts",
+      "mode": "100644",
+      "size": 657,
+      "sha": "cd9f94f1d3653b32e5664099374175a012a8329b"
+    },
+    {
+      "path": "src/core/tensorFloatHelpers.ts",
+      "mode": "100644",
+      "size": 477,
+      "sha": "425f136f1c456e4d78441b5ad36dd7e2c11c7564"
+    },
+    {
       "path": "src/core/wmapCodec.test.ts",
       "mode": "100644",
       "size": 10518,
       "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
+    },
+    {
+      "path": "src/core/patchEditGuard.ts",
+      "mode": "100644",
+      "size": 5394,
+      "sha": "43dc1b7a8e25afa5f3e0960fb9d2a23b01df90d7"
+    },
+    {
+      "path": "src/core/patchEditGuard.test.ts",
+      "mode": "100644",
+      "size": 19288,
+      "sha": "c50d2438a52969af6d68d877f74941009b862220"
     },
     {
       "path": "src/core/contrastMode.ts",
@@ -12692,6 +12794,42 @@
       "mode": "100644",
       "size": 9867,
       "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
+    },
+    {
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
+      "mode": "100644",
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
+    },
+    {
+      "path": "studio-native/src/io-metrics.hpp",
+      "mode": "100644",
+      "size": 231,
+      "sha": "e2b42900f77432a7a273d7d9ad9859de01fa5506"
+    },
+    {
+      "path": "studio-native/src/streaming-tests.inc",
+      "mode": "100644",
+      "size": 13402,
+      "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
