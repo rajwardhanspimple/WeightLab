@@ -17,6 +17,13 @@ import {
   UnifiedModel,
 } from './types';
 import { mulberry32, sha256Hex } from './weightMath';
+import {
+  calibrateTransplantedRouterRow,
+  type CrossArchRouterCalibrationInput,
+  type CrossArchRouterCalibrationReceipt,
+} from './routerCalibration';
+
+export type { CrossArchRouterCalibrationInput, CrossArchRouterCalibrationReceipt };
 
 /**
  * Phase 4 (WP 4.1) scale-search tier, plumbed through the MoE edit path.
@@ -2554,6 +2561,7 @@ export async function transplantCrossArchExpert(options: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   scaleSearch?: ScaleSearchTier;
+  routerCalibration?: CrossArchRouterCalibrationInput;
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
@@ -2561,6 +2569,7 @@ export async function transplantCrossArchExpert(options: {
   totalBytes: number;
   combinedSha256: string;
   bridgeLabel: string;
+  routerCalibration: CrossArchRouterCalibrationReceipt;
 }> {
   const {
     donorModel,
@@ -2577,6 +2586,7 @@ export async function transplantCrossArchExpert(options: {
     layerBinaryOverrides,
     rawOverlays,
     scaleSearch,
+    routerCalibration: routerCalibrationInput,
   } = options;
   const scaleSearchOptions: ScaleSearchOptions | undefined = scaleSearch ? { scaleSearch } : undefined;
 
@@ -2604,6 +2614,7 @@ export async function transplantCrossArchExpert(options: {
   let srcUp: Float32Array;
   let srcDownT: Float32Array; // Stored as [ffnSlice, srcHiddenDim] for coupled neuron alignment
   let srcFfnRows = targetFfnDim;
+  let donorRouterRow: Float32Array | null = null;
 
   if (!donorLayer.isDenseFFN) {
     // Donor is an MoE checkpoint -> read exact single expert slice
@@ -2616,6 +2627,12 @@ export async function transplantCrossArchExpert(options: {
     const dRead = await readExpertProjectionBytes(dLayer, 'down', safeSlot);
     if (!gRead || !uRead || !dRead) {
       throw new Error(`Failed to read donor MoE expert L${donorLayer.layerIndex}·E${safeSlot}`);
+    }
+    if (routerCalibrationInput && dLayer.routerTensor && dLayer.routerTensor.logicalShape.length === 2) {
+      const rRead = await readExpertProjectionBytes(dLayer, 'router', safeSlot);
+      if (rRead && rRead.elementCount === srcHiddenDim) {
+        donorRouterRow = decodeTensorBytesToFloat32(rRead.rawBytes, rRead.tensor.dtype, rRead.elementCount);
+      }
     }
     srcFfnRows = dLayer.expertGateShape[0];
     srcGate = decodeTensorBytesToFloat32(gRead.rawBytes, gRead.tensor.dtype, gRead.elementCount);
@@ -2852,26 +2869,111 @@ export async function transplantCrossArchExpert(options: {
   checkDelta(tgtUpF, mixedUp);
   checkDelta(tgtDownF, mixedDown);
 
+  // Step 5: Optional activation-calibrated router row projection & ridge calibration.
+  // Fails closed and leaves router untouched whenever authentic activations are omitted,
+  // non-finite, or dimension-mismatched.
+  const targetRouterTensor = targetLayer.routerTensor;
+  let routerOrientation: 'row-expert' | 'transposed-expert' | 'unavailable' = 'unavailable';
+  if (targetRouterTensor && targetRouterTensor.logicalShape.length === 2) {
+    const [d0, d1] = targetRouterTensor.logicalShape;
+    if (d0 === targetLayer.expertCount && d1 === targetHiddenDim) {
+      routerOrientation = 'row-expert';
+    } else if (d1 === targetLayer.expertCount && d0 === targetHiddenDim && d0 !== d1) {
+      routerOrientation = 'transposed-expert';
+    }
+  }
+
+  let targetSlotRawBytes: Uint8Array | null = null;
+  let targetRouterRows: Float32Array[] | null = null;
+  if (routerOrientation !== 'unavailable') {
+    const slotRead = await readExpertProjectionBytes(
+      targetLayer,
+      'router',
+      targetExpertIndex,
+      expertSliceOverlays,
+      layerBinaryOverrides,
+      rawOverlays,
+    );
+    if (slotRead && slotRead.elementCount === targetHiddenDim) {
+      targetSlotRawBytes = slotRead.rawBytes;
+    }
+    if (routerCalibrationInput && targetSlotRawBytes) {
+      const rows: Float32Array[] = [];
+      let allRowsOk = true;
+      for (let e = 0; e < targetLayer.expertCount; e++) {
+        const rRead =
+          e === targetExpertIndex
+            ? slotRead
+            : await readExpertProjectionBytes(
+                targetLayer,
+                'router',
+                e,
+                expertSliceOverlays,
+                layerBinaryOverrides,
+                rawOverlays,
+              );
+        if (!rRead || rRead.elementCount !== targetHiddenDim) {
+          allRowsOk = false;
+          break;
+        }
+        rows.push(decodeTensorBytesToFloat32(rRead.rawBytes, rRead.tensor.dtype, rRead.elementCount));
+      }
+      if (allRowsOk) targetRouterRows = rows;
+    }
+  }
+
+  const routerCalResult = await calibrateTransplantedRouterRow({
+    layerIndex: targetLayer.layerIndex,
+    targetExpertIndex,
+    expertCount: targetLayer.expertCount,
+    targetTopK: targetLayer.expertsUsed,
+    targetHiddenDim,
+    srcHiddenDim,
+    donorIsDenseFFN: donorLayer.isDenseFFN,
+    routerTensorName: targetRouterTensor?.name ?? null,
+    routerDtype: targetRouterTensor?.dtype ?? null,
+    routerOrientation,
+    targetRouterRows,
+    targetSlotRawBytes,
+    donorRouterRow,
+    calibration: routerCalibrationInput,
+    scaleSearchOptions,
+  });
+
+  if (routerCalResult.beforeFloats && routerCalResult.afterFloats) {
+    checkDelta(routerCalResult.beforeFloats, routerCalResult.afterFloats);
+  }
+
   // Full-payload provenance digests (previously only the first 64 KiB of each
   // projection was hashed, so tail corruption went undetected in transfer records).
   const gHash = await sha256Hex(nextGateBytes);
   const uHash = await sha256Hex(nextUpBytes);
   const dHash = await sha256Hex(nextDownBytes);
-  const combinedSha256 = await sha256Hex(new TextEncoder().encode(`${gHash}:${uHash}:${dHash}`));
+  const nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>> = {
+    gate: nextGateBytes,
+    up: nextUpBytes,
+    down: nextDownBytes,
+  };
+  let totalBytes = nextGateBytes.byteLength + nextUpBytes.byteLength + nextDownBytes.byteLength;
+  let combinedPayload = `${gHash}:${uHash}:${dHash}`;
+  if (routerCalResult.nextRouterBytes) {
+    nextProjectionBytes.router = routerCalResult.nextRouterBytes;
+    totalBytes += routerCalResult.nextRouterBytes.byteLength;
+    const rHash = routerCalResult.receipt.afterRowSha256 ?? (await sha256Hex(routerCalResult.nextRouterBytes));
+    combinedPayload += `:${rHash}`;
+  }
+  const combinedSha256 = await sha256Hex(new TextEncoder().encode(combinedPayload));
 
   const bridgeLabel = `${donorSummary.arch} [${donorLayer.ffnDim}×${srcHiddenDim}] → ${targetLayer.dtype} [${targetFfnDim}×${targetHiddenDim}] (${alignmentMethod})`;
 
   return {
-    nextProjectionBytes: {
-      gate: nextGateBytes,
-      up: nextUpBytes,
-      down: nextDownBytes,
-    },
+    nextProjectionBytes,
     affectedCount,
     maxAbsDelta,
-    totalBytes: nextGateBytes.byteLength + nextUpBytes.byteLength + nextDownBytes.byteLength,
+    totalBytes,
     combinedSha256,
     bridgeLabel,
+    routerCalibration: routerCalResult.receipt,
   };
 }
 

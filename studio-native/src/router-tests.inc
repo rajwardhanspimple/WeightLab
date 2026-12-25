@@ -42,6 +42,36 @@ void verifyRouterCore(const QDir&fd,const QString&tmp,const QString&proof){
         denied=false;auto cl=d.filePath("arriving-router.safetensors");try{reindexSlots(path,b,0,4,cl,p.review,[&](const QString&phase,U64,U64){if(phase=="Committing reindexed checkpoint")putNew(cl,"another producer");return true;});}catch(...){denied=true;}
         assertTest(denied&&readBytes(cl)=="another producer","late output preserved during router edit");
         denied=false;auto missing=d.filePath("wrong-plan.safetensors");try{reindexSlots(path,b,0,3,missing,p.review);}catch(...){denied=true;}assertTest(denied&&!QFileInfo::exists(missing),"review ID binds exact pair");
+
+        // Verify calibrated router-row staging into native mlp.gate.weight
+        const Tensor*gateT=nullptr;for(const auto&t:m.tensors)if(t.name=="model.layers.0.mlp.gate.weight")gateT=&t;
+        assertTest(gateT!=nullptr,"synthetic fixture has mlp.gate.weight");
+        const int rowBytes=int(gateT->bytes/6);
+        QByteArray calRow(rowBytes,Qt::Uninitialized);
+        for(int j=0;j<b.hidden;++j){
+            const float v=float(0.15*(j+1)-0.35);
+            quint32 bits;std::memcpy(&bits,&v,4);
+            if(gateT->dtype=="F32")qToLittleEndian<quint32>(bits,reinterpret_cast<uchar*>(calRow.data()+j*4));
+            else if(gateT->dtype=="BF16")qToLittleEndian<quint16>(quint16((bits+0x7fffu+((bits>>16)&1u))>>16),reinterpret_cast<uchar*>(calRow.data()+j*2));
+            else{const quint16 sign=quint16((bits>>16)&0x8000u);const int e=int((bits>>23)&255)-127;const quint32 frac=bits&0x7fffffu;
+                const quint16 h=e>15?quint16(sign|0x7c00):e<-14?sign:quint16(sign|((e+15)<<10)|(frac>>13));
+                qToLittleEndian<quint16>(h,reinterpret_cast<uchar*>(calRow.data()+j*2));}
+        }
+        const QJsonObject calReceipt{{"activationProvenance","synthetic-authentic-fixture/v1"},{"ridgeLambda",0.01},{"preTopKOccupancy",0.25},{"postTopKOccupancy",0.25},{"preMeanSoftmaxMass",0.18},{"postMeanSoftmaxMass",0.19}};
+        const auto stagePlan=stageCalibratedRouterRow(path,b,2,calRow,{},{},{},calReceipt);
+        assertTest(stagePlan.output.isEmpty()&&stagePlan.rowBytes==U64(rowBytes)&&stagePlan.rowBytes+stagePlan.protectedBytes==U64(raw.size())&&stagePlan.tensorName=="model.layers.0.mlp.gate.weight","calibrated router row read-only plan");
+        const auto stageOut=d.filePath(name+"-router-calibrated.safetensors");
+        const auto staged=stageCalibratedRouterRow(path,b,2,calRow,stageOut,stagePlan.review,{},calReceipt);
+        QByteArray expectedCal=raw;expectedCal.replace(int(gateT->offset)+2*rowBytes,rowBytes,calRow);
+        assertTest(readBytes(stageOut)==expectedCal&&readBytes(path)==raw&&staged.outputSha==hashFile(stageOut),"calibrated router row exact byte oracle: "+name);
+        assertTest(loadModel(stageOut).headerHash==m.headerHash,"calibrated router row preserves exact SafeTensors header hash");
+        assertTest(staged.json()["calibrationReceipt"].toObject()["afterRowSHA256"].toString()==staged.afterRowSha,"calibration receipt records afterRowSHA256");
+        // Fail closed on wrong length, non-finite value, mismatched review, and existing destination
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow.left(rowBytes-1));}catch(...){denied=true;}assertTest(denied,"wrong calibrated row byte length refused");
+        QByteArray badNan=calRow;badNan[0]=char(0xff);badNan[1]=char(0xff);if(rowBytes>=4){badNan[2]=char(0xff);badNan[3]=char(0x7f);}
+        denied=false;try{stageCalibratedRouterRow(path,b,2,badNan);}catch(...){denied=true;}assertTest(denied,"non-finite calibrated router row refused");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,d.filePath(name+"-bad-review.safetensors"),"0000000000000000000000000000000000000000000000000000000000000000");}catch(...){denied=true;}assertTest(denied,"mismatched calibration review refused");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,stageOut,stagePlan.review);}catch(...){denied=true;}assertTest(denied,"existing output overwrite refused for calibrated router row");
     }
 }
 void verifyRouterUi(MainWindow&w,const QString&proof){

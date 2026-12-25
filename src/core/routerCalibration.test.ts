@@ -1,0 +1,614 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseByotTelemetry } from './byotTelemetry';
+import {
+  buildCompositeSegmentsWithExpertPatches,
+  extractMoEArchitecture,
+  makeExpertSliceKey,
+  readExpertProjectionBytes,
+  resolveMoEProjectionTensor,
+  transplantCrossArchExpert,
+} from './moeEngine';
+import { rectangularProcrustes } from './procrustesTransport';
+import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes } from './quantCodecs';
+import { solveAnchoredRidge } from './routerCalibration';
+import type { TensorRecord, UnifiedModel } from './types';
+import { sha256Hex } from './weightMath';
+
+function makeTensor(opts: {
+  name: string;
+  role: TensorRecord['role'];
+  shape: number[];
+  dtype: string;
+  values: Float32Array;
+}): TensorRecord {
+  const rawBytes = encodeFloat32ToTensorBytes(opts.values, opts.dtype);
+  return {
+    name: opts.name,
+    dtype: opts.dtype,
+    logicalShape: opts.shape,
+    physicalShape: opts.shape,
+    elementCount: opts.values.length,
+    relativeOffset: 0,
+    byteOffset: 0,
+    byteLength: rawBytes.byteLength,
+    role: opts.role,
+    group: 'blk.0',
+    isRawOnly: false,
+    layerIndex: 0,
+    rawBytes,
+  };
+}
+
+function deterministicValues(count: number, seedOffset: number, scale = 0.25): Float32Array {
+  const out = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    out[i] = Math.sin((i + 1) * 0.37 + seedOffset) * scale;
+  }
+  return out;
+}
+
+function buildTinyMoEModel(opts: {
+  fileName: string;
+  arch: string;
+  expertCount: number;
+  expertsUsed: number;
+  hiddenDim: number;
+  ffnDim: number;
+  dtype: string;
+  routerDtype?: string;
+  routerLayout?: 'row-expert' | 'transposed-expert';
+  seedOffset?: number;
+}): UnifiedModel {
+  const {
+    fileName,
+    arch,
+    expertCount,
+    expertsUsed,
+    hiddenDim,
+    ffnDim,
+    dtype,
+    routerDtype = 'F32',
+    routerLayout = 'row-expert',
+    seedOffset = 1,
+  } = opts;
+
+  const gateVals = deterministicValues(expertCount * ffnDim * hiddenDim, seedOffset * 11, 0.2);
+  const upVals = deterministicValues(expertCount * ffnDim * hiddenDim, seedOffset * 17, 0.2);
+  const downVals = deterministicValues(expertCount * hiddenDim * ffnDim, seedOffset * 23, 0.2);
+
+  // Build router matrix in logical [E, H], then optionally transpose to [H, E]
+  const routerRows = deterministicValues(expertCount * hiddenDim, seedOffset * 31, 0.3);
+  let routerValues = routerRows;
+  let routerShape = [expertCount, hiddenDim];
+  if (routerLayout === 'transposed-expert') {
+    routerShape = [hiddenDim, expertCount];
+    routerValues = new Float32Array(hiddenDim * expertCount);
+    for (let e = 0; e < expertCount; e++) {
+      for (let h = 0; h < hiddenDim; h++) {
+        routerValues[h * expertCount + e] = routerRows[e * hiddenDim + h]!;
+      }
+    }
+  }
+
+  const tensors: TensorRecord[] = [
+    makeTensor({
+      name: 'blk.0.ffn_gate_inp.weight',
+      role: 'ffn_router',
+      shape: routerShape,
+      dtype: routerDtype,
+      values: routerValues,
+    }),
+    makeTensor({
+      name: 'blk.0.ffn_gate_exps.weight',
+      role: 'ffn_gate',
+      shape: [expertCount, ffnDim, hiddenDim],
+      dtype,
+      values: gateVals,
+    }),
+    makeTensor({
+      name: 'blk.0.ffn_up_exps.weight',
+      role: 'ffn_up',
+      shape: [expertCount, ffnDim, hiddenDim],
+      dtype,
+      values: upVals,
+    }),
+    makeTensor({
+      name: 'blk.0.ffn_down_exps.weight',
+      role: 'ffn_down',
+      shape: [expertCount, hiddenDim, ffnDim],
+      dtype,
+      values: downVals,
+    }),
+  ];
+
+  return {
+    id: fileName,
+    fileName,
+    format: 'safetensors',
+    formatVersion: '1',
+    byteSize: tensors.reduce((a, t) => a + t.byteLength, 0),
+    arch,
+    alignment: 1,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [
+      { key: `${arch}.expert_count`, value: String(expertCount), valueType: 'UINT32' },
+      { key: `${arch}.expert_used_count`, value: String(expertsUsed), valueType: 'UINT32' },
+    ],
+    tensors,
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+    totalParams: tensors.reduce((a, t) => a + t.elementCount, 0),
+  };
+}
+
+function buildTinyDenseModel(opts: {
+  fileName: string;
+  arch: string;
+  hiddenDim: number;
+  ffnDim: number;
+  dtype: string;
+}): UnifiedModel {
+  const { fileName, arch, hiddenDim, ffnDim, dtype } = opts;
+  const tensors: TensorRecord[] = [
+    makeTensor({
+      name: 'blk.0.ffn_gate.weight',
+      role: 'ffn_gate',
+      shape: [ffnDim, hiddenDim],
+      dtype,
+      values: deterministicValues(ffnDim * hiddenDim, 41, 0.2),
+    }),
+    makeTensor({
+      name: 'blk.0.ffn_up.weight',
+      role: 'ffn_up',
+      shape: [ffnDim, hiddenDim],
+      dtype,
+      values: deterministicValues(ffnDim * hiddenDim, 47, 0.2),
+    }),
+    makeTensor({
+      name: 'blk.0.ffn_down.weight',
+      role: 'ffn_down',
+      shape: [hiddenDim, ffnDim],
+      dtype,
+      values: deterministicValues(hiddenDim * ffnDim, 53, 0.2),
+    }),
+  ];
+
+  return {
+    id: fileName,
+    fileName,
+    format: 'safetensors',
+    formatVersion: '1',
+    byteSize: tensors.reduce((a, t) => a + t.byteLength, 0),
+    arch,
+    alignment: 1,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [],
+    tensors,
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+    totalParams: tensors.reduce((a, t) => a + t.elementCount, 0),
+  };
+}
+
+function buildAuthenticSamples(tokens: number, dim: number, phase = 0): number[][] {
+  const rows: number[][] = [];
+  for (let t = 0; t < tokens; t++) {
+    const row: number[] = [];
+    for (let j = 0; j < dim; j++) {
+      row.push(Math.cos((t + 1) * 0.43 + (j + 1) * 0.29 + phase) * 0.8 + Math.sin((t * 3 + j) * 0.17) * 0.3);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+test('solveAnchoredRidge primal (H <= N) and dual Woodbury (N < H) match to float64 precision', () => {
+  // Case 1: H <= N (primal)
+  const N1 = 24;
+  const H1 = 8;
+  const X1 = new Float64Array(N1 * H1);
+  const y1 = new Float64Array(N1);
+  const wInit1 = new Float64Array(H1);
+  for (let i = 0; i < X1.length; i++) X1[i] = Math.sin((i + 1) * 0.31);
+  for (let n = 0; n < N1; n++) y1[n] = Math.cos((n + 1) * 0.57);
+  for (let j = 0; j < H1; j++) wInit1[j] = (j - 3.5) * 0.1;
+
+  const wPrimal = solveAnchoredRidge(X1, N1, H1, y1, wInit1, 1e-2);
+  assert.ok(wPrimal);
+  // Check normal equations: (X^T X + lambda I)(w - wInit) == X^T (y - X wInit)
+  const r1 = new Float64Array(N1);
+  for (let n = 0; n < N1; n++) {
+    let pred = 0;
+    for (let j = 0; j < H1; j++) pred += X1[n * H1 + j]! * wPrimal[j]!;
+    r1[n] = pred - y1[n]!;
+  }
+  for (let j = 0; j < H1; j++) {
+    let grad = 1e-2 * (wPrimal[j]! - wInit1[j]!);
+    for (let n = 0; n < N1; n++) grad += X1[n * H1 + j]! * r1[n]!;
+    assert.ok(Math.abs(grad) < 1e-10, `Primal stationarity violated at j=${j}: ${grad}`);
+  }
+
+  // Case 2: N < H (dual Woodbury)
+  const N2 = 10;
+  const H2 = 24;
+  const X2 = new Float64Array(N2 * H2);
+  const y2 = new Float64Array(N2);
+  const wInit2 = new Float64Array(H2);
+  for (let i = 0; i < X2.length; i++) X2[i] = Math.sin((i + 1) * 0.23);
+  for (let n = 0; n < N2; n++) y2[n] = Math.cos((n + 1) * 0.41);
+  for (let j = 0; j < H2; j++) wInit2[j] = (j - 12) * 0.05;
+
+  const wDual = solveAnchoredRidge(X2, N2, H2, y2, wInit2, 1e-2);
+  assert.ok(wDual);
+  const r2 = new Float64Array(N2);
+  for (let n = 0; n < N2; n++) {
+    let pred = 0;
+    for (let j = 0; j < H2; j++) pred += X2[n * H2 + j]! * wDual[j]!;
+    r2[n] = pred - y2[n]!;
+  }
+  for (let j = 0; j < H2; j++) {
+    let grad = 1e-2 * (wDual[j]! - wInit2[j]!);
+    for (let n = 0; n < N2; n++) grad += X2[n * H2 + j]! * r2[n]!;
+    assert.ok(Math.abs(grad) < 1e-10, `Dual stationarity violated at j=${j}: ${grad}`);
+  }
+});
+
+test('transplantCrossArchExpert without authentic activations skips router mutation with explicit provenance', async () => {
+  const donor = buildTinyMoEModel({
+    fileName: 'donor.safetensors',
+    arch: 'donor_moe',
+    expertCount: 6,
+    expertsUsed: 2,
+    hiddenDim: 12,
+    ffnDim: 16,
+    dtype: 'F32',
+    seedOffset: 3,
+  });
+  const target = buildTinyMoEModel({
+    fileName: 'target.safetensors',
+    arch: 'target_moe',
+    expertCount: 8,
+    expertsUsed: 2,
+    hiddenDim: 16,
+    ffnDim: 20,
+    dtype: 'F32',
+    seedOffset: 7,
+  });
+  const targetArch = extractMoEArchitecture(target)!;
+  const targetLayer = targetArch.layers[0]!;
+
+  const res = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 1,
+    targetLayer,
+    targetExpertIndex: 2,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.75,
+  });
+
+  assert.equal(res.nextProjectionBytes.router, undefined);
+  assert.equal(res.routerCalibration.status, 'skipped');
+  assert.equal(res.routerCalibration.routerUpdated, false);
+  assert.equal(res.routerCalibration.activationProvenance, 'none');
+  assert.equal(res.routerCalibration.beforeRowSha256, res.routerCalibration.afterRowSha256);
+  assert.match(res.routerCalibration.reason, /unchanged/i);
+});
+
+test('transplantCrossArchExpert with authentic BYOT activations calibrates MoE->MoE router via Procrustes + ridge and stages overlay', async () => {
+  const donor = buildTinyMoEModel({
+    fileName: 'donor-moe.safetensors',
+    arch: 'donor_moe',
+    expertCount: 6,
+    expertsUsed: 2,
+    hiddenDim: 12,
+    ffnDim: 16,
+    dtype: 'F32',
+    routerDtype: 'F16',
+    seedOffset: 2,
+  });
+  const target = buildTinyMoEModel({
+    fileName: 'target-moe.safetensors',
+    arch: 'target_moe',
+    expertCount: 8,
+    expertsUsed: 2,
+    hiddenDim: 16,
+    ffnDim: 20,
+    dtype: 'F32',
+    routerDtype: 'BF16',
+    seedOffset: 5,
+  });
+  const targetArch = extractMoEArchitecture(target)!;
+  const targetLayer = targetArch.layers[0]!;
+
+  const byotTarget = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    source: 'wikitext-real-activations/layer0',
+    pairedActivations: {
+      tensorName: 'blk.0.ffn_gate_inp.weight',
+      samples: buildAuthenticSamples(32, 16, 0.2),
+    },
+  });
+  const byotDonor = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    source: 'wikitext-real-activations/donor-layer0',
+    pairedActivations: {
+      tensorName: 'blk.0.ffn_gate_inp.weight',
+      samples: buildAuthenticSamples(32, 12, 0.5),
+    },
+  });
+
+  const beforeRouterSlice = await readExpertProjectionBytes(targetLayer, 'router', 3);
+  assert.ok(beforeRouterSlice);
+  const beforeSha = await sha256Hex(beforeRouterSlice.rawBytes);
+
+  const res = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 1,
+    targetLayer,
+    targetExpertIndex: 3,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.8,
+    routerCalibration: {
+      targetActivations: byotTarget.pairedActivations!,
+      donorActivations: byotDonor.pairedActivations!,
+      activationProvenance: byotTarget.source,
+      ridgeLambda: 1e-2,
+    },
+  });
+
+  assert.ok(res.nextProjectionBytes.router, 'Expected calibrated router byte slice');
+  assert.equal(res.nextProjectionBytes.router.byteLength, 16 * 2, 'BF16 row of hiddenDim=16 must be 32 bytes');
+  assert.equal(res.routerCalibration.status, 'calibrated');
+  assert.equal(res.routerCalibration.routerUpdated, true);
+  assert.equal(res.routerCalibration.initSource, 'procrustes_donor_row');
+  assert.equal(res.routerCalibration.routerOrientation, 'row-expert');
+  assert.equal(res.routerCalibration.activationProvenance, 'wikitext-real-activations/layer0');
+  assert.equal(res.routerCalibration.sampleCount, 32);
+  assert.equal(res.routerCalibration.ridgeLambda, 1e-2);
+  assert.equal(res.routerCalibration.beforeRowSha256, beforeSha);
+  assert.equal(res.routerCalibration.afterRowSha256, await sha256Hex(res.nextProjectionBytes.router));
+  assert.notEqual(res.routerCalibration.beforeRowSha256, res.routerCalibration.afterRowSha256);
+  assert.ok(
+    res.routerCalibration.procrustesOrthogonalityError !== null &&
+      res.routerCalibration.procrustesOrthogonalityError < 1e-10,
+  );
+  assert.ok(
+    res.routerCalibration.postTopKOccupancy !== null &&
+      res.routerCalibration.postTopKOccupancy <= Math.max(res.routerCalibration.preTopKOccupancy!, 2 / 8) + 0.15,
+  );
+
+  // Stage into expertSliceOverlays via resolveMoEProjectionTensor('router') and verify readback
+  const resolved = resolveMoEProjectionTensor(targetLayer, 'router', 3);
+  assert.ok(resolved);
+  const overlays = new Map<string, Uint8Array>();
+  overlays.set(makeExpertSliceKey(resolved.tensor.name, 3), res.nextProjectionBytes.router);
+  const readBack = await readExpertProjectionBytes(targetLayer, 'router', 3, overlays);
+  assert.ok(readBack);
+  assert.deepEqual(readBack.rawBytes, res.nextProjectionBytes.router);
+
+  // Verify unselected router rows remain byte-identical
+  const siblingBefore = await readExpertProjectionBytes(targetLayer, 'router', 4);
+  const siblingAfter = await readExpertProjectionBytes(targetLayer, 'router', 4, overlays);
+  assert.ok(siblingBefore && siblingAfter);
+  assert.deepEqual(siblingAfter.rawBytes, siblingBefore.rawBytes);
+});
+
+test('transplantCrossArchExpert supports dense FFN donor (initializes from target slot row) and transposed [H, E] router layout bit-accurately', async () => {
+  const denseDonor = buildTinyDenseModel({
+    fileName: 'dense-donor.safetensors',
+    arch: 'llama_dense',
+    hiddenDim: 20,
+    ffnDim: 32,
+    dtype: 'F32',
+  });
+  const targetTransposed = buildTinyMoEModel({
+    fileName: 'target-transposed.safetensors',
+    arch: 'ergo_moe',
+    expertCount: 6,
+    expertsUsed: 2,
+    hiddenDim: 16,
+    ffnDim: 20,
+    dtype: 'F32',
+    routerDtype: 'F32',
+    routerLayout: 'transposed-expert',
+    seedOffset: 9,
+  });
+
+  const targetArch = extractMoEArchitecture(targetTransposed)!;
+  const targetLayer = targetArch.layers[0]!;
+  assert.deepEqual(targetLayer.routerTensor?.logicalShape, [16, 6]);
+
+  const samples = buildAuthenticSamples(24, 16, 1.1);
+  const res = await transplantCrossArchExpert({
+    donorModel: denseDonor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 2,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    routerCalibration: {
+      targetActivations: {
+        tensorName: 'blk.0.ffn_gate_inp.weight',
+        samples,
+      },
+      activationProvenance: 'dense-donor-authentic-text/v1',
+      ridgeLambda: 0.05,
+      targetTopKOccupancy: 0.25,
+      maxTopKOccupancy: 0.35,
+    },
+  });
+
+  assert.equal(res.routerCalibration.status, 'calibrated');
+  assert.equal(res.routerCalibration.initSource, 'target_slot_row');
+  assert.equal(res.routerCalibration.routerOrientation, 'transposed-expert');
+  assert.ok(res.nextProjectionBytes.router);
+  assert.equal(res.nextProjectionBytes.router.byteLength, 16 * 4);
+
+  // Stage into expertSliceOverlays and verify composite segment scatter + readback
+  const routerTensor = targetLayer.routerTensor!;
+  const overlays = new Map<string, Uint8Array>([
+    [makeExpertSliceKey(routerTensor.name, 2), res.nextProjectionBytes.router],
+  ]);
+
+  const directRead = await readExpertProjectionBytes(targetLayer, 'router', 2, overlays);
+  assert.ok(directRead);
+  assert.deepEqual(directRead.rawBytes, res.nextProjectionBytes.router);
+
+  // Reconstruct full [H, E] matrix via buildCompositeSegmentsWithExpertPatches and verify column 2 matches bit-for-bit
+  const segments = buildCompositeSegmentsWithExpertPatches(routerTensor, overlays);
+  assert.ok(segments);
+  const stitched = new Uint8Array(routerTensor.byteLength);
+  let cursor = 0;
+  for (const seg of segments) {
+    assert.equal(seg.kind, 'bytes');
+    stitched.set(seg.bytes, cursor);
+    cursor += seg.bytes.byteLength;
+  }
+  assert.equal(cursor, routerTensor.byteLength);
+
+  // Read column 2 back from stitched full matrix via rawOverlays (without sparse overlay)
+  const rawOverlays = new Map<string, Uint8Array>([[routerTensor.name, stitched]]);
+  const scatteredRead = await readExpertProjectionBytes(targetLayer, 'router', 2, undefined, undefined, rawOverlays);
+  assert.ok(scatteredRead);
+  assert.deepEqual(scatteredRead.rawBytes, res.nextProjectionBytes.router);
+
+  // Confirm all other columns in [H, E] are bit-identical to original
+  for (let e = 0; e < 6; e++) {
+    if (e === 2) continue;
+    const orig = await readExpertProjectionBytes(targetLayer, 'router', e);
+    const after = await readExpertProjectionBytes(targetLayer, 'router', e, undefined, undefined, rawOverlays);
+    assert.ok(orig && after);
+    assert.deepEqual(after.rawBytes, orig.rawBytes, `Untouched transposed column ${e} changed`);
+  }
+});
+
+test('transplantCrossArchExpert fails closed and leaves router untouched on non-finite, empty, or dim-mismatched activations', async () => {
+  const donor = buildTinyMoEModel({
+    fileName: 'donor.safetensors',
+    arch: 'donor_moe',
+    expertCount: 4,
+    expertsUsed: 2,
+    hiddenDim: 8,
+    ffnDim: 12,
+    dtype: 'F32',
+    seedOffset: 4,
+  });
+  const target = buildTinyMoEModel({
+    fileName: 'target.safetensors',
+    arch: 'target_moe',
+    expertCount: 4,
+    expertsUsed: 2,
+    hiddenDim: 10,
+    ffnDim: 12,
+    dtype: 'F32',
+    seedOffset: 6,
+  });
+  const targetLayer = extractMoEArchitecture(target)!.layers[0]!;
+
+  // 1. Dimension mismatch
+  const badDim = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.5,
+    routerCalibration: {
+      targetActivations: {
+        tensorName: 'blk.0.ffn_gate_inp.weight',
+        samples: buildAuthenticSamples(8, 9), // expected 10
+      },
+    },
+  });
+  assert.equal(badDim.nextProjectionBytes.router, undefined);
+  assert.equal(badDim.routerCalibration.status, 'failed_closed');
+  assert.equal(badDim.routerCalibration.routerUpdated, false);
+  assert.match(badDim.routerCalibration.reason, /dimension mismatch/i);
+
+  // 2. Non-finite sample
+  const nonFiniteSamples = buildAuthenticSamples(8, 10);
+  nonFiniteSamples[3]![4] = Number.NaN;
+  const badNan = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.5,
+    routerCalibration: {
+      targetActivations: {
+        tensorName: 'blk.0.ffn_gate_inp.weight',
+        samples: nonFiniteSamples,
+      },
+    },
+  });
+  assert.equal(badNan.nextProjectionBytes.router, undefined);
+  assert.equal(badNan.routerCalibration.status, 'failed_closed');
+  assert.match(badNan.routerCalibration.reason, /non-finite/i);
+
+  // 3. Empty samples
+  const emptyAct = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.5,
+    routerCalibration: {
+      targetActivations: {
+        tensorName: 'blk.0.ffn_gate_inp.weight',
+        samples: [],
+      },
+    },
+  });
+  assert.equal(emptyAct.nextProjectionBytes.router, undefined);
+  assert.equal(emptyAct.routerCalibration.status, 'failed_closed');
+
+  // 4. Precomputed Procrustes alignmentMap works when donorActivations is omitted
+  const srcRows = buildAuthenticSamples(16, 8, 0.3);
+  const tgtRows = buildAuthenticSamples(16, 10, 0.7);
+  const proc = rectangularProcrustes(
+    Float32Array.from(srcRows.flat()),
+    Float32Array.from(tgtRows.flat()),
+    16,
+    8,
+    10,
+  );
+  const withMap = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.5,
+    routerCalibration: {
+      targetActivations: {
+        tensorName: 'blk.0.ffn_gate_inp.weight',
+        samples: tgtRows,
+      },
+      alignmentMap: proc.T,
+      activationProvenance: 'precomputed-procrustes-map/v1',
+    },
+  });
+  assert.equal(withMap.routerCalibration.status, 'calibrated');
+  assert.equal(withMap.routerCalibration.initSource, 'procrustes_donor_row');
+  assert.ok(withMap.nextProjectionBytes.router);
+  const decoded = decodeTensorBytesToFloat32(withMap.nextProjectionBytes.router, 'F32', 10);
+  assert.ok(decoded.every((v) => Number.isFinite(v)));
+});

@@ -132,6 +132,7 @@ import {
   computeExpertBinaryDiff,
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
+  CrossArchRouterCalibrationInput,
   extractMoEArchitecture,
   getExpertSliceByteRange,
   inspectCrossArchDonorModel,
@@ -2273,6 +2274,7 @@ export function useWeightLabStore() {
       alignmentMethod: CrossArchAlignmentMethod;
       blendAlpha: number;
       tiesTrimPercent?: number;
+      routerCalibration?: CrossArchRouterCalibrationInput;
     }) => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
       const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === options.targetLayerIndex);
@@ -2301,19 +2303,24 @@ export function useWeightLabStore() {
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
+        routerCalibration: options.routerCalibration,
       });
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
       const afterSlices = new Map<string, Uint8Array | undefined>();
       const nextSlices = new Map(expertSliceOverlays);
-      const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+      const projections: MoEProjectionKey[] = result.nextProjectionBytes.router
+        ? ['gate', 'up', 'down', 'router']
+        : ['gate', 'up', 'down'];
       let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
 
       for (const proj of projections) {
         const bytes = result.nextProjectionBytes[proj];
         const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
         if (!bytes || !res) continue;
-        primaryTensorName = res.tensor.name;
+        if (proj !== 'router') {
+          primaryTensorName = res.tensor.name;
+        }
         const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
         beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
         afterSlices.set(sliceKey, bytes);
@@ -2705,11 +2712,16 @@ export function useWeightLabStore() {
           rawOverlays,
         });
 
-        for (const proj of projections) {
+        const opProjections: MoEProjectionKey[] = result.nextProjectionBytes.router
+          ? ['gate', 'up', 'down', 'router']
+          : projections;
+        for (const proj of opProjections) {
           const bytes = result.nextProjectionBytes[proj];
           const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
           if (!bytes || !res) continue;
-          primaryTensorName = res.tensor.name;
+          if (proj !== 'router') {
+            primaryTensorName = res.tensor.name;
+          }
           const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
           if (!beforeSlices.has(sliceKey)) {
             beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));

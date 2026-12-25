@@ -2871,9 +2871,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
+        "sha": "afb7ee0e62468b47fd9cda5b2a355b9005016510",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8745
       }
     },
     {
@@ -3075,7 +3075,13 @@
       "sha": "e0587283eb9bea06a2a5f0b36e8a3ec7a63ec084",
       "mode": "100644",
       "size": 3765,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/granite-tests.inc",
+        "sha": "5fba2eef96e5f98e363f988c7e7617f14b7b9b7c",
+        "mode": "100644",
+        "size": 4820
+      }
     },
     {
       "path": "studio-native/src/hierarchy-tests.inc",
@@ -3427,7 +3433,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "sha": "51c9f6bf9c20d9f6c1b28737d4bbd4e5b30be4f8",
+        "mode": "100644",
+        "size": 15309
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -3576,7 +3588,13 @@
       "sha": "7f51fc4e4d053ac5d96703a1f407fdef48ff3122",
       "mode": "100644",
       "size": 6126,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/router-tests.inc",
+        "sha": "6a94debc62651f8313b14ee6931339ad0e97e1d2",
+        "mode": "100644",
+        "size": 9577
+      }
     },
     {
       "path": "studio-native/src/scope-tests.inc",
@@ -5516,9 +5534,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
+        "sha": "afb7ee0e62468b47fd9cda5b2a355b9005016510",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8745
       }
     },
     {
@@ -5708,7 +5726,13 @@
       "sha": "e0587283eb9bea06a2a5f0b36e8a3ec7a63ec084",
       "mode": "100644",
       "size": 3765,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/granite-tests.inc",
+        "sha": "5fba2eef96e5f98e363f988c7e7617f14b7b9b7c",
+        "mode": "100644",
+        "size": 4820
+      }
     },
     {
       "path": "studio-native/src/hierarchy-tests.inc",
@@ -6229,7 +6253,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "sha": "51c9f6bf9c20d9f6c1b28737d4bbd4e5b30be4f8",
+        "mode": "100644",
+        "size": 15309
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -6348,7 +6378,13 @@
       "sha": "7f51fc4e4d053ac5d96703a1f407fdef48ff3122",
       "mode": "100644",
       "size": 6126,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
+      "current": {
+        "path": "studio-native/src/router-tests.inc",
+        "sha": "6a94debc62651f8313b14ee6931339ad0e97e1d2",
+        "mode": "100644",
+        "size": 9577
+      }
     },
     {
       "path": "studio-native/src/scope-deck-tests.inc",
@@ -11200,8 +11236,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107069,
-          "sha": "4640651a22a264db33469fbecf4b71747ff46608"
+          "size": 111099,
+          "sha": "58e42b563003221185396f33166b53fb79eb6c60"
         }
       ]
     },
@@ -11982,8 +12018,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165371,
-          "sha": "47188c373eea9aba3ab19b2fa8fdf960d6e5971c"
+          "size": 165856,
+          "sha": "e433ee226b1e8f1d63511adcbfbbb93aebbe47f9"
         }
       ]
     },
@@ -12068,6 +12104,24 @@
       "mode": "100644",
       "size": 3177,
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3241,
+      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
     },
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
@@ -12412,6 +12466,18 @@
       "sha": "62b46d4fa198f4d7f502e80c4a7471ec430de122"
     },
     {
+      "path": "src/core/routerCalibration.test.ts",
+      "mode": "100644",
+      "size": 20389,
+      "sha": "b229cbdd359cae56db787f6a6532f291d6f7d357"
+    },
+    {
+      "path": "src/core/routerCalibration.ts",
+      "mode": "100644",
+      "size": 28240,
+      "sha": "a3b6aabd234ee7f577260ce9432f7cd2699984d1"
+    },
+    {
       "path": "src/core/storageTopology.test.ts",
       "mode": "100644",
       "size": 5338,
@@ -12608,24 +12674,6 @@
       "mode": "100644",
       "size": 3503,
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
-    },
-    {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 449,
-      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3241,
-      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
