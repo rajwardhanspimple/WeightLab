@@ -31,6 +31,8 @@ import {
 } from '../core/expertEvaluator';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
 import { KLLayerTrendChart } from './KLLayerTrendChart';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 type EvalSubTab = 'kl' | 'compat';
 type KLFilterMode = 'all' | 'degrading' | 'top';
@@ -301,6 +303,7 @@ export function MoEExpertEvaluatorPanel({
   onJumpToMixer,
 }: MoEExpertEvaluatorPanelProps) {
   const [subTab, setSubTab] = useState<EvalSubTab>('kl');
+  const evalTabs = useTabGroup();
 
   // ---- KL Evaluator State ----
   const defaultBaseline: 'self_base' | DemoModelId =
@@ -488,33 +491,40 @@ export function MoEExpertEvaluatorPanel({
   return (
     <div className="space-y-3">
       {/* Sub-module Switcher: KL Evaluator vs Structural Arch Score */}
-      <div className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-[#1E293B]">
-        <button
-          type="button"
-          onClick={() => setSubTab('kl')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            subTab === 'kl'
-              ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>KL Evaluator</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('compat')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            subTab === 'compat'
-              ? 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Arch Score</span>
-        </button>
-      </div>
+      <TabList
+        idPrefix={evalTabs.idPrefix}
+        ariaLabel="Expert evaluator views"
+        activeId={subTab}
+        onChange={setSubTab}
+        className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-[#1E293B]"
+        tabClassName="py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        items={[
+          {
+            id: 'kl',
+            activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>KL Evaluator</span>
+              </>
+            ),
+          },
+          {
+            id: 'compat',
+            activeClassName: 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Arch Score</span>
+              </>
+            ),
+          },
+        ]}
+      />
 
+      <TabPanel idPrefix={evalTabs.idPrefix} tabId={subTab}>
       {/* ============================================================ */}
       {/* SUB-TAB 1: EXPERT EVALUATOR (KL-DIVERGENCE VS BASELINE)      */}
       {/* ============================================================ */}
@@ -838,7 +848,7 @@ export function MoEExpertEvaluatorPanel({
           {/* Ranked Experts Table */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 text-[10px] font-mono">
+              <ToggleGroup ariaLabel="Filter evaluated experts" className="flex items-center gap-1 text-[10px] font-mono">
                 {(
                   [
                     { id: 'all', label: `All (${klReport?.expertCount ?? 0})` },
@@ -846,9 +856,9 @@ export function MoEExpertEvaluatorPanel({
                     { id: 'top', label: 'Top 16' },
                   ] as const
                 ).map((f) => (
-                  <button
+                  <ToggleChip
                     key={f.id}
-                    type="button"
+                    pressed={klFilter === f.id}
                     onClick={() => setKlFilter(f.id)}
                     className={`px-2 py-1 rounded border cursor-pointer transition-colors ${
                       klFilter === f.id
@@ -857,9 +867,9 @@ export function MoEExpertEvaluatorPanel({
                     }`}
                   >
                     {f.label}
-                  </button>
+                  </ToggleChip>
                 ))}
-              </div>
+              </ToggleGroup>
 
               <select
                 aria-label="Sort evaluated experts"
@@ -1490,7 +1500,7 @@ export function MoEExpertEvaluatorPanel({
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
                     Layer Swap Guide ({compatReport.layers.length}L)
                   </span>
-                  <div className="flex items-center gap-1 text-[9px] font-mono">
+                  <ToggleGroup ariaLabel="Filter layer compatibility verdicts" className="flex items-center gap-1 text-[9px] font-mono">
                     {(
                       [
                         { id: 'all', label: 'All' },
@@ -1499,9 +1509,9 @@ export function MoEExpertEvaluatorPanel({
                         { id: 'incompatible', label: `Unsafe (${compatReport.incompatibleLayers})` },
                       ] as const
                     ).map((f) => (
-                      <button
+                      <ToggleChip
                         key={f.id}
-                        type="button"
+                        pressed={compatFilter === f.id}
                         onClick={() => setCompatFilter(f.id)}
                         className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                           compatFilter === f.id
@@ -1510,9 +1520,9 @@ export function MoEExpertEvaluatorPanel({
                         }`}
                       >
                         {f.label}
-                      </button>
+                      </ToggleChip>
                     ))}
-                  </div>
+                  </ToggleGroup>
                 </div>
 
                 <div className="max-h-[220px] overflow-y-auto space-y-1 pr-0.5">
@@ -1562,6 +1572,7 @@ export function MoEExpertEvaluatorPanel({
           )}
         </div>
       )}
+      </TabPanel>
     </div>
   );
 }

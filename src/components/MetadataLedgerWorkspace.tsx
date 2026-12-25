@@ -3,6 +3,9 @@ import { BookOpen, Download, FileText, History, KeyRound, Plus, Redo2, RotateCcw
 import { JournalEntry, MetadataEntry, UnifiedModel } from '../core/types';
 import { ProjectDocsViewer } from './ProjectDocsViewer';
 import { ExpertEvidenceWorkspace } from './ExpertEvidenceWorkspace';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface MetadataLedgerWorkspaceProps {
   model: UnifiedModel;
@@ -30,6 +33,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   onRevertTensor,
 }) => {
   const [activeView, setActiveView] = useState<'ledger' | 'progress' | 'development' | 'research'>('ledger');
+  const viewTabs = useTabGroup();
   const [search, setSearch] = useState('');
   const [metaCategory, setMetaCategory] = useState<'all' | 'arch' | 'attn_moe' | 'quant' | 'modified'>('all');
   const [journalSearch, setJournalSearch] = useState('');
@@ -177,66 +181,70 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="metadata-ledger-workspace">
       <div className="max-w-6xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-3">
-          <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded p-1">
-            <button
-              type="button"
-              onClick={() => setActiveView('ledger')}
-              data-testid="tab-metadata-ledger"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'ledger'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              Metadata & Ledger
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('progress')}
-              data-testid="tab-doc-progress"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'progress'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Progress.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('development')}
-              data-testid="tab-doc-development"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'development'
-                  ? 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Development.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('research')}
-              data-testid="tab-expert-evidence"
-              aria-pressed={activeView === 'research'}
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'research'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              Expert evidence
-            </button>
-          </div>
+          <TabList
+            idPrefix={viewTabs.idPrefix}
+            ariaLabel="Metadata and documentation views"
+            activeId={activeView}
+            onChange={setActiveView}
+            className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded p-1"
+            tabClassName="px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5"
+            items={[
+              {
+                id: 'ledger',
+                testId: 'tab-metadata-ledger',
+                activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                label: (
+                  <>
+                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                    Metadata & Ledger
+                  </>
+                ),
+              },
+              {
+                id: 'progress',
+                testId: 'tab-doc-progress',
+                activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                label: (
+                  <>
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    Progress.md
+                  </>
+                ),
+              },
+              {
+                id: 'development',
+                testId: 'tab-doc-development',
+                activeClassName: 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40',
+                inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                label: (
+                  <>
+                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    Development.md
+                  </>
+                ),
+              },
+              {
+                id: 'research',
+                testId: 'tab-expert-evidence',
+                activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                label: (
+                  <>
+                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    Expert evidence
+                  </>
+                ),
+              },
+            ]}
+          />
           <span className="text-[11px] font-mono text-[#64748B]">
             Local ledger, project documentation and read-only research evidence
           </span>
         </div>
 
+        <TabPanel idPrefix={viewTabs.idPrefix} tabId={activeView}>
         {activeView === 'progress' ? (
           <ProjectDocsViewer docKind="progress" />
         ) : activeView === 'development' ? (
@@ -257,20 +265,31 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 {visibleMeta.length} keys · {model.formatVersion} · GGUF C-reader invariants enforced
               </p>
             </div>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter keys..."
-                className="bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:outline-none focus:border-[#06B6D4]"
-              />
-            </div>
+            <FormField label="Filter metadata keys" srOnlyLabel className="relative">
+              {(id) => (
+                <>
+                  <Search
+                    className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id={id}
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter keys..."
+                    className="bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:outline-none focus:border-[#06B6D4]"
+                  />
+                </>
+              )}
+            </FormField>
           </div>
 
           {/* Metadata Category Filter Bar */}
-          <div className="px-4 py-2 border-b border-[#1E293B] bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <ToggleGroup
+            ariaLabel="Filter metadata by category"
+            className="px-4 py-2 border-b border-[#1E293B] bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono"
+          >
             {(
               [
                 { id: 'all', label: 'All' },
@@ -280,9 +299,9 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 { id: 'modified', label: 'Modified' },
               ] as const
             ).map((cat) => (
-              <button
+              <ToggleChip
                 key={cat.id}
-                type="button"
+                pressed={metaCategory === cat.id}
                 data-testid={`meta-cat-${cat.id}`}
                 onClick={() => setMetaCategory(cat.id)}
                 className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
@@ -292,9 +311,9 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 }`}
               >
                 {cat.label}
-              </button>
+              </ToggleChip>
             ))}
-          </div>
+          </ToggleGroup>
 
           {metaError && (
             <div className="mx-4 mt-3 px-3 py-2 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-xs font-mono text-[#FDA4AF]">
@@ -365,17 +384,26 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                     </div>
                     {isEditing ? (
                       <div className="mt-1.5 flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={editDraft}
-                          onChange={(e) => setEditDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSaveEdit(entry);
-                            else if (e.key === 'Escape') setEditingKey(null);
-                          }}
-                          autoFocus
-                          className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                        />
+                        <FormField
+                          label={`Edit value for ${entry.key}`}
+                          srOnlyLabel
+                          className="flex-1 min-w-0 flex"
+                        >
+                          {(id) => (
+                            <input
+                              id={id}
+                              type="text"
+                              value={editDraft}
+                              onChange={(e) => setEditDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveEdit(entry);
+                                else if (e.key === 'Escape') setEditingKey(null);
+                              }}
+                              autoFocus
+                              className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                            />
+                          )}
+                        </FormField>
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(entry)}
@@ -553,6 +581,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
         </section>
       </div>
         )}
+        </TabPanel>
       </div>
     </div>
   );

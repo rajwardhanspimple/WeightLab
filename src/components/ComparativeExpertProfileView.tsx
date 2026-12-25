@@ -18,6 +18,7 @@ import {
   ComparativeProfileVerdict,
 } from '../core/expertProfile';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface ComparativeExpertProfileViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -434,8 +435,8 @@ export function ComparativeExpertProfileView({
             </label>
 
             <div className="col-span-4 flex items-center gap-1">
-              <button
-                type="button"
+              <ToggleChip
+                pressed={syncLayer}
                 onClick={() => setSyncLayer((s) => !s)}
                 title={syncLayer ? 'Donor block locked to active layer' : 'Donor block unlocked'}
                 className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
@@ -444,9 +445,9 @@ export function ComparativeExpertProfileView({
                     : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
-                {syncLayer ? <Link2 className="w-3 h-3" /> : <Link2Off className="w-3 h-3" />}
+                {syncLayer ? <Link2 className="w-3 h-3" aria-hidden="true" /> : <Link2Off className="w-3 h-3" aria-hidden="true" />}
                 <span>Sync</span>
-              </button>
+              </ToggleChip>
               <button
                 type="button"
                 disabled={matchingSlot || loading}
@@ -530,7 +531,10 @@ export function ComparativeExpertProfileView({
           {/* CHART 1: Overlaid Activation Pattern SVG (with Latent Gap Bands & Thresholds) */}
           <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-[#1E293B]">
+              <ToggleGroup
+                ariaLabel="Activation overlay channel"
+                className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-[#1E293B]"
+              >
                 {(
                   [
                     { id: 'swiglu', label: 'SwiGLU' },
@@ -538,9 +542,9 @@ export function ComparativeExpertProfileView({
                     { id: 'up', label: 'Up Proj' },
                   ] as const
                 ).map((ch) => (
-                  <button
+                  <ToggleChip
                     key={ch.id}
-                    type="button"
+                    pressed={channelMode === ch.id}
                     onClick={() => setChannelMode(ch.id)}
                     className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
                       channelMode === ch.id
@@ -549,13 +553,13 @@ export function ComparativeExpertProfileView({
                     }`}
                   >
                     {ch.label}
-                  </button>
+                  </ToggleChip>
                 ))}
-              </div>
+              </ToggleGroup>
 
-              <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                <button
-                  type="button"
+              <ToggleGroup ariaLabel="Chart overlay indicators" className="flex items-center gap-1.5 text-[10px] font-mono">
+                <ToggleChip
+                  pressed={showGapBands}
                   onClick={() => setShowGapBands((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showGapBands
@@ -564,9 +568,9 @@ export function ComparativeExpertProfileView({
                   }`}
                 >
                   Gaps
-                </button>
-                <button
-                  type="button"
+                </ToggleChip>
+                <ToggleChip
+                  pressed={showThresholdLines}
                   onClick={() => setShowThresholdLines((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showThresholdLines
@@ -575,8 +579,8 @@ export function ComparativeExpertProfileView({
                   }`}
                 >
                   τ Lines
-                </button>
-              </div>
+                </ToggleChip>
+              </ToggleGroup>
             </div>
 
             <div

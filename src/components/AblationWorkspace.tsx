@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Scissors } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { getMatrixDims, TensorRecord, UnifiedModel } from '../core/types';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface AblationWorkspaceProps {
   model: UnifiedModel;
@@ -144,9 +145,9 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
-              <button
-                type="button"
+            <ToggleGroup ariaLabel="Ablation slice axis" className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5">
+              <ToggleChip
+                pressed={axis === 'rows'}
                 data-testid="ablation-axis-rows"
                 onClick={() => setAxis('rows')}
                 className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
@@ -154,9 +155,9 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 }`}
               >
                 Rows (Out)
-              </button>
-              <button
-                type="button"
+              </ToggleChip>
+              <ToggleChip
+                pressed={axis === 'cols'}
                 data-testid="ablation-axis-cols"
                 onClick={() => setAxis('cols')}
                 className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
@@ -164,8 +165,8 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 }`}
               >
                 Cols (In)
-              </button>
-            </div>
+              </ToggleChip>
+            </ToggleGroup>
             <label className="flex items-center gap-1.5 text-[#94A3B8]">
               Slices
               <select
@@ -203,9 +204,9 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                       const modified = modifiedTensorNames.has(t.name);
                       const short = t.name.replace(/^blk\.\d+\./, '').replace(/\.weight$/, '');
                       return (
-                        <button
+                        <ToggleChip
                           key={t.name}
-                          type="button"
+                          pressed={active}
                           onClick={() => setActiveTensorName(t.name)}
                           className={`px-2 py-1.5 rounded text-left font-mono text-[11px] border transition-colors ${
                             active
@@ -219,7 +220,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           <div className="text-[10px] text-[#64748B] tabular-nums">
                             [{t.logicalShape.join('×')}]
                           </div>
-                        </button>
+                        </ToggleChip>
                       );
                     })}
                   </div>
@@ -288,7 +289,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <ToggleGroup
+                    ariaLabel={axis === 'rows' ? 'Output heads' : 'Input channels'}
+                    className="grid grid-cols-2 gap-1.5"
+                  >
                     {headEnergies.map((h) => {
                       const sel = selectedHeads.includes(h.head);
                       const isZeroed = h.health === 'ablated';
@@ -301,9 +305,9 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                               ? 'text-[#22D3EE]'
                               : 'text-[#34D399]';
                       return (
-                        <button
+                        <ToggleChip
                           key={h.head}
-                          type="button"
+                          pressed={sel}
                           onClick={() => toggleHead(h.head)}
                           className={`p-2 rounded border text-left font-mono transition-colors cursor-pointer ${
                             sel
@@ -337,10 +341,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                               style={{ width: `${Math.min(100, (h.l2 / maxHeadL2) * 100)}%` }}
                             />
                           </div>
-                        </button>
+                        </ToggleChip>
                       );
                     })}
-                  </div>
+                  </ToggleGroup>
                 </div>
 
                 {/* Retention Slider */}

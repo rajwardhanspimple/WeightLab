@@ -35,6 +35,7 @@ import {
   SpectralHealthZone,
 } from '../core/moeHealthEngine';
 import { computeExpertAimerScores, type AimerLayerReport } from '../core/aimerScorer';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 import { analyzeRouterGeometry, type RouterGeometryReport } from '../core/routerGeometry';
 import {
   byotHopeMatrixForLayer,
@@ -1083,9 +1084,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                           ? { text: 'Top-K', cls: 'text-[#34D399]' }
                           : { text: 'Nominal', cls: 'text-[#94A3B8]' };
                 return (
-                  <button
+                  <ToggleChip
                     key={r.expertIndex}
-                    type="button"
+                    pressed={isSel}
                     onClick={() => onSelectExpert(selectedLayer, r.expertIndex)}
                     className={`w-full px-2 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
                       isSel ? 'bg-[#06B6D4]/15' : 'hover:bg-[#141B29]'
@@ -1096,7 +1097,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                       α {r.weightWatcherAlpha.toFixed(2)} · R {(r.effectiveRankRatio * 100).toFixed(0)}% · Q-Risk {r.quantRiskScore}
                     </span>
                     <span className={`shrink-0 ${tag.cls}`}>{tag.text}</span>
-                  </button>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -1120,30 +1121,33 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
       <div className="space-y-2 pt-2 border-t border-[#1E293B]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[#E2E8F0]">Expert Triage</span>
-          <div className="flex items-center gap-1 bg-[#0B0F17] border border-[#1E293B] rounded p-0.5 text-[10px] font-mono">
-            <button
-              type="button"
+          <ToggleGroup
+            ariaLabel="Triage scope"
+            className="flex items-center gap-1 bg-[#0B0F17] border border-[#1E293B] rounded p-0.5 text-[10px] font-mono"
+          >
+            <ToggleChip
+              pressed={triageScope === 'layer'}
               onClick={() => setTriageScope('layer')}
               className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
                 triageScope === 'layer' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               blk.{selectedLayer}
-            </button>
-            <button
-              type="button"
+            </ToggleChip>
+            <ToggleChip
+              pressed={triageScope === 'global'}
               onClick={() => setTriageScope('global')}
               className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
                 triageScope === 'global' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               All {moeArchitecture.layerCount}L
-            </button>
-          </div>
+            </ToggleChip>
+          </ToggleGroup>
         </div>
 
         {/* Category Filter Tabs */}
-        <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
+        <ToggleGroup ariaLabel="Filter triage experts by category" className="grid grid-cols-4 gap-1 text-[10px] font-mono">
           {(
             [
               { id: 'degrading', label: `Bad (${moeHealthReport.degradingCount})` },
@@ -1152,9 +1156,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               { id: 'all', label: 'All' },
             ] as const
           ).map((cat) => (
-            <button
+            <ToggleChip
               key={cat.id}
-              type="button"
+              pressed={triageCategory === cat.id}
               onClick={() => setTriageCategory(cat.id)}
               className={`py-1 px-1 rounded border cursor-pointer whitespace-nowrap truncate ${
                 triageCategory === cat.id
@@ -1163,9 +1167,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               }`}
             >
               {cat.label}
-            </button>
+            </ToggleChip>
           ))}
-        </div>
+        </ToggleGroup>
 
         <div className="divide-y divide-[#1E293B] border border-[#1E293B] rounded bg-[#0B0F17] max-h-[260px] overflow-y-auto">
           {triageList.length === 0 ? (
