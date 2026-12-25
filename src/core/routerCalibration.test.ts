@@ -612,3 +612,126 @@ test('transplantCrossArchExpert fails closed and leaves router untouched on non-
   const decoded = decodeTensorBytesToFloat32(withMap.nextProjectionBytes.router, 'F32', 10);
   assert.ok(decoded.every((v) => Number.isFinite(v)));
 });
+
+test('transplantCrossArchExpert binds normalized sourceSHA256 in receipt and fails closed on invalid or conflicting sourceSHA256', async () => {
+  const donor = buildTinyDenseModel({
+    fileName: 'donor-dense-sha.safetensors',
+    arch: 'dense_donor',
+    hiddenDim: 8,
+    ffnDim: 12,
+    dtype: 'F32',
+  });
+  const target = buildTinyMoEModel({
+    fileName: 'target-moe-sha.safetensors',
+    arch: 'target_moe',
+    expertCount: 6,
+    expertsUsed: 2,
+    hiddenDim: 8,
+    ffnDim: 12,
+    dtype: 'F32',
+    routerDtype: 'F32',
+    seedOffset: 13,
+  });
+  const targetLayer = extractMoEArchitecture(target)!.layers[0]!;
+  const samples = buildAuthenticSamples(16, 8, 0.25);
+  const upperSha = 'A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90';
+  const expectedLowerSha = upperSha.toLowerCase();
+
+  // 1. Uppercase hex input is normalized to lowercase 64-hex in emitted receipt
+  const bound = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    routerCalibration: {
+      targetActivations: { tensorName: 'blk.0.ffn_gate_inp.weight', samples },
+      activationProvenance: 'real-text-layer0/v1',
+      sourceSHA256: `  ${upperSha}  `,
+    },
+  });
+  assert.equal(bound.routerCalibration.status, 'calibrated');
+  assert.equal(bound.routerCalibration.routerUpdated, true);
+  assert.equal(bound.routerCalibration.sourceSHA256, expectedLowerSha);
+  assert.ok(bound.nextProjectionBytes.router);
+
+  // 2. targetSourceSHA256 fallback binds when routerCalibration.sourceSHA256 is omitted
+  const boundFromTarget = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    targetSourceSHA256: expectedLowerSha,
+    routerCalibration: {
+      targetActivations: { tensorName: 'blk.0.ffn_gate_inp.weight', samples },
+      activationProvenance: 'real-text-layer0/v1',
+    },
+  });
+  assert.equal(boundFromTarget.routerCalibration.status, 'calibrated');
+  assert.equal(boundFromTarget.routerCalibration.sourceSHA256, expectedLowerSha);
+
+  // 3. Conflicting routerCalibration.sourceSHA256 vs targetSourceSHA256 fails closed
+  const conflicting = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    targetSourceSHA256: expectedLowerSha,
+    routerCalibration: {
+      targetActivations: { tensorName: 'blk.0.ffn_gate_inp.weight', samples },
+      activationProvenance: 'real-text-layer0/v1',
+      sourceSHA256: '0'.repeat(64),
+    },
+  });
+  assert.equal(conflicting.routerCalibration.status, 'failed_closed');
+  assert.equal(conflicting.routerCalibration.routerUpdated, false);
+  assert.equal(conflicting.nextProjectionBytes.router, undefined);
+  assert.match(conflicting.routerCalibration.reason, /sourceSHA256 mismatch/i);
+
+  // 4. Malformed sourceSHA256 fails closed
+  const malformed = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    routerCalibration: {
+      targetActivations: { tensorName: 'blk.0.ffn_gate_inp.weight', samples },
+      activationProvenance: 'real-text-layer0/v1',
+      sourceSHA256: 'not-a-valid-sha256',
+    },
+  });
+  assert.equal(malformed.routerCalibration.status, 'failed_closed');
+  assert.equal(malformed.nextProjectionBytes.router, undefined);
+  assert.match(malformed.routerCalibration.reason, /sourceSHA256/i);
+
+  // 5. Unauthentic activationProvenance ('none' or 'unrecorded') fails closed
+  const unauthentic = await transplantCrossArchExpert({
+    donorModel: donor,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 1,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.6,
+    routerCalibration: {
+      targetActivations: { tensorName: 'blk.0.ffn_gate_inp.weight', samples },
+      activationProvenance: 'none',
+      sourceSHA256: expectedLowerSha,
+    },
+  });
+  assert.equal(unauthentic.routerCalibration.status, 'failed_closed');
+  assert.equal(unauthentic.nextProjectionBytes.router, undefined);
+  assert.match(unauthentic.routerCalibration.reason, /activationProvenance/i);
+});
+

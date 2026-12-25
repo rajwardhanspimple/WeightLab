@@ -31,6 +31,12 @@ export interface CrossArchRouterCalibrationInput {
    */
   activationProvenance?: string;
   /**
+   * Optional SHA-256 hex digest (64 hex chars) of the target checkpoint file.
+   * Bound into `weightlab.router-calibration-receipt/1` so native `stageCalibratedRouterRow`
+   * can verify exact checkpoint identity.
+   */
+  sourceSHA256?: string;
+  /**
    * Positive ridge regularization parameter lambda for closed-form logit calibration.
    * Defaults to `1e-2`.
    */
@@ -56,6 +62,7 @@ export interface CrossArchRouterCalibrationReceipt {
   schema: 'weightlab.router-calibration-receipt/1';
   status: 'calibrated' | 'skipped' | 'failed_closed';
   routerUpdated: boolean;
+  sourceSHA256: string | null;
   reason: string;
   layerIndex: number;
   targetExpertIndex: number;
@@ -96,6 +103,8 @@ export interface CalibrateRouterRowParams {
   targetSlotRawBytes: Uint8Array | null;
   /** Decoded donor router row [srcHiddenDim] when donor is an MoE model; null for dense FFN. */
   donorRouterRow: Float32Array | null;
+  /** Optional target checkpoint SHA-256 hex digest (64 hex chars) for native staging binding. */
+  sourceSHA256?: string | null;
   calibration?: CrossArchRouterCalibrationInput;
   scaleSearchOptions?: Fp4ScaleSearchOptions;
 }
@@ -109,6 +118,23 @@ export interface CalibrateRouterRowResult {
 
 const DEFAULT_RIDGE_LAMBDA = 1e-2;
 const STD_EPS = 1e-9;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function normalizeSha256Hex(
+  value: string | null | undefined,
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (value === undefined || value === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof value !== 'string') {
+    return { ok: false, error: 'sourceSHA256 must be a 64-character hex SHA-256 digest string' };
+  }
+  const normalized = value.trim().toLowerCase();
+  if (!SHA256_HEX_RE.test(normalized)) {
+    return { ok: false, error: 'sourceSHA256 must be a 64-character hex SHA-256 digest' };
+  }
+  return { ok: true, value: normalized };
+}
 
 function makeNoOpReceipt(
   params: CalibrateRouterRowParams,
@@ -117,11 +143,22 @@ function makeNoOpReceipt(
   provenance = 'none',
   sampleCount = 0,
   beforeRowSha256: string | null = null,
+  sourceSHA256?: string | null,
 ): CrossArchRouterCalibrationReceipt {
+  const resolvedSourceSha =
+    sourceSHA256 !== undefined
+      ? sourceSHA256
+      : (() => {
+          const calSha = normalizeSha256Hex(params.calibration?.sourceSHA256);
+          if (calSha.ok && calSha.value) return calSha.value;
+          const paramSha = normalizeSha256Hex(params.sourceSHA256);
+          return paramSha.ok ? paramSha.value : null;
+        })();
   return {
     schema: 'weightlab.router-calibration-receipt/1',
     status,
     routerUpdated: false,
+    sourceSHA256: resolvedSourceSha,
     reason,
     layerIndex: params.layerIndex,
     targetExpertIndex: params.targetExpertIndex,
@@ -449,7 +486,64 @@ export async function calibrateTransplantedRouterRow(
   const provenance =
     calibration.activationProvenance && calibration.activationProvenance.trim().length > 0
       ? calibration.activationProvenance.trim()
-      : calibration.targetActivations?.tensorName || 'unknown';
+      : calibration.targetActivations?.tensorName?.trim() || 'none';
+
+  const calShaCheck = normalizeSha256Hex(calibration.sourceSHA256);
+  if (!calShaCheck.ok) {
+    return {
+      receipt: makeNoOpReceipt(
+        params,
+        'failed_closed',
+        `${calShaCheck.error}; router left unchanged.`,
+        provenance,
+        0,
+        beforeRowSha256,
+        null,
+      ),
+    };
+  }
+  const paramShaCheck = normalizeSha256Hex(params.sourceSHA256);
+  if (!paramShaCheck.ok) {
+    return {
+      receipt: makeNoOpReceipt(
+        params,
+        'failed_closed',
+        `${paramShaCheck.error}; router left unchanged.`,
+        provenance,
+        0,
+        beforeRowSha256,
+        null,
+      ),
+    };
+  }
+  if (calShaCheck.value && paramShaCheck.value && calShaCheck.value !== paramShaCheck.value) {
+    return {
+      receipt: makeNoOpReceipt(
+        params,
+        'failed_closed',
+        'sourceSHA256 mismatch between calibration input and target checkpoint; router left unchanged.',
+        provenance,
+        0,
+        beforeRowSha256,
+        null,
+      ),
+    };
+  }
+  const boundSourceSHA256 = calShaCheck.value ?? paramShaCheck.value;
+
+  if (provenance === 'none' || provenance === 'unrecorded') {
+    return {
+      receipt: makeNoOpReceipt(
+        params,
+        'failed_closed',
+        'Calibration requires an authentic activationProvenance label; router left unchanged.',
+        provenance,
+        0,
+        beforeRowSha256,
+        boundSourceSHA256,
+      ),
+    };
+  }
 
   // Fail closed if target router tensor is unavailable or geometry is invalid.
   if (
@@ -829,6 +923,7 @@ export async function calibrateTransplantedRouterRow(
       schema: 'weightlab.router-calibration-receipt/1',
       status: 'calibrated',
       routerUpdated: true,
+      sourceSHA256: boundSourceSHA256,
       reason: `Calibrated router row via ${initSource} + closed-form ridge (lambda=${ridgeLambda}) over ${N} authentic activations.`,
       layerIndex: params.layerIndex,
       targetExpertIndex,

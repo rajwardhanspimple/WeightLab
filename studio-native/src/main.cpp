@@ -474,6 +474,18 @@ int main(int argc,char**argv){
     bool ok=false;int layer=args[3].toInt(&ok);if(!ok)return 2;try{auto b=knownGraniteBinding(args[2],layer);std::cout<<QJsonDocument(b.source).toJson(QJsonDocument::Indented).toStdString();return 0;}
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  if(argc>=2&&(QByteArray(argv[1])=="--plan-calibrated-router"||QByteArray(argv[1])=="--apply-calibrated-router")){
+    QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-calibrated-router";
+    if(v.size()!=(apply?9:7)){std::cerr<<"Usage: weightlab-studio --plan-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json, or --apply-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json REVIEW_SHA NEW.safetensors\n";return 2;}
+    bool ok=false;int slot=v[4].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
+    try{
+      QFile rf(v[5]);require(rf.open(QIODevice::ReadOnly),"Cannot read calibrated router row: "+v[5]);const auto rowBytes=rf.readAll();
+      QFile cf(v[6]);require(cf.open(QIODevice::ReadOnly),"Cannot read calibration receipt: "+v[6]);QJsonParseError pe{};const auto doc=QJsonDocument::fromJson(cf.readAll(),&pe);
+      require(pe.error==QJsonParseError::NoError&&doc.isObject(),"Invalid calibration receipt JSON");
+      auto o=stageCalibratedRouterRow(v[2],readBinding(v[3]),slot,rowBytes,doc.object(),apply?v[8]:QString{},apply?v[7]:QString{});
+      std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&(QByteArray(argv[1])=="--plan-router-redirect"||QByteArray(argv[1])=="--apply-router-redirect")){
     QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-router-redirect";
     if(v.size()!=(apply?8:6)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors\n";return 2;}

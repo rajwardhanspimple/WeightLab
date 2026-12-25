@@ -2553,6 +2553,7 @@ export async function transplantCrossArchExpert(options: {
   rawOverlays?: Map<string, Uint8Array>;
   scaleSearch?: ScaleSearchTier;
   routerCalibration?: CrossArchRouterCalibrationInput;
+  targetSourceSHA256?: string;
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
@@ -2578,6 +2579,7 @@ export async function transplantCrossArchExpert(options: {
     rawOverlays,
     scaleSearch,
     routerCalibration: routerCalibrationInput,
+    targetSourceSHA256,
   } = options;
   const scaleSearchOptions: ScaleSearchOptions | undefined = scaleSearch ? { scaleSearch } : undefined;
 
@@ -2926,6 +2928,7 @@ export async function transplantCrossArchExpert(options: {
     targetRouterRows,
     targetSlotRawBytes,
     donorRouterRow,
+    sourceSHA256: targetSourceSHA256 ?? null,
     calibration: routerCalibrationInput,
     scaleSearchOptions,
   });

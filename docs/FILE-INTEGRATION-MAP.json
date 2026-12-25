@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27267,
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
+        "size": 28213,
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9"
       }
     },
     {
@@ -3239,8 +3239,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 69808,
-        "sha": "9128cc889054c8ebb708e01d07afeabddd7b9ccb"
+        "size": 71099,
+        "sha": "ad5ac2623383dd765e922b9a96f944737b15fa06"
       }
     },
     {
@@ -3781,8 +3781,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32049,
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
+        "size": 33094,
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847"
       }
     },
     {
@@ -4550,8 +4550,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27267,
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
+        "size": 28213,
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9"
       }
     },
     {
@@ -6056,8 +6056,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 69808,
-        "sha": "9128cc889054c8ebb708e01d07afeabddd7b9ccb"
+        "size": 71099,
+        "sha": "ad5ac2623383dd765e922b9a96f944737b15fa06"
       }
     },
     {
@@ -6604,8 +6604,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32049,
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
+        "size": 33094,
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847"
       }
     },
     {
@@ -11272,8 +11272,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 110739,
-          "sha": "be7ef82ee0846fc4b6fb0ee8a1113221f1ad898b"
+          "size": 110840,
+          "sha": "3063145d5a828e554ce308d5c24bbf6d8d4ccf30"
         }
       ]
     },
@@ -12054,8 +12054,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165856,
-          "sha": "e433ee226b1e8f1d63511adcbfbbb93aebbe47f9"
+          "size": 166560,
+          "sha": "ba3bf343637379d1d549e5e57e60d6d47158b407"
         }
       ]
     },
@@ -12348,8 +12348,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 13553,
+      "sha": "6543b66a373b9bc46bdfc0f2dae7a3b617067119"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12504,14 +12504,14 @@
     {
       "path": "src/core/routerCalibration.test.ts",
       "mode": "100644",
-      "size": 20389,
-      "sha": "b229cbdd359cae56db787f6a6532f291d6f7d357"
+      "size": 24942,
+      "sha": "18dbe2d1cbf58c7ff29022c579342d06c91d6679"
     },
     {
       "path": "src/core/routerCalibration.ts",
       "mode": "100644",
-      "size": 28240,
-      "sha": "a3b6aabd234ee7f577260ce9432f7cd2699984d1"
+      "size": 31219,
+      "sha": "48b0154762fc469de7cee6dd93a295b85b2f7a21"
     },
     {
       "path": "src/core/storageTopology.test.ts",

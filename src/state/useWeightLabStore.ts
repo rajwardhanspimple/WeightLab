@@ -120,6 +120,7 @@ import {
   GradientOpSpec,
   MergeMethod,
   mergeTensorArrays,
+  sha256Hex,
   verifyExportIntegrity,
   verifyStreamingExportIntegrity,
 } from '../core/weightMath';
@@ -2291,6 +2292,23 @@ export function useWeightLabStore() {
         return null;
       }
 
+      let targetSourceSHA256 = options.routerCalibration?.sourceSHA256;
+      if (
+        !targetSourceSHA256 &&
+        options.routerCalibration &&
+        model.sourceFiles?.length === 1 &&
+        model.sourceFiles[0] &&
+        model.sourceFiles[0].size > 0 &&
+        model.sourceFiles[0].size <= 64 * 1024 * 1024
+      ) {
+        try {
+          const srcBytes = await model.sourceFiles[0].source.readSlice(0, model.sourceFiles[0].size);
+          targetSourceSHA256 = await sha256Hex(srcBytes);
+        } catch {
+          // Leave undefined if source bytes cannot be read; native staging will fail closed without bound sourceSHA256.
+        }
+      }
+
       const result = await transplantCrossArchExpert({
         donorModel,
         donorLayerIndex: options.donorLayerIndex,
@@ -2304,6 +2322,7 @@ export function useWeightLabStore() {
         layerBinaryOverrides,
         rawOverlays,
         routerCalibration: options.routerCalibration,
+        targetSourceSHA256,
       });
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
