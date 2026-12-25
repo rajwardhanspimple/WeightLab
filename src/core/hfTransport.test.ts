@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchHfRedirects, readExactRange, readBoundedBody } from './hfTransport.js';
+import { fetchHfRedirects, readExactRange, readBoundedBody, readBoundedRangePrefix } from './hfTransport.js';
 const enc = new TextEncoder();
 test('strict 206 never accepts full, wrong, stale, truncated, encoded or oversized response',async()=>{
   const make=(status:number,range:string,body:string,extra:Record<string,string>={})=>new Response(enc.encode(body),{status,headers:{"content-range":range,...extra}});
@@ -9,6 +9,33 @@ test('strict 206 never accepts full, wrong, stale, truncated, encoded or oversiz
     await assert.rejects(()=>readExactRange(r,2,5,9));
   await assert.rejects(()=>readBoundedBody(new Response("abcdef"),3));
   await assert.rejects(()=>readBoundedBody(new Response("abc",{headers:{"content-length":"6"}}),3));
+});
+test('readBoundedRangePrefix accepts clamped and full prefixes and rejects mismatched, truncated, HTTP 200, or encoded responses', async () => {
+  const make = (status: number, range: string, length: number, extra: Record<string, string> = {}) =>
+    new Response(new Uint8Array(length).fill(0x5a), { status, headers: { 'content-range': range, ...extra } });
+
+  const clamped = await readBoundedRangePrefix(make(206, 'bytes 0-4095/4096', 4096), 65535);
+  assert.equal(clamped.bytes.byteLength, 4096);
+  assert.equal(clamped.total, 4096);
+
+  const fullProbe = await readBoundedRangePrefix(
+    make(206, 'bytes 0-65535/131072', 65536, { 'content-encoding': 'identity' }),
+    65535,
+  );
+  assert.equal(fullProbe.bytes.byteLength, 65536);
+  assert.equal(fullProbe.total, 131072);
+
+  for (const bad of [
+    make(200, 'bytes 0-4095/4096', 4096),
+    make(206, 'bytes 1-4095/4096', 4095),
+    make(206, 'bytes 0-1023/4096', 1024),
+    make(206, 'bytes 0-6/7', 7),
+    make(206, 'bytes 0-4095/4096', 4095),
+    make(206, 'bytes 0-4095/4096', 4097),
+    make(206, 'bytes 0-4095/4096', 4096, { 'content-encoding': 'gzip' }),
+  ]) {
+    await assert.rejects(() => readBoundedRangePrefix(bad, 65535));
+  }
 });
 test('redirect credentials only reach official origin, invalid destination refused before fetch',async()=>{
   const signal=AbortSignal.timeout(1000);let calls:string[]=[];

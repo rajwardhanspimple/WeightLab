@@ -79,3 +79,30 @@ export async function readExactRange(res: Response, start: number, endExclusive:
   if (bytes.length !== endExclusive - start) throw new Error("Truncated exact HTTP 206 slice");
   return { bytes, total };
 }
+
+export async function readBoundedRangePrefix(res: Response, probeEndInclusive: number) {
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") ?? "");
+  const start = match ? Number(match[1]) : NaN;
+  const end = match ? Number(match[2]) : NaN;
+  const total = match ? Number(match[3]) : NaN;
+  const encoding = res.headers.get("content-encoding")?.toLowerCase();
+  const expectedEnd = Number.isSafeInteger(total) && total >= 8 ? Math.min(probeEndInclusive, total - 1) : -1;
+  if (
+    !Number.isSafeInteger(probeEndInclusive) ||
+    probeEndInclusive < 0 ||
+    res.status !== 206 ||
+    !match ||
+    start !== 0 ||
+    !Number.isSafeInteger(total) ||
+    total < 8 ||
+    end !== expectedEnd ||
+    (encoding && encoding !== "identity")
+  ) {
+    await res.body?.cancel();
+    throw new Error("Upstream did not return a valid bounded HTTP 206 prefix Content-Range");
+  }
+  const expectedLength = expectedEnd + 1;
+  const bytes = await readBoundedBody(res, expectedLength);
+  if (bytes.length !== expectedLength) throw new Error("Truncated bounded HTTP 206 prefix");
+  return { bytes, total };
+}
