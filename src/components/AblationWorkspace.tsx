@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Scissors } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { getMatrixDims, TensorRecord, UnifiedModel } from '../core/types';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface AblationWorkspaceProps {
   model: UnifiedModel;
@@ -133,70 +134,66 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="ablation-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1E293B]">
-          <div>
-            <h2 className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
-              <Scissors className="w-4 h-4 text-[#06B6D4]" />
-              Layer & Attention-Head Surgical Ablation
-            </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
-              Zero-ablate or softly attenuate individual attention heads or MLP channels with instant L2-norm feedback and reversible undo.
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
-              <button
-                type="button"
-                data-testid="ablation-axis-rows"
-                onClick={() => setAxis('rows')}
-                className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                  axis === 'rows' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                Rows (Out)
-              </button>
-              <button
-                type="button"
-                data-testid="ablation-axis-cols"
-                onClick={() => setAxis('cols')}
-                className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                  axis === 'cols' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                Cols (In)
-              </button>
+        <WorkspaceHeader
+          title="Layer & Attention-Head Surgical Ablation"
+          icon={<Scissors className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle="Zero-ablate or softly attenuate individual attention heads or MLP channels with instant L2-norm feedback and reversible undo."
+          actions={
+            <div className="flex items-center gap-2.5 text-xs font-mono">
+              <div className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
+                <button
+                  type="button"
+                  data-testid="ablation-axis-rows"
+                  onClick={() => setAxis('rows')}
+                  className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
+                    axis === 'rows' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  Rows (Out)
+                </button>
+                <button
+                  type="button"
+                  data-testid="ablation-axis-cols"
+                  onClick={() => setAxis('cols')}
+                  className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
+                    axis === 'cols' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  Cols (In)
+                </button>
+              </div>
+              <label className="flex items-center gap-1.5 text-[#94A3B8]">
+                Slices
+                <select
+                  value={headCount}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setHeadCount(next);
+                    setSelectedHeads([0]);
+                  }}
+                  className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
+                >
+                  {headCountOptions.map((n) => (
+                    <option key={n} value={n}>
+                      {n} heads
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <label className="flex items-center gap-1.5 text-[#94A3B8]">
-              Slices
-              <select
-                value={headCount}
-                onChange={(e) => {
-                  const next = Number(e.target.value);
-                  setHeadCount(next);
-                  setSelectedHeads([0]);
-                }}
-                className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
-              >
-                {headCountOptions.map((n) => (
-                  <option key={n} value={n}>
-                    {n} heads
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
+          }
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Layer × Tensor Selector Matrix */}
           <div className="lg:col-span-2 bg-[#0E131D] border border-[#1E293B] rounded-md p-4 space-y-3">
-            <div className="text-xs font-mono text-[#94A3B8]">Select Target Layer Projection</div>
+            <h2 className="text-xs font-mono text-[#94A3B8]">Select Target Layer Projection</h2>
             <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
               {layerGroups.map(([layerIdx, tensors]) => (
                 <div key={layerIdx} className="bg-[#141B29] border border-[#1E293B] rounded p-2.5 space-y-2">
-                  <div className="text-[11px] font-mono text-[#94A3B8] font-semibold">
+                  <h3 className="text-[11px] font-mono text-[#94A3B8] font-semibold">
                     {layerIdx < 0 ? 'Global / Non-Block Matrices' : `Block blk.${layerIdx}`}
-                  </div>
+                  </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {tensors.map((t) => {
                       const active = t.name === activeTensorName;
@@ -234,7 +231,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeTensor.name}</div>
+                    <h2 className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeTensor.name}</h2>
                     <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5 tabular-nums">
                       {activeTensor.dtype} · [{activeTensor.logicalShape.join('×')}]
                     </div>
@@ -254,9 +251,9 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 {/* Head Cards */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                    <span className="text-[#94A3B8]">
+                    <h3 className="text-[#94A3B8] font-mono">
                       {axis === 'rows' ? 'Output Heads' : 'Input Channels'} ({selectedHeads.length} sel)
-                    </span>
+                    </h3>
                     <div className="flex items-center gap-1 text-[10px]">
                       <button
                         type="button"

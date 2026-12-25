@@ -3,6 +3,7 @@ import { GitCompareArrows, Layers, Search, Upload } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
 import { getMatrixDims, UnifiedModel } from '../core/types';
 import { computeModelDiffSummary, computePairwiseDiff, MergeMethod } from '../core/weightMath';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface DiffMergeWorkspaceProps {
   modelA: UnifiedModel;
@@ -111,50 +112,49 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="diff-merge-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1E293B]">
-          <div>
-            <h2 className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
-              <GitCompareArrows className="w-4 h-4 text-[#06B6D4]" />
-              Two-Model Weight Diff & Merge Studio
-            </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
+        <WorkspaceHeader
+          title="Two-Model Weight Diff & Merge Studio"
+          icon={<GitCompareArrows className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle={
+            <>
               Compare Model A (<span className="font-mono text-[#E2E8F0]">{modelA.fileName}</span>) against a fine-tuned or quantized Model B, inspect element-wise <span className="font-mono">B - A</span> deltas, and blend via LERP, SLERP, Task Arithmetic, or TIES-Sign.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".gguf,.safetensors,.onnx,.npy"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onLoadLocalB(f);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={onLoadDemoB}
-              className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
-            >
-              Load MicroLlama-4L-Instruct (B)
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Open Model B
-            </button>
-          </div>
-        </div>
+            </>
+          }
+          actions={
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".gguf,.safetensors,.onnx,.npy"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onLoadLocalB(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={onLoadDemoB}
+                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
+              >
+                Load MicroLlama-4L-Instruct (B)
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+              >
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                Open Model B
+              </button>
+            </>
+          }
+        />
 
         {!modelB ? (
           <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-8 text-center space-y-3">
-            <div className="text-sm font-medium text-[#F8FAFC]">Load Model B to Compare & Merge</div>
+            <h2 className="text-sm font-medium text-[#F8FAFC]">Load Model B to Compare & Merge</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
               Pair the active model with a fine-tuned variant or a local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
             </p>
@@ -217,9 +217,9 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
             <div className="lg:col-span-2 bg-[#0E131D] border border-[#1E293B] rounded-md overflow-hidden">
               <div className="px-3.5 py-2.5 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[#F8FAFC] font-medium truncate">
+                  <h2 className="text-[#F8FAFC] font-medium font-mono truncate">
                     Model B: {modelB.fileName}
-                  </span>
+                  </h2>
                   <span className="text-[#94A3B8] shrink-0">({matched.length} matched)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -293,7 +293,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               {activeEntry && (
                 <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-[#F8FAFC] font-medium truncate">{activeEntry.name}</span>
+                    <h2 className="text-[#F8FAFC] font-medium font-mono truncate">{activeEntry.name}</h2>
                     <span className="text-[#94A3B8] text-[10px]">B - A Delta</span>
                   </div>
                   <div className="bg-[#07090E] border border-[#1E293B] rounded p-2 flex items-center justify-center">
@@ -311,10 +311,10 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               )}
 
               <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-3.5 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                  <Layers className="w-3.5 h-3.5 text-[#06B6D4]" />
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                  <Layers className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
                   Merge Configuration
-                </div>
+                </h2>
 
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Interpolation Method</span>

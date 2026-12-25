@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
+import { WorkspaceHeader } from './WorkspaceHeader';
 import {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
@@ -564,25 +565,21 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
         <div className="max-w-5xl w-full mx-auto my-auto">
           <div className="border border-[#1E293B] bg-[#0E131D] rounded-lg p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1
-                  className="text-lg font-bold tracking-tight text-[#F8FAFC]"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  Mixture of Experts 3D Studio
-                </h1>
-                <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed max-w-3xl">
+            <WorkspaceHeader
+              title="Mixture of Experts 3D Studio"
+              className="border-b-0 pb-0 items-start"
+              subtitle={
+                <span className="block max-w-3xl">
                   Current checkpoint <span className="font-mono text-[#E2E8F0]">{model?.fileName}</span> is a dense
                   architecture without routed expert tensors. Stream real open-weight NVFP4 SafeTensors checkpoints
                   directly from Hugging Face Hub via HTTP Range requests (DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, GLM-5.3,
                   Qwen4-35B-A3B, Amazon Ergo-1.0) or open any local checkpoint. Note: GLM-5.4 weights are not yet
                   publicly released on Hugging Face, so <span className="font-mono text-[#CBD5E1]">nvidia/GLM-5.3-NVFP4</span>{' '}
                   is connected as the newest open GLM-5 NVFP4 release.
-                </p>
-              </div>
-              <Cpu className="w-5 h-5 text-[#06B6D4] shrink-0 mt-0.5" aria-hidden="true" />
-            </div>
+                </span>
+              }
+              actions={<Cpu className="w-5 h-5 text-[#06B6D4] shrink-0 mt-0.5" aria-hidden="true" />}
+            />
 
             {moeClipboard && (
               <div className="mt-3 px-3 py-2 rounded border border-[#E879F9]/40 bg-[#E879F9]/10 flex items-center justify-between gap-3 text-xs font-mono">
@@ -725,6 +722,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
       {/* Left/Center Main Column: Compact MoE Switcher Strip + 3D All-Experts Canvas */}
       <section className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <WorkspaceHeader visuallyHidden title="Mixture of Experts 3D Studio" />
         <div className="h-11 shrink-0 px-3.5 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <label htmlFor="moe-model-select" className="text-[11px] font-mono text-[#64748B] shrink-0">
@@ -867,7 +865,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
       </section>
 
       {/* Right Docked MoE Surgical Editor, Cross-Arch Mixer, Strategy Builder, Profile, Evaluator & Health */}
-      <aside className="w-[488px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden">
+      <aside aria-label="MoE Expert Inspector" className="w-[488px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden">
         {/* Selected Expert Header */}
         <div className="px-4 py-3 border-b border-[#1E293B] bg-[#0B0F17]">
           <div className="flex items-center justify-between gap-2">

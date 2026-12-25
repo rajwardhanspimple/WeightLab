@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play,
 import { formatNumber } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
 import { GradientOpSpec } from '../core/weightMath';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface GradientsWorkspaceProps {
   model: UnifiedModel;
@@ -122,59 +123,60 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="gradients-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1E293B]">
-          <div>
-            <h2 className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#06B6D4]" />
-              Offline Gradient & Optimizer-State Workbench
-            </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
-              Inspect, clip, mask, and apply pre-computed saved gradients offline (<span className="font-mono text-[#E2E8F0]">W&apos; = W - η·G</span>). Zero live training or autograd.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".safetensors,.npy,.gguf,.onnx"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onAttachLocalGradientFile(f);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={onAttachDemoGradients}
-              className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
-            >
-              Load Matching Demo Gradients
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Attach .safetensors / .npy
-            </button>
-            {gradModel && (
+        <WorkspaceHeader
+          title="Offline Gradient & Optimizer-State Workbench"
+          icon={<Activity className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle={
+            <>
+              Inspect, clip, mask, and apply pre-computed saved gradients offline (
+              <span className="font-mono text-[#E2E8F0]">W&apos; = W - η·G</span>). Zero live training or autograd.
+            </>
+          }
+          actions={
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".safetensors,.npy,.gguf,.onnx"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onAttachLocalGradientFile(f);
+                  e.target.value = '';
+                }}
+              />
               <button
                 type="button"
-                onClick={triggerDownloadGrads}
+                onClick={onAttachDemoGradients}
+                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
+              >
+                Load Matching Demo Gradients
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
               >
-                <ArrowDownToLine className="w-3.5 h-3.5" />
-                Save Patched Grads
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                Attach .safetensors / .npy
               </button>
-            )}
-          </div>
-        </div>
+              {gradModel && (
+                <button
+                  type="button"
+                  onClick={triggerDownloadGrads}
+                  className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+                >
+                  <ArrowDownToLine className="w-3.5 h-3.5" aria-hidden="true" />
+                  Save Patched Grads
+                </button>
+              )}
+            </>
+          }
+        />
 
         {!gradModel ? (
           <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-8 text-center space-y-3">
-            <div className="text-sm font-medium text-[#F8FAFC]">No Saved Gradient Archive Attached</div>
+            <h2 className="text-sm font-medium text-[#F8FAFC]">No Saved Gradient Archive Attached</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
               Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
             </p>
@@ -247,7 +249,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
             <div className="lg:col-span-2 bg-[#0E131D] border border-[#1E293B] rounded-md overflow-hidden">
               <div className="px-3.5 py-2.5 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[#F8FAFC] font-medium truncate">{gradModel.fileName}</span>
+                  <h2 className="text-[#F8FAFC] font-medium font-mono truncate">{gradModel.fileName}</h2>
                   <span className="text-[#94A3B8] shrink-0">
                     ({matchedRows.filter((r) => r.matched).length}/{matchedRows.length} matched)
                   </span>
@@ -325,7 +327,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               {activeRow && (
                 <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-3.5 space-y-3">
                   <div>
-                    <div className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeRow.name}</div>
+                    <h2 className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeRow.name}</h2>
                     <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5 tabular-nums">
                       ‖G‖₂ {formatNumber(activeRow.gL2, 4)} · Weight RMS {formatNumber(activeRow.wRms, 4)}
                     </div>
@@ -360,7 +362,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
 
                   {/* Gradient Surgical Ops */}
                   <div className="space-y-2 pt-2 border-t border-[#1E293B]">
-                    <div className="text-[11px] font-mono text-[#94A3B8]">Edit Saved Gradient</div>
+                    <h3 className="text-[11px] font-mono text-[#94A3B8]">Edit Saved Gradient</h3>
                     <div className="flex gap-1.5">
                       <input
                         type="number"
@@ -428,7 +430,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
 
               {/* Offline Gradient Step Card */}
               <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-3.5 space-y-3">
-                <div className="text-xs font-semibold text-[#F8FAFC]">Offline Step Preview & Commit</div>
+                <h2 className="text-xs font-semibold text-[#F8FAFC]">Offline Step Preview & Commit</h2>
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Step Size / Learning Rate (η)</span>
                   <input

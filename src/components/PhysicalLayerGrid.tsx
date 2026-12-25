@@ -16,9 +16,11 @@ export function PhysicalLayerGrid({modelId,tensors,selectedTensorName,selectTens
   const matches=activeMembers.filter(t=>t.name.toLowerCase().includes(filter.trim().toLowerCase()));const pages=Math.max(1,Math.ceil(matches.length/PAGE)),safePage=Math.min(page,pages-1);
   if(!groups.length)return null;
   return <section className="shrink-0 border-b border-[#1E293B]" aria-label="Physical LayerGrid" data-testid="physical-layer-grid">
-    <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer">
-      <span>LayerGrid · physical storage</span><span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">{groups.length} groups {open?<ChevronDown className="w-3.5 h-3.5"/>:<ChevronRight className="w-3.5 h-3.5"/>}</span>
-    </button>
+    <h3 className="m-0">
+      <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer">
+        <span>LayerGrid · physical storage</span><span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">{groups.length} groups {open?<ChevronDown className="w-3.5 h-3.5"/>:<ChevronRight className="w-3.5 h-3.5"/>}</span>
+      </button>
+    </h3>
     {open&&<div className="px-3 pb-2">
       <div className="text-[10px] text-[#94A3B8] pb-1" data-testid="layergrid-census">{tensors.length.toLocaleString()} stored descriptors · cells show member counts</div>
       <div className={(active?"max-h-[90px]":"max-h-[150px]")+" overflow-auto"} tabIndex={0} aria-label="Physical scope by stored role matrix">

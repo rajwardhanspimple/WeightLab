@@ -119,13 +119,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   if (!tensor) {
     return (
-      <aside className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex items-center justify-center p-6 text-xs text-[#64748B] font-mono">
+      <aside
+        id="studio-inspector"
+        tabIndex={-1}
+        aria-label="Tensor Inspector"
+        className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex items-center justify-center p-6 text-xs text-[#64748B] font-mono focus:outline-none"
+      >
+        <h2 className="sr-only">Tensor Inspector</h2>
         Select a tensor to open the Surgical Inspector.
       </aside>
     );
   }
 
-  if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto"><div className="text-[#F8FAFC] break-all">{tensor.name}</div><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
+  if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside id="studio-inspector" tabIndex={-1} aria-label="Tensor Inspector" data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto focus:outline-none"><h2 className="text-[#F8FAFC] break-all font-mono">{tensor.name}</h2><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
   const parseFiniteOr = (raw: string, fallback: number): number => {
     const trimmed = raw.trim();
     if (trimmed === '') return fallback;
@@ -157,16 +163,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   return (
     <aside
-      className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden"
+      id="studio-inspector"
+      tabIndex={-1}
+      aria-label="Tensor Inspector"
+      className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden focus:outline-none"
       data-testid="right-inspector"
     >
       {/* Active Tensor Header (zero-pill metadata) */}
       <div className="px-3.5 py-3 border-b border-[#1E293B]">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
+            <h2 className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
               {tensor.name}
-            </div>
+            </h2>
             <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
               <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
               <span className="mx-1.5 text-[#475569]">·</span>
@@ -347,7 +356,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {blockInspection && ieee754 && (
               <div className="space-y-3" data-testid="ieee754-bit-editor">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-[#94A3B8]">IEEE-754 {resolvedDtype} Layout</span>
+                  <h3 className="text-[#94A3B8] font-mono">IEEE-754 {resolvedDtype} Layout</h3>
                   <span className="text-[#22D3EE] tabular-nums">{ieee754.rawHex}</span>
                 </div>
 
@@ -549,7 +558,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Single Cell Direct Float Edit */}
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2">
               <div className="text-[11px] font-mono text-[#94A3B8] flex justify-between">
-                <span>Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</span>
+                <h3 className="font-mono">Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</h3>
                 <span className="text-[#64748B]">Base {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):formatNumber(baselineVal,4)}</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -580,7 +589,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Active Slice Coordinates */}
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-[#94A3B8]">Slice Bounds</span>
+                <h3 className="text-[#94A3B8] font-mono">Slice Bounds</h3>
                 <button
                   type="button"
                   onClick={() =>
@@ -656,7 +665,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Bulk Math Operations */}
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2.5">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-[#F8FAFC] font-medium">Bulk Math Transform</span>
+                <h3 className="text-[#F8FAFC] font-medium font-mono">Bulk Math Transform</h3>
                 <select
                   aria-label="Bulk operation scope"
                   value={bulkScope}
@@ -809,10 +818,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {tab === 'precision' && (
           <div className="space-y-4">
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                <Sparkles className="w-3.5 h-3.5 text-[#06B6D4]" />
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                <Sparkles className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
                 Mode 3: Precision Promotion
-              </div>
+              </h3>
               <p className="text-[11px] text-[#94A3B8] leading-relaxed">
                 Promote this quantized tensor to higher precision before surgical edits so streaming export writes exact float values without block re-quantization drift.
               </p>
@@ -837,7 +846,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
             {stats && (
               <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-1.5 text-[11px] font-mono tabular-nums">
-                <div className="text-[#94A3B8] font-semibold mb-1">Tensor Telemetry</div>
+                <h3 className="text-[#94A3B8] font-semibold font-mono mb-1">Tensor Telemetry</h3>
                 <div className="flex justify-between">
                   <span className="text-[#64748B]">RMS / L2</span>
                   <span className="text-[#E2E8F0]">
@@ -863,9 +872,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
             {blockInspection && (
               <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                <h3 className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
                   Raw Block Bytes (Hex)
-                </div>
+                </h3>
                 <div className="font-mono text-[10px] text-[#94A3B8] break-all leading-relaxed bg-[#07090E] p-2 rounded border border-[#1E293B] max-h-32 overflow-y-auto">
                   {Array.from(blockInspection.blockBytes.subarray(0, 64))
                     .map((b) => b.toString(16).padStart(2, '0'))
