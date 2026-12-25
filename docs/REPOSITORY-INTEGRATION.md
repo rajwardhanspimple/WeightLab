@@ -23,9 +23,9 @@ The last command must return `305ac5706e51e06622272097333a03b86366b27d`. Checkin
 
 ## Entry points and evidence
 
-[Root build/run instructions](../README.md). The native and web applications build independently; neither compiles or launches the other. The desktop tests run the actual Qt entry on Linux and Windows and install/launch the private packages on clean consumer runners. The browser gate uses Bun 1.5.0, the original frozen lockfile, static type check, original tests, Vite production build and loopback HTTP entry. These checks are separate from real-human physical desktop or GPU performance tests.
+[Root build/run instructions](../README.md). The native and web applications build independently; neither compiles or launches the other. The desktop tests run the actual Qt entry on Linux and Windows and install/launch the CI packages on clean consumer runners. The browser gate uses Bun 1.5.0, the original frozen lockfile, static type check, original tests, Vite production build and loopback HTTP entry. These checks are separate from real-human physical desktop or GPU performance tests.
 
-The [native cohort QA](../studio-native/docs/QA-ROUTER-POLICY-COHORT.json) records 13 independent article replays / 273 scores and an identical native UI clipboard. Both prespecified matched-offset intervals included zero. [File scope](../studio-native/docs/FILE-SCOPE.md) describes what each available file is and what it cannot establish. Recovered publications, pretrained weights, customer files, personal tokens and build directories have not been added. Private CI previews are not release assets.
+The [native cohort QA](../studio-native/docs/QA-ROUTER-POLICY-COHORT.json) records 13 independent article replays / 273 scores and an identical native UI clipboard. Both prespecified matched-offset intervals included zero. [File scope](../studio-native/docs/FILE-SCOPE.md) describes what each available file is and what it cannot establish. Recovered publications, pretrained weights, customer files, personal tokens and build directories have not been added. Time-limited CI previews are not durable release assets.
 
 ## Concurrent main update preserved
 

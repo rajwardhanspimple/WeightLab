@@ -1,27 +1,30 @@
 # Release-readiness checklist
 
-WeightLab is private. This guide defines conditions to check before the maintainer explicitly authorizes a public source or binary release. It neither sets a project license nor grants distribution rights.
+WeightLab is public. Original project-owned source is licensed under [Apache-2.0](../LICENSE) within the [documented scope](../LICENSING.md). Public source and a source license do not mean a durable binary release, complete third-party rights clearance or program acceptance.
 
 ## Maintainable source and checks
 
-- Start from the exact approved main commit. Confirm reviewed branches, correct provenance, a clean current tree and complete history verification. A source archive alone cannot verify retired historical entries: use a full authorized Git checkout for the [source map](FILE-INTEGRATION-MAP.json).
-- Run the existing [web/history](../.github/workflows/combined-source.yml) and [native](../.github/workflows/native-studio.yml) workflows. Check exact head/merge commit, all five actual jobs and known limitations, not only a status badge. See [Contributing](../CONTRIBUTING.md) and [native installation](../studio-native/docs/INSTALLING.md).
-- Verify actual supported entry points, including real user hardware where available. Do not claim a live GUI from source/policy tests or a hosted runner from a physical PC test.
-- Keep synthetic evidence, stored-source evidence and derived numerical studies separate. No arbitrary-model inference, successful general expert transfer or universal accuracy is established.
+- Start from the exact approved main commit. Confirm reviewed branches, provenance, clean current tree and complete history verification. A source archive alone cannot verify retired historical entries; use a full authorized Git checkout for the [source map](FILE-INTEGRATION-MAP.json).
+- Run the existing [web/history](../.github/workflows/combined-source.yml) and [native](../.github/workflows/native-studio.yml) workflows. Check exact head/merge commit, actual jobs and known limitations, not only a status badge. See [contributors and contribution guidelines](../CONTRIBUTING.md) and [native installation](../studio-native/docs/INSTALLING.md).
+- Verify actual supported entry points, including real user hardware where available. Do not claim a live GUI from static rendering/policy checks, or hardware verification from hosted runners.
+- Keep synthetic, stored-source and derived numerical evidence separate. No arbitrary model inference, successful general expert transfer or universal accuracy is established.
 
 ## License and third-party obligations
 
-- The project-wide license is not selected. Only the maintainer can approve a license after establishing authority for all applicable original contributor rights and source/assets. Apache-2.0 is a possible permissive choice for rights-cleared owned code because it includes explicit copyright and patent grants ([official license](https://www.apache.org/licenses/LICENSE-2.0.html)); it does not relicense separate upstream material.
-- Retain the original terms/notices for all dependencies and retained material; the retired upstream Basalt patch and notice remain only in private history. Audit the exact frozen dependency graph on target platforms and actual distributed output; package metadata alone is not a completed redistribution review.
-- Native uses dynamically linked Qt 5.15 components. Windows private previews include bundled DLLs and vendor license/package notices; before public binary distribution, verify corresponding source arrangements, replaceability, license and notice obligations for the exact Qt and other library versions under applicable [Qt open-source LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations). Linux package runtime dependencies have their own terms. Do not distribute until these obligations and all other rights are satisfied.
+- [LICENSE](../LICENSE), [NOTICE](../NOTICE) and [LICENSING.md](../LICENSING.md) define the original project source grant and exclusions. This does not license separate upstream materials, historical archives, publisher models, datasets or fixture payloads.
+- Retain original upstream terms/notices for dependencies and retained source materials. The retired upstream Basalt notice remains in history; audit exact frozen dependency graph and actual distributed output. Package metadata alone is not a completed redistribution review.
+- Native uses dynamically linked Qt 5.15 components. Windows CI previews include bundled DLLs and vendor license/package notices; before a maintained public binary release, verify corresponding source arrangements, replaceability, license and notice obligations for the exact libraries under applicable [Qt LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations). Linux runtime dependencies retain their own terms. No new binary distribution is cleared by this source-license change.
 
 ## Privacy and current-tree organization
 
-The [archive provenance guide](ARCHIVE-PROVENANCE.md) records the exact previous/current distinction. Retired paths remain in the original private history. Complete appropriate historical content, workflow logs, archived application ZIP, binaries, media, generated materials and privacy review before changing visibility. Do not publish original research artifacts, private data, credentials, or unreviewed generated content. A current-tree cleanup and limited heuristic token scan do not establish that history is safe to disclose.
+The [archive provenance guide](ARCHIVE-PROVENANCE.md) records exact historical/current distinctions. Public WeightLab exposes historical Git references and may expose earlier workflow logs and artifacts. Retired paths remain in history; limited heuristic token scans and current-tree cleanup do not establish historical content, media, generated material, archive or privacy clearance. Do not redistribute original research payloads, private data, credentials or unreviewed generated content; separately review historical exposure and upstream rights.
 
 ## Release preparation and usage
 
-- Check that a reviewed commit has exact successful hosted gates. Current private GitHub Actions build artifacts are expiring previews, not durable releases.
-- For a future authorized release, prepare an accurately versioned tag, source/license/third-party material, tested Windows x64 portable and Ubuntu amd64 package checksums and source provenance, scope limitations, and a concise changelog. Review the actual package contents; a successful clean CI install is not a license audit.
-- Verify meaningful user feedback and adoption evidence. Stars, internal clones, contributor attribution, CI activity and PR totals do not establish independent product users.
-- Any public source release, durable release, external contact or program application is a separate maintainer decision. Do not silently change repository visibility or use a private validation report as an external submission.
+- Current GitHub Actions artifacts are expiring CI previews, not maintained releases. A green run is not a license or privacy audit.
+- Before a future authorized release, prepare an accurately versioned tag, source-license and complete third-party material, actual Windows/Linux packages with checksums and provenance, scope limitations, and a concise changelog. Review the actual package contents and supported environments.
+- Verify meaningful user feedback and adoption evidence. Stars, internal clones, contribution attribution, CI activity and PR totals are not independent user evidence.
+
+## Open-source program readiness
+
+[OpenAI Codex for Open Source](https://openai.com/form/codex-for-oss/) requests a public profile and repository plus maintainer/project information. Its [program guidance](https://developers.openai.com/community/codex-for-oss) and [terms](https://learn.chatgpt.com/docs/codex-for-oss-terms) describe an active open-source project and discretionary selection. Public visibility and a scoped Apache-2.0 source license are useful prerequisites, not a guarantee of acceptance. Actual adoption, complete rights/privacy review and durable release evidence remain separate matters. Do not create or inflate usage; no application has been submitted here. An external application, binary release, outreach or visibility change requires its own maintainer decision.

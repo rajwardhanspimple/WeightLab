@@ -15,7 +15,7 @@ The browser [expert evidence explorer](EXPERT-COMPATIBILITY-EVIDENCE.md) now inc
 | Native MOEX v5 | [Full original inner source operator with declared external interface](../studio-native/docs/KIMI-MOEX-V5.md). | Internal dimensions are not shrunk; external dimensions do not establish a shared learned basis. Standalone integrity does not itself establish parent replay or compatible execution. |
 | Native MOEX v6 | [Pinned two-slot source mathematical composition](../studio-native/docs/KIMI-MOEX-V6.md), with common post-aggregate normalization. | No observed original token routing, complete model, compatible smaller receiver or target binding follows from the source-only evidence. |
 
-This classification documents what the existing private source and prior receipts say; it does not expand any supported reader, writer, validator, model operation, router or stage scope. Browser v1 and native v2–v6 cannot be assumed interchangeable, and version equality is not a sufficient condition for the same model or operator.
+This classification documents what the existing WeightLab source and prior reviewed receipts say; it does not expand any supported reader, writer, validator, model operation, router or stage scope. Browser v1 and native v2–v6 cannot be assumed interchangeable, and version equality is not a sufficient condition for the same model or operator.
 
 ## Separate evidence boundaries
 

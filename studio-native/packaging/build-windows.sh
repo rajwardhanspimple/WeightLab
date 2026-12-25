@@ -44,6 +44,6 @@ for owner in "${!owners[@]}"; do
   done < <(pacman -Qlq "$owner")
 done
 test -f "$root/third-party/mingw-w64-ucrt-x86_64-qt5-base/qt5-base/LICENSE.LGPL3"
-printf '%s\n' 'Private preview. Runtime libraries remain dynamically replaceable. No WeightLab license is granted by these notices.' > "$root/third-party/NOTICE.txt"
+printf '%s\n' 'CI preview. Runtime libraries remain dynamically replaceable. See the source repository LICENSE and LICENSING.md for the project source grant. These vendor notices grant no additional rights or binary redistribution clearance.' > "$root/third-party/NOTICE.txt"
 (cd "$root" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
 printf 'Bundled %d non-system DLL imports from %d provider packages.\n' "${#bundled[@]}" "${#owners[@]}"

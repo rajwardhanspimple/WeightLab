@@ -2,7 +2,7 @@
 
 > Snapshot preserved for provenance. Statements about draft status and scope below refer to the old #35 head `fbab605…`, not to the later repository consolidation.
 
-This existing private draft is a review target, not a release. It is not merged or tagged. The integration wrapper is not an additional implementation milestone.
+At the recorded snapshot, this was a private review draft rather than a merged or tagged release. The repository later integrated reviewed source lineage; see the [integration record](../../docs/FULL-INTEGRATION.md). The historical wrapper is not an additional implementation milestone or a current branch-status assertion.
 
 ## Exact reviewed snapshot
 
@@ -12,7 +12,7 @@ This existing private draft is a review target, not a release. It is not merged 
 
 ## How to review
 
-1. Follow the [developer checks](DEVELOPMENT.md) and [private package instructions](INSTALLING.md). The application opens empty. No pretrained model or generated weight archive is bundled; the packaged fixture is synthetic.
+1. Follow the [developer checks](DEVELOPMENT.md) and [CI preview installation instructions](INSTALLING.md). The application opens empty. No pretrained model or generated weight archive is bundled; the packaged fixture is synthetic.
 2. Inspect the [exact #43 four-job verification](https://github.com/rajwardhanspimple/WeightLab/actions/runs/51450615112) and the current wrapper's own checks. Require native Windows and Linux plus actual fresh consumer launches on Ubuntu and isolated Windows. Artifact availability is temporary (14 days), not a durable or signed release.
 3. Inspect the [storage-backed expert orbit](EXPERT-ORBIT.md), [tensor focus](TENSOR-FOCUS.md), [recorded routing](OBSERVED-ROUTING.md), [width study](WIDTH-STUDY.md) and [causal replay](CAUSAL-BLOCK-REPLAY.md). Verify limits against the [MOEX interchange](EXPERT-INTERCHANGE.md), [transfer contracts](NO-TRAINING-TRANSFERS.md) and [imported evaluation](EVIDENCE-DESK.md).
 4. Independent #43 review tested 16 positions, 592 attention probabilities, 128 selected routes and 49,152 first-block output coordinates on pinned trained Granite; maximum absolute output difference 7.67e-15. Six prefix/suffix pairs preserved the earlier results, 12 unselected positions were unchanged, and four selected positions had controlled differences. This is one causal block, not a full-model token score, a general capability gain or generation.

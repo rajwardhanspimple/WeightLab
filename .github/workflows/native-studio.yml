@@ -150,7 +150,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Typecheck failed' }
           node --import tsx scripts/verify-native-browser-exchange.ts package/WeightLabStudio/weightlab-studio.exe studio-native/tests/fixtures/checkpoint-format | Set-Content -Encoding utf8 proof/cross-entry-windows.json
           if ($LASTEXITCODE -ne 0) { throw 'Native/browser exchange failed' }
-      - name: Create private portable archive and digest
+      - name: Create portable CI archive and digest
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -217,7 +217,7 @@ jobs:
         with:
           name: weightlab-studio-windows-x64
           path: dist
-      - name: Verify private artifact, isolate from SDKs and start the real desktop launcher
+      - name: Verify CI artifact, isolate from SDKs and start the real desktop launcher
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"

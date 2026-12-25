@@ -1,6 +1,6 @@
 # Choosing a WeightLab view or edit safely
 
-These are **bounded capabilities and evidence**, not a project-wide accuracy score. The current private default branch is the integrated product; subsequent review branches add separately verified features. Check the commit and exact run before relying on a later guide.
+These are **bounded capabilities and evidence**, not a project-wide accuracy score. The current public default branch is the integrated product; subsequent review branches add separately verified features. Check the commit and exact run before relying on a later guide.
 
 | Entry point and view | What it establishes | Current original/independent evidence and caveats |
 |---|---|---|
@@ -44,6 +44,6 @@ The same-format scope is an acceptable research direction, not a new capability 
 
 ## Review, reproduce, do not overstate
 
-Start with the exact branch, [source identity map](FILE-INTEGRATION-MAP.json), [native independent scoped run ledger](../studio-native/docs/HISTORICAL-VERIFIED-RUNS.md) and [recent verified runs](../studio-native/docs/RECENT-VERIFIED-RUNS.md). The root README lists all native commands, and each newer browser guide lists its tests and source receipts. Continuous integration checks browser/history, native Linux and Windows and clean package launch; packages are private expiring previews unless explicitly published later. Physical user hardware, universal format/architecture coverage, exceptional visual taste and generalized quality-preserving expert transplant remain unproven. The project agenda remains **no new training**.
+Start with the exact branch, [source identity map](FILE-INTEGRATION-MAP.json), [native independent scoped run ledger](../studio-native/docs/HISTORICAL-VERIFIED-RUNS.md) and [recent verified runs](../studio-native/docs/RECENT-VERIFIED-RUNS.md). The root README lists all native commands, and each newer browser guide lists its tests and source receipts. Continuous integration checks browser/history, native Linux and Windows and clean package launch; packages are expiring CI previews, not durable releases. Physical user hardware, universal format/architecture coverage, exceptional visual taste and generalized quality-preserving expert transplant remain unproven. The project agenda remains **no new training**.
 
 Next real open engineering priorities: verify new responsive pane/focus controls and retained selection against original browser evidence; more independently verified publisher architecture grammars without assuming unknown execution; review retained historical claims against current run evidence; record unsupported legacy write-path limitations without retrying or changing blocked safeguards. These are work targets, not promises of passing results.

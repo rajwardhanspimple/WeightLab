@@ -1,6 +1,6 @@
 # Native run ledger: how to interpret a result
 
-This guide covers the private native Studio, not historical browser experiments. Launch **WeightLabStudio.exe** on Windows or **WeightLab Studio** on Ubuntu for the UI. Use **weightlab-studio.exe** (Windows) or **weightlab-studio** (Linux) for standard output. The application works locally; nothing here trains a model. In Studio, Ctrl+K → **Browse offline workflow guide** works before you load a model. Selecting an entry or copying its template never executes it. **Read guide** opens the bundled manual in a native offline reader. Relative links to other bundled articles and aggregate JSON receipts work; outside links and images are not fetched.
+This guide covers the native Studio in public WeightLab, not historical browser experiments. Launch **WeightLabStudio.exe** on Windows or **WeightLab Studio** on Ubuntu for the UI. Use **weightlab-studio.exe** (Windows) or **weightlab-studio** (Linux) for standard output. The application works locally; nothing here trains a model. In Studio, Ctrl+K → **Browse offline workflow guide** works before you load a model. Selecting an entry or copying its template never executes it. **Read guide** opens the bundled manual in a native offline reader. Relative links to other bundled articles and aggregate JSON receipts work; outside links and images are not fetched.
 
 ## Pick the evidence you need
 
