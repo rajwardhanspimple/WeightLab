@@ -12337,7 +12337,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "39e1278ed509c8635a35940aa9d5ddd255ae39b8"
+      "sha": "15cf4f9436c38a57b1aa3022ce2771f0e4a858e3"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",
