@@ -7,13 +7,8 @@ import {
   loadDemoModel,
   loadDemoVariantB,
 } from '../core/demoModels';
-import { loadHuggingFaceLiveModel } from '../core/hfLiveLoader';
-import {
+import type {
   CrossLayerKLTrendReport,
-  evaluateCrossLayerKLTrend,
-  evaluateLayerExpertsKL,
-  evaluateModelStructuralCompatibility,
-  generateSwapConfidenceReport,
   LayerKLEvaluationReport,
   ModelStructuralCompatibilityReport,
   SwapConfidenceReport,
@@ -22,36 +17,26 @@ import {
   buildPriorityTensorSegments,
   PriorityBytePatch,
 } from '../core/byteSource';
-import {
+import type {
   AlignedExpertCandidate,
-  buildLayerAlignmentMap,
   CompiledExpertStrategyPlan,
-  evaluateAlignedLayerExperts,
   ModelLayerAlignmentMap,
   StrategyDonorId,
 } from '../core/expertStrategy';
 import {
   createTensorIO,
 } from '../core/tensorIO';
-import {
+import type {
   ComparativeExpertProfileReport,
-  computeComparativeExpertProfile,
-  findBestMatchingDonorSlot,
 } from '../core/expertProfile';
-import {
+import type {
   ExpertSpectralScan,
-  inspectExpertDeepHealth,
   LayerDeepScanReport,
-  scanLayerExpertsDeepHealth,
 } from '../core/moeHealthEngine';
-import {
-  checkMoexInjectionCompatibility,
-  extractExpertsToMoex,
-  moexArchiveToUnifiedModel,
+import type {
   MoEXExtractedExpertRecord,
   MoEXExtractionOptions,
   MoEXExtractionResult,
-  parseMoex,
   ParsedMoEXArchive,
 } from '../core/moexCodec';
 import {
@@ -123,20 +108,9 @@ import {
   verifyExportIntegrity,
   verifyStreamingExportIntegrity,
 } from '../core/weightMath';
-import {
-  adaptOrSpliceExpertBytes,
-  analyzeMoEExpertHealth,
-  buildCompositeSegmentsWithExpertPatches,
-  captureFullLayerClipboard,
-  captureSingleExpertClipboard,
-  computeExpertBinaryDiff,
+import type {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
-  extractMoEArchitecture,
-  getExpertSliceByteRange,
-  inspectCrossArchDonorModel,
-  makeExpertIdKey,
-  makeExpertSliceKey,
   MoEArchitectureInfo,
   MoEClipboardPayload,
   MoEExpertBinaryDiff,
@@ -145,36 +119,32 @@ import {
   MoEHealthReport,
   MoEProjectionKey,
   MoETransferProvenance,
-  parseExpertSliceKey,
-  readExpertProjectionBytes,
-  resolveMoEProjectionTensor,
-  transformExpertBinarySlice,
-  transplantCrossArchExpert,
 } from '../core/moeEngine';
+import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from '../core/moeKeys';
+import { resolveBaseTensorFloats } from '../core/tensorFloatHelpers';
+import type { MoEWmapValidationReport } from '../core/wmapCodec';
+import type { PatchRecord } from '../core/patchAlgebra';
+import type { ByotTelemetry } from '../core/byotTelemetry';
+import type { HopeSolveResult } from '../core/hopeSolver';
 import {
-  MoEWmapValidationReport,
-  parseWmap,
-  recordMoEWmap,
-  recordWmap,
-  resolveBaseTensorFloats,
-  validateMoECrossModelPatches,
-} from '../core/wmapCodec';
-import {
-  computeCompositeSegmentsDigest,
-  makeHashOnlyPatchRecord,
-  makePatchRecord,
-  mergePatchSets,
-  rebuildPatchLedger,
-  type PatchRecord,
-} from '../core/patchAlgebra';
-import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
-import {
-  byotHopeMatrixForLayer,
-  byotReapForLayer,
-  parseByotTelemetry,
-  type ByotTelemetry,
-} from '../core/byotTelemetry';
-import { solveHopePruning, type HopeSolveResult } from '../core/hopeSolver';
+  getLoadedByotTelemetry,
+  getLoadedHopeSolver,
+  getLoadedMoeEngine,
+  getLoadedMoexCodec,
+  getLoadedPatchAlgebra,
+  loadByotTelemetry,
+  loadExpertEvaluator,
+  loadExpertProfile,
+  loadExpertStrategy,
+  loadHfLiveLoader,
+  loadHopeSolver,
+  loadMoeEngine,
+  loadMoeHealthEngine,
+  loadMoexCodec,
+  loadPatchAlgebra,
+  loadStructureVerifier,
+  loadWmapCodec,
+} from '../core/lazyEngines';
 
 const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
 const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window
@@ -275,11 +245,14 @@ export function useWeightLabStore() {
   // write of *different* bytes to the same tensor range aborts before state changes.
   // Phase 5 (WP 5.2): rebuilt deterministically from the journal via rebuildPatchLedger() on
   // undo, redo, revertTensor, and activateModel so undone/reverted edits never cause stale aborts.
+  const activationSeqRef = useRef(0);
   const patchLedgerRef = useRef<PatchRecord[]>([]);
   const registerPatches = useCallback(
     (records: PatchRecord[]): boolean => {
       if (records.length === 0) return true;
-      const { merged, conflicts } = mergePatchSets(patchLedgerRef.current, records);
+      const pa = getLoadedPatchAlgebra();
+      if (!pa) return true;
+      const { merged, conflicts } = pa.mergePatchSets(patchLedgerRef.current, records);
       if (conflicts.length > 0) {
         const [existing, incoming] = conflicts[0];
         const conflictDetail = existing.afterBytes
@@ -417,9 +390,14 @@ export function useWeightLabStore() {
       }
 
       setWindowedTensors(initialWindowed);
+      const actSeq = ++activationSeqRef.current;
+      const capturedLoadSeq = loadSeqRef.current;
       setHydratingTensorName(null);
       setModel(loaded);
       setActiveDemoId(demoTag);
+      setMoeArchitecture(null);
+      setMoeHealthReport(null);
+      setMoeHydrationRequested(false);
       setFloatOverlays(new Map());
       setRawOverlays(new Map());
       setPromotedDtypes(new Map());
@@ -449,20 +427,28 @@ export function useWeightLabStore() {
       setHeightSource('weights');
       setHydrationRevision((r) => r + 1);
 
-      // Phase 1 structural consistency: surface error-severity structure failures
-      // (router/expert-count mismatch, broken projection triples, ...) immediately.
-      try {
-        const structure = verifyModelStructure(loaded);
-        if (!structure.ok) {
-          const failures = summarizeStructureFailures(structure);
-          showToast(
-            'warn',
-            `Model structure issue: ${failures[0] ?? 'verification failed'}${failures.length > 1 ? ` (+${failures.length - 1} more)` : ''}`,
-          );
-        }
-      } catch {
-        // verifyModelStructure never throws by design; ignore defensively.
-      }
+      // Phase 1 structural consistency: defer verification asynchronously so
+      // structureVerifier (and its moeEngine dependency) stay out of the entry bundle,
+      // guarded by loadSeqRef & activationSeqRef so stale loads never toast outdated warnings.
+      void loadStructureVerifier()
+        .then(({ verifyModelStructure, summarizeStructureFailures }) => {
+          if (loadSeqRef.current !== capturedLoadSeq || activationSeqRef.current !== actSeq) return;
+          try {
+            const structure = verifyModelStructure(loaded);
+            if (!structure.ok) {
+              const failures = summarizeStructureFailures(structure);
+              showToast(
+                'warn',
+                `Model structure issue: ${failures[0] ?? 'verification failed'}${failures.length > 1 ? ` (+${failures.length - 1} more)` : ''}`,
+              );
+            }
+          } catch {
+            // verifyModelStructure never throws by design; ignore defensively.
+          }
+        })
+        .catch(() => {
+          // Ignore transient dynamic chunk load failures for advisory verification.
+        });
 
       const preferred = pickPreferredTensor(loaded);
       if (preferred) {
@@ -580,6 +566,7 @@ export function useWeightLabStore() {
       setLoadingPercent(null);
       setLoadingMessage(`Streaming real SafeTensors from Hugging Face (${trimmed})...`);
       try {
+        const { loadHuggingFaceLiveModel } = await loadHfLiveLoader();
         const loaded = await loadHuggingFaceLiveModel(trimmed, {
           signal: controller.signal,
           forceRetry,
@@ -777,6 +764,7 @@ export function useWeightLabStore() {
           const bytes = new Uint8Array(buf);
           if (fmt === 'gguf') parsed = parseGGUF(bytes, file.name);
           else if (fmt === 'moex') {
+            const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
             const archive = await parseMoex(bytes, file.name);
             parsed = moexArchiveToUnifiedModel(archive);
             activateModel(parsed, 'custom', undefined, { preserveMoexVault: true });
@@ -790,7 +778,10 @@ export function useWeightLabStore() {
           } else if (fmt === 'safetensors') parsed = parseSafetensors(bytes, file.name);
           else if (fmt === 'onnx') parsed = parseONNX(bytes, file.name);
           else if (fmt === 'npy') parsed = parseNpy(bytes, file.name);
-          else parsed = await parseWmap(bytes, file.name);
+          else {
+            const { parseWmap } = await loadWmapCodec();
+            parsed = await parseWmap(bytes, file.name);
+          }
         }
 
         activateModel(parsed, 'custom');
@@ -820,6 +811,7 @@ export function useWeightLabStore() {
 
   const loadWmapBytesStandalone = useCallback(
     async (bytes: Uint8Array, fileName: string) => {
+      const { parseWmap } = await loadWmapCodec();
       const parsed = await parseWmap(bytes, fileName);
       activateModel(parsed, 'custom');
       setWorkspaceTab('studio');
@@ -932,15 +924,55 @@ export function useWeightLabStore() {
     );
   }, [activeTensor, getResolvedRawBytes, getResolvedDtype, selectedCell, selectedRegion.outerIndex]);
 
-  const moeArchitecture: MoEArchitectureInfo | null = useMemo(() => {
-    if (!model) return null;
-    return extractMoEArchitecture(model, modifiedExperts, expertBinaryDiffs);
-  }, [model, modifiedExperts, expertBinaryDiffs]);
+  // Lazy MoE hydration: skip extractMoEArchitecture and analyzeMoEExpertHealth during
+  // Studio model loads until the user opens the MoE workspace (or a MoE action requests it).
+  const [moeArchitecture, setMoeArchitecture] = useState<MoEArchitectureInfo | null>(null);
+  const [moeHealthReport, setMoeHealthReport] = useState<MoEHealthReport | null>(null);
+  const [moeHydrationRequested, setMoeHydrationRequested] = useState(false);
 
-  const moeHealthReport: MoEHealthReport | null = useMemo(() => {
-    if (!moeArchitecture) return null;
-    return analyzeMoEExpertHealth(moeArchitecture, modifiedExperts, expertBinaryDiffs);
-  }, [moeArchitecture, modifiedExperts, expertBinaryDiffs]);
+  useEffect(() => {
+    if (!model) {
+      setMoeArchitecture(null);
+      setMoeHealthReport(null);
+      return;
+    }
+    if (workspaceTab !== 'moe' && !moeHydrationRequested) {
+      return;
+    }
+
+    let alive = true;
+    const actSeq = activationSeqRef.current;
+
+    // Preload BYOT & HOPE engines in the background when entering MoE workspace so
+    // synchronous programmatic helpers (loadByotTelemetryBytes / solveHopeForLayer) stay ready.
+    void loadByotTelemetry().catch(() => {});
+    void loadHopeSolver().catch(() => {});
+
+    const cachedMoe = getLoadedMoeEngine();
+    if (cachedMoe) {
+      const arch = cachedMoe.extractMoEArchitecture(model, modifiedExperts, expertBinaryDiffs);
+      const health = arch ? cachedMoe.analyzeMoEExpertHealth(arch, modifiedExperts, expertBinaryDiffs) : null;
+      setMoeArchitecture(arch);
+      setMoeHealthReport(health);
+      return;
+    }
+
+    void loadMoeEngine()
+      .then(({ extractMoEArchitecture, analyzeMoEExpertHealth }) => {
+        if (!alive || activationSeqRef.current !== actSeq) return;
+        const arch = extractMoEArchitecture(model, modifiedExperts, expertBinaryDiffs);
+        const health = arch ? analyzeMoEExpertHealth(arch, modifiedExperts, expertBinaryDiffs) : null;
+        setMoeArchitecture(arch);
+        setMoeHealthReport(health);
+      })
+      .catch(() => {
+        // Ignore transient dynamic chunk load failures; user can retry by switching tabs.
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [model, workspaceTab, moeHydrationRequested, modifiedExperts, expertBinaryDiffs]);
 
   const modifiedTensorNames = useMemo(() => {
     const set = new Set<string>();
@@ -1222,19 +1254,30 @@ export function useWeightLabStore() {
         lastChanged = Math.max(rawBefore.byteLength, rawAfter.byteLength) - 1;
       }
       const commitPatchRecords: PatchRecord[] = [];
+      let pendingPatchSpec:
+        | { id: string; tensorName: string; byteStart: number; afterSlice: Uint8Array; beforeSlice: Uint8Array }
+        | null = null;
       if (firstChanged >= 0 && lastChanged >= firstChanged) {
         const byteStart = Math.floor(firstChanged / blockBytes) * blockBytes;
         const byteEnd = Math.min(rawAfter.byteLength, (Math.floor(lastChanged / blockBytes) + 1) * blockBytes);
         if (byteEnd > byteStart) {
-          commitPatchRecords.push(
-            makePatchRecord(
-              `patch_${editMode}_${tensorName}_${seqRef.current}`,
+          const patchId = `patch_${editMode}_${tensorName}_${seqRef.current}`;
+          const afterSlice = rawAfter.subarray(byteStart, byteEnd);
+          const beforeSlice = rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd));
+          const pa = getLoadedPatchAlgebra();
+          if (pa) {
+            commitPatchRecords.push(
+              pa.makePatchRecord(patchId, tensorName, byteStart, afterSlice, beforeSlice),
+            );
+          } else {
+            pendingPatchSpec = {
+              id: patchId,
               tensorName,
               byteStart,
-              rawAfter.subarray(byteStart, byteEnd),
-              rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd)),
-            ),
-          );
+              afterSlice: new Uint8Array(afterSlice),
+              beforeSlice: new Uint8Array(beforeSlice),
+            };
+          }
         }
       }
       if (!registerPatches(commitPatchRecords)) return;
@@ -1251,7 +1294,7 @@ export function useWeightLabStore() {
       const quantNote =
         spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
 
-      pushJournal({
+      const entry = pushJournal({
         tensorName,
         editMode,
         summary: `${summary}${quantNote}`,
@@ -1266,6 +1309,26 @@ export function useWeightLabStore() {
         quantCertificateSummary: certSummary,
         patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
       });
+
+      if (pendingPatchSpec) {
+        const specCopy = pendingPatchSpec;
+        const actSeq = activationSeqRef.current;
+        void loadPatchAlgebra()
+          .then((pa) => {
+            if (activationSeqRef.current !== actSeq) return;
+            const recPatch = pa.makePatchRecord(
+              specCopy.id,
+              specCopy.tensorName,
+              specCopy.byteStart,
+              specCopy.afterSlice,
+              specCopy.beforeSlice,
+            );
+            entry.patchRecords = [recPatch];
+            const { merged } = pa.mergePatchSets(patchLedgerRef.current, [recPatch]);
+            patchLedgerRef.current = merged;
+          })
+          .catch(() => {});
+      }
     },
     [model, windowedTensors, getResolvedDtype, getResolvedFloats, getResolvedRawBytes, registerPatches, pushJournal],
   );
@@ -1576,7 +1639,10 @@ export function useWeightLabStore() {
           else if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
           else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
           else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-          else parsed = await parseWmap(buf, file.name);
+          else {
+            const { parseWmap } = await loadWmapCodec();
+            parsed = await parseWmap(buf, file.name);
+          }
         }
 
         compareFloatCacheRef.current.clear();
@@ -1696,6 +1762,7 @@ export function useWeightLabStore() {
       if (!moeArchitecture) return null;
       const layer = moeArchitecture.layers.find((l) => l.layerIndex === layerIndex);
       if (!layer) return null;
+      const { readExpertProjectionBytes } = await loadMoeEngine();
       return readExpertProjectionBytes(
         layer,
         projection,
@@ -1718,6 +1785,11 @@ export function useWeightLabStore() {
       if (!model || !moeArchitecture || model.isReadOnly) return;
       const layer = moeArchitecture.layers.find((l) => l.layerIndex === layerIndex);
       if (!layer || projections.length === 0) return;
+
+      const [
+        { readExpertProjectionBytes, transformExpertBinarySlice, computeExpertBinaryDiff },
+        { makePatchRecord },
+      ] = await Promise.all([loadMoeEngine(), loadPatchAlgebra()]);
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
       const afterSlices = new Map<string, Uint8Array | undefined>();
@@ -1826,6 +1898,7 @@ export function useWeightLabStore() {
   const copyMoeExpertBinary = useCallback(
     async (layerIndex: number, expertIndex: number) => {
       if (!moeArchitecture) return null;
+      const { captureSingleExpertClipboard } = await loadMoeEngine();
       const payload = await captureSingleExpertClipboard(
         moeArchitecture,
         layerIndex,
@@ -1847,6 +1920,7 @@ export function useWeightLabStore() {
   const copyMoeLayerBinary = useCallback(
     async (layerIndex: number) => {
       if (!moeArchitecture) return null;
+      const { captureFullLayerClipboard } = await loadMoeEngine();
       const payload = await captureFullLayerClipboard(
         moeArchitecture,
         layerIndex,
@@ -1880,6 +1954,17 @@ export function useWeightLabStore() {
         showToast('error', `Target MoE layer blk.${targetLayerIndex} does not exist in ${model.fileName}.`);
         return;
       }
+
+      const [
+        {
+          resolveMoEProjectionTensor,
+          buildCompositeSegmentsWithExpertPatches,
+          computeExpertBinaryDiff,
+          readExpertProjectionBytes,
+          adaptOrSpliceExpertBytes,
+        },
+        { computeCompositeSegmentsDigest, makeHashOnlyPatchRecord, makePatchRecord },
+      ] = await Promise.all([loadMoeEngine(), loadPatchAlgebra()]);
 
       const projections: MoEProjectionKey[] = options?.projections ?? ['gate', 'up', 'down', 'router'];
       const blendAlpha = options?.blendAlpha ?? 1.0;
@@ -2256,7 +2341,10 @@ export function useWeightLabStore() {
 
   const loadCrossArchDonorSummary = useCallback(
     async (donorDemoId: StrategyDonorId): Promise<CrossArchDonorSummary | null> => {
-      const donor = await getOrLoadDonorModel(donorDemoId);
+      const [donor, { inspectCrossArchDonorModel }] = await Promise.all([
+        getOrLoadDonorModel(donorDemoId),
+        loadMoeEngine(),
+      ]);
       return inspectCrossArchDonorModel(donor);
     },
     [getOrLoadDonorModel],
@@ -2288,6 +2376,9 @@ export function useWeightLabStore() {
         showToast('error', 'Select a donor model to mix from.');
         return null;
       }
+
+      const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
+        await loadMoeEngine();
 
       const result = await transplantCrossArchExpert({
         donorModel,
@@ -2409,8 +2500,10 @@ export function useWeightLabStore() {
       baselineId: 'self_base' | StrategyDonorId,
     ): Promise<LayerKLEvaluationReport | null> => {
       if (!model || !moeArchitecture) return null;
-      const baselineModel =
-        baselineId === 'self_base' ? null : await getOrLoadDonorModel(baselineId);
+      const [baselineModel, { evaluateLayerExpertsKL }] = await Promise.all([
+        baselineId === 'self_base' ? Promise.resolve(null) : getOrLoadDonorModel(baselineId),
+        loadExpertEvaluator(),
+      ]);
       const fixtureLabel =
         baselineId === 'self_base'
           ? `${model.fileName} (Original Untouched Base)`
@@ -2444,7 +2537,10 @@ export function useWeightLabStore() {
       compareDemoId: StrategyDonorId,
     ): Promise<ModelStructuralCompatibilityReport | null> => {
       if (!model) return null;
-      const compareTarget = await getOrLoadDonorModel(compareDemoId);
+      const [compareTarget, { evaluateModelStructuralCompatibility }] = await Promise.all([
+        getOrLoadDonorModel(compareDemoId),
+        loadExpertEvaluator(),
+      ]);
       return evaluateModelStructuralCompatibility(model, compareTarget);
     },
     [model, getOrLoadDonorModel],
@@ -2455,8 +2551,10 @@ export function useWeightLabStore() {
       baselineId: 'self_base' | StrategyDonorId,
     ): Promise<CrossLayerKLTrendReport | null> => {
       if (!model || !moeArchitecture) return null;
-      const baselineModel =
-        baselineId === 'self_base' ? null : await getOrLoadDonorModel(baselineId);
+      const [baselineModel, { evaluateCrossLayerKLTrend }] = await Promise.all([
+        baselineId === 'self_base' ? Promise.resolve(null) : getOrLoadDonorModel(baselineId),
+        loadExpertEvaluator(),
+      ]);
       const fixtureLabel =
         baselineId === 'self_base'
           ? `${model.fileName} (Original Untouched Base)`
@@ -2495,7 +2593,10 @@ export function useWeightLabStore() {
       },
     ): Promise<SwapConfidenceReport | null> => {
       if (!model) return null;
-      const compareTarget = await getOrLoadDonorModel(compareDemoId);
+      const [compareTarget, { generateSwapConfidenceReport }] = await Promise.all([
+        getOrLoadDonorModel(compareDemoId),
+        loadExpertEvaluator(),
+      ]);
       return generateSwapConfidenceReport({
         activeModel: model,
         compareModel: compareTarget,
@@ -2510,6 +2611,7 @@ export function useWeightLabStore() {
   const inspectMoeExpertDeepHealth = useCallback(
     async (layerIndex: number, expertIndex: number): Promise<ExpertSpectralScan | null> => {
       if (!moeArchitecture) return null;
+      const { inspectExpertDeepHealth } = await loadMoeHealthEngine();
       return inspectExpertDeepHealth({
         arch: moeArchitecture,
         layerIndex,
@@ -2529,6 +2631,7 @@ export function useWeightLabStore() {
       onProgress?: (completed: number, total: number) => void,
     ): Promise<LayerDeepScanReport | null> => {
       if (!moeArchitecture || !moeHealthReport) return null;
+      const { scanLayerExpertsDeepHealth } = await loadMoeHealthEngine();
       return scanLayerExpertsDeepHealth({
         arch: moeArchitecture,
         healthReport: moeHealthReport,
@@ -2556,7 +2659,10 @@ export function useWeightLabStore() {
   const buildMoeLayerAlignmentMap = useCallback(
     async (donorDemoId: StrategyDonorId): Promise<ModelLayerAlignmentMap | null> => {
       if (!model) return null;
-      const donorModel = await getOrLoadDonorModel(donorDemoId);
+      const [donorModel, { buildLayerAlignmentMap }] = await Promise.all([
+        getOrLoadDonorModel(donorDemoId),
+        loadExpertStrategy(),
+      ]);
       return buildLayerAlignmentMap(model, donorModel);
     },
     [model, getOrLoadDonorModel],
@@ -2569,7 +2675,10 @@ export function useWeightLabStore() {
       donorLayerIndex: number,
     ): Promise<AlignedExpertCandidate[]> => {
       if (!moeArchitecture) return [];
-      const donorModel = await getOrLoadDonorModel(donorDemoId);
+      const [donorModel, { evaluateAlignedLayerExperts }] = await Promise.all([
+        getOrLoadDonorModel(donorDemoId),
+        loadExpertStrategy(),
+      ]);
       return evaluateAlignedLayerExperts({
         moeArch: moeArchitecture,
         donorModel,
@@ -2592,8 +2701,10 @@ export function useWeightLabStore() {
       donorSlotIndex: number;
     }): Promise<ComparativeExpertProfileReport | null> => {
       if (!model || !moeArchitecture) return null;
-      const donorModel =
-        options.donorDemoId === activeDemoId ? model : await getOrLoadDonorModel(options.donorDemoId);
+      const [donorModel, { computeComparativeExpertProfile }] = await Promise.all([
+        options.donorDemoId === activeDemoId ? Promise.resolve(model) : getOrLoadDonorModel(options.donorDemoId),
+        loadExpertProfile(),
+      ]);
       return computeComparativeExpertProfile({
         activeModel: model,
         moeArch: moeArchitecture,
@@ -2628,8 +2739,10 @@ export function useWeightLabStore() {
       donorLayerIndex: number;
     }) => {
       if (!model || !moeArchitecture) return null;
-      const donorModel =
-        options.donorDemoId === activeDemoId ? model : await getOrLoadDonorModel(options.donorDemoId);
+      const [donorModel, { findBestMatchingDonorSlot }] = await Promise.all([
+        options.donorDemoId === activeDemoId ? Promise.resolve(model) : getOrLoadDonorModel(options.donorDemoId),
+        loadExpertProfile(),
+      ]);
       return findBestMatchingDonorSlot({
         activeModel: model,
         moeArch: moeArchitecture,
@@ -2662,6 +2775,9 @@ export function useWeightLabStore() {
         showToast('warn', 'Strategy plan has 0 executable expert operations.');
         return null;
       }
+
+      const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
+        await loadMoeEngine();
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
       const afterSlices = new Map<string, Uint8Array | undefined>();
@@ -2822,6 +2938,7 @@ export function useWeightLabStore() {
   // ---- Validate & Export MoE .wmap v2 (with cross-model copied layers & binary patch validation) ----
   const validateMoePatches = useCallback(async (): Promise<MoEWmapValidationReport | null> => {
     if (!model || !moeArchitecture) return null;
+    const { validateMoECrossModelPatches } = await loadWmapCodec();
     const report = await validateMoECrossModelPatches(
       model,
       moeArchitecture,
@@ -2837,6 +2954,7 @@ export function useWeightLabStore() {
     if (!model || !moeArchitecture) {
       throw new Error('No active MoE checkpoint loaded.');
     }
+    const { recordMoEWmap } = await loadWmapCodec();
     const bundle = await recordMoEWmap({
       model,
       moeArchitecture,
@@ -2868,6 +2986,8 @@ export function useWeightLabStore() {
   const revertMoeExpert = useCallback(
     (layerIndex: number, expertIndex: number) => {
       if (!moeArchitecture) return;
+      const moeEngine = getLoadedMoeEngine();
+      if (!moeEngine) return;
       const layer = moeArchitecture.layers.find((l) => l.layerIndex === layerIndex);
       if (!layer) return;
 
@@ -2875,7 +2995,7 @@ export function useWeightLabStore() {
       const nextSlices = new Map(expertSliceOverlays);
       let removed = 0;
       for (const proj of projections) {
-        const res = resolveMoEProjectionTensor(layer, proj, expertIndex);
+        const res = moeEngine.resolveMoEProjectionTensor(layer, proj, expertIndex);
         if (!res) continue;
         const key = makeExpertSliceKey(res.tensor.name, expertIndex);
         if (nextSlices.delete(key)) removed++;
@@ -2908,15 +3028,21 @@ export function useWeightLabStore() {
   // ---- Phase-3 BYOT telemetry import (offline HOPE F + REAP sidecar) & HOPE pruning solve ----
   const loadByotTelemetryBytes = useCallback(
     (bytes: Uint8Array): boolean => {
+      const byotMod = getLoadedByotTelemetry();
+      if (!byotMod) {
+        void loadByotTelemetry().catch(() => {});
+        showToast('info', 'Loading BYOT telemetry parser — please retry.');
+        return false;
+      }
       try {
-        const parsed = parseByotTelemetry(JSON.parse(new TextDecoder().decode(bytes)));
+        const parsed = byotMod.parseByotTelemetry(JSON.parse(new TextDecoder().decode(bytes)));
         setByotTelemetry(parsed);
         const layerIndices = moeArchitecture?.layers.map((l) => l.layerIndex) ?? [];
         const hopeLayers = layerIndices.filter(
-          (layerIndex) => byotHopeMatrixForLayer(parsed, layerIndex) !== null,
+          (layerIndex) => byotMod.byotHopeMatrixForLayer(parsed, layerIndex) !== null,
         );
         const reapLayers = layerIndices.filter(
-          (layerIndex) => byotReapForLayer(parsed, layerIndex) !== null,
+          (layerIndex) => byotMod.byotReapForLayer(parsed, layerIndex) !== null,
         );
         const fmtLayers = (layers: number[]) =>
           layers.length > 0 ? layers.map((n) => `blk.${n}`).join(', ') : 'none';
@@ -2943,7 +3069,14 @@ export function useWeightLabStore() {
   const solveHopeForLayer = useCallback(
     (layerIndex: number, pruneCount: number): HopeSolveResult | null => {
       if (!byotTelemetry) return null;
-      const F = byotHopeMatrixForLayer(byotTelemetry, layerIndex);
+      const byotMod = getLoadedByotTelemetry();
+      const hopeMod = getLoadedHopeSolver();
+      if (!byotMod || !hopeMod) {
+        void loadByotTelemetry().catch(() => {});
+        void loadHopeSolver().catch(() => {});
+        return null;
+      }
+      const F = byotMod.byotHopeMatrixForLayer(byotTelemetry, layerIndex);
       if (!F) return null;
       const E = Math.round(Math.sqrt(F.length));
       if (E * E !== F.length) {
@@ -2954,7 +3087,7 @@ export function useWeightLabStore() {
         return null;
       }
       try {
-        return solveHopePruning(F, E, pruneCount);
+        return hopeMod.solveHopePruning(F, E, pruneCount);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         showToast('error', `HOPE solve failed for blk.${layerIndex}: ${msg}`);
@@ -2969,6 +3102,7 @@ export function useWeightLabStore() {
     async (options: MoEXExtractionOptions): Promise<{ result: MoEXExtractionResult; archive: ParsedMoEXArchive } | null> => {
       if (!model) return null;
       try {
+        const { extractExpertsToMoex, parseMoex } = await loadMoexCodec();
         const result = await extractExpertsToMoex({
           model,
           moeArch: moeArchitecture,
@@ -3005,7 +3139,10 @@ export function useWeightLabStore() {
   const importLocalMoexFile = useCallback(
     async (file: File): Promise<ParsedMoEXArchive | null> => {
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const [bytes, { parseMoex }] = await Promise.all([
+          file.arrayBuffer().then((b) => new Uint8Array(b)),
+          loadMoexCodec(),
+        ]);
         const archive = await parseMoex(bytes, file.name);
         setMoexSessionVault((prev) => [
           {
@@ -3034,13 +3171,21 @@ export function useWeightLabStore() {
 
   const openMoexArchiveInStudio = useCallback(
     (archive: ParsedMoEXArchive) => {
-      const studioModel = moexArchiveToUnifiedModel(archive);
-      activateModel(studioModel, 'custom');
-      setWorkspaceTab('studio');
-      showToast(
-        'success',
-        `Opened ${archive.fileName} in Studio (${studioModel.tensors.length} extracted expert tensors)`,
-      );
+      const openWith = (moexMod: Awaited<ReturnType<typeof loadMoexCodec>>) => {
+        const studioModel = moexMod.moexArchiveToUnifiedModel(archive);
+        activateModel(studioModel, 'custom');
+        setWorkspaceTab('studio');
+        showToast(
+          'success',
+          `Opened ${archive.fileName} in Studio (${studioModel.tensors.length} extracted expert tensors)`,
+        );
+      };
+      const cached = getLoadedMoexCodec();
+      if (cached) {
+        openWith(cached);
+      } else {
+        void loadMoexCodec().then(openWith).catch(() => {});
+      }
     },
     [activateModel, showToast],
   );
@@ -3056,6 +3201,16 @@ export function useWeightLabStore() {
         showToast('error', 'Load a routed MoE model first to inject a .moex expert.');
         return false;
       }
+      const [
+        { checkMoexInjectionCompatibility },
+        {
+          resolveMoEProjectionTensor,
+          getExpertSliceByteRange,
+          readExpertProjectionBytes,
+          computeExpertBinaryDiff,
+        },
+        { makePatchRecord },
+      ] = await Promise.all([loadMoexCodec(), loadMoeEngine(), loadPatchAlgebra()]);
       const compat = checkMoexInjectionCompatibility(archive, expertRecord, moeArchitecture, targetLayerIndex);
       if (!compat.bitExactPossible) {
         showToast('warn', compat.reason);
@@ -3255,7 +3410,8 @@ export function useWeightLabStore() {
     const [top, ...rest] = journal;
     setJournal(rest);
     setRedoStack((prev) => [top, ...prev]);
-    patchLedgerRef.current = rebuildPatchLedger(rest);
+    const paUndo = getLoadedPatchAlgebra();
+    patchLedgerRef.current = paUndo ? paUndo.rebuildPatchLedger(rest) : [];
 
     if (top.editMode === 'meta_kv' && top.beforeMetadata) {
       setMetadataState(top.beforeMetadata);
@@ -3358,7 +3514,8 @@ export function useWeightLabStore() {
     const nextJournal = [top, ...journal];
     setRedoStack(rest);
     setJournal(nextJournal);
-    patchLedgerRef.current = rebuildPatchLedger(nextJournal);
+    const paRedo = getLoadedPatchAlgebra();
+    patchLedgerRef.current = paRedo ? paRedo.rebuildPatchLedger(nextJournal) : [];
 
     if (top.editMode === 'meta_kv' && top.afterMetadata) {
       setMetadataState(top.afterMetadata);
@@ -3596,7 +3753,8 @@ export function useWeightLabStore() {
         beforeExpertBinaryDiffs: beforeExpertBinaryDiffs.size > 0 ? beforeExpertBinaryDiffs : undefined,
         afterExpertBinaryDiffs: afterExpertBinaryDiffs.size > 0 ? afterExpertBinaryDiffs : undefined,
       });
-      patchLedgerRef.current = rebuildPatchLedger([revertEntry, ...journal]);
+      const paRevert = getLoadedPatchAlgebra();
+      patchLedgerRef.current = paRevert ? paRevert.rebuildPatchLedger([revertEntry, ...journal]) : [];
 
       setBlastRadiusCoords([]);
       showToast('info', `Reverted all edits on ${tensorName}`);
@@ -3727,6 +3885,11 @@ export function useWeightLabStore() {
           };
         });
 
+        const moeExportEngine =
+          expertSliceOverlays.size > 0 || layerBinaryOverrides.size > 0
+            ? await loadMoeEngine()
+            : null;
+
         // UB-025: unified priority-merged tensor segment builder so windowed head edits AND MoE expert slices compose cleanly
         const buildMergedStreamingTensorSegments = (
           orig: TensorRecord,
@@ -3737,15 +3900,17 @@ export function useWeightLabStore() {
           const expertPatches: PriorityBytePatch[] = [];
           const expertCount = orig.logicalShape.length >= 3 ? Math.max(1, orig.logicalShape[0]) : 1;
 
-          for (const [key, sliceBytes] of expertSliceOverlays.entries()) {
-            const parsed = parseExpertSliceKey(key);
-            if (!parsed || parsed.tensorName !== orig.name) continue;
-            const range = getExpertSliceByteRange(orig, parsed.expertIndex, expertCount);
-            expertPatches.push({
-              offset: range.relativeByteOffset,
-              bytes: sliceBytes,
-              priority: 20,
-            });
+          if (moeExportEngine) {
+            for (const [key, sliceBytes] of expertSliceOverlays.entries()) {
+              const parsed = parseExpertSliceKey(key);
+              if (!parsed || parsed.tensorName !== orig.name) continue;
+              const range = moeExportEngine.getExpertSliceByteRange(orig, parsed.expertIndex, expertCount);
+              expertPatches.push({
+                offset: range.relativeByteOffset,
+                bytes: sliceBytes,
+                priority: 20,
+              });
+            }
           }
 
           const hasWindowedRaw = windowedTensors.has(orig.name) && Boolean(overRaw);
@@ -3910,15 +4075,22 @@ export function useWeightLabStore() {
         return out;
       };
 
+      const moeMatEngine =
+        expertSliceOverlays.size > 0 || layerBinaryOverrides.size > 0
+          ? await loadMoeEngine()
+          : null;
+
       const serializable: SerializableTensor[] = await Promise.all(
         model.tensors.map(async (t) => {
           const isModified = modifiedTensorNames.has(t.name);
           const targetDtype = getResolvedDtype(t.name);
-          const moeComposite = buildCompositeSegmentsWithExpertPatches(
-            t,
-            expertSliceOverlays,
-            layerBinaryOverrides,
-          );
+          const moeComposite = moeMatEngine
+            ? moeMatEngine.buildCompositeSegmentsWithExpertPatches(
+                t,
+                expertSliceOverlays,
+                layerBinaryOverrides,
+              )
+            : null;
           if (moeComposite) {
             const patchedRaw = await materializeSegments(moeComposite);
             if (targetFormat === model.format) {
@@ -4029,6 +4201,7 @@ export function useWeightLabStore() {
   const generateWmapSnapshot = useCallback(
     async (resolution: 32 | 64 | 128, includeGradients: boolean) => {
       if (!model) throw new Error('No active model');
+      const { recordWmap } = await loadWmapCodec();
       const unresolved=new Set<string>(layerBinaryOverrides.keys());for(const key of expertSliceOverlays.keys()){const parsed=parseExpertSliceKey(key);if(parsed)unresolved.add(parsed.tensorName);}
       return recordWmap(model, getResolvedFloats, { resolution, includeGradients,modifiedTensorNames,unresolvedComposedEdits:unresolved,effectiveDtypes:promotedDtypes });
     },
