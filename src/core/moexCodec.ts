@@ -12,7 +12,7 @@ import {
   LogicalTensorFingerprint,
 } from './layoutFingerprint';
 import { getDtypeSpecForName } from './quantCodecs';
-import { readTensorColumnBands } from './tensorIO';
+import { MAX_COLUMN_SLAB_BYTES, readTensorByteRange, readTensorColumnBands } from './tensorIO';
 import {
   ByteMapSegment,
   ByteSliceSource,
@@ -1676,32 +1676,64 @@ export async function extractExpertsToMoex(params: {
       donorSummary.layers.find((l) => l.layerIndex === options.layerIndex) ??
       donorSummary.layers[Math.min(Math.max(0, options.layerIndex), donorSummary.layers.length - 1)];
 
-    const downSpec = getDtypeSpecForName(dLayer.downTensor.dtype);
-    const downBlockElems = Math.max(1, downSpec.blockElements);
-    const rawRowsPerSlot = Math.max(1, Math.floor(ffnDim / Math.max(1, dLayer.slotCount)));
-    const clusterFfnRows =
-      rawRowsPerSlot >= downBlockElems
-        ? Math.floor(rawRowsPerSlot / downBlockElems) * downBlockElems
-        : Math.min(ffnDim, rawRowsPerSlot);
-
-    const validSlotIndices = uniqueIndices.filter((slotIdx) => slotIdx < dLayer.slotCount);
     const downRows = dLayer.downTensor.logicalShape[0] ?? hiddenDim;
     const downCols = dLayer.downTensor.logicalShape[1] ?? ffnDim;
+    const downSpec = getDtypeSpecForName(dLayer.downTensor.dtype);
+    const downBlockElems = Math.max(1, downSpec.blockElements);
+    const downBlockBytes = Math.max(1, downSpec.bytesPerBlock);
+    const rawRowsPerSlot = Math.max(1, Math.floor(ffnDim / Math.max(1, dLayer.slotCount)));
+    const clusterFfnRows =
+      dLayer.slotCount === 1 && downCols === ffnDim
+        ? ffnDim
+        : rawRowsPerSlot >= downBlockElems
+          ? Math.floor(rawRowsPerSlot / downBlockElems) * downBlockElems
+          : Math.min(ffnDim, rawRowsPerSlot);
+
+    const validSlotIndices = uniqueIndices.filter((slotIdx) => slotIdx < dLayer.slotCount);
     const downWindows = validSlotIndices.map((slotIdx) => ({
       colStart: Math.min(Math.max(0, downCols - clusterFfnRows), slotIdx * clusterFfnRows),
       colCount: clusterFfnRows,
     }));
 
+    const downRowAligned = downCols % downBlockElems === 0;
+    const expectedDownSliceBytes =
+      Math.ceil((downRows * clusterFfnRows) / downBlockElems) * downBlockBytes;
+    const allFullDownWidth =
+      downWindows.length > 0 &&
+      downWindows.every((w) => w.colStart === 0 && w.colCount === downCols);
+
+    for (const w of downWindows) {
+      const isFullWidth = w.colStart === 0 && w.colCount === downCols;
+      if (
+        !isFullWidth &&
+        (!downRowAligned || w.colStart % downBlockElems !== 0 || w.colCount % downBlockElems !== 0)
+      ) {
+        throw new Error(
+          `Cannot losslessly extract raw_quantized_exact down_proj column slice [${w.colStart}, ${w.colStart + w.colCount}) from [${downRows}x${downCols}] ${dLayer.downTensor.dtype} tensor (blockElements=${downBlockElems}): slice boundaries are not block-aligned.`,
+        );
+      }
+    }
+
     // UB-011: ffn_down is [hiddenDim, ffnDim] — column-slice all requested SwiGLU neuron bands
-    // in a single bounded row-slab pass across hiddenDim output rows!
-    const downBands =
-      downWindows.length > 0
-        ? await readTensorColumnBands(dLayer.downTensor, downWindows, {
-            rawOverlay: rawOverlays?.get(dLayer.downTensor.name),
-            rows: downRows,
-            cols: downCols,
-          })
-        : [];
+    // in a single bounded row-slab pass across hiddenDim output rows. For a full-width
+    // unaligned-row tensor (e.g. [64, 96] NVFP4 where cols % 64 !== 0), read the exact
+    // contiguous packed tensor bytes directly instead of a padded per-row buffer.
+    let fullDownBytes: Uint8Array | null = null;
+    let downBands: Awaited<ReturnType<typeof readTensorColumnBands>> = [];
+    if (downWindows.length > 0) {
+      if (allFullDownWidth && !downRowAligned) {
+        fullDownBytes = await readTensorByteRange(dLayer.downTensor, 0, expectedDownSliceBytes, {
+          rawOverlay: rawOverlays?.get(dLayer.downTensor.name),
+          maxChunkBytes: MAX_COLUMN_SLAB_BYTES,
+        });
+      } else {
+        downBands = await readTensorColumnBands(dLayer.downTensor, downWindows, {
+          rawOverlay: rawOverlays?.get(dLayer.downTensor.name),
+          rows: downRows,
+          cols: downCols,
+        });
+      }
+    }
 
     const readRowClusterSlice = async (tensor: TensorRecord, slotIdx: number) => {
       const spec = getDtypeSpecForName(tensor.dtype);
@@ -1712,22 +1744,30 @@ export async function extractExpertsToMoex(params: {
       // gate / up are [ffnDim, hiddenDim] — slice complete neuron rows [rowStart .. rowStart + clusterFfnRows)
       const totalRows = tensor.logicalShape[0] ?? ffnDim;
       const totalCols = tensor.logicalShape[1] ?? hiddenDim;
-      const rowBytes = Math.ceil(totalCols / blockElems) * blockBytes;
       const rowStart = Math.min(Math.max(0, totalRows - clusterFfnRows), slotIdx * clusterFfnRows);
-      const relByteOffset = rowStart * rowBytes;
-      const byteLength = clusterFfnRows * rowBytes;
+      const isFullRows = rowStart === 0 && clusterFfnRows === totalRows;
 
-      let rawBytes: Uint8Array;
-      if (overlay && relByteOffset + byteLength <= overlay.byteLength) {
-        rawBytes = overlay.slice(relByteOffset, relByteOffset + byteLength);
-      } else if (tensor.rawBytes && relByteOffset + byteLength <= tensor.rawBytes.byteLength) {
-        rawBytes = tensor.rawBytes.slice(relByteOffset, relByteOffset + byteLength);
-      } else if (tensor.source) {
-        const absStart = tensor.byteOffset + relByteOffset;
-        rawBytes = await tensor.source.readSlice(absStart, absStart + byteLength);
+      let relByteOffset: number;
+      let byteLength: number;
+      if (isFullRows) {
+        relByteOffset = 0;
+        byteLength = Math.ceil((totalRows * totalCols) / blockElems) * blockBytes;
       } else {
-        throw new Error(`No binary source available for tensor ${tensor.name}.`);
+        const startElem = rowStart * totalCols;
+        const sliceElems = clusterFfnRows * totalCols;
+        if (startElem % blockElems !== 0 || sliceElems % blockElems !== 0) {
+          throw new Error(
+            `Cannot losslessly extract raw_quantized_exact row slice [${rowStart}, ${rowStart + clusterFfnRows}) from [${totalRows}x${totalCols}] ${tensor.dtype} tensor (blockElements=${blockElems}): slice boundaries are not block-aligned.`,
+          );
+        }
+        relByteOffset = (startElem / blockElems) * blockBytes;
+        byteLength = (sliceElems / blockElems) * blockBytes;
       }
+
+      const rawBytes = await readTensorByteRange(tensor, relByteOffset, relByteOffset + byteLength, {
+        rawOverlay: overlay,
+        maxChunkBytes: MAX_COLUMN_SLAB_BYTES,
+      });
 
       return {
         rawBytes,
@@ -1738,16 +1778,35 @@ export async function extractExpertsToMoex(params: {
 
     for (let idx = 0; idx < validSlotIndices.length; idx++) {
       const slotIdx = validSlotIndices[idx];
-      const dBand = downBands[idx];
       const [gSlice, uSlice] = await Promise.all([
         readRowClusterSlice(dLayer.gateTensor, slotIdx),
         readRowClusterSlice(dLayer.upTensor, slotIdx),
       ]);
-      const dSlice = {
-        rawBytes: dBand.rawBytes,
-        sourceByteOffset: dLayer.downTensor.byteOffset + dBand.colByteOffset,
-        logicalShape: [downRows, clusterFfnRows],
-      };
+
+      let dSlice: { rawBytes: Uint8Array; sourceByteOffset: number; logicalShape: number[] };
+      if (fullDownBytes) {
+        dSlice = {
+          rawBytes: fullDownBytes,
+          sourceByteOffset: dLayer.downTensor.byteOffset,
+          logicalShape: [downRows, clusterFfnRows],
+        };
+      } else {
+        const dBand = downBands[idx];
+        if (
+          !dBand.rowAligned ||
+          dBand.localElementOffset !== 0 ||
+          dBand.rawBytes.byteLength !== expectedDownSliceBytes
+        ) {
+          throw new Error(
+            `Extracted down_proj column band for [${downRows}x${clusterFfnRows}] ${dLayer.downTensor.dtype} is not tightly block-aligned (got ${dBand.rawBytes.byteLength} bytes, expected ${expectedDownSliceBytes}, rowAligned=${dBand.rowAligned}, localElementOffset=${dBand.localElementOffset}).`,
+          );
+        }
+        dSlice = {
+          rawBytes: dBand.rawBytes,
+          sourceByteOffset: dLayer.downTensor.byteOffset + dBand.colByteOffset,
+          logicalShape: [downRows, clusterFfnRows],
+        };
+      }
 
       const tensors: MoEXTensorEntry[] = [
         await pushRawTensor({

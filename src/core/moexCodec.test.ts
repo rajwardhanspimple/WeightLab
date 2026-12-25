@@ -16,7 +16,7 @@ import {
   readTensorColumnBands,
   TensorDataUnavailableError,
 } from './tensorIO';
-import type { ByteSliceSource, TensorRecord } from './types';
+import type { ByteSliceSource, TensorRecord, UnifiedModel } from './types';
 import {
   CANONICAL_MOE_LAYOUT_STANDARDS,
   checkMoexInjectionCompatibility,
@@ -615,4 +615,209 @@ test('extractExpertsToMoex dense down_proj uses bounded slab reads (<= 25 calls,
     downTensor.source = origSource;
   }
 });
+
+function buildSyntheticDenseNvfp4Model(params: {
+  id: string;
+  hiddenDim: number;
+  ffnDim: number;
+  downSuppliedBytes?: number;
+  downDeclaredByteLength?: number;
+  useStreamingSource?: boolean;
+}): { model: UnifiedModel; gateBytes: Uint8Array; upBytes: Uint8Array; downBytes: Uint8Array } {
+  const { hiddenDim, ffnDim } = params;
+  const spec = getDtypeSpecForName('NVFP4');
+  const expectedGateBytes = Math.ceil((ffnDim * hiddenDim) / spec.blockElements) * spec.bytesPerBlock;
+  const expectedUpBytes = expectedGateBytes;
+  const expectedDownBytes = Math.ceil((hiddenDim * ffnDim) / spec.blockElements) * spec.bytesPerBlock;
+  const actualDownBytes = params.downSuppliedBytes ?? expectedDownBytes;
+  const declaredDownBytes = params.downDeclaredByteLength ?? actualDownBytes;
+
+  const fillDeterministic = (len: number, seed: number) => {
+    const buf = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      buf[i] = ((i * 131 + seed * 37 + 19) & 0xff) || 1;
+    }
+    return buf;
+  };
+
+  const gateBytes = fillDeterministic(expectedGateBytes, 1);
+  const upBytes = fillDeterministic(expectedUpBytes, 2);
+  const downBytes = fillDeterministic(actualDownBytes, 3);
+
+  const makeSource = (name: string, buf: Uint8Array): ByteSliceSource => ({
+    name,
+    size: buf.byteLength,
+    async readSlice(start: number, end: number) {
+      const s = Math.max(0, Math.min(buf.byteLength, start));
+      const e = Math.max(s, Math.min(buf.byteLength, end));
+      return buf.slice(s, e);
+    },
+  });
+
+  const makeTensor = (
+    name: string,
+    role: TensorRecord['role'],
+    logicalShape: [number, number],
+    bytes: Uint8Array,
+    declaredByteLength: number,
+  ): TensorRecord => ({
+    name,
+    dtype: 'NVFP4',
+    ggmlTypeId: 40,
+    logicalShape,
+    physicalShape: [logicalShape[1], logicalShape[0]],
+    elementCount: logicalShape[0] * logicalShape[1],
+    byteOffset: 0,
+    relativeOffset: 0,
+    byteLength: declaredByteLength,
+    isRawOnly: false,
+    layerIndex: 0,
+    role,
+    group: 'blk.0',
+    ...(params.useStreamingSource
+      ? { source: makeSource(name, bytes) }
+      : { rawBytes: bytes }),
+  });
+
+  const tensors: TensorRecord[] = [
+    makeTensor('blk.0.ffn_gate.weight', 'ffn_gate', [ffnDim, hiddenDim], gateBytes, expectedGateBytes),
+    makeTensor('blk.0.ffn_up.weight', 'ffn_up', [ffnDim, hiddenDim], upBytes, expectedUpBytes),
+    makeTensor('blk.0.ffn_down.weight', 'ffn_down', [hiddenDim, ffnDim], downBytes, declaredDownBytes),
+  ];
+
+  const model: UnifiedModel = {
+    id: params.id,
+    fileName: `${params.id}.gguf`,
+    format: 'gguf',
+    formatVersion: '3',
+    byteSize: expectedGateBytes + expectedUpBytes + actualDownBytes,
+    arch: 'llama',
+    alignment: 32,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [],
+    tensors,
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+    totalParams: 3 * hiddenDim * ffnDim,
+  };
+
+  return { model, gateBytes, upBytes, downBytes };
+}
+
+test('extractExpertsToMoex rejects truncated 64x128 dense NVFP4 down_proj (4,536 of 4,608 bytes) instead of zero-padding', async () => {
+  // 64x128 NVFP4 requires 64 * (128/64) * 36 = 4,608 bytes; supply only 4,536 bytes (missing last 72B row).
+  const cases = [
+    { label: 'in-memory rawBytes (declared 4536, buffer 4536)', downSuppliedBytes: 4536, downDeclaredByteLength: 4536, useStreamingSource: false },
+    { label: 'in-memory rawBytes (declared 4608, buffer 4536)', downSuppliedBytes: 4536, downDeclaredByteLength: 4608, useStreamingSource: false },
+    { label: 'streaming source (declared 4536, source 4536)', downSuppliedBytes: 4536, downDeclaredByteLength: 4536, useStreamingSource: true },
+    { label: 'streaming source (declared 4608, short-read source 4536)', downSuppliedBytes: 4536, downDeclaredByteLength: 4608, useStreamingSource: true },
+  ];
+
+  for (const tc of cases) {
+    const { model } = buildSyntheticDenseNvfp4Model({
+      id: 'synthetic_dense_nvfp4_64x128_truncated',
+      hiddenDim: 64,
+      ffnDim: 128,
+      downSuppliedBytes: tc.downSuppliedBytes,
+      downDeclaredByteLength: tc.downDeclaredByteLength,
+      useStreamingSource: tc.useStreamingSource,
+    });
+
+    const downTensor = model.tensors.find((t) => t.role === 'ffn_down')!;
+    await assert.rejects(
+      () => readTensorColumnBands(downTensor, [{ colStart: 0, colCount: 128 }]),
+      (err: unknown) => err instanceof TensorDataUnavailableError,
+      `${tc.label}: readTensorColumnBands must reject truncated tensor`,
+    );
+
+    await assert.rejects(
+      () =>
+        extractExpertsToMoex({
+          model,
+          moeArch: null,
+          options: {
+            layerIndex: 0,
+            expertIndices: [0],
+            moeFamily: 'soft_differentiable',
+            isDenseClusterFallback: true,
+          },
+        }),
+      (err: unknown) => err instanceof TensorDataUnavailableError,
+      `${tc.label}: extractExpertsToMoex must reject truncated tensor rather than zero-padding`,
+    );
+  }
+});
+
+test('extractExpertsToMoex exports valid 64x96 dense NVFP4 bit-exactly and refuses unrepresentable unaligned sub-slices', async () => {
+  // 64x96 NVFP4: cols=96 is not divisible by blockElements=64, but full tensor has 64*96 = 6144 elems = 96 blocks = 3,456 bytes.
+  for (const useStreamingSource of [false, true]) {
+    const { model, gateBytes, upBytes, downBytes } = buildSyntheticDenseNvfp4Model({
+      id: `synthetic_dense_nvfp4_64x96_${useStreamingSource ? 'stream' : 'mem'}`,
+      hiddenDim: 64,
+      ffnDim: 96,
+      useStreamingSource,
+    });
+
+    const extracted = await extractExpertsToMoex({
+      model,
+      moeArch: null,
+      options: {
+        layerIndex: 0,
+        expertIndices: [0],
+        moeFamily: 'soft_differentiable',
+        isDenseClusterFallback: true,
+      },
+    });
+
+    const schemaCheck = validateMoexManifestAgainstExpxSchema(extracted.manifest);
+    assert.equal(schemaCheck.valid, true, `64x96 manifest must pass schema validation: ${schemaCheck.errors.join('; ')}`);
+
+    const parsed = await parseMoex(extracted.bytes, extracted.fileName);
+    assert.equal(parsed.verification.valid, true);
+    assert.equal(parsed.verification.bitExactVerified, true);
+    assert.equal(parsed.verification.schemaValid, true);
+
+    const exp = parsed.manifest.experts[0];
+    const gateEntry = exp.tensors.find((t) => t.role === 'ffn_gate')!;
+    const upEntry = exp.tensors.find((t) => t.role === 'ffn_up')!;
+    const downEntry = exp.tensors.find((t) => t.role === 'ffn_down')!;
+
+    assert.deepEqual(gateEntry.logicalShape, [96, 64]);
+    assert.deepEqual(upEntry.logicalShape, [96, 64]);
+    assert.deepEqual(downEntry.logicalShape, [64, 96]);
+    assert.equal(downEntry.byteLength, 3456);
+
+    assert.deepEqual(parsed.getTensorBytes(gateEntry), gateBytes);
+    assert.deepEqual(parsed.getTensorBytes(upEntry), upBytes);
+    assert.deepEqual(parsed.getTensorBytes(downEntry), downBytes);
+  }
+
+  // Unrepresentable strict sub-column slice: 64x1800 NVFP4 has slotCount=2 and 1800 % 64 !== 0,
+  // so quantization blocks straddle row boundaries and a partial column band cannot be stored as raw_quantized_exact.
+  const { model: unalignedMultiSlotModel } = buildSyntheticDenseNvfp4Model({
+    id: 'synthetic_dense_nvfp4_64x1800_unaligned',
+    hiddenDim: 64,
+    ffnDim: 1800,
+    useStreamingSource: false,
+  });
+
+  await assert.rejects(
+    () =>
+      extractExpertsToMoex({
+        model: unalignedMultiSlotModel,
+        moeArch: null,
+        options: {
+          layerIndex: 0,
+          expertIndices: [0],
+          moeFamily: 'soft_differentiable',
+          isDenseClusterFallback: true,
+        },
+      }),
+    /not block-aligned/i,
+  );
+});
+
 
