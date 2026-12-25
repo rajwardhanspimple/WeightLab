@@ -6,6 +6,7 @@
 #include "batch-plan.hpp"
 #include "route-field.hpp"
 #include "studio.hpp"
+#include "io-metrics.hpp"
 #include "atlas-scope-layout.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
@@ -152,6 +153,7 @@ void verifyRoleTaxonomy(){
 #include "linked-atlas-tests.inc"
 #include "scope-deck-tests.inc"
 #include "router-bias-tests.inc"
+#include "streaming-tests.inc"
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
@@ -163,7 +165,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyGraniteFused(fd,tmp.path());
     verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyKimiV4SyntheticGuards(tmp.path());verifyKimiCapsuleCompactReceipt(a,proof);verifyKimiResidualView(a,proof);verifyKimiBudgetView(a,proof);verifyQwen36Controls(a,fd,proof);verifyKimiWrapperSyntheticGuards(tmp.path());verifyKimiWrapperView(a,proof);verifyKimiMixtureSyntheticGuards(tmp.path());verifyKimiMixtureView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyKimiWrapperFactorialUI(a,fd,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyCanvasFocus(a,fd.filePath("small.safetensors"),proof);verifyForeignTokenTrial(a,fd,proof);verifyKimiWrapperReceiverControls(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
-    auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
+    auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());verifySinglePassStreaming(tmp.path());
     verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);verifyScopeDeckLayout(a,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");

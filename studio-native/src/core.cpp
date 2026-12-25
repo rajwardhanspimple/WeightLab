@@ -5,6 +5,7 @@
 #include "batch-plan.hpp"
 #include "cohort-statistics.hpp"
 #include "core.hpp"
+#include "io-metrics.hpp"
 #include "policy-cohort-stats.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"
@@ -18,6 +19,10 @@
 namespace wl {
 namespace {
 constexpr U64 MiB=1024*1024, MaxHeader=64*MiB, MaxTensorCount=500000, MaxExactJson=9007199254740991ULL, MaxPortable=4ULL*1024*MiB;
+thread_local IoMetrics* gIoMetrics=nullptr;
+inline void noteRead(const QFile&f,U64 n){if(!gIoMetrics||!n)return;gIoMetrics->readBytes+=n;gIoMetrics->readByFile[QFileInfo(f.fileName()).absoluteFilePath()]+=n;}
+inline void noteWrite(U64 n){if(gIoMetrics&&n)gIoMetrics->writeBytes+=n;}
+inline void noteSha(U64 n){if(gIoMetrics&&n)gIoMetrics->sha256Bytes+=n;}
 QString readError(const QString &path){return QStringLiteral("Cannot open ") + path;}
 U64 add(U64 a,U64 b,const QString&context){require(a<=std::numeric_limits<U64>::max()-b,"Overflow: "+context);return a+b;}
 U64 multiply(U64 a,U64 b,const QString&context){require(!b || a<=std::numeric_limits<U64>::max()/b,"Overflow: "+context);return a*b;}
@@ -30,10 +35,10 @@ U64 product(const QVector<U64>&s){U64 n=1; for(U64 x:s)n=multiply(n,x,"tensor sh
 QByteArray exact(QFile &f,U64 start,U64 n){
     require(start<=U64(f.size())&&n<=U64(f.size())-start&&n<=U64(std::numeric_limits<int>::max()),"Read range outside file");
     require(f.seek(qint64(start)),"Seek failed");auto out=f.read(qint64(n));
-    require(U64(out.size())==n,"Truncated file");return out;
+    require(U64(out.size())==n,"Truncated file");noteRead(f,n);return out;
 }
-QString digest(const QByteArray&b){return QString::fromLatin1(QCryptographicHash::hash(b,QCryptographicHash::Sha256).toHex());}
-QByteArray rawHash(const QByteArray&b){return QCryptographicHash::hash(b,QCryptographicHash::Sha256);}
+QString digest(const QByteArray&b){noteSha(U64(b.size()));return QString::fromLatin1(QCryptographicHash::hash(b,QCryptographicHash::Sha256).toHex());}
+QByteArray rawHash(const QByteArray&b){noteSha(U64(b.size()));return QCryptographicHash::hash(b,QCryptographicHash::Sha256);}
 QString hexHash(const QJsonValue&v){QString s=v.toString();require(QRegularExpression("^[0-9a-f]{64}$").match(s).hasMatch(),"Invalid SHA-256");return s;}
 QByteArray serialize(const QJsonValue& v){
     QByteArray b=QJsonDocument(QJsonArray{v}).toJson(QJsonDocument::Compact);
@@ -205,41 +210,56 @@ double decode(const uchar*p,const QString&t){
     return NAN;
 }
 bool nativeScalar(const QString&t){return QStringList{"F32","F64","F16","BF16","I8","U8","BOOL","I16","U16","I32","U32"}.contains(t);}
-QString hashSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevice*out=nullptr,const Progress&progress={},const QString&phase="Hashing local data",QByteArray*prefix=nullptr,U64 prefixBytes=0){
+void streamSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevice*out=nullptr,const Progress&progress={},const QString&phase="Hashing local data",QCryptographicHash*h1=nullptr,QCryptographicHash*h2=nullptr,QByteArray*prefix=nullptr,U64 prefixBytes=0){
     require(start<=U64(f.size())&&length<=U64(f.size())-start&&f.seek(qint64(start)),"Invalid segment range");
-    QCryptographicHash h(QCryptographicHash::Sha256);U64 remaining=length;report(progress,phase,0,length);
-    while(remaining){auto a=f.read(qint64(qMin(remaining,MiB)));require(!a.isEmpty(),"Truncated segment");
+    constexpr U64 chunkCap=4*MiB;
+    QByteArray buf;if(length)buf.resize(int(qMin<U64>(length,chunkCap)));
+    U64 remaining=length;report(progress,phase,0,length);
+    while(remaining){
+      const qint64 want=qint64(qMin<U64>(remaining,U64(buf.size())));
+      const qint64 got=f.read(buf.data(),want);require(got>0,"Truncated segment");noteRead(f,U64(got));
+      const char*raw=buf.constData();
       if(spec){
-        if(spec->dtype=="F8_E4M3"){for(auto c:a)require(uchar(c)>0&&uchar(c)<127,"Invalid NVFP4 scale");}
-        else if(spec->dtype!="U8"){int unit=safeType(spec->dtype).unit;require(a.size()%unit==0,"Unaligned scalar chunk");const bool scale=!spec->role.endsWith(".weight");
-          for(int i=0;i<a.size();i+=unit){double v=decode(reinterpret_cast<const uchar*>(a.constData()+i),spec->dtype);require(std::isfinite(v)&&(!scale||v>0),"Nonfinite weight or invalid scalar scale");}}
+        if(spec->dtype=="F8_E4M3"){for(qint64 i=0;i<got;++i)require(uchar(raw[i])>0&&uchar(raw[i])<127,"Invalid NVFP4 scale");}
+        else if(spec->dtype!="U8"){int unit=safeType(spec->dtype).unit;require(got%unit==0,"Unaligned scalar chunk");const bool scale=!spec->role.endsWith(".weight");
+          for(qint64 i=0;i<got;i+=unit){double v=decode(reinterpret_cast<const uchar*>(raw+i),spec->dtype);require(std::isfinite(v)&&(!scale||v>0),"Nonfinite weight or invalid scalar scale");}}
       }
-      h.addData(a);if(prefix&&U64(prefix->size())<prefixBytes)prefix->append(a.left(int(qMin<U64>(a.size(),prefixBytes-U64(prefix->size())))));if(out)require(out->write(a)==a.size(),"Archive write failed");remaining-=U64(a.size());report(progress,phase,length-remaining,length);
-    }return QString::fromLatin1(h.result().toHex());
+      if(h1){h1->addData(raw,int(got));noteSha(U64(got));}
+      if(h2){h2->addData(raw,int(got));noteSha(U64(got));}
+      if(prefix&&U64(prefix->size())<prefixBytes)prefix->append(raw,int(qMin<U64>(U64(got),prefixBytes-U64(prefix->size()))));
+      if(out){require(out->write(raw,got)==got,"Archive write failed");noteWrite(U64(got));}
+      remaining-=U64(got);report(progress,phase,length-remaining,length);
+    }
+}
+QString hashSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevice*out=nullptr,const Progress&progress={},const QString&phase="Hashing local data",QByteArray*prefix=nullptr,U64 prefixBytes=0,QCryptographicHash*secondary=nullptr){
+    QCryptographicHash h(QCryptographicHash::Sha256);
+    streamSegment(f,start,length,spec,out,progress,phase,&h,secondary,prefix,prefixBytes);
+    return QString::fromLatin1(h.result().toHex());
 }
 #include "derived-reader.inc"
 #include "kimi-capsule-reader.inc"
 #include "kimi-coordinate-map.inc"
 #include "kimi-wrapper-reader.inc"
 #include "kimi-mixture-reader.inc"
-Model moexModel(QFile&f,Model m,const Progress&progress){
+Model moexModel(QFile&f,Model m,const Progress&progress,QCryptographicHash*fullFileSha=nullptr){
     require(m.fileBytes>=65&&m.fileBytes<=MaxPortable+2*MiB,"Archive size outside v2 limits");auto pre=exact(f,0,64);require(pre.left(8)==QByteArray("MOEX\x02\0\0\0",8),"Expected WeightLab MOEX v2");
     require(std::all_of(pre.begin()+44,pre.end(),[](char v){return v==0;}),"Unsupported MOEX flags");
     U64 n=qFromLittleEndian<quint32>(reinterpret_cast<const uchar*>(pre.constData()+8));require(n>=1&&n<=MiB&&n<=m.fileBytes-64,"Invalid MOEX manifest length");
-    auto manifest=exact(f,64,n);auto sha=QString::fromLatin1(pre.mid(12,32).toHex());require(digest(manifest)==sha,"Manifest SHA-256 mismatch");auto o=object(manifest);fields(o,{"schema","source","slot","contract","chunks"});
+    auto manifest=exact(f,64,n);if(fullFileSha){fullFileSha->addData(pre);fullFileSha->addData(manifest);noteSha(U64(pre.size())+U64(manifest.size()));}auto sha=QString::fromLatin1(pre.mid(12,32).toHex());require(digest(manifest)==sha,"Manifest SHA-256 mismatch");auto o=object(manifest);fields(o,{"schema","source","slot","contract","chunks"});
     require(o["schema"].toString()=="weightlab.moex/2"&&o["source"].isObject(),"Wrong manifest schema");auto b=parseBinding(o["source"].toObject());int slot=int(integer(o["slot"],0,b.count-1,"slot"));
     require(o["contract"].isObject()&&o["contract"].toObject()==object(contract(b)),"Wrong MOEX graph contract");auto es=specs(b);auto actual=o["chunks"].toArray();require(es.size()==actual.size(),"Missing expert dependencies");
     U64 offset=0,base=64+n;m.headerBytes=base;for(int i=0;i<es.size();i++){auto s=es[i];require(actual[i].isObject(),"Bad chunk");auto c=actual[i].toObject();fields(c,{"role","dtype","shape","length","offset","sha256"});require(c["role"].toString()==s.role&&c["dtype"].toString()==s.dtype&&shape(c["shape"])==s.shape&&integer(c["length"],1,MaxPortable,"length")==s.size&&integer(c["offset"],0,MaxPortable,"offset")==offset,"Wrong chunk layout or range");
-      U64 absolute=add(base,offset,"chunk");require(hashSegment(f,absolute,s.size,&s,nullptr,progress,"Verifying "+s.role)==hexHash(c["sha256"]),"Chunk digest mismatch: "+s.role);
+      U64 absolute=add(base,offset,"chunk");require(hashSegment(f,absolute,s.size,&s,nullptr,progress,"Verifying "+s.role,nullptr,0,fullFileSha)==hexHash(c["sha256"]),"Chunk digest mismatch: "+s.role);
       Tensor t;t.name=s.role;t.dtype=s.dtype;t.role=s.role.endsWith(".weight")?"Expert":"Scale";t.scope="Portable expert";t.roleEvidence="Verified MOEX manifest role";t.shape=s.shape;t.layer=b.layer;t.expert=slot;t.unitBytes=safeType(t.dtype).unit;t.elements=product(t.shape);t.offset=absolute;t.bytes=s.size;m.tensors<<t;offset=add(offset,s.size,"archive payload");
     }require(base+offset==m.fileBytes,"Trailing MOEX payload");m.format="MOEX v2";m.architecture=b.source["profile"]==ArchiveOnlyProfile?"Export-only SwiGLU expert":"Bound SwiGLU expert";if(b.source["profile"]==ArchiveOnlyProfile)m.provenance="Verified archive payload · export-only source · no router/target edit";m.verifiedArchive=true;m.manifestHash=sha;m.archiveManifest=o;return m;
 }
-Model readModelOpen(QFile&f,const QString&path,const Progress&progress){
+Model readModelOpen(QFile&f,const QString&path,const Progress&progress,QCryptographicHash*fullFileSha=nullptr){
     require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.provenance="Local file · no runtime inference";
-    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
+    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress,fullFileSha);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
     m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
+void setIoMetrics(IoMetrics*sink){gIoMetrics=sink;}
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
@@ -287,26 +307,36 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     // Parse and hash the same open file handle used for every copy. No path re-open race.
     QFile src(opened.path);require(src.open(QIODevice::ReadOnly),readError(opened.path));Model m=readModelOpen(src,opened.path,progress);require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Portable checkpoint exceeds 4 GiB");
     require(!m.readOnlySourceShard||(b.source["profile"]==ArchiveOnlyProfile&&b.sha==OlmoeShard&&b.source["router"]=="softmax-topk-no-renorm"&&b.source["checkpoint"]==QString("allenai/OLMoE-1B-7B-0924/")+OlmoeFile&&b.source["revision"]==OlmoeRevision&&b.source["basisSha256"]==digest(QByteArray("weightlab.pinned-export-only-shard/1:")+OlmoeShard)&&b.hidden==2048&&b.intermediate==1024&&b.count==64&&b.source["topK"]==8&&b.precision=="BF16"&&b.layout=="split"&&b.layer>=12&&b.layer<=15),"This source is a partial OLMoE shard; select the verified export-only workflow");
-    require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Verifying bound input")==b.sha&&U64(src.size())==m.fileBytes,"Checkpoint digest does not match binding");
     require(!QFileInfo::exists(destination)&&QFileInfo(destination).absoluteFilePath()!=m.path,"Destination exists or is source; no overwrite");
     require(destination.endsWith(".moex",Qt::CaseInsensitive),"Destination must use .moex");
     auto es=boundSlot(m,b,slot);
-    QByteArray chunks="[";U64 relative=0;for(int j=0;j<es.size();j++){auto&s=es[j];s.hash=hashSegment(src,s.offset,s.size,&s,nullptr,progress,"Checking "+s.role);if(j)chunks+=',';
+    QVector<int> order(es.size());for(int j=0;j<es.size();++j)order[j]=j;
+    std::sort(order.begin(),order.end(),[&](int i,int j){return es[i].offset<es[j].offset;});
+    QCryptographicHash srcFullSha(QCryptographicHash::Sha256);U64 cursor=0;
+    for(int idx:order){auto&s=es[idx];require(s.offset>=cursor&&s.offset<=m.fileBytes&&s.size<=m.fileBytes-s.offset,"Overlapping or out-of-bounds expert chunk");
+      if(s.offset>cursor)streamSegment(src,cursor,s.offset-cursor,nullptr,nullptr,progress,"Verifying bound input",&srcFullSha);
+      s.hash=hashSegment(src,s.offset,s.size,&s,nullptr,progress,"Checking "+s.role,nullptr,0,&srcFullSha);cursor=s.offset+s.size;}
+    if(m.fileBytes>cursor)streamSegment(src,cursor,m.fileBytes-cursor,nullptr,nullptr,progress,"Verifying bound input",&srcFullSha);
+    require(QString::fromLatin1(srcFullSha.result().toHex())==b.sha&&U64(src.size())==m.fileBytes,"Checkpoint digest does not match binding");
+    QByteArray chunks="[";U64 relative=0;for(int j=0;j<es.size();j++){const auto&s=es[j];if(j)chunks+=',';
       chunks+=ordered({{"role",serialize(s.role)},{"dtype",serialize(s.dtype)},{"shape",serialize(shapeJson(s.shape))},{"length",QByteArray::number(s.size)},{"offset",QByteArray::number(relative)},{"sha256",serialize(s.hash)}});relative=add(relative,s.size,"payload");}chunks+=']';
     auto manifest=ordered({{"schema",serialize("weightlab.moex/2")},{"source",bindingBytes(b)},{"slot",QByteArray::number(slot)},{"contract",contract(b)},{"chunks",chunks}});
     require(U64(manifest.size())<=MiB,"Manifest exceeds bound");QByteArray head(64,'\0');head.replace(0,8,QByteArray("MOEX\x02\0\0\0",8));qToLittleEndian<quint32>(quint32(manifest.size()),reinterpret_cast<uchar*>(head.data()+8));head.replace(12,32,rawHash(manifest));
     QTemporaryFile temp(QFileInfo(destination).absolutePath()+"/.weightlab-stage-XXXXXX");require(temp.open(),"Cannot create private archive stage");
-    require(temp.write(head)==head.size()&&temp.write(manifest)==manifest.size(),"Cannot write archive header");for(const auto&s:es)require(hashSegment(src,s.offset,s.size,&s,&temp,progress,"Copying "+s.role)==s.hash,"Source changed during export");
-    // Rehash to ensure byte identity throughout the export; never mutate the input.
-    require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Rechecking bound input")==b.sha&&U64(src.size())==m.fileBytes,"Source changed during copy");require(temp.flush(),"Flush failed");QString tempPath=temp.fileName();temp.close();
-    Model verified=loadModel(tempPath,progress);require(verified.verifiedArchive&&verified.tensors.size()==es.size(),"Stage readback failed");
-    QString fileSha=hashFile(tempPath,progress);report(progress,"Committing new archive",1,1);// QTemporaryFile::close() may retain its native handle. Rename through the
+    require(temp.write(head)==head.size()&&temp.write(manifest)==manifest.size(),"Cannot write archive header");noteWrite(U64(head.size())+U64(manifest.size()));
+    for(const auto&s:es)require(hashSegment(src,s.offset,s.size,&s,&temp,progress,"Copying "+s.role)==s.hash,"Source changed during export");
+    require(U64(src.size())==m.fileBytes,"Source changed during copy");require(temp.flush(),"Flush failed");QString tempPath=temp.fileName();temp.close();
+    QString manifestHash,fileSha;U64 archiveBytes=0;
+    {QFile verify(tempPath);require(verify.open(QIODevice::ReadOnly),readError(tempPath));QCryptographicHash stageSha(QCryptographicHash::Sha256);
+     Model verified=readModelOpen(verify,tempPath,progress,&stageSha);require(verified.verifiedArchive&&verified.tensors.size()==es.size()&&U64(verify.size())==verified.fileBytes,"Stage readback failed");
+     manifestHash=verified.manifestHash;archiveBytes=verified.fileBytes;fileSha=QString::fromLatin1(stageSha.result().toHex());}
+    report(progress,"Committing new archive",1,1);// QTemporaryFile::close() may retain its native handle. Rename through the
     // owning engine (not a second QFile) so Windows can release that handle.
     // QTemporaryFile::rename fails when the destination already exists.
     require(!QFileInfo::exists(destination), "Destination appeared before commit; no overwrite");
     require(temp.rename(destination), "Cannot commit verified archive: " + temp.errorString());
     temp.setAutoRemove(false);
-    return {destination,verified.manifestHash,fileSha,verified.fileBytes,int(es.size())};
+    return {destination,manifestHash,fileSha,archiveBytes,int(es.size())};
 }
 #include "transfer-impl.inc"
 #include "reindex-impl.inc"
