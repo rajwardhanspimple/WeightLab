@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, MousePointerClick, SquareDashedMousePointer, ZoomIn, ZoomOut } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Maximize2, MousePointerClick, SlidersHorizontal, SquareDashedMousePointer, ZoomIn, ZoomOut } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
 import { SliceRegion, TensorRecord } from '../core/types';
 import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useGridChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 interface HeatmapCanvasProps {
   tensor: TensorRecord;
@@ -32,9 +34,139 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   const [zoom, setZoom] = useState(1);
   const [tool, setTool] = useState<'inspect' | 'slice'>('inspect');
   const [hover, setHover] = useState<{ row: number; col: number; val: number|undefined; baseVal: number|undefined } | null>(null);
+  const [sliceCornerA, setSliceCornerA] = useState<{ row: number; col: number } | null>(null);
+  const [showSliceBounds, setShowSliceBounds] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const dragStartRef = useRef<{ row: number; col: number } | null>(null);
+  const dragMovedRef = useRef(false);
+  const kbSliceAnchorRef = useRef<{ row: number; col: number } | null>(null);
+  const instructionsId = useId();
 
   const evidence=useMemo(()=>matrixEvidence(tensor,values,baseValues,selectedRegion.outerIndex),[tensor,values,baseValues,selectedRegion.outerIndex]);const {rows,cols,outerCount:outerSize,data,baseline,offset,derived,available,declared}=evidence;
+
+  useEffect(() => {
+    setSliceCornerA(null);
+    kbSliceAnchorRef.current = null;
+  }, [tensor.name, rows, cols, selectedRegion.outerIndex]);
+
+  useEffect(() => {
+    if (derived) {
+      setTool('inspect');
+      setShowSliceBounds(false);
+      setSliceCornerA(null);
+    }
+  }, [derived]);
+
+  const formatCellAnnouncement = useCallback(
+    (row: number, col: number, extra?: string) => {
+      const idx = offset + row * cols + col;
+      const val = valueAt(data, idx);
+      const baseVal = valueAt(baseline, idx);
+      const valText = matrixEvidenceText(val, formatNumber);
+      const deltaText =
+        val !== undefined &&
+        baseVal !== undefined &&
+        Number.isFinite(val) &&
+        Number.isFinite(baseVal) &&
+        Math.abs(val - baseVal) > 1e-7
+          ? `, delta ${formatNumber(val - baseVal)}`
+          : '';
+      return `Row ${row}, column ${col}, value ${valText}${deltaText}${extra ? `. ${extra}` : ''}`;
+    },
+    [baseline, cols, data, offset],
+  );
+
+  const isPartialRegion =
+    selectedRegion.rowStart > 0 ||
+    selectedRegion.rowEnd < rows - 1 ||
+    selectedRegion.colStart > 0 ||
+    selectedRegion.colEnd < cols - 1;
+
+  const selectedCellValueText = useMemo(() => {
+    const idx = offset + selectedCell.row * cols + selectedCell.col;
+    return matrixEvidenceText(valueAt(data, idx), formatNumber);
+  }, [cols, data, offset, selectedCell.col, selectedCell.row]);
+
+  const canvasAriaLabel = useMemo(() => {
+    const sliceSummary = isPartialRegion
+      ? `, slice rows ${selectedRegion.rowStart} to ${selectedRegion.rowEnd}, columns ${selectedRegion.colStart} to ${selectedRegion.colEnd}`
+      : '';
+    return `${tensor.name} ${rows} by ${cols} heatmap. Selected cell row ${selectedCell.row}, column ${selectedCell.col}, value ${selectedCellValueText}${sliceSummary}.`;
+  }, [isPartialRegion, rows, cols, selectedCell.col, selectedCell.row, selectedCellValueText, selectedRegion.colEnd, selectedRegion.colStart, selectedRegion.rowEnd, selectedRegion.rowStart, tensor.name]);
+
+  const handleGridCellChange = useCallback(
+    (nextRow: number, nextCol: number, shiftKey: boolean) => {
+      onSelectCell(nextRow, nextCol);
+      if (shiftKey && !derived) {
+        const anchor = kbSliceAnchorRef.current ?? { row: selectedCell.row, col: selectedCell.col };
+        kbSliceAnchorRef.current = anchor;
+        const r0 = Math.min(anchor.row, nextRow);
+        const r1 = Math.max(anchor.row, nextRow);
+        const c0 = Math.min(anchor.col, nextCol);
+        const c1 = Math.max(anchor.col, nextCol);
+        onSelectRegion({
+          rowStart: r0,
+          rowEnd: r1,
+          colStart: c0,
+          colEnd: c1,
+          outerIndex: selectedRegion.outerIndex,
+        });
+        setAnnouncement(
+          formatCellAnnouncement(nextRow, nextCol, `Slice rows ${r0} to ${r1}, columns ${c0} to ${c1}`),
+        );
+      } else {
+        kbSliceAnchorRef.current = null;
+        setAnnouncement(formatCellAnnouncement(nextRow, nextCol));
+      }
+    },
+    [derived, formatCellAnnouncement, onSelectCell, onSelectRegion, selectedCell.col, selectedCell.row, selectedRegion.outerIndex],
+  );
+
+  const handleGridActivate = useCallback(
+    (row: number, col: number) => {
+      if (!derived && tool === 'slice') {
+        if (!sliceCornerA) {
+          setSliceCornerA({ row, col });
+          onSelectRegion({
+            rowStart: row,
+            rowEnd: row,
+            colStart: col,
+            colEnd: col,
+            outerIndex: selectedRegion.outerIndex,
+          });
+          setAnnouncement(`Slice start corner set at row ${row}, column ${col}. Move to another cell and press Enter or click to finish slice.`);
+        } else {
+          const r0 = Math.min(sliceCornerA.row, row);
+          const r1 = Math.max(sliceCornerA.row, row);
+          const c0 = Math.min(sliceCornerA.col, col);
+          const c1 = Math.max(sliceCornerA.col, col);
+          onSelectRegion({
+            rowStart: r0,
+            rowEnd: r1,
+            colStart: c0,
+            colEnd: c1,
+            outerIndex: selectedRegion.outerIndex,
+          });
+          setSliceCornerA(null);
+          setAnnouncement(`Slice selected: rows ${r0} to ${r1}, columns ${c0} to ${c1}.`);
+        }
+      } else {
+        onSelectCell(row, col);
+        setAnnouncement(formatCellAnnouncement(row, col));
+      }
+    },
+    [derived, formatCellAnnouncement, onSelectCell, onSelectRegion, selectedRegion.outerIndex, sliceCornerA, tool],
+  );
+
+  const { handleKeyDown: handleCanvasKeyDown } = useGridChartKeyboardNav({
+    rows,
+    cols,
+    activeRow: selectedCell.row,
+    activeCol: selectedCell.col,
+    onCellChange: handleGridCellChange,
+    onActivate: handleGridActivate,
+    pageStep: Math.max(1, Math.min(16, Math.floor(rows / 8) || 1)),
+  });
 
   const { minVal, maxVal } = useMemo(() => {
     const baseOff=offset;
@@ -224,6 +356,9 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
     });
     if (!derived&&dragStartRef.current && (tool === 'slice' || e.shiftKey)) {
       const start = dragStartRef.current;
+      if (start.row !== pos.row || start.col !== pos.col) {
+        dragMovedRef.current = true;
+      }
       onSelectRegion({
         rowStart: Math.min(start.row, pos.row),
         rowEnd: Math.max(start.row, pos.row),
@@ -238,7 +373,29 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
     const pos = coordsFromEvent(e);
     if (!pos) return;
     if (!derived&&(tool === 'slice' || e.shiftKey)) {
+      // Single-pointer two-click slice completion if corner A was already anchored
+      if (tool === 'slice' && !e.shiftKey && sliceCornerA) {
+        const r0 = Math.min(sliceCornerA.row, pos.row);
+        const r1 = Math.max(sliceCornerA.row, pos.row);
+        const c0 = Math.min(sliceCornerA.col, pos.col);
+        const c1 = Math.max(sliceCornerA.col, pos.col);
+        onSelectCell(pos.row, pos.col);
+        onSelectRegion({
+          rowStart: r0,
+          rowEnd: r1,
+          colStart: c0,
+          colEnd: c1,
+          outerIndex: selectedRegion.outerIndex,
+        });
+        setSliceCornerA(null);
+        dragStartRef.current = null;
+        dragMovedRef.current = false;
+        setAnnouncement(`Slice selected: rows ${r0} to ${r1}, columns ${c0} to ${c1}.`);
+        return;
+      }
       dragStartRef.current = pos;
+      dragMovedRef.current = false;
+      onSelectCell(pos.row, pos.col);
       onSelectRegion({
         rowStart: pos.row,
         rowEnd: pos.row,
@@ -247,12 +404,52 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         outerIndex: selectedRegion.outerIndex,
       });
     } else {
+      setSliceCornerA(null);
       onSelectCell(pos.row, pos.col);
+      setAnnouncement(formatCellAnnouncement(pos.row, pos.col));
     }
   };
 
   const handleMouseUp = () => {
+    if (!derived && tool === 'slice' && dragStartRef.current) {
+      if (!dragMovedRef.current) {
+        const anchor = dragStartRef.current;
+        setSliceCornerA(anchor);
+        setAnnouncement(`Slice start corner set at row ${anchor.row}, column ${anchor.col}. Click a second cell to complete slice.`);
+      } else {
+        setSliceCornerA(null);
+        setAnnouncement(
+          `Slice selected: rows ${selectedRegion.rowStart} to ${selectedRegion.rowEnd}, columns ${selectedRegion.colStart} to ${selectedRegion.colEnd}.`,
+        );
+      }
+    }
     dragStartRef.current = null;
+    dragMovedRef.current = false;
+  };
+
+  const updateNumericBound = (
+    field: 'rowStart' | 'rowEnd' | 'colStart' | 'colEnd',
+    rawValue: string,
+  ) => {
+    const parsed = Number.parseInt(rawValue, 10);
+    if (Number.isNaN(parsed)) return;
+    const isRow = field === 'rowStart' || field === 'rowEnd';
+    const maxValIdx = Math.max(0, (isRow ? rows : cols) - 1);
+    const clamped = Math.max(0, Math.min(maxValIdx, parsed));
+    const next = { ...selectedRegion, [field]: clamped };
+    if (next.rowStart > next.rowEnd) {
+      if (field === 'rowStart') next.rowEnd = next.rowStart;
+      else next.rowStart = next.rowEnd;
+    }
+    if (next.colStart > next.colEnd) {
+      if (field === 'colStart') next.colEnd = next.colStart;
+      else next.colStart = next.colEnd;
+    }
+    setSliceCornerA(null);
+    onSelectRegion(next);
+    setAnnouncement(
+      `Slice updated: rows ${next.rowStart} to ${next.rowEnd}, columns ${next.colStart} to ${next.colEnd}.`,
+    );
   };
 
   const legendGradient = useMemo(() => {
@@ -267,33 +464,57 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   return (
     <div className="w-full h-full flex flex-col bg-[#07090E]" data-testid="heatmap-canvas">
       {/* Compact toolbar */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setTool('inspect')}
-            className={`px-2 py-1 rounded flex items-center gap-1 border ${
+            aria-pressed={tool === 'inspect'}
+            onClick={() => {
+              setTool('inspect');
+              setSliceCornerA(null);
+            }}
+            className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer ${
               tool === 'inspect'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
                 : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
             }`}
           >
-            <MousePointerClick className="w-3.5 h-3.5" />
+            <MousePointerClick className="w-3.5 h-3.5" aria-hidden="true" />
             Pick Cell
           </button>
           <button
             type="button"
             disabled={derived}
-            onClick={() => setTool('slice')}
-            className={`px-2 py-1 rounded flex items-center gap-1 border ${
+            aria-pressed={tool === 'slice'}
+            onClick={() => {
+              setTool('slice');
+              setSliceCornerA(null);
+            }}
+            className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               tool === 'slice'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
                 : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
             }`}
           >
-            <SquareDashedMousePointer className="w-3.5 h-3.5" />
+            <SquareDashedMousePointer className="w-3.5 h-3.5" aria-hidden="true" />
             Drag Slice
           </button>
+          {!derived && (
+            <button
+              type="button"
+              aria-pressed={showSliceBounds}
+              onClick={() => setShowSliceBounds((v) => !v)}
+              className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer ${
+                showSliceBounds
+                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                  : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+              }`}
+              aria-label="Toggle numeric slice bounds controls"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              Bounds
+            </button>
+          )}
           {outerSize > 1 && (
             <label className="flex items-center gap-1.5 text-[#94A3B8] ml-2">
               Outer
@@ -350,17 +571,116 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         </div>
       </div>
 
+      {/* Single-pointer / keyboard numeric slice bounds bar (WCAG 2.2 SC 2.5.7 G219) */}
+      {!derived && (showSliceBounds || tool === 'slice') && (
+        <div
+          role="group"
+          aria-label="Slice region numeric bounds"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#1E293B] bg-[#0B0F17] text-[10.5px] font-mono text-[#94A3B8]"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1">
+              <span>R0</span>
+              <input
+                type="number"
+                aria-label="Slice row start"
+                min={0}
+                max={Math.max(0, rows - 1)}
+                value={selectedRegion.rowStart}
+                onChange={(e) => updateNumericBound('rowStart', e.target.value)}
+                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              <span>R1</span>
+              <input
+                type="number"
+                aria-label="Slice row end"
+                min={0}
+                max={Math.max(0, rows - 1)}
+                value={selectedRegion.rowEnd}
+                onChange={(e) => updateNumericBound('rowEnd', e.target.value)}
+                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              <span>C0</span>
+              <input
+                type="number"
+                aria-label="Slice column start"
+                min={0}
+                max={Math.max(0, cols - 1)}
+                value={selectedRegion.colStart}
+                onChange={(e) => updateNumericBound('colStart', e.target.value)}
+                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              <span>C1</span>
+              <input
+                type="number"
+                aria-label="Slice column end"
+                min={0}
+                max={Math.max(0, cols - 1)}
+                value={selectedRegion.colEnd}
+                onChange={(e) => updateNumericBound('colEnd', e.target.value)}
+                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setSliceCornerA(null);
+                onSelectRegion({
+                  rowStart: 0,
+                  rowEnd: Math.max(0, rows - 1),
+                  colStart: 0,
+                  colEnd: Math.max(0, cols - 1),
+                  outerIndex: selectedRegion.outerIndex,
+                });
+                setAnnouncement(`Slice reset to full matrix 0 to ${rows - 1} by 0 to ${cols - 1}.`);
+              }}
+              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] cursor-pointer"
+            >
+              Reset Slice
+            </button>
+          </div>
+          {sliceCornerA && (
+            <span className="text-[#22D3EE]">
+              Corner 1: [{sliceCornerA.row}, {sliceCornerA.col}] · click or press Enter on Corner 2
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Canvas Container */}
+      <AccessibleChartFrame
+        announcement={announcement}
+        descriptionId={instructionsId}
+        instructions={
+          derived
+            ? 'Use arrow keys to step across cells, Home and End for row edges, PageUp and PageDown to jump rows.'
+            : 'Use arrow keys to step across cells, Shift plus arrow keys to expand a slice, or activate Slice mode to click two corners or enter numeric bounds.'
+        }
+        className="relative flex-1 overflow-hidden flex flex-col"
+      >
       <div ref={containerRef} className="relative flex-1 overflow-hidden">
         <canvas
           ref={canvasRef}
-          className="w-full h-full block cursor-crosshair"
+          tabIndex={0}
+          role="application"
+          aria-roledescription="interactive matrix heatmap"
+          aria-label={canvasAriaLabel}
+          aria-describedby={instructionsId}
+          className="w-full h-full block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+          onKeyDown={handleCanvasKeyDown}
           onMouseMove={handleMouseMove}
           onMouseDown={handleMouseDown}
           onMouseUp={handleMouseUp}
           onMouseLeave={() => {
             setHover(null);
             dragStartRef.current = null;
+            dragMovedRef.current = false;
           }}
         />
 
@@ -381,11 +701,12 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             </div>
           ) : (
             <span className="text-[#94A3B8]">
-              {derived?"Derived tile":"Matrix"} {rows}×{cols} · Selected [{selectedCell.row}, {selectedCell.col}] {!derived?" · Shift-drag to select slice":""}
+              {derived?"Derived tile":"Matrix"} {rows}×{cols} · Selected [{selectedCell.row}, {selectedCell.col}] {!derived?" · Arrows to step · Shift+Arrows or Slice mode for bounds":""}
             </span>
           )}
         </div>
       </div>
+      </AccessibleChartFrame>
     </div>
   );
 };

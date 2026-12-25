@@ -4,6 +4,7 @@ import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '.
 import { getMatrixDims, UnifiedModel } from '../core/types';
 import { computeModelDiffSummary, computePairwiseDiff, MergeMethod } from '../core/weightMath';
 import { WorkspaceHeader } from './WorkspaceHeader';
+import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface DiffMergeWorkspaceProps {
   modelA: UnifiedModel;
@@ -257,32 +258,45 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
-                    {visibleSummary.map((row) => (
-                      <tr
-                        key={row.name}
-                        onClick={() => setSelectedName(row.name)}
-                        className={`cursor-pointer ${
-                          row.name === activeName
-                            ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
-                            : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                        }`}
-                      >
-                        <td className="px-3 py-2 truncate max-w-[230px]">{row.name}</td>
-                        <td
-                          className={`px-3 py-2 ${
-                            row.cosineSimilarity < 0.97 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                    {visibleSummary.map((row) => {
+                      const isSelected = row.name === activeName;
+                      return (
+                        <SelectableTableRow
+                          key={row.name}
+                          selected={isSelected}
+                          onSelect={() => setSelectedName(row.name)}
+                          className={`cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                              : 'hover:bg-[#141B29] text-[#CBD5E1]'
                           }`}
                         >
-                          {row.cosineSimilarity.toFixed(5)}
-                        </td>
-                        <td className="px-3 py-2 text-[#22D3EE]">
-                          {formatNumber(row.l2Delta, 4)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {formatNumber(row.maxAbsDiff, 4)}
-                        </td>
-                      </tr>
-                    ))}
+                          <td className="px-3 py-2 max-w-[230px]">
+                            <SelectableRowTrigger
+                              selected={isSelected}
+                              onSelect={() => setSelectedName(row.name)}
+                              className="truncate block"
+                              aria-label={`Select diff tensor ${row.name}`}
+                            >
+                              {row.name}
+                            </SelectableRowTrigger>
+                          </td>
+                          <td
+                            className={`px-3 py-2 ${
+                              row.cosineSimilarity < 0.97 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                            }`}
+                          >
+                            {row.cosineSimilarity.toFixed(5)}
+                          </td>
+                          <td className="px-3 py-2 text-[#22D3EE]">
+                            {formatNumber(row.l2Delta, 4)}
+                          </td>
+                          <td className="px-3 py-2">
+                            {formatNumber(row.maxAbsDiff, 4)}
+                          </td>
+                        </SelectableTableRow>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -299,6 +313,8 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                   <div className="bg-[#07090E] border border-border-subtle rounded p-2 flex items-center justify-center">
                     <canvas
                       ref={diffCanvasRef}
+                      role="img"
+                      aria-label={`Difference heatmap for ${activeEntry.name} (Model B minus Model A): cosine similarity ${activeEntry.cosineSimilarity.toFixed(5)}, L2 delta ${formatNumber(activeEntry.l2Delta, 4)}, max absolute delta ${formatNumber(activeEntry.maxAbsDiff, 4)}`}
                       className="w-full h-40 object-contain"
                       style={{ imageRendering: 'pixelated' }}
                     />

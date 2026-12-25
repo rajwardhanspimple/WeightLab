@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -19,6 +19,8 @@ import {
 } from '../core/expertProfile';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 interface ComparativeExpertProfileViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -179,10 +181,55 @@ export function ComparativeExpertProfileView({
   const [showGapBands, setShowGapBands] = useState<boolean>(true);
   const [showThresholdLines, setShowThresholdLines] = useState<boolean>(true);
   const [hoveredProbeIdx, setHoveredProbeIdx] = useState<number | null>(null);
+  const [focusedProbeIdx, setFocusedProbeIdx] = useState<number | null>(null);
+  const [probeAnnouncement, setProbeAnnouncement] = useState('');
 
   const [report, setReport] = useState<ComparativeExpertProfileReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [matchingSlot, setMatchingSlot] = useState<boolean>(false);
+
+  const probeCount = report?.probes.length ?? 48;
+  const activeRovingProbeIdx = focusedProbeIdx ?? hoveredProbeIdx ?? 0;
+
+  const announceProbeByIdx = useCallback(
+    (idx: number) => {
+      const p = report?.probes[idx];
+      if (!p) return;
+      const aVal =
+        channelMode === 'swiglu'
+          ? p.activeSwiGLU
+          : channelMode === 'gate'
+            ? p.activeGate
+            : p.activeUp;
+      const bVal =
+        channelMode === 'swiglu'
+          ? p.donorSwiGLU
+          : channelMode === 'gate'
+            ? p.donorGate
+            : p.donorUp;
+      const delta = bVal - aVal;
+      setProbeAnnouncement(
+        `Probe #${p.probeIndex}, ${p.regime}, Expert A ${aVal.toFixed(3)}, Expert B ${bVal.toFixed(3)}, delta ${delta >= 0 ? '+' : ''}${delta.toFixed(3)}${p.isLatentGap ? ', latent gap' : ''}`,
+      );
+    },
+    [channelMode, report],
+  );
+
+  const { setItemRef: setProbeRef, handleKeyDown: handleProbeKeyDown } = useChartKeyboardNav({
+    count: probeCount,
+    activeIndex: activeRovingProbeIdx,
+    orientation: 'horizontal',
+    pageStep: 6,
+    onIndexChange: (nextIdx) => {
+      setFocusedProbeIdx(nextIdx);
+      setHoveredProbeIdx(nextIdx);
+      announceProbeByIdx(nextIdx);
+    },
+    onActivate: (idx) => {
+      setHoveredProbeIdx(idx);
+      announceProbeByIdx(idx);
+    },
+  });
 
   const effectiveDonorLayer = syncLayer ? selectedLayer : donorLayerInput;
 
@@ -592,12 +639,15 @@ export function ComparativeExpertProfileView({
             </div>
 
             <div className="rounded border border-border-subtle bg-[#070A11] p-1">
+              <AccessibleChartFrame announcement={probeAnnouncement}>
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="w-full h-auto block cursor-crosshair"
-                role="img"
-                aria-label="Overlaid dual-expert SwiGLU activation profile with latent space gap bands and activation thresholds"
-                onMouseLeave={() => setHoveredProbeIdx(null)}
+                role="group"
+                aria-label="Overlaid dual-expert SwiGLU activation profile with latent space gap bands and activation thresholds. Use Left and Right arrow keys to inspect probes."
+                onMouseLeave={() => {
+                  if (focusedProbeIdx === null) setHoveredProbeIdx(null);
+                }}
               >
                 {/* Horizontal gridlines & Y ticks */}
                 {[0, 0.33, 0.66, 1].map((frac, idx) => {
@@ -798,20 +848,43 @@ export function ComparativeExpertProfileView({
                   </g>
                 )}
 
-                {/* Invisible Pointer Hit Columns for All 48 Probes */}
-                {chartData.pts.map((_p, idx) => (
-                  <rect
-                    key={`hit_${idx}`}
-                    x={xForProbe(idx) - plotW / 96}
-                    y={PAD_T}
-                    width={plotW / 48 + 1}
-                    height={plotH}
-                    fill="transparent"
-                    onMouseEnter={() => setHoveredProbeIdx(idx)}
-                    onClick={() => setHoveredProbeIdx(idx)}
-                  />
-                ))}
+                {/* Interactive Probe Hit Columns for All 48 Probes */}
+                {chartData.pts.map((p, idx) => {
+                  const isFocused = focusedProbeIdx === idx;
+                  const isSelected = hoveredProbeIdx === idx;
+                  return (
+                    <rect
+                      key={`hit_${idx}`}
+                      ref={setProbeRef(idx)}
+                      role="button"
+                      tabIndex={idx === activeRovingProbeIdx ? 0 : -1}
+                      aria-label={`Probe #${p.probeIndex}, ${p.regime}, Expert A ${p.aVal.toFixed(3)}, Expert B ${p.bVal.toFixed(3)}, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(3)}${p.isLatentGap ? ', latent gap' : ''}`}
+                      aria-pressed={isSelected}
+                      x={xForProbe(idx) - plotW / 96}
+                      y={PAD_T}
+                      width={plotW / 48 + 1}
+                      height={plotH}
+                      fill={isFocused ? 'rgba(34, 211, 238, 0.14)' : 'transparent'}
+                      stroke={isFocused ? '#F8FAFC' : 'none'}
+                      strokeWidth={isFocused ? 1.1 : 0}
+                      className="cursor-pointer focus:outline-none"
+                      onFocus={() => {
+                        setFocusedProbeIdx(idx);
+                        setHoveredProbeIdx(idx);
+                        announceProbeByIdx(idx);
+                      }}
+                      onBlur={() => setFocusedProbeIdx((cur) => (cur === idx ? null : cur))}
+                      onKeyDown={(e) => handleProbeKeyDown(e, idx, true)}
+                      onMouseEnter={() => setHoveredProbeIdx(idx)}
+                      onClick={() => {
+                        setHoveredProbeIdx(idx);
+                        announceProbeByIdx(idx);
+                      }}
+                    />
+                  );
+                })}
               </svg>
+              </AccessibleChartFrame>
             </div>
 
             {/* Compact Live Crosshair / Legend Telemetry Line */}

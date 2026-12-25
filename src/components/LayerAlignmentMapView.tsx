@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckSquare,
@@ -18,6 +18,8 @@ import {
   StrategyDonorId,
 } from '../core/expertStrategy';
 import { MoEArchitectureInfo } from '../core/moeEngine';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 interface LayerAlignmentMapViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -129,6 +131,38 @@ export function LayerAlignmentMapView({
   useEffect(() => {
     setPickedExperts(new Set());
   }, [selectedLayer, donorDemoId, moeArchitecture.modelId]);
+
+  const [focusedKvIdx, setFocusedKvIdx] = useState<number | null>(null);
+  const [focusedExpertIdx, setFocusedExpertIdx] = useState<number | null>(null);
+  const [alignmentAnnouncement, setAlignmentAnnouncement] = useState('');
+  const expertRectRefs = useRef<Map<number, SVGRectElement>>(new Map());
+
+  const kvGroupCount = Math.min(8, alignMap?.attentionGroups.length ?? 0);
+  const activeRovingKvIdx = focusedKvIdx ?? hoveredKvGroup ?? 0;
+
+  const { setItemRef: setKvGroupRef, handleKeyDown: handleKvKeyDown } = useChartKeyboardNav({
+    count: kvGroupCount,
+    activeIndex: activeRovingKvIdx,
+    orientation: 'both',
+    onIndexChange: (nextIdx) => {
+      setFocusedKvIdx(nextIdx);
+      setHoveredKvGroup(nextIdx);
+      const g = alignMap?.attentionGroups[nextIdx];
+      if (g) {
+        setAlignmentAnnouncement(
+          `Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, aligned with donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`,
+        );
+      }
+    },
+    onActivate: (idx) => {
+      setHoveredKvGroup((cur) => (cur === idx ? null : idx));
+    },
+  });
+
+  const focusExpertCell = useCallback((idx: number) => {
+    const el = expertRectRefs.current.get(idx);
+    if (el) el.focus();
+  }, []);
 
   // Probe cross-compatible experts for the aligned (activeLayer, donorLayer) pair
   useEffect(() => {
@@ -349,11 +383,12 @@ export function LayerAlignmentMapView({
           </div>
 
           <div className="rounded border border-border-subtle bg-[#070A11] p-1.5">
+            <AccessibleChartFrame announcement={alignmentAnnouncement}>
             <svg
               viewBox="0 0 420 226"
               className="w-full h-auto block"
-              role="img"
-              aria-label={`Visual alignment of ${alignMap.activeArch} attention heads and MoE experts against ${alignMap.donorArch} attention heads and feed-forward clusters`}
+              role="group"
+              aria-label={`Interactive alignment diagram of ${alignMap.activeArch} attention heads and MoE experts against ${alignMap.donorArch} attention heads and feed-forward clusters`}
             >
               {/* Subtle column headers */}
               <text x="10" y="13" fill="#22D3EE" fontSize="8.5" fontFamily="monospace" fontWeight="700">
@@ -382,12 +417,33 @@ export function LayerAlignmentMapView({
                 const slotH = 50 / Math.max(1, arr.length);
                 const y = 51 + idx * slotH;
                 const isHov = hoveredKvGroup === idx;
+                const isFocused = focusedKvIdx === idx;
                 return (
                   <g
                     key={`akv_${idx}`}
+                    ref={setKvGroupRef(idx)}
+                    role="button"
+                    tabIndex={idx === activeRovingKvIdx ? 0 : -1}
+                    aria-label={`Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, maps to donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`}
+                    aria-pressed={isHov}
+                    onFocus={() => {
+                      setFocusedKvIdx(idx);
+                      setHoveredKvGroup(idx);
+                      setAlignmentAnnouncement(
+                        `Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, aligned with donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`,
+                      );
+                    }}
+                    onBlur={() => {
+                      setFocusedKvIdx((cur) => (cur === idx ? null : cur));
+                      setHoveredKvGroup((cur) => (cur === idx ? null : cur));
+                    }}
+                    onKeyDown={(e) => handleKvKeyDown(e, idx, true)}
+                    onClick={() => setHoveredKvGroup((cur) => (cur === idx ? null : idx))}
                     onMouseEnter={() => setHoveredKvGroup(idx)}
-                    onMouseLeave={() => setHoveredKvGroup(null)}
-                    className="cursor-pointer"
+                    onMouseLeave={() => {
+                      if (focusedKvIdx === null) setHoveredKvGroup(null);
+                    }}
+                    className="cursor-pointer focus:outline-none"
                   >
                     <rect
                       x="15"
@@ -396,8 +452,8 @@ export function LayerAlignmentMapView({
                       height={Math.max(4, slotH - 2.5)}
                       rx="2"
                       fill={isHov ? '#164E63' : '#132238'}
-                      stroke={isHov ? '#22D3EE' : '#1E3A5F'}
-                      strokeWidth="0.9"
+                      stroke={isFocused ? '#F8FAFC' : isHov ? '#22D3EE' : '#1E3A5F'}
+                      strokeWidth={isFocused ? '1.6' : '0.9'}
                     />
                     <text
                       x="20"
@@ -537,6 +593,12 @@ export function LayerAlignmentMapView({
                 const cellH = 62 / Math.max(1, gridRows);
                 const padX = Math.min(1.4, cellW * 0.2);
                 const padY = Math.min(1.4, cellH * 0.2);
+                const activeRovingExpert =
+                  focusedExpertIdx !== null && focusedExpertIdx < totalSlots
+                    ? focusedExpertIdx
+                    : selectedExpert < totalSlots
+                      ? selectedExpert
+                      : 0;
                 return Array.from({ length: totalSlots }, (_, eIdx) => {
                   const col = eIdx % gridCols;
                   const row = Math.floor(eIdx / gridCols);
@@ -544,6 +606,7 @@ export function LayerAlignmentMapView({
                   const cy = 148 + row * cellH;
                   const isPicked = pickedExperts.has(eIdx);
                   const isSel = eIdx === selectedExpert;
+                  const isFocused = focusedExpertIdx === eIdx;
                   const cand = candidates[eIdx];
                   const fill = isSel
                     ? '#F8FAFC'
@@ -556,18 +619,61 @@ export function LayerAlignmentMapView({
                           : cand?.suitability === 'protected'
                             ? '#475569'
                             : '#334155';
+                  const cellLabel = `Expert E${eIdx}${cand ? `, ${cand.suitability.replace('_', ' ')}, compatibility ${cand.compatScore} of 100, recommended donor slot ${cand.recommendedDonorSlot}` : ''}${isPicked ? ', selected for strategy' : ''}`;
                   return (
                     <rect
                       key={`ae_${eIdx}`}
+                      ref={(el) => {
+                        if (el) expertRectRefs.current.set(eIdx, el);
+                        else expertRectRefs.current.delete(eIdx);
+                      }}
+                      role="button"
+                      tabIndex={eIdx === activeRovingExpert ? 0 : -1}
+                      aria-label={cellLabel}
+                      aria-pressed={isPicked}
                       x={cx}
                       y={cy}
                       width={Math.max(1.2, cellW - padX)}
                       height={Math.max(1.2, cellH - padY)}
                       rx={cellW >= 5 ? 1 : 0.3}
                       fill={fill}
-                      fillOpacity={isSel || isPicked ? 1 : 0.78}
-                      className="cursor-pointer"
-                      onClick={() => toggleExpertSelection(eIdx)}
+                      fillOpacity={isSel || isPicked || isFocused ? 1 : 0.78}
+                      stroke={isFocused ? '#F8FAFC' : 'none'}
+                      strokeWidth={isFocused ? 1.4 : 0}
+                      className="cursor-pointer focus:outline-none"
+                      onFocus={() => {
+                        setFocusedExpertIdx(eIdx);
+                        setAlignmentAnnouncement(cellLabel);
+                      }}
+                      onBlur={() => setFocusedExpertIdx((cur) => (cur === eIdx ? null : cur))}
+                      onKeyDown={(e) => {
+                        let next: number | null = null;
+                        if (e.key === 'ArrowRight') next = Math.min(totalSlots - 1, eIdx + 1);
+                        else if (e.key === 'ArrowLeft') next = Math.max(0, eIdx - 1);
+                        else if (e.key === 'ArrowDown') next = Math.min(totalSlots - 1, eIdx + gridCols);
+                        else if (e.key === 'ArrowUp') next = Math.max(0, eIdx - gridCols);
+                        else if (e.key === 'Home') next = 0;
+                        else if (e.key === 'End') next = totalSlots - 1;
+                        else if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleExpertSelection(eIdx);
+                          setAlignmentAnnouncement(
+                            `Expert E${eIdx} ${isPicked ? 'removed from' : 'added to'} strategy selection`,
+                          );
+                          return;
+                        }
+                        if (next !== null) {
+                          e.preventDefault();
+                          setFocusedExpertIdx(next);
+                          focusExpertCell(next);
+                        }
+                      }}
+                      onClick={() => {
+                        toggleExpertSelection(eIdx);
+                        setAlignmentAnnouncement(
+                          `Expert E${eIdx} ${isPicked ? 'removed from' : 'added to'} strategy selection`,
+                        );
+                      }}
                     >
                       <title>
                         {`E${eIdx} · ${cand ? `${cand.suitability.replace('_', ' ')} (${cand.compatScore}/100) → Donor #${cand.recommendedDonorSlot}` : 'Click to toggle'}`}
@@ -680,6 +786,7 @@ export function LayerAlignmentMapView({
                 {alignMap.donorFfn.hiddenDim}d → {alignMap.activeFfn.hiddenDim}d
               </text>
             </svg>
+            </AccessibleChartFrame>
           </div>
 
           {/* Concise Attention vs FFN Alignment Guidance */}
@@ -722,9 +829,11 @@ export function LayerAlignmentMapView({
                   <button
                     key={l.activeLayerIndex}
                     type="button"
+                    aria-label={`Inspect block ${l.activeLayerIndex} aligned with donor block ${l.donorLayerIndex}, FFN alignment ${l.ffnAlignScore} of 100${hasRule ? ', in strategy' : ''}`}
+                    aria-pressed={isSel}
                     title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
                     onClick={() => onSelectExpert(l.activeLayerIndex, selectedExpert)}
-                    className={`h-4 rounded-[2px] font-mono text-[8px] flex items-center justify-center cursor-pointer transition-opacity ${bg} ${
+                    className={`h-4 rounded-[2px] font-mono text-[8px] flex items-center justify-center cursor-pointer transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B0F17] ${bg} ${
                       isSel
                         ? 'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
                         : hasRule
