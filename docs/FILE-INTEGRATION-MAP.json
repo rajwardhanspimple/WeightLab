@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27064,
+        "sha": "af3d8a3593570e23a2d9bee8d67b0a9be05f99b9"
       }
     },
     {
@@ -2614,8 +2614,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -2681,8 +2681,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -2859,8 +2859,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34538,
+        "sha": "15ebe60938cbc15112e77a32e068dade1f50c37a"
       }
     },
     {
@@ -3188,8 +3188,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 5248,
+        "sha": "9c4f1fcc1d6a307d599ec4b8e73cb978d8b19b97"
       }
     },
     {
@@ -3215,8 +3215,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 63179,
+        "sha": "0e5039510e079898c14d5131d656062e88f2ea47"
       }
     },
     {
@@ -3622,8 +3622,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 83732,
+        "sha": "e496619e4408fc7a81ef5583835d8cb4dcc15ec1"
       }
     },
     {
@@ -3635,8 +3635,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11412,
+        "sha": "94424629755c93d3b5f25b5a4b697bc03f4a13a7"
       }
     },
     {
@@ -3745,8 +3745,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 31846,
+        "sha": "ec62b732ad3dfbc08bb39f598100adc794e472e1"
       }
     },
     {
@@ -4514,8 +4514,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27064,
+        "sha": "af3d8a3593570e23a2d9bee8d67b0a9be05f99b9"
       }
     },
     {
@@ -5256,8 +5256,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -5323,8 +5323,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -5504,8 +5504,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34538,
+        "sha": "15ebe60938cbc15112e77a32e068dade1f50c37a"
       }
     },
     {
@@ -5893,8 +5893,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 5248,
+        "sha": "9c4f1fcc1d6a307d599ec4b8e73cb978d8b19b97"
       }
     },
     {
@@ -5996,8 +5996,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 63179,
+        "sha": "0e5039510e079898c14d5131d656062e88f2ea47"
       }
     },
     {
@@ -6401,8 +6401,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 83732,
+        "sha": "e496619e4408fc7a81ef5583835d8cb4dcc15ec1"
       }
     },
     {
@@ -6414,8 +6414,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11412,
+        "sha": "94424629755c93d3b5f25b5a4b697bc03f4a13a7"
       }
     },
     {
@@ -6532,8 +6532,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 31846,
+        "sha": "ec62b732ad3dfbc08bb39f598100adc794e472e1"
       }
     },
     {
@@ -12626,6 +12626,30 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
+      "mode": "100644",
+      "size": 3256,
+      "sha": "b2ea18d7458a4691d879d75d6c997a36ad1481ed"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 73249,
+      "sha": "9add3f7b974b29e1eeb6e12ff35c4f8784662f79"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6623,
+      "sha": "9e984c8a5c23ccd0ef6769c91c5d757210865a98"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

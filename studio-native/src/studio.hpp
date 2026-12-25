@@ -80,6 +80,7 @@ private:Sample sample_;
 void showKimiBudgetResults(const QJsonObject&,QWidget*parent=nullptr);
 void showQwenSourceReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showQwenProbeResults(const QJsonObject&,QWidget*parent=nullptr,int initialVector=0,int initialCoordinate=0);
+void showKimiLocalFoldReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiRayProof(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiCapsuleReceipt(const QJsonObject&,QWidget*parent=nullptr);
 void showKimiWrapperReceipt(const QJsonObject&,QWidget*parent=nullptr);
@@ -195,6 +196,7 @@ private:
     void chooseQwenSource();
     void chooseQwenProbe();
     void chooseKimiQwenBudget();
+    void chooseKimiLocalFold();
     void chooseKimiMixtureExport();
     void chooseKimiMixtureInspect();
     void chooseKimiMixtureReplay();
