@@ -387,7 +387,7 @@ export function ComparativeExpertProfileView({
               aria-label="Comparison donor model for expert profile"
               value={donorDemoId}
               onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#A855F7]"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#A855F7]"
             >
               {donorOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -411,7 +411,7 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorLayerInput(Math.max(0, Math.min(maxLayer, v)));
                 }}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] disabled:opacity-55 tabular-nums"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] disabled:opacity-55 tabular-nums"
               />
             </label>
 
@@ -429,7 +429,7 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorSlotIndex(Math.max(0, Math.min(donorMaxSlot, v)));
                 }}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
               />
             </label>
 
@@ -441,7 +441,7 @@ export function ComparativeExpertProfileView({
                 className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   syncLayer
                     ? 'bg-[#06B6D4]/15 border-[#06B6D4]/45 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 {syncLayer ? <Link2 className="w-3 h-3" /> : <Link2Off className="w-3 h-3" />}
@@ -495,7 +495,7 @@ export function ComparativeExpertProfileView({
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.latentGapPercent >= 25
-                      ? 'text-[#FDA4AF]'
+                      ?'text-[#FDA4AF]'
                       : report.latentGapPercent >= 12
                         ? 'text-[#F59E0B]'
                         : 'text-[#34D399]'
@@ -508,7 +508,7 @@ export function ComparativeExpertProfileView({
                 <div className="text-[10px] text-text-muted">Thresh Ratio</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
-                    report.thresholdDiagnostic.status === 'severe_mismatch'
+                    report.thresholdDiagnostic.status ==='severe_mismatch'
                       ? 'text-[#FDA4AF]'
                       : report.thresholdDiagnostic.status === 'moderate_drift'
                         ? 'text-[#F59E0B]'
@@ -544,7 +544,7 @@ export function ComparativeExpertProfileView({
                     onClick={() => setChannelMode(ch.id)}
                     className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
                       channelMode === ch.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] font-semibold'
+                        ?'bg-[#06B6D4]/20 text-[#22D3EE] font-semibold'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -560,7 +560,7 @@ export function ComparativeExpertProfileView({
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showGapBands
                       ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
-                      : 'border-border-subtle bg-[#141B29] text-text-muted'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   Gaps
@@ -571,7 +571,7 @@ export function ComparativeExpertProfileView({
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showThresholdLines
                       ? 'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
-                      : 'border-border-subtle bg-[#141B29] text-text-muted'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   τ Lines
@@ -1085,7 +1085,7 @@ export function ComparativeExpertProfileView({
                   <div
                     key={reg.id}
                     className={`px-2.5 py-1.5 rounded border text-[11px] space-y-0.5 ${
-                      reg.severity === 'high'
+                      reg.severity ==='high'
                         ? 'border-[#F43F5E]/40 bg-[#F43F5E]/8 text-[#FECDD3]'
                         : 'border-[#F59E0B]/35 bg-[#F59E0B]/8 text-[#FDE68A]'
                     }`}
@@ -1159,7 +1159,7 @@ export function ComparativeExpertProfileView({
                     ),
                   })
                 }
-                className="w-full py-1.5 px-3 rounded border border-border-subtle bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
+                className="w-full py-1.5 px-3 rounded border border-control-border hover:border-control-border-hover bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
               >
                 <GitMerge className="w-3 h-3 text-[#C084FC]" aria-hidden="true" />
                 <span>Open Pair in Cross-Arch Mixer</span>

@@ -199,7 +199,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                   className={`px-2 py-0.5 rounded shrink-0 border ${
                     active
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {tName}

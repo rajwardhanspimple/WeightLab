@@ -493,7 +493,7 @@ export function MoEExpertEvaluatorPanel({
           type="button"
           onClick={() => setSubTab('kl')}
           className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            subTab === 'kl'
+            subTab ==='kl'
               ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45'
               : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
           }`}
@@ -505,7 +505,7 @@ export function MoEExpertEvaluatorPanel({
           type="button"
           onClick={() => setSubTab('compat')}
           className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            subTab === 'compat'
+            subTab ==='compat'
               ? 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45'
               : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
           }`}
@@ -530,9 +530,9 @@ export function MoEExpertEvaluatorPanel({
                 type="button"
                 onClick={() => setEvalNonce((n) => n + 1)}
                 disabled={klLoading}
-                className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`w-3 h-3 ${klLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${klLoading ?'animate-spin' : ''}`} />
                 <span>{klLoading ? 'Running…' : 'Re-Eval'}</span>
               </button>
             </div>
@@ -548,7 +548,7 @@ export function MoEExpertEvaluatorPanel({
                 id="kl-baseline-select"
                 value={baselineId}
                 onChange={(e) => setBaselineId(e.target.value as 'self_base' | DemoModelId)}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
               >
                 {KL_BASELINE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -654,7 +654,7 @@ export function MoEExpertEvaluatorPanel({
                         className={`p-1.5 rounded border text-left transition-colors cursor-pointer ${
                           isWorst
                             ? 'border-[#F43F5E]/50 bg-[#1B1016]'
-                            : 'border-border-subtle bg-[#101521] hover:border-[#334155]'
+                            : 'border-control-border bg-[#101521] hover:border-control-border-hover'
                         }`}
                       >
                         <div className="flex items-center justify-between text-[9px]">
@@ -688,7 +688,7 @@ export function MoEExpertEvaluatorPanel({
                           onClick={() => onSelectExpert(hp.layerIndex, selectedExpert)}
                           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums cursor-pointer transition-colors ${
                             hp.layerIndex === selectedLayer
-                              ? 'border-[#06B6D4] bg-[#06B6D4]/20 text-[#F8FAFC]'
+                              ?'border-[#06B6D4] bg-[#06B6D4]/20 text-[#F8FAFC]'
                               : hp.modifiedCount > 0
                                 ? 'border-[#A855F7]/55 bg-[#A855F7]/15 text-[#E9D5FF]'
                                 : 'border-[#F43F5E]/45 bg-[#1B1016] text-[#FDA4AF] hover:border-[#F43F5E]'
@@ -777,7 +777,7 @@ export function MoEExpertEvaluatorPanel({
                         />
                         <div
                           className={`w-1.5 rounded-t-xs ${
-                            selectedMetric.isDegrading ? 'bg-[#F43F5E]' : 'bg-[#F59E0B]/85'
+                            selectedMetric.isDegrading ?'bg-[#F43F5E]' : 'bg-[#F59E0B]/85'
                           }`}
                           style={{ height: `${eH}%` }}
                           title={`Bin ${idx}: E${selectedMetric.expertIndex} ${(ev * 100).toFixed(1)}%`}
@@ -823,7 +823,7 @@ export function MoEExpertEvaluatorPanel({
                     <button
                       type="button"
                       onClick={() => onQuickRevertExpert(selectedLayer, selectedMetric.expertIndex)}
-                      className="py-1.5 px-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] text-[10px] font-mono flex items-center gap-1 cursor-pointer"
+                      className="py-1.5 px-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#CBD5E1] text-[10px] font-mono flex items-center gap-1 cursor-pointer"
                       title="Revert expert to original base bytes"
                     >
                       <RotateCcw className="w-3 h-3" />
@@ -853,7 +853,7 @@ export function MoEExpertEvaluatorPanel({
                     className={`px-2 py-1 rounded border cursor-pointer transition-colors ${
                       klFilter === f.id
                         ? 'bg-[#141B29] border-[#06B6D4]/50 text-[#F8FAFC]'
-                        : 'bg-[#0B0F17] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                        : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
                     }`}
                   >
                     {f.label}
@@ -865,7 +865,7 @@ export function MoEExpertEvaluatorPanel({
                 aria-label="Sort evaluated experts"
                 value={klSort}
                 onChange={(e) => setKlSort(e.target.value as KLSortMode)}
-                className="bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-1 text-[10px] font-mono text-[#CBD5E1] focus:outline-none"
+                className="bg-[#0B0F17] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[10px] font-mono text-[#CBD5E1]"
               >
                 <option value="worst_kl">Worst KL ↓</option>
                 <option value="best_kl">Best Rank ↑</option>
@@ -891,10 +891,10 @@ export function MoEExpertEvaluatorPanel({
                       onClick={() => onSelectExpert(m.layerIndex, m.expertIndex)}
                       className={`w-full text-left px-2.5 py-1.5 rounded border transition-colors cursor-pointer ${
                         isSel
-                          ? 'bg-[#141B29] border-[#06B6D4]/60'
+                          ?'bg-[#141B29] border-[#06B6D4]/60'
                           : m.isDegrading
                             ? 'bg-[#181016] border-[#F43F5E]/35 hover:border-[#F43F5E]/60'
-                            : 'bg-[#0B0F17] border-border-subtle hover:border-[#334155]'
+                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
@@ -924,7 +924,7 @@ export function MoEExpertEvaluatorPanel({
                           <div
                             className={`h-full ${
                               m.isDegrading
-                                ? 'bg-[#F43F5E]'
+                                ?'bg-[#F43F5E]'
                                 : m.grade === 'drifting'
                                   ? 'bg-[#F59E0B]'
                                   : m.grade === 'optimal'
@@ -973,7 +973,7 @@ export function MoEExpertEvaluatorPanel({
                 id="compat-compare-select"
                 value={compareDemoId}
                 onChange={(e) => setCompareDemoId(e.target.value as DemoModelId)}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:outline-none focus:border-[#A855F7]"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:border-[#A855F7]"
               >
                 {COMPAT_COMPARE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1115,7 +1115,7 @@ export function MoEExpertEvaluatorPanel({
                               window.setTimeout(() => setCopiedReport(false), 1800);
                             }
                           }}
-                          className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[9px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[9px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer"
                           title="Copy Swap Confidence JSON Report"
                         >
                           {copiedReport ? (
@@ -1220,7 +1220,7 @@ export function MoEExpertEvaluatorPanel({
                             key={flag.id}
                             className={`p-2 rounded border space-y-1 ${
                               isCrit
-                                ? 'border-[#F43F5E]/50 bg-[#1B1016]'
+                                ?'border-[#F43F5E]/50 bg-[#1B1016]'
                                 : isWarn
                                   ? 'border-[#F59E0B]/40 bg-[#181510]'
                                   : 'border-[#10B981]/35 bg-[#0D1A18]'
@@ -1230,7 +1230,7 @@ export function MoEExpertEvaluatorPanel({
                               <span
                                 className={`font-semibold flex items-center gap-1 ${
                                   isCrit
-                                    ? 'text-[#FDA4AF]'
+                                    ?'text-[#FDA4AF]'
                                     : isWarn
                                       ? 'text-[#FDE68A]'
                                       : 'text-[#6EE7B7]'
@@ -1248,7 +1248,7 @@ export function MoEExpertEvaluatorPanel({
                               <span
                                 className={`text-[8px] uppercase px-1 py-0.5 rounded border shrink-0 ${
                                   isCrit
-                                    ? 'text-[#FDA4AF] border-[#F43F5E]/50'
+                                    ?'text-[#FDA4AF] border-[#F43F5E]/50'
                                     : isWarn
                                       ? 'text-[#FDE68A] border-[#F59E0B]/45'
                                       : 'text-[#6EE7B7] border-[#10B981]/45'
@@ -1286,13 +1286,13 @@ export function MoEExpertEvaluatorPanel({
                               className={`p-1.5 rounded border text-center cursor-pointer transition-colors ${
                                 anc.targetLayerIndex === selectedLayer
                                   ? 'border-[#06B6D4] bg-[#141B29]'
-                                  : 'border-border-subtle bg-[#101521] hover:border-[#334155]'
+                                  : 'border-control-border bg-[#101521] hover:border-control-border-hover'
                               }`}
                             >
                               <div className="text-[#94A3B8]">L{anc.targetLayerIndex}</div>
                               <div
                                 className={`text-[11px] font-bold ${
-                                  anc.riskLevel === 'low'
+                                  anc.riskLevel ==='low'
                                     ? 'text-[#34D399]'
                                     : anc.riskLevel === 'moderate'
                                       ? 'text-[#FDE68A]'
@@ -1361,7 +1361,7 @@ export function MoEExpertEvaluatorPanel({
                           <div
                             className={`h-full ${
                               pct >= 80
-                                ? 'bg-[#10B981]'
+                                ?'bg-[#10B981]'
                                 : pct >= 55
                                   ? 'bg-[#06B6D4]'
                                   : pct >= 35
@@ -1391,7 +1391,7 @@ export function MoEExpertEvaluatorPanel({
 
                   {/* Custom Pair Selector */}
                   <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
-                    <label className="flex items-center justify-between bg-[#0B0F17] border border-border-subtle rounded px-2 py-1">
+                    <label className="control-shell flex items-center justify-between bg-[#0B0F17] border rounded px-2 py-1">
                       <span className="text-text-muted">Active L</span>
                       <input
                         type="number"
@@ -1408,10 +1408,10 @@ export function MoEExpertEvaluatorPanel({
                             onSelectExpert(clamped, selectedExpert);
                           }
                         }}
-                        className="w-12 bg-transparent text-right text-[#F8FAFC] focus:outline-none tabular-nums"
+                        className="w-12 bg-transparent text-right text-[#F8FAFC] tabular-nums"
                       />
                     </label>
-                    <label className="flex items-center justify-between bg-[#0B0F17] border border-border-subtle rounded px-2 py-1">
+                    <label className="control-shell flex items-center justify-between bg-[#0B0F17] border rounded px-2 py-1">
                       <span className="text-text-muted">Compare L</span>
                       <input
                         type="number"
@@ -1428,7 +1428,7 @@ export function MoEExpertEvaluatorPanel({
                             setCustomCompareLayer(clamped);
                           }
                         }}
-                        className="w-12 bg-transparent text-right text-[#D8B4FE] focus:outline-none tabular-nums"
+                        className="w-12 bg-transparent text-right text-[#D8B4FE] tabular-nums"
                       />
                     </label>
                   </div>
@@ -1506,7 +1506,7 @@ export function MoEExpertEvaluatorPanel({
                         className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                           compatFilter === f.id
                             ? 'bg-[#141B29] border-[#A855F7]/50 text-[#F8FAFC]'
-                            : 'bg-[#0B0F17] border-border-subtle text-[#94A3B8]'
+                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                         }`}
                       >
                         {f.label}
@@ -1530,7 +1530,7 @@ export function MoEExpertEvaluatorPanel({
                         className={`w-full text-left px-2.5 py-1.5 rounded border font-mono text-[10px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           isCurrent
                             ? 'bg-[#141B29] border-[#06B6D4]/55'
-                            : 'bg-[#0B0F17] border-border-subtle hover:border-[#334155]'
+                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover'
                         }`}
                       >
                         <div className="flex items-center gap-1.5 tabular-nums">

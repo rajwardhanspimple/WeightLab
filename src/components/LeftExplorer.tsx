@@ -142,7 +142,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             const val = e.target.value;
             if (val !== 'custom') switchDemo(val as DemoModelId);
           }}
-          className="w-full bg-[#07090E] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
+          className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
         >
           {DEMO_FIXTURES.map((f) => (
             <option key={f.id} value={f.id}>
@@ -175,13 +175,13 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               placeholder="HF repo: owner/model"
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+              className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
             />
           </div>
           <button
             type="submit"
             disabled={!hfRepoInput.trim()}
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
+            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
           >
             Stream
           </button>
@@ -288,7 +288,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
-            className="w-full bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+            className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -296,7 +296,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             aria-label="Filter by data type"
             value={dtypeFilter}
             onChange={(e) => setDtypeFilter(e.target.value)}
-            className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
+            className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4]"
           >
             <option value="ALL">All Types ({model?.tensors.length ?? 0})</option>
             {dtypes.map((d) => (
@@ -311,7 +311,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                : 'bg-[#07090E] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
             }`}
           >
             Edited ({modifiedTensorNames.size})
@@ -334,7 +334,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               className={`py-1 rounded border transition-colors cursor-pointer ${
                 roleCategory === cat.id
                   ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                  : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                  : 'bg-[#07090E] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat.label}
@@ -366,13 +366,13 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
                 aria-selected={isSel}
                 onClick={() => selectTensor(t.name)}
                 className={`w-full text-left px-3.5 py-2 transition-colors cursor-pointer ${
-                  isSel ? 'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
+                  isSel ?'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`text-xs font-mono truncate ${
-                      isSel ? 'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
+                      isSel ?'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
                     }`}
                   >
                     {t.name}

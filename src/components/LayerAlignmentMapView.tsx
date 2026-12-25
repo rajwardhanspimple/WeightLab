@@ -275,7 +275,7 @@ export function LayerAlignmentMapView({
             aria-label="Alignment map donor architecture"
             value={donorDemoId}
             onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-            className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+            className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
           >
             {donorOptions.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -300,7 +300,7 @@ export function LayerAlignmentMapView({
                   onSelectExpert(Math.max(minLayer, Math.min(maxLayer, v)), selectedExpert);
                 }
               }}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
             />
           </label>
           <label className="space-y-1">
@@ -318,7 +318,7 @@ export function LayerAlignmentMapView({
                   setManualDonorLayer(Math.max(0, Math.min((alignMap?.donorLayerCount ?? 48) - 1, v)));
                 }
               }}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] disabled:opacity-50 tabular-nums"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] disabled:opacity-50 tabular-nums"
             />
           </label>
           <button
@@ -327,7 +327,7 @@ export function LayerAlignmentMapView({
             className={`py-1 px-2 rounded border text-[10px] font-mono whitespace-nowrap cursor-pointer transition-colors ${
               autoSyncDepth
                 ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
-                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
             }`}
           >
             {autoSyncDepth ? 'Depth Sync: On' : 'Manual Block'}
@@ -726,7 +726,7 @@ export function LayerAlignmentMapView({
                     onClick={() => onSelectExpert(l.activeLayerIndex, selectedExpert)}
                     className={`h-4 rounded-[2px] font-mono text-[8px] flex items-center justify-center cursor-pointer transition-opacity ${bg} ${
                       isSel
-                        ? 'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
+                        ?'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
                         : hasRule
                           ? 'ring-1 ring-[#F59E0B] text-[#FEF3C7] opacity-95'
                           : 'text-white/75 opacity-75 hover:opacity-100'
@@ -773,7 +773,7 @@ export function LayerAlignmentMapView({
                 className={`px-2 py-1 rounded border cursor-pointer whitespace-nowrap transition-colors ${
                   filterMode === f.id
                     ? 'bg-[#141B29] border-[#06B6D4]/55 text-[#F8FAFC]'
-                    : 'bg-[#0E131D] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                    : 'bg-[#0E131D] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
                 }`}
               >
                 {f.label}
@@ -785,7 +785,7 @@ export function LayerAlignmentMapView({
             <button
               type="button"
               onClick={() => selectTopPrime(4)}
-              className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#34D399] cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#34D399] cursor-pointer whitespace-nowrap"
             >
               Pick Top 4
             </button>
@@ -793,7 +793,7 @@ export function LayerAlignmentMapView({
               <button
                 type="button"
                 onClick={() => setPickedExperts(new Set())}
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
               >
                 Clear
               </button>
@@ -840,7 +840,7 @@ export function LayerAlignmentMapView({
                   aria-pressed={isPicked}
                   className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 font-mono text-[11px] cursor-pointer transition-colors ${
                     isPicked
-                      ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                      ?'bg-[#06B6D4]/15 text-[#F8FAFC]'
                       : isSel
                         ? 'bg-[#141B29] text-[#F8FAFC]'
                         : 'hover:bg-[#111827] text-[#CBD5E1]'

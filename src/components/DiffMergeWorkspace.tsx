@@ -144,7 +144,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
             >
               <Upload className="w-3.5 h-3.5" />
               Open Model B
@@ -179,7 +179,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                   <div
                     className={`text-sm font-semibold tabular-nums mt-0.5 ${
                       divergenceOverview.meanCos < 0.92
-                        ? 'text-[#FDA4AF]'
+                        ?'text-[#FDA4AF]'
                         : divergenceOverview.meanCos < 0.985
                           ? 'text-[#FDE68A]'
                           : 'text-[#34D399]'
@@ -231,14 +231,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter tensor..."
                       aria-label="Filter diff tensors"
-                      className="w-36 bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
+                      className="w-36 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:border-[#06B6D4]"
                     />
                   </div>
                   <select
                     aria-label="Sort diff tensors"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as 'cosine_asc' | 'max_desc' | 'name')}
-                    className="bg-[#07090E] border border-border-subtle rounded px-1.5 py-1 text-[11px] text-[#CBD5E1]"
+                    className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[11px] text-[#CBD5E1]"
                   >
                     <option value="cosine_asc">Lowest Cos</option>
                     <option value="max_desc">Max |Δ| ↓</option>
@@ -263,14 +263,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                         onClick={() => setSelectedName(row.name)}
                         className={`cursor-pointer ${
                           row.name === activeName
-                            ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                            ?'bg-[#06B6D4]/15 text-[#F8FAFC]'
                             : 'hover:bg-[#141B29] text-[#CBD5E1]'
                         }`}
                       >
                         <td className="px-3 py-2 truncate max-w-[230px]">{row.name}</td>
                         <td
                           className={`px-3 py-2 ${
-                            row.cosineSimilarity < 0.97 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                            row.cosineSimilarity < 0.97 ?'text-[#F59E0B]' : 'text-[#10B981]'
                           }`}
                         >
                           {row.cosineSimilarity.toFixed(5)}
@@ -321,7 +321,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                   <select
                     value={method}
                     onChange={(e) => setMethod(e.target.value as MergeMethod)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1.5 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs text-[#F8FAFC]"
                   >
                     <option value="slerp">SLERP (Spherical Linear)</option>
                     <option value="lerp">LERP ((1-α)A + αB)</option>
@@ -360,7 +360,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                     type="button"
                     disabled={matched.length === 0 || modelA.isReadOnly}
                     onClick={() => onApplyMerge(matched.map((m) => m.name), method, alpha)}
-                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium disabled:opacity-40"
+                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium disabled:opacity-40"
                   >
                     Merge All Matched ({matched.length})
                   </button>
