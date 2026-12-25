@@ -629,8 +629,8 @@ def write_outputs(
         raise ValueError("Evaluation produced zero scored groups")
 
     identity_meta = eval_data.get("identityControl") if isinstance(eval_data.get("identityControl"), dict) else {}
-    meta_available = identity_meta.get("available", True) is not False
-    meta_independent = identity_meta.get("independentRun", True) is not False
+    meta_available = identity_meta.get("available", True) is True
+    meta_independent = identity_meta.get("independentRun") is True
     all_groups_have_identity = all(_is_finite_number(g.get("identityNll")) for g in groups)
     identity_available = bool(meta_available and meta_independent and all_groups_have_identity)
 
@@ -971,6 +971,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             base_prov=base_prov,
             cand_prov=cand_prov,
         )
+        if args.skip_identity_control:
+            eval_data["identityControl"] = {
+                "available": False,
+                "independentRun": False,
+                "reason": "Identity control skipped via --skip-identity-control; imported identity scores ignored.",
+            }
+            for g in eval_data.get("groups", []):
+                if isinstance(g, dict):
+                    g.pop("identityNll", None)
 
     receipt_path, byot_path = write_outputs(
         output_dir=args.output_dir,

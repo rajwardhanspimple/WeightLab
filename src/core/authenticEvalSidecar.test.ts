@@ -309,6 +309,10 @@ test('authentic-eval: scripts/eval-sidecar.py executes on real SafeTensors check
     const scoresPath = join(workDir, 'native-backend-scores.json');
     const externalScores = {
       runtimeId: 'transformers-torch-2.6 (external-scores)',
+      identityControl: {
+        available: true,
+        independentRun: true,
+      },
       checkpointProvenance: {
         baseline: {
           configSha256: configSha,
@@ -897,6 +901,72 @@ test('authentic-eval: external-scores rejects mismatched or unbound checkpoint/c
     assert.equal(parsedMissingId.identityAvailable, false);
     assert.equal(parsedMissingId.identityPassed, false);
     assert.equal(parsedMissingId.identityMismatches, 2);
+    assert.equal(parsedMissingId.slices[0].arms.identity, undefined);
+
+    // Regression: omitting identityControl.independentRun in external-scores must NOT default to independent/passing
+    // even when identityNll matches baselineNll on every group.
+    const omittedIndepPath = join(workDir, 'scores-omitted-independent-run.json');
+    const omittedIndepOut = join(workDir, 'out-omitted-independent-run');
+    writeFileSync(omittedIndepPath, JSON.stringify(validScores));
+    execFileSync(
+      pythonExe,
+      [
+        scriptPath,
+        '--baseline', baseDir,
+        '--candidate', candDir,
+        '--dataset', 'wikitext',
+        '--dataset-file', datasetPath,
+        '--backend', 'external-scores',
+        '--scores-json', omittedIndepPath,
+        '--output-dir', omittedIndepOut,
+      ],
+      { stdio: 'pipe' },
+    );
+    const rawOmittedIndep = JSON.parse(readFileSync(join(omittedIndepOut, 'eval-receipt.json'), 'utf8'));
+    assert.equal(rawOmittedIndep.identityControl.available, false);
+    assert.equal(rawOmittedIndep.identityControl.passed, false);
+    assert.equal(rawOmittedIndep.identityControl.mismatchingGroups, 2);
+    assert.equal('identity' in rawOmittedIndep.quality.overall.arms, false);
+    const parsedOmittedIndep = parseEvalReceipt(rawOmittedIndep);
+    assert.equal(parsedOmittedIndep.identityAvailable, false);
+    assert.equal(parsedOmittedIndep.identityPassed, false);
+    assert.equal(parsedOmittedIndep.identityMismatches, 2);
+    assert.equal(parsedOmittedIndep.slices[0].arms.identity, undefined);
+
+    // Regression: --skip-identity-control must override external-scores even when identityControl.independentRun=true
+    // and identityNll values are present in the imported scores JSON.
+    const explicitIndepScores = {
+      ...structuredClone(validScores),
+      identityControl: { available: true, independentRun: true },
+    };
+    const skipExtPath = join(workDir, 'scores-explicit-indep-but-skipped.json');
+    const skipExtOut = join(workDir, 'out-explicit-indep-but-skipped');
+    writeFileSync(skipExtPath, JSON.stringify(explicitIndepScores));
+    execFileSync(
+      pythonExe,
+      [
+        scriptPath,
+        '--baseline', baseDir,
+        '--candidate', candDir,
+        '--dataset', 'wikitext',
+        '--dataset-file', datasetPath,
+        '--backend', 'external-scores',
+        '--scores-json', skipExtPath,
+        '--skip-identity-control',
+        '--output-dir', skipExtOut,
+      ],
+      { stdio: 'pipe' },
+    );
+    const rawSkipExt = JSON.parse(readFileSync(join(skipExtOut, 'eval-receipt.json'), 'utf8'));
+    assert.equal(rawSkipExt.identityControl.available, false);
+    assert.equal(rawSkipExt.identityControl.passed, false);
+    assert.equal(rawSkipExt.identityControl.mismatchingGroups, 2);
+    assert.equal('identity' in rawSkipExt.quality.overall.arms, false);
+    const parsedSkipExt = parseEvalReceipt(rawSkipExt);
+    assert.equal(parsedSkipExt.identityAvailable, false);
+    assert.equal(parsedSkipExt.identityPassed, false);
+    assert.equal(parsedSkipExt.identityMismatches, 2);
+    assert.equal(parsedSkipExt.slices[0].arms.identity, undefined);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }

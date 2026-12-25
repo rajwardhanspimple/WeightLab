@@ -9,7 +9,10 @@ import {
   evaluateModelStructuralCompatibility,
   extractModelStructuralSummary,
   generateSwapConfidenceReport,
+  readRowStridedMatrixHead,
+  selectBandIndices,
 } from './expertEvaluator';
+import type { TensorRecord, UnifiedModel } from './types';
 import {
   extractMoEArchitecture,
   makeExpertIdKey,
@@ -337,4 +340,372 @@ test('generateSwapConfidenceReport flags latent space mismatches between Qwen an
   );
   assert.equal(microConf.confidenceLevel, 'low');
 });
+
+test('KL evaluator multi-band sampling and self-base reuse stay within I/O budget with zero duplicate reads', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(qwen);
+  assert.ok(moeArch, 'Qwen4-35B-A3B should parse as MoE');
+
+  const seenRanges = new Set<string>();
+  const ioStats = { calls: 0, bytes: 0, duplicateCalls: 0, duplicateBytes: 0 };
+  const wrappedSources = new WeakMap<object, NonNullable<(typeof qwen.tensors)[number]['source']>>();
+
+  for (const tensor of qwen.tensors) {
+    if (!tensor.source) continue;
+    let wrapped = wrappedSources.get(tensor.source);
+    if (!wrapped) {
+      const original = tensor.source;
+      const nextWrapped: NonNullable<(typeof qwen.tensors)[number]['source']> = {
+        ...original,
+        readSlice: async (start: number, end: number) => {
+          const len = Math.max(0, end - start);
+          const key = `${start}:${end}`;
+          ioStats.calls += 1;
+          ioStats.bytes += len;
+          if (seenRanges.has(key)) {
+            ioStats.duplicateCalls += 1;
+            ioStats.duplicateBytes += len;
+          } else {
+            seenRanges.add(key);
+          }
+          return original.readSlice(start, end);
+        },
+      };
+      wrappedSources.set(original, nextWrapped);
+      wrapped = nextWrapped;
+    }
+    tensor.source = wrapped;
+  }
+
+  const resetStats = () => {
+    seenRanges.clear();
+    ioStats.calls = 0;
+    ioStats.bytes = 0;
+    ioStats.duplicateCalls = 0;
+    ioStats.duplicateBytes = 0;
+  };
+
+  // 1) Layer 0 self_base: <= 8 MiB, <= 1,600 readSlice calls, 0 duplicate range reads
+  resetStats();
+  const layer0Report = await evaluateLayerExpertsKL({
+    activeModel: qwen,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+    allowSyntheticFallback: true,
+  });
+  assert.equal(layer0Report.baselineMode, 'self_base');
+  assert.equal(layer0Report.maxKL, 0);
+  assert.ok(
+    ioStats.bytes <= 8 * 1024 * 1024,
+    `Layer 0 self_base read ${(ioStats.bytes / (1024 * 1024)).toFixed(2)} MiB, expected <= 8 MiB`,
+  );
+  assert.ok(
+    ioStats.calls <= 1600,
+    `Layer 0 self_base issued ${ioStats.calls} readSlice calls, expected <= 1600`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `Layer 0 self_base issued ${ioStats.duplicateCalls} duplicate range reads (${ioStats.duplicateBytes} B), expected 0`,
+  );
+
+  // 2) 48-layer cross-layer self_base trend (8 experts/layer): <= 21 MiB, <= 4,608 calls, 0 duplicates
+  resetStats();
+  const trendReport = await evaluateCrossLayerKLTrend({
+    activeModel: qwen,
+    moeArch,
+    baselineModel: null,
+    samplePerLayer: 8,
+    allowSyntheticFallback: true,
+  });
+  assert.equal(trendReport.baselineMode, 'self_base');
+  assert.equal(trendReport.overallMeanKL, 0);
+  assert.ok(
+    ioStats.bytes <= 21 * 1024 * 1024,
+    `48L trend self_base read ${(ioStats.bytes / (1024 * 1024)).toFixed(2)} MiB, expected <= 21 MiB`,
+  );
+  assert.ok(
+    ioStats.calls <= 4608,
+    `48L trend self_base issued ${ioStats.calls} readSlice calls, expected <= 4608`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `48L trend self_base issued ${ioStats.duplicateCalls} duplicate range reads, expected 0`,
+  );
+
+  // 3) Single-projection overlay on expert 0: only that projection reads baseline; untouched projections & experts are not re-read
+  const layer0 = moeArch.layers[0];
+  const gateSlice = await readExpertProjectionBytes(layer0, 'gate', 0);
+  assert.ok(gateSlice);
+  const ablatedGate = transformExpertBinarySlice(
+    gateSlice.rawBytes,
+    gateSlice.tensor.dtype,
+    gateSlice.sliceShape,
+    { kind: 'ablate' },
+  );
+  const gateResolved = resolveMoEProjectionTensor(layer0, 'gate', 0);
+  assert.ok(gateResolved);
+  const expertSliceOverlays = new Map<string, Uint8Array>([
+    [makeExpertSliceKey(gateResolved.tensor.name, 0), ablatedGate.nextBytes],
+  ]);
+  const modifiedExperts = new Map<string, MoEExpertStatus>([[makeExpertIdKey(0, 0), 'edited']]);
+
+  resetStats();
+  const partialReport = await evaluateLayerExpertsKL({
+    activeModel: qwen,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+    modifiedExperts,
+    expertSliceOverlays,
+    allowSyntheticFallback: true,
+  });
+  assert.ok(
+    ioStats.calls <= 1600,
+    `Single-projection overlay self_base issued ${ioStats.calls} readSlice calls, expected <= 1600`,
+  );
+  assert.equal(
+    ioStats.duplicateCalls,
+    0,
+    `Single-projection overlay self_base issued ${ioStats.duplicateCalls} duplicate range reads, expected 0`,
+  );
+  const e0 = partialReport.expertByIndex.get(0);
+  const e1 = partialReport.expertByIndex.get(1);
+  assert.ok(e0 && e1);
+  assert.ok(e0.klDivergence > 0.05, `Ablated gate on expert 0 should produce KL drift, got ${e0.klDivergence}`);
+  assert.equal(e1.klDivergence, 0, 'Untouched expert 1 should remain at zero KL');
+});
+
+test('KL probe sampler shares identical neuron index sets across gate, up, and down axes (tagged-matrix correspondence)', async () => {
+  const ROW_TAG_STRIDE = 1000;
+  const makeTaggedF32Tensor = (name: string, rows: number, cols: number): TensorRecord => {
+    const floats = new Float32Array(rows * cols);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        floats[r * cols + c] = r * ROW_TAG_STRIDE + c;
+      }
+    }
+    const rawBytes = new Uint8Array(floats.buffer.slice(0));
+    return {
+      name,
+      dtype: 'F32',
+      physicalShape: [cols, rows],
+      logicalShape: [rows, cols],
+      elementCount: rows * cols,
+      byteOffset: 0,
+      relativeOffset: 0,
+      byteLength: rawBytes.byteLength,
+      layerIndex: 0,
+      role: 'moe_expert',
+      group: 'ffn',
+      isRawOnly: false,
+      rawBytes,
+    };
+  };
+
+  const sampleTagged = async (tensor: TensorRecord, wantRows: number, wantCols: number) => {
+    const raw = tensor.rawBytes!;
+    return readRowStridedMatrixHead({
+      tensor,
+      baseRelByteOffset: 0,
+      sliceByteLength: raw.byteLength,
+      rawShapeRows: tensor.logicalShape[0],
+      rawShapeCols: tensor.logicalShape[1],
+      wantRows,
+      wantCols,
+      readRange: async (relStart, byteLen) => raw.subarray(relStart, relStart + byteLen),
+    });
+  };
+
+  // Verify both 64x64 square (review reproducer) and 64x96 / 96x64 non-square SwiGLU projections
+  for (const { hiddenSize, modelDim } of [
+    { hiddenSize: 64, modelDim: 64 },
+    { hiddenSize: 64, modelDim: 96 },
+  ]) {
+    const wantHidden = 16;
+    const wantDim = 32;
+    const gateTensor = makeTaggedF32Tensor('blk.0.ffn_gate_exps.weight', hiddenSize, modelDim);
+    const upTensor = makeTaggedF32Tensor('blk.0.ffn_up_exps.weight', hiddenSize, modelDim);
+    const downTensor = makeTaggedF32Tensor('blk.0.ffn_down_exps.weight', modelDim, hiddenSize);
+
+    const [gateSample, upSample, downSample] = await Promise.all([
+      sampleTagged(gateTensor, wantHidden, wantDim),
+      sampleTagged(upTensor, wantHidden, wantDim),
+      sampleTagged(downTensor, wantDim, wantHidden),
+    ]);
+
+    const expectedHidden = selectBandIndices(hiddenSize, wantHidden, 0);
+    const expectedDim = selectBandIndices(modelDim, wantDim, 0);
+
+    // First four hidden indices must be [0, 1, 2, 3] on both gate rows and down columns
+    assert.deepEqual(expectedHidden.slice(0, 4), [0, 1, 2, 3]);
+
+    const gateRows: number[] = [];
+    const upRows: number[] = [];
+    const downCols: number[] = [];
+    for (let h = 0; h < wantHidden; h++) {
+      const gTag = Math.round(gateSample[h * wantDim]);
+      const uTag = Math.round(upSample[h * wantDim]);
+      const dTag = Math.round(downSample[h]);
+      const gRow = Math.floor(gTag / ROW_TAG_STRIDE);
+      const uRow = Math.floor(uTag / ROW_TAG_STRIDE);
+      const dCol = dTag % ROW_TAG_STRIDE;
+      gateRows.push(gRow);
+      upRows.push(uRow);
+      downCols.push(dCol);
+
+      // Every column in gate/up row h and every row in down col h must carry the exact same hidden index
+      for (let d = 0; d < wantDim; d++) {
+        const gdTag = Math.round(gateSample[h * wantDim + d]);
+        const udTag = Math.round(upSample[h * wantDim + d]);
+        const ddTag = Math.round(downSample[d * wantHidden + h]);
+        assert.equal(Math.floor(gdTag / ROW_TAG_STRIDE), gRow, `gate[${h},${d}] row tag mismatch`);
+        assert.equal(Math.floor(udTag / ROW_TAG_STRIDE), gRow, `up[${h},${d}] row tag mismatch`);
+        assert.equal(ddTag % ROW_TAG_STRIDE, gRow, `down[${d},${h}] col tag mismatch`);
+      }
+    }
+
+    assert.deepEqual(gateRows, expectedHidden);
+    assert.deepEqual(upRows, expectedHidden);
+    assert.deepEqual(downCols, expectedHidden);
+
+    const gateCols: number[] = [];
+    const upCols: number[] = [];
+    const downRows: number[] = [];
+    for (let d = 0; d < wantDim; d++) {
+      const gTag = Math.round(gateSample[d]);
+      const uTag = Math.round(upSample[d]);
+      const dTag = Math.round(downSample[d * wantHidden]);
+      const gCol = gTag % ROW_TAG_STRIDE;
+      const uCol = uTag % ROW_TAG_STRIDE;
+      const dRow = Math.floor(dTag / ROW_TAG_STRIDE);
+      gateCols.push(gCol);
+      upCols.push(uCol);
+      downRows.push(dRow);
+
+      // Every row in gate/up col d and every col in down row d must carry the exact same model-dim index
+      for (let h = 0; h < wantHidden; h++) {
+        const gdTag = Math.round(gateSample[h * wantDim + d]);
+        const udTag = Math.round(upSample[h * wantDim + d]);
+        const ddTag = Math.round(downSample[d * wantHidden + h]);
+        assert.equal(gdTag % ROW_TAG_STRIDE, gCol, `gate[${h},${d}] col tag mismatch`);
+        assert.equal(udTag % ROW_TAG_STRIDE, gCol, `up[${h},${d}] col tag mismatch`);
+        assert.equal(Math.floor(ddTag / ROW_TAG_STRIDE), gCol, `down[${d},${h}] row tag mismatch`);
+      }
+    }
+
+    assert.deepEqual(gateCols, expectedDim);
+    assert.deepEqual(upCols, expectedDim);
+    assert.deepEqual(downRows, expectedDim);
+  }
+
+  // End-to-end check on a synthetic 1-layer, 2-expert 64x64 F32 MoE model:
+  // perturbing ONLY down column 1 (which pairs with gate/up row 1) must produce KL drift.
+  const expertCount = 2;
+  const dim = 64;
+  const makePackedF32 = (name: string, seedOffset: number): TensorRecord => {
+    const floats = new Float32Array(expertCount * dim * dim);
+    for (let i = 0; i < floats.length; i++) {
+      floats[i] = Math.sin((i + 1 + seedOffset) * 0.17) * 0.5;
+    }
+    const rawBytes = new Uint8Array(floats.buffer.slice(0));
+    return {
+      name,
+      dtype: 'F32',
+      physicalShape: [dim, dim, expertCount],
+      logicalShape: [expertCount, dim, dim],
+      elementCount: floats.length,
+      byteOffset: 0,
+      relativeOffset: 0,
+      byteLength: rawBytes.byteLength,
+      layerIndex: 0,
+      role: 'moe_expert',
+      group: 'ffn',
+      isRawOnly: false,
+      rawBytes,
+    };
+  };
+
+  const gatePacked = makePackedF32('blk.0.ffn_gate_exps.weight', 0);
+  const upPacked = makePackedF32('blk.0.ffn_up_exps.weight', 101);
+  const downPacked = makePackedF32('blk.0.ffn_down_exps.weight', 202);
+  const routerTensor: TensorRecord = {
+    name: 'blk.0.ffn_gate_inp.weight',
+    dtype: 'F32',
+    physicalShape: [dim, expertCount],
+    logicalShape: [expertCount, dim],
+    elementCount: expertCount * dim,
+    byteOffset: 0,
+    relativeOffset: 0,
+    byteLength: expertCount * dim * 4,
+    layerIndex: 0,
+    role: 'moe_router',
+    group: 'ffn',
+    isRawOnly: false,
+    rawBytes: new Uint8Array(expertCount * dim * 4),
+  };
+
+  const syntheticModel: UnifiedModel = {
+    id: 'synthetic-64x64-moe',
+    fileName: 'synthetic-64x64-moe.gguf',
+    format: 'gguf',
+    formatVersion: '3',
+    byteSize: gatePacked.byteLength + upPacked.byteLength + downPacked.byteLength + routerTensor.byteLength,
+    arch: 'qwen3moe',
+    alignment: 32,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [],
+    tensors: [gatePacked, upPacked, downPacked, routerTensor],
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+    totalParams: gatePacked.elementCount + upPacked.elementCount + downPacked.elementCount + routerTensor.elementCount,
+  };
+
+  const syntheticMoE = extractMoEArchitecture(syntheticModel);
+  assert.ok(syntheticMoE, 'Synthetic 64x64 F32 model should parse as MoE');
+
+  // Edit ONLY column 1 of down projection for expert 0 (hidden neuron 1 in first band [0,1,2,3])
+  const downE0Bytes = downPacked.rawBytes!.slice(0, dim * dim * 4);
+  const downE0Floats = new Float32Array(downE0Bytes.buffer, downE0Bytes.byteOffset, dim * dim);
+  for (let r = 0; r < dim; r++) {
+    downE0Floats[r * dim + 1] += 4.0;
+  }
+
+  const report = await evaluateLayerExpertsKL({
+    activeModel: syntheticModel,
+    moeArch: syntheticMoE,
+    layerIndex: 0,
+    baselineModel: null,
+    modifiedExperts: new Map([[makeExpertIdKey(0, 0), 'edited']]),
+    expertSliceOverlays: new Map([[makeExpertSliceKey(downPacked.name, 0), downE0Bytes]]),
+    allowSyntheticFallback: true,
+  });
+
+  const e0 = report.expertByIndex.get(0);
+  const e1 = report.expertByIndex.get(1);
+  assert.ok(e0 && e1);
+  assert.ok(
+    e0.klDivergence > 0.01,
+    `Perturbing down col 1 (paired with gate/up row 1) must produce KL drift, got ${e0.klDivergence}`,
+  );
+  assert.equal(e1.klDivergence, 0, 'Untouched expert 1 must remain at zero KL');
+  assert.ok(
+    report.probeConfig.methodologyNote.includes('shared hidden and model-dimension index sets'),
+    `methodologyNote should describe shared index sets, got: ${report.probeConfig.methodologyNote}`,
+  );
+  assert.ok(
+    !report.probeConfig.methodologyNote.includes('linspace'),
+    `methodologyNote should not claim linspace sampling, got: ${report.probeConfig.methodologyNote}`,
+  );
+  assert.ok(
+    report.probeConfig.methodologyNote.includes('Evidence class: synthetic'),
+    `methodologyNote must retain synthetic evidence class, got: ${report.probeConfig.methodologyNote}`,
+  );
+});
+
 

@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -2614,8 +2614,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -2681,8 +2681,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -2865,8 +2865,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34538,
+        "sha": "15ebe60938cbc15112e77a32e068dade1f50c37a"
       }
     },
     {
@@ -3224,8 +3224,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -3250,8 +3250,8 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "42419cd7bb304055167011d2d6e5f001e117a217",
-        "size": 68473,
+        "sha": "33a4cb819f55b881826ee398eb6c2ddf90c030c0",
+        "size": 70011,
         "mode": "100644"
       }
     },
@@ -3658,8 +3658,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85337,
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
+        "size": 85373,
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
       }
     },
     {
@@ -3671,8 +3671,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -3781,8 +3781,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -4550,8 +4550,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -5292,8 +5292,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -5359,8 +5359,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -5546,8 +5546,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34538,
+        "sha": "15ebe60938cbc15112e77a32e068dade1f50c37a"
       }
     },
     {
@@ -5965,8 +5965,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -6067,8 +6067,8 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "42419cd7bb304055167011d2d6e5f001e117a217",
-        "size": 68473,
+        "sha": "33a4cb819f55b881826ee398eb6c2ddf90c030c0",
+        "size": 70011,
         "mode": "100644"
       }
     },
@@ -6473,8 +6473,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85337,
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
+        "size": 85373,
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
       }
     },
     {
@@ -6486,8 +6486,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -6604,8 +6604,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -10966,8 +10966,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 14332,
-          "sha": "3ec494a6c8e6d98b8333c07434f890b84c29c187"
+          "size": 28287,
+          "sha": "0021ba1d5384de81b26d61a79267915787bcc7dc"
         }
       ]
     },
@@ -10983,8 +10983,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 118391,
-          "sha": "da83431a80999a9bc93ff5e6a0d8a260e2e8c585"
+          "size": 124534,
+          "sha": "4fd708ff48d40855f9243aff9ade55859ceff065"
         }
       ]
     },
@@ -11255,8 +11255,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 33812,
-          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
+          "size": 39856,
+          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae"
         }
       ]
     },
@@ -11272,8 +11272,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107017,
-          "sha": "d9bdd126a084136229b42ee1a40ea9a9094795ee"
+          "size": 106709,
+          "sha": "4afdb343bc2edc16f927183b6286b39fab540750"
         }
       ]
     },
@@ -11340,8 +11340,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14654,
-          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
+          "size": 32383,
+          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf"
         }
       ]
     },
@@ -11357,8 +11357,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 94802,
+          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
         }
       ]
     },
@@ -11952,8 +11952,8 @@
         {
           "path": "src/core/tensorIO.ts",
           "mode": "100644",
-          "size": 17709,
-          "sha": "f3a101fd743653b3e9c3425cb6fa36b6f2119229"
+          "size": 34465,
+          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b"
         }
       ]
     },
@@ -12335,9 +12335,9 @@
     },
     {
       "path": "scripts/eval-sidecar.py",
-      "sha": "b59525b728f7584835da89da7ea9e93a5a44545f",
+      "sha": "7328fbe56be4dfcb168ff70a6bf0b28b90b4262d",
       "mode": "100644",
-      "size": 41907
+      "size": 42320
     },
     {
       "path": "scripts/launch-studio.mjs",
@@ -12413,9 +12413,9 @@
     },
     {
       "path": "src/core/authenticEvalSidecar.test.ts",
-      "sha": "430412eba371d223663573b967688f7eddb3eb3a",
+      "sha": "73a2a1d14e245404e075b91e1e159a4eefbac792",
       "mode": "100644",
-      "size": 37734
+      "size": 40970
     },
     {
       "path": "src/core/byteMapPresentation.test.ts",
@@ -12746,6 +12746,30 @@
       "mode": "100644",
       "size": 3322,
       "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
+    },
+    {
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
+      "mode": "100644",
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
