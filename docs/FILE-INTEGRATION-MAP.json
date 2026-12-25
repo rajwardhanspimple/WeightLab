@@ -2771,7 +2771,13 @@
       "sha": "1640259750dd6d77cb7b7e8c7a8651eb89c96ecf",
       "mode": "100644",
       "size": 11291,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/catalog-view.inc",
+        "mode": "100644",
+        "size": 12139,
+        "sha": "5a430cfa1f64334c4e1a30c9d044bbddab962cc7"
+      }
     },
     {
       "path": "studio-native/src/catalog.hpp",
@@ -3163,14 +3169,26 @@
       "sha": "c68cc6f4992067a381cbf7bde1a4a5bb00eef1ab",
       "mode": "100644",
       "size": 8453,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-core.inc",
+        "mode": "100644",
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-tests.inc",
       "sha": "787444b866fa111b895021b18b480350b76fe6b2",
       "mode": "100644",
       "size": 1104,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-tests.inc",
+        "mode": "100644",
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-view.inc",
@@ -3188,8 +3206,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 4714,
+        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
       }
     },
     {
@@ -3215,8 +3233,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 68270,
+        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
       }
     },
     {
@@ -3622,8 +3640,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 85337,
+        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
       }
     },
     {
@@ -3635,8 +3653,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11598,
+        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
       }
     },
     {
@@ -5416,7 +5434,13 @@
       "sha": "1640259750dd6d77cb7b7e8c7a8651eb89c96ecf",
       "mode": "100644",
       "size": 11291,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/catalog-view.inc",
+        "mode": "100644",
+        "size": 12139,
+        "sha": "5a430cfa1f64334c4e1a30c9d044bbddab962cc7"
+      }
     },
     {
       "path": "studio-native/src/catalog.hpp",
@@ -5868,14 +5892,26 @@
       "sha": "c68cc6f4992067a381cbf7bde1a4a5bb00eef1ab",
       "mode": "100644",
       "size": 8453,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-core.inc",
+        "mode": "100644",
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-tests.inc",
       "sha": "787444b866fa111b895021b18b480350b76fe6b2",
       "mode": "100644",
       "size": 1104,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-tests.inc",
+        "mode": "100644",
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-view.inc",
@@ -5893,8 +5929,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 4714,
+        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
       }
     },
     {
@@ -5996,8 +6032,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 68270,
+        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
       }
     },
     {
@@ -6401,8 +6437,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 85337,
+        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
       }
     },
     {
@@ -6414,8 +6450,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11598,
+        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
       }
     },
     {
@@ -11081,8 +11117,8 @@
         {
           "path": "src/core/hfProxyCore.test.ts",
           "mode": "100644",
-          "size": 19520,
-          "sha": "ae8ac4435934658a6de4bb56597c6f31c9bf793f"
+          "size": 26796,
+          "sha": "1814d53aa398e74817987ec3b94b986b87920fef"
         }
       ]
     },
@@ -11098,8 +11134,8 @@
         {
           "path": "src/core/hfProxyCore.ts",
           "mode": "100644",
-          "size": 59726,
-          "sha": "fd07322ff1ccfacc364b0114d72f9beb70104ab0"
+          "size": 61104,
+          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
         }
       ]
     },
@@ -11149,8 +11185,8 @@
         {
           "path": "src/core/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17841,
-          "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be"
+          "size": 17758,
+          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93"
         }
       ]
     },
@@ -11183,8 +11219,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 24146,
-          "sha": "8fb8e57225763e77dfcde5b5477361e8566a9369"
+          "size": 33812,
+          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
         }
       ]
     },
@@ -11200,8 +11236,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107069,
-          "sha": "4640651a22a264db33469fbecf4b71747ff46608"
+          "size": 107017,
+          "sha": "d9bdd126a084136229b42ee1a40ea9a9094795ee"
         }
       ]
     },
@@ -11370,8 +11406,8 @@
         {
           "path": "src/core/phase0-moeEngine.test.ts",
           "mode": "100644",
-          "size": 20443,
-          "sha": "b57c250d93d5dd33f6578f291d6a9b56304d1c77"
+          "size": 20360,
+          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004"
         }
       ]
     },
@@ -11693,8 +11729,8 @@
         {
           "path": "src/core/phase4-quant.test.ts",
           "mode": "100644",
-          "size": 19864,
-          "sha": "9cd953d5355d3d2c02d3aa1e9cf8b005a292e193"
+          "size": 24302,
+          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09"
         }
       ]
     },
@@ -11761,8 +11797,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 113850,
-          "sha": "1041d5a3a994b82b1894d80789adea2cb070a4c5"
+          "size": 124284,
+          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
         }
       ]
     },
@@ -11931,8 +11967,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 31545,
-          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
+          "size": 34942,
+          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
         }
       ]
     },
@@ -12354,14 +12390,14 @@
     {
       "path": "src/core/hfTransport.test.ts",
       "mode": "100644",
-      "size": 3274,
-      "sha": "967ac375fb7692d718fd25d54c202e28b3648824"
+      "size": 4500,
+      "sha": "e6cae8985a025b0e86c277c9d3773d567e65b64b"
     },
     {
       "path": "src/core/hfTransport.ts",
       "mode": "100644",
-      "size": 4022,
-      "sha": "55432f0f13bef9c0e92bf5159559f9e06808fb49"
+      "size": 5150,
+      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
     },
     {
       "path": "src/core/matrixEvidence.test.ts",
@@ -12650,6 +12686,12 @@
       "mode": "100644",
       "size": 5030,
       "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
+    },
+    {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
