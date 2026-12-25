@@ -3707,9 +3707,9 @@
       "decision": "updated-for-sharded-cow",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
-        "sha": "1327c7a384ce7c7e663883149c2832b606b2606f",
+        "sha": "a5d345c25dc8bfe4ef553988a38ba879c941c342",
         "mode": "100644",
-        "size": 20087
+        "size": 19862
       }
     },
     {
@@ -6498,9 +6498,9 @@
       "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
-        "sha": "1327c7a384ce7c7e663883149c2832b606b2606f",
+        "sha": "a5d345c25dc8bfe4ef553988a38ba879c941c342",
         "mode": "100644",
-        "size": 20087
+        "size": 19862
       }
     },
     {
@@ -11967,8 +11967,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 31545,
-          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
+          "size": 34942,
+          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
         }
       ]
     },
@@ -12664,6 +12664,12 @@
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
     },
     {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
+    },
+    {
       "path": "studio-native/src/quant-transfer.inc",
       "sha": "926d3255fbf4160f75ef2b89f18454aabf23bf32",
       "mode": "100644",
@@ -12679,9 +12685,9 @@
     },
     {
       "path": "studio-native/src/sharded-cow-tests.inc",
-      "sha": "999cf88eafd3b5d1e43e5565903b97c9695456f5",
+      "sha": "2f9196b79dd50509759a5e646e6a17053f9378af",
       "mode": "100644",
-      "size": 27012,
+      "size": 36038,
       "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     }
   ],

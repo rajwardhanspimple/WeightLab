@@ -441,5 +441,129 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
         }
         assertTest(symRefused, "symlinked shard rejected");
 #endif
+
+        // =====================================================================
+        // Test 4: Hard-Linked Shard Source Isolation Across Chained CoW Writes
+        // =====================================================================
+        // Step 1 staged nvOut from nvDir, modifying shard 2 (nv2) while hard-linking
+        // untouched shard 1 (nv1 -> expert 0 + router). Now stage a SECOND CoW write
+        // using nvOut as the source and targeting slot 0 (which lives in the hard-linked
+        // shard nv1). Verify that writing to the hard-linked shard allocates a new file
+        // and NEVER mutates nvDir/nv1 or nvOut/nv1 through the hard link.
+        {
+            const QString origNv1Sha = hashFile(QDir(nvDir).filePath(nv1));
+            const QString origNv2Sha = hashFile(QDir(nvDir).filePath(nv2));
+            const QString step1Nv1Sha = hashFile(QDir(nvOut).filePath(nv1));
+            const QString step1Nv2Sha = hashFile(QDir(nvOut).filePath(nv2));
+            assertTest(origNv1Sha == step1Nv1Sha, "step 1 untouched shard 1 matches source");
+#ifndef Q_OS_WIN
+            struct stat stOrig1{}, stStep1_1{};
+            assertTest(::stat(QDir(nvDir).filePath(nv1).toLocal8Bit().constData(), &stOrig1) == 0 &&
+                       ::stat(QDir(nvOut).filePath(nv1).toLocal8Bit().constData(), &stStep1_1) == 0,
+                       "stat hard-linked shard 1");
+            assertTest(stOrig1.st_ino == stStep1_1.st_ino && stOrig1.st_dev == stStep1_1.st_dev,
+                       "step 1 untouched shard 1 is hard-linked to original source");
+#endif
+            Binding step2Bind = nvBind;
+            step2Bind.sha = hashFile(QDir(nvOut).filePath("model.safetensors.index.json"));
+            step2Bind.source["sha256"] = step2Bind.sha;
+
+            const auto step2Plan = transferExpert(donorMoex, nvOut, step2Bind, 0);
+            assertTest(step2Plan.allowed && step2Plan.sharded, "chained CoW plan on hard-linked shard allowed");
+            const QString nvOut2 = root.filePath("nvfp4-sharded-out-step2");
+            const auto step2Staged = transferExpert(donorMoex, nvOut, step2Bind, 0, nvOut2, step2Plan.manifest);
+            assertTest(step2Staged.allowed && step2Staged.shardReceipts.size() == 2, "chained CoW write on hard-linked shard succeeded");
+
+            // Original source shard 1 and step 1 shard 1 MUST be completely unmutated!
+            assertTest(hashFile(QDir(nvDir).filePath(nv1)) == origNv1Sha, "original source shard 1 untouched after writing hard-linked copy");
+            assertTest(hashFile(QDir(nvDir).filePath(nv2)) == origNv2Sha, "original source shard 2 untouched after chained CoW write");
+            assertTest(hashFile(QDir(nvOut).filePath(nv1)) == step1Nv1Sha, "step 1 shard 1 untouched after chained CoW write");
+            assertTest(hashFile(QDir(nvOut).filePath(nv2)) == step1Nv2Sha, "step 1 shard 2 untouched after chained CoW write");
+            assertTest(hashFile(QDir(nvOut2).filePath(nv1)) != origNv1Sha, "step 2 modified shard 1 has new expert bytes");
+            assertTest(hashFile(QDir(nvOut2).filePath(nv2)) == step1Nv2Sha, "step 2 untouched shard 2 preserved verbatim");
+#ifndef Q_OS_WIN
+            struct stat stStep2_1{}, stStep1_2{}, stStep2_2{};
+            assertTest(::stat(QDir(nvOut2).filePath(nv1).toLocal8Bit().constData(), &stStep2_1) == 0, "stat step 2 modified shard 1");
+            assertTest(stStep2_1.st_ino != stOrig1.st_ino && stStep2_1.st_ino != stStep1_1.st_ino,
+                       "step 2 modified shard 1 broke hard link with a new inode");
+            assertTest(::stat(QDir(nvOut).filePath(nv2).toLocal8Bit().constData(), &stStep1_2) == 0 &&
+                       ::stat(QDir(nvOut2).filePath(nv2).toLocal8Bit().constData(), &stStep2_2) == 0,
+                       "stat step 2 untouched shard 2");
+            assertTest(stStep1_2.st_ino == stStep2_2.st_ino && stStep1_2.st_dev == stStep2_2.st_dev,
+                       "step 2 untouched shard 2 hard-linked to step 1");
+#endif
+        }
+
+        // =====================================================================
+        // Test 5: Derived MOEX v3 Archive (canStage=false) Strictly Rejected
+        // =====================================================================
+        {
+            // Construct a 2x-width F32 source (64x64) and 1x-width F32 receiver (32x32)
+            // to export a real, verified MOEX v3 derived archive with canStage=false.
+            const int H2 = 2 * H, I2 = 2 * I;
+            const QString widePath = root.filePath("wide-f32-64.safetensors");
+            QJsonObject wh; QByteArray wp;
+            auto addW = [&](const QString& name, const QString& dtype, QJsonArray shape, const QByteArray& bytes) {
+                const int off = wp.size();
+                wp += bytes;
+                wh[name] = QJsonObject{{"dtype", dtype}, {"shape", shape}, {"data_offsets", QJsonArray{off, wp.size()}}};
+            };
+            addW("model.layers.0.mlp.gate.weight", "F32", {E, H2}, makeF32Pattern(E * H2, 0.04f, 0.01f));
+            for (int e = 0; e < E; ++e) {
+                const QString ep = "model.layers.0.mlp.experts." + QString::number(e) + ".";
+                addW(ep + "gate_proj.weight", "F32", {I2, H2}, makeF32Pattern(I2 * H2, 0.09f + 0.02f * e, 0.015f));
+                addW(ep + "up_proj.weight", "F32", {I2, H2}, makeF32Pattern(I2 * H2, -0.07f + 0.02f * e, 0.012f));
+                addW(ep + "down_proj.weight", "F32", {H2, I2}, makeF32Pattern(H2 * I2, 0.11f - 0.02f * e, 0.014f));
+            }
+            writeSafetensorsFile(widePath, wh, wp);
+
+            Binding wideBind = donorBind;
+            wideBind.sha = hashFile(widePath);
+            wideBind.hidden = H2; wideBind.intermediate = I2;
+            wideBind.source["sha256"] = wideBind.sha;
+            wideBind.source["profile"] = "swiglu-v1";
+            wideBind.source["checkpoint"] = "weightlab/wide-f32-64";
+            wideBind.source["basisSha256"] = QString(64, 'c');
+            wideBind.source["hidden"] = H2;
+            wideBind.source["intermediate"] = I2;
+            const QString wideMoex = root.filePath("wide-e0.moex");
+            exportExpertMoex(loadModel(widePath), wideBind, 0, wideMoex);
+
+            const QString derivedV3Path = root.filePath("derived-canstage-false-v3.moex");
+            exportProjectedExpert(wideMoex, donorMoex, 0, derivedV3Path, hashFile(wideMoex), hashFile(donorMoex));
+            const auto derivedM = loadModel(derivedV3Path);
+            assertTest(derivedM.derivedOperator && derivedM.format == "MOEX v3"
+                       && derivedM.archiveManifest["canStage"] == QJsonValue(false),
+                       "loaded real derived MOEX v3 archive with canStage=false");
+
+            auto expectDerivedRejected = [&](const std::function<void()>& fn, const QString& label) {
+                bool rejected = false;
+                try {
+                    fn();
+                } catch (const Error& e) {
+                    rejected = QString::fromUtf8(e.what()).contains("canStage=false");
+                }
+                assertTest(rejected, label);
+            };
+
+            const QString forbiddenSingleOut = root.filePath("derived-should-not-stage.safetensors");
+            const QString forbiddenShardedOut = root.filePath("derived-should-not-stage-dir");
+            // Preview and staging must be rejected on both single-file and sharded targets,
+            // even when allowCrossArch=true is explicitly passed.
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, donorPath, donorBind, 1); },
+                                  "derived v3 rejected on single-file preview (allowCrossArch=false)");
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, donorPath, donorBind, 1, {}, {}, {}, true); },
+                                  "derived v3 rejected on single-file preview (allowCrossArch=true)");
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, donorPath, donorBind, 1, forbiddenSingleOut, derivedM.manifestHash, {}, true); },
+                                  "derived v3 rejected on single-file staging (allowCrossArch=true)");
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, nvDir, nvBind, 1); },
+                                  "derived v3 rejected on sharded preview (allowCrossArch=false)");
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, nvDir, nvBind, 1, {}, {}, {}, true); },
+                                  "derived v3 rejected on sharded preview (allowCrossArch=true)");
+            expectDerivedRejected([&]{ transferExpert(derivedV3Path, nvDir, nvBind, 1, forbiddenShardedOut, derivedM.manifestHash, {}, true); },
+                                  "derived v3 rejected on sharded staging (allowCrossArch=true)");
+            assertTest(!QFileInfo::exists(forbiddenSingleOut) && !QFileInfo::exists(forbiddenShardedOut),
+                       "rejected derived v3 staging created no output files or directories");
+        }
     }
 }

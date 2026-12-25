@@ -35,27 +35,22 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     QFile archive(archivePath);
     require(archive.open(QIODevice::ReadOnly),readError(archivePath));
     auto archiveModel=readModelOpen(archive,archivePath,progress);
-    const bool isV2=archiveModel.format=="MOEX v2"&&archiveModel.verifiedArchive;
-    const bool isV3=archiveModel.format=="MOEX v3"&&archiveModel.derivedOperator;
-    require(isV2||isV3,"A verified MOEX v2 or derived MOEX v3 archive is required");
+    const bool manifestDisallowsStage=archiveModel.archiveManifest.contains("canStage")
+            &&archiveModel.archiveManifest["canStage"]==QJsonValue(false);
+    if(archiveModel.derivedOperator||archiveModel.kimiLatentCapsule||archiveModel.kimiResidualWrapper
+            ||archiveModel.kimiMixture||manifestDisallowsStage){
+        throw Error("Derived or read-only MOEX archive (canStage=false) cannot be staged into a checkpoint");
+    }
+    require(archiveModel.format=="MOEX v2"&&archiveModel.verifiedArchive,"A verified MOEX v2 archive is required");
     p.manifest=archiveModel.manifestHash;
     require(destination.isEmpty()||!expectedManifest.isEmpty(),"Review a verified transfer plan first");
     require(expectedManifest.isEmpty()||p.manifest==expectedManifest,"Archive changed since preview; compare again");
-    Binding a;int from=-1;QString srcPrecision;int srcHidden=0,srcIntermediate=0;QString srcSha;QString srcProfile;
-    if(isV2){
-        a=parseBinding(archiveModel.archiveManifest["source"].toObject());
-        from=archiveModel.archiveManifest["slot"].toInt(-1);
-        srcPrecision=a.precision;srcHidden=a.hidden;srcIntermediate=a.intermediate;srcSha=a.sha;srcProfile=a.source["profile"].toString();
-    }else{
-        const auto sObj=archiveModel.archiveManifest["source"].toObject();
-        const auto rObj=archiveModel.archiveManifest["receiver"].toObject();
-        from=sObj["slot"].toInt(-1);
-        srcPrecision=sObj["dtype"].toString();
-        srcHidden=rObj["hidden"].toInt();
-        srcIntermediate=rObj["intermediate"].toInt();
-        srcSha=sObj["archiveSHA256"].toString();
-        srcProfile=TranslatedProfile;
-    }
+    const Binding a=parseBinding(archiveModel.archiveManifest["source"].toObject());
+    const int from=archiveModel.archiveManifest["slot"].toInt(-1);
+    const QString srcPrecision=a.precision;
+    const int srcHidden=a.hidden,srcIntermediate=a.intermediate;
+    const QString srcSha=a.sha;
+    const QString srcProfile=a.source["profile"].toString();
     const QString shardedIndex=resolveShardedIndexPath(targetPath);
     const bool isSharded=!shardedIndex.isEmpty();
     QFile target;
@@ -90,7 +85,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         return p;
     };
     if(slot<0||slot>=binding.count)return reject("Target expert slot does not exist.");
-    const bool isCrossArch=isV3||(srcProfile==TranslatedProfile)||allowCrossArch;
+    const bool isCrossArch=(srcProfile==TranslatedProfile)||allowCrossArch;
     const bool same=(!isCrossArch)&&(a.sha==binding.sha);
     if(isCrossArch){
         if(srcHidden!=binding.hidden||srcIntermediate!=binding.intermediate)
@@ -194,7 +189,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         cursors[d.shard]=d.offset+d.size;
     }
     p.protectedBytes=totalTargetBytes-p.plannedBytes;p.allowed=true;
-    p.verdict=isCrossArch?(isV3?"Cross-architecture derived transfer":"Translated expert transfer"):width?(binding.intermediate<a.intermediate?(widthPlan.folds.isEmpty()?"Witnessed inert-channel contraction":"Witnessed duplicate-channel contraction"):"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
+    p.verdict=isCrossArch?"Translated expert transfer":width?(binding.intermediate<a.intermediate?(widthPlan.folds.isEmpty()?"Witnessed inert-channel contraction":"Witnessed duplicate-channel contraction"):"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
     p.reason=isCrossArch?QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest, chunks, and target %3 verified by SHA-256; router and protected bytes unchanged.").arg(srcPrecision,binding.precision,isSharded?"shards":"checkpoint"):width&&!widthPlan.folds.isEmpty()?QString("Same-basis SwiGLU contraction %1 → %2: byte-identical gate and up rows, exact same-dtype down-column sums. Real-arithmetic expert function is unchanged; finite-precision accumulation order may differ. Original router and protected bytes unchanged.").arg(a.intermediate).arg(binding.intermediate):width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(srcPrecision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
     auto writeEditPayload=[&](const Edit&e,QIODevice*out){
