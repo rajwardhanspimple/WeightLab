@@ -1,10 +1,11 @@
 import { encodeNodeProto, encodeTensorProto, parseNpy, parseONNX, parseSafetensors, serializeNpy, serializeSafetensors } from './formatsCodec';
 import { buildGGUFHeaderBytes, parseGGUF, parseGGUFStreaming, SerializableTensor, serializeGGUF } from './ggufCodec';
-import { HF_LIVE_PRESETS, loadHuggingFaceLiveModel } from './hfLiveLoader';
+import { HF_LIVE_PRESETS } from './hfLivePresets';
+import { loadHfLiveLoader, loadWmapCodec } from './lazyEngines';
 import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes, quantizeBlock } from './quantCodecs';
+import { resolveBaseTensorFloats } from './tensorFloatHelpers';
 import { ByteSliceSource, GGMLType, GGUFValueType, MetadataEntry, UnifiedModel } from './types';
 import { mulberry32 } from './weightMath';
-import { parseWmap, recordWmap, resolveBaseTensorFloats } from './wmapCodec';
 
 export type DemoModelId =
   | 'inkling_26b_nvfp4'
@@ -997,6 +998,7 @@ export async function loadDemoModel(
 ): Promise<UnifiedModel> {
   const fixture = DEMO_FIXTURES.find((f) => f.id === id);
   if (fixture?.hfRepoId) {
+    const { loadHuggingFaceLiveModel } = await loadHfLiveLoader();
     return loadHuggingFaceLiveModel(fixture.hfRepoId, options);
   }
   if (id === 'microllama_gguf') {
@@ -1041,6 +1043,7 @@ export async function loadDemoModel(
   }
   // Pre-recorded standalone .wmap snapshot
   const base = parseGGUF(buildMicroLlamaGGUFBytes('base'), 'MicroLlama-4L.gguf');
+  const { recordWmap, parseWmap } = await loadWmapCodec();
   const { bytes } = await recordWmap(
     base,
     (name) => {
