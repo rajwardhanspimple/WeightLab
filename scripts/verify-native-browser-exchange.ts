@@ -62,7 +62,7 @@ try{
   assert.equal(parsedV2.verification.bitExactVerified,true);
   assert.equal(parsedV2.nativeFormat?.version,2);
   assert.equal(parsedV2.nativeFormat?.readOnly,true);
-  const badVer=new Uint8Array(readFileSync(v2));badVer[4]=7;
-  await assert.rejects(()=>parseMoex(badVer,'unsupported-v7.moex'));
+  const badVer=new Uint8Array(readFileSync(v2));badVer[4]=8;
+  await assert.rejects(()=>parseMoex(badVer,'unsupported-v8.moex'));
   console.log(JSON.stringify({schema:'weightlab.cross-entry-exchange/1',browserToNative:{descriptors:2,exactF32Values:9,changedCoordinates:1,originalUnchanged:true},nativeToBrowser:{descriptors:2,exactPayloadBytes:36,originalShardsUnchanged:true},browserReadsNativeMoexV2:true,unsupportedMoexVersionsRefused:true,training:false},null,2));
 }finally{rmSync(temp,{recursive:true,force:true});}

@@ -102,6 +102,9 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
         const auto preview = transferExpert(archivePath, srcDir, b, 2);
         assertTest(preview.allowed && preview.sharded, "over-4GiB sharded transfer preview allowed");
         assertTest(preview.ranges.size() == 3, "3 role ranges planned");
+        assertTest(preview.reason.contains("Target index SHA-256 verified against binding")
+                   && preview.reason.contains("untouched shards are not whole-file SHA-256 verified"),
+                   "same-lineage sharded transfer preview discloses index-only vs full-shard verification scope");
 
         const QString outDir = root.filePath("sharded-over-4g-out");
         const auto staged = transferExpert(archivePath, srcDir, b, 2, outDir, preview.manifest);
@@ -666,6 +669,169 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
                        "stat reindex independent-copy untouched shard");
             assertTest(stSrc2.st_ino != stRIndep2.st_ino, "reindex independent-copy untouched shard has distinct inode");
 #endif
+        }
+
+        // =====================================================================
+        // Test 7: Copied Untouched Shard Header-Hash Mismatch Detection &
+        //         Staging Cleanup (TOCTOU Defense)
+        // =====================================================================
+        {
+            auto copyDirFiles = [](const QString& fromDir, const QString& toDir) {
+                assertTest(QDir().mkpath(toDir), "mkpath tamper fixture dir: " + toDir);
+                for (const auto& fi : QDir(fromDir).entryInfoList(QDir::Files | QDir::NoDotAndDotDot)) {
+                    putNew(QDir(toDir).filePath(fi.fileName()), readBytes(fi.absoluteFilePath()));
+                }
+            };
+            auto countStageDirs = [](const QString& parentDir) {
+                return QDir(parentDir).entryList(QStringList{".weightlab-sharded-*"}, QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot).size();
+            };
+
+            // 7a: Tamper untouched shard header between readShardedModel and copy
+            const QString tamperDirA = root.filePath("nvfp4-tamper-precopy");
+            copyDirFiles(nvDir, tamperDirA);
+            const QString tamperOutA = root.filePath("nvfp4-tamper-precopy-out");
+            const int stagesBeforeA = countStageDirs(root.absolutePath());
+            bool mutatedA = false;
+            bool caughtA = false;
+            try {
+                (void)transferExpert(donorMoex, tamperDirA, nvBind, 1, tamperOutA, nvPlan.manifest,
+                    [&](const QString& stage, U64, U64) {
+                        if (!mutatedA && stage.startsWith("Reading planned target range")) {
+                            mutatedA = true;
+                            QFile f(QDir(tamperDirA).filePath(nv1));
+                            if (f.open(QIODevice::ReadWrite)) {
+                                // Flip a byte inside the SafeTensors JSON header (bytes 8..headerEnd) preserving file size
+                                f.seek(10);
+                                char ch = 0;
+                                if (f.read(&ch, 1) == 1) {
+                                    ch = (ch == ' ') ? 'X' : ' ';
+                                    f.seek(10);
+                                    f.write(&ch, 1);
+                                    f.flush();
+                                }
+                                f.close();
+                            }
+                        }
+                        return true;
+                    }, false, true);
+            } catch (const std::exception& e) {
+                const QString msg = QString::fromUtf8(e.what());
+                assertTest(msg.contains("header", Qt::CaseInsensitive), "pre-copy tamper error mentions header: " + msg);
+                caughtA = true;
+            }
+            assertTest(mutatedA && caughtA, "header-hash mismatch detected before copying untouched shard");
+            assertTest(!QFileInfo::exists(tamperOutA), "failed pre-copy tamper created no output directory");
+            assertTest(countStageDirs(root.absolutePath()) == stagesBeforeA, "failed pre-copy tamper cleaned up staging directory");
+
+            // 7b: Tamper untouched shard header mid-copy (after initial header check passed)
+            const QString tamperDirB = root.filePath("nvfp4-tamper-midcopy");
+            copyDirFiles(nvDir, tamperDirB);
+            const QString tamperOutB = root.filePath("nvfp4-tamper-midcopy-out");
+            const int stagesBeforeB = countStageDirs(root.absolutePath());
+            bool mutatedB = false;
+            bool caughtB = false;
+            try {
+                (void)transferExpert(donorMoex, tamperDirB, nvBind, 1, tamperOutB, nvPlan.manifest,
+                    [&](const QString& stage, U64, U64) {
+                        if (!mutatedB && stage.startsWith("Copying untouched shard")) {
+                            mutatedB = true;
+                            QFile f(QDir(tamperDirB).filePath(nv1));
+                            if (f.open(QIODevice::ReadWrite)) {
+                                f.seek(10);
+                                char ch = 0;
+                                if (f.read(&ch, 1) == 1) {
+                                    ch = (ch == ' ') ? 'Y' : ' ';
+                                    f.seek(10);
+                                    f.write(&ch, 1);
+                                    f.flush();
+                                }
+                                f.close();
+                            }
+                        }
+                        return true;
+                    }, false, true);
+            } catch (const std::exception& e) {
+                const QString msg = QString::fromUtf8(e.what());
+                assertTest(msg.contains("header", Qt::CaseInsensitive) || msg.contains("SHA-256", Qt::CaseInsensitive),
+                           "mid-copy tamper error mentions header/SHA-256: " + msg);
+                caughtB = true;
+            }
+            assertTest(mutatedB && caughtB, "header-hash mismatch detected during/after copying untouched shard");
+            assertTest(!QFileInfo::exists(tamperOutB), "failed mid-copy tamper created no output directory");
+            assertTest(countStageDirs(root.absolutePath()) == stagesBeforeB, "failed mid-copy tamper cleaned up staging directory");
+        }
+
+        // =====================================================================
+        // Test 8: CLI --copy-untouched-shards & --allow-cross-arch Wiring +
+        //         TransferReview Sharded Checkbox Verification
+        // =====================================================================
+        {
+            const QString nvBindPath = root.filePath("nvfp4-cli.binding.json");
+            putNew(nvBindPath, QJsonDocument(nvBind.source).toJson(QJsonDocument::Indented));
+            const QString exe = QCoreApplication::applicationFilePath();
+            auto runCli = [&](const QStringList& cliArgs) {
+                QProcess proc;
+                QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+                env.insert("QT_QPA_PLATFORM", "offscreen");
+                proc.setProcessEnvironment(env);
+                proc.start(exe, cliArgs);
+                assertTest(proc.waitForStarted(10000) && proc.waitForFinished(30000),
+                           "CLI process finished: " + cliArgs.join(" "));
+                return std::tuple<int, QByteArray, QByteArray>{
+                    proc.exitCode(), proc.readAllStandardOutput(), proc.readAllStandardError()};
+            };
+
+            // 8a: --plan-transfer with --copy-untouched-shards and --allow-cross-arch
+            auto [rcPlan, outPlan, errPlan] = runCli({
+                "--plan-transfer", donorMoex, nvDir, nvBindPath, "1",
+                "--allow-cross-arch", "--copy-untouched-shards"});
+            assertTest(rcPlan == 0, "CLI --plan-transfer exited 0: " + QString::fromUtf8(errPlan));
+            const QJsonObject cliPlanJson = QJsonDocument::fromJson(outPlan).object();
+            assertTest(cliPlanJson["allowed"].toBool() && cliPlanJson["sharded"].toBool(),
+                       "CLI --plan-transfer returned allowed sharded plan");
+            const QString cliManifestSha = cliPlanJson["archiveManifestSHA256"].toString();
+            assertTest(cliManifestSha == nvPlan.manifest, "CLI plan manifest matches API plan");
+
+            // 8b: --apply-transfer with --copy-untouched-shards produces independent copies (no hardLinkNotice)
+            const QString cliTransferOut = root.filePath("nvfp4-cli-transfer-indep");
+            auto [rcApply, outApply, errApply] = runCli({
+                "--apply-transfer", donorMoex, nvDir, nvBindPath, "1",
+                cliManifestSha, cliTransferOut, "--allow-cross-arch", "--copy-untouched-shards"});
+            assertTest(rcApply == 0, "CLI --apply-transfer --copy-untouched-shards exited 0: " + QString::fromUtf8(errApply));
+            const QJsonObject cliApplyJson = QJsonDocument::fromJson(outApply).object();
+            assertTest(cliApplyJson["untouchedShardPolicy"].toString() == "independent-copy",
+                       "CLI --apply-transfer --copy-untouched-shards records independent-copy policy");
+            assertTest(!cliApplyJson.contains("hardLinkNotice"),
+                       "CLI --apply-transfer --copy-untouched-shards omits hardLinkNotice");
+            const QJsonArray cliShards = cliApplyJson["shards"].toArray();
+            assertTest(cliShards.size() == 2 && cliShards[0].toObject()["storage"].toString() == "independent-copy"
+                       && !cliShards[0].toObject()["hardLinked"].toBool(),
+                       "CLI --apply-transfer untouched shard is independent-copy");
+#ifndef Q_OS_WIN
+            struct stat stCliSrc{}, stCliDst{};
+            assertTest(::stat(QDir(nvDir).filePath(nv1).toLocal8Bit().constData(), &stCliSrc) == 0 &&
+                       ::stat(QDir(cliTransferOut).filePath(nv1).toLocal8Bit().constData(), &stCliDst) == 0,
+                       "stat CLI independent-copy untouched shard");
+            assertTest(stCliSrc.st_ino != stCliDst.st_ino, "CLI --copy-untouched-shards created distinct inode");
+#endif
+
+            // 8c: --apply-router-redirect with --copy-untouched-shards
+            const auto cliRPlan = reindexSlots(nvDir, nvBind, 0, 1, {}, {}, {}, true);
+            const QString cliReindexOut = root.filePath("nvfp4-cli-redirect-indep");
+            auto [rcRedir, outRedir, errRedir] = runCli({
+                "--apply-router-redirect", nvDir, nvBindPath, "0", "1",
+                cliRPlan.review, cliReindexOut, "--copy-untouched-shards"});
+            assertTest(rcRedir == 0, "CLI --apply-router-redirect --copy-untouched-shards exited 0: " + QString::fromUtf8(errRedir));
+            const QJsonObject cliRedirJson = QJsonDocument::fromJson(outRedir).object();
+            assertTest(cliRedirJson["untouchedShardPolicy"].toString() == "independent-copy"
+                       && !cliRedirJson.contains("hardLinkNotice"),
+                       "CLI --apply-router-redirect --copy-untouched-shards produces independent copies");
+
+            // 8d: TransferReview dialog exposes copyUntouchedShards checkbox for sharded plans
+            TransferPlan shardedCopyPlan = nvPlan;
+            shardedCopyPlan.copyUntouchedShards = true;
+            TransferReview shardedReview(shardedCopyPlan, "donor.moex", "nvfp4-sharded");
+            assertTest(shardedReview.copyUntouchedShards(), "TransferReview reflects copyUntouchedShards=true for sharded plan");
         }
     }
 }

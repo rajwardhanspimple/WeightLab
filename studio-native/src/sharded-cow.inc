@@ -49,10 +49,9 @@ struct UntouchedShardResult{QString sha;bool hardLinked=false;};
 UntouchedShardResult linkOrCopyUntouchedShard(const QString&srcPath,const QString&dstPath,U64 expectedBytes,const QString&expectedHeaderHash,U64 expectedHeaderBytes,const Progress&pg,const QString&shardName,bool copyUntouchedShards){
     QFileInfo srcInfo(srcPath);
     require(srcInfo.isFile()&&!srcInfo.isSymLink(),"Untouched shard must be a regular local file: "+shardName);
-    {
-        QFile src(srcPath);require(src.open(QIODevice::ReadOnly)&&U64(src.size())==expectedBytes,"Cannot open untouched shard: "+shardName);
-        require(hashSegment(src,0,expectedHeaderBytes,nullptr,nullptr,pg,"Checking untouched shard header "+shardName)==expectedHeaderHash,"Untouched shard header changed: "+shardName);
-    }
+    QFile src(srcPath);
+    require(src.open(QIODevice::ReadOnly)&&U64(src.size())==expectedBytes,"Cannot open untouched shard: "+shardName);
+    require(hashSegment(src,0,expectedHeaderBytes,nullptr,nullptr,pg,"Checking untouched shard header "+shardName)==expectedHeaderHash,"Untouched shard header changed: "+shardName);
     if(!copyUntouchedShards&&tryHardLink(srcPath,dstPath)){
         QFileInfo dstInfo(dstPath);
         require(dstInfo.isFile()&&!dstInfo.isSymLink()&&U64(dstInfo.size())==expectedBytes,"Staged untouched shard invalid: "+shardName);
@@ -60,17 +59,21 @@ UntouchedShardResult linkOrCopyUntouchedShard(const QString&srcPath,const QStrin
         require(hashSegment(dst,0,expectedHeaderBytes,nullptr,nullptr,pg,"Rechecking linked shard header "+shardName)==expectedHeaderHash,"Linked shard header mismatch: "+shardName);
         return {hashSegment(dst,0,expectedBytes,nullptr,nullptr,pg,"Verifying linked shard "+shardName),true};
     }
+    require(src.seek(0)&&U64(src.size())==expectedBytes,"Cannot rewind untouched shard: "+shardName);
     QTemporaryFile tmp(QFileInfo(dstPath).absolutePath()+"/.weightlab-copy-XXXXXX");
     require(tmp.open(),"Cannot create temporary copy for untouched shard: "+shardName);
-    QFile src(srcPath);require(src.open(QIODevice::ReadOnly)&&U64(src.size())==expectedBytes,"Cannot reopen untouched shard: "+shardName);
     const QString copySha=hashSegment(src,0,expectedBytes,nullptr,&tmp,pg,"Copying untouched shard "+shardName);
+    require(U64(src.size())==expectedBytes&&hashSegment(src,0,expectedHeaderBytes,nullptr,nullptr,pg,"Rechecking source untouched shard header "+shardName)==expectedHeaderHash,"Untouched shard header changed during copy: "+shardName);
     require(tmp.flush()&&U64(tmp.size())==expectedBytes,"Untouched shard incomplete during copy: "+shardName);
     tmp.close();
     require(!QFileInfo::exists(dstPath)&&tmp.rename(dstPath),"Cannot place untouched shard in stage: "+shardName);
     tmp.setAutoRemove(false);
     QFileInfo dstInfo(dstPath);
     require(dstInfo.isFile()&&!dstInfo.isSymLink()&&U64(dstInfo.size())==expectedBytes,"Staged untouched shard invalid: "+shardName);
-    const QString readbackSha=hashFile(dstPath,pg);
+    QFile dst(dstPath);
+    require(dst.open(QIODevice::ReadOnly)&&U64(dst.size())==expectedBytes,"Cannot reopen copied shard: "+shardName);
+    require(hashSegment(dst,0,expectedHeaderBytes,nullptr,nullptr,pg,"Verifying copied shard header "+shardName)==expectedHeaderHash,"Copied shard header hash mismatch: "+shardName);
+    const QString readbackSha=hashSegment(dst,0,expectedBytes,nullptr,nullptr,pg,"Verifying copied shard "+shardName);
     require(readbackSha==copySha,"Untouched shard SHA-256 readback mismatch: "+shardName);
     return {readbackSha,false};
 }
@@ -188,6 +191,12 @@ ShardedCommitResult commitShardedCoW(const Model&m,const QString&destination,con
     const Model verifiedSet=readShardedModel(stagedIndexPath,pg);
     require(verifiedSet.shards.size()==m.shards.size()&&verifiedSet.tensors.size()==m.tensors.size()&&verifiedSet.storageBytes==m.storageBytes,
             "Staged sharded checkpoint failed independent index readback");
+    for(int si=0;si<m.shards.size();++si){
+        require(verifiedSet.shards[si].name==m.shards[si].name
+                &&verifiedSet.shards[si].bytes==m.shards[si].bytes
+                &&verifiedSet.shards[si].headerHash==m.shards[si].headerHash,
+                "Staged shard header hash mismatch after independent readback: "+m.shards[si].name);
+    }
     // Recheck source index unchanged.
     {
         QFile idx(m.path);require(idx.open(QIODevice::ReadOnly)&&U64(idx.size())==m.indexBytes&&hashSegment(idx,0,m.indexBytes,nullptr,nullptr,pg,"Rechecking source index")==m.headerHash,

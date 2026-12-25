@@ -171,6 +171,33 @@ export interface ExportArtifactResult {
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
 export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
+export function checkMoexStagingAllowed(
+  archive: ParsedMoEXArchive,
+  model: Pick<UnifiedModel, 'isReadOnly'> | null,
+): { allowed: true } | { allowed: false; reason: string } {
+  if (archive.nativeFormat?.readOnly || archive.nativeFormat?.rawManifest?.canStage === false) {
+    const verLabel = archive.nativeFormat ? `MOEX v${archive.nativeFormat.version}` : 'read-only MOEX';
+    const profileLabel = archive.nativeFormat?.profile ? ` (${archive.nativeFormat.profile})` : '';
+    return {
+      allowed: false,
+      reason: `Read-only native ${verLabel}${profileLabel} archive cannot be staged in the browser workbench.`,
+    };
+  }
+  if (!model) {
+    return {
+      allowed: false,
+      reason: 'Load a routed MoE model first to inject a .moex expert.',
+    };
+  }
+  if (model.isReadOnly) {
+    return {
+      allowed: false,
+      reason: 'Active model is read-only; expert staging into this model is disabled.',
+    };
+  }
+  return { allowed: true };
+}
+
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>('inkling_26b_nvfp4');
@@ -3225,6 +3252,11 @@ export function useWeightLabStore() {
       targetLayerIndex: number,
       targetExpertIndex: number,
     ): Promise<boolean> => {
+      const stagingGuard = checkMoexStagingAllowed(archive, model);
+      if (!stagingGuard.allowed) {
+        showToast('warn', stagingGuard.reason);
+        return false;
+      }
       if (!model || !moeArchitecture) {
         showToast('error', 'Load a routed MoE model first to inject a .moex expert.');
         return false;

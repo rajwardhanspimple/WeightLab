@@ -3245,8 +3245,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 70039,
-        "sha": "ba608891c0cc72e3cf1a4f757408d2bbbb23dd8c"
+        "size": 71130,
+        "sha": "9e5d9afb1074567c2fe25965bd154f2bf15ef804"
       }
     },
     {
@@ -3584,7 +3584,13 @@
       "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
       "mode": "100644",
       "size": 6491,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/router-dialog.inc",
+        "sha": "58571ffa4129f47f318e3be0dc77814801839c30",
+        "mode": "100644",
+        "size": 7616
+      }
     },
     {
       "path": "studio-native/src/router-factorial-core.inc",
@@ -3670,8 +3676,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 87441,
+        "sha": "f603b2625f6ab9e68ec14cce59ac7cd08527402a"
       }
     },
     {
@@ -3744,8 +3750,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 21818,
-        "sha": "e38b2819e3700967aebd31f1e7424337e9f2e8c2"
+        "size": 22056,
+        "sha": "9806f4a0bba8ced0ccd632a47980f4b86e7444ff"
       }
     },
     {
@@ -3753,14 +3759,26 @@
       "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b",
       "mode": "100644",
       "size": 6691,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/transfer-review.cpp",
+        "sha": "6a576085825fa7f54ba2a87841773dc7866e737f",
+        "mode": "100644",
+        "size": 7264
+      }
     },
     {
       "path": "studio-native/src/transfer-review.hpp",
       "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4",
       "mode": "100644",
       "size": 260,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/transfer-review.hpp",
+        "sha": "fd6fcd6f0720340d6ea32bd634694a0a20e462d0",
+        "mode": "100644",
+        "size": 365
+      }
     },
     {
       "path": "studio-native/src/transfer-tests.inc",
@@ -6080,8 +6098,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 70039,
-        "sha": "ba608891c0cc72e3cf1a4f757408d2bbbb23dd8c"
+        "size": 71130,
+        "sha": "9e5d9afb1074567c2fe25965bd154f2bf15ef804"
       }
     },
     {
@@ -6422,7 +6440,13 @@
       "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
       "mode": "100644",
       "size": 6491,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/router-dialog.inc",
+        "sha": "58571ffa4129f47f318e3be0dc77814801839c30",
+        "mode": "100644",
+        "size": 7616
+      }
     },
     {
       "path": "studio-native/src/router-factorial-core.inc",
@@ -6503,8 +6527,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 87441,
+        "sha": "f603b2625f6ab9e68ec14cce59ac7cd08527402a"
       }
     },
     {
@@ -6571,8 +6595,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 21818,
-        "sha": "e38b2819e3700967aebd31f1e7424337e9f2e8c2"
+        "size": 22056,
+        "sha": "9806f4a0bba8ced0ccd632a47980f4b86e7444ff"
       }
     },
     {
@@ -6580,14 +6604,26 @@
       "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b",
       "mode": "100644",
       "size": 6691,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/transfer-review.cpp",
+        "sha": "6a576085825fa7f54ba2a87841773dc7866e737f",
+        "mode": "100644",
+        "size": 7264
+      }
     },
     {
       "path": "studio-native/src/transfer-review.hpp",
       "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4",
       "mode": "100644",
       "size": 260,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/transfer-review.hpp",
+        "sha": "fd6fcd6f0720340d6ea32bd634694a0a20e462d0",
+        "mode": "100644",
+        "size": 365
+      }
     },
     {
       "path": "studio-native/src/transfer-tests.inc",
@@ -11359,8 +11395,8 @@
         {
           "path": "src/core/moex.test.ts",
           "mode": "100644",
-          "size": 26679,
-          "sha": "1f1f88d909d7104708e46072afe2bce0d374523d"
+          "size": 31923,
+          "sha": "0637f89a90ba892b89f48392a99768241a4b5421"
         }
       ]
     },
@@ -11393,8 +11429,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 108415,
-          "sha": "7baa477e21371d5b7e9664206fac1fc6218282d5"
+          "size": 109376,
+          "sha": "af58c9bab299f4a48e11cf725f2ac71a1a971fdc"
         }
       ]
     },
@@ -12090,8 +12126,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 177927,
+          "sha": "a0aeb9948add25e827142af69cbc4c6d6f7cd090"
         }
       ]
     },
@@ -12367,7 +12403,7 @@
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
       "size": 5820,
-      "sha": "f11abf7fd49a2a2cbb5412712eb97d8ceef5eac0"
+      "sha": "eefef51eebeb5583bdd251f966bc08257aa0e77c"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12846,16 +12882,16 @@
     },
     {
       "path": "studio-native/src/sharded-cow.inc",
-      "sha": "f55e33ac60d4e53651e56cdeb55c13271fa269ea",
+      "sha": "72f7a5bdf6fa5a1b4d55b47b291796ecd1ca7094",
       "mode": "100644",
-      "size": 12991,
+      "size": 13923,
       "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     },
     {
       "path": "studio-native/src/sharded-cow-tests.inc",
-      "sha": "4a48185d6dfa50c936e2e8c3a36f05af3598aec8",
+      "sha": "39b708c7c5883ab53b89794db159cdb95da481fe",
       "mode": "100644",
-      "size": 43877,
+      "size": 54753,
       "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     }
   ],

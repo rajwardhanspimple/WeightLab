@@ -482,24 +482,30 @@ int main(int argc,char**argv){
     bool ok=false;int layer=args[3].toInt(&ok);if(!ok)return 2;try{auto b=knownGraniteBinding(args[2],layer);std::cout<<QJsonDocument(b.source).toJson(QJsonDocument::Indented).toStdString();return 0;}
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
+  auto takeFlag=[](QStringList&list,const QString&flag){const bool found=list.contains(flag);list.removeAll(flag);return found;};
   if(argc>=2&&(QByteArray(argv[1])=="--plan-router-redirect"||QByteArray(argv[1])=="--apply-router-redirect")){
     QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-router-redirect";
-    if(v.size()!=(apply?8:6)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors\n";return 2;}
+    const bool copyUntouched=takeFlag(v,"--copy-untouched-shards");
+    if(v.size()!=(apply?8:6)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B [--copy-untouched-shards], or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]\n";return 2;}
     bool yes=false,also=false;auto a=v[4].toInt(&yes),b=v[5].toInt(&also);if(!yes||!also)return 2;
-    try{auto o=reindexSlots(v[2],readBinding(v[3]),a,b,apply?v[7]:QString{},apply?v[6]:QString{}, {},true);std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+    try{auto o=reindexSlots(v[2],readBinding(v[3]),a,b,apply?v[7]:QString{},apply?v[6]:QString{}, {},true,copyUntouched);std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
-  if(argc>=2&&QByteArray(argv[1])=="--plan-reindex"){
-    QCoreApplication cli(argc,argv);const auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B\n";return 2;}
+  if(argc>=2&&(QByteArray(argv[1])=="--plan-reindex"||QByteArray(argv[1])=="--apply-reindex")){
+    QCoreApplication cli(argc,argv);auto args=cli.arguments();const bool apply=args[1]=="--apply-reindex";
+    const bool copyUntouched=takeFlag(args,"--copy-untouched-shards");
+    if(args.size()!=(apply?8:6)){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B [--copy-untouched-shards], or --apply-reindex TARGET BINDING SLOT_A SLOT_B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]\n";return 2;}
     bool okA=false,okB=false;int a=args[4].toInt(&okA),b=args[5].toInt(&okB);if(!okA||!okB)return 2;
-    try{const auto p=reindexSlots(args[2],readBinding(args[3]),a,b);std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}
+    try{const auto p=reindexSlots(args[2],readBinding(args[3]),a,b,apply?args[7]:QString{},apply?args[6]:QString{},{},false,copyUntouched);std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
-  // Read-only pipeline entry point: no window system or writable output is required.
-  if(argc>=2&&QByteArray(argv[1])=="--plan-transfer"){
-    QCoreApplication cli(argc,argv);const auto args=cli.arguments();
-    if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT\n";return 2;}
+  // Read-only / staged pipeline entry point: no window system is required.
+  if(argc>=2&&(QByteArray(argv[1])=="--plan-transfer"||QByteArray(argv[1])=="--apply-transfer")){
+    QCoreApplication cli(argc,argv);auto args=cli.arguments();const bool apply=args[1]=="--apply-transfer";
+    const bool allowCrossArch=takeFlag(args,"--allow-cross-arch");
+    const bool copyUntouched=takeFlag(args,"--copy-untouched-shards");
+    if(args.size()!=(apply?8:6)){std::cerr<<"Usage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards], or --apply-transfer ARCHIVE.moex TARGET TARGET.binding.json SLOT MANIFEST_SHA NEW_OUTPUT [--allow-cross-arch] [--copy-untouched-shards]\n";return 2;}
     bool ok=false;int slot=args[5].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
-    try{auto p=transferExpert(args[2],args[3],readBinding(args[4]),slot);
+    try{auto p=transferExpert(args[2],args[3],readBinding(args[4]),slot,apply?args[7]:QString{},apply?args[6]:QString{},{},allowCrossArch,copyUntouched);
         std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return p.allowed?0:3;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
