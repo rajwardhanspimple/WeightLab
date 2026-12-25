@@ -66,14 +66,51 @@ export function registerPatchRecords({
   return true;
 }
 
+export interface TensorRevisionTracker {
+  /** Monotonic revision token for `tensorName` (changes on per-tensor edits or global resets). */
+  get(tensorName: string): string;
+  /** Advance the revision for a single tensor, invalidating stale in-flight edits on that tensor only. */
+  bump(tensorName: string): number;
+  /** Advance the global epoch, invalidating in-flight edits across all tensors (undo/redo/revert/model switch). */
+  bumpAll(): number;
+}
+
+/**
+ * Tracks per-tensor edit revisions alongside a global history/model epoch so
+ * delayed async bulk operations can detect any concurrent edit on the same
+ * tensor (e.g. single-cell, bit/byte, precision promotion, or another bulk edit)
+ * as well as undo/redo/revert/model-switch resets.
+ */
+export function createTensorRevisionTracker(): TensorRevisionTracker {
+  let globalEpoch = 0;
+  const perTensor = new Map<string, number>();
+
+  return {
+    get(tensorName: string): string {
+      return `${globalEpoch}:${perTensor.get(tensorName) ?? 0}`;
+    },
+    bump(tensorName: string): number {
+      const next = (perTensor.get(tensorName) ?? 0) + 1;
+      perTensor.set(tensorName, next);
+      return next;
+    },
+    bumpAll(): number {
+      globalEpoch += 1;
+      perTensor.clear();
+      return globalEpoch;
+    },
+  };
+}
+
 export interface ExecutePatchGuardedEditOptions {
   getLoadedPatchAlgebra: () => PatchAlgebraLike | null;
   loadPatchAlgebra: () => Promise<PatchAlgebraLike>;
   ledgerRef: PatchLedgerRef;
-  getEpoch: () => number;
+  getEpoch: () => number | string;
   buildPatchRecords: (pa: PatchAlgebraLike) => PatchRecord[];
   commit: (records: PatchRecord[]) => void;
   onToast: (kind: ToastKind, text: string) => void;
+  staleToastMessage?: string;
 }
 
 /**
@@ -83,7 +120,8 @@ export interface ExecutePatchGuardedEditOptions {
  * - Never writes overlays or journal entries while `patchAlgebra` is still loading.
  * - Aborts cleanly (returning `false`) if `loadPatchAlgebra()` rejects.
  * - Aborts cleanly (returning `false`) if `getEpoch()` changes while loading
- *   (e.g. model switch, undo, redo, or revert occurred mid-load).
+ *   (e.g. a newer single-cell/bulk edit on the same tensor, model switch, undo,
+ *   redo, or revert occurred mid-load).
  * - Aborts cleanly (returning `false`) if `registerPatchRecords()` detects a conflict.
  */
 export async function executePatchGuardedEdit({
@@ -94,6 +132,7 @@ export async function executePatchGuardedEdit({
   buildPatchRecords,
   commit,
   onToast,
+  staleToastMessage,
 }: ExecutePatchGuardedEditOptions): Promise<boolean> {
   const startEpoch = getEpoch();
   let pa = getLoadedPatchAlgebra();
@@ -110,6 +149,9 @@ export async function executePatchGuardedEdit({
   }
 
   if (getEpoch() !== startEpoch) {
+    if (staleToastMessage) {
+      onToast('warn', staleToastMessage);
+    }
     return false;
   }
 

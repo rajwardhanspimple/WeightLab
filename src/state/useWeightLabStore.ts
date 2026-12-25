@@ -127,6 +127,7 @@ import type { PatchRecord } from '../core/patchAlgebra';
 import type { ByotTelemetry } from '../core/byotTelemetry';
 import type { HopeSolveResult } from '../core/hopeSolver';
 import {
+  createTensorRevisionTracker,
   executePatchGuardedEdit,
   registerPatchRecords,
   type PatchAlgebraLike,
@@ -200,6 +201,10 @@ export function useWeightLabStore() {
 
   // Copy-on-Write overlays (original model stays strictly immutable)
   const [floatOverlays, setFloatOverlays] = useState<Map<string, Float32Array>>(new Map());
+  const floatOverlaysRef = useRef<Map<string, Float32Array>>(floatOverlays);
+  useEffect(() => {
+    floatOverlaysRef.current = floatOverlays;
+  }, [floatOverlays]);
   const [rawOverlays, setRawOverlays] = useState<Map<string, Uint8Array>>(new Map());
   const rawOverlaysRef = useRef<Map<string, Uint8Array>>(rawOverlays);
   useEffect(() => {
@@ -255,7 +260,7 @@ export function useWeightLabStore() {
   // Phase 5 (WP 5.2): rebuilt deterministically from the journal via rebuildPatchLedger() on
   // undo, redo, revertTensor, and activateModel so undone/reverted edits never cause stale aborts.
   const activationSeqRef = useRef(0);
-  const editEpochRef = useRef(0);
+  const tensorRevisionsRef = useRef(createTensorRevisionTracker());
   const patchLedgerRef = useRef<PatchRecord[]>([]);
   const registerPatches = useCallback(
     (records: PatchRecord[], paOverride?: PatchAlgebraLike): boolean =>
@@ -397,9 +402,10 @@ export function useWeightLabStore() {
       setMoeHealthReport(null);
       setMoeHydrationRequested(false);
       setFloatOverlays(new Map());
+      floatOverlaysRef.current = new Map();
       setRawOverlays(new Map());
       rawOverlaysRef.current = new Map();
-      editEpochRef.current += 1;
+      tensorRevisionsRef.current.bumpAll();
       setPromotedDtypes(new Map());
       setExpertSliceOverlays(new Map());
       setLayerBinaryOverrides(new Map());
@@ -869,6 +875,20 @@ export function useWeightLabStore() {
     [modelTensorByName, rawOverlays, hydrationRevision],
   );
 
+  // Ref-backed getters for edit paths so rapid synchronous or post-await edits
+  // always observe the latest committed float/raw overlays without stale closures.
+  const getLatestFloats = useCallback(
+    (tensorName: string): Float32Array =>
+      floatOverlaysRef.current.get(tensorName) ?? getResolvedFloats(tensorName),
+    [getResolvedFloats],
+  );
+
+  const getLatestRawBytes = useCallback(
+    (tensorName: string): Uint8Array =>
+      rawOverlaysRef.current.get(tensorName) ?? getResolvedRawBytes(tensorName),
+    [getResolvedRawBytes],
+  );
+
   const getResolvedDtype = useCallback(
     (tensorName: string): string => {
       const prom = promotedDtypes.get(tensorName);
@@ -1024,8 +1044,8 @@ export function useWeightLabStore() {
       const spec = getDtypeSpecForName(dtype);
       if (!spec.supportsBitEdit) return;
 
-      const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
-      const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
+      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
+      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const flatIdx = selectedRegion.outerIndex * rows * cols + selectedCell.row * cols + selectedCell.col;
       const bpb = spec.bytesPerBlock;
@@ -1042,6 +1062,9 @@ export function useWeightLabStore() {
 
       const delta = Math.abs(nextBits.decodedValue - floatBefore[flatIdx]);
 
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(activeTensor.name, rawAfter);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(activeTensor.name, floatAfter);
+      tensorRevisionsRef.current.bump(activeTensor.name);
       setRawOverlays((prev) => new Map(prev).set(activeTensor.name, rawAfter));
       setFloatOverlays((prev) => new Map(prev).set(activeTensor.name, floatAfter));
       pushJournal({
@@ -1061,7 +1084,7 @@ export function useWeightLabStore() {
         showToast('warn', `Non-finite ${nextBits.isNaN ? 'NaN' : '±Inf'} created at [${selectedCell.row}, ${selectedCell.col}]`);
       }
     },
-    [model, activeTensor, getResolvedDtype, getResolvedRawBytes, getResolvedFloats, selectedRegion.outerIndex, selectedCell, pushJournal, showToast],
+    [model, activeTensor, getResolvedDtype, getLatestRawBytes, getLatestFloats, selectedRegion.outerIndex, selectedCell, pushJournal, showToast],
   );
 
   // ---- Mode 1B: Raw GGUF Quantized Block Field Edit (Zero-Bleed Nibble or Blast-Radius Scale) ----
@@ -1069,8 +1092,8 @@ export function useWeightLabStore() {
     (fieldId: string, newValue: number) => {
       if (!model || !activeTensor || !activeBlockInspection || model.isReadOnly) return;
       const dtype = getResolvedDtype(activeTensor.name);
-      const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
-      const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
+      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
+      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
 
       const patched = patchQuantizedBlockField(activeBlockInspection, fieldId, newValue);
       const rawAfter = new Uint8Array(rawBefore);
@@ -1083,6 +1106,9 @@ export function useWeightLabStore() {
         floatAfter[blockStartElem + i] = patched.afterValues[i];
       }
 
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(activeTensor.name, rawAfter);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(activeTensor.name, floatAfter);
+      tensorRevisionsRef.current.bump(activeTensor.name);
       setRawOverlays((prev) => new Map(prev).set(activeTensor.name, rawAfter));
       setFloatOverlays((prev) => new Map(prev).set(activeTensor.name, floatAfter));
 
@@ -1107,7 +1133,7 @@ export function useWeightLabStore() {
       });
       showToast('success', `Patched ${fieldId}: ${patched.affectedCount} weight(s) affected (max |Δ| = ${patched.maxAbsDelta.toExponential(2)})`);
     },
-    [model, activeTensor, activeBlockInspection, getResolvedDtype, getResolvedRawBytes, getResolvedFloats, pushJournal, showToast],
+    [model, activeTensor, activeBlockInspection, getResolvedDtype, getLatestRawBytes, getLatestFloats, pushJournal, showToast],
   );
 
   // ---- Mode 1C: Direct Raw Tensor Byte / Single Bit Edit (from 3D Tensor Binary & Code Editor) ----
@@ -1116,7 +1142,7 @@ export function useWeightLabStore() {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
       if (!rec) return;
-      const rawBefore = new Uint8Array(getResolvedRawBytes(tensorName));
+      const rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
       if (byteIndex < 0 || byteIndex >= rawBefore.byteLength) return;
 
       const clamped = Math.max(0, Math.min(255, Math.round(newByteValue))) & 0xff;
@@ -1125,7 +1151,7 @@ export function useWeightLabStore() {
 
       const dtype = getResolvedDtype(tensorName);
       const spec = getDtypeSpecForName(dtype);
-      const floatBefore = new Float32Array(getResolvedFloats(tensorName));
+      const floatBefore = new Float32Array(getLatestFloats(tensorName));
 
       const rawAfter = new Uint8Array(rawBefore);
       rawAfter[byteIndex] = clamped;
@@ -1161,6 +1187,9 @@ export function useWeightLabStore() {
         blastCoords.push([Math.floor(idx / Math.max(1, cols)), idx % Math.max(1, cols)]);
       }
 
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawAfter);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, floatAfter);
+      tensorRevisionsRef.current.bump(tensorName);
       setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
       setFloatOverlays((prev) => new Map(prev).set(tensorName, floatAfter));
       setBlastRadiusCoords(blastCoords);
@@ -1190,12 +1219,12 @@ export function useWeightLabStore() {
         showToast('success', `Byte #${byteIndex} patched 0x${oldHex}→0x${newHex} (${Math.max(1, affectedCount)} weight${affectedCount === 1 ? '' : 's'} updated)`);
       }
     },
-    [model, getResolvedRawBytes, getResolvedDtype, getResolvedFloats, pushJournal, showToast],
+    [model, getLatestRawBytes, getResolvedDtype, getLatestFloats, pushJournal, showToast],
   );
 
   const flipRawTensorBit = useCallback(
     (tensorName: string, byteIndex: number, bitIndexFromMsb: number) => {
-      const raw = getResolvedRawBytes(tensorName);
+      const raw = getLatestRawBytes(tensorName);
       if (byteIndex < 0 || byteIndex >= raw.byteLength) return;
       const bitPos = Math.max(0, Math.min(7, bitIndexFromMsb));
       const mask = 1 << (7 - bitPos);
@@ -1209,7 +1238,7 @@ export function useWeightLabStore() {
         `Flipped ${tensorName} byte #${byteIndex} bit b${7 - bitPos} → ${nextBit} (0x${oldByte.toString(16).toUpperCase().padStart(2, '0')}→0x${nextByte.toString(16).toUpperCase().padStart(2, '0')})`,
       );
     },
-    [getResolvedRawBytes, patchRawTensorByte],
+    [getLatestRawBytes, patchRawTensorByte],
   );
 
   // Helper: commit modified Float32Array with single-block or full-tensor re-encoding
@@ -1241,11 +1270,12 @@ export function useWeightLabStore() {
         getLoadedPatchAlgebra,
         loadPatchAlgebra,
         ledgerRef: patchLedgerRef,
-        getEpoch: () => editEpochRef.current,
+        getEpoch: () => tensorRevisionsRef.current.get(tensorName),
         onToast: showToast,
+        staleToastMessage: `Bulk edit on ${tensorName} was skipped because a newer edit occurred while loading the patch verifier.`,
         buildPatchRecords: (pa) => {
-          floatBefore = new Float32Array(getResolvedFloats(tensorName));
-          rawBefore = new Uint8Array(rawOverlaysRef.current.get(tensorName) ?? getResolvedRawBytes(tensorName));
+          floatBefore = new Float32Array(getLatestFloats(tensorName));
+          rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
 
           // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
           const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype);
@@ -1292,6 +1322,8 @@ export function useWeightLabStore() {
           }
 
           rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawAfter);
+          floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, reDecoded);
+          tensorRevisionsRef.current.bump(tensorName);
           setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
           setFloatOverlays((prev) => new Map(prev).set(tensorName, reDecoded));
 
@@ -1316,7 +1348,7 @@ export function useWeightLabStore() {
         },
       });
     },
-    [model, windowedTensors, getResolvedDtype, getResolvedFloats, getResolvedRawBytes, pushJournal, showToast],
+    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, pushJournal, showToast],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1328,8 +1360,8 @@ export function useWeightLabStore() {
       const dtype=getResolvedDtype(activeTensor.name);
       if(isWideSourceScalar(dtype)){showToast("error","Wide scalar numeric edits would round through Float32 preview; use exact raw bits/bytes");return;}
       const spec = getDtypeSpecForName(dtype);
-      const floatBefore = new Float32Array(getResolvedFloats(activeTensor.name));
-      const rawBefore = new Uint8Array(getResolvedRawBytes(activeTensor.name));
+      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
+      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
 
       if(!storedBlockAddress(activeTensor.logicalShape,dtype,row,col,selectedRegion.outerIndex,rawBefore.length)||flatIdx>=floatBefore.length){showToast("error","Selected cell has no complete own source block; no edit applied");return;}
       const beforeVal=floatBefore[flatIdx];
@@ -1379,6 +1411,9 @@ export function useWeightLabStore() {
       }
 
       const delta = Math.abs(floatAfter[flatIdx] - beforeVal);
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(activeTensor.name, rawAfter);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(activeTensor.name, floatAfter);
+      tensorRevisionsRef.current.bump(activeTensor.name);
       setRawOverlays((prev) => new Map(prev).set(activeTensor.name, rawAfter));
       setFloatOverlays((prev) => new Map(prev).set(activeTensor.name, floatAfter));
       pushJournal({
@@ -1394,7 +1429,7 @@ export function useWeightLabStore() {
         afterRaw: rawAfter,
       });
     },
-    [model, activeTensor, selectedRegion.outerIndex, getResolvedDtype, getResolvedFloats, getResolvedRawBytes, pushJournal],
+    [model, activeTensor, selectedRegion.outerIndex, getResolvedDtype, getLatestFloats, getLatestRawBytes, pushJournal, showToast],
   );
 
   // ---- Mode 2B: Bulk Mathematical Transforms ----
@@ -1407,7 +1442,7 @@ export function useWeightLabStore() {
         scope === 'tensor'
           ? { rowStart: 0, rowEnd: rows - 1, colStart: 0, colEnd: cols - 1, outerIndex: selectedRegion.outerIndex }
           : selectedRegion;
-      const cur = getResolvedFloats(activeTensor.name);
+      const cur = getLatestFloats(activeTensor.name);
       const res = applyBulkOp(cur, activeTensor.logicalShape, region, op);
       if (res.affectedCount === 0) {
         showToast('info', 'No weights changed under current transform parameters.');
@@ -1437,7 +1472,7 @@ export function useWeightLabStore() {
         showToast('success', `${labelMap[op.kind]} applied to ${res.affectedCount.toLocaleString()} weights`);
       }
     },
-    [model, activeTensor, selectedRegion, getResolvedFloats, commitFloatEdit, showToast],
+    [model, activeTensor, selectedRegion, getLatestFloats, getResolvedDtype, commitFloatEdit, showToast],
   );
 
   // ---- Mode 3: Precision Promotion (F16 / Q8_0) ----
@@ -1455,12 +1490,15 @@ export function useWeightLabStore() {
         return;
       }
       const beforeProm = promotedDtypes.get(tensorName) ?? null;
-      const floatBefore = new Float32Array(getResolvedFloats(tensorName));
-      const rawBefore = new Uint8Array(getResolvedRawBytes(tensorName));
+      const floatBefore = new Float32Array(getLatestFloats(tensorName));
+      const rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
       const rawAfter = encodeFloat32ToTensorBytes(floatBefore, targetDtype);
       const floatAfter = decodeTensorBytesToFloat32(rawAfter, targetDtype, rec.elementCount);
 
       setPromotedDtypes((prev) => new Map(prev).set(tensorName, targetDtype));
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawAfter);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, floatAfter);
+      tensorRevisionsRef.current.bump(tensorName);
       setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
       setFloatOverlays((prev) => new Map(prev).set(tensorName, floatAfter));
 
@@ -1480,7 +1518,7 @@ export function useWeightLabStore() {
       });
       showToast('success', `Promoted ${tensorName} to ${targetDtype}`);
     },
-    [model, windowedTensors, promotedDtypes, getResolvedFloats, getResolvedRawBytes, pushJournal, showToast],
+    [model, windowedTensors, promotedDtypes, getLatestFloats, getLatestRawBytes, getResolvedDtype, pushJournal, showToast],
   );
 
   // ---- Attention-Head & Layer Ablation ----
@@ -1495,7 +1533,7 @@ export function useWeightLabStore() {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
       if (!rec) return;
-      const cur = getResolvedFloats(tensorName);
+      const cur = getLatestFloats(tensorName);
       const res = applyHeadAblation(cur, rec.logicalShape, headCount, headIndices, retentionFactor, axis);
       if (res.affectedCount === 0) {
         showToast('info', 'Selected heads are already at target attenuation.');
@@ -1515,7 +1553,7 @@ export function useWeightLabStore() {
         showToast('success', `${actionLabel} ${headIndices.length} head(s) on ${tensorName}`);
       }
     },
-    [model, getResolvedFloats, commitFloatEdit, showToast],
+    [model, getLatestFloats, commitFloatEdit, showToast],
   );
 
   // ---- Offline Gradients & Optimizer-State Workbench ----
@@ -1584,7 +1622,7 @@ export function useWeightLabStore() {
         const g = getGradientFloats(name);
         const rec = model.tensors.find((t) => t.name === name);
         if (!g || !rec) continue;
-        const w = getResolvedFloats(name);
+        const w = getLatestFloats(name);
         const step = applyOfflineGradientStep(w, g, learningRate);
         if (step.affectedCount > 0) {
           const committed = await commitFloatEdit(
@@ -1603,7 +1641,7 @@ export function useWeightLabStore() {
         showToast('success', `Committed offline gradient step (η=${learningRate}) across ${applied} tensor(s)`);
       }
     },
-    [model, gradModel, getGradientFloats, getResolvedFloats, commitFloatEdit, showToast],
+    [model, gradModel, getGradientFloats, getLatestFloats, commitFloatEdit, showToast],
   );
 
   // ---- Two-Model Diff & Merge ----
@@ -1667,7 +1705,7 @@ export function useWeightLabStore() {
         const recA = model.tensors.find((t) => t.name === name);
         const recB = compareModel.tensors.find((t) => t.name === name);
         if (!recA || !recB || recA.logicalShape.join('x') !== recB.logicalShape.join('x')) continue;
-        const a = getResolvedFloats(name);
+        const a = getLatestFloats(name);
         const b = getCompareFloats(name);
         const merged = mergeTensorArrays(a, b, method, alpha);
         let maxD = 0;
@@ -1690,7 +1728,7 @@ export function useWeightLabStore() {
         showToast('success', `Applied ${method.toUpperCase()} merge (α=${alpha.toFixed(2)}) to ${mergedCount} tensor(s)`);
       }
     },
-    [model, compareModel, getResolvedFloats, getCompareFloats, commitFloatEdit, showToast],
+    [model, compareModel, getLatestFloats, getCompareFloats, commitFloatEdit, showToast],
   );
 
   // ---- Metadata KV Editing ----
@@ -3396,7 +3434,7 @@ export function useWeightLabStore() {
 
   // ---- Undo / Redo / Revert Tensor ----
   const undo = useCallback(() => {
-    editEpochRef.current += 1;
+    tensorRevisionsRef.current.bumpAll();
     if (journal.length === 0) return;
     const [top, ...rest] = journal;
     setJournal(rest);
@@ -3409,9 +3447,11 @@ export function useWeightLabStore() {
     } else if (top.editMode === 'moe_edit' || top.editMode === 'moe_paste' || top.editMode === 'revert_tensor') {
       if (top.editMode === 'revert_tensor') {
         if (top.beforeFloat) {
+          floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(top.tensorName, top.beforeFloat);
           setFloatOverlays((prev) => new Map(prev).set(top.tensorName, top.beforeFloat!));
         }
         if (top.beforeRaw) {
+          rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(top.tensorName, top.beforeRaw);
           setRawOverlays((prev) => new Map(prev).set(top.tensorName, top.beforeRaw!));
         }
         if (top.beforePromotedDtype) {
@@ -3474,6 +3514,7 @@ export function useWeightLabStore() {
       setHydrationRevision((r) => r + 1);
     } else {
       if (top.beforeFloat) {
+        floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(top.tensorName, top.beforeFloat);
         setFloatOverlays((prev) => {
           const next = new Map(prev);
           next.set(top.tensorName, top.beforeFloat!);
@@ -3481,6 +3522,7 @@ export function useWeightLabStore() {
         });
       }
       if (top.beforeRaw) {
+        rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(top.tensorName, top.beforeRaw);
         setRawOverlays((prev) => {
           const next = new Map(prev);
           next.set(top.tensorName, top.beforeRaw!);
@@ -3500,7 +3542,7 @@ export function useWeightLabStore() {
   }, [journal, showToast]);
 
   const redo = useCallback(() => {
-    editEpochRef.current += 1;
+    tensorRevisionsRef.current.bumpAll();
     if (redoStack.length === 0) return;
     const [top, ...rest] = redoStack;
     const nextJournal = [top, ...journal];
@@ -3513,6 +3555,16 @@ export function useWeightLabStore() {
       setMetadataState(top.afterMetadata);
     } else if (top.editMode === 'moe_edit' || top.editMode === 'moe_paste' || top.editMode === 'revert_tensor') {
       if (top.editMode === 'revert_tensor') {
+        if (floatOverlaysRef.current.has(top.tensorName)) {
+          const next = new Map(floatOverlaysRef.current);
+          next.delete(top.tensorName);
+          floatOverlaysRef.current = next;
+        }
+        if (rawOverlaysRef.current.has(top.tensorName)) {
+          const next = new Map(rawOverlaysRef.current);
+          next.delete(top.tensorName);
+          rawOverlaysRef.current = next;
+        }
         setFloatOverlays((prev) => {
           const next = new Map(prev);
           next.delete(top.tensorName);
@@ -3577,9 +3629,11 @@ export function useWeightLabStore() {
       setHydrationRevision((r) => r + 1);
     } else {
       if (top.afterFloat) {
+        floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(top.tensorName, top.afterFloat);
         setFloatOverlays((prev) => new Map(prev).set(top.tensorName, top.afterFloat!));
       }
       if (top.afterRaw) {
+        rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(top.tensorName, top.afterRaw);
         setRawOverlays((prev) => new Map(prev).set(top.tensorName, top.afterRaw!));
       }
       if (top.editMode === 'promote_dtype' && top.afterPromotedDtype) {
@@ -3591,8 +3645,8 @@ export function useWeightLabStore() {
 
   const revertTensor = useCallback(
     (tensorName: string) => {
-      const beforeFloat = floatOverlays.get(tensorName);
-      const beforeRaw = rawOverlays.get(tensorName);
+      const beforeFloat = floatOverlaysRef.current.get(tensorName) ?? floatOverlays.get(tensorName);
+      const beforeRaw = rawOverlaysRef.current.get(tensorName) ?? rawOverlays.get(tensorName);
       const beforePromotedDtype = promotedDtypes.get(tensorName) ?? null;
 
       const beforeLayerOverrides = new Map<string, CompositeByteSegment[] | undefined>();
@@ -3630,6 +3684,16 @@ export function useWeightLabStore() {
         return;
       }
 
+      if (floatOverlaysRef.current.has(tensorName)) {
+        const next = new Map(floatOverlaysRef.current);
+        next.delete(tensorName);
+        floatOverlaysRef.current = next;
+      }
+      if (rawOverlaysRef.current.has(tensorName)) {
+        const next = new Map(rawOverlaysRef.current);
+        next.delete(tensorName);
+        rawOverlaysRef.current = next;
+      }
       setFloatOverlays((prev) => {
         if (!prev.has(tensorName)) return prev;
         const next = new Map(prev);
@@ -3745,7 +3809,7 @@ export function useWeightLabStore() {
         beforeExpertBinaryDiffs: beforeExpertBinaryDiffs.size > 0 ? beforeExpertBinaryDiffs : undefined,
         afterExpertBinaryDiffs: afterExpertBinaryDiffs.size > 0 ? afterExpertBinaryDiffs : undefined,
       });
-      editEpochRef.current += 1;
+      tensorRevisionsRef.current.bumpAll();
       const paRevert = getLoadedPatchAlgebra();
       patchLedgerRef.current = paRevert ? paRevert.rebuildPatchLedger([revertEntry, ...journal]) : [];
 

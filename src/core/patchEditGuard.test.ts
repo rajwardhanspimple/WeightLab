@@ -3,18 +3,26 @@ import test from 'node:test';
 
 import * as realPatchAlgebra from './patchAlgebra';
 import {
+  createTensorRevisionTracker,
   executePatchGuardedEdit,
   registerPatchRecords,
   type PatchAlgebraLike,
   type PatchLedgerRef,
   type ToastKind,
 } from './patchEditGuard';
+import {
+  decodeTensorBytesToFloat32,
+  encodeFloat32ToTensorBytes,
+  encodeScalarFloatBytes,
+} from './quantCodecs';
 import type { PatchRecord } from './types';
 
 interface SimulatedJournalEntry {
   seq: number;
   tensorName: string;
   editMode: string;
+  beforeFloat?: Float32Array;
+  afterFloat?: Float32Array;
   beforeRaw: Uint8Array;
   afterRaw: Uint8Array;
   patchRecords?: PatchRecord[];
@@ -318,4 +326,175 @@ test('patchAlgebra import failure aborts edit without mutating state and allows 
   assert.equal(await triggerEdit('edit_retry_conflict', makeBytes(32, 19)), false);
   assert.equal(journal.length, 1);
   assert.deepEqual(rawOverlays.get('blk.0.weight'), okBytes);
+});
+
+test('delayed bulk operation rejects stale work when a newer single-cell edit lands and keeps float/raw undo snapshots synchronized', async () => {
+  const deferred = makeDeferred<PatchAlgebraLike>();
+  let loadedPa: PatchAlgebraLike | null = null;
+  const loadPatchAlgebra = () =>
+    deferred.promise.then((mod) => {
+      loadedPa = mod;
+      return mod;
+    });
+
+  const tensorA = 'blk.0.attn_q.weight';
+  const tensorB = 'blk.0.attn_k.weight';
+  const baseFloats = new Map<string, Float32Array>([
+    [tensorA, new Float32Array([1.0, 2.0, 3.0, 4.0])],
+    [tensorB, new Float32Array([5.0, 6.0, 7.0, 8.0])],
+  ]);
+  const baseRaws = new Map<string, Uint8Array>([
+    [tensorA, encodeFloat32ToTensorBytes(baseFloats.get(tensorA)!, 'F32')],
+    [tensorB, encodeFloat32ToTensorBytes(baseFloats.get(tensorB)!, 'F32')],
+  ]);
+
+  const floatOverlays = new Map<string, Float32Array>();
+  const rawOverlays = new Map<string, Uint8Array>();
+  const journal: SimulatedJournalEntry[] = [];
+  const ledgerRef: PatchLedgerRef = { current: [] };
+  const revisions = createTensorRevisionTracker();
+  const toasts: { kind: ToastKind; text: string }[] = [];
+  let seq = 1;
+
+  const getLatestFloats = (name: string): Float32Array =>
+    floatOverlays.get(name) ?? baseFloats.get(name)!;
+  const getLatestRaw = (name: string): Uint8Array =>
+    rawOverlays.get(name) ?? baseRaws.get(name)!;
+
+  const runDelayedBulkScale = (tensorName: string, factor: number) => {
+    const cur = getLatestFloats(tensorName);
+    const nextFloats = new Float32Array(cur.length);
+    for (let i = 0; i < cur.length; i++) nextFloats[i] = cur[i] * factor;
+
+    let floatBefore: Float32Array = new Float32Array(0);
+    let rawBefore: Uint8Array = new Uint8Array(0);
+    let rawAfter: Uint8Array = new Uint8Array(0);
+    let reDecoded: Float32Array = new Float32Array(0);
+
+    return executePatchGuardedEdit({
+      getLoadedPatchAlgebra: () => loadedPa,
+      loadPatchAlgebra,
+      ledgerRef,
+      getEpoch: () => revisions.get(tensorName),
+      onToast: (kind, text) => toasts.push({ kind, text }),
+      staleToastMessage: `Bulk edit on ${tensorName} was skipped because a newer edit occurred while loading the patch verifier.`,
+      buildPatchRecords: (pa) => {
+        floatBefore = new Float32Array(getLatestFloats(tensorName));
+        rawBefore = new Uint8Array(getLatestRaw(tensorName));
+        rawAfter = encodeFloat32ToTensorBytes(nextFloats, 'F32');
+        reDecoded = decodeTensorBytesToFloat32(rawAfter, 'F32', nextFloats.length);
+        return [pa.makePatchRecord(`bulk_${tensorName}_${seq}`, tensorName, 0, rawAfter, rawBefore)];
+      },
+      commit: (records) => {
+        rawOverlays.set(tensorName, rawAfter);
+        floatOverlays.set(tensorName, reDecoded);
+        revisions.bump(tensorName);
+        journal.unshift({
+          seq: seq++,
+          tensorName,
+          editMode: 'float_op',
+          beforeFloat: floatBefore,
+          afterFloat: reDecoded,
+          beforeRaw: rawBefore,
+          afterRaw: rawAfter,
+          patchRecords: records,
+        });
+      },
+    });
+  };
+
+  const editSingleCell = (tensorName: string, idx: number, newValue: number) => {
+    const floatBefore = new Float32Array(getLatestFloats(tensorName));
+    const rawBefore = new Uint8Array(getLatestRaw(tensorName));
+    const floatAfter = new Float32Array(floatBefore);
+    const rawAfter = new Uint8Array(rawBefore);
+    const encoded = encodeScalarFloatBytes(newValue, 'F32');
+    rawAfter.set(encoded, idx * 4);
+    floatAfter[idx] = decodeTensorBytesToFloat32(encoded, 'F32', 1)[0];
+
+    rawOverlays.set(tensorName, rawAfter);
+    floatOverlays.set(tensorName, floatAfter);
+    revisions.bump(tensorName);
+    journal.unshift({
+      seq: seq++,
+      tensorName,
+      editMode: 'float_op',
+      beforeFloat: floatBefore,
+      afterFloat: floatAfter,
+      beforeRaw: rawBefore,
+      afterRaw: rawAfter,
+    });
+  };
+
+  const undo = () => {
+    revisions.bumpAll();
+    const top = journal.shift();
+    if (!top) return;
+    if (top.beforeFloat) floatOverlays.set(top.tensorName, top.beforeFloat);
+    rawOverlays.set(top.tensorName, top.beforeRaw);
+    ledgerRef.current = loadedPa ? loadedPa.rebuildPatchLedger(journal) : [];
+  };
+
+  // 1. Start delayed bulk edits on tensorA (10x) and tensorB (2x) while patchAlgebra is loading
+  const bulkAPromise = runDelayedBulkScale(tensorA, 10);
+  const bulkBPromise = runDelayedBulkScale(tensorB, 2);
+
+  // 2. While both bulk edits are in flight, a single-cell edit lands on tensorA[1] = 99.5
+  editSingleCell(tensorA, 1, 99.5);
+
+  // 3. Resolve patchAlgebra and await both delayed bulk operations
+  deferred.resolve(realPatchAlgebra);
+  const [bulkAResult, bulkBResult] = await Promise.all([bulkAPromise, bulkBPromise]);
+
+  // Stale bulk edit on tensorA must be rejected; unrelated tensorB bulk edit must succeed
+  assert.equal(bulkAResult, false, 'delayed bulk edit on tensorA must abort after newer single-cell edit');
+  assert.equal(bulkBResult, true, 'delayed bulk edit on unrelated tensorB must not be cancelled');
+  assert.equal(
+    toasts.some((t) => t.kind === 'warn' && t.text.includes(tensorA)),
+    true,
+    'stale bulk edit should emit a warning toast',
+  );
+
+  // 4. Verify final cell values on tensorA preserve the single-cell edit in both float and raw overlays
+  const expectedA = [1.0, 99.5, 3.0, 4.0];
+  assert.deepEqual(Array.from(getLatestFloats(tensorA)), expectedA);
+  assert.deepEqual(
+    Array.from(decodeTensorBytesToFloat32(getLatestRaw(tensorA), 'F32', 4)),
+    expectedA,
+    'raw overlay on tensorA must decode to the exact same values as float overlay',
+  );
+
+  // Verify tensorB final values match its committed bulk scale
+  const expectedB = [10.0, 12.0, 14.0, 16.0];
+  assert.deepEqual(Array.from(getLatestFloats(tensorB)), expectedB);
+  assert.deepEqual(
+    Array.from(decodeTensorBytesToFloat32(getLatestRaw(tensorB), 'F32', 4)),
+    expectedB,
+  );
+
+  // 5. Verify float and raw undo snapshots in the journal stay strictly synchronized
+  const tensorAEntries = journal.filter((e) => e.tensorName === tensorA);
+  assert.equal(tensorAEntries.length, 1, 'only the single-cell edit should exist in journal for tensorA');
+  const cellEntry = tensorAEntries[0];
+  assert.deepEqual(Array.from(cellEntry.beforeFloat!), [1.0, 2.0, 3.0, 4.0]);
+  assert.deepEqual(
+    Array.from(decodeTensorBytesToFloat32(cellEntry.beforeRaw, 'F32', 4)),
+    Array.from(cellEntry.beforeFloat!),
+    'beforeRaw undo snapshot must match beforeFloat',
+  );
+  assert.deepEqual(Array.from(cellEntry.afterFloat!), expectedA);
+  assert.deepEqual(
+    Array.from(decodeTensorBytesToFloat32(cellEntry.afterRaw, 'F32', 4)),
+    Array.from(cellEntry.afterFloat!),
+    'afterRaw snapshot must match afterFloat',
+  );
+
+  // 6. Undo tensorB (top of journal) then undo tensorA single-cell edit; verify both float & raw restore cleanly
+  undo();
+  assert.deepEqual(Array.from(getLatestFloats(tensorB)), [5.0, 6.0, 7.0, 8.0]);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(getLatestRaw(tensorB), 'F32', 4)), [5.0, 6.0, 7.0, 8.0]);
+
+  undo();
+  assert.deepEqual(Array.from(getLatestFloats(tensorA)), [1.0, 2.0, 3.0, 4.0]);
+  assert.deepEqual(Array.from(decodeTensorBytesToFloat32(getLatestRaw(tensorA), 'F32', 4)), [1.0, 2.0, 3.0, 4.0]);
 });

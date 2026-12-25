@@ -119,6 +119,9 @@ test('patchEditGuard.ts has zero eager static runtime imports of patchAlgebra an
   );
   assert.match(storeSource, /executePatchGuardedEdit\(/);
   assert.match(storeSource, /registerPatchRecords\(/);
+  assert.match(storeSource, /createTensorRevisionTracker\(/);
+  assert.match(storeSource, /tensorRevisionsRef\.current\.bump\(/);
+  assert.match(storeSource, /tensorRevisionsRef\.current\.bumpAll\(/);
 });
 
 test('re-exports from hfLiveLoader, moeEngine, and wmapCodec remain backward-compatible', () => {
