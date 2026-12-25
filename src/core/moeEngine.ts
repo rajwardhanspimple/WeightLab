@@ -295,22 +295,8 @@ export interface MoECompatibilityReport {
   perProjection: Record<MoEProjectionKey, 'exact' | 'adapt' | 'missing'>;
 }
 
-export function makeExpertSliceKey(tensorName: string, expertIndex: number): string {
-  return `${tensorName}::expert::${expertIndex}`;
-}
-
-export function parseExpertSliceKey(key: string): { tensorName: string; expertIndex: number } | null {
-  const idx = key.lastIndexOf('::expert::');
-  if (idx < 0) return null;
-  const tensorName = key.slice(0, idx);
-  const expertIndex = Number.parseInt(key.slice(idx + 10), 10);
-  if (!Number.isFinite(expertIndex) || expertIndex < 0) return null;
-  return { tensorName, expertIndex };
-}
-
-export function makeExpertIdKey(layerIndex: number, expertIndex: number): string {
-  return `L${layerIndex}:E${expertIndex}`;
-}
+import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from './moeKeys';
+export { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey };
 
 function readMetaNumber(model: UnifiedModel, suffix: string): number | null {
   for (const entry of model.metadata) {
