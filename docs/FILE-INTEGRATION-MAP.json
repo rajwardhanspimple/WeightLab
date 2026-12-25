@@ -10622,8 +10622,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 11738,
-          "sha": "872eaa26d2e8664ab85ae653c247b032bad9e97a"
+          "size": 19787,
+          "sha": "25b53c0d902612cddb044588cb0adb388daca841"
         }
       ]
     },
@@ -12408,8 +12408,8 @@
     {
       "path": "src/core/readonlyNumericGrid.test.ts",
       "mode": "100644",
-      "size": 4612,
-      "sha": "62b46d4fa198f4d7f502e80c4a7471ec430de122"
+      "size": 8402,
+      "sha": "2c0fbeadef21baa49e4d9cc01f5fbea3aa3e5bdd"
     },
     {
       "path": "src/core/storageTopology.test.ts",
