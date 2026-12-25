@@ -43,6 +43,9 @@ import {
   type ByotTelemetry,
 } from '../core/byotTelemetry';
 import { solveHopePruning, type HopeSolveResult } from '../core/hopeSolver';
+import { InlineAlert } from './InlineAlert';
+import { useLiveAnnouncerControls } from './LiveAnnouncer';
+import { ProgressBar } from './ProgressBar';
 
 function byotDefaultPruneCount(arch: MoEArchitectureInfo, layerIndex: number): number {
   const experts =
@@ -121,6 +124,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   onSendRemediationToStrategy,
   onJumpToMixer,
 }) => {
+  const { announce, resetThrottle } = useLiveAnnouncerControls();
   const [triageScope, setTriageScope] = useState<'layer' | 'global'>('layer');
   const [triageCategory, setTriageCategory] = useState<'degrading' | 'redundant' | 'best' | 'all'>('degrading');
   const [scan, setScan] = useState<ExpertSpectralScan | null>(null);
@@ -169,16 +173,34 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   }, [onInspectDeepHealth, selectedLayer, selectedExpert]);
 
   const runLayerBatchScan = useCallback(async () => {
+    resetThrottle('moe-layer-scan');
     setLayerScanProgress({ done: 0, total: 12 });
+    announce(`Scanning layer ${selectedLayer} experts.`, {
+      politeness: 'polite',
+      throttleKey: 'moe-layer-scan',
+      progressPercent: 0,
+      milestoneStep: 25,
+    });
     try {
       const res = await onScanLayerDeepHealth(selectedLayer, (done, total) => {
         setLayerScanProgress({ done, total });
+        const pct = Math.round((done / Math.max(1, total)) * 100);
+        announce(`Layer ${selectedLayer} scan: ${done} of ${total} experts (${pct}%).`, {
+          politeness: 'polite',
+          throttleKey: 'moe-layer-scan',
+          progressPercent: pct,
+          milestoneStep: 25,
+        });
       });
       setLayerDeepScan(res);
+      if (res) {
+        announce(`Layer ${selectedLayer} scan complete. ${res.summaryText}`, 'polite');
+      }
     } finally {
       setLayerScanProgress(null);
+      resetThrottle('moe-layer-scan');
     }
-  }, [onScanLayerDeepHealth, selectedLayer]);
+  }, [onScanLayerDeepHealth, selectedLayer, announce, resetThrottle]);
 
   useEffect(() => {
     setLayerDeepScan((prev) => (prev && prev.layerIndex === selectedLayer ? prev : null));
@@ -212,44 +234,60 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
         setByotError(null);
         setHopeResult(null);
         setByotPruneCount(byotDefaultPruneCount(moeArchitecture, selectedLayer));
+        announce(`Loaded BYOT telemetry from ${file.name}.`, 'polite');
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        const errorText = `Failed to load BYOT telemetry: ${msg}`;
         setByotTelemetry(null);
         setByotFileName(null);
         setHopeResult(null);
-        setByotError(`Failed to load BYOT telemetry: ${msg}`);
+        setByotError(errorText);
+        announce(errorText, 'assertive');
       }
     },
-    [moeArchitecture, selectedLayer],
+    [moeArchitecture, selectedLayer, announce],
   );
 
   const handleSolveHope = useCallback(() => {
     if (!byotTelemetry) {
-      setByotError('Import BYOT telemetry first.');
+      const errorText = 'Import BYOT telemetry first.';
+      setByotError(errorText);
+      announce(errorText, 'assertive');
       return;
     }
     const F = byotHopeMatrixForLayer(byotTelemetry, selectedLayer);
     if (!F) {
+      const errorText = `No HOPE F matrix for blk.${selectedLayer} in imported telemetry.`;
       setHopeResult(null);
-      setByotError(`No HOPE F matrix for blk.${selectedLayer} in imported telemetry.`);
+      setByotError(errorText);
+      announce(errorText, 'assertive');
       return;
     }
     const E = Math.round(Math.sqrt(F.length));
     if (E * E !== F.length) {
+      const errorText = `HOPE F for blk.${selectedLayer} is not a square E×E matrix (${F.length} entries).`;
       setHopeResult(null);
-      setByotError(`HOPE F for blk.${selectedLayer} is not a square E×E matrix (${F.length} entries).`);
+      setByotError(errorText);
+      announce(errorText, 'assertive');
       return;
     }
     try {
       const pruneCount = Math.max(0, Math.min(E, Math.floor(byotPruneCount) || 0));
-      setHopeResult(solveHopePruning(F, E, pruneCount));
+      const res = solveHopePruning(F, E, pruneCount);
+      setHopeResult(res);
       setByotError(null);
+      announce(
+        `HOPE solve complete for layer ${selectedLayer}: objective ${res.objective.toFixed(4)}, ${res.prunedIndices.length} experts selected to prune.`,
+        'polite',
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      const errorText = `HOPE solve failed for blk.${selectedLayer}: ${msg}`;
       setHopeResult(null);
-      setByotError(`HOPE solve failed for blk.${selectedLayer}: ${msg}`);
+      setByotError(errorText);
+      announce(errorText, 'assertive');
     }
-  }, [byotTelemetry, selectedLayer, byotPruneCount]);
+  }, [byotTelemetry, selectedLayer, byotPruneCount, announce]);
 
   useEffect(() => {
     let cancelled = false;
@@ -755,6 +793,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                   disabled={aimerBusy}
                   onClick={async () => {
                     setAimerBusy(true);
+                    announce(`Computing AIMER prune scores for layer ${selectedLayer}.`, 'polite');
                     try {
                       const layerArch = {
                         ...moeArchitecture,
@@ -763,9 +802,17 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                       const reports = await computeExpertAimerScores(layerArch, {
                         maxElementsPerExpert: 65536,
                       });
-                      setAimerReport(reports[0] ?? null);
+                      const first = reports[0] ?? null;
+                      setAimerReport(first);
+                      if (first) {
+                        announce(
+                          `AIMER scoring complete for layer ${selectedLayer}: ${first.rankedPruneOrder.length} experts ranked.`,
+                          'polite',
+                        );
+                      }
                     } catch {
                       setAimerReport(null);
+                      announce(`AIMER scoring failed for layer ${selectedLayer}.`, 'assertive');
                     } finally {
                       setAimerBusy(false);
                     }
@@ -781,10 +828,17 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                     const layer = moeArchitecture.layers.find((l) => l.layerIndex === selectedLayer);
                     if (!layer) return;
                     setRouterBusy(true);
+                    announce(`Analyzing router geometry for layer ${selectedLayer}.`, 'polite');
                     try {
-                      setRouterReport(await analyzeRouterGeometry(layer));
+                      const rep = await analyzeRouterGeometry(layer);
+                      setRouterReport(rep);
+                      announce(
+                        `Router geometry complete for layer ${selectedLayer}: ${rep.orientation}, ${rep.deadExperts.length} dead experts.`,
+                        'polite',
+                      );
                     } catch {
                       setRouterReport(null);
+                      announce(`Router geometry analysis failed for layer ${selectedLayer}.`, 'assertive');
                     } finally {
                       setRouterBusy(false);
                     }
@@ -943,9 +997,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
           className="block w-full text-[11px] font-mono text-[#CBD5E1] file:mr-2 file:px-2 file:py-1 file:rounded file:bg-[#141B29] file:hover:bg-[#1E293B] file:border file:border-[#334155] file:text-[10px] file:text-[#E2E8F0] file:cursor-pointer cursor-pointer"
         />
         {byotError && (
-          <p className="text-[10.5px] font-mono text-[#FDA4AF] leading-snug" role="alert">
+          <InlineAlert severity="error" announceMode="none" className="px-2.5 py-1.5 text-[10.5px] font-mono leading-snug">
             {byotError}
-          </p>
+          </InlineAlert>
         )}
         {byotTelemetry && (
           <div className="font-mono tabular-nums text-[10px] leading-relaxed text-[#94A3B8] space-y-1">
@@ -1040,6 +1094,15 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             </span>
           </button>
         </div>
+
+        {layerScanProgress && (
+          <ProgressBar
+            label={`Layer ${selectedLayer} expert scan`}
+            value={Math.round((layerScanProgress.done / Math.max(1, layerScanProgress.total)) * 100)}
+            valueText={`${layerScanProgress.done} of ${layerScanProgress.total} experts scanned`}
+            data-testid="moe-layer-scan-progressbar"
+          />
+        )}
 
         {layerDeepScan && (
           <div className="space-y-2 pt-1 border-t border-[#1E293B]">

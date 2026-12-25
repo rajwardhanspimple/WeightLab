@@ -7,6 +7,8 @@ import { PhysicalLayerGrid } from './PhysicalLayerGrid';
 import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './byteMapPresentation';
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
@@ -53,6 +55,8 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [hoveredSeg, setHoveredSeg] = useState<ByteMapSegment | null>(null);
   const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
   const currentHoveredSeg=hoveredSeg&&model?.byteMapSegments.includes(hoveredSeg)?hoveredSeg:null;
+  const announce = useAnnounce();
+  const prevEmptyFilterRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -83,6 +87,18 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       return true;
     });
   }, [model, query, dtypeFilter, roleCategory, modifiedOnly, modifiedTensorNames, getResolvedDtype,physicalIdentities]);
+
+  const isEmptyFilter = Boolean(model) && filteredTensors.length === 0;
+  useEffect(() => {
+    if (isEmptyFilter && !prevEmptyFilterRef.current) {
+      announce('No tensors match the active filter.', {
+        politeness: 'polite',
+        throttleKey: 'explorer-empty-filter',
+        throttleMs: 500,
+      });
+    }
+    prevEmptyFilterRef.current = isEmptyFilter;
+  }, [isEmptyFilter, announce]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -346,10 +362,14 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {/* Tensor List */}
       <div className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60" role="listbox" aria-label="Model tensors">
         {filteredTensors.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
+          <InlineAlert
+            severity="info"
+            announceMode="none"
+            className="m-3 p-4 text-center space-y-2 border-[#1E293B] bg-[#0B0F17]"
+          >
             <FolderOpen className="w-5 h-5 text-[#475569] mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
-          </div>
+          </InlineAlert>
         ) : (
           filteredTensors.map((t) => {
             const isSel = t.name === selectedTensorName;

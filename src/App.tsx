@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import { DistributionView } from './components/DistributionView';
 import { HeatmapCanvas } from './components/HeatmapCanvas';
+import { InlineAlert } from './components/InlineAlert';
 import { LeftExplorer } from './components/LeftExplorer';
+import { LiveAnnouncer, useLiveAnnouncerControls } from './components/LiveAnnouncer';
 import { NumericGrid } from './components/NumericGrid';
+import { ProgressBar } from './components/ProgressBar';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
@@ -68,8 +71,11 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'grid', label: 'Grid', icon: Table2 },
 ];
 
-export default function App() {
+function AppShell() {
   const store = useWeightLabStore();
+  const { announce, resetThrottle } = useLiveAnnouncerControls();
+  const wasLoadingRef = useRef(false);
+  const prevHydratingRef = useRef<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
@@ -174,6 +180,65 @@ export default function App() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
+  // Centralized assertive announcements for shell errors
+  useEffect(() => {
+    if (errorMessage) {
+      announce(errorMessage, 'assertive');
+    }
+  }, [errorMessage, announce]);
+
+  // Centralized polite/assertive announcements for toasts
+  useEffect(() => {
+    if (!toast) return;
+    announce(toast.text, toast.kind === 'error' ? 'assertive' : 'polite');
+  }, [toast, announce]);
+
+  // Centralized milestone-throttled announcements for model loading progress
+  useEffect(() => {
+    if (loadingMessage) {
+      if (!wasLoadingRef.current) {
+        resetThrottle('model-load');
+        wasLoadingRef.current = true;
+        announce(
+          loadingPercent !== null
+            ? `${loadingMessage} (${loadingPercent}%)`
+            : loadingMessage,
+          {
+            politeness: 'polite',
+            throttleKey: 'model-load',
+            progressPercent: loadingPercent ?? 0,
+            milestoneStep: 25,
+          },
+        );
+      } else if (loadingPercent !== null) {
+        announce(`Loading model: ${loadingPercent}% — ${loadingMessage}`, {
+          politeness: 'polite',
+          throttleKey: 'model-load',
+          progressPercent: loadingPercent,
+          milestoneStep: 25,
+        });
+      }
+    } else if (wasLoadingRef.current) {
+      wasLoadingRef.current = false;
+      resetThrottle('model-load');
+      if (model && !errorMessage) {
+        announce(`Loaded ${model.fileName}.`, 'polite');
+      }
+    }
+  }, [loadingMessage, loadingPercent, model, errorMessage, announce, resetThrottle]);
+
+  // Centralized throttled polite announcements for tensor hydration transitions
+  useEffect(() => {
+    if (hydratingTensorName && hydratingTensorName !== prevHydratingRef.current) {
+      announce(`Hydrating tensor ${hydratingTensorName}.`, {
+        politeness: 'polite',
+        throttleKey: 'tensor-hydration',
+        throttleMs: 800,
+      });
+    }
+    prevHydratingRef.current = hydratingTensorName;
+  }, [hydratingTensorName, announce]);
+
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
@@ -229,12 +294,13 @@ export default function App() {
 
       {/* Error Banner */}
       {errorMessage && (
-        <div
-          role="alert"
-          className="px-5 py-2 bg-[#F43F5E]/15 border-b border-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono text-[#FDA4AF]"
+        <InlineAlert
+          severity="error"
+          announceMode="none"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
             <span className="truncate">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -253,10 +319,10 @@ export default function App() {
               aria-label="Dismiss error"
               className="text-[#FDA4AF] hover:text-[#F8FAFC] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Main Content Shell */}
@@ -273,12 +339,16 @@ export default function App() {
               <p className="text-xs font-mono text-[#CBD5E1] leading-relaxed break-words">
                 {loadingMessage ?? 'Initializing WeightLab...'}
               </p>
-              <div className="w-full h-1.5 rounded bg-[#141B29] overflow-hidden">
-                <div
-                  className="h-full bg-[#06B6D4] transition-[width] duration-300 ease-out"
-                  style={{ width: `${loadingPercent !== null ? Math.max(4, Math.min(100, loadingPercent)) : 32}%` }}
-                />
-              </div>
+              <ProgressBar
+                label="Streaming model weights"
+                value={loadingPercent}
+                valueText={
+                  loadingPercent !== null
+                    ? `${loadingPercent}% — ${loadingMessage ?? 'Streaming model weights'}`
+                    : (loadingMessage ?? 'Initializing WeightLab...')
+                }
+                data-testid="model-loading-progressbar"
+              />
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-[#94A3B8]">
                   Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
@@ -701,10 +771,10 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Non-intrusive bottom-right Toast notification */}
+      {/* Non-intrusive bottom-right Toast notification (announced via centralized LiveAnnouncer) */}
       {toast && (
         <div
-          role="status"
+          data-testid="app-toast"
           className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
             toast.kind === 'error'
               ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
@@ -719,5 +789,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LiveAnnouncer>
+      <AppShell />
+    </LiveAnnouncer>
   );
 }

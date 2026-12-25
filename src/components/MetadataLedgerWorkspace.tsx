@@ -3,6 +3,10 @@ import { BookOpen, Download, FileText, History, KeyRound, Plus, Redo2, RotateCcw
 import { JournalEntry, MetadataEntry, UnifiedModel } from '../core/types';
 import { ProjectDocsViewer } from './ProjectDocsViewer';
 import { ExpertEvidenceWorkspace } from './ExpertEvidenceWorkspace';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
+
+const META_ERROR_ID = 'metadata-ledger-validation-error';
 
 interface MetadataLedgerWorkspaceProps {
   model: UnifiedModel;
@@ -29,6 +33,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   onRedo,
   onRevertTensor,
 }) => {
+  const announce = useAnnounce();
   const [activeView, setActiveView] = useState<'ledger' | 'progress' | 'development' | 'research'>('ledger');
   const [search, setSearch] = useState('');
   const [metaCategory, setMetaCategory] = useState<'all' | 'arch' | 'attn_moe' | 'quant' | 'modified'>('all');
@@ -39,6 +44,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   const [newType, setNewType] = useState<'STRING' | 'UINT32' | 'FLOAT32' | 'BOOL'>('STRING');
   const [newValue, setNewValue] = useState('');
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'newKey' | 'newValue' | 'editDraft' | null>(null);
 
   const visibleMeta = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -109,13 +115,28 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
-  const validateAndCoerce = (key: string, valueType: string, raw: string): string | number | boolean | null => {
+  const reportValidationError = (field: 'newKey' | 'newValue' | 'editDraft', message: string) => {
+    setMetaError(message);
+    setInvalidField(field);
+    announce(message, 'assertive');
+  };
+
+  const validateAndCoerce = (
+    key: string,
+    valueType: string,
+    raw: string,
+    field: 'newValue' | 'editDraft',
+  ): string | number | boolean | null => {
     setMetaError(null);
+    setInvalidField(null);
     if (key === 'general.alignment') {
       const trimmed = raw.trim();
       const n = Number(trimmed);
       if (!trimmed || !Number.isInteger(n) || n <= 0 || (n & (n - 1)) !== 0) {
-        setMetaError('GGUF C-reader rule: general.alignment must be a positive power of two (e.g. 32, 64).');
+        reportValidationError(
+          field,
+          'GGUF C-reader rule: general.alignment must be a positive power of two (e.g. 32, 64).',
+        );
         return null;
       }
       return n;
@@ -123,19 +144,19 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     if (valueType.startsWith('UINT') || valueType.startsWith('INT')) {
       const trimmed = raw.trim();
       if((model.format==='gguf'||(model.format==='onnx'&&key==='onnx.model_version')) && /^(?:U?INT)(?:8|16|32|64)$/.test(valueType)){
-        if(!/^-?\d+$/.test(trimmed)){setMetaError('Enter an exact decimal integer.');return null;}
+        if(!/^-?\d+$/.test(trimmed)){reportValidationError(field, 'Enter an exact decimal integer.');return null;}
         const bits=Number(valueType.match(/\d+$/)![0]);const signed=valueType.startsWith('INT');
         const num=BigInt(trimmed),limit=1n<<BigInt(signed?bits-1:bits);
-        if(num<(signed?-limit:0n)||num>=limit){setMetaError(valueType+' value is outside its stored range.');return null;}
+        if(num<(signed?-limit:0n)||num>=limit){reportValidationError(field, valueType+' value is outside its stored range.');return null;}
         return num>=BigInt(Number.MIN_SAFE_INTEGER)&&num<=BigInt(Number.MAX_SAFE_INTEGER)?Number(num):num.toString();
       }
       const n = Number(trimmed);
       if (!trimmed || !Number.isSafeInteger(n)) {
-        setMetaError(`Key "${key}" requires an integer value (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires an integer value (${valueType}).`);
         return null;
       }
       if (valueType.startsWith('UINT') && n < 0) {
-        setMetaError(`Key "${key}" requires a non-negative integer (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires a non-negative integer (${valueType}).`);
         return null;
       }
       return n;
@@ -144,7 +165,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
       const trimmed = raw.trim();
       const n = Number(trimmed);
       if (!trimmed || !Number.isFinite(n) || (model.format==='gguf'&&valueType==='FLOAT32'&&!Number.isFinite(Math.fround(n)))) {
-        setMetaError(`Key "${key}" requires a finite float value (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires a finite float value (${valueType}).`);
         return null;
       }
       return n;
@@ -156,21 +177,26 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   };
 
   const handleSaveEdit = (entry: MetadataEntry) => {
-    const coerced = validateAndCoerce(entry.key, entry.valueType, editDraft);
+    const coerced = validateAndCoerce(entry.key, entry.valueType, editDraft, 'editDraft');
     if (coerced === null) return;
     onUpdateMetadata(entry.key, coerced, entry.valueType);
     setEditingKey(null);
+    setInvalidField(null);
   };
 
   const handleAddKey = (e: React.FormEvent) => {
     e.preventDefault();
     const k = newKey.trim();
-    if (!k) return;
-    const coerced = validateAndCoerce(k, newType, newValue);
+    if (!k) {
+      reportValidationError('newKey', 'Metadata key name is required.');
+      return;
+    }
+    const coerced = validateAndCoerce(k, newType, newValue, 'newValue');
     if (coerced === null) return;
     onUpdateMetadata(k, coerced, newType);
     setNewKey('');
     setNewValue('');
+    setInvalidField(null);
   };
 
   return (
@@ -297,9 +323,15 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
           </div>
 
           {metaError && (
-            <div className="mx-4 mt-3 px-3 py-2 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-xs font-mono text-[#FDA4AF]">
+            <InlineAlert
+              id={META_ERROR_ID}
+              severity="error"
+              announceMode="none"
+              className="mx-4 mt-3 px-3 py-2 text-xs font-mono"
+              data-testid="metadata-validation-error"
+            >
               {metaError}
-            </div>
+            </InlineAlert>
           )}
 
           {/* Add new metadata key form */}
@@ -308,9 +340,17 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               <input
                 type="text"
                 value={newKey}
-                onChange={(e) => setNewKey(e.target.value)}
+                onChange={(e) => {
+                  setNewKey(e.target.value);
+                  if (invalidField === 'newKey') {
+                    setInvalidField(null);
+                    setMetaError(null);
+                  }
+                }}
                 placeholder="new.metadata.key"
                 aria-label="New metadata key"
+                aria-invalid={invalidField === 'newKey' ? 'true' : undefined}
+                aria-describedby={invalidField === 'newKey' && metaError ? META_ERROR_ID : undefined}
                 className="flex-1 min-w-[140px] bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <select
@@ -327,9 +367,17 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               <input
                 type="text"
                 value={newValue}
-                onChange={(e) => setNewValue(e.target.value)}
+                onChange={(e) => {
+                  setNewValue(e.target.value);
+                  if (invalidField === 'newValue') {
+                    setInvalidField(null);
+                    setMetaError(null);
+                  }
+                }}
                 placeholder="value"
                 aria-label="New metadata value"
+                aria-invalid={invalidField === 'newValue' ? 'true' : undefined}
+                aria-describedby={invalidField === 'newValue' && metaError ? META_ERROR_ID : undefined}
                 className="w-36 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <button
@@ -368,10 +416,25 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                         <input
                           type="text"
                           value={editDraft}
-                          onChange={(e) => setEditDraft(e.target.value)}
+                          aria-label={`Edit value for ${entry.key}`}
+                          aria-invalid={invalidField === 'editDraft' ? 'true' : undefined}
+                          aria-describedby={invalidField === 'editDraft' && metaError ? META_ERROR_ID : undefined}
+                          onChange={(e) => {
+                            setEditDraft(e.target.value);
+                            if (invalidField === 'editDraft') {
+                              setInvalidField(null);
+                              setMetaError(null);
+                            }
+                          }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') handleSaveEdit(entry);
-                            else if (e.key === 'Escape') setEditingKey(null);
+                            else if (e.key === 'Escape') {
+                              setEditingKey(null);
+                              if (invalidField === 'editDraft') {
+                                setInvalidField(null);
+                                setMetaError(null);
+                              }
+                            }
                           }}
                           autoFocus
                           className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
@@ -398,6 +461,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                             setEditingKey(entry.key);
                             setEditDraft(String(entry.value));
                             setMetaError(null);
+                            setInvalidField(null);
                           }}
                           className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[10px] text-[#CBD5E1]"
                         >

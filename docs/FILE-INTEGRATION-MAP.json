@@ -10316,8 +10316,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34263,
-          "sha": "9d6cc64bfd97370148d99f30b266ea11b05fa219"
+          "size": 36944,
+          "sha": "752945e7c1d5fdde968aef5c91e78b98c1492078"
         }
       ]
     },
@@ -10367,8 +10367,8 @@
         {
           "path": "src/components/ComparativeExpertProfileView.tsx",
           "mode": "100644",
-          "size": 48027,
-          "sha": "386bdcc171a2aaa5533519446dea294fe6bf202b"
+          "size": 49239,
+          "sha": "fda8f26d377ebcac06cd218728c4b92abd1a4a1f"
         }
       ]
     },
@@ -10418,8 +10418,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30481,
-          "sha": "3972b73bc6c2103d32dac643559c9a44cd15cbed"
+          "size": 31804,
+          "sha": "fa6d5667984259dae53f7ea5dd1563a98475037e"
         }
       ]
     },
@@ -10503,8 +10503,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 18035,
-          "sha": "47f16c6d4f9cfc14dd2a573ac1800ab80cf865af"
+          "size": 18741,
+          "sha": "2ba62ba2682dbefb6c56b2894c060853894d45ec"
         }
       ]
     },
@@ -10520,8 +10520,8 @@
         {
           "path": "src/components/MetadataLedgerWorkspace.tsx",
           "mode": "100644",
-          "size": 25863,
-          "sha": "680dd0611a37d9a5615df2b2fa8302e20fd28d4a"
+          "size": 28450,
+          "sha": "f40dc6f543cf33d9fcabb87bb7bb52dca49bbc09"
         }
       ]
     },
@@ -10537,8 +10537,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 71305,
-          "sha": "eece27c2aa1cf48bb666eb91af9efb46dfb1d553"
+          "size": 72588,
+          "sha": "97124253314d65e13f3b8d728f7ad52a7b71c9f4"
         }
       ]
     },
@@ -10554,8 +10554,8 @@
         {
           "path": "src/components/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 60098,
-          "sha": "c46dd31b89765998eea921f2fd5915e72855af0a"
+          "size": 63137,
+          "sha": "aaa61cee051b64c2a6041fd29288f7eb5130eb70"
         }
       ]
     },
@@ -10571,8 +10571,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36591,
-          "sha": "a89bb1f48732659511aa7016a772fef128548039"
+          "size": 37405,
+          "sha": "d88a29a23d863a0f985c66f4d144a0c1791657a2"
         }
       ]
     },
@@ -10588,8 +10588,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112002,
-          "sha": "ca29501a3f943cf1af0ff26274c8406cb89b003b"
+          "size": 113077,
+          "sha": "5c106deeba7c5a4a36dcb1b0530e1fe4eb8a01b8"
         }
       ]
     },
@@ -10605,8 +10605,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 40978,
-          "sha": "110704523a30345954c94108cb1f02b3a378e865"
+          "size": 41695,
+          "sha": "40cdee1f7d01d90dd3ab50cd7f1af67296492d73"
         }
       ]
     },
@@ -10656,8 +10656,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 42895,
-          "sha": "54f1cfa98a651f4485768460567fb6efe2f29b44"
+          "size": 43724,
+          "sha": "464ccb36dc9baa41f3581aff4bc465435058c901"
         }
       ]
     },
@@ -12626,6 +12626,36 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "src/components/InlineAlert.tsx",
+      "mode": "100644",
+      "size": 2281,
+      "sha": "b779f73324c878a97062bd83749ed30d62094d3e"
+    },
+    {
+      "path": "src/components/LiveAnnouncer.tsx",
+      "mode": "100644",
+      "size": 3349,
+      "sha": "f0927fa3fb29ce255880da5ebaabdb6dba406c57"
+    },
+    {
+      "path": "src/components/ProgressBar.tsx",
+      "mode": "100644",
+      "size": 1546,
+      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
+    },
+    {
+      "path": "src/core/liveAnnouncerLogic.ts",
+      "mode": "100644",
+      "size": 4564,
+      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
+    },
+    {
+      "path": "src/core/liveAnnouncerLogic.test.ts",
+      "mode": "100644",
+      "size": 4036,
+      "sha": "31be9df13386ccc5b6b46e691dbcf107c9da4f82"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
