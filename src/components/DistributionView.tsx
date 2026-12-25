@@ -113,7 +113,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
       <div
         data-testid="tensor-health-verdict"
         className={`rounded-md border px-3.5 py-2.5 flex items-start justify-between gap-3 ${
-          healthVerdict.status === 'critical'
+          healthVerdict.status ==='critical'
             ? 'bg-[#1F0F16] border-[#F43F5E]/50'
             : healthVerdict.status === 'warn'
               ? 'bg-[#1A150B] border-[#F59E0B]/45'
@@ -155,8 +155,8 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
               onClick={() => setLogScale(false)}
               className={`px-2 py-1 rounded border ${
                 !logScale
-                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                  : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                  ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                  : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
               }`}
             >
               Linear
@@ -166,8 +166,8 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
               onClick={() => setLogScale(true)}
               className={`px-2 py-1 rounded border ${
                 logScale
-                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                  : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                  ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                  : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
               }`}
             >
               Log10
@@ -251,7 +251,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
         {statRows.map((s) => (
           <div key={s.label} className="bg-[#0E131D] border border-[#1E293B] rounded px-3 py-2">
             <div className="text-[10px] font-mono tracking-wider text-[#64748B]">{s.label}</div>
-            <div className={`text-sm font-mono tabular-nums mt-0.5 font-medium ${s.accent ?? 'text-[#F8FAFC]'}`}>
+            <div className={`text-sm font-mono tabular-nums mt-0.5 font-medium ${s.accent ??'text-[#F8FAFC]'}`}>
               {s.value}
             </div>
           </div>

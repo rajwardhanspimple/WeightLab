@@ -1070,7 +1070,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   onClick={() => setLayoutMode(item.id)}
                   className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors flex items-center gap-0.5 cursor-pointer ${
                     layoutMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1085,7 +1085,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1099,7 +1099,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
@@ -1146,7 +1146,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   onClick={() => setGlyphMode(item.id)}
                   className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
                     glyphMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1199,7 +1199,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>

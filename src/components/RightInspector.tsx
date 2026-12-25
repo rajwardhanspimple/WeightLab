@@ -207,7 +207,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       outerIndex: Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)),
                     })
                   }
-                  className="w-14 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5 text-[#10B981] text-center"
+                  className="w-14 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#10B981] text-center"
                 />
                 <span className="text-[#64748B]">/ {outerCount}</span>
               </div>
@@ -228,7 +228,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)), selectedCell.col)
               }
-              className="w-12 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
             <span className="text-[#475569]">,</span>
             <input
@@ -240,7 +240,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(selectedCell.row, Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)))
               }
-              className="w-12 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
           </div>
           <div className="text-right">
@@ -292,7 +292,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           type="button"
           onClick={() => setTab('binary')}
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'binary'
+            tab ==='binary'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
               : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
           }`}
@@ -304,7 +304,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           type="button"
           onClick={() => setTab('float')}
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'float'
+            tab ==='float'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
               : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
           }`}
@@ -316,7 +316,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           type="button"
           onClick={() => setTab('precision')}
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'precision'
+            tab ==='precision'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
               : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
           }`}
@@ -370,8 +370,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       onClick={() => onFlipScalarBit(0)}
                       className={`w-7 h-7 rounded font-mono text-xs font-semibold border transition-colors ${
                         ieee754.signBits[0] === 1
-                          ? 'bg-[#F59E0B]/25 border-[#F59E0B] text-[#FDE68A]'
-                          : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:border-[#F59E0B]'
+                          ?'bg-[#F59E0B]/25 border-[#F59E0B] text-[#FDE68A]'
+                          : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#F59E0B]'
                       }`}
                       title="Toggle sign bit (MSB 0)"
                     >
@@ -394,8 +394,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         onClick={() => onFlipScalarBit(1 + i)}
                         className={`w-6 h-7 rounded font-mono text-xs border transition-colors ${
                           bit === 1
-                            ? 'bg-[#06B6D4]/25 border-[#06B6D4] text-[#22D3EE]'
-                            : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4]'
+                            ?'bg-[#06B6D4]/25 border-[#06B6D4] text-[#22D3EE]'
+                            : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#06B6D4]'
                         }`}
                         title={`Toggle exponent bit #${1 + i}`}
                       >
@@ -421,8 +421,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           onClick={() => onFlipScalarBit(msb)}
                           className={`w-6 h-6 rounded font-mono text-[11px] border transition-colors ${
                             bit === 1
-                              ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]'
-                              : 'bg-[#141B29] border-[#1E293B] text-[#64748B] hover:border-[#94A3B8]'
+                              ?'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]'
+                              : 'bg-[#141B29] border-control-border text-[#64748B] hover:border-[#94A3B8]'
                           }`}
                           title={`Toggle mantissa bit #${msb}`}
                         >
@@ -473,8 +473,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   }
                   className={`w-full py-1.5 px-2.5 rounded border text-[11px] font-mono flex items-center justify-center gap-1.5 transition-colors ${
                     blastRadiusCoords.length > 0
-                      ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#FDE68A]'
-                      : 'bg-[#141B29] border-[#1E293B] text-[#CBD5E1] hover:border-[#F59E0B]/60'
+                      ?'bg-[#F59E0B]/20 border-[#F59E0B] text-[#FDE68A]'
+                      : 'bg-[#141B29] border-control-border text-[#CBD5E1] hover:border-[#F59E0B]/60'
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5 text-[#F59E0B]" />
@@ -518,7 +518,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                                 setFieldDrafts((prev) => ({ ...prev, [field.id]: e.target.value }))
                               }
                               aria-label={`Edit ${field.name}`}
-                              className="flex-1 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                              className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
                             />
                             <button
                               type="button"
@@ -559,7 +559,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   value={cellDraft}
                   onChange={(e) => setCellDraft(e.target.value)}
                   aria-label="Direct cell float value"
-                  className="flex-1 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                  className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
                 />
                 <button
                   type="button"
@@ -608,7 +608,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, rowStart: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -621,7 +621,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, rowEnd: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -634,7 +634,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, colStart: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -647,7 +647,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, colEnd: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
               </div>
@@ -661,7 +661,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   aria-label="Bulk operation scope"
                   value={bulkScope}
                   onChange={(e) => setBulkScope(e.target.value as 'slice' | 'tensor')}
-                  className="bg-[#07090E] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] text-[#22D3EE]"
+                  className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] text-[#22D3EE]"
                 >
                   <option value="tensor">Full Tensor</option>
                   <option value="slice">Active Slice</option>
@@ -672,7 +672,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 aria-label="Bulk mathematical operation"
                 value={bulkKind}
                 onChange={(e) => setBulkKind(e.target.value as BulkOpSpec['kind'])}
-                className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
+                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
               >
                 <option value="scale">Scale (w × factor)</option>
                 <option value="shift">Shift (w + delta)</option>
@@ -691,7 +691,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.05"
                     value={bulkFactor}
                     onChange={(e) => setBulkFactor(e.target.value)}
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -703,7 +703,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.005"
                     value={bulkDelta}
                     onChange={(e) => setBulkDelta(e.target.value)}
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -716,7 +716,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.05"
                       value={bulkClampMin}
                       onChange={(e) => setBulkClampMin(e.target.value)}
-                      className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                   <label className="space-y-1">
@@ -726,7 +726,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.05"
                       value={bulkClampMax}
                       onChange={(e) => setBulkClampMax(e.target.value)}
-                      className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                 </div>
@@ -740,7 +740,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     min="0"
                     value={bulkPruneThresh}
                     onChange={(e) => setBulkPruneThresh(e.target.value)}
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -753,7 +753,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     max="99"
                     value={bulkPrunePct}
                     onChange={(e) => setBulkPrunePct(e.target.value)}
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -766,7 +766,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.005"
                       value={bulkNoiseSigma}
                       onChange={(e) => setBulkNoiseSigma(e.target.value)}
-                      className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                   <label className="space-y-1">
@@ -775,7 +775,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       type="number"
                       value={bulkNoiseSeed}
                       onChange={(e) => setBulkNoiseSeed(e.target.value)}
-                      className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                 </div>
@@ -788,7 +788,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.01"
                     value={bulkSetVal}
                     onChange={(e) => setBulkSetVal(e.target.value)}
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -825,8 +825,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onClick={() => onPromotePrecision(tensor.name, target)}
                     className={`py-1.5 rounded font-mono text-xs border transition-colors ${
                       resolvedDtype === target
-                        ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                        : 'bg-[#07090E] border-[#1E293B] text-[#E2E8F0] hover:border-[#06B6D4] disabled:opacity-40'
+                        ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                        : 'bg-[#07090E] border-control-border text-[#E2E8F0] hover:border-[#06B6D4] disabled:opacity-40'
                     }`}
                   >
                     → {target}

@@ -140,7 +140,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                   height: ROW_H,
                 }}
                 className={`flex items-center justify-end pr-2 border-r border-[#1E293B] text-[10px] ${
-                  selectedCell.col === c ? 'text-[#22D3EE] bg-[#141B29]' : 'text-[#64748B]'
+                  selectedCell.col === c ?'text-[#22D3EE] bg-[#141B29]' : 'text-[#64748B]'
                 }`}
               >
                 c{c}
@@ -171,7 +171,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                   zIndex: 10,
                 }}
                 className={`inline-flex items-center justify-center bg-[#0E131D] border-r border-[#1E293B] text-[10px] ${
-                  selectedCell.row === r ? 'text-[#22D3EE]' : 'text-[#64748B]'
+                  selectedCell.row === r ?'text-[#22D3EE]' : 'text-[#64748B]'
                 }`}
               >
                 r{r}
@@ -214,9 +214,9 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         height: ROW_H,
                       }}
                       onClick={() => onSelectCell(r, c)}
-                      className={`flex items-center justify-end px-2 border-r border-[#1E293B]/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
+                      className={`flex items-center justify-end px-2 border-r border-control-border hover:border-control-border-hover/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
                         isSelected
-                          ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
+                          ?'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                           : isBlast
                             ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
                             : isModified
@@ -250,7 +250,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     }}
                     className={`flex items-center justify-end px-2 border-r border-[#1E293B]/50 cursor-pointer select-none ${
                       isSelected
-                        ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
+                        ?'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                         : isBlast
                           ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
                           : isModified
@@ -269,7 +269,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                           if (e.key === 'Enter') commitDraft();
                           else if (e.key === 'Escape') setEditingCell(null);
                         }}
-                        className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right outline-none px-1 border border-[#06B6D4]"
+                        className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right px-1 border border-[#06B6D4]"
                       />
                     ) : (
                       <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>

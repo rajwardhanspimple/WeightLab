@@ -48,7 +48,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount,readOnl
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative py-3.5 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive ? 'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                isActive ?'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               <span>{item.label}</span>
@@ -70,7 +70,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount,readOnl
 
       {/* Zone 3: Single primary action button */}
       <div className="shrink-0 flex items-center gap-2">
-        <button type="button" data-testid="native-handoff" onClick={()=>guide.current?.showModal()} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-[#334155] text-xs text-[#E2E8F0] hover:border-[#06B6D4]" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <button type="button" data-testid="native-handoff" onClick={()=>guide.current?.showModal()} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4]" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
         {readOnlyAtlas?<span data-testid="readonly-atlas-status" className="text-xs px-3 py-2 rounded-md border border-slate-600 text-slate-300 whitespace-nowrap">Read-only atlas</span>:<button
           type="button"
           data-testid="btn-open-export"

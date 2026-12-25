@@ -183,7 +183,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               onClick={() => setActiveView('ledger')}
               data-testid="tab-metadata-ledger"
               className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'ledger'
+                activeView ==='ledger'
                   ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
                   : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
               }`}
@@ -196,7 +196,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               onClick={() => setActiveView('progress')}
               data-testid="tab-doc-progress"
               className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'progress'
+                activeView ==='progress'
                   ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
                   : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
               }`}
@@ -209,7 +209,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               onClick={() => setActiveView('development')}
               data-testid="tab-doc-development"
               className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'development'
+                activeView ==='development'
                   ? 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40'
                   : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
               }`}
@@ -223,7 +223,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               data-testid="tab-expert-evidence"
               aria-pressed={activeView === 'research'}
               className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'research'
+                activeView ==='research'
                   ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
                   : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
               }`}
@@ -264,7 +264,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter keys..."
-                className="bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:outline-none focus:border-[#06B6D4]"
+                className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:border-[#06B6D4]"
               />
             </div>
           </div>
@@ -287,8 +287,8 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onClick={() => setMetaCategory(cat.id)}
                 className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                   metaCategory === cat.id
-                    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ?'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
+                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 {cat.label}
@@ -311,13 +311,13 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onChange={(e) => setNewKey(e.target.value)}
                 placeholder="new.metadata.key"
                 aria-label="New metadata key"
-                className="flex-1 min-w-[140px] bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                className="flex-1 min-w-[140px] bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <select
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as 'STRING' | 'UINT32' | 'FLOAT32' | 'BOOL')}
                 aria-label="New metadata value type"
-                className="bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#22D3EE]"
+                className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#22D3EE]"
               >
                 <option value="STRING">STRING</option>
                 <option value="UINT32">UINT32</option>
@@ -330,7 +330,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onChange={(e) => setNewValue(e.target.value)}
                 placeholder="value"
                 aria-label="New metadata value"
-                className="w-36 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                className="w-36 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <button
                 type="submit"
@@ -354,7 +354,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 <div
                   key={entry.key}
                   className={`px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-mono ${
-                    entry.isModified ? 'bg-[#F59E0B]/8' : 'hover:bg-[#141B29]/50'
+                    entry.isModified ?'bg-[#F59E0B]/8' : 'hover:bg-[#141B29]/50'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -399,7 +399,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                             setEditDraft(String(entry.value));
                             setMetaError(null);
                           }}
-                          className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[10px] text-[#CBD5E1]"
+                          className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] text-[#CBD5E1]"
                         >
                           Edit
                         </button>
@@ -407,7 +407,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                       <button
                         type="button"
                         onClick={() => onDeleteMetadata(entry.key)}
-                        className="p-1 rounded bg-[#141B29] hover:bg-[#F43F5E]/20 border border-[#1E293B] text-[#94A3B8] hover:text-[#FDA4AF]"
+                        className="p-1 rounded bg-[#141B29] hover:bg-[#F43F5E]/20 border border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#FDA4AF]"
                         aria-label={`Delete metadata key ${entry.key}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -438,7 +438,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 type="button"
                 disabled={journal.length === 0}
                 onClick={onUndo}
-                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1"
+                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1"
               >
                 <Undo2 className="w-3.5 h-3.5" />
                 Undo
@@ -447,7 +447,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 type="button"
                 disabled={redoStack.length === 0}
                 onClick={onRedo}
-                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1 cursor-pointer"
               >
                 <Redo2 className="w-3.5 h-3.5" />
                 Redo
@@ -457,7 +457,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onClick={handleExportLedgerJson}
                 data-testid="btn-export-ledger-json"
                 title="Download Copy-on-Write Edit Ledger as JSON"
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 JSON
@@ -475,7 +475,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onChange={(e) => setJournalSearch(e.target.value)}
                 placeholder="Search edit journal by tensor or action..."
                 aria-label="Search overlay edit journal"
-                className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#06B6D4]"
+                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#06B6D4]"
               />
             </div>
           </div>

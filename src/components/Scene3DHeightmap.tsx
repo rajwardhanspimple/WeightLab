@@ -553,7 +553,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
               onClick={() => setWireframe((w) => !w)}
               className={`px-2 py-0.5 rounded flex items-center gap-1 ${
                 wireframe
-                  ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                  ?'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
                   : 'bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]'
               }`}
             >
@@ -581,7 +581,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
                   aria-label="3D heightmap data source"
                   value={heightSource}
                   onChange={(e) => onChangeHeightSource(e.target.value as 'weights' | 'gradients' | 'delta')}
-                  className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
+                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
                 >
                   <option value="weights">Weights</option>
                   <option value="gradients">Gradients</option>

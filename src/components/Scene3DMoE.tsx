@@ -832,7 +832,7 @@ export function Scene3DMoE({
                     onClick={() => setLayoutMode(m.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       layoutMode === m.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                        ?'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                     }`}
                   >
@@ -857,7 +857,7 @@ export function Scene3DMoE({
                     onClick={() => onColorModeChange(c.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       colorMode === c.id
-                        ? 'bg-[#1E293B] text-[#F8FAFC]'
+                        ?'bg-[#1E293B] text-[#F8FAFC]'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -897,7 +897,7 @@ export function Scene3DMoE({
                 onClick={() => setShowRoutingArcs((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors cursor-pointer ${
                   showRoutingArcs
-                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
+                    ?'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
                     : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >

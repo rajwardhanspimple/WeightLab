@@ -8,7 +8,7 @@ import { REVIEWED_EXPERT_RECEIPTS } from '../core/expertEvidenceReceipts';
 import { MoexContractReference } from './MoexContractReference';
 
 const sourceOnly = '__source_only__';
-const selectClass = 'block w-full min-w-0 rounded border border-[#334155] bg-[#0B111B] px-3 py-2 text-xs text-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE]';
+const selectClass = 'block w-full min-w-0 rounded border border-control-border hover:border-control-border-hover bg-[#0B111B] px-3 py-2 text-xs text-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE]';
 const signed = (n: number) => n === 0 ? '0.000000' : `${n > 0 ? '+' : ''}${n.toFixed(6)}`;
 const label = (id: string | null) => id === null ? 'Source only' : id.split('/').at(-1) ?? id;
 
@@ -141,7 +141,7 @@ export function ExpertEvidenceWorkspace() {
           {EXPERT_EVIDENCE_PAIRS.map(pair => {
             const selected = sourceId === pair.source && receiverId === (pair.receiver ?? sourceOnly);
             return <button type="button" key={`${pair.source}:${pair.receiver ?? sourceOnly}`} aria-pressed={selected}
-              className={`min-w-0 rounded border px-3 py-2 text-left text-[11px] break-words focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${selected ? 'border-[#22D3EE]/60 bg-[#164E63]/20 text-[#F8FAFC]' : 'border-[#334155] bg-[#0B111B] text-[#CBD5E1] hover:border-[#64748B]'}`}
+              className={`min-w-0 rounded border px-3 py-2 text-left text-[11px] break-words focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE] ${selected ?'border-[#22D3EE]/60 bg-[#164E63]/20 text-[#F8FAFC]' : 'border-control-border bg-[#0B111B] text-[#CBD5E1] hover:border-[#64748B]'}`}
               onClick={() => { setSourceId(pair.source); setReceiverId(pair.receiver ?? sourceOnly); }}>
               {label(pair.source)} → {label(pair.receiver)}
             </button>;
