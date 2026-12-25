@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Binary,
@@ -19,6 +19,8 @@ import {
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip } from './ui/ToggleChip';
@@ -73,6 +75,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onPromotePrecision,
   onRevertTensor,
 }) => {
+  const announce = useAnnounce();
+  const lastNonFiniteKeyRef = useRef<string | null>(null);
   const [tab, setTab] = useState<InspectorTab>('binary');
   const inspectorTabs = useTabGroup();
   const [cellDraft, setCellDraft] = useState('0');
@@ -120,6 +124,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     }
     setFieldDrafts(next);
   }, [blockInspection]);
+
+  useEffect(() => {
+    if (!ieee754 || (!ieee754.isNaN && !ieee754.isInf)) {
+      lastNonFiniteKeyRef.current = null;
+      return;
+    }
+    const key = `${tensor?.name ?? ''}:${selectedCell.row}:${selectedCell.col}:${ieee754.rawHex}`;
+    if (lastNonFiniteKeyRef.current !== key) {
+      lastNonFiniteKeyRef.current = key;
+      announce(
+        `Non-finite ${ieee754.isNaN ? 'NaN' : 'Infinity'} detected. Export guard will warn.`,
+        'assertive',
+      );
+    }
+  }, [ieee754, tensor?.name, selectedCell.row, selectedCell.col, announce]);
 
   if (!tensor) {
     return (
@@ -374,12 +393,16 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
 
                 {(ieee754.isNaN || ieee754.isInf) && (
-                  <div className="p-2 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-[11px] font-mono text-[#FDA4AF] flex items-center gap-2">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F43F5E]" />
+                  <InlineAlert
+                    severity="error"
+                    announceMode="none"
+                    className="p-2 text-[11px] font-mono flex items-center gap-2"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F43F5E]" aria-hidden="true" />
                     <span>
                       Non-finite {ieee754.isNaN ? 'NaN' : '±Infinity'} detected. Export guard will warn.
                     </span>
-                  </div>
+                  </InlineAlert>
                 )}
 
                 {/* Sign Bit */}

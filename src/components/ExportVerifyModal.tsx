@@ -21,6 +21,8 @@ import {
 import { TensorRecord, UnifiedModel } from '../core/types';
 import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
 import { ExportArtifactResult } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 import { ModalDialog } from './ModalDialog';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
@@ -152,6 +154,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   onGenerateWmap,
   onLoadWmapStandalone,
 }) => {
+  const announce = useAnnounce();
   const [tab, setTab] = useState<ExportTab>(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
   const exportTabs = useTabGroup();
   const [targetFormat, setTargetFormat] = useState<'gguf' | 'safetensors' | 'onnx' | 'npy'>(
@@ -204,11 +207,22 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setBusy(true);
     setError(null);
     setExportArtifact(null);
+    announce('Serializing and verifying SHA-256 export.', 'polite');
     try {
       const res = await onBuildVerifiedExport(targetFormat, allowNonFinite);
       setExportArtifact(res);
+      if (res.report.passed) {
+        announce(
+          `Verification passed for ${res.fileName}. ${res.report.verifiedUntouchedCount} of ${res.report.untouchedTensorCount} untouched tensors verified.`,
+          'polite',
+        );
+      } else {
+        announce(`Verification failed for ${res.fileName}. Save blocked.`, 'assertive');
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      announce(msg, 'assertive');
     } finally {
       setBusy(false);
     }
@@ -220,11 +234,14 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setStreamSavePct(exportArtifact.isStreamingExport ? 0 : null);
     try {
       await streamArtifactToDisk(exportArtifact, (pct) => setStreamSavePct(pct));
+      announce(`Saved ${exportArtifact.fileName}.`, 'polite');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         // User canceled file picker
       } else {
-        setError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(msg);
+        announce(msg, 'assertive');
       }
     } finally {
       setStreamSavePct(null);
@@ -235,17 +252,25 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setBusy(true);
     setError(null);
     setWmapArtifact(null);
+    announce('Recording .wmap pattern snapshot.', 'polite');
     try {
       const res = await onGenerateWmap(wmapRes, false);
       const base = model.fileName.replace(/\.[^.]+$/, '');
+      const fileName = `${base}.wmap`;
       setWmapArtifact({
         bytes: res.bytes,
-        fileName: `${base}.wmap`,
+        fileName,
         tensorCount: res.tensorCount,
         compressionRatio: res.compressionRatio,
       });
+      announce(
+        `Recorded ${fileName} with ${res.tensorCount} tensors (${formatBytes(res.bytes.byteLength)}).`,
+        'polite',
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      announce(msg, 'assertive');
     } finally {
       setBusy(false);
     }
@@ -266,14 +291,18 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         if (fmt === 'ply') {
           const bytes = exportGeometryToPLY(geo);
           downloadBytes(bytes, `${base}.ply`);
-          setMeshStatus(`Exported ${base}.ply (${formatBytes(bytes.byteLength)})`);
+          const msg = `Exported ${base}.ply (${formatBytes(bytes.byteLength)})`;
+          setMeshStatus(msg);
+          announce(msg, 'polite');
         } else {
           const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
           const mesh = new THREE.Mesh(geo, mat);
           mesh.name = activeTensor.name;
           const bytes = await exportSceneToGLB(mesh);
           downloadBytes(bytes, `${base}.glb`);
-          setMeshStatus(`Exported ${base}.glb (${formatBytes(bytes.byteLength)})`);
+          const msg = `Exported ${base}.glb (${formatBytes(bytes.byteLength)})`;
+          setMeshStatus(msg);
+          announce(msg, 'polite');
           mat.dispose();
         }
         geo.dispose();
@@ -284,11 +313,15 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           if (fmt === 'glb') {
             const bytes = await exportSceneToGLB(group);
             downloadBytes(bytes, `${base}.stack.glb`);
-            setMeshStatus(`Exported full 3D model stack ${base}.stack.glb (${formatBytes(bytes.byteLength)})`);
+            const msg = `Exported full 3D model stack ${base}.stack.glb (${formatBytes(bytes.byteLength)})`;
+            setMeshStatus(msg);
+            announce(msg, 'polite');
           } else {
             const bytes = exportGroupToPLY(group);
             downloadBytes(bytes, `${base}.stack.ply`);
-            setMeshStatus(`Exported full 3D model stack ${base}.stack.ply (${formatBytes(bytes.byteLength)})`);
+            const msg = `Exported full 3D model stack ${base}.stack.ply (${formatBytes(bytes.byteLength)})`;
+            setMeshStatus(msg);
+            announce(msg, 'polite');
           }
         } finally {
           group.traverse((obj: THREE.Object3D) => {
@@ -304,7 +337,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      announce(msg, 'assertive');
     } finally {
       setBusy(false);
     }
@@ -390,9 +425,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         {/* Body */}
         <TabPanel idPrefix={exportTabs.idPrefix} tabId={tab} className="p-5 space-y-4">
           {error && (
-            <div className="p-3 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-xs font-mono text-[#FDA4AF]">
+            <InlineAlert severity="error" announceMode="none" className="p-3 text-xs font-mono">
               {error}
-            </div>
+            </InlineAlert>
           )}
 
           {/* TAB 1: VERIFIED CHECKPOINT EXPORT */}
@@ -495,12 +530,10 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   </div>
 
                   {exportArtifact && (
-                    <div
-                      className={`p-3.5 rounded border font-mono text-xs space-y-2 ${
-                        exportArtifact.report.passed
-                          ? 'bg-[#10B981]/10 border-[#10B981]/50'
-                          : 'bg-[#F43F5E]/10 border-[#F43F5E]/50'
-                      }`}
+                    <InlineAlert
+                      severity={exportArtifact.report.passed ? 'success' : 'error'}
+                      announceMode="none"
+                      className="p-3.5 font-mono text-xs space-y-2"
                       data-testid="verification-report"
                     >
                       <div className="flex items-center justify-between">
@@ -548,7 +581,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           </li>
                         ))}
                       </ul>
-                    </div>
+                    </InlineAlert>
                   )}
                 </>
               )}
@@ -618,7 +651,11 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
               </div>
 
               {wmapArtifact && (
-                <div className="p-3 rounded bg-[#141B29] border border-border-subtle text-[11px] font-mono text-[#CBD5E1] space-y-1">
+                <InlineAlert
+                  severity="info"
+                  announceMode="none"
+                  className="p-3 bg-[#141B29] border-border-subtle text-[11px] font-mono text-[#CBD5E1] space-y-1"
+                >
                   <div>
                     File: {wmapArtifact.fileName} · Size: {formatBytes(wmapArtifact.bytes.byteLength)} ·{' '}
                     {wmapArtifact.tensorCount} tensors
@@ -626,7 +663,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   <div className="text-[#94A3B8]">
                     Zero runnable weights · Compression ratio: {wmapArtifact.compressionRatio.toFixed(1)}×
                   </div>
-                </div>
+                </InlineAlert>
               )}
             </div>
           )}
@@ -687,9 +724,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
               </div>
 
               {meshStatus && (
-                <div className="p-2.5 rounded bg-[#10B981]/10 border border-[#10B981]/40 text-xs font-mono text-[#6EE7B7]">
+                <InlineAlert severity="success" announceMode="none" className="p-2.5 text-xs font-mono">
                   {meshStatus}
-                </div>
+                </InlineAlert>
               )}
             </div>
           )}

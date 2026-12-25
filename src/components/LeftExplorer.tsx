@@ -7,6 +7,8 @@ import { PhysicalLayerGrid } from './PhysicalLayerGrid';
 import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './byteMapPresentation';
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 import { AccessibleListbox } from './ui/AccessibleListbox';
 import { ActionButton, IconButton } from './ui';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
@@ -58,6 +60,8 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const byteMapSegments = model?.byteMapSegments ?? [];
   const safeSegIndex = byteMapSegments.length > 0 ? Math.max(0, Math.min(activeSegIndex, byteMapSegments.length - 1)) : 0;
   const activeSeg = byteMapSegments[safeSegIndex] ?? null;
+  const announce = useAnnounce();
+  const prevEmptyFilterRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -98,6 +102,18 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       return true;
     });
   }, [model, query, dtypeFilter, roleCategory, modifiedOnly, modifiedTensorNames, getResolvedDtype,physicalIdentities]);
+
+  const isEmptyFilter = Boolean(model) && filteredTensors.length === 0;
+  useEffect(() => {
+    if (isEmptyFilter && !prevEmptyFilterRef.current) {
+      announce('No tensors match the active filter.', {
+        politeness: 'polite',
+        throttleKey: 'explorer-empty-filter',
+        throttleMs: 500,
+      });
+    }
+    prevEmptyFilterRef.current = isEmptyFilter;
+  }, [isEmptyFilter, announce]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -426,10 +442,14 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
         ariaLabel="Model tensors"
         className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60"
         emptyState={
-          <div className="p-6 text-center space-y-2">
+          <InlineAlert
+            severity="info"
+            announceMode="none"
+            className="m-3 p-4 text-center space-y-2 border-border-subtle bg-[#0B0F17]"
+          >
             <FolderOpen className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
-          </div>
+          </InlineAlert>
         }
         getOptionProps={(t) => ({
           'data-testid': 'tensor-row',

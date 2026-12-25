@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -31,6 +31,7 @@ import {
 } from '../core/expertEvaluator';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
 import { KLLayerTrendChart } from './KLLayerTrendChart';
+import { useAnnounce } from './LiveAnnouncer';
 import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
@@ -303,8 +304,12 @@ export function MoEExpertEvaluatorPanel({
   onQuickRevertExpert,
   onJumpToMixer,
 }: MoEExpertEvaluatorPanelProps) {
+  const announce = useAnnounce();
+  const manualEvalRequestedRef = useRef(false);
   const [subTab, setSubTab] = useState<EvalSubTab>('kl');
   const evalTabs = useTabGroup();
+  const subTabRef = useRef<EvalSubTab>(subTab);
+  subTabRef.current = subTab;
 
   // ---- KL Evaluator State ----
   const defaultBaseline: 'self_base' | DemoModelId =
@@ -350,6 +355,12 @@ export function MoEExpertEvaluatorPanel({
         if (!alive) return;
         setKlReport(rep);
         setKlLoading(false);
+        if (manualEvalRequestedRef.current) {
+          manualEvalRequestedRef.current = false;
+          if (rep) {
+            announce(`KL divergence evaluation complete for layer ${selectedLayer}.`, 'polite');
+          }
+        }
       })
       .catch(() => {
         if (!alive) return;
@@ -389,6 +400,12 @@ export function MoEExpertEvaluatorPanel({
         setCompatReport(rep);
         setCustomCompareLayer(null);
         setCompatLoading(false);
+        if (rep && subTabRef.current === 'compat') {
+          announce(
+            `Compatibility score ${rep.overallScore} out of 100: ${rep.summaryHeadline}`,
+            { politeness: 'polite', throttleKey: 'moe-compat-scan', throttleMs: 600 },
+          );
+        }
       })
       .catch(() => {
         if (!alive) return;
@@ -419,6 +436,13 @@ export function MoEExpertEvaluatorPanel({
         if (!alive) return;
         setSwapConfidence(rep);
         setConfidenceLoading(false);
+        if (rep && subTabRef.current === 'compat') {
+          announce(`Swap confidence ${rep.swapConfidenceScore} out of 100.`, {
+            politeness: 'polite',
+            throttleKey: 'moe-swap-confidence',
+            throttleMs: 600,
+          });
+        }
       })
       .catch(() => {
         if (!alive) return;
@@ -538,7 +562,11 @@ export function MoEExpertEvaluatorPanel({
                 Submatrix SwiGLU KL Probe · blk.{selectedLayer}
               </div>
               <ActionButton
-                onClick={() => setEvalNonce((n) => n + 1)}
+                onClick={() => {
+                  manualEvalRequestedRef.current = true;
+                  announce(`Evaluating KL divergence for layer ${selectedLayer}.`, 'polite');
+                  setEvalNonce((n) => n + 1);
+                }}
                 disabled={klLoading}
                 className="gap-1 text-[10px] font-mono disabled:opacity-50"
               >
@@ -1122,6 +1150,7 @@ export function MoEExpertEvaluatorPanel({
                                 JSON.stringify(swapConfidence, null, 2),
                               );
                               setCopiedReport(true);
+                              announce('Copied swap confidence JSON report to clipboard.', 'polite');
                               window.setTimeout(() => setCopiedReport(false), 1800);
                             }
                           }}

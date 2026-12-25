@@ -18,6 +18,8 @@ import {
   ComparativeProfileVerdict,
 } from '../core/expertProfile';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
 import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
@@ -174,6 +176,7 @@ export function ComparativeExpertProfileView({
   onSendToStrategy,
   onJumpToMixer,
 }: ComparativeExpertProfileViewProps) {
+  const announce = useAnnounce();
   const [syncLayer, setSyncLayer] = useState<boolean>(true);
   const [donorLayerInput, setDonorLayerInput] = useState<number>(selectedLayer);
   const [donorSlotIndex, setDonorSlotIndex] = useState<number>(0);
@@ -255,6 +258,12 @@ export function ComparativeExpertProfileView({
         if (res && donorSlotIndex >= res.donorSlotCount) {
           setDonorSlotIndex(Math.max(0, res.donorSlotCount - 1));
         }
+        if (res) {
+          announce(
+            `Expert profile ready: ${verdictMeta(res.overallVerdict).label}, pattern cosine ${res.profileCosine.toFixed(3)}.`,
+            { politeness: 'polite', throttleKey: 'comparative-profile', throttleMs: 600 },
+          );
+        }
       })
       .catch(() => {
         if (alive) setReport(null);
@@ -277,6 +286,7 @@ export function ComparativeExpertProfileView({
 
   const handleFindBestSlot = async () => {
     setMatchingSlot(true);
+    announce('Scanning donor slots for closest activation profile.', 'polite');
     try {
       const res = await findBestProfileDonorSlot({
         activeLayerIndex: selectedLayer,
@@ -286,6 +296,10 @@ export function ComparativeExpertProfileView({
       });
       if (res) {
         setDonorSlotIndex(res.bestSlotIndex);
+        announce(
+          `Matched best donor slot ${res.bestSlotIndex} with cosine ${res.profileCosine.toFixed(3)}.`,
+          'polite',
+        );
       }
     } finally {
       setMatchingSlot(false);
@@ -511,10 +525,14 @@ export function ComparativeExpertProfileView({
 
       {/* Empty / Loading State */}
       {!report && (
-        <div className="p-4 rounded border border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2">
+        <InlineAlert
+          severity="info"
+          announceMode="none"
+          className="p-4 border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2"
+        >
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#22D3EE]" aria-hidden="true" />
           <span>Decoding NVFP4 SwiGLU projections & running 48-probe sweep…</span>
-        </div>
+        </InlineAlert>
       )}
 
       {report && chartData && verdict && (
@@ -879,6 +897,10 @@ export function ComparativeExpertProfileView({
                       onClick={() => {
                         setHoveredProbeIdx(idx);
                         announceProbeByIdx(idx);
+                        announce(
+                          `Probe ${p.probeIndex}, ${p.regime}: Expert A ${p.aVal.toFixed(3)}, Expert B ${p.bVal.toFixed(3)}, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(3)}.`,
+                          { politeness: 'polite', throttleKey: 'probe-telemetry', throttleMs: 400 },
+                        );
                       }}
                     />
                   );

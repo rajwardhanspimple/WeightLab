@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -31,7 +31,9 @@ import {
   MoEArchitectureInfo,
   MoEHealthReport,
 } from '../core/moeEngine';
+import { InlineAlert } from './InlineAlert';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
+import { useAnnounce } from './LiveAnnouncer';
 import { ActionButton } from './ui';
 import { FormField } from './ui/FormField';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
@@ -97,6 +99,8 @@ export function MoEStrategyPanel({
   queuedExternalRule,
   onConsumeQueuedRule,
 }: MoEStrategyPanelProps) {
+  const announce = useAnnounce();
+  const prevWarningsRef = useRef<string>('');
   const [subTab, setSubTab] = useState<StrategySubTab>('builder');
   const strategyTabs = useTabGroup();
   const [alignmentDonorId, setAlignmentDonorId] = useState<StrategyDonorId>('inkling_26b_nvfp4');
@@ -232,8 +236,22 @@ export function MoEStrategyPanel({
     };
     void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
     setCopiedJson(true);
+    announce('Copied strategy JSON to clipboard.', 'polite');
     window.setTimeout(() => setCopiedJson(false), 1800);
   };
+
+  useEffect(() => {
+    const joined = compiledPlan.warnings.join(' | ');
+    if (joined && joined !== prevWarningsRef.current) {
+      announce(
+        compiledPlan.warnings.length === 1
+          ? `Strategy warning: ${compiledPlan.warnings[0]}`
+          : `${compiledPlan.warnings.length} strategy warnings: ${compiledPlan.warnings[0]}`,
+        { politeness: 'polite', throttleKey: 'moe-strategy-warnings', throttleMs: 600 },
+      );
+    }
+    prevWarningsRef.current = joined;
+  }, [compiledPlan.warnings, announce]);
 
   return (
     <div className="space-y-3" data-testid="moe-strategy-panel">
@@ -750,13 +768,15 @@ export function MoEStrategyPanel({
             {compiledPlan.warnings.length > 0 && (
               <div className="space-y-1">
                 {compiledPlan.warnings.map((w, i) => (
-                  <div
+                  <InlineAlert
                     key={i}
-                    className="flex items-start gap-1.5 px-2 py-1.5 rounded border border-[#F59E0B]/40 bg-[#1B160F] text-[10px] text-[#FDE68A] leading-snug"
+                    severity="warning"
+                    announceMode="none"
+                    className="flex items-start gap-1.5 px-2 py-1.5 bg-[#1B160F] text-[10px] leading-snug"
                   >
                     <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{w}</span>
-                  </div>
+                  </InlineAlert>
                 ))}
               </div>
             )}

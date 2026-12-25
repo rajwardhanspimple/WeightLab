@@ -52,6 +52,8 @@ import { ExpertStrategyRule } from '../core/expertStrategy';
 import { MoEWmapValidationReport } from '../core/wmapCodec';
 import { WeightLabStore } from '../state/useWeightLabStore';
 import { ComparativeExpertProfileView } from './ComparativeExpertProfileView';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
 import { MoEExpertEvaluatorPanel } from './MoEExpertEvaluatorPanel';
 import { MoEHealthPanel } from './MoEHealthPanel';
 import { MoEXExtractorPanel } from './MoEXExtractorPanel';
@@ -205,6 +207,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     redo,
   } = store;
 
+  const announce = useAnnounce();
   const [panelTab, setPanelTab] = useState<MoEPanelTab>(() => (moeClipboard ? 'transfer' : 'edit'));
   const moeTabs = useTabGroup();
   const [queuedStrategyRule, setQueuedStrategyRule] = useState<ExpertStrategyRule | null>(null);
@@ -446,6 +449,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
   const runAsyncAction = async (label: string, fn: () => Promise<unknown>) => {
     setBusyLabel(label);
+    announce(label, 'polite');
     try {
       await fn();
     } finally {
@@ -458,11 +462,19 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     setWmapExportResult(null);
     setWmapError(null);
     setWmapValidation(null);
+    announce('Validating SHA-256 and finite weights across binary patches.', 'polite');
     try {
       const report = await validateMoePatches();
       setWmapValidation(report);
+      if (report?.passed) {
+        announce('MoE binary patch validation passed.', 'polite');
+      } else if (report) {
+        announce('MoE binary patch validation failed.', 'assertive');
+      }
     } catch (err) {
-      setWmapError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setWmapError(msg);
+      announce(msg, 'assertive');
     }
   };
 
@@ -478,9 +490,15 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           patchCount: bundle.patchCount,
           compressionRatio: bundle.compressionRatio,
         });
+        announce(
+          `Exported ${bundle.fileName} (${formatBytes(bundle.bytes.byteLength)}, ${bundle.patchCount} binary patches).`,
+          'polite',
+        );
         triggerBinaryDownload(bundle.bytes, bundle.fileName);
       } catch (err) {
-        setWmapError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setWmapError(msg);
+        announce(msg, 'assertive');
       }
     });
   };
@@ -1091,9 +1109,13 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         />
 
         {busyLabel && (
-          <div className="px-4 py-1.5 bg-[#06B6D4]/15 border-b border-[#06B6D4]/40 text-[11px] font-mono text-[#22D3EE]">
+          <InlineAlert
+            severity="info"
+            announceMode="none"
+            className="px-4 py-1.5 rounded-none border-x-0 border-t-0 bg-[#06B6D4]/15 border-b-[#06B6D4]/40 text-[11px] font-mono text-[#22D3EE]"
+          >
             {busyLabel}
-          </div>
+          </InlineAlert>
         )}
 
         {/* Tab Body */}
@@ -2353,34 +2375,44 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     ))}
                   </div>
                 ) : (
-                  <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8]">
+                  <InlineAlert
+                    severity="info"
+                    announceMode="none"
+                    className="p-3 border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8]"
+                  >
                     Running SHA-256 &amp; finite-weight validation across all binary patches…
-                  </div>
+                  </InlineAlert>
                 )}
 
                 {wmapValidation?.warnings.map((w, i) => (
-                  <div
+                  <InlineAlert
                     key={i}
-                    className="px-3 py-2 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[11px] text-[#FDE68A]"
+                    severity="warning"
+                    announceMode="none"
+                    className="px-3 py-2 text-[11px]"
                   >
                     {w}
-                  </div>
+                  </InlineAlert>
                 ))}
 
                 {wmapError && (
-                  <div className="px-3 py-2 rounded border border-[#F43F5E]/50 bg-[#F43F5E]/10 text-[11px] text-[#FDA4AF]">
+                  <InlineAlert severity="error" announceMode="none" className="px-3 py-2 text-[11px]">
                     {wmapError}
-                  </div>
+                  </InlineAlert>
                 )}
 
                 {wmapExportResult && (
-                  <div className="px-3 py-2.5 rounded border border-[#10B981]/50 bg-[#10B981]/10 font-mono text-[11px] text-[#A7F3D0] space-y-0.5">
+                  <InlineAlert
+                    severity="success"
+                    announceMode="none"
+                    className="px-3 py-2.5 font-mono text-[11px] text-[#A7F3D0] space-y-0.5"
+                  >
                     <div className="font-semibold">Exported {wmapExportResult.fileName}</div>
                     <div>
                       Size {formatBytes(wmapExportResult.byteLength)} · {wmapExportResult.patchCount} SHA-256 binary
                       patches · {wmapExportResult.compressionRatio.toFixed(0)}× smaller than full checkpoint
                     </div>
-                  </div>
+                  </InlineAlert>
                 )}
               </div>
             </div>
