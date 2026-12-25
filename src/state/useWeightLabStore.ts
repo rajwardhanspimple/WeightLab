@@ -1278,11 +1278,16 @@ export function useWeightLabStore() {
           rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
 
           // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
-          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype);
+          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype, {
+            includeDecoded: targetDecodeCount === nextFloats.length,
+          });
           rawAfter = encoded.bytes;
           encodedCertificates = encoded.certificates;
           certSummary = summarizeQuantCertificates(encoded.certificates);
-          reDecoded = decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
+          reDecoded =
+            encoded.decoded && encoded.decoded.length === targetDecodeCount
+              ? encoded.decoded
+              : decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
 
           // Register bounding byte interval of changed elements (block-aligned over-approximation).
           const blockBytes = Math.max(1, spec.bytesPerBlock);

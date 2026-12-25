@@ -1234,7 +1234,10 @@ export function transformExpertBinarySlice(
 
   // `patch_byte` and packed-U8 paths above never reach here (no re-encode),
   // so the tier only affects this float-transform encode. Default = 'fast'.
-  const encoded = encodeFloat32ToTensorBytesWithCertificates(edited, upper, options);
+  const encoded = encodeFloat32ToTensorBytesWithCertificates(edited, upper, {
+    ...options,
+    includeDecoded: edited.length === elemCount,
+  });
   const nextBytes = encoded.bytes;
   const certificateSummary = summarizeQuantCertificates(encoded.certificates, {
     searchTier: options?.scaleSearch,
@@ -1244,7 +1247,10 @@ export function transformExpertBinarySlice(
     const tierTag = options?.scaleSearch === 'exhaustive' ? ' (exhaustive)' : '';
     summary += ` · cert MSE ${certificateSummary.mseAgg.toExponential(2)}${tierTag}${certificateSummary.clipCount > 0 ? ` clip ${certificateSummary.clipCount}` : ''}`;
   }
-  const nextFloats = decodeTensorBytesToFloat32(nextBytes, upper, elemCount);
+  const nextFloats =
+    encoded.decoded && encoded.decoded.length === elemCount
+      ? encoded.decoded
+      : decodeTensorBytesToFloat32(nextBytes, upper, elemCount);
 
   let affectedCount = 0;
   let maxAbsDelta = 0;
@@ -1351,12 +1357,18 @@ export function adaptOrSpliceExpertBytes(
 
   // Verbatim splice above ignores the tier (no encode); here the certificate
   // encoder produces byte-identical bytes and attaches structured certificates.
-  const encoded = encodeFloat32ToTensorBytesWithCertificates(out, upperTarget, options);
+  const encoded = encodeFloat32ToTensorBytesWithCertificates(out, upperTarget, {
+    ...options,
+    includeDecoded: out.length === targetElems,
+  });
   const nextBytes = encoded.bytes;
   const certificateSummary = summarizeQuantCertificates(encoded.certificates, {
     searchTier: options?.scaleSearch,
   });
-  const reDecoded = decodeTensorBytesToFloat32(nextBytes, upperTarget, targetElems);
+  const reDecoded =
+    encoded.decoded && encoded.decoded.length === targetElems
+      ? encoded.decoded
+      : decodeTensorBytesToFloat32(nextBytes, upperTarget, targetElems);
   let affectedCount = 0;
   let maxAbsDelta = 0;
   for (let i = 0; i < reDecoded.length; i++) {
