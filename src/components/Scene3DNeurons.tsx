@@ -21,6 +21,7 @@ import {
   buildNeuron3DSceneData,
   computeConnectedPath,
   EDGE_KIND_EXCITATORY,
+  EDGE_KIND_INHIBITORY,
   EDGE_KIND_RESIDUAL,
   getNeuronMeta,
   NeuronConnectionFilter,
@@ -33,6 +34,8 @@ import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -879,49 +882,96 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     // ---- 2. Zero-Truncation Exact Synapses (Flat Pre-Sized Typed Arrays, Density-Calibrated NormalBlending) ----
     const effectiveCutoff = connFilter === 'strongest' ? Math.max(weightCutoff, 0.36) : weightCutoff;
 
-    // Pass A: exact count for ambient & highlight buffers so we allocate exact Float32Arrays (zero GC!)
-    let ambientCount = 0;
-    let highlightCount = 0;
+    // Pass A: exact count for ambient & highlight buffers split by sign (solid nonnegative vs dashed negative)
+    let ambientSolidCount = 0;
+    let ambientDashedCount = 0;
+    let highlightSolidCount = 0;
+    let highlightDashedCount = 0;
 
     for (let i = 0; i < edgeCount; i++) {
       const kind = edgeKind[i];
       const norm = edgeAbsNorm[i];
+      const isNeg = kind === EDGE_KIND_INHIBITORY;
       if (hasTrace) {
         if (pathTrace.directEdgeIndices.has(i)) {
-          highlightCount++;
+          if (isNeg) highlightDashedCount++;
+          else highlightSolidCount++;
         } else if (pathTrace.cascadeEdgeIndices.has(i)) {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         }
       } else {
         if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
         const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
         if (isStrong) {
-          highlightCount++;
+          if (isNeg) highlightDashedCount++;
+          else highlightSolidCount++;
         } else if (connFilter !== 'strongest') {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         }
       }
     }
 
-    const ambientPos = new Float32Array(ambientCount * 6);
-    const ambientCol = new Float32Array(ambientCount * 6);
-    const highlightPos = new Float32Array(highlightCount * 6);
-    const highlightCol = new Float32Array(highlightCount * 6);
+    const ambientCount = ambientSolidCount + ambientDashedCount;
+    const highlightCount = highlightSolidCount + highlightDashedCount;
+
+    const ambientSolidPos = new Float32Array(ambientSolidCount * 6);
+    const ambientSolidCol = new Float32Array(ambientSolidCount * 6);
+    const ambientDashedPos = new Float32Array(ambientDashedCount * 6);
+    const ambientDashedCol = new Float32Array(ambientDashedCount * 6);
+    const highlightSolidPos = new Float32Array(highlightSolidCount * 6);
+    const highlightSolidCol = new Float32Array(highlightSolidCount * 6);
+    const highlightDashedPos = new Float32Array(highlightDashedCount * 6);
+    const highlightDashedCol = new Float32Array(highlightDashedCount * 6);
 
     const pulseCap = 220;
     const pulseIndicesTmp = new Int32Array(pulseCap);
     let pulseCollected = 0;
     const pulseStride = Math.max(1, Math.floor(Math.max(1, highlightCount) / pulseCap));
 
-    let aCursor = 0;
-    let hCursor = 0;
+    let aSolidCursor = 0;
+    let aDashedCursor = 0;
+    let hSolidCursor = 0;
+    let hDashedCursor = 0;
     let hSeen = 0;
+
+    const writeSegment = (
+      posArr: Float32Array,
+      colArr: Float32Array,
+      cursor: number,
+      ax: number,
+      ay: number,
+      az: number,
+      bx: number,
+      by: number,
+      bz: number,
+      cr: number,
+      cg: number,
+      cb: number,
+    ) => {
+      posArr[cursor] = ax;
+      posArr[cursor + 1] = ay;
+      posArr[cursor + 2] = az;
+      posArr[cursor + 3] = bx;
+      posArr[cursor + 4] = by;
+      posArr[cursor + 5] = bz;
+      colArr[cursor] = cr;
+      colArr[cursor + 1] = cg;
+      colArr[cursor + 2] = cb;
+      colArr[cursor + 3] = cr;
+      colArr[cursor + 4] = cg;
+      colArr[cursor + 5] = cb;
+      return cursor + 6;
+    };
 
     for (let i = 0; i < edgeCount; i++) {
       const kind = edgeKind[i];
       const norm = edgeAbsNorm[i];
+      const isNeg = kind === EDGE_KIND_INHIBITORY;
       const f3 = edgeFrom[i] * 3;
       const t3 = edgeTo[i] * 3;
       const ax = neuronPositions[f3];
@@ -934,113 +984,81 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       if (hasTrace) {
         if (pathTrace.directEdgeIndices.has(i)) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 1.24);
-          highlightPos[hCursor] = ax;
-          highlightPos[hCursor + 1] = ay;
-          highlightPos[hCursor + 2] = az;
-          highlightPos[hCursor + 3] = bx;
-          highlightPos[hCursor + 4] = by;
-          highlightPos[hCursor + 5] = bz;
-          highlightCol[hCursor] = cr;
-          highlightCol[hCursor + 1] = cg;
-          highlightCol[hCursor + 2] = cb;
-          highlightCol[hCursor + 3] = cr;
-          highlightCol[hCursor + 4] = cg;
-          highlightCol[hCursor + 5] = cb;
-          hCursor += 6;
+          if (isNeg) {
+            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
           if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
             pulseIndicesTmp[pulseCollected++] = i;
           }
           hSeen++;
         } else if (pathTrace.cascadeEdgeIndices.has(i)) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.78);
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = cr;
-          ambientCol[aCursor + 1] = cg;
-          ambientCol[aCursor + 2] = cb;
-          ambientCol[aCursor + 3] = cr;
-          ambientCol[aCursor + 4] = cg;
-          ambientCol[aCursor + 5] = cb;
-          aCursor += 6;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
           const isRes = kind === EDGE_KIND_RESIDUAL;
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = isRes ? 0.32 : 0.14;
-          ambientCol[aCursor + 1] = isRes ? 0.36 : 0.2;
-          ambientCol[aCursor + 2] = isRes ? 0.68 : 0.3;
-          ambientCol[aCursor + 3] = isRes ? 0.32 : 0.14;
-          ambientCol[aCursor + 4] = isRes ? 0.36 : 0.2;
-          ambientCol[aCursor + 5] = isRes ? 0.68 : 0.3;
-          aCursor += 6;
+          const cr = isRes ? 0.32 : 0.14;
+          const cg = isRes ? 0.36 : 0.2;
+          const cb = isRes ? 0.68 : 0.3;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         }
       } else {
         if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
         const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
         if (isStrong) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, kind === EDGE_KIND_RESIDUAL ? 0.92 : 1.05);
-          highlightPos[hCursor] = ax;
-          highlightPos[hCursor + 1] = ay;
-          highlightPos[hCursor + 2] = az;
-          highlightPos[hCursor + 3] = bx;
-          highlightPos[hCursor + 4] = by;
-          highlightPos[hCursor + 5] = bz;
-          highlightCol[hCursor] = cr;
-          highlightCol[hCursor + 1] = cg;
-          highlightCol[hCursor + 2] = cb;
-          highlightCol[hCursor + 3] = cr;
-          highlightCol[hCursor + 4] = cg;
-          highlightCol[hCursor + 5] = cb;
-          hCursor += 6;
+          if (isNeg) {
+            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
           if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
             pulseIndicesTmp[pulseCollected++] = i;
           }
           hSeen++;
         } else if (connFilter !== 'strongest') {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.72);
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = cr;
-          ambientCol[aCursor + 1] = cg;
-          ambientCol[aCursor + 2] = cb;
-          ambientCol[aCursor + 3] = cr;
-          ambientCol[aCursor + 4] = cg;
-          ambientCol[aCursor + 5] = cb;
-          aCursor += 6;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         }
       }
     }
 
+    const negDash = VISUAL_ENCODING_TOKENS.negative_edge.dashArray;
+    const dashSize = (negDash[0] ?? 6) * 0.08;
+    const gapSize = (negDash[1] ?? 4) * 0.08;
+
     // Density-calibrated NormalBlending opacity prevents solid-white washout even with 176,320+ exact synapses!
-    if (ambientCount > 0) {
+    const ambientOpacity = hasTrace
+      ? ambientCount > 50_000
+        ? 0.025
+        : ambientCount > 10_000
+          ? 0.055
+          : connFilter === 'selected'
+            ? 0.32
+            : 0.12
+      : ambientCount > 80_000
+        ? 0.032
+        : ambientCount > 20_000
+          ? 0.065
+          : 0.14;
+
+    if (ambientSolidCount > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientCol, 3));
-      const ambientOpacity = hasTrace
-        ? ambientCount > 50_000
-          ? 0.025
-          : ambientCount > 10_000
-            ? 0.055
-            : connFilter === 'selected'
-              ? 0.32
-              : 0.12
-        : ambientCount > 80_000
-          ? 0.032
-          : ambientCount > 20_000
-            ? 0.065
-            : 0.14;
+      geo.setAttribute('position', new THREE.BufferAttribute(ambientSolidPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(ambientSolidCol, 3));
       const mat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -1050,23 +1068,41 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       rootGroup.add(new THREE.LineSegments(geo, mat));
     }
 
-    if (highlightCount > 0) {
+    if (ambientDashedCount > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightCol, 3));
-      const highlightOpacity = hasTrace
-        ? highlightCount > 6_000
-          ? 0.18
-          : highlightCount > 1_200
-            ? 0.36
-            : highlightCount > 250
-              ? 0.62
-              : 0.92
-        : highlightCount > 60_000
-          ? 0.075
-          : highlightCount > 15_000
-            ? 0.15
-            : 0.34;
+      geo.setAttribute('position', new THREE.BufferAttribute(ambientDashedPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(ambientDashedCol, 3));
+      const mat = new THREE.LineDashedMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: Math.min(1, ambientOpacity * 1.25),
+        depthWrite: false,
+        dashSize,
+        gapSize,
+      });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.computeLineDistances();
+      rootGroup.add(segs);
+    }
+
+    const highlightOpacity = hasTrace
+      ? highlightCount > 6_000
+        ? 0.18
+        : highlightCount > 1_200
+          ? 0.36
+          : highlightCount > 250
+            ? 0.62
+            : 0.92
+      : highlightCount > 60_000
+        ? 0.075
+        : highlightCount > 15_000
+          ? 0.15
+          : 0.34;
+
+    if (highlightSolidCount > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(highlightSolidPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(highlightSolidCol, 3));
       const mat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -1074,6 +1110,23 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         depthWrite: false,
       });
       rootGroup.add(new THREE.LineSegments(geo, mat));
+    }
+
+    if (highlightDashedCount > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(highlightDashedPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(highlightDashedCol, 3));
+      const mat = new THREE.LineDashedMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: Math.min(1, highlightOpacity * 1.15),
+        depthWrite: false,
+        dashSize,
+        gapSize,
+      });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.computeLineDistances();
+      rootGroup.add(segs);
     }
 
     // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
@@ -1350,16 +1403,12 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.unhydratedTensorCount} tensor{sceneData.unhydratedTensorCount === 1 ? '' : 's'} partly or fully unavailable; no invented edges. Select an original tensor to hydrate its own raw storage.
           </div>
         )}
-        <div className="mt-1.5 flex items-center gap-3 text-[10px] text-[#94A3B8]">
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block" />
-            <span>Nonnegative stored coefficient</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" />
-            <span>Negative stored coefficient</span>
-          </span>
-        </div>
+        <EncodingLegend
+          compact
+          ariaLabel="Synapse coefficient sign legend"
+          items={['nonnegative_edge', 'negative_edge']}
+          className="mt-1.5"
+        />
       </div>
 
       {/* Top-Right Selected Neuron Circuit Inspector */}

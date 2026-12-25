@@ -5,6 +5,8 @@ import { SliceRegion, TensorRecord } from '../core/types';
 import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
 import { useGridChartKeyboardNav } from './a11y/useChartKeyboardNav';
+import { createCachedCanvasPattern, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface HeatmapCanvasProps {
   tensor: TensorRecord;
@@ -184,28 +186,51 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
     return { minVal: mn, maxVal: mx };
   }, [data,offset,available]);
 
-  // Pre-build offscreen ImageData bitmap for instant zoom/overlay redraws
-  const offscreenCanvas = useMemo(() => {
+  // Pre-build offscreen ImageData bitmap + horizontal diagnostic runs for instant zoom/pattern redraws
+  const rasterData = useMemo(() => {
     const off = document.createElement('canvas');
-    const rasterCols=Math.max(1,Math.min(cols,2048)),rasterRows=Math.max(1,Math.min(rows,2048));
-    off.width=rasterCols;off.height=rasterRows;
+    const rasterCols = Math.max(1, Math.min(cols, 2048));
+    const rasterRows = Math.max(1, Math.min(rows, 2048));
+    off.width = rasterCols;
+    off.height = rasterRows;
+    const unavailableRuns: [number, number, number][] = [];
+    const nonfiniteRuns: [number, number, number][] = [];
     const ctx = off.getContext('2d');
-    if (!ctx) return off;
-    const img=ctx.createImageData(rasterCols,rasterRows);
-    const pixels=img.data;
-    const baseOff=offset;
+    if (!ctx) return { off, rasterCols, rasterRows, unavailableRuns, nonfiniteRuns };
+    const img = ctx.createImageData(rasterCols, rasterRows);
+    const pixels = img.data;
+    const baseOff = offset;
     const diverging = colormap !== 'viridis';
+    const [unR, unG, unB] = VISUAL_ENCODING_TOKENS.unavailable.rgb;
+    const [nfR, nfG, nfB] = VISUAL_ENCODING_TOKENS.nonfinite.rgb;
 
-    for(let y=0;y<rasterRows;y++){
-      const r=Math.floor((y+.5)*rows/rasterRows),rowStart=baseOff+r*cols;
-      for(let x=0;x<rasterCols;x++){
-        const c=Math.floor((x+.5)*cols/rasterCols),v=valueAt(data,rowStart+c),p=(y*rasterCols+x)*4;
-        if(v===undefined){pixels[p]=47;pixels[p+1]=57;pixels[p+2]=73;pixels[p+3]=255;}
-        else if (!Number.isFinite(v)) {
-          pixels[p] = 244;
-          pixels[p + 1] = 63;
-          pixels[p + 2] = 94;
+    for (let y = 0; y < rasterRows; y++) {
+      const r = Math.floor(((y + 0.5) * rows) / rasterRows);
+      const rowStart = baseOff + r * cols;
+      let runType: 0 | 1 | 2 = 0; // 0=normal, 1=unavailable, 2=nonfinite
+      let runStart = 0;
+      const flushRun = (endX: number) => {
+        if (runType === 1) unavailableRuns.push([y, runStart, endX]);
+        else if (runType === 2) nonfiniteRuns.push([y, runStart, endX]);
+      };
+
+      for (let x = 0; x < rasterCols; x++) {
+        const c = Math.floor(((x + 0.5) * cols) / rasterCols);
+        const v = valueAt(data, rowStart + c);
+        const p = (y * rasterCols + x) * 4;
+        let nextType: 0 | 1 | 2 = 0;
+        if (v === undefined) {
+          pixels[p] = unR;
+          pixels[p + 1] = unG;
+          pixels[p + 2] = unB;
           pixels[p + 3] = 255;
+          nextType = 1;
+        } else if (!Number.isFinite(v)) {
+          pixels[p] = nfR;
+          pixels[p + 1] = nfG;
+          pixels[p + 2] = nfB;
+          pixels[p + 3] = 255;
+          nextType = 2;
         } else {
           const t = valueToNormalized(v, minVal, maxVal, diverging);
           const rgb = sampleColormap(t, colormap);
@@ -214,11 +239,17 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
           pixels[p + 2] = rgb.b;
           pixels[p + 3] = 255;
         }
+        if (nextType !== runType) {
+          flushRun(x);
+          runType = nextType;
+          runStart = x;
+        }
       }
+      flushRun(rasterCols);
     }
     ctx.putImageData(img, 0, 0);
-    return off;
-  }, [data, rows,cols,minVal,maxVal,colormap,offset]);
+    return { off, rasterCols, rasterRows, unavailableRuns, nonfiniteRuns };
+  }, [data, rows, cols, minVal, maxVal, colormap, offset]);
 
   // Compute rendered image rect inside viewport
   const getDrawRect = (cw: number, ch: number) => {
@@ -259,7 +290,49 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
 
       const { x0, y0, drawW, drawH } = getDrawRect(cw, ch);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(offscreenCanvas, x0, y0, drawW, drawH);
+      ctx.drawImage(rasterData.off, x0, y0, drawW, drawH);
+
+      const rxScale = drawW / Math.max(1, rasterData.rasterCols);
+      const ryScale = drawH / Math.max(1, rasterData.rasterRows);
+      const patSize = Math.max(6, Math.min(12, Math.round(8 * Math.sqrt(zoom))));
+
+      // Redundant non-color pattern overlay for unavailable cells (diagonal hatch)
+      if (rasterData.unavailableRuns.length > 0) {
+        const unPat = createCachedCanvasPattern(ctx, 'unavailable', patSize);
+        if (unPat) {
+          ctx.save();
+          ctx.fillStyle = unPat;
+          for (const [ry, xStart, xEnd] of rasterData.unavailableRuns) {
+            const rw = (xEnd - xStart) * rxScale;
+            const rh = Math.max(1, ryScale);
+            if (rw >= 2 || rh >= 2) {
+              ctx.fillRect(x0 + xStart * rxScale, y0 + ry * ryScale, rw, rh);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // Redundant non-color pattern overlay for non-finite cells (crosshatch + outline fallback)
+      if (rasterData.nonfiniteRuns.length > 0) {
+        const nfPat = createCachedCanvasPattern(ctx, 'nonfinite', patSize);
+        ctx.save();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1;
+        for (const [ry, xStart, xEnd] of rasterData.nonfiniteRuns) {
+          const rx = x0 + xStart * rxScale;
+          const py = y0 + ry * ryScale;
+          const rw = Math.max(2, (xEnd - xStart) * rxScale);
+          const rh = Math.max(2, ryScale);
+          if (nfPat && rw >= 4 && rh >= 4) {
+            ctx.fillStyle = nfPat;
+            ctx.fillRect(rx, py, rw, rh);
+          } else {
+            ctx.strokeRect(rx + 0.5, py + 0.5, rw - 1, rh - 1);
+          }
+        }
+        ctx.restore();
+      }
 
       // Subtle border around matrix
       ctx.strokeStyle = '#334155';
@@ -269,16 +342,42 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
       const cellW = drawW / Math.max(1, cols);
       const cellH = drawH / Math.max(1, rows);
 
-      // Blast-radius amber highlight
+      // Blast-radius highlight with dotted border brackets (scales cleanly with zoom)
       if (blastRadiusCoords.length > 0) {
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.34)';
-        ctx.strokeStyle = '#F59E0B';
-        ctx.lineWidth = 1;
+        const blastPat = createCachedCanvasPattern(ctx, 'blast_radius', patSize);
+        const showDetailedBrackets = cellW >= 6 && cellH >= 6;
+        ctx.save();
         for (const [br, bc] of blastRadiusCoords) {
           const rx = x0 + bc * cellW;
           const ry = y0 + br * cellH;
-          ctx.fillRect(rx, ry, Math.max(1.5, cellW), Math.max(1.5, cellH));
+          const rw = Math.max(2, cellW);
+          const rh = Math.max(2, cellH);
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+          ctx.fillRect(rx, ry, rw, rh);
+          if (blastPat && showDetailedBrackets) {
+            ctx.fillStyle = blastPat;
+            ctx.fillRect(rx, ry, rw, rh);
+          }
+          ctx.setLineDash([...VISUAL_ENCODING_TOKENS.blast_radius.dashArray]);
+          ctx.strokeStyle = '#FEF3C7';
+          ctx.lineWidth = 1.1;
+          ctx.strokeRect(rx + 0.5, ry + 0.5, Math.max(1, rw - 1), Math.max(1, rh - 1));
+          if (showDetailedBrackets) {
+            ctx.setLineDash([]);
+            const bLen = Math.min(4, rw * 0.35, rh * 0.35);
+            ctx.strokeStyle = VISUAL_ENCODING_TOKENS.blast_radius.color;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(rx + 1, ry + bLen);
+            ctx.lineTo(rx + 1, ry + 1);
+            ctx.lineTo(rx + bLen, ry + 1);
+            ctx.moveTo(rx + rw - bLen, ry + rh - 1);
+            ctx.lineTo(rx + rw - 1, ry + rh - 1);
+            ctx.lineTo(rx + rw - 1, ry + rh - bLen);
+            ctx.stroke();
+          }
         }
+        ctx.restore();
       }
 
       // Slice selection rectangle (when partial)
@@ -325,7 +424,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
     const ro = new ResizeObserver(render);
     ro.observe(container);
     return () => ro.disconnect();
-  }, [offscreenCanvas, zoom, rows, cols, selectedCell, selectedRegion, blastRadiusCoords, hover]);
+  }, [rasterData, zoom, rows, cols, selectedCell, selectedRegion, blastRadiusCoords, hover]);
 
   const coordsFromEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const container = containerRef.current;
@@ -685,8 +784,24 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         />
 
         {/* Probe HUD */}
-        <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
-          <div className="text-[10px] text-[#94A3B8]" data-testid="matrix-evidence-coverage">{derived?patternScopeLabel(tensor.wmapTile!):`${available.toLocaleString()} / ${declared.toLocaleString()} own matrix positions · grey unavailable · pink nonfinite`}{rows>2048||cols>2048?" · sampled raster, exact pointer index":""}</div>
+        <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums space-y-1">
+          <div className="text-[10px] text-[#94A3B8]" data-testid="matrix-evidence-coverage">
+            {derived
+              ? patternScopeLabel(tensor.wmapTile!)
+              : `${available.toLocaleString()} / ${declared.toLocaleString()} own matrix positions`}
+            {rows > 2048 || cols > 2048 ? ' · sampled raster, exact pointer index' : ''}
+          </div>
+          {!derived && (
+            <EncodingLegend
+              compact
+              ariaLabel="Heatmap diagnostic pattern legend"
+              items={[
+                { tokenKey: 'unavailable', label: 'Hatch: unavailable' },
+                { tokenKey: 'nonfinite', label: 'Crosshatch: non-finite' },
+                { tokenKey: 'blast_radius', label: 'Dotted brackets: blast radius' },
+              ]}
+            />
+          )}
           {hover ? (
             <div className="flex items-center gap-3">
               <span className="text-[#22D3EE]">
