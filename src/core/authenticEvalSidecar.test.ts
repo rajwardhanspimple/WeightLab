@@ -653,7 +653,12 @@ receipt_path, _ = mod.write_outputs(out_diverged, "wikitext", ds_sha, base_prov,
 receipt_diverged = json.loads(receipt_path.read_text(encoding="utf-8"))
 assert receipt_diverged["identityControl"]["available"] is True
 assert receipt_diverged["identityControl"]["passed"] is False
-assert receipt_diverged["identityControl"]["mismatchingGroups"] == len(samples)
+assert receipt_diverged["identityControl"]["groups"] == 1
+assert receipt_diverged["identityControl"]["mismatchingGroups"] == 1
+assert receipt_diverged["quality"]["overall"]["independentGroups"] == 1
+assert receipt_diverged["quality"]["overall"]["contrasts"][0]["confidenceInterval"] is None
+assert receipt_diverged["quality"]["overall"]["contrasts"][0]["limitation"] == "aggregate_only_no_per_sample_nll"
+assert receipt_diverged["quality"]["domains"] == []
 
 # Simulate skip_identity_control=True: only 2 invocations, identityControl marked unavailable & failed, no identity arm
 calls_skip = []
@@ -672,7 +677,12 @@ receipt_skip_path, _ = mod.write_outputs(out_skipped, "wikitext", ds_sha, base_p
 receipt_skipped = json.loads(receipt_skip_path.read_text(encoding="utf-8"))
 assert receipt_skipped["identityControl"]["available"] is False
 assert receipt_skipped["identityControl"]["passed"] is False
-assert receipt_skipped["identityControl"]["mismatchingGroups"] == len(samples)
+assert receipt_skipped["identityControl"]["groups"] == 1
+assert receipt_skipped["identityControl"]["mismatchingGroups"] == 1
+assert receipt_skipped["quality"]["overall"]["independentGroups"] == 1
+assert receipt_skipped["quality"]["overall"]["contrasts"][0]["confidenceInterval"] is None
+assert receipt_skipped["quality"]["overall"]["contrasts"][0]["limitation"] == "aggregate_only_no_per_sample_nll"
+assert receipt_skipped["quality"]["domains"] == []
 assert "identity" not in receipt_skipped["quality"]["overall"]["arms"]
 
 # 2) Verify run_transformers_backend runs an independent identity pass (not copying baseline loss)
@@ -754,12 +764,20 @@ print(json.dumps({"diverged": str(receipt_path), "skipped": str(receipt_skip_pat
     const divergedReceipt = parseEvalReceipt(readFileSync(paths.diverged, 'utf8'));
     assert.equal(divergedReceipt.identityAvailable, true);
     assert.equal(divergedReceipt.identityPassed, false);
-    assert.equal(divergedReceipt.identityMismatches, 2);
+    assert.equal(divergedReceipt.identityMismatches, 1);
+    assert.equal(divergedReceipt.slices.length, 1);
+    assert.equal(divergedReceipt.slices[0].independentGroups, 1);
+    assert.equal(divergedReceipt.slices[0].contrasts[0].confidenceInterval, null);
+    assert.equal(divergedReceipt.slices[0].contrasts[0].limitation, 'aggregate_only_no_per_sample_nll');
 
     const skippedReceipt = parseEvalReceipt(readFileSync(paths.skipped, 'utf8'));
     assert.equal(skippedReceipt.identityAvailable, false);
     assert.equal(skippedReceipt.identityPassed, false);
-    assert.equal(skippedReceipt.identityMismatches, 2);
+    assert.equal(skippedReceipt.identityMismatches, 1);
+    assert.equal(skippedReceipt.slices.length, 1);
+    assert.equal(skippedReceipt.slices[0].independentGroups, 1);
+    assert.equal(skippedReceipt.slices[0].contrasts[0].confidenceInterval, null);
+    assert.equal(skippedReceipt.slices[0].contrasts[0].limitation, 'aggregate_only_no_per_sample_nll');
     assert.equal(skippedReceipt.slices[0].arms.identity, undefined);
 
     const tfDivergedReceipt = parseEvalReceipt(readFileSync(paths.tfDiverged, 'utf8'));
@@ -971,3 +989,166 @@ test('authentic-eval: external-scores rejects mismatched or unbound checkpoint/c
     rmSync(workDir, { recursive: true, force: true });
   }
 });
+
+test('authentic-eval: llama.cpp enforces --max-samples via temp file, emits aggregate-only receipt (ci95: null, non-null limitation, no domain fabrication), and sidecar hardens weight_map traversal, routingFrequencies, and --identity binding', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'weightlab-sidecar-hardening-'));
+  try {
+    const scriptPath = resolve(process.cwd(), 'scripts/eval-sidecar.py');
+    const pythonExe = resolvePythonExecutable();
+
+    const pyCheck = `
+import importlib.util, json, subprocess, sys
+from pathlib import Path
+from unittest import mock
+
+spec = importlib.util.spec_from_file_location("eval_sidecar", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+work = Path(sys.argv[2])
+
+# 1) llama.cpp --max-samples writes only the selected samples to a temporary file
+#    (never passes full dataset_file) and emits aggregate-only receipt with ci=None & non-null limitation.
+base_gguf = work / "base.gguf"
+cand_gguf = work / "cand.gguf"
+ds = work / "multi-domain.jsonl"
+base_gguf.write_bytes(b"GGUF-BASE")
+cand_gguf.write_bytes(b"GGUF-CAND")
+lines = [
+    json.dumps({"id": f"doc-{i}", "domain": f"dom-{i % 3}", "text": f"Sample {i} authentic text with ten words here now."})
+    for i in range(1, 11)
+]
+ds.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+
+samples, ds_sha = mod.load_authentic_dataset("wikitext", ds, max_samples=5)
+assert len(samples) == 5
+
+seen_files = []
+seen_contents = []
+ppls = [12.0, 12.0, 11.2]
+def fake_run(cmd, capture_output=True, text=True, check=False):
+    idx = len(seen_files)
+    f_idx = cmd.index("-f")
+    cohort_path = Path(cmd[f_idx + 1])
+    seen_files.append(cohort_path)
+    seen_contents.append(cohort_path.read_text(encoding="utf-8"))
+    return subprocess.CompletedProcess(cmd, 0, stdout=f"Final estimate: PPL = {ppls[idx]}\\n", stderr="")
+
+with mock.patch.object(mod.subprocess, "run", side_effect=fake_run):
+    eval_data = mod.run_llama_cpp_backend(base_gguf, cand_gguf, ds, "llama-perplexity", samples)
+
+assert len(seen_files) == 3
+for path, content in zip(seen_files, seen_contents):
+    assert path != ds, "llama-perplexity must receive a temporary bounded cohort file, not full dataset_file"
+    assert "Sample 5 authentic text" in content
+    assert "Sample 6 authentic text" not in content
+
+base_prov = mod.hash_checkpoint_provenance(base_gguf)
+cand_prov = mod.hash_checkpoint_provenance(cand_gguf)
+out_llama = work / "out-llama"
+receipt_path, _ = mod.write_outputs(out_llama, "wikitext", ds_sha, base_prov, cand_prov, eval_data, 0, 0)
+receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+assert receipt["quality"]["overall"]["independentGroups"] == 1
+assert receipt["quality"]["overall"]["scoredTokens"] == 1, "Must not fabricate whitespace word-count scoredTokens"
+assert receipt["quality"]["overall"]["contrasts"][0]["confidenceInterval"] is None
+assert receipt["quality"]["overall"]["contrasts"][0]["limitation"] == "aggregate_only_no_per_sample_nll"
+assert receipt["quality"]["domains"] == [], "Must not fabricate per-domain slices for aggregate-only llama.cpp runs"
+assert receipt["identityControl"]["passed"] is True
+
+# 2) weight_map path traversal outside checkpoint directory must be rejected
+evil_ckpt = work / "evil-ckpt"
+evil_ckpt.mkdir()
+(evil_ckpt / "config.json").write_text("{}", encoding="utf-8")
+(work / "outside.safetensors").write_bytes(b"SECRET")
+(evil_ckpt / "model.safetensors.index.json").write_text(
+    json.dumps({"weight_map": {"w": "../outside.safetensors"}}),
+    encoding="utf-8",
+)
+try:
+    mod.hash_checkpoint_provenance(evil_ckpt)
+    raise AssertionError("Expected ValueError for weight_map path traversal")
+except ValueError as exc:
+    assert "escapes checkpoint directory" in str(exc)
+
+# 3) Omit fabricated routingFrequencies when no router hook fired (routedCounts absent)
+out_no_router = work / "out-no-router"
+no_router_eval = {
+    "runtimeId": "pytorch-transformers-native",
+    "identityControl": {"available": True, "independentRun": True},
+    "groups": [
+        {"id": "g1", "domain": "wikitext", "scoredTokens": 16, "baselineNll": 2.4, "candidateNll": 2.3, "identityNll": 2.4},
+        {"id": "g2", "domain": "wikitext", "scoredTokens": 16, "baselineNll": 2.5, "candidateNll": 2.4, "identityNll": 2.5},
+    ],
+    "layerActivations": [
+        {
+            "layerIndex": 0,
+            "tensorName": "model.layers.0.mlp",
+            "baselineSamples": [[0.1, 0.2], [0.3, 0.4]],
+            "candidateSamples": [[0.11, 0.21], [0.29, 0.39]],
+        }
+    ],
+}
+no_router_receipt_path, _ = mod.write_outputs(out_no_router, "wikitext", ds_sha, base_prov, cand_prov, no_router_eval, 0, 0)
+no_router_receipt = json.loads(no_router_receipt_path.read_text(encoding="utf-8"))
+assert "routingFrequencies" not in no_router_receipt["layerTelemetry"][0]
+
+# 4) --identity hash must be bound in external-scores mode
+ident_gguf = work / "ident.gguf"
+ident_gguf.write_bytes(b"GGUF-IDENT")
+ident_prov = mod.hash_checkpoint_provenance(ident_gguf)
+ext_payload = {
+    "checkpointProvenance": {
+        "baseline": base_prov,
+        "candidate": cand_prov,
+        "datasetId": "wikitext",
+        "datasetSha256": ds_sha,
+    },
+    "groups": [{"id": s["id"], "domain": s["domain"], "scoredTokens": 10, "baselineNll": 2.4, "candidateNll": 2.3, "identityNll": 2.4} for s in samples],
+}
+try:
+    mod.validate_external_scores_binding(ext_payload, "wikitext", ds_sha, samples, base_prov, cand_prov, ident_prov=ident_prov)
+    raise AssertionError("Expected ValueError when --identity is supplied but identity provenance is missing")
+except ValueError as exc:
+    assert "identity" in str(exc)
+
+ext_payload["checkpointProvenance"]["identity"] = cand_prov
+try:
+    mod.validate_external_scores_binding(ext_payload, "wikitext", ds_sha, samples, base_prov, cand_prov, ident_prov=ident_prov)
+    raise AssertionError("Expected ValueError when --identity hash mismatches scores JSON")
+except ValueError as exc:
+    assert "identity" in str(exc)
+
+ext_payload["checkpointProvenance"]["identity"] = ident_prov
+mod.validate_external_scores_binding(ext_payload, "wikitext", ds_sha, samples, base_prov, cand_prov, ident_prov=ident_prov)
+
+print(json.dumps({"llamaReceipt": str(receipt_path), "noRouterReceipt": str(no_router_receipt_path)}))
+`;
+    const out = execFileSync(pythonExe, ['-B', '-c', pyCheck, scriptPath, workDir], { encoding: 'utf8' });
+    const paths = JSON.parse(out.trim()) as { llamaReceipt: string; noRouterReceipt: string };
+
+    const parsedLlama = parseEvalReceipt(readFileSync(paths.llamaReceipt, 'utf8'));
+    assert.equal(parsedLlama.slices.length, 1);
+    assert.equal(parsedLlama.slices[0].independentGroups, 1);
+    assert.equal(parsedLlama.slices[0].contrasts[0].confidenceInterval, null);
+    assert.equal(parsedLlama.slices[0].contrasts[0].limitation, 'aggregate_only_no_per_sample_nll');
+
+    const parsedNoRouter = parseEvalReceipt(readFileSync(paths.noRouterReceipt, 'utf8'));
+    assert.equal(parsedNoRouter.layerTelemetry.length, 1);
+    assert.equal(parsedNoRouter.layerTelemetry[0].routingFrequencies, undefined);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('authentic-eval: activateModel clears evalReceipt, evalReceiptFileName, and byotSidecarBlobs', () => {
+  const storeSrc = readFileSync(resolve(process.cwd(), 'src/state/useWeightLabStore.ts'), 'utf8');
+  const startIdx = storeSrc.indexOf('const activateModel = useCallback(');
+  assert.ok(startIdx >= 0, 'activateModel callback must exist in useWeightLabStore.ts');
+  const endIdx = storeSrc.indexOf('[pickPreferredTensor, showToast]', startIdx);
+  assert.ok(endIdx > startIdx, 'activateModel dependency array must exist');
+  const body = storeSrc.slice(startIdx, endIdx);
+  assert.match(body, /setByotSidecarBlobs\(new Map\(\)\)/, 'activateModel must clear byotSidecarBlobs');
+  assert.match(body, /setEvalReceipt\(null\)/, 'activateModel must clear evalReceipt');
+  assert.match(body, /setEvalReceiptFileName\(null\)/, 'activateModel must clear evalReceiptFileName');
+});
+

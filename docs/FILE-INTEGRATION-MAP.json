@@ -2919,8 +2919,8 @@
       "current": {
         "path": "studio-native/src/evidence-core.inc",
         "mode": "100644",
-        "size": 7927,
-        "sha": "41fa8783d91b56fd69ac47680e3c171c42c8cec0"
+        "size": 8002,
+        "sha": "2fa456e2924da553387e1f95654bcd64970d63b9"
       }
     },
     {
@@ -5630,8 +5630,8 @@
       "current": {
         "path": "studio-native/src/evidence-core.inc",
         "mode": "100644",
-        "size": 7927,
-        "sha": "41fa8783d91b56fd69ac47680e3c171c42c8cec0"
+        "size": 8002,
+        "sha": "2fa456e2924da553387e1f95654bcd64970d63b9"
       }
     },
     {
@@ -10669,8 +10669,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 79695,
-          "sha": "df8ba636aa39da7056bcc0ad4d3c73ca9ec29f04"
+          "size": 79869,
+          "sha": "6ac4ad78e25175be17397f590a7cd38da36ed950"
         }
       ]
     },
@@ -10941,8 +10941,8 @@
         {
           "path": "src/core/byotTelemetry.ts",
           "mode": "100644",
-          "size": 62317,
-          "sha": "59b62d5547f0c48ef5da53f2509583e64103ab47"
+          "size": 64138,
+          "sha": "8c85c04b9f76c7cdeff7b9f51ce4b01a19a1f20e"
         }
       ]
     },
@@ -11026,8 +11026,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 28287,
-          "sha": "0021ba1d5384de81b26d61a79267915787bcc7dc"
+          "size": 34197,
+          "sha": "62c46a972cf6359a6b247ea03426e7e93044d3ad"
         }
       ]
     },
@@ -11043,8 +11043,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 124534,
-          "sha": "4fd708ff48d40855f9243aff9ade55859ceff065"
+          "size": 125549,
+          "sha": "afc617b112d8298fbfaa7746e0891e64e66b325f"
         }
       ]
     },
@@ -11128,8 +11128,8 @@
         {
           "path": "src/core/expertStrategy.ts",
           "mode": "100644",
-          "size": 47373,
-          "sha": "654f4ae07cea300c3ed405460affebe21d3ab121"
+          "size": 47525,
+          "sha": "6adbc3bf8df09392c89c07df2dc925aa43f5b0b2"
         }
       ]
     },
@@ -12114,8 +12114,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 180365,
-          "sha": "8949b2fdc7f049975619b828b9f4cd6ea1b9a587"
+          "size": 180485,
+          "sha": "77d20247e45807e23f19cd0cb8d479a78096de90"
         }
       ]
     },
@@ -12202,24 +12202,6 @@
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
     },
     {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3241,
-      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 449,
-      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
-    },
-    {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
       "size": 7926,
@@ -12296,6 +12278,12 @@
       "mode": "100644",
       "size": 10434,
       "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
+    },
+    {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
@@ -12382,10 +12370,22 @@
       "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
     },
     {
-      "path": "docs/history/weightsmith-browser/README.md",
+      "path": "LICENSE",
       "mode": "100644",
-      "size": 2550,
-      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3241,
+      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
     },
     {
       "path": "schemas/byot-v2.schema.json",
@@ -12396,8 +12396,8 @@
     {
       "path": "scripts/eval-sidecar.py",
       "mode": "100644",
-      "size": 42320,
-      "sha": "7328fbe56be4dfcb168ff70a6bf0b28b90b4262d"
+      "size": 44523,
+      "sha": "fbc9a00797ee2a4a024c10699641bd07bf4f22fc"
     },
     {
       "path": "scripts/launch-studio.mjs",
@@ -12442,10 +12442,16 @@
       "sha": "a9c741cf2aa45e1ab30ae5b3508b7959d5665654"
     },
     {
+      "path": "src/components/byteMapPresentation.ts",
+      "mode": "100644",
+      "size": 3938,
+      "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
+    },
+    {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 22465,
-      "sha": "865edf39cfad31f0adab879f75dcd61a60aaffef"
+      "size": 25994,
+      "sha": "11c33b80fe35e8cedb09d1ea2b848b6eede1da36"
     },
     {
       "path": "src/components/MoexContractReference.tsx",
@@ -12466,16 +12472,16 @@
       "sha": "116f7fde881c507e21d42f14a893e5bd81efcfff"
     },
     {
-      "path": "src/components/byteMapPresentation.ts",
-      "mode": "100644",
-      "size": 3938,
-      "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
-    },
-    {
       "path": "src/core/authenticEvalSidecar.test.ts",
       "mode": "100644",
-      "size": 40970,
-      "sha": "73a2a1d14e245404e075b91e1e159a4eefbac792"
+      "size": 50396,
+      "sha": "a53198a94a6a076c102d89558524011d0cad566b"
+    },
+    {
+      "path": "src/core/byotTelemetry.test.ts",
+      "sha": "a6deeb6e2f773a4022544fec7c8741b294b674c1",
+      "mode": "100644",
+      "size": 6391
     },
     {
       "path": "src/core/byteMapPresentation.test.ts",
@@ -12504,8 +12510,8 @@
     {
       "path": "src/core/evalReceipt.ts",
       "mode": "100644",
-      "size": 27346,
-      "sha": "d257a69c0f6daf4a8a4e21b8cfb400dbc7c6eaa7"
+      "size": 27535,
+      "sha": "5faf0ab1addee7346504a245d757b25ed437275d"
     },
     {
       "path": "src/core/expertEvidence.test.ts",

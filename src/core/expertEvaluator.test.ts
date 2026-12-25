@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDemoModel } from './demoModels';
 import {
+  AuthenticTelemetryRequiredError,
   computeKLAndJSDivergence,
   evaluateCrossLayerKLTrend,
   evaluateLayerExpertsKL,
@@ -12,6 +13,8 @@ import {
   readRowStridedMatrixHead,
   selectBandIndices,
 } from './expertEvaluator';
+import { ByotTelemetryError, type ByotTelemetryV2 } from './byotTelemetry';
+import type { VerifiedEvalReceipt } from './evalReceipt';
 import type { TensorRecord, UnifiedModel } from './types';
 import {
   extractMoEArchitecture,
@@ -707,5 +710,206 @@ test('KL probe sampler shares identical neuron index sets across gate, up, and d
     `methodologyNote must retain synthetic evidence class, got: ${report.probeConfig.methodologyNote}`,
   );
 });
+
+test('evaluateLayerExpertsKL and evaluateCrossLayerKLTrend withhold receipts with identityPassed: false or identityAvailable: false', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(qwen)!;
+
+  const makeReceipt = (identityAvailable: boolean, identityPassed: boolean): VerifiedEvalReceipt => ({
+    format: 'weightlab.expert-eval-report.v1',
+    status: 'scored',
+    evidence: 'model-output',
+    reportFileSha256: 'a'.repeat(64),
+    dataset: 'wikitext',
+    runtime: 'transformers',
+    provenance: 'local',
+    inputSha256: 'b'.repeat(64),
+    uncertaintyMethod: 'paired-t',
+    confidence: 0.95,
+    multiplicityAdjusted: false,
+    identityAvailable,
+    identityPassed,
+    identityGroups: 4,
+    identityMismatches: identityPassed ? 0 : 2,
+    slices: [
+      {
+        name: 'All holdout groups',
+        independentGroups: 4,
+        scoredTokens: 256,
+        arms: {
+          baseline: { meanNll: 2.4, perplexity: Math.exp(2.4) },
+          candidate: { meanNll: 2.3, perplexity: Math.exp(2.3) },
+          ...(identityAvailable ? { identity: { meanNll: identityPassed ? 2.4 : 2.5, perplexity: Math.exp(identityPassed ? 2.4 : 2.5) } } : {}),
+        },
+        contrasts: [
+          { treatment: 'candidate', reference: 'baseline', gain: 0.1, confidenceInterval: [0.05, 0.15], limitation: null },
+        ],
+      },
+    ],
+    observedRoutes: null,
+    routeError: null,
+    checkpointProvenance: null,
+    layerTelemetry: [
+      {
+        layerIndex: 0,
+        expertCount: 128,
+        topK: 8,
+        routedTokens: 256,
+        activationSummary: {
+          meanOutputRms: 0.8,
+          baseOutputRms: 0.8,
+          meanCosineSimilarity: 0.99,
+          meanKlDivergence: 0.005,
+        },
+      },
+    ],
+  });
+
+  // identityPassed: false -> withheld (fails closed with AuthenticTelemetryRequiredError)
+  const failedReceipt = makeReceipt(true, false);
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: qwen,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        evalReceipt: failedReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+  await assert.rejects(
+    () =>
+      evaluateCrossLayerKLTrend({
+        activeModel: qwen,
+        moeArch,
+        baselineModel: null,
+        evalReceipt: failedReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+
+  // identityAvailable: false -> withheld
+  const unavailableReceipt = makeReceipt(false, false);
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: qwen,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        evalReceipt: unavailableReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+  await assert.rejects(
+    () =>
+      evaluateCrossLayerKLTrend({
+        activeModel: qwen,
+        moeArch,
+        baselineModel: null,
+        evalReceipt: unavailableReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+
+  // identityAvailable: true && identityPassed: true -> accepted
+  const verifiedReceipt = makeReceipt(true, true);
+  const rep = await evaluateLayerExpertsKL({
+    activeModel: qwen,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+    evalReceipt: verifiedReceipt,
+  });
+  assert.equal(rep.probeConfig.evidenceSource, 'eval_receipt');
+  assert.equal(rep.probeConfig.isSyntheticStimulus, false);
+});
+
+test('evaluateLayerExpertsKL rejects missing or length-mismatched BYOT v2 baseline activations instead of returning KL=0, cos=1.0', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeArch = extractMoEArchitecture(qwen)!;
+
+  const baseProvenance: ByotTelemetryV2['provenance'] = {
+    checkpoint: {
+      configSha256: 'c'.repeat(64),
+      shardHashes: { 'model-00001-of-00001.safetensors': 'd'.repeat(64) },
+    },
+    dataset: {
+      datasetId: 'wikitext',
+      inputSha256: 'e'.repeat(64),
+      sampleCount: 4,
+    },
+    runtime: 'transformers',
+  };
+
+  // Missing baselineSamples -> must reject with ByotTelemetryError (never KL=0, cos=1.0)
+  const missingBaselineByot: ByotTelemetryV2 = {
+    version: 2,
+    kind: 'weightlab-byot',
+    provenance: baseProvenance,
+    pairedActivations: [
+      {
+        layerIndex: 0,
+        tensorName: 'model.layers.0.mlp',
+        samples: [
+          [0.2, -0.4, 0.8, 0.1],
+          [-0.3, 0.5, 0.2, -0.7],
+        ],
+      },
+    ],
+  };
+
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: qwen,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        byotTelemetry: missingBaselineByot,
+      }),
+    (err: unknown) =>
+      err instanceof ByotTelemetryError &&
+      /unpaired or length-mismatched/i.test(err.message) &&
+      /baseline=missing/i.test(err.message),
+  );
+
+  // Length-mismatched baselineSamples -> must reject with ByotTelemetryError (never KL=0, cos=1.0)
+  const mismatchedBaselineByot: ByotTelemetryV2 = {
+    version: 2,
+    kind: 'weightlab-byot',
+    provenance: baseProvenance,
+    pairedActivations: [
+      {
+        layerIndex: 0,
+        tensorName: 'model.layers.0.mlp',
+        samples: [
+          [0.2, -0.4, 0.8, 0.1],
+          [-0.3, 0.5, 0.2, -0.7],
+        ],
+        baselineSamples: [
+          [0.2, -0.4, 0.8, 0.1],
+        ],
+      },
+    ],
+  };
+
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: qwen,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        byotTelemetry: mismatchedBaselineByot,
+      }),
+    (err: unknown) =>
+      err instanceof ByotTelemetryError &&
+      /unpaired or length-mismatched/i.test(err.message) &&
+      /length 4/i.test(err.message),
+  );
+});
+
 
 

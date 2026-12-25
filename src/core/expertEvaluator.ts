@@ -4,6 +4,7 @@ import {
   byotPairedActivationsForLayer,
   byotReapForLayer,
   ByotTelemetry,
+  ByotTelemetryError,
   isByotV2,
   resolveByotBinaryBlob,
   verifyByotProvenance,
@@ -93,6 +94,7 @@ export interface SubmatrixProbeConfig {
   isSyntheticStimulus: boolean;
   evidenceSource?: 'byot_v2' | 'eval_receipt' | 'synthetic_fallback';
   provenanceSummary?: string;
+  diagnosticWarnings?: string[];
   methodologyNote: string;
 }
 
@@ -774,11 +776,16 @@ async function resolveAuthenticLayerReport(params: {
   const layerIndex = targetLayer.layerIndex;
   const expertCount = targetLayer.expertCount;
   const byotPaired = byotTelemetry ? byotPairedActivationsForLayer(byotTelemetry, layerIndex) : [];
-  const receiptLayer = evalReceipt?.layerTelemetry.find((l) => l.layerIndex === layerIndex) ?? null;
+  const receiptIdentityVerified =
+    evalReceipt?.identityAvailable === true && evalReceipt?.identityPassed === true;
+  const receiptLayer = receiptIdentityVerified
+    ? evalReceipt.layerTelemetry.find((l) => l.layerIndex === layerIndex) ?? null
+    : null;
 
   if (byotPaired.length === 0 && !receiptLayer) return null;
 
   const metricByExpert = new Map<number, ByotExpertActivationMetric>();
+  const diagnosticWarnings: string[] = [];
   let tokenCount = 0;
   let featureDim = targetLayer.expertGateShape[1] || 0;
   let evidenceSource: 'byot_v2' | 'eval_receipt' = byotPaired.length > 0 ? 'byot_v2' : 'eval_receipt';
@@ -814,7 +821,16 @@ async function resolveAuthenticLayerReport(params: {
     }
 
     if (candFlat && candFlat.length > 0) {
-      const refFlat = baseFlat && baseFlat.length === candFlat.length ? baseFlat : candFlat;
+      if (!baseFlat || baseFlat.length !== candFlat.length) {
+        const warning =
+          `BYOT v2 unpaired or length-mismatched activation rejected for layer ${layerIndex} (${record.tensorName}): ` +
+          `candidate length=${candFlat.length}, baseline=${baseFlat ? `length ${baseFlat.length}` : 'missing'}. ` +
+          `Refusing to compare candidate activations against themselves.`;
+        diagnosticWarnings.push(warning);
+        console.warn(`[WeightLab] ${warning}`);
+        continue;
+      }
+      const refFlat = baseFlat;
       const baseRms = vectorRms(refFlat);
       const curRms = vectorRms(candFlat);
       const baseStd = Math.max(0.05, computeStd(refFlat));
@@ -878,7 +894,7 @@ async function resolveAuthenticLayerReport(params: {
     const act = receiptLayer.activationSummary;
     for (let e = 0; e < expertCount; e++) {
       if (metricByExpert.has(e)) continue;
-      const freq = receiptLayer.routingFrequencies[e] ?? 1 / Math.max(1, expertCount);
+      const freq = receiptLayer.routingFrequencies?.[e] ?? 1 / Math.max(1, expertCount);
       metricByExpert.set(e, {
         expertIndex: e,
         routedTokens: Math.round(freq * receiptLayer.routedTokens),
@@ -892,7 +908,12 @@ async function resolveAuthenticLayerReport(params: {
     }
   }
 
-  if (metricByExpert.size === 0) return null;
+  if (metricByExpert.size === 0) {
+    if (diagnosticWarnings.length > 0) {
+      throw new ByotTelemetryError(diagnosticWarnings.join(' '));
+    }
+    return null;
+  }
 
   // Fill any unrouted expert slots deterministically with zero-token baseline entries
   const fallbackMetrics: ExpertKLEvalMetric[] = [];
@@ -1048,6 +1069,7 @@ async function resolveAuthenticLayerReport(params: {
       isSyntheticStimulus: false,
       evidenceSource,
       provenanceSummary,
+      ...(diagnosticWarnings.length > 0 ? { diagnosticWarnings } : {}),
       methodologyNote: `Authentic ${evidenceSource === 'byot_v2' ? 'BYOT v2 paired activations' : 'verified sidecar evaluation receipt'} (${provenanceSummary}, ${tokenCount.toLocaleString()} scored/routed token samples). No synthetic PRNG probes used.`,
     },
     experts: fallbackMetrics,
@@ -2240,7 +2262,12 @@ export async function evaluateCrossLayerKLTrend(params: {
 
   // Authentic cross-layer path when BYOT v2 or verified evaluation receipt is present
   const hasAuthenticByot = Boolean(byotTelemetry && isByotV2(byotTelemetry) && (byotTelemetry.pairedActivations?.length ?? 0) > 0);
-  const hasAuthenticReceipt = Boolean(evalReceipt && evalReceipt.layerTelemetry.length > 0);
+  const hasAuthenticReceipt = Boolean(
+    evalReceipt &&
+      evalReceipt.identityAvailable === true &&
+      evalReceipt.identityPassed === true &&
+      evalReceipt.layerTelemetry.length > 0,
+  );
   if (hasAuthenticByot || hasAuthenticReceipt) {
     const layerCount = moeArch.layers.length;
     const points: CrossLayerKLTrendPoint[] = [];

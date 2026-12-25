@@ -32,6 +32,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -89,8 +90,13 @@ def hash_checkpoint_provenance(checkpoint_path: Path) -> Dict[str, Any]:
         index_data = json.loads(index_file.read_text(encoding="utf-8"))
         weight_map = index_data.get("weight_map", {})
         shard_names = sorted(set(weight_map.values()))
+        ckpt_root = checkpoint_path.resolve()
         for name in shard_names:
-            shard_file = checkpoint_path / name
+            shard_file = (checkpoint_path / name).resolve()
+            if not shard_file.is_relative_to(ckpt_root):
+                raise ValueError(
+                    f"Indexed shard path escapes checkpoint directory {checkpoint_path}: {name!r}"
+                )
             if not shard_file.is_file():
                 raise FileNotFoundError(f"Indexed shard missing in {checkpoint_path}: {name}")
             shard_hashes[name] = sha256_file(shard_file)
@@ -454,14 +460,23 @@ def run_llama_cpp_backend(
 ) -> Dict[str, Any]:
     """
     Invokes unmodified llama.cpp (`llama-perplexity`) on native GGUF checkpoints
-    against the authentic dataset file and parses exact perplexity / mean NLL.
+    against a temporary file containing only the selected `samples` (respecting
+    `--max-samples`) and parses exact corpus-level perplexity / mean NLL.
+
+    Because `llama-perplexity` returns only a corpus-level aggregate scalar (no
+    per-sample NLLs), emits a single corpus-level group with `independentGroups: 1`,
+    `confidenceInterval: null`, and `limitation: "aggregate_only_no_per_sample_nll"`
+    without fabricating per-domain slices or whitespace word-count `scoredTokens`.
 
     Runs an independent `llama-perplexity` invocation for the identity control arm
     unless `skip_identity_control=True`, in which case identity control is explicitly
     marked unavailable rather than copying baseline loss into the identity arm.
     """
-    def eval_gguf(gguf_path: Path) -> float:
-        cmd = [llama_bin, "-m", str(gguf_path), "-f", str(dataset_file)]
+    if not samples:
+        raise ValueError("llama.cpp backend received zero dataset samples")
+
+    def eval_gguf(gguf_path: Path, cohort_file: Path) -> Tuple[float, Optional[int]]:
+        cmd = [llama_bin, "-m", str(gguf_path), "-f", str(cohort_file)]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"llama.cpp failed ({proc.returncode}): {proc.stderr.strip()}")
@@ -470,25 +485,30 @@ def run_llama_cpp_backend(
         if not m:
             raise RuntimeError(f"Could not parse Final estimate PPL from {llama_bin} output")
         ppl = float(m.group(1))
-        return math.log(max(1.0, ppl))
+        tok_match = re.search(r"\b([1-9][0-9]*)\s+tokens?\b", combined)
+        parsed_tokens = int(tok_match.group(1)) if tok_match else None
+        return math.log(max(1.0, ppl)), parsed_tokens
 
-    base_nll = eval_gguf(baseline_path)
     id_ckpt = identity_path if identity_path is not None else baseline_path
-    ident_nll: Optional[float] = None if skip_identity_control else eval_gguf(id_ckpt)
-    cand_nll = eval_gguf(candidate_path)
+    with tempfile.TemporaryDirectory(prefix="weightlab-llama-cohort-") as tmpdir:
+        temp_cohort = Path(tmpdir) / "cohort.txt"
+        temp_cohort.write_text("\n\n".join(s["text"] for s in samples) + "\n", encoding="utf-8")
+        base_nll, base_tokens = eval_gguf(baseline_path, temp_cohort)
+        ident_nll: Optional[float] = None
+        if not skip_identity_control:
+            ident_nll, _ = eval_gguf(id_ckpt, temp_cohort)
+        cand_nll, cand_tokens = eval_gguf(candidate_path, temp_cohort)
 
-    groups_out: List[Dict[str, Any]] = []
-    for s in samples:
-        entry: Dict[str, Any] = {
-            "id": s["id"],
-            "domain": s["domain"],
-            "scoredTokens": max(1, len(s["text"].split())),
-            "baselineNll": base_nll,
-            "candidateNll": cand_nll,
-        }
-        if ident_nll is not None:
-            entry["identityNll"] = ident_nll
-        groups_out.append(entry)
+    scored_tokens = base_tokens if base_tokens is not None else (cand_tokens if cand_tokens is not None else 1)
+    aggregate_entry: Dict[str, Any] = {
+        "id": "aggregate-corpus",
+        "domain": "aggregate",
+        "scoredTokens": scored_tokens,
+        "baselineNll": base_nll,
+        "candidateNll": cand_nll,
+    }
+    if ident_nll is not None:
+        aggregate_entry["identityNll"] = ident_nll
 
     identity_meta: Dict[str, Any] = (
         {
@@ -507,7 +527,10 @@ def run_llama_cpp_backend(
     return {
         "runtimeId": f"llama.cpp ({Path(llama_bin).name})",
         "identityControl": identity_meta,
-        "groups": groups_out,
+        "aggregateOnly": True,
+        "limitation": "aggregate_only_no_per_sample_nll",
+        "sampleCount": len(samples),
+        "groups": [aggregate_entry],
         "layerActivations": [],
     }
 
@@ -553,11 +576,13 @@ def validate_external_scores_binding(
     samples: List[Dict[str, str]],
     base_prov: Dict[str, Any],
     cand_prov: Dict[str, Any],
+    ident_prov: Optional[Dict[str, Any]] = None,
 ) -> None:
     """
     Binds imported `--backend external-scores` payloads to the actual hashed baseline
-    checkpoint, candidate checkpoint, and authentic dataset cohort before allowing
-    a verified receipt or BYOT v2 bundle to be emitted. Fails closed on any mismatch.
+    checkpoint, candidate checkpoint, optional identity checkpoint, and authentic dataset
+    cohort before allowing a verified receipt or BYOT v2 bundle to be emitted. Fails
+    closed on any mismatch.
     """
     if not isinstance(eval_data, dict):
         raise ValueError("Unverified external scores rejected: scores JSON must be an object.")
@@ -573,6 +598,8 @@ def validate_external_scores_binding(
 
     _check_checkpoint_binding(prov.get("baseline"), base_prov, "baseline")
     _check_checkpoint_binding(prov.get("candidate"), cand_prov, "candidate")
+    if ident_prov is not None:
+        _check_checkpoint_binding(prov.get("identity"), ident_prov, "identity")
 
     ds_obj = prov.get("dataset") if isinstance(prov.get("dataset"), dict) else {}
     rec_ds_sha = prov.get("datasetSha256") or ds_obj.get("inputSha256")
@@ -634,16 +661,25 @@ def write_outputs(
     all_groups_have_identity = all(_is_finite_number(g.get("identityNll")) for g in groups)
     identity_available = bool(meta_available and meta_independent and all_groups_have_identity)
 
+    aggregate_only = eval_data.get("aggregateOnly") is True
+    aggregate_limitation = str(eval_data.get("limitation") or "aggregate_only_no_per_sample_nll")
+
     # Compute overall & per-domain paired NLL / perplexity / contrasts
     def build_slice(slice_groups: List[Dict[str, Any]], domain_name: Optional[str] = None) -> Dict[str, Any]:
         total_tok = sum(int(g["scoredTokens"]) for g in slice_groups)
         base_nll = sum(float(g["baselineNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
         cand_nll = sum(float(g["candidateNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
-        ci, limitation = paired_confidence_interval(
-            [float(g["baselineNll"]) for g in slice_groups],
-            [float(g["candidateNll"]) for g in slice_groups],
-            [int(g["scoredTokens"]) for g in slice_groups],
-        )
+        if aggregate_only:
+            ci: Optional[List[float]] = None
+            limitation: Optional[str] = aggregate_limitation
+            indep_groups = 1
+        else:
+            ci, limitation = paired_confidence_interval(
+                [float(g["baselineNll"]) for g in slice_groups],
+                [float(g["candidateNll"]) for g in slice_groups],
+                [int(g["scoredTokens"]) for g in slice_groups],
+            )
+            indep_groups = len(slice_groups)
         arms_obj: Dict[str, Any] = {
             "baseline": {"meanNll": base_nll, "perplexity": math.exp(base_nll)},
             "candidate": {"meanNll": cand_nll, "perplexity": math.exp(cand_nll)},
@@ -652,7 +688,7 @@ def write_outputs(
             ident_nll = sum(float(g["identityNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
             arms_obj["identity"] = {"meanNll": ident_nll, "perplexity": math.exp(ident_nll)}
         obj: Dict[str, Any] = {
-            "independentGroups": len(slice_groups),
+            "independentGroups": indep_groups,
             "scoredTokens": total_tok,
             "arms": arms_obj,
             "contrasts": [
@@ -670,11 +706,12 @@ def write_outputs(
         return obj
 
     by_domain: Dict[str, List[Dict[str, Any]]] = {}
-    for g in groups:
-        by_domain.setdefault(str(g["domain"]), []).append(g)
+    if not aggregate_only:
+        for g in groups:
+            by_domain.setdefault(str(g["domain"]), []).append(g)
 
     overall_slice = build_slice(groups)
-    domain_slices = [build_slice(d_groups, dom) for dom, d_groups in sorted(by_domain.items())]
+    domain_slices = [] if aggregate_only else [build_slice(d_groups, dom) for dom, d_groups in sorted(by_domain.items())]
 
     if identity_available:
         mismatches = sum(
@@ -790,18 +827,16 @@ def write_outputs(
             mean_rms = base_rms = mean_cos = mean_kl = 0.0
             routed_tok = 0
 
+        freqs: Optional[List[float]] = None
         if routed_counts and sum(routed_counts) > 0:
             tot_r = float(sum(routed_counts))
             freqs = [c / tot_r for c in routed_counts]
-        else:
-            freqs = [1.0 / expert_count] * expert_count
 
         lt_entry: Dict[str, Any] = {
             "layerIndex": l_idx,
             "expertCount": expert_count,
             "topK": top_k,
             "routedTokens": routed_tok,
-            "routingFrequencies": freqs,
             "activationSummary": {
                 "meanOutputRms": mean_rms,
                 "baseOutputRms": base_rms,
@@ -809,6 +844,8 @@ def write_outputs(
                 "meanKlDivergence": mean_kl,
             },
         }
+        if freqs is not None:
+            lt_entry["routingFrequencies"] = freqs
         if expert_metrics:
             lt_entry["expertMetrics"] = expert_metrics
         layer_telemetry.append(lt_entry)
@@ -887,7 +924,7 @@ def write_outputs(
                 "datasetId": dataset,
                 "inputSha256": dataset_sha,
                 "tokenCount": overall_slice["scoredTokens"],
-                "sampleCount": len(groups),
+                "sampleCount": int(eval_data.get("sampleCount") or len(groups)),
             },
             "runtime": str(eval_data.get("runtimeId") or "weightlab-eval-sidecar"),
         },
@@ -931,8 +968,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     base_prov = hash_checkpoint_provenance(args.baseline)
     cand_prov = hash_checkpoint_provenance(args.candidate)
-    if args.identity is not None:
-        hash_checkpoint_provenance(args.identity)
+    ident_prov = hash_checkpoint_provenance(args.identity) if args.identity is not None else None
     samples, dataset_sha = load_authentic_dataset(
         args.dataset,
         args.dataset_file,
@@ -970,6 +1006,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             samples=samples,
             base_prov=base_prov,
             cand_prov=cand_prov,
+            ident_prov=ident_prov,
         )
         if args.skip_identity_control:
             eval_data["identityControl"] = {

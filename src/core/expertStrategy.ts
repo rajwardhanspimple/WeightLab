@@ -857,7 +857,10 @@ export async function evaluateAlignedLayerExperts(params: {
 
   const activePaired = byotTelemetry ? byotPairedActivationsForLayer(byotTelemetry, activeLayer.layerIndex) : [];
   const activeReap = byotTelemetry ? byotReapForLayer(byotTelemetry, activeLayer.layerIndex) : null;
-  const receiptLayer = evalReceipt?.layerTelemetry.find((l) => l.layerIndex === activeLayer.layerIndex) ?? null;
+  const receiptLayer =
+    evalReceipt?.identityAvailable === true && evalReceipt?.identityPassed === true
+      ? evalReceipt.layerTelemetry.find((l) => l.layerIndex === activeLayer.layerIndex) ?? null
+      : null;
 
   // Authentic alignment path (no 64-weight readTinyProbeVector)
   if (activePaired.length > 0 || activeReap !== null || receiptLayer !== null) {
@@ -955,7 +958,10 @@ export async function evaluateAlignedLayerExperts(params: {
       const healthGrade = health?.grade ?? 'n-a';
       const isTopK = topKSet.has(e);
       const reapScore = activeReap && e < activeReap.scores.length ? activeReap.scores[e] : null;
-      const receiptFreq = receiptLayer && e < receiptLayer.routingFrequencies.length ? receiptLayer.routingFrequencies[e] : null;
+      const receiptFreq =
+        receiptLayer?.routingFrequencies && e < receiptLayer.routingFrequencies.length
+          ? receiptLayer.routingFrequencies[e]
+          : null;
       const routerScore: number | null = reapScore ?? receiptFreq;
       const status = modifiedExperts?.get(eid);
 

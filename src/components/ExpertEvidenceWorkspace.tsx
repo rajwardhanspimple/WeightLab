@@ -182,19 +182,72 @@ function SidecarReceiptSection() {
         </div>
       )}
 
-      {receipt && (
-        <div className="space-y-3" data-testid="sidecar-receipt-verified">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#10B981]/50 bg-[#064E3B]/25 px-3 py-2 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-[#A7F3D0]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-              <span>
-                Verified {receipt.format} · {receipt.dataset} ({receipt.runtime})
+      {receipt && (() => {
+        const identityVerified = receipt.identityAvailable && receipt.identityPassed;
+        return (
+        <div
+          className="space-y-3"
+          data-testid={
+            identityVerified
+              ? 'sidecar-receipt-verified'
+              : !receipt.identityAvailable
+                ? 'sidecar-receipt-identity-unavailable'
+                : 'sidecar-receipt-identity-failed'
+          }
+        >
+          {identityVerified ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#10B981]/50 bg-[#064E3B]/25 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[#A7F3D0]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+                <span>
+                  Verified {receipt.format} · {receipt.dataset} ({receipt.runtime})
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-[#6EE7B7]">
+                Identity control: PASS ({receipt.identityGroups} groups)
               </span>
             </div>
-            <span className="font-mono text-[11px] text-[#6EE7B7]">
-              Identity control: {receipt.identityPassed ? `PASS (${receipt.identityGroups} groups)` : `FAIL (${receipt.identityMismatches}/${receipt.identityGroups} mismatches)`}
-            </span>
-          </div>
+          ) : !receipt.identityAvailable ? (
+            <div
+              role="alert"
+              className="space-y-1 rounded border border-[#F59E0B]/60 bg-[#451A03]/40 px-3 py-2.5 text-xs text-[#FDE68A]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-[#FCD34D]">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                  <span>
+                    Identity Control Skipped/Unavailable · {receipt.format} · {receipt.dataset} ({receipt.runtime})
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-[#FDE68A]">
+                  Identity control: UNAVAILABLE · contrasts withheld
+                </span>
+              </div>
+              <p className="text-[11px] text-[#FDE68A]/90">
+                The identity control arm was skipped or not evaluated independently. Candidate-vs-baseline contrasts and layer telemetry are withheld until an independent identity control passes.
+              </p>
+            </div>
+          ) : (
+            <div
+              role="alert"
+              className="space-y-1 rounded border border-[#EF4444]/60 bg-[#450A0A]/40 px-3 py-2.5 text-xs text-[#FECACA]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-[#FCA5A5]">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+                  <span>
+                    Identity Control Failed · {receipt.format} · {receipt.dataset} ({receipt.runtime})
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-[#FCA5A5]">
+                  Identity control: FAIL ({receipt.identityMismatches}/{receipt.identityGroups} mismatches) · contrasts withheld
+                </span>
+              </div>
+              <p className="text-[11px] text-[#FECACA]/90">
+                The independent identity control arm diverged from baseline. Candidate-vs-baseline contrasts and layer telemetry are withheld because the evaluation run failed identity verification.
+              </p>
+            </div>
+          )}
 
           <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded bg-[#080E18] px-3 py-2">
@@ -218,7 +271,9 @@ function SidecarReceiptSection() {
             <div className="rounded bg-[#080E18] px-3 py-2">
               <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Layer telemetry</dt>
               <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
-                {receipt.layerTelemetry.length} layer{receipt.layerTelemetry.length === 1 ? '' : 's'}
+                {identityVerified
+                  ? `${receipt.layerTelemetry.length} layer${receipt.layerTelemetry.length === 1 ? '' : 's'}`
+                  : 'Withheld (identity unverified)'}
               </dd>
             </div>
           </dl>
@@ -255,20 +310,32 @@ function SidecarReceiptSection() {
                   </div>
                 ))}
               </div>
-              {slice.contrasts.length > 0 && (
-                <div className="space-y-1">
+              {identityVerified && slice.contrasts.length > 0 && (
+                <div className="space-y-1" data-testid="sidecar-slice-contrasts">
                   <div className="text-[11px] font-semibold text-[#CBD5E1]">Paired gains (reference NLL − treatment NLL)</div>
                   {slice.contrasts.map((c, idx) => (
                     <div key={`${c.treatment}-${c.reference}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1.5 text-[11px]">
                       <span className="font-mono text-[#CBD5E1]">{c.treatment} vs {c.reference}</span>
                       <span className="font-mono tabular-nums text-[#F8FAFC]">{signed(c.gain)} nats</span>
-                      {c.confidenceInterval && (
+                      {c.confidenceInterval ? (
                         <span className="font-mono tabular-nums text-[#94A3B8]">
                           [{signed(c.confidenceInterval[0])}, {signed(c.confidenceInterval[1])}]
                         </span>
-                      )}
+                      ) : c.limitation ? (
+                        <span className="font-mono text-[#FBBF24]">
+                          CI withheld: {c.limitation}
+                        </span>
+                      ) : null}
                     </div>
                   ))}
+                </div>
+              )}
+              {!identityVerified && slice.contrasts.length > 0 && (
+                <div
+                  data-testid="sidecar-contrasts-withheld"
+                  className="rounded border border-[#334155] bg-[#080E18] px-2.5 py-1.5 text-[11px] text-[#94A3B8]"
+                >
+                  Candidate-vs-baseline contrasts withheld: {receipt.identityAvailable ? 'identity control failed' : 'identity control skipped/unavailable'}.
                 </div>
               )}
             </div>
@@ -296,7 +363,7 @@ function SidecarReceiptSection() {
             </div>
           )}
 
-          {receipt.layerTelemetry.length > 0 && (
+          {identityVerified && receipt.layerTelemetry.length > 0 && (
             <details className="rounded border border-[#263449] bg-[#0B111B] p-3 text-xs">
               <summary className="cursor-pointer font-semibold text-[#CBD5E1]">
                 Per-layer telemetry summary ({receipt.layerTelemetry.length} layers)
@@ -315,7 +382,8 @@ function SidecarReceiptSection() {
             </details>
           )}
         </div>
-      )}
+        );
+      })()}
     </section>
   );
 }
