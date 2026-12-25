@@ -1,6 +1,7 @@
 import { Download, Monitor } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { WorkspaceTab } from '../state/useWeightLabStore';
+import { ModalDialog } from './ModalDialog';
 
 interface TopBarProps {
   activeTab: WorkspaceTab;
@@ -20,7 +21,8 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
 ];
 
 export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount,readOnlyAtlas=false }: TopBarProps) {
-  const guide=useRef<HTMLDialogElement>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <header className="h-13 shrink-0 bg-[#0E131D] border-b border-[#1E293B] px-5 flex items-center justify-between gap-8">
       {/* Zone 1: Single-element display wordmark */}
@@ -70,7 +72,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount,readOnl
 
       {/* Zone 3: Single primary action button */}
       <div className="shrink-0 flex items-center gap-2">
-        <button type="button" data-testid="native-handoff" onClick={()=>guide.current?.showModal()} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-[#334155] text-xs text-[#E2E8F0] hover:border-[#06B6D4]" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <button type="button" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-[#334155] text-xs text-[#E2E8F0] hover:border-[#06B6D4] cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
         {readOnlyAtlas?<span data-testid="readonly-atlas-status" className="text-xs px-3 py-2 rounded-md border border-slate-600 text-slate-300 whitespace-nowrap">Read-only atlas</span>:<button
           type="button"
           data-testid="btn-open-export"
@@ -81,7 +83,38 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount,readOnl
           <span>Export &amp; Verify</span>
         </button>}
       </div>
-      <dialog ref={guide} aria-label="Native Studio and local file hand-off" className="m-auto max-w-[min(440px,92vw)] p-5 backdrop:bg-black/60 rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0]"><h2 className="text-lg font-semibold mb-3">One repository, two native and browser tools</h2><p className="text-sm mb-3">This is the browser tensor workbench. The C++/Qt Studio is a separate offline Windows and Linux executable, built from the same WeightLab repository. It does not need this server or Bun.</p><ol className="text-sm list-decimal pl-5 space-y-2"><li>From the repository root, run <code>bun run native:configure</code>, <code>bun run native:build</code>, then <code>bun run native:launch</code>. Or use a native CI preview.</li>{readOnlyAtlas?<li>This read-only atlas supplies descriptor receipts only. It does not grant a binary write, edit, or export workflow.</li>:<li>For the existing supported local file exchange workflow, see the repository guide and its explicit verification limits. Originals remain separate.</li>}<li>Ordinary native stored-tensor inspection does not need a binding. Expert-bound export/staging requires its own verified native contract. Browser MOEX v1 and native v2–v6 have different contracts and are not silently interchangeable.</li></ol><form method="dialog" className="mt-4 flex justify-end"><button autoFocus className="px-3 py-2 rounded bg-[#06B6D4] text-[#07090E] font-medium">Close</button></form></dialog>
+      <ModalDialog
+        isOpen={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        ariaLabel="Native Studio and local file hand-off"
+        testId="native-studio-dialog"
+        initialFocusRef={closeButtonRef}
+        backdropClassName="backdrop:bg-black/60"
+      >
+        <div className="max-w-[min(440px,92vw)] max-h-[calc(100vh-2rem)] overflow-y-auto p-5 rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0]">
+          <h2 className="text-lg font-semibold mb-3">One repository, two native and browser tools</h2>
+          <p className="text-sm mb-3">This is the browser tensor workbench. The C++/Qt Studio is a separate offline Windows and Linux executable, built from the same WeightLab repository. It does not need this server or Bun.</p>
+          <ol className="text-sm list-decimal pl-5 space-y-2">
+            <li>From the repository root, run <code>bun run native:configure</code>, <code>bun run native:build</code>, then <code>bun run native:launch</code>. Or use a native CI preview.</li>
+            {readOnlyAtlas ? (
+              <li>This read-only atlas supplies descriptor receipts only. It does not grant a binary write, edit, or export workflow.</li>
+            ) : (
+              <li>For the existing supported local file exchange workflow, see the repository guide and its explicit verification limits. Originals remain separate.</li>
+            )}
+            <li>Ordinary native stored-tensor inspection does not need a binding. Expert-bound export/staging requires its own verified native contract. Browser MOEX v1 and native v2–v6 have different contracts and are not silently interchangeable.</li>
+          </ol>
+          <div className="mt-4 flex justify-end">
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={() => setGuideOpen(false)}
+              className="px-3 py-2 rounded bg-[#06B6D4] text-[#07090E] font-medium cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
     </header>
   );
 }

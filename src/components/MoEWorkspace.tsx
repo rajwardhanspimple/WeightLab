@@ -32,6 +32,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
+import { ModalDialog } from './ModalDialog';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import {
   CrossArchAlignmentMethod,
@@ -2249,30 +2250,30 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
       </aside>
 
       {/* Validated MoE .wmap v2 Export Modal */}
-      {wmapModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Export Validated MoE .wmap"
-          className="fixed inset-0 z-50 bg-[#05070C]/80 flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-lg rounded-lg border border-[#1E293B] bg-[#0E131D] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#1E293B] bg-[#0B0F17] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#22D3EE]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">
-                  Validate &amp; Export MoE Configuration (.wmap v2)
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close export modal"
-                onClick={() => setWmapModalOpen(false)}
-                className="p-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <ModalDialog
+        isOpen={wmapModalOpen}
+        onClose={() => setWmapModalOpen(false)}
+        ariaLabelledBy="moe-wmap-modal-title"
+        testId="moe-wmap-modal"
+        backdropClassName="backdrop:bg-[#05070C]/80"
+      >
+        <div className="w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border border-[#1E293B] bg-[#0E131D] shadow-2xl">
+          <div className="px-5 py-3.5 border-b border-[#1E293B] bg-[#0B0F17] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#22D3EE]" aria-hidden="true" />
+              <h3 id="moe-wmap-modal-title" className="text-sm font-semibold text-[#F8FAFC]">
+                Validate &amp; Export MoE Configuration (.wmap v2)
+              </h3>
             </div>
+            <button
+              type="button"
+              aria-label="Close export modal"
+              onClick={() => setWmapModalOpen(false)}
+              className="p-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-3 gap-2 font-mono text-xs">
@@ -2365,8 +2366,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </ModalDialog>
     </div>
   );
 }
