@@ -2858,9 +2858,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
+        "sha": "9bc4149ee501da774a35439601433e3c1dae3fe1",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 41039
       }
     },
     {
@@ -2871,9 +2871,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
+        "sha": "f1451958f2718500c688342c159a0d5cd7dc12a1",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8243
       }
     },
     {
@@ -3068,7 +3068,13 @@
       "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
       "mode": "100644",
       "size": 2581,
-      "decision": "preserve-exact"
+      "decision": "updated-for-sharded-cow",
+      "current": {
+        "path": "studio-native/src/granite-slot.inc",
+        "sha": "880adb182b48abc5a33e15a9767168482f84e883",
+        "mode": "100644",
+        "size": 6644
+      }
     },
     {
       "path": "studio-native/src/granite-tests.inc",
@@ -3214,9 +3220,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
+        "sha": "07949d5520f337b684f937bf826407e80bd1326e",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 61777
       }
     },
     {
@@ -3427,7 +3433,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "preserve-exact"
+      "decision": "updated-for-sharded-cow",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "sha": "3031f532e7c2c8e4b71d3d3fa255ca5d903f8287",
+        "mode": "100644",
+        "size": 10446
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -3692,7 +3704,13 @@
       "sha": "af6a50c8a1008db9c4a46ace54dde229c3e389e2",
       "mode": "100644",
       "size": 14210,
-      "decision": "preserve-exact"
+      "decision": "updated-for-sharded-cow",
+      "current": {
+        "path": "studio-native/src/transfer-impl.inc",
+        "sha": "1327c7a384ce7c7e663883149c2832b606b2606f",
+        "mode": "100644",
+        "size": 20087
+      }
     },
     {
       "path": "studio-native/src/transfer-review.cpp",
@@ -5503,9 +5521,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
+        "sha": "9bc4149ee501da774a35439601433e3c1dae3fe1",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 41039
       }
     },
     {
@@ -5516,9 +5534,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
+        "sha": "f1451958f2718500c688342c159a0d5cd7dc12a1",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8243
       }
     },
     {
@@ -5701,7 +5719,13 @@
       "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
       "mode": "100644",
       "size": 2581,
-      "decision": "exact-accepted-native"
+      "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
+      "current": {
+        "path": "studio-native/src/granite-slot.inc",
+        "sha": "880adb182b48abc5a33e15a9767168482f84e883",
+        "mode": "100644",
+        "size": 6644
+      }
     },
     {
       "path": "studio-native/src/granite-tests.inc",
@@ -5995,9 +6019,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
+        "sha": "07949d5520f337b684f937bf826407e80bd1326e",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 61777
       }
     },
     {
@@ -6229,7 +6253,13 @@
       "sha": "454b44f7e3da8b7bcde8c7fb660af6168c532a61",
       "mode": "100644",
       "size": 7254,
-      "decision": "exact-accepted-native"
+      "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
+      "current": {
+        "path": "studio-native/src/reindex-impl.inc",
+        "sha": "3031f532e7c2c8e4b71d3d3fa255ca5d903f8287",
+        "mode": "100644",
+        "size": 10446
+      }
     },
     {
       "path": "studio-native/src/route-field-tests.inc",
@@ -6465,7 +6495,13 @@
       "sha": "af6a50c8a1008db9c4a46ace54dde229c3e389e2",
       "mode": "100644",
       "size": 14210,
-      "decision": "exact-accepted-native"
+      "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
+      "current": {
+        "path": "studio-native/src/transfer-impl.inc",
+        "sha": "1327c7a384ce7c7e663883149c2832b606b2606f",
+        "mode": "100644",
+        "size": 20087
+      }
     },
     {
       "path": "studio-native/src/transfer-review.cpp",
@@ -11251,8 +11287,8 @@
         {
           "path": "src/core/moex.test.ts",
           "mode": "100644",
-          "size": 21040,
-          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76"
+          "size": 26679,
+          "sha": "1f1f88d909d7104708e46072afe2bce0d374523d"
         }
       ]
     },
@@ -11285,8 +11321,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 106693,
+          "sha": "28b9f418b29d721869f3fe64fdbe5ea765953914"
         }
       ]
     },
@@ -12258,8 +12294,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 5820,
+      "sha": "f11abf7fd49a2a2cbb5412712eb97d8ceef5eac0"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12626,6 +12662,27 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "studio-native/src/quant-transfer.inc",
+      "sha": "926d3255fbf4160f75ef2b89f18454aabf23bf32",
+      "mode": "100644",
+      "size": 12417,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
+    },
+    {
+      "path": "studio-native/src/sharded-cow.inc",
+      "sha": "174fa9b351a66b4a8b043a20884e9bf7ccac2a3e",
+      "mode": "100644",
+      "size": 12026,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
+    },
+    {
+      "path": "studio-native/src/sharded-cow-tests.inc",
+      "sha": "999cf88eafd3b5d1e43e5565903b97c9695456f5",
+      "mode": "100644",
+      "size": 27012,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

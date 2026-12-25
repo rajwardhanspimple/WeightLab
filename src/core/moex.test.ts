@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   MOEX_ALIGNMENT,
   MOEX_EXPX_SCHEMA_PROFILE,
@@ -11,6 +13,7 @@ import {
   MOEX_MAGIC,
   alignUp64,
   extractExpertsToMoex,
+  moexArchiveToUnifiedModel,
   parseMoex,
   validateMoexManifestAgainstExpxSchema,
 } from './moexCodec';
@@ -466,3 +469,140 @@ test('BUG-016 & BUG-017: parseWmap, parseNpy v2, and parseONNX packed int64/unpa
   const decoded = decodeTensorBytesToFloat32(onnxModel.tensors[0].rawBytes, 'F64', 1);
   assert.equal(decoded[0], 2.5);
 });
+
+// ============================================================================
+// 3. Read-Only Native MOEX v2–v6 Reader Bridge
+// ============================================================================
+
+async function buildSyntheticNativeMoex(
+  version: number,
+  manifestObj: Record<string, unknown>,
+  payloadChunks: Uint8Array[],
+): Promise<Uint8Array> {
+  const manifestBytes = new TextEncoder().encode(JSON.stringify(manifestObj));
+  const manifestSha = await sha256Bytes(manifestBytes);
+  const totalPayload = payloadChunks.reduce((acc, c) => acc + c.byteLength, 0);
+  const out = new Uint8Array(64 + manifestBytes.byteLength + totalPayload);
+  out.set(MOEX_MAGIC, 0);
+  out[4] = version;
+  out[5] = 0;
+  out[6] = 0;
+  out[7] = 0;
+  new DataView(out.buffer).setUint32(8, manifestBytes.byteLength, true);
+  out.set(manifestSha, 12);
+  // bytes 44..63 remain zero reserved flags
+  out.set(manifestBytes, 64);
+  let cursor = 64 + manifestBytes.byteLength;
+  for (const chunk of payloadChunks) {
+    out.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
+  return out;
+}
+
+test('parseMoex reads and verifies real native MOEX v2 fixture as read-only', async () => {
+  const fixturePath = join(
+    process.cwd(),
+    'studio-native/tests/fixtures/checkpoint-format/small-e0.moex',
+  );
+  const raw = new Uint8Array(readFileSync(fixturePath));
+  const archive = await parseMoex(raw, 'small-e0.moex');
+
+  assert.equal(archive.verification.valid, true);
+  assert.equal(archive.verification.bitExactVerified, true);
+  assert.equal(archive.verification.payloadSha256Match, true);
+  assert.equal(archive.verification.corruptedTensors.length, 0);
+  assert.equal(archive.verification.checkedTensors, 3);
+  assert.ok(archive.nativeFormat);
+  assert.equal(archive.nativeFormat.version, 2);
+  assert.equal(archive.nativeFormat.schema, 'weightlab.moex/2');
+  assert.equal(archive.nativeFormat.readOnly, true);
+  assert.equal(archive.manifest.specVersion, '2.0');
+  assert.equal(archive.manifest.experts.length, 1);
+  assert.equal(archive.manifest.experts[0].tensors.length, 3);
+
+  const unified = moexArchiveToUnifiedModel(archive);
+  assert.equal(unified.isReadOnly, true);
+  assert.equal(unified.tensors.length, 3);
+  assert.ok(unified.metadata.some((m) => m.key === 'moex.native_schema' && m.value === 'weightlab.moex/2'));
+  assert.ok(unified.metadata.some((m) => m.key === 'moex.read_only' && m.value === true));
+});
+
+test('parseMoex validates native MOEX v3, v4, v5, and v6 archives and detects tampering', async () => {
+  const payloadA = makeDeterministicBytes(32, 303);
+  const payloadB = makeDeterministicBytes(16, 404);
+  const shaA = await sha256Hex(payloadA);
+  const shaB = await sha256Hex(payloadB);
+
+  for (const version of [3, 4, 5, 6] as const) {
+    const manifest: Record<string, unknown> = {
+      schema: `weightlab.moex/${version}`,
+      profile: version === 3 ? 'translated-swiglu-v1' : `native-v${version}-profile`,
+      source: {
+        file: `fixture-v${version}.safetensors`,
+        sha256: shaA,
+        layer: 0,
+        expert: 2,
+      },
+      chunks: [
+        {
+          role: 'gate',
+          name: 'gate.weight',
+          dtype: 'F32',
+          shape: [2, 4],
+          offset: 0,
+          length: payloadA.byteLength,
+          sha256: shaA,
+        },
+        {
+          role: 'down',
+          name: 'down.weight',
+          dtype: 'F32',
+          shape: [2, 2],
+          offset: payloadA.byteLength,
+          length: payloadB.byteLength,
+          sha256: shaB,
+        },
+      ],
+    };
+
+    const raw = await buildSyntheticNativeMoex(version, manifest, [payloadA, payloadB]);
+    const archive = await parseMoex(raw, `fixture-v${version}.moex`);
+    assert.equal(archive.verification.valid, true, `v${version} should verify`);
+    assert.equal(archive.verification.bitExactVerified, true);
+    assert.equal(archive.verification.checkedTensors, 2);
+    assert.equal(archive.nativeFormat?.version, version);
+    assert.equal(archive.nativeFormat?.readOnly, true);
+    assert.equal(archive.manifest.specVersion, `${version}.0`);
+    assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[0]), payloadA);
+    assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[1]), payloadB);
+
+    // Tamper 1 bit in chunk payload -> verification.valid becomes false
+    const chunkTampered = new Uint8Array(raw);
+    chunkTampered[chunkTampered.byteLength - 1] ^= 0x01;
+    const tamperedArchive = await parseMoex(chunkTampered, `tampered-v${version}.moex`);
+    assert.equal(tamperedArchive.verification.valid, false);
+    assert.equal(tamperedArchive.verification.corruptedTensors.length, 1);
+
+    // Tamper 1 bit in manifest SHA-256 (bytes 12..43) -> verification fails closed
+    const shaTampered = new Uint8Array(raw);
+    shaTampered[12] ^= 0x80;
+    const shaTamperedArchive = await parseMoex(shaTampered, `sha-tampered-v${version}.moex`);
+    assert.equal(shaTamperedArchive.verification.valid, false);
+    assert.equal(shaTamperedArchive.verification.payloadSha256Match, false);
+
+    // Non-zero reserved flags (bytes 44..63) -> rejected
+    const badFlags = new Uint8Array(raw);
+    badFlags[44] = 1;
+    await assert.rejects(() => parseMoex(badFlags), /header flags/i);
+  }
+
+  // Unsupported versions (0 and 7) are rejected
+  const badV7 = await buildSyntheticNativeMoex(
+    7,
+    { schema: 'weightlab.moex/7', chunks: [] },
+    [],
+  );
+  await assert.rejects(() => parseMoex(badV7), /Unsupported \.moex specification version/i);
+});
+

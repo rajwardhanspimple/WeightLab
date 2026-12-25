@@ -56,6 +56,13 @@ try{
   assert.ok((await parseMoex(v1.bytes)).verification.bitExactVerified);
   const nativeV1=spawnSync(binary,['--inspect',v1file],{encoding:'utf8',env:{...process.env,QT_QPA_PLATFORM:'offscreen'}});
   assert.notEqual(nativeV1.status,0);assert.ok(nativeV1.stderr?.trim());
-  const v2=join(fixtures,'small-e0.moex');await assert.rejects(()=>parseMoex(new Uint8Array(readFileSync(v2)),v2));
-  console.log(JSON.stringify({schema:'weightlab.cross-entry-exchange/1',browserToNative:{descriptors:2,exactF32Values:9,changedCoordinates:1,originalUnchanged:true},nativeToBrowser:{descriptors:2,exactPayloadBytes:36,originalShardsUnchanged:true},differentMoexContractsRefused:true,training:false},null,2));
+  const v2=join(fixtures,'small-e0.moex');
+  const parsedV2=await parseMoex(new Uint8Array(readFileSync(v2)),v2);
+  assert.equal(parsedV2.verification.valid,true);
+  assert.equal(parsedV2.verification.bitExactVerified,true);
+  assert.equal(parsedV2.nativeFormat?.version,2);
+  assert.equal(parsedV2.nativeFormat?.readOnly,true);
+  const badVer=new Uint8Array(readFileSync(v2));badVer[4]=7;
+  await assert.rejects(()=>parseMoex(badVer,'unsupported-v7.moex'));
+  console.log(JSON.stringify({schema:'weightlab.cross-entry-exchange/1',browserToNative:{descriptors:2,exactF32Values:9,changedCoordinates:1,originalUnchanged:true},nativeToBrowser:{descriptors:2,exactPayloadBytes:36,originalShardsUnchanged:true},browserReadsNativeMoexV2:true,unsupportedMoexVersionsRefused:true,training:false},null,2));
 }finally{rmSync(temp,{recursive:true,force:true});}
