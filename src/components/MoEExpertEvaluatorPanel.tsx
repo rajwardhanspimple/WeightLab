@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCopy,
+  FileCheck2,
   GitCompareArrows,
   GitMerge,
   Info,
@@ -14,11 +15,16 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Terminal,
   TrendingUp,
+  Upload,
   ZapOff,
 } from 'lucide-react';
+import { byotLayerIndices, ByotTelemetry, isByotV2 } from '../core/byotTelemetry';
 import { DemoModelId } from '../core/demoModels';
+import { buildSidecarCommand, VerifiedEvalReceipt } from '../core/evalReceipt';
 import {
+  AuthenticTelemetryRequiredError,
   CompatibilityVerdict,
   CrossLayerKLTrendReport,
   evaluateLayerPairCompatibility,
@@ -44,6 +50,15 @@ interface MoEExpertEvaluatorPanelProps {
   selectedExpert: number;
   editRevision: number;
   isReadOnly: boolean;
+  modelFileName?: string;
+  byotTelemetry?: ByotTelemetry | null;
+  byotReport?: string | null;
+  evalReceipt?: VerifiedEvalReceipt | null;
+  evalReceiptFileName?: string | null;
+  onImportByotBundle?: (files: File[]) => Promise<boolean>;
+  onClearByotTelemetry?: () => void;
+  onImportEvalReceipt?: (file: File) => Promise<boolean>;
+  onClearEvalReceipt?: () => void;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
   evaluateMoeLayerKL: (
     layerIndex: number,
@@ -291,6 +306,15 @@ export function MoEExpertEvaluatorPanel({
   selectedExpert,
   editRevision,
   isReadOnly,
+  modelFileName,
+  byotTelemetry,
+  byotReport,
+  evalReceipt,
+  evalReceiptFileName,
+  onImportByotBundle,
+  onClearByotTelemetry,
+  onImportEvalReceipt,
+  onClearEvalReceipt,
   onSelectExpert,
   evaluateMoeLayerKL,
   evaluateMoeCrossLayerKLTrend,
@@ -310,6 +334,8 @@ export function MoEExpertEvaluatorPanel({
   const [baselineId, setBaselineId] = useState<'self_base' | DemoModelId>(defaultBaseline);
   const [klReport, setKlReport] = useState<LayerKLEvaluationReport | null>(null);
   const [klLoading, setKlLoading] = useState<boolean>(false);
+  const [authenticGateError, setAuthenticGateError] = useState<{ message: string; command: string } | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
   const [trendReport, setTrendReport] = useState<CrossLayerKLTrendReport | null>(null);
   const [trendLoading, setTrendLoading] = useState<boolean>(false);
   const [klFilter, setKlFilter] = useState<KLFilterMode>('all');
@@ -337,26 +363,37 @@ export function MoEExpertEvaluatorPanel({
     }
   }, [activeDemoId, baselineId]);
 
-  // Run fast real KL-divergence evaluation whenever layer, baseline, or edits change
+  // Run authentic KL-divergence evaluation whenever layer, baseline, telemetry, or edits change
   useEffect(() => {
     let alive = true;
     setKlLoading(true);
+    setAuthenticGateError(null);
     evaluateMoeLayerKL(selectedLayer, baselineId)
       .then((rep) => {
         if (!alive) return;
         setKlReport(rep);
+        setAuthenticGateError(null);
         setKlLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!alive) return;
+        setKlReport(null);
+        if (err instanceof AuthenticTelemetryRequiredError) {
+          setAuthenticGateError({ message: err.message, command: err.sidecarCommand });
+        } else {
+          setAuthenticGateError({
+            message: err instanceof Error ? err.message : String(err),
+            command: buildSidecarCommand({ checkpointName: modelFileName ?? moeArchitecture.modelId }),
+          });
+        }
         setKlLoading(false);
       });
     return () => {
       alive = false;
     };
-  }, [selectedLayer, baselineId, editRevision, evalNonce, moeArchitecture.modelId, evaluateMoeLayerKL]);
+  }, [selectedLayer, baselineId, editRevision, evalNonce, moeArchitecture.modelId, modelFileName, evaluateMoeLayerKL]);
 
-  // Run cross-layer KL-divergence trend whenever baseline, model, or edits change
+  // Run cross-layer KL-divergence trend whenever baseline, model, telemetry, or edits change
   useEffect(() => {
     let alive = true;
     setTrendLoading(true);
@@ -368,6 +405,7 @@ export function MoEExpertEvaluatorPanel({
       })
       .catch(() => {
         if (!alive) return;
+        setTrendReport(null);
         setTrendLoading(false);
       });
     return () => {
@@ -524,7 +562,7 @@ export function MoEExpertEvaluatorPanel({
           <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#22D3EE]">
-                Submatrix SwiGLU KL Probe · blk.{selectedLayer}
+                Authentic Expert Evaluator · blk.{selectedLayer}
               </div>
               <button
                 type="button"
@@ -536,6 +574,91 @@ export function MoEExpertEvaluatorPanel({
                 <span>{klLoading ? 'Running…' : 'Re-Eval'}</span>
               </button>
             </div>
+
+            {/* Authentic BYOT v2 & Sidecar Receipt Loader Strip */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="authentic-telemetry-controls">
+              {onImportByotBundle && (
+                <label className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/40 text-[10px] font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer">
+                  <Upload className="w-3 h-3" aria-hidden="true" />
+                  <span>Import BYOT v2 (.json + .f32)</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".json,.jsonl,.ndjson,.f32,.f64,.safetensors"
+                    className="hidden"
+                    data-testid="eval-byot-v2-input"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length > 0) {
+                        await onImportByotBundle(files);
+                        setEvalNonce((n) => n + 1);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+              {onImportEvalReceipt && (
+                <label className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#10B981]/40 text-[10px] font-mono text-[#34D399] flex items-center gap-1 cursor-pointer">
+                  <FileCheck2 className="w-3 h-3" aria-hidden="true" />
+                  <span>Import Eval Receipt (.json)</span>
+                  <input
+                    type="file"
+                    accept=".json"
+                    className="hidden"
+                    data-testid="eval-receipt-input"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        await onImportEvalReceipt(file);
+                        setEvalNonce((n) => n + 1);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+              {byotTelemetry && onClearByotTelemetry && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearByotTelemetry();
+                    setEvalNonce((n) => n + 1);
+                  }}
+                  className="px-2 py-1 rounded border border-[#334155] text-[10px] font-mono text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                >
+                  Clear BYOT
+                </button>
+              )}
+              {evalReceipt && onClearEvalReceipt && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearEvalReceipt();
+                    setEvalNonce((n) => n + 1);
+                  }}
+                  className="px-2 py-1 rounded border border-[#334155] text-[10px] font-mono text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                >
+                  Clear Receipt
+                </button>
+              )}
+            </div>
+
+            {(byotTelemetry || evalReceipt) && (
+              <div className="px-2 py-1.5 rounded border border-[#10B981]/35 bg-[#0D1A18] text-[10px] font-mono text-[#6EE7B7] space-y-0.5" data-testid="authentic-telemetry-status">
+                {byotTelemetry && (
+                  <div>
+                    BYOT v{byotTelemetry.version}: {byotReport ?? `${byotLayerIndices(byotTelemetry).length} layer(s)`}
+                    {isByotV2(byotTelemetry) && ` · cfg ${byotTelemetry.provenance.checkpoint.configSha256.slice(0, 10)}…`}
+                  </div>
+                )}
+                {evalReceipt && (
+                  <div>
+                    Receipt ({evalReceiptFileName ?? evalReceipt.dataset}): {evalReceipt.dataset} · {evalReceipt.layerTelemetry.length}L · identity {evalReceipt.identityPassed ? 'PASS' : 'FAIL'}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label
@@ -558,17 +681,61 @@ export function MoEExpertEvaluatorPanel({
               </select>
             </div>
 
+            {authenticGateError && !klReport && (
+              <div
+                data-testid="authentic-telemetry-gate"
+                className="p-3 rounded border border-[#F59E0B]/45 bg-[#1C160D] space-y-2 text-[11px]"
+              >
+                <div className="flex items-start gap-2 text-[#FDE68A] font-semibold">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#F59E0B]" aria-hidden="true" />
+                  <span>Authentic telemetry or sidecar receipt required (synthetic 32×16 scoring disabled)</span>
+                </div>
+                <p className="text-[10px] text-[#CBD5E1] leading-relaxed">
+                  {authenticGateError.message}
+                </p>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8]">
+                    <span className="flex items-center gap-1">
+                      <Terminal className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
+                      Local Evaluation Sidecar Command
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(authenticGateError.command);
+                        setCopiedCmd(true);
+                        window.setTimeout(() => setCopiedCmd(false), 1800);
+                      }}
+                      className="px-1.5 py-0.5 rounded border border-[#334155] bg-[#0B111B] text-[#CBD5E1] hover:text-[#F8FAFC] flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedCmd ? <Check className="w-3 h-3 text-[#34D399]" /> : <ClipboardCopy className="w-3 h-3" />}
+                      <span>{copiedCmd ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <pre className="p-2 rounded bg-[#080E18] border border-[#263449] text-[10px] font-mono text-[#7DD3FC] overflow-x-auto whitespace-pre-wrap break-all">
+                    {authenticGateError.command}
+                  </pre>
+                </div>
+              </div>
+            )}
+
             {klReport && (
               <div className="space-y-1.5">
                 <div className="text-[10px] font-mono text-[#94A3B8] flex items-center justify-between">
                   <span>
-                    Submatrix probe ({klReport.probeConfig.probeHidden}×{klReport.probeConfig.probeDim} · {klReport.probeConfig.coveragePct}% of matrix · {klReport.probeConfig.probeTokens} synthetic vectors)
+                    {klReport.probeConfig.isSyntheticStimulus
+                      ? `Submatrix probe (${klReport.probeConfig.probeHidden}×${klReport.probeConfig.probeDim} · ${klReport.probeConfig.coveragePct}% of matrix · ${klReport.probeConfig.probeTokens} synthetic vectors)`
+                      : `Verified authentic telemetry (${klReport.probeConfig.probeTokens.toLocaleString()} tokens · ${klReport.probeConfig.provenanceSummary ?? 'BYOT v2'})`}
                   </span>
                   <span className="tabular-nums text-[#64748B]">{klReport.durationMs} ms</span>
                 </div>
                 <div
                   data-testid="kl-probe-methodology-note"
-                  className="px-2 py-1.5 rounded border border-[#F59E0B]/35 bg-[#1C160D] text-[10px] text-[#FDE68A] leading-snug"
+                  className={`px-2 py-1.5 rounded border text-[10px] leading-snug ${
+                    klReport.probeConfig.isSyntheticStimulus
+                      ? 'border-[#F59E0B]/35 bg-[#1C160D] text-[#FDE68A]'
+                      : 'border-[#10B981]/35 bg-[#0D1A18] text-[#6EE7B7]'
+                  }`}
                 >
                   {klReport.probeConfig.methodologyNote}
                 </div>

@@ -356,7 +356,10 @@ int main(int argc,char**argv){
     QCoreApplication cli(argc,argv);auto args=cli.arguments();if(args.size()!=3){std::cerr<<"Usage: weightlab-studio --inspect-report REPORT.json\n";return 2;}
     try{auto r=readEvidence(args[2]);QJsonArray slices;for(const auto&s:r.slices){QJsonArray contrasts;if(r.identity)for(const auto&c:s.contrasts)contrasts.append(QJsonObject{{"treatment",c.treatment},{"reference",c.reference},{"gain",c.gain},{"confidenceInterval",c.hasInterval?QJsonValue(QJsonArray{c.low,c.high}):QJsonValue(QJsonValue::Null)}});
         slices.append(QJsonObject{{"name",s.name},{"groups",s.groups},{"scoredTokens",QString::number(s.tokens)},{"contrasts",contrasts}});}
-        QJsonObject result{{"schema","weightlab.native-evidence/1"},{"source","imported, not rerun"},{"identityPassed",r.identity},{"dataset",r.dataset},{"confidence",r.confidence},{"slices",slices}};std::cout<<QJsonDocument(result).toJson(QJsonDocument::Indented).toStdString();return 0;}
+        QJsonObject result{{"schema","weightlab.native-evidence/1"},{"source","imported, not rerun"},{"identityPassed",r.identity},{"dataset",r.dataset},{"confidence",r.confidence},{"slices",slices}};
+        if(!r.checkpointProvenance.isEmpty())result["checkpointProvenance"]=r.checkpointProvenance;
+        if(!r.layerTelemetry.isEmpty())result["layerTelemetryCount"]=r.layerTelemetry.size();
+        std::cout<<QJsonDocument(result).toJson(QJsonDocument::Indented).toStdString();return 0;}
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   if(argc>=2&&QByteArray(argv[1])=="--export-expert"){

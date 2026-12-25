@@ -2868,12 +2868,12 @@
       "sha": "0a5269129294b5985ac8d2edcc8cdb4677b1e753",
       "mode": "100644",
       "size": 7490,
-      "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
+      "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "sha": "ad6aa9de33eaf4a7fdd295968cfdaa063fc81cf6",
+        "size": 8171,
+        "mode": "100644"
       }
     },
     {
@@ -2909,21 +2909,39 @@
       "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
       "mode": "100644",
       "size": 5063,
-      "decision": "preserve-exact"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-core.inc",
+        "sha": "6b3ecc7aeb9f6dec2b26f2468924c10d408dc1f0",
+        "size": 7625,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/evidence-tests.inc",
       "sha": "9b24b1f2a53758f7401813a0b9e967c5ed5c898b",
       "mode": "100644",
       "size": 5849,
-      "decision": "preserve-exact"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-tests.inc",
+        "sha": "25fa329cec8f69035dbf1565f687f1218e10dc1d",
+        "size": 6996,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/evidence-view.inc",
       "sha": "3546e22bfaff1fe4f677f95a1893eba91e44ba3d",
       "mode": "100644",
       "size": 7759,
-      "decision": "preserve-exact"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-view.inc",
+        "sha": "3d95001b66bba5d4cb65fc570051fe24fdf15016",
+        "size": 8339,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/exact-channel-fold.inc",
@@ -3211,12 +3229,12 @@
       "sha": "ee660c9aacb284fdb68c67197dc05b621a42fcc7",
       "mode": "100644",
       "size": 49274,
-      "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
+      "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "sha": "61042bfe36200533a9e70ed60abaa3d78b9dd01c",
+        "size": 61844,
+        "mode": "100644"
       }
     },
     {
@@ -5513,12 +5531,12 @@
       "sha": "495c3917b7f1314ff8591e13efb37100d9570184",
       "mode": "100644",
       "size": 8106,
-      "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
+      "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "sha": "ad6aa9de33eaf4a7fdd295968cfdaa063fc81cf6",
+        "size": 8171,
+        "mode": "100644"
       }
     },
     {
@@ -5554,21 +5572,39 @@
       "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
       "mode": "100644",
       "size": 5063,
-      "decision": "exact-accepted-native"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-core.inc",
+        "sha": "6b3ecc7aeb9f6dec2b26f2468924c10d408dc1f0",
+        "size": 7625,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/evidence-tests.inc",
       "sha": "9b24b1f2a53758f7401813a0b9e967c5ed5c898b",
       "mode": "100644",
       "size": 5849,
-      "decision": "exact-accepted-native"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-tests.inc",
+        "sha": "25fa329cec8f69035dbf1565f687f1218e10dc1d",
+        "size": 6996,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/evidence-view.inc",
       "sha": "3546e22bfaff1fe4f677f95a1893eba91e44ba3d",
       "mode": "100644",
       "size": 7759,
-      "decision": "exact-accepted-native"
+      "decision": "authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
+      "current": {
+        "path": "studio-native/src/evidence-view.inc",
+        "sha": "3d95001b66bba5d4cb65fc570051fe24fdf15016",
+        "size": 8339,
+        "mode": "100644"
+      }
     },
     {
       "path": "studio-native/src/exact-channel-fold.inc",
@@ -5992,12 +6028,12 @@
       "sha": "2d10d6acd3498f98f715ed7718c9b92650975e28",
       "mode": "100644",
       "size": 59621,
-      "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
+      "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.; authentic-eval-sidecar-byot-v2: extended sidecar receipt provenance, BYOT v2 multi-layer telemetry, and default synthetic probe gating.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "sha": "61042bfe36200533a9e70ed60abaa3d78b9dd01c",
+        "size": 61844,
+        "mode": "100644"
       }
     },
     {
@@ -10537,8 +10573,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 71305,
-          "sha": "eece27c2aa1cf48bb666eb91af9efb46dfb1d553"
+          "size": 79516,
+          "sha": "24b835a8139ace4a2814c4b50efef4034e8a926f"
         }
       ]
     },
@@ -10588,8 +10624,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112002,
-          "sha": "ca29501a3f943cf1af0ff26274c8406cb89b003b"
+          "size": 112618,
+          "sha": "d3a311c882c5abd15f4aafbf2efab135b9c582d8"
         }
       ]
     },
@@ -10809,8 +10845,8 @@
         {
           "path": "src/core/byotTelemetry.ts",
           "mode": "100644",
-          "size": 26427,
-          "sha": "bf84fae461ffb44210129275d37470add33ef431"
+          "size": 62317,
+          "sha": "59b62d5547f0c48ef5da53f2509583e64103ab47"
         }
       ]
     },
@@ -10894,8 +10930,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 14128,
-          "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73"
+          "size": 14332,
+          "sha": "3ec494a6c8e6d98b8333c07434f890b84c29c187"
         }
       ]
     },
@@ -10911,8 +10947,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 94611,
-          "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300"
+          "size": 118391,
+          "sha": "da83431a80999a9bc93ff5e6a0d8a260e2e8c585"
         }
       ]
     },
@@ -10979,8 +11015,8 @@
         {
           "path": "src/core/expertStrategy.test.ts",
           "mode": "100644",
-          "size": 7090,
-          "sha": "d3b605b76718ae3a784068716795dd1b3c12639b"
+          "size": 7124,
+          "sha": "716457306abad7edd952ee48c241700f3d49bcc2"
         }
       ]
     },
@@ -10996,8 +11032,8 @@
         {
           "path": "src/core/expertStrategy.ts",
           "mode": "100644",
-          "size": 37664,
-          "sha": "b9a5568cb630054f08304a66b2c527dcbce94149"
+          "size": 47373,
+          "sha": "654f4ae07cea300c3ed405460affebe21d3ab121"
         }
       ]
     },
@@ -11149,8 +11185,8 @@
         {
           "path": "src/core/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17841,
-          "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be"
+          "size": 17977,
+          "sha": "37c4f04f667d230c6349372cccf65b200e39a228"
         }
       ]
     },
@@ -11336,8 +11372,8 @@
         {
           "path": "src/core/phase0-evaluator.test.ts",
           "mode": "100644",
-          "size": 11513,
-          "sha": "48eb1bac444e7a0938a1fa5b458b92a59329e7bd"
+          "size": 11615,
+          "sha": "7d6a7ee56d7dcc8ca144aead6ea694e36c84087b"
         }
       ]
     },
@@ -11438,8 +11474,8 @@
         {
           "path": "src/core/phase1-evidence.test.ts",
           "mode": "100644",
-          "size": 6116,
-          "sha": "20467ae8ccbdc91ad4143c1b7d227ceccbc8650d"
+          "size": 6150,
+          "sha": "72e2216982cfe4c1c91b533b16af82ea2ad0cec1"
         }
       ]
     },
@@ -11574,8 +11610,8 @@
         {
           "path": "src/core/phase3-byot.test.ts",
           "mode": "100644",
-          "size": 13879,
-          "sha": "3320c3063cf41cedc1fbf098f1f957c0bd596487"
+          "size": 14161,
+          "sha": "5bf49c9fc1b67822eec9100e5ee0100e727b7048"
         }
       ]
     },
@@ -11778,8 +11814,8 @@
         {
           "path": "src/core/remediation.test.ts",
           "mode": "100644",
-          "size": 42771,
-          "sha": "3b2cc63f75d343f3e8b6a9e91806bf77c7a3946c"
+          "size": 42839,
+          "sha": "2ca1bb31dc3d42f41616af0aab55a3375f77ef41"
         }
       ]
     },
@@ -11982,8 +12018,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165371,
-          "sha": "47188c373eea9aba3ab19b2fa8fdf960d6e5971c"
+          "size": 168876,
+          "sha": "b290b073f668f67432b2d0cb34bf31db9c29ee76"
         }
       ]
     },
@@ -12068,6 +12104,24 @@
       "mode": "100644",
       "size": 3177,
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3241,
+      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
     },
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
@@ -12238,6 +12292,18 @@
       "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
+      "path": "schemas/byot-v2.schema.json",
+      "sha": "167bcc9589650f537ea42e3976905f3b6410452c",
+      "mode": "100644",
+      "size": 7159
+    },
+    {
+      "path": "scripts/eval-sidecar.py",
+      "sha": "a0a9aa31b0e8ac41dc82de388536d70776a0a88c",
+      "mode": "100644",
+      "size": 32572
+    },
+    {
       "path": "scripts/launch-studio.mjs",
       "mode": "100644",
       "size": 781,
@@ -12282,8 +12348,8 @@
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 10827,
-      "sha": "06fc7d7fefc0e543758017dbb2e8116a284abb53"
+      "size": 22461,
+      "sha": "3ab45b3231adfc46547afb66f1c34ead283656af"
     },
     {
       "path": "src/components/MoexContractReference.tsx",
@@ -12310,6 +12376,12 @@
       "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
     },
     {
+      "path": "src/core/authenticEvalSidecar.test.ts",
+      "sha": "fb7e904c0637d9e8d6e0824646a81243326dc8fe",
+      "mode": "100644",
+      "size": 20955
+    },
+    {
       "path": "src/core/byteMapPresentation.test.ts",
       "mode": "100644",
       "size": 4067,
@@ -12320,6 +12392,12 @@
       "mode": "100644",
       "size": 3128,
       "sha": "a583202b3eb37dde05054c9c23e6f672e2b8a027"
+    },
+    {
+      "path": "src/core/evalReceipt.ts",
+      "sha": "32bdd844336bda004477f3f471f03ed186b6fb56",
+      "mode": "100644",
+      "size": 26987
     },
     {
       "path": "src/core/expertEvidence.test.ts",
@@ -12608,24 +12686,6 @@
       "mode": "100644",
       "size": 3503,
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
-    },
-    {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 449,
-      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3241,
-      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

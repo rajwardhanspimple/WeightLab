@@ -135,6 +135,7 @@ test('evaluateAlignedLayerExperts scores all 128 Qwen experts against Inkling cl
     activeLayerIndex: 16,
     donorLayerIndex: 16,
     healthReport: health,
+    allowSyntheticFallback: true,
   });
 
   assert.equal(candidates.length, 128);

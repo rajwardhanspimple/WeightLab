@@ -53,6 +53,7 @@ test('evaluateLayerExpertsKL detects zero drift on untouched self-base and flags
     moeArch,
     layerIndex: 0,
     baselineModel: null,
+    allowSyntheticFallback: true,
   });
 
   assert.equal(cleanReport.expertCount, 128);
@@ -102,6 +103,7 @@ test('evaluateLayerExpertsKL detects zero drift on untouched self-base and flags
     baselineModel: null,
     modifiedExperts,
     expertSliceOverlays,
+    allowSyntheticFallback: true,
   });
 
   const m5 = patchedReport.expertByIndex.get(5);
@@ -136,6 +138,7 @@ test('evaluateLayerExpertsKL ranks experts against cross-model Coder MoE and Den
     layerIndex: 2,
     baselineModel: coder,
     baselineLabel: 'Qwen4-35B-A3B-Coder · NVFP4',
+    allowSyntheticFallback: true,
   });
   assert.equal(coderEval.baselineMode, 'same_arch_moe');
   assert.equal(coderEval.expertCount, 128);
@@ -156,6 +159,7 @@ test('evaluateLayerExpertsKL ranks experts against cross-model Coder MoE and Den
     layerIndex: 2,
     baselineModel: inkling,
     baselineLabel: 'Inkling-2-Mini 26B · NVFP4',
+    allowSyntheticFallback: true,
   });
   assert.equal(inklingEval.baselineMode, 'cross_arch_dense');
   assert.equal(inklingEval.expertCount, 128);
@@ -238,6 +242,7 @@ test('evaluateCrossLayerKLTrend graphs all 48 layers and pinpoints swapped/ablat
     baselineModel: coder,
     baselineLabel: 'Qwen4-35B-A3B-Coder · NVFP4',
     samplePerLayer: 6,
+    allowSyntheticFallback: true,
   });
   assert.equal(coderTrend.layerCount, 48);
   assert.equal(coderTrend.points.length, 48);
@@ -271,6 +276,7 @@ test('evaluateCrossLayerKLTrend graphs all 48 layers and pinpoints swapped/ablat
     samplePerLayer: 6,
     modifiedExperts,
     expertSliceOverlays,
+    allowSyntheticFallback: true,
   });
   assert.equal(selfTrend.peakDegradationLayer, 14, 'Patched blk.14 must be pinpointed as peak degradation layer');
   assert.equal(selfTrend.points[14].swappedCount, 1);

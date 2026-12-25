@@ -39,5 +39,35 @@ EvidenceReport readEvidence(const QString&path){
     for(const auto&item:domains){auto d=item.toObject();auto n=txt(d["domain"],160);require(!names.contains(n),"Duplicate evidence domain");names.insert(n);r.slices<<summary(n,d);}
     if(root["internalDiagnostics"].isObject()){try{r.routes=observedRoutes(root,r);}catch(const Error&e){r.routeError=QString::fromUtf8(e.what());}}
     else if(root.contains("internalDiagnostics")&&!root["internalDiagnostics"].isNull())r.routeError="Malformed routing diagnostics; expected an object.";
+    if(root.contains("checkpointProvenance")&&!root["checkpointProvenance"].isNull()){
+        require(root["checkpointProvenance"].isObject(),"Malformed checkpointProvenance; expected an object");
+        auto cp=root["checkpointProvenance"].toObject();
+        require(hexHash(cp["datasetSha256"])==r.inputHash,"checkpointProvenance.datasetSha256 conflicts with experiment.inputSha256");
+        auto checkCp=[&](const QJsonValue&v,const QString&who){
+            require(v.isObject(),"Missing "+who+" checkpoint provenance");auto o=v.toObject();hexHash(o["configSha256"]);
+            if(o.contains("shardIndexSha256")&&!o["shardIndexSha256"].isNull())hexHash(o["shardIndexSha256"]);
+            require(o["shardHashes"].isObject()&&!o["shardHashes"].toObject().isEmpty(),"Missing "+who+" shardHashes");
+            auto sh=o["shardHashes"].toObject();for(auto it=sh.begin();it!=sh.end();++it){require(!it.key().isEmpty()&&!it.key().contains(".."),"Invalid shard filename");hexHash(it.value());}
+        };
+        checkCp(cp["baseline"],"baseline");checkCp(cp["candidate"],"candidate");r.checkpointProvenance=cp;
+    }
+    if(root.contains("layerTelemetry")&&!root["layerTelemetry"].isNull()){
+        require(root["layerTelemetry"].isArray(),"Malformed layerTelemetry; expected an array");
+        auto arr=root["layerTelemetry"].toArray();QSet<int> seenLayers;
+        for(const auto&item:arr){
+            require(item.isObject(),"Malformed layerTelemetry entry");auto lt=item.toObject();
+            int layerIdx=int(integer(lt["layerIndex"],0,100000,"layerTelemetry layerIndex"));
+            require(!seenLayers.contains(layerIdx),"Duplicate layerIndex in layerTelemetry");seenLayers.insert(layerIdx);
+            int ec=int(integer(lt["expertCount"],1,4096,"layerTelemetry expertCount"));
+            integer(lt["topK"],1,ec,"layerTelemetry topK");
+            require(lt["routingFrequencies"].isArray()&&lt["routingFrequencies"].toArray().size()==ec,"layerTelemetry routingFrequencies length mismatch");
+            for(const auto&fv:lt["routingFrequencies"].toArray()){double f=num(fv);require(f>=0&&f<=1.000001,"Invalid routing frequency");}
+            require(lt["activationSummary"].isObject(),"Missing layerTelemetry activationSummary");
+            auto act=lt["activationSummary"].toObject();
+            require(num(act["meanOutputRms"])>=0&&num(act["baseOutputRms"])>=0&&num(act["meanKlDivergence"])>=0,"Invalid layerTelemetry activationSummary");
+            num(act["meanCosineSimilarity"]);
+        }
+        r.layerTelemetry=arr;
+    }
     return r;
 }

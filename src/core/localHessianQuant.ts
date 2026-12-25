@@ -398,14 +398,16 @@ export function quantizeNvfp4TensorLocalHessian(
  * functions (symmetrized copy; diagonal > 0 required).
  */
 export function localHessianFromByot(t: ByotTelemetry, tensorName: string): Float64Array[] | null {
-  const entry = t?.localHessianBlocks;
+  const raw = t?.localHessianBlocks;
+  if (!raw) return null;
+  const entry = Array.isArray(raw) ? raw.find((item) => item.tensorName === tensorName) : raw;
   if (!entry) return null;
   if (entry.tensorName !== tensorName) return null;
   if (entry.blockSize !== MICRO) return null;
   if (!Array.isArray(entry.blocks)) {
     throw new RangeError(`localHessianFromByot: blocks for tensor "${tensorName}" is not an array`);
   }
-  return entry.blocks.map((block, i) => {
+  return entry.blocks.map((block: number[], i: number) => {
     if (!block || block.length !== MICRO_HESSIAN_LEN) {
       throw new RangeError(
         `localHessianFromByot: block ${i} for tensor "${tensorName}" expected ${MICRO_HESSIAN_LEN} entries (16x16), got ${block ? block.length : 'none'}`,

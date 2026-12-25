@@ -691,6 +691,7 @@ test('Scientific integrity: synthetic demo isMeasured=false, unstretched HF rout
     moeArch: baseArch,
     layerIndex: 0,
     baselineModel: null,
+    allowSyntheticFallback: true,
   });
   assert.equal(klRep.probeConfig.isSyntheticStimulus, true);
   assert.equal(klRep.probeConfig.weightsPerProjection, 512);
@@ -819,6 +820,7 @@ test('Experts punch list: no fake healthy placeholders (null / n-a), no Entropy/
     activeLayerIndex: 1,
     donorLayerIndex: 1,
     healthReport: health,
+    allowSyntheticFallback: true,
   });
   assert.equal(unmeasuredCandidates.length, E);
   for (const c of unmeasuredCandidates) {

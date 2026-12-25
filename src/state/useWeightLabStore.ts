@@ -170,10 +170,17 @@ import {
 import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
 import {
   byotHopeMatrixForLayer,
+  byotLayerIndices,
   byotReapForLayer,
+  isByotV2,
+  mergeByotTelemetry,
   parseByotTelemetry,
   type ByotTelemetry,
 } from '../core/byotTelemetry';
+import {
+  parseEvalReceipt,
+  type VerifiedEvalReceipt,
+} from '../core/evalReceipt';
 import { solveHopePruning, type HopeSolveResult } from '../core/hopeSolver';
 
 const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
@@ -244,6 +251,9 @@ export function useWeightLabStore() {
   // runtime-calibrated sidecar JSON). Per-model: cleared on model switch in activateModel.
   const [byotTelemetry, setByotTelemetry] = useState<ByotTelemetry | null>(null);
   const [byotReport, setByotReport] = useState<string | null>(null);
+  const [byotSidecarBlobs, setByotSidecarBlobs] = useState<Map<string, Uint8Array>>(new Map());
+  const [evalReceipt, setEvalReceipt] = useState<VerifiedEvalReceipt | null>(null);
+  const [evalReceiptFileName, setEvalReceiptFileName] = useState<string | null>(null);
   const donorModelCacheRef = useRef<Map<string, UnifiedModel>>(new Map());
 
   // Monotonic reversible journal (Undo/Redo)
@@ -2426,6 +2436,9 @@ export function useWeightLabStore() {
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
+        byotTelemetry,
+        evalReceipt,
+        sidecarBlobs: byotSidecarBlobs,
       });
     },
     [
@@ -2436,6 +2449,9 @@ export function useWeightLabStore() {
       expertSliceOverlays,
       layerBinaryOverrides,
       rawOverlays,
+      byotTelemetry,
+      evalReceipt,
+      byotSidecarBlobs,
     ],
   );
 
@@ -2472,6 +2488,9 @@ export function useWeightLabStore() {
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
+        byotTelemetry,
+        evalReceipt,
+        sidecarBlobs: byotSidecarBlobs,
       });
     },
     [
@@ -2482,6 +2501,9 @@ export function useWeightLabStore() {
       expertSliceOverlays,
       layerBinaryOverrides,
       rawOverlays,
+      byotTelemetry,
+      evalReceipt,
+      byotSidecarBlobs,
     ],
   );
 
@@ -2577,9 +2599,12 @@ export function useWeightLabStore() {
         donorLayerIndex,
         healthReport: moeHealthReport,
         modifiedExperts,
+        byotTelemetry,
+        evalReceipt,
+        sidecarBlobs: byotSidecarBlobs,
       });
     },
-    [moeArchitecture, getOrLoadDonorModel, moeHealthReport, modifiedExperts],
+    [moeArchitecture, getOrLoadDonorModel, moeHealthReport, modifiedExperts, byotTelemetry, evalReceipt, byotSidecarBlobs],
   );
 
   // ---- Comparative Expert Profile (Overlay Dual-Model SwiGLU Activations & Thresholds) ----
@@ -2938,6 +2963,75 @@ export function useWeightLabStore() {
   const clearByotTelemetry = useCallback(() => {
     setByotTelemetry(null);
     setByotReport(null);
+    setByotSidecarBlobs(new Map());
+  }, []);
+
+  const loadByotBundleFiles = useCallback(
+    async (files: File[]): Promise<boolean> => {
+      try {
+        const nextBlobs = new Map(byotSidecarBlobs);
+        let merged: ByotTelemetry | null = byotTelemetry;
+        let jsonCount = 0;
+
+        for (const file of files) {
+          const lower = file.name.toLowerCase();
+          if (lower.endsWith('.json') || lower.endsWith('.jsonl') || lower.endsWith('.ndjson')) {
+            const text = await file.text();
+            const parsed = parseByotTelemetry(text);
+            merged = merged ? mergeByotTelemetry(merged, parsed).merged : parsed;
+            jsonCount++;
+          } else {
+            const buf = new Uint8Array(await file.arrayBuffer());
+            nextBlobs.set(file.name, buf);
+          }
+        }
+
+        if (merged) {
+          setByotTelemetry(merged);
+          const layers = byotLayerIndices(merged);
+          const vTag = isByotV2(merged)
+            ? `BYOT v2 (${merged.provenance.dataset.datasetId} · ${layers.length} layer(s))`
+            : `BYOT v1 (${layers.length} layer(s))`;
+          setByotReport(vTag);
+          showToast('success', `Loaded ${vTag}${nextBlobs.size > 0 ? ` + ${nextBlobs.size} sidecar blob(s)` : ''}`);
+        } else if (jsonCount === 0 && nextBlobs.size > byotSidecarBlobs.size) {
+          showToast('success', `Attached ${nextBlobs.size} binary sidecar file(s)`);
+        }
+        setByotSidecarBlobs(nextBlobs);
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Failed to load BYOT v2 bundle: ${msg}`);
+        return false;
+      }
+    },
+    [byotSidecarBlobs, byotTelemetry, showToast],
+  );
+
+  const loadEvalReceiptFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      try {
+        const text = await file.text();
+        const parsed = parseEvalReceipt(text);
+        setEvalReceipt(parsed);
+        setEvalReceiptFileName(file.name);
+        showToast(
+          'success',
+          `Verified evaluation receipt loaded (${parsed.dataset} · ${parsed.layerTelemetry.length} layer(s))`,
+        );
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Evaluation receipt rejected: ${msg}`);
+        return false;
+      }
+    },
+    [showToast],
+  );
+
+  const clearEvalReceipt = useCallback(() => {
+    setEvalReceipt(null);
+    setEvalReceiptFileName(null);
   }, []);
 
   const solveHopeForLayer = useCallback(
@@ -4147,8 +4241,14 @@ export function useWeightLabStore() {
     injectMoexExpertIntoActiveModel,
     byotTelemetry,
     byotReport,
+    byotSidecarBlobs,
     loadByotTelemetryBytes,
+    loadByotBundleFiles,
     clearByotTelemetry,
+    evalReceipt,
+    evalReceiptFileName,
+    loadEvalReceiptFile,
+    clearEvalReceipt,
     solveHopeForLayer,
     validateMoePatches,
     exportMoeWmap,
