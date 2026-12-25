@@ -225,7 +225,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
       <div className="px-3 py-2 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between text-[11px] font-mono">
         <div className="text-[#94A3B8]">
           <span className="text-[#F8FAFC] font-semibold">{derived?"Derived WMAP tile grid":isReadOnly?"Read-only Matrix Inspector":"Virtualized Matrix Editor"}</span>
-          <span className="mx-1.5 text-text-muted">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span>
             {rows} rows × {cols} cols
           </span>
