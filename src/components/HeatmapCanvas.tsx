@@ -267,7 +267,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   return (
     <div className="w-full h-full flex flex-col bg-[#07090E]" data-testid="heatmap-canvas">
       {/* Compact toolbar */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[#1E293B] bg-[#0E131D] text-[11px] font-mono">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -275,7 +275,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             className={`px-2 py-1 rounded flex items-center gap-1 border ${
               tool === 'inspect'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
             }`}
           >
             <MousePointerClick className="w-3.5 h-3.5" />
@@ -288,7 +288,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             className={`px-2 py-1 rounded flex items-center gap-1 border ${
               tool === 'slice'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
             }`}
           >
             <SquareDashedMousePointer className="w-3.5 h-3.5" />
@@ -308,7 +308,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                     outerIndex: Math.max(0, Math.min(outerSize - 1, Number(e.target.value) || 0)),
                   })
                 }
-                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC]"
+                className="w-14 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[#F8FAFC]"
               />
             </label>
           )}
@@ -317,7 +317,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         <div className="flex items-center gap-3">
           <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-[#94A3B8] tabular-nums">
             <span>{formatNumber(minVal, 3)}</span>
-            <div className="w-24 h-2.5 rounded-sm border border-[#1E293B]" style={{ background: legendGradient }} />
+            <div className="w-24 h-2.5 rounded-sm border border-border-subtle" style={{ background: legendGradient }} />
             <span>{formatNumber(maxVal, 3)}</span>
           </div>
           <div className="flex items-center gap-1">
@@ -365,7 +365,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         />
 
         {/* Probe HUD */}
-        <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
+        <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
           <div className="text-[10px] text-[#94A3B8]" data-testid="matrix-evidence-coverage">{derived?patternScopeLabel(tensor.wmapTile!):`${available.toLocaleString()} / ${declared.toLocaleString()} own matrix positions · grey unavailable · pink nonfinite`}{rows>2048||cols>2048?" · sampled raster, exact pointer index":""}</div>
           {hover ? (
             <div className="flex items-center gap-3">
