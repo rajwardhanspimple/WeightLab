@@ -23,6 +23,8 @@ import {
   MoEHealthReport,
   MoELayoutMode,
 } from '../core/moeEngine';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -474,6 +476,20 @@ export function Scene3DMoE({
     let selectedScale: [number, number, number] | null = null;
     let selectedLayerY: number | null = null;
 
+    // Group indices for non-color 3D silhouette caps & collar overlays
+    type CapEntry = { x: number; y: number; z: number; sx: number; sy: number; sz: number };
+    const capBuckets: Record<string, CapEntry[]> = {
+      best: [],
+      healthy: [],
+      redundant: [],
+      degrading: [],
+      edited: [],
+      pasted: [],
+      cross_arch: [],
+      ablated: [],
+      topk: [],
+    };
+
     for (let i = 0; i < count; i++) {
       const px = sceneData.positions[i * 3];
       const py = sceneData.positions[i * 3 + 1];
@@ -491,9 +507,29 @@ export function Scene3DMoE({
       color.setRGB(sceneData.colors[i * 3], sceneData.colors[i * 3 + 1], sceneData.colors[i * 3 + 2]);
       expertMesh.setColorAt(i, color);
 
-      if (sceneData.layerIndices[i] === selectedLayer) {
+      const layerIdx = sceneData.layerIndices[i];
+      const expertIdx = sceneData.expertIndices[i];
+      const idKey = makeExpertIdKey(layerIdx, expertIdx);
+      const entry: CapEntry = { x: px, y: py, z: pz, sx, sy, sz };
+
+      if (colorMode === 'health') {
+        const grade = healthReport?.expertMap.get(idKey)?.grade;
+        if (grade === 'best') capBuckets.best.push(entry);
+        else if (grade === 'healthy') capBuckets.healthy.push(entry);
+        else if (grade === 'redundant') capBuckets.redundant.push(entry);
+        else if (grade === 'degrading') capBuckets.degrading.push(entry);
+      } else {
+        const mod = modifiedExperts.get(idKey);
+        if (mod === 'edited') capBuckets.edited.push(entry);
+        else if (mod === 'pasted') capBuckets.pasted.push(entry);
+        else if (mod === 'cross_arch_mixed') capBuckets.cross_arch.push(entry);
+        else if (mod === 'ablated') capBuckets.ablated.push(entry);
+        else if (sceneData.isActiveTopK[i]) capBuckets.topk.push(entry);
+      }
+
+      if (layerIdx === selectedLayer) {
         if (selectedLayerY === null) selectedLayerY = py - sy * 0.5;
-        if (sceneData.expertIndices[i] === selectedExpert) {
+        if (expertIdx === selectedExpert) {
           selectedPos = [px, py, pz];
           selectedScale = [sx, sy, sz];
         }
@@ -504,6 +540,142 @@ export function Scene3DMoE({
     expertMesh.computeBoundingSphere();
     dynamicGroup.add(expertMesh);
     h.expertMesh = expertMesh;
+
+    // Helper to add instanced non-color silhouette caps/collars for a category
+    const addInstancedCue = (
+      entries: CapEntry[],
+      geo: THREE.BufferGeometry,
+      hexColor: string,
+      place: (e: CapEntry, obj: THREE.Object3D) => void,
+    ) => {
+      if (entries.length === 0) {
+        geo.dispose();
+        return;
+      }
+      const mat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        roughness: 0.3,
+        metalness: 0.25,
+      });
+      const inst = new THREE.InstancedMesh(geo, mat, entries.length);
+      inst.frustumCulled = false;
+      for (let idx = 0; idx < entries.length; idx++) {
+        place(entries[idx], dummy);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      dynamicGroup.add(inst);
+    };
+
+    if (colorMode === 'health') {
+      // Best Core: octahedral star/crown cap
+      addInstancedCue(
+        capBuckets.best,
+        new THREE.OctahedronGeometry(0.28, 0),
+        VISUAL_ENCODING_TOKENS.health_best.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.16, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.85, 0.9, e.sz * 0.85);
+        },
+      );
+      // Healthy: smooth circular dome/cylinder cap
+      addInstancedCue(
+        capBuckets.healthy,
+        new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10),
+        VISUAL_ENCODING_TOKENS.health_healthy.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
+        },
+      );
+      // Redundant: 3-sided triangular wedge cap
+      addInstancedCue(
+        capBuckets.redundant,
+        new THREE.ConeGeometry(0.32, 0.32, 3),
+        VISUAL_ENCODING_TOKENS.health_redundant.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.17, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
+        },
+      );
+      // Degrading: inverted spike + collar silhouette
+      addInstancedCue(
+        capBuckets.degrading,
+        new THREE.ConeGeometry(0.28, 0.36, 4),
+        VISUAL_ENCODING_TOKENS.health_degrading.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.2, e.z);
+          obj.rotation.set(Math.PI, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
+        },
+      );
+    } else {
+      // Top-K: triangular crown peak
+      addInstancedCue(
+        capBuckets.topk,
+        new THREE.ConeGeometry(0.24, 0.26, 3),
+        VISUAL_ENCODING_TOKENS.moe_topk.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
+        },
+      );
+      // Edited: square bevel collar around monolith
+      const editCollarGeo = new THREE.TorusGeometry(0.46, 0.06, 4, 4);
+      editCollarGeo.rotateX(Math.PI / 2);
+      editCollarGeo.rotateY(Math.PI / 4);
+      addInstancedCue(
+        capBuckets.edited,
+        editCollarGeo,
+        VISUAL_ENCODING_TOKENS.moe_edited.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.35, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
+        },
+      );
+      // Pasted: circular ring collar
+      const pastedCollarGeo = new THREE.TorusGeometry(0.45, 0.065, 6, 12);
+      pastedCollarGeo.rotateX(Math.PI / 2);
+      addInstancedCue(
+        capBuckets.pasted,
+        pastedCollarGeo,
+        VISUAL_ENCODING_TOKENS.moe_pasted.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.4, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
+        },
+      );
+      // Cross-Arch: diamond octahedral cap
+      addInstancedCue(
+        capBuckets.cross_arch,
+        new THREE.OctahedronGeometry(0.28, 0),
+        VISUAL_ENCODING_TOKENS.moe_cross_arch.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.18, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.9, 1.15, e.sz * 0.9);
+        },
+      );
+      // Ablated: flat bar cap
+      addInstancedCue(
+        capBuckets.ablated,
+        new THREE.BoxGeometry(0.76, 0.1, 0.18),
+        VISUAL_ENCODING_TOKENS.moe_ablated.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx, 1, e.sz);
+        },
+      );
+    }
 
     // Per-layer Router Gate Hubs (octahedral metallic gate nodes)
     const hubCount = sceneData.routerHubLayers.length;
@@ -650,7 +822,7 @@ export function Scene3DMoE({
     } else {
       h.requestRender();
     }
-  }, [sceneData, architecture.modelId, layoutMode, selectedLayer, selectedExpert]);
+  }, [sceneData, architecture.modelId, layoutMode, selectedLayer, selectedExpert, colorMode, healthReport, modifiedExperts]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;
@@ -665,7 +837,7 @@ export function Scene3DMoE({
       <div ref={canvasMountRef} className="absolute inset-0" />
 
       {/* Minimal unboxed top-left telemetry strip with subtle top gradient scrim for crisp legibility */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-[#07090E]/95 via-[#07090E]/70 to-transparent flex items-start justify-between gap-4">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-[#07090E]/95 via-[#07090E]/70 to-transparent flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2 lg:gap-4">
         <div className="font-mono text-[11px] leading-relaxed">
           <div className="text-[#F8FAFC] font-semibold tracking-tight">
             <span>All-Experts 3D</span>
@@ -762,46 +934,17 @@ export function Scene3DMoE({
           </div>
         </div>
 
-        {/* Compact unboxed color legend */}
-        <div className="hidden xl:flex items-center gap-3 font-mono text-[10px] text-[#94A3B8] shrink-0 whitespace-nowrap">
-          {colorMode === 'health' ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#10B981] shrink-0" /> Best Core
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#38BDF8] shrink-0" /> Healthy
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#F59E0B] shrink-0" /> Redundant
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#F43F5E] shrink-0" /> Degrading
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rotate-45 bg-[#A855F7] shrink-0" /> Binary Δ
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#22D3EE]" /> Selected
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#34D399]" /> Top-K
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#F59E0B]" /> Edited
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#E879F9]" /> Pasted
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#A855F7]" /> Cross-Arch
-              </span>
-            </>
-          )}
-        </div>
+        {/* Shared shape + label legend (always visible including below xl viewports) */}
+        <EncodingLegend
+          compact
+          ariaLabel={colorMode === 'health' ? 'MoE expert health grade legend' : 'MoE expert state legend'}
+          className="shrink-0"
+          items={
+            colorMode === 'health'
+              ? ['health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
+              : ['moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
+          }
+        />
       </div>
 
       {/* WebGL Context Lost Banner */}

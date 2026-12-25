@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatNumber } from '../core/colormaps';
 import { TensorRecord } from '../core/types';
 import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { formatAccessibleStateSuffix, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface NumericGridProps {
   tensor: TensorRecord;
@@ -230,8 +232,18 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
             {rows} rows × {cols} cols
           </span>
         </div>
-        <div className="text-text-muted">
-          {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?`Read-only source · ${available}/${declared} own positions`:`${available}/${declared} own positions · loaded cells only`}
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          <EncodingLegend
+            compact
+            ariaLabel="Numeric grid cell state legend"
+            items={[
+              { tokenKey: 'modified', label: `${VISUAL_ENCODING_TOKENS.modified.glyph} Modified` },
+              { tokenKey: 'blast_radius', label: `${VISUAL_ENCODING_TOKENS.blast_radius.glyph} Blast radius` },
+            ]}
+          />
+          <div className="text-text-muted">
+            {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?`Read-only source · ${available}/${declared} own positions`:`${available}/${declared} own positions · loaded cells only`}
+          </div>
         </div>
       </div>
 
@@ -364,7 +376,11 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     ? 'Unavailable'
                     : !Number.isFinite(val) ? `Nonfinite preview ${display}`
                     : `${derived ? 'Tile mean preview' : 'Value preview'} ${display}`;
-                  const label = `${coordinate}; ${evidence}; ${derived ? 'derived aggregate, not a source scalar; ' : ''}read-only selection`;
+                  const stateSuffix = formatAccessibleStateSuffix({
+                    isModified,
+                    isBlastRadius: isBlast,
+                  });
+                  const label = `${coordinate}; ${evidence}; ${derived ? 'derived aggregate, not a source scalar; ' : ''}read-only selection${stateSuffix ? `; ${stateSuffix}` : ''}`;
                   return (
                     <div
                       key={`cell-${r}-${c}`}
@@ -392,16 +408,26 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         title={label}
                         onClick={() => onSelectCell(r, c)}
                         onKeyDown={(e) => handleCellKeyDown(e, r, c, val)}
-                        className={`w-full h-full flex items-center justify-end px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
+                        className={`w-full h-full flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
                           isSelected
                             ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                             : isBlast
-                              ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
+                              ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
                               : isModified
-                                ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                                ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
                                 : 'hover:bg-[#141B29] text-[#CBD5E1]'
                         }`}
                       >
+                        {isBlast && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
+                          </span>
+                        )}
+                        {isModified && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.modified.glyph}
+                          </span>
+                        )}
                         <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
                           {display}
                         </span>
@@ -411,9 +437,15 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                 }
 
                 const display = matrixEvidenceText(val, v => formatNumber(v, 4));
-                const editableLabel = val === undefined
+                const editableStateSuffix = formatAccessibleStateSuffix({
+                  isNonFinite: val !== undefined && !Number.isFinite(val),
+                  isModified,
+                  isBlastRadius: isBlast,
+                });
+                const editableBaseLabel = val === undefined
                   ? `Outer ${outerIndex}, row ${r}, column ${c}; Unavailable`
                   : `Outer ${outerIndex}, row ${r}, column ${c}; Value ${display}`;
+                const editableLabel = `${editableBaseLabel}${editableStateSuffix ? `; ${editableStateSuffix}` : ''}`;
 
                 return (
                   <div
@@ -423,6 +455,8 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     aria-selected={isSelected}
                     aria-readonly={val === undefined}
                     aria-label={editableLabel}
+                    title={editableLabel}
+                    data-testid="editable-grid-cell"
                     data-grid-focus-cell="true"
                     data-row={r}
                     data-col={c}
@@ -437,13 +471,13 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     onClick={() => onSelectCell(r, c)}
                     onDoubleClick={() => startEditing(r, c, val)}
                     onKeyDown={(e) => handleCellKeyDown(e, r, c, val)}
-                    className={`flex items-center justify-end px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
+                    className={`flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
                       isSelected
                         ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                         : isBlast
-                          ? 'bg-[#F59E0B]/15 text-[#FDE68A]'
+                          ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
                           : isModified
-                            ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                            ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
                             : 'hover:bg-[#141B29] text-[#CBD5E1]'
                     }`}
                   >
@@ -493,9 +527,21 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right px-1 border border-[#06B6D4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC]"
                       />
                     ) : (
-                      <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
-                        {display}
-                      </span>
+                      <>
+                        {isBlast && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
+                          </span>
+                        )}
+                        {isModified && (
+                          <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
+                            {VISUAL_ENCODING_TOKENS.modified.glyph}
+                          </span>
+                        )}
+                        <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+                          {display}
+                        </span>
+                      </>
                     )}
                   </div>
                 );
