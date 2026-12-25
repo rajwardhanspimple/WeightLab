@@ -1,6 +1,10 @@
 // Copy-on-write sharded SafeTensors writer. Never modifies source files in place;
-// stages modified shards into temporary files, hard-links or copies untouched shards
-// verbatim, updates model.safetensors.index.json atomically, and verifies SHA-256 readback.
+// stages modified shards into temporary files, hard-links (default) or independently
+// copies (when copyUntouchedShards=true) untouched shards verbatim, updates
+// model.safetensors.index.json atomically, and verifies SHA-256 readback.
+// Note: When untouched shards are hard-linked, external tools modifying an output
+// shard in place will also mutate the original source shard; pass copyUntouchedShards=true
+// whenever fully independent output files are required.
 namespace {
 QString resolveShardedIndexPath(const QString& path){
     if(path.endsWith(".safetensors.index.json",Qt::CaseInsensitive))return path;
@@ -41,19 +45,20 @@ bool tryHardLink(const QString&src,const QString&dst){
     return ::link(QFile::encodeName(src).constData(),QFile::encodeName(dst).constData())==0;
 #endif
 }
-QString linkOrCopyUntouchedShard(const QString&srcPath,const QString&dstPath,U64 expectedBytes,const QString&expectedHeaderHash,U64 expectedHeaderBytes,const Progress&pg,const QString&shardName){
+struct UntouchedShardResult{QString sha;bool hardLinked=false;};
+UntouchedShardResult linkOrCopyUntouchedShard(const QString&srcPath,const QString&dstPath,U64 expectedBytes,const QString&expectedHeaderHash,U64 expectedHeaderBytes,const Progress&pg,const QString&shardName,bool copyUntouchedShards){
     QFileInfo srcInfo(srcPath);
     require(srcInfo.isFile()&&!srcInfo.isSymLink(),"Untouched shard must be a regular local file: "+shardName);
     {
         QFile src(srcPath);require(src.open(QIODevice::ReadOnly)&&U64(src.size())==expectedBytes,"Cannot open untouched shard: "+shardName);
         require(hashSegment(src,0,expectedHeaderBytes,nullptr,nullptr,pg,"Checking untouched shard header "+shardName)==expectedHeaderHash,"Untouched shard header changed: "+shardName);
     }
-    if(tryHardLink(srcPath,dstPath)){
+    if(!copyUntouchedShards&&tryHardLink(srcPath,dstPath)){
         QFileInfo dstInfo(dstPath);
         require(dstInfo.isFile()&&!dstInfo.isSymLink()&&U64(dstInfo.size())==expectedBytes,"Staged untouched shard invalid: "+shardName);
         QFile dst(dstPath);require(dst.open(QIODevice::ReadOnly)&&U64(dst.size())==expectedBytes,"Cannot reopen linked shard: "+shardName);
         require(hashSegment(dst,0,expectedHeaderBytes,nullptr,nullptr,pg,"Rechecking linked shard header "+shardName)==expectedHeaderHash,"Linked shard header mismatch: "+shardName);
-        return hashSegment(dst,0,expectedBytes,nullptr,nullptr,pg,"Verifying linked shard "+shardName);
+        return {hashSegment(dst,0,expectedBytes,nullptr,nullptr,pg,"Verifying linked shard "+shardName),true};
     }
     QTemporaryFile tmp(QFileInfo(dstPath).absolutePath()+"/.weightlab-copy-XXXXXX");
     require(tmp.open(),"Cannot create temporary copy for untouched shard: "+shardName);
@@ -67,7 +72,7 @@ QString linkOrCopyUntouchedShard(const QString&srcPath,const QString&dstPath,U64
     require(dstInfo.isFile()&&!dstInfo.isSymLink()&&U64(dstInfo.size())==expectedBytes,"Staged untouched shard invalid: "+shardName);
     const QString readbackSha=hashFile(dstPath,pg);
     require(readbackSha==copySha,"Untouched shard SHA-256 readback mismatch: "+shardName);
-    return readbackSha;
+    return {readbackSha,false};
 }
 struct ShardPatchEdit{
     int shard=-1;
@@ -80,7 +85,7 @@ struct ShardedCommitResult{
     QString outputDir,indexPath,indexSha;
     QJsonArray shardReceipts;
 };
-ShardedCommitResult commitShardedCoW(const Model&m,const QString&destination,const QVector<ShardPatchEdit>&allEdits,const Progress&pg){
+ShardedCommitResult commitShardedCoW(const Model&m,const QString&destination,const QVector<ShardPatchEdit>&allEdits,const Progress&pg,bool copyUntouchedShards=false){
     require(m.format=="SafeTensors set"&&!m.shards.isEmpty(),"Copy-on-write shard commit requires a loaded SafeTensors set");
     const ShardedDestination dst=resolveShardedDestination(destination,m.path);
     QByteArray origIndexRaw;
@@ -111,8 +116,13 @@ ShardedCommitResult commitShardedCoW(const Model&m,const QString&destination,con
         require(localShardPath(m.path,s.name)==s.path,"Shard path invalid or symlink: "+s.name);
         const QString stagedShardPath=QDir(stageDir.path()).filePath(s.name);
         if(!byShard.contains(si)){
-            const QString sha=linkOrCopyUntouchedShard(s.path,stagedShardPath,s.bytes,s.headerHash,s.headerBytes,pg,s.name);
-            receipts.append(QJsonObject{{"name",s.name},{"modified",false},{"bytes",double(s.bytes)},{"sha256",sha}});
+            const UntouchedShardResult res=linkOrCopyUntouchedShard(s.path,stagedShardPath,s.bytes,s.headerHash,s.headerBytes,pg,s.name,copyUntouchedShards);
+            QJsonObject rec{{"name",s.name},{"modified",false},{"bytes",double(s.bytes)},{"sha256",res.sha},
+                            {"storage",res.hardLinked?"hard-link":"independent-copy"},{"hardLinked",res.hardLinked}};
+            if(res.hardLinked){
+                rec["warning"]="Hard-linked to source shard; in-place modification by external tools will also mutate the source file. Pass copyUntouchedShards=true for independent copies.";
+            }
+            receipts.append(rec);
             continue;
         }
         const auto&edits=byShard.constFind(si).value();
@@ -157,7 +167,8 @@ ShardedCommitResult commitShardedCoW(const Model&m,const QString&destination,con
         }
         require(!QFileInfo::exists(stagedShardPath)&&tmpShard.rename(stagedShardPath),"Cannot place verified shard in staging dir: "+s.name);
         tmpShard.setAutoRemove(false);
-        receipts.append(QJsonObject{{"name",s.name},{"modified",true},{"bytes",double(s.bytes)},{"sha256",shardOutSha}});
+        receipts.append(QJsonObject{{"name",s.name},{"modified",true},{"bytes",double(s.bytes)},{"sha256",shardOutSha},
+                                    {"storage","copied-and-patched"},{"hardLinked",false}});
     }
     // Atomically write updated model.safetensors.index.json preserving exact weight_map and metadata.total_size.
     QJsonObject idxObj=object(origIndexRaw);

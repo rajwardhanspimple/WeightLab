@@ -26,12 +26,26 @@ QJsonObject TransferPlan::json()const {
         {"targetSlot",to},{"archiveManifestSHA256",manifest},{"differences",QJsonArray::fromStringList(differences)},
         {"conversion",QJsonObject{{"sourcePrecision",sourcePrecision},{"targetPrecision",targetPrecision},{"rounding",sourcePrecision==targetPrecision?"none":"nearest, ties to even"},{"maxAbsError",maxAbsError},{"roundedScalars",double(roundedScalars)}}},{"intermediateMapping",widthMapping},{"ranges",rangeArray},{"plannedBytes",double(plannedBytes)},{"protectedBytes",double(protectedBytes)},
         {"outputSHA256",outputSha},{"router","unchanged"},{"training",false},{"quality","unvalidated"}};
-    if(sharded){out["sharded"]=true;if(!shardReceipts.isEmpty())out["shards"]=shardReceipts;}
+    if(sharded){
+        out["sharded"]=true;
+        out["targetVerification"]="index-sha256-and-planned-ranges";
+        if(!shardReceipts.isEmpty()){
+            out["shards"]=shardReceipts;
+            out["untouchedShardPolicy"]=copyUntouchedShards?"independent-copy":"hard-link-or-copy";
+            bool anyHardLinked=false;
+            for(const auto&v:shardReceipts)if(v.toObject()["hardLinked"].toBool())anyHardLinked=true;
+            if(anyHardLinked){
+                out["hardLinkNotice"]="One or more untouched shards are hard-linked to the source checkpoint; external in-place edits to linked output shards will mutate the source files. Re-stage with copyUntouchedShards=true if independent output files are required.";
+            }
+        }
+    }
     return out;
 }
 TransferPlan transferExpert(const QString& archivePath,const QString& targetPath,const Binding& binding,
-        int slot,const QString&destination,const QString&expectedManifest,const Progress&progress,bool allowCrossArch){
+        int slot,const QString&destination,const QString&expectedManifest,const Progress&progress,bool allowCrossArch,
+        bool copyUntouchedShards){
     TransferPlan p;
+    p.copyUntouchedShards=copyUntouchedShards;
     QFile archive(archivePath);
     require(archive.open(QIODevice::ReadOnly),readError(archivePath));
     auto archiveModel=readModelOpen(archive,archivePath,progress);
@@ -190,7 +204,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     }
     p.protectedBytes=totalTargetBytes-p.plannedBytes;p.allowed=true;
     p.verdict=isCrossArch?"Translated expert transfer":width?(binding.intermediate<a.intermediate?(widthPlan.folds.isEmpty()?"Witnessed inert-channel contraction":"Witnessed duplicate-channel contraction"):"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
-    p.reason=isCrossArch?QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest, chunks, and target %3 verified by SHA-256; router and protected bytes unchanged.").arg(srcPrecision,binding.precision,isSharded?"shards":"checkpoint"):width&&!widthPlan.folds.isEmpty()?QString("Same-basis SwiGLU contraction %1 → %2: byte-identical gate and up rows, exact same-dtype down-column sums. Real-arithmetic expert function is unchanged; finite-precision accumulation order may differ. Original router and protected bytes unchanged.").arg(a.intermediate).arg(binding.intermediate):width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(srcPrecision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
+    p.reason=isCrossArch?(isSharded?QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest and chunks verified by SHA-256; target index SHA-256 verified against binding and planned target tensor byte ranges read/hashed (full target shards are not whole-file SHA-256 verified against external digests); router and protected bytes unchanged.").arg(srcPrecision,binding.precision):QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest, chunks, and target checkpoint verified by SHA-256; router and protected bytes unchanged.").arg(srcPrecision,binding.precision)):width&&!widthPlan.folds.isEmpty()?QString("Same-basis SwiGLU contraction %1 → %2: byte-identical gate and up rows, exact same-dtype down-column sums. Real-arithmetic expert function is unchanged; finite-precision accumulation order may differ. Original router and protected bytes unchanged.").arg(a.intermediate).arg(binding.intermediate):width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(srcPrecision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
     auto writeEditPayload=[&](const Edit&e,QIODevice*out){
         if(e.useBuffer){
@@ -210,7 +224,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         for(const auto&e:edits){
             patchEdits.append({e.dst.shard,e.dst.offset,e.dst.size,e.dst,e.after,[&,e](QIODevice*out){writeEditPayload(e,out);}});
         }
-        const ShardedCommitResult committed=commitShardedCoW(m,destination,patchEdits,progress);
+        const ShardedCommitResult committed=commitShardedCoW(m,destination,patchEdits,progress,copyUntouchedShards);
         p.output=committed.outputDir;p.outputSha=committed.indexSha;p.shardReceipts=committed.shardReceipts;
         return p;
     }

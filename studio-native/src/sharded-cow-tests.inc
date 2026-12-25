@@ -351,10 +351,39 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
         const auto nvPlan = transferExpert(donorMoex, nvDir, nvBind, 1);
         assertTest(nvPlan.allowed && nvPlan.sharded && nvPlan.targetPrecision == "NVFP4", "F32 translated -> NVFP4 sharded plan allowed");
         assertTest(nvPlan.ranges.size() == 12, "NVFP4 target plans all 12 weight+scale sidecar ranges");
+        // Verify cross-arch sharded preview describes exact verification scope accurately
+        assertTest(nvPlan.reason.contains("target index SHA-256 verified against binding")
+                   && nvPlan.reason.contains("planned target tensor byte ranges")
+                   && !nvPlan.reason.contains("target shards verified by SHA-256"),
+                   "cross-arch sharded preview accurately scopes SHA-256 verification to index + planned ranges");
+        assertTest(nvPlan.json()["targetVerification"].toString() == "index-sha256-and-planned-ranges",
+                   "sharded transfer plan JSON exposes targetVerification scope");
+        // Single-file cross-arch preview hashes the full target checkpoint against binding.sha
+        const auto singleCrossPlan = transferExpert(donorMoex, donorPath, donorBind, 1);
+        assertTest(singleCrossPlan.allowed && !singleCrossPlan.sharded
+                   && singleCrossPlan.reason.contains("target checkpoint verified by SHA-256")
+                   && !singleCrossPlan.json().contains("targetVerification"),
+                   "cross-arch single-file preview verifies full target checkpoint SHA-256");
+
         const QString nvOut = root.filePath("nvfp4-sharded-out");
         const auto nvStaged = transferExpert(donorMoex, nvDir, nvBind, 1, nvOut, nvPlan.manifest);
         assertTest(nvStaged.allowed && nvStaged.shardReceipts.size() == 2, "NVFP4 sharded CoW transfer succeeded");
         assertTest(hashFile(QDir(nvDir).filePath(nv1)) == hashFile(QDir(nvOut).filePath(nv1)), "NVFP4 untouched shard 0 identical");
+        {
+            const QJsonObject nvJson = nvStaged.json();
+            assertTest(nvJson["untouchedShardPolicy"].toString() == "hard-link-or-copy", "default policy is hard-link-or-copy");
+            const QJsonObject r0 = nvStaged.shardReceipts[0].toObject();
+            const QJsonObject r1 = nvStaged.shardReceipts[1].toObject();
+            assertTest(r1["modified"].toBool() && r1["storage"].toString() == "copied-and-patched" && !r1["hardLinked"].toBool(),
+                       "modified shard receipt reports copied-and-patched");
+#ifndef Q_OS_WIN
+            assertTest(!r0["modified"].toBool() && r0["storage"].toString() == "hard-link" && r0["hardLinked"].toBool()
+                       && r0["warning"].toString().contains("in-place modification"),
+                       "hard-linked untouched shard receipt surfaces in-place mutation warning");
+            assertTest(nvJson["hardLinkNotice"].toString().contains("external in-place edits"),
+                       "top-level transfer receipt surfaces hardLinkNotice when untouched shards are hard-linked");
+#endif
+        }
         // Verify target remained native U8 + F8_E4M3 (NOT promoted to float)
         const auto nvOutModel = loadModel(QDir(nvOut).filePath("model.safetensors.index.json"));
         for (const auto& t : nvOutModel.tensors) {
@@ -564,6 +593,79 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
                                   "derived v3 rejected on sharded staging (allowCrossArch=true)");
             assertTest(!QFileInfo::exists(forbiddenSingleOut) && !QFileInfo::exists(forbiddenShardedOut),
                        "rejected derived v3 staging created no output files or directories");
+        }
+
+        // =====================================================================
+        // Test 6: Independent Copy Mode (copyUntouchedShards=true) vs Hard-Link
+        //         for transferExpert & reindexSlots (External In-Place Safety)
+        // =====================================================================
+        {
+            const QString origNv1Sha = hashFile(QDir(nvDir).filePath(nv1));
+            const QString nvIndepOut = root.filePath("nvfp4-sharded-independent-copy");
+            const auto indepStaged = transferExpert(donorMoex, nvDir, nvBind, 1, nvIndepOut, nvPlan.manifest, {}, false, true);
+            assertTest(indepStaged.allowed && indepStaged.sharded && indepStaged.copyUntouchedShards && indepStaged.shardReceipts.size() == 2,
+                       "independent-copy sharded transfer succeeded");
+            assertTest(hashFile(QDir(nvIndepOut).filePath(nv1)) == origNv1Sha, "independent-copy untouched shard matches source SHA-256");
+
+            const QJsonObject indepJson = indepStaged.json();
+            assertTest(indepJson["untouchedShardPolicy"].toString() == "independent-copy", "receipt records independent-copy policy");
+            assertTest(!indepJson.contains("hardLinkNotice"), "independent-copy receipt omits hardLinkNotice");
+            const QJsonObject ir0 = indepStaged.shardReceipts[0].toObject();
+            assertTest(!ir0["modified"].toBool() && ir0["storage"].toString() == "independent-copy"
+                       && !ir0["hardLinked"].toBool() && !ir0.contains("warning"),
+                       "independent-copy untouched shard receipt has no hard-link warning");
+#ifndef Q_OS_WIN
+            struct stat stSrc{}, stIndep{};
+            assertTest(::stat(QDir(nvDir).filePath(nv1).toLocal8Bit().constData(), &stSrc) == 0 &&
+                       ::stat(QDir(nvIndepOut).filePath(nv1).toLocal8Bit().constData(), &stIndep) == 0,
+                       "stat independent-copy untouched shard");
+            assertTest(stSrc.st_ino != stIndep.st_ino, "independent-copy untouched shard has distinct inode (not hard-linked)");
+#endif
+            // Simulate an external program mutating the output untouched shard in place;
+            // original source shard MUST remain completely untouched.
+            {
+                QFile extEdit(QDir(nvIndepOut).filePath(nv1));
+                assertTest(extEdit.open(QIODevice::ReadWrite), "open independent-copy shard for external in-place mutation test");
+                assertTest(extEdit.seek(extEdit.size() - 1), "seek to last byte of independent-copy shard");
+                char b = 0;
+                assertTest(extEdit.read(&b, 1) == 1, "read last byte");
+                b = char(b ^ 0xFF);
+                assertTest(extEdit.seek(extEdit.size() - 1) && extEdit.write(&b, 1) == 1 && extEdit.flush(),
+                           "mutate last byte of independent-copy shard in place");
+                extEdit.close();
+            }
+            assertTest(hashFile(QDir(nvDir).filePath(nv1)) == origNv1Sha,
+                       "source shard untouched after external in-place mutation of independent-copy output shard");
+            assertTest(hashFile(QDir(nvIndepOut).filePath(nv1)) != origNv1Sha,
+                       "independent-copy output shard reflects external mutation independently");
+
+            // Also verify reindexSlots(..., routerOnly=true, copyUntouchedShards=true) produces independent copies
+            // (shard 1 holds router -> modified; shard 2 holds expert 1 -> untouched)
+            const auto rOnlyPlan = reindexSlots(nvDir, nvBind, 0, 1, {}, {}, {}, true);
+            assertTest(rOnlyPlan.sharded && rOnlyPlan.routerOnly, "sharded router-only reindex planned");
+            const QString rLinkOut = root.filePath("nvfp4-reindex-hardlink");
+            const auto rLinkStaged = reindexSlots(nvDir, nvBind, 0, 1, rLinkOut, rOnlyPlan.review, {}, true, false);
+            assertTest(rLinkStaged.shardReceipts.size() == 2, "sharded router-only reindex (default hard-link) staged");
+#ifndef Q_OS_WIN
+            assertTest(rLinkStaged.shardReceipts[1].toObject()["hardLinked"].toBool()
+                       && rLinkStaged.json().contains("hardLinkNotice"),
+                       "sharded reindex default mode surfaces hardLinkNotice for untouched shard");
+#endif
+            const QString rIndepOut = root.filePath("nvfp4-reindex-independent");
+            const auto rIndepStaged = reindexSlots(nvDir, nvBind, 0, 1, rIndepOut, rOnlyPlan.review, {}, true, true);
+            assertTest(rIndepStaged.shardReceipts.size() == 2 && rIndepStaged.copyUntouchedShards,
+                       "sharded router-only reindex (independent copy) staged");
+            assertTest(rIndepStaged.shardReceipts[1].toObject()["storage"].toString() == "independent-copy"
+                       && !rIndepStaged.shardReceipts[1].toObject()["hardLinked"].toBool()
+                       && !rIndepStaged.json().contains("hardLinkNotice"),
+                       "sharded reindex independent-copy mode has no hard links and omits hardLinkNotice");
+#ifndef Q_OS_WIN
+            struct stat stSrc2{}, stRIndep2{};
+            assertTest(::stat(QDir(nvDir).filePath(nv2).toLocal8Bit().constData(), &stSrc2) == 0 &&
+                       ::stat(QDir(rIndepOut).filePath(nv2).toLocal8Bit().constData(), &stRIndep2) == 0,
+                       "stat reindex independent-copy untouched shard");
+            assertTest(stSrc2.st_ino != stRIndep2.st_ino, "reindex independent-copy untouched shard has distinct inode");
+#endif
         }
     }
 }

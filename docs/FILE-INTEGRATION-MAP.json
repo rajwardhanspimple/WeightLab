@@ -2877,9 +2877,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "f1451958f2718500c688342c159a0d5cd7dc12a1",
+        "sha": "fe9b5f3a9e1b0bc77cb6bdd90fd24cf421c49c31",
         "mode": "100644",
-        "size": 8243
+        "size": 8387
       }
     },
     {
@@ -3454,9 +3454,9 @@
       "decision": "updated-for-sharded-cow",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
-        "sha": "3031f532e7c2c8e4b71d3d3fa255ca5d903f8287",
+        "sha": "7566c4d547040ae084cc9f702c6ccab2582251ee",
         "mode": "100644",
-        "size": 10446
+        "size": 11138
       }
     },
     {
@@ -3725,9 +3725,9 @@
       "decision": "updated-for-sharded-cow",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
-        "sha": "a5d345c25dc8bfe4ef553988a38ba879c941c342",
+        "sha": "4f26615bb04a84d8b7ad466263741b810879db73",
         "mode": "100644",
-        "size": 19862
+        "size": 20995
       }
     },
     {
@@ -5558,9 +5558,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "f1451958f2718500c688342c159a0d5cd7dc12a1",
+        "sha": "fe9b5f3a9e1b0bc77cb6bdd90fd24cf421c49c31",
         "mode": "100644",
-        "size": 8243
+        "size": 8387
       }
     },
     {
@@ -6292,9 +6292,9 @@
       "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
-        "sha": "3031f532e7c2c8e4b71d3d3fa255ca5d903f8287",
+        "sha": "7566c4d547040ae084cc9f702c6ccab2582251ee",
         "mode": "100644",
-        "size": 10446
+        "size": 11138
       }
     },
     {
@@ -6534,9 +6534,9 @@
       "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
-        "sha": "a5d345c25dc8bfe4ef553988a38ba879c941c342",
+        "sha": "4f26615bb04a84d8b7ad466263741b810879db73",
         "mode": "100644",
-        "size": 19862
+        "size": 20995
       }
     },
     {
@@ -12714,16 +12714,16 @@
     },
     {
       "path": "studio-native/src/sharded-cow.inc",
-      "sha": "174fa9b351a66b4a8b043a20884e9bf7ccac2a3e",
+      "sha": "f55e33ac60d4e53651e56cdeb55c13271fa269ea",
       "mode": "100644",
-      "size": 12026,
+      "size": 12991,
       "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     },
     {
       "path": "studio-native/src/sharded-cow-tests.inc",
-      "sha": "2f9196b79dd50509759a5e646e6a17053f9378af",
+      "sha": "4a48185d6dfa50c936e2e8c3a36f05af3598aec8",
       "mode": "100644",
-      "size": 36038,
+      "size": 43877,
       "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     },
     {

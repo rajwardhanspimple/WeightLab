@@ -69,18 +69,19 @@ struct TransferPlan {
     QJsonArray shardReceipts;
     int from=-1, to=-1;
     U64 plannedBytes=0, protectedBytes=0;
-    bool allowed=false, sharded=false;
+    bool allowed=false, sharded=false, copyUntouchedShards=false;
     QJsonObject json()const;
 };
 // Empty destination is a read-only plan. Staging always rechecks the preview identity.
 TransferPlan transferExpert(const QString& archive, const QString& target, const Binding&,
                             int slot, const QString& destination={},const QString& expectedManifest={},
-                            const Progress& progress={}, bool allowCrossArch=false);
+                            const Progress& progress={}, bool allowCrossArch=false,
+                            bool copyUntouchedShards=false);
 struct ReindexPlan {
-    QString sourceSha,review,outputSha,output;QJsonArray edits,audition,shardReceipts;bool routerOnly=false,sharded=false;int layer=-1,a=-1,b=-1;U64 planned=0,protectedBytes=0;
+    QString sourceSha,review,outputSha,output;QJsonArray edits,audition,shardReceipts;bool routerOnly=false,sharded=false,copyUntouchedShards=false;int layer=-1,a=-1,b=-1;U64 planned=0,protectedBytes=0;
     QJsonObject json()const;
 };
-ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={},bool routerOnly=false);
+ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={},bool routerOnly=false,bool copyUntouchedShards=false);
 struct EvidenceContrast {QString treatment,reference,reason;double gain=0,low=0,high=0;bool hasInterval=false;};
 struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<double,double>> arms;QVector<EvidenceContrast> contrasts;};
 struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};

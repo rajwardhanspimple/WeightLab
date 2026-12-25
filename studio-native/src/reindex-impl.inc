@@ -8,11 +8,22 @@ QJsonObject ReindexPlan::json()const{
         {"tiePolicy","Ties at the top-k boundary may select different experts if a runtime breaks ties by slot ID."},
         {"training",false},{"wholeModelQuality","unvalidated"},{"outputSHA256",outputSha}};
     if(routerOnly){data["schema"]="weightlab.router-redirect/1";data["expertWeights"]="all expert weights and sidecars stay byte-identical";data["diagnostics"]=audition;data["scope"]="Intentional routing policy change, not coordinate relabeling. Fixed mathematical probes using binary64 dot products, high-score top-k, lower slot wins exact ties, selected softmax renormalization. These are not observed token routes or an estimated usage rate.";}
-    if(sharded){data["sharded"]=true;if(!shardReceipts.isEmpty())data["shards"]=shardReceipts;}
+    if(sharded){
+        data["sharded"]=true;
+        if(!shardReceipts.isEmpty()){
+            data["shards"]=shardReceipts;
+            data["untouchedShardPolicy"]=copyUntouchedShards?"independent-copy":"hard-link-or-copy";
+            bool anyHardLinked=false;
+            for(const auto&v:shardReceipts)if(v.toObject()["hardLinked"].toBool())anyHardLinked=true;
+            if(anyHardLinked){
+                data["hardLinkNotice"]="One or more untouched shards are hard-linked to the source checkpoint; external in-place edits to linked output shards will mutate the source files. Re-stage with copyUntouchedShards=true if independent output files are required.";
+            }
+        }
+    }
     return data;
 }
 ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,const QString&destination,
-                          const QString&expected,const Progress&pg,bool routerOnly){
+                          const QString&expected,const Progress&pg,bool routerOnly,bool copyUntouchedShards){
     const QString shardedIndex=resolveShardedIndexPath(path);
     const bool isSharded=!shardedIndex.isEmpty();
     if(!destination.isEmpty()){
@@ -74,7 +85,7 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
         swaps<<Swap{R[j],L[j],b,a,x,y}<<Swap{L[j],R[j],a,b,y,x};
     }
     std::sort(swaps.begin(),swaps.end(),[](const Swap&x,const Swap&y){return x.target.shard!=y.target.shard?x.target.shard<y.target.shard:x.target.offset<y.target.offset;});
-    ReindexPlan p;p.routerOnly=routerOnly;p.sharded=isSharded;p.audition=audition;p.sourceSha=binding.sha;p.layer=binding.layer;p.a=a;p.b=b;
+    ReindexPlan p;p.routerOnly=routerOnly;p.sharded=isSharded;p.copyUntouchedShards=copyUntouchedShards;p.audition=audition;p.sourceSha=binding.sha;p.layer=binding.layer;p.a=a;p.b=b;
     QMap<int,U64> cursors;
     for(const auto&s:swaps){const auto&d=s.target;
         const U64 limit=isSharded?m.shards[d.shard].bytes:m.fileBytes;
@@ -100,7 +111,7 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
                 require(hashSegment(sf,s.source.offset,s.source.size,&s.source,out,pg,"Swapping routed slot bytes")==s.after,"Source shard changed during reindex");
             }});
         }
-        const ShardedCommitResult committed=commitShardedCoW(m,destination,patchEdits,pg);
+        const ShardedCommitResult committed=commitShardedCoW(m,destination,patchEdits,pg,copyUntouchedShards);
         p.output=committed.outputDir;p.outputSha=committed.indexSha;p.shardReceipts=committed.shardReceipts;
         return p;
     }
