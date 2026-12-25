@@ -11,6 +11,8 @@ import zlib from 'node:zlib';
 const ASSETS_DIR = path.resolve(import.meta.dirname, '..', 'dist', 'assets');
 
 const BUDGETS = {
+  // Production entry chunk index-*.js must stay below 300 kB raw (no secondary engines / lenses)
+  entryMaxRawKb: 300,
   // Entry + vendor-react + vendor-three + vendor-icons + default lens (3d-model)
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
@@ -18,6 +20,17 @@ const BUDGETS = {
   // Total JS payload across all emitted chunks (pre-split baseline was 534 kB gzip)
   totalJsMaxGzipKb: 620,
 };
+
+const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
+  'DistributionView-',
+  'HeatmapCanvas-',
+  'NumericGrid-',
+  'moeEngine-',
+  'moexCodec-',
+  'hfLiveLoader-',
+  'wmapCodec-',
+  'structureVerifier-',
+];
 
 if (!fs.existsSync(ASSETS_DIR)) {
   console.error(`Bundle check failed: ${ASSETS_DIR} does not exist. Run "npm run build" first.`);
@@ -72,9 +85,24 @@ console.log(`  Total JS (${chunks.length} chunks): ${totalRawKb.toFixed(1)} kB r
 console.log(`  First-load budget:     ${firstLoadGzipKb.toFixed(1)} kB / ${BUDGETS.firstLoadMaxGzipKb} kB gzip`);
 console.log(`  Lazy chunks:           ${lazyChunks.length} chunk(s), max ${Math.max(0, ...lazyChunks.map((c) => c.gzipKb)).toFixed(1)} kB / ${BUDGETS.lazyChunkMaxGzipKb} kB gzip`);
 
+const entryChunk = chunks.find((c) => /^index-/.test(c.file));
 const breaches = [];
 if (chunks.length < 4) {
   breaches.push(`Expected code-split output (>= 4 JS chunks), found only ${chunks.length}`);
+}
+if (!entryChunk) {
+  breaches.push('Expected production entry chunk index-*.js in dist/assets');
+} else if (entryChunk.rawKb > BUDGETS.entryMaxRawKb) {
+  breaches.push(
+    `Entry chunk ${entryChunk.file} (${entryChunk.rawKb.toFixed(1)} kB raw) exceeds budget ${BUDGETS.entryMaxRawKb} kB raw`,
+  );
+}
+for (const prefix of REQUIRED_DEFERRED_CHUNK_PREFIXES) {
+  if (!lazyChunks.some((c) => c.file.startsWith(prefix))) {
+    breaches.push(
+      `Expected deferred non-entry chunk "${prefix}*.js" (did an eager import pull it back into index-*.js?)`,
+    );
+  }
 }
 if (firstLoadGzipKb > BUDGETS.firstLoadMaxGzipKb) {
   breaches.push(
