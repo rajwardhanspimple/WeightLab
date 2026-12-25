@@ -79,7 +79,7 @@ void verifySinglePassStreaming(const QString& tmpPath) {
     const auto b = readBinding(bindPath);
     const double fileBytes = double(m.fileBytes);
 
-    // 1. exportExpertMoex: 1x full source read, 1x staged archive read
+    // 1. exportExpertMoex: 2x full source read (pre-copy verify + post-copy consistency recheck), 1x staged archive read
     const QString moexPath = td.filePath("stream-e0.moex");
     {
         IoMetrics met{};
@@ -91,7 +91,7 @@ void verifySinglePassStreaming(const QString& tmpPath) {
         for (auto it = met.readByFile.cbegin(); it != met.readByFile.cend(); ++it) {
             if (it.key().contains(".weightlab-stage-")) stageRead += it.value();
         }
-        assertTest(double(srcRead) <= 1.05 * fileBytes, "exportExpertMoex must read full source once");
+        assertTest(double(srcRead) <= 2.05 * fileBytes, "exportExpertMoex must not exceed 2x full source read");
         assertTest(stageRead >= exp.bytes && double(stageRead) <= 1.10 * double(exp.bytes), "exportExpertMoex must read staged archive once");
         assertTest(exp.fileHash == hashFile(moexPath), "exportExpertMoex single-pass archive SHA-256 matches file");
     }
@@ -201,4 +201,39 @@ void verifySinglePassStreaming(const QString& tmpPath) {
     try { reindexSlots(mutPath, b, 0, 4, badReindex, rplan.review); } catch (const Error&) { failed = true; }
     assertTest(failed && !QFileInfo::exists(badReindex) && td.entryList({".weightlab-router-*"}, QDir::Files | QDir::Hidden).isEmpty(),
                "reindexSlots staging rejects same-length mutation and cleans temp stage");
+
+    // 6. Same-length mutation of an unrelated byte range during exportExpertMoex copying fails closed
+    const QString copyMutPath = td.filePath("stream-export-mutated.safetensors");
+    putNew(copyMutPath, readBytes(ckpt));
+    const auto copyMutModel = loadModel(copyMutPath);
+    const QString badExport = td.filePath("bad-export.moex");
+    bool mutatedDuringCopy = false;
+    QString exportErr;
+    failed = false;
+    try {
+        exportExpertMoex(copyMutModel, b, 0, badExport, [&](const QString& phase, U64, U64) {
+            if (!mutatedDuringCopy && phase.startsWith("Copying ")) {
+                QFile mf(copyMutPath);
+                assertTest(mf.open(QIODevice::ReadWrite), "open export mutation fixture");
+                const QDateTime oldTime = mf.fileTime(QFileDevice::FileModificationTime);
+                const qint64 pos = qint64(copyMutModel.headerBytes + 64); // inside unrelated embedding tensor
+                assertTest(mf.seek(pos), "seek unrelated byte during export copy");
+                QByteArray one = mf.read(1);
+                assertTest(one.size() == 1, "read unrelated byte during export copy");
+                one[0] = char(one[0] ^ 1);
+                assertTest(mf.seek(pos) && mf.write(one) == 1 && mf.flush(), "mutate unrelated byte during export copy");
+                mf.setFileTime(oldTime, QFileDevice::FileModificationTime);
+                mf.close();
+                mutatedDuringCopy = true;
+            }
+            return true;
+        });
+    } catch (const Error& err) {
+        failed = true;
+        exportErr = QString::fromUtf8(err.what());
+    }
+    assertTest(mutatedDuringCopy && failed && exportErr.contains("Source changed during copy")
+               && !QFileInfo::exists(badExport)
+               && td.entryList({".weightlab-stage-*"}, QDir::Files | QDir::Hidden).isEmpty(),
+               "exportExpertMoex detects same-length unrelated mutation during copying and cleans temp stage");
 }

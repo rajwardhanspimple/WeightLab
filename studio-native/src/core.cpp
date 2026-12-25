@@ -325,7 +325,8 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     QTemporaryFile temp(QFileInfo(destination).absolutePath()+"/.weightlab-stage-XXXXXX");require(temp.open(),"Cannot create private archive stage");
     require(temp.write(head)==head.size()&&temp.write(manifest)==manifest.size(),"Cannot write archive header");noteWrite(U64(head.size())+U64(manifest.size()));
     for(const auto&s:es)require(hashSegment(src,s.offset,s.size,&s,&temp,progress,"Copying "+s.role)==s.hash,"Source changed during export");
-    require(U64(src.size())==m.fileBytes,"Source changed during copy");require(temp.flush(),"Flush failed");QString tempPath=temp.fileName();temp.close();
+    // Rehash to ensure byte identity throughout the export; never mutate the input.
+    require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,progress,"Rechecking bound input")==b.sha&&U64(src.size())==m.fileBytes,"Source changed during copy");require(temp.flush(),"Flush failed");QString tempPath=temp.fileName();temp.close();
     QString manifestHash,fileSha;U64 archiveBytes=0;
     {QFile verify(tempPath);require(verify.open(QIODevice::ReadOnly),readError(tempPath));QCryptographicHash stageSha(QCryptographicHash::Sha256);
      Model verified=readModelOpen(verify,tempPath,progress,&stageSha);require(verified.verifiedArchive&&verified.tensors.size()==es.size()&&U64(verify.size())==verified.fileBytes,"Stage readback failed");
