@@ -25,9 +25,9 @@ import {
   transformExpertBinarySlice,
   transplantCrossArchExpert,
 } from './moeEngine';
-import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
+import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes, getDtypeSpecForName } from './quantCodecs';
 import { MAX_COLUMN_SLAB_BYTES } from './tensorIO';
-import type { ByteSliceSource, TensorRecord } from './types';
+import type { ByteSliceSource, TensorRecord, UnifiedModel } from './types';
 import { parseWmap, recordMoEWmap, validateMoECrossModelPatches } from './wmapCodec';
 import { sha256Hex } from './weightMath';
 
@@ -725,6 +725,254 @@ test('transplantCrossArchExpert dense down_proj caps readSlice calls at <= 25 (<
     assert.ok(maxSliceLen <= MAX_HF_SLICE_BYTES, `max readSlice ${maxSliceLen} exceeded MAX_HF_SLICE_BYTES`);
   } finally {
     downTensor.source = origSource;
+  }
+});
+
+function makeSyntheticF32Tensor(
+  name: string,
+  logicalShape: number[],
+  role: string,
+  values: Float32Array,
+): TensorRecord {
+  const rawBytes = encodeFloat32ToTensorBytes(values, 'F32');
+  return {
+    name,
+    dtype: 'F32',
+    physicalShape: [...logicalShape].reverse(),
+    logicalShape,
+    elementCount: values.length,
+    byteOffset: 0,
+    relativeOffset: 0,
+    byteLength: rawBytes.byteLength,
+    rawBytes,
+    layerIndex: 0,
+    role,
+    group: 'blk.0',
+    isRawOnly: false,
+    source: undefined,
+  };
+}
+
+function makeSyntheticModel(id: string, tensors: TensorRecord[]): UnifiedModel {
+  return {
+    id,
+    fileName: `${id}.safetensors`,
+    format: 'safetensors',
+    formatVersion: 'SafeTensors (synthetic test)',
+    byteSize: tensors.reduce((acc, t) => acc + t.byteLength, 0),
+    totalParams: tensors.reduce((acc, t) => acc + t.elementCount, 0),
+    arch: id,
+    alignment: 32,
+    endianness: 'le',
+    isReadOnly: true,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [],
+    tensors,
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+  };
+}
+
+function evalSwiGLU(
+  gate: Float32Array,
+  up: Float32Array,
+  down: Float32Array,
+  ffnDim: number,
+  hiddenDim: number,
+  x: Float32Array,
+): Float64Array {
+  const out = new Float64Array(hiddenDim);
+  for (let k = 0; k < ffnDim; k++) {
+    let gDot = 0;
+    let uDot = 0;
+    const off = k * hiddenDim;
+    for (let h = 0; h < hiddenDim; h++) {
+      gDot += gate[off + h] * x[h];
+      uDot += up[off + h] * x[h];
+    }
+    const silu = gDot / (1 + Math.exp(-gDot));
+    const act = silu * uDot;
+    for (let h = 0; h < hiddenDim; h++) {
+      out[h] += act * down[h * ffnDim + k];
+    }
+  }
+  return out;
+}
+
+test('transplantCrossArchExpert preserves exact SwiGLU functional identity under coupled_svd_procrustes sign flips', async () => {
+  const H = 8;
+  const F = 4;
+  const E = 2;
+  const targetExpertIndex = 1;
+
+  const donorGate = new Float32Array(F * H);
+  const donorUp = new Float32Array(F * H);
+  const donorDown = new Float32Array(H * F);
+  for (let k = 0; k < F; k++) {
+    for (let h = 0; h < H; h++) {
+      donorGate[k * H + h] = Math.sin((k + 1) * 1.3 + h * 0.7) * 0.8 + 0.25;
+      donorUp[k * H + h] = Math.cos((k + 1) * 0.9 - h * 0.5) * 0.7 - 0.15;
+      donorDown[h * F + k] = Math.sin((h + 1) * 0.6 + k * 1.1) * 0.6;
+    }
+  }
+
+  // Test all 4 (tgtGate, tgtUp) sign combinations relative to donor:
+  // k=0: (-gate, -up) -> up dot < 0 -> flip (up, down), keep gate
+  // k=1: (-gate, +up) -> up dot > 0 -> no flip (even if gate dot < 0)
+  // k=2: (+gate, -up) -> up dot < 0 -> flip (up, down), keep gate
+  // k=3: (+gate, +up) -> up dot > 0 -> no flip
+  const gateSigns = [-1, -1, 1, 1];
+  const upSigns = [-1, 1, -1, 1];
+
+  const packedGate = new Float32Array(E * F * H).fill(0.1);
+  const packedUp = new Float32Array(E * F * H).fill(0.1);
+  const packedDown = new Float32Array(E * H * F).fill(0.1);
+  const expertOff = targetExpertIndex * F * H;
+  for (let k = 0; k < F; k++) {
+    for (let h = 0; h < H; h++) {
+      const idx = k * H + h;
+      packedGate[expertOff + idx] = gateSigns[k] * donorGate[idx];
+      packedUp[expertOff + idx] = upSigns[k] * donorUp[idx];
+    }
+  }
+
+  const donorModel = makeSyntheticModel('swiglu-sign-donor', [
+    makeSyntheticF32Tensor('blk.0.ffn_gate.weight', [F, H], 'ffn_gate', donorGate),
+    makeSyntheticF32Tensor('blk.0.ffn_up.weight', [F, H], 'ffn_up', donorUp),
+    makeSyntheticF32Tensor('blk.0.ffn_down.weight', [H, F], 'ffn_down', donorDown),
+  ]);
+  const targetModel = makeSyntheticModel('swiglu-sign-target', [
+    makeSyntheticF32Tensor('blk.0.ffn_gate_exps.weight', [E, F, H], 'ffn_gate', packedGate),
+    makeSyntheticF32Tensor('blk.0.ffn_up_exps.weight', [E, F, H], 'ffn_up', packedUp),
+    makeSyntheticF32Tensor('blk.0.ffn_down_exps.weight', [E, H, F], 'ffn_down', packedDown),
+  ]);
+  const targetArch = extractMoEArchitecture(targetModel)!;
+
+  const res = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer: targetArch.layers[0],
+    targetExpertIndex,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 1,
+    rmsEnergyMatch: false,
+  });
+
+  const outGate = decodeTensorBytesToFloat32(res.nextProjectionBytes.gate!, 'F32', F * H);
+  const outUp = decodeTensorBytesToFloat32(res.nextProjectionBytes.up!, 'F32', F * H);
+  const outDown = decodeTensorBytesToFloat32(res.nextProjectionBytes.down!, 'F32', H * F);
+
+  for (let k = 0; k < F; k++) {
+    const expectedUpSign = upSigns[k];
+    for (let h = 0; h < H; h++) {
+      assert.equal(outGate[k * H + h], donorGate[k * H + h], `gate row ${k} col ${h} must remain unnegated`);
+      assert.equal(outUp[k * H + h], expectedUpSign * donorUp[k * H + h], `up row ${k} col ${h} sign mismatch`);
+      assert.equal(outDown[h * F + k], expectedUpSign * donorDown[h * F + k], `down row ${h} col ${k} sign mismatch`);
+    }
+  }
+
+  // Verify exact SwiGLU functional equivalence on multiple input vectors
+  for (let trial = 0; trial < 4; trial++) {
+    const x = new Float32Array(H);
+    for (let h = 0; h < H; h++) x[h] = Math.sin((trial + 1) * 1.7 + h * 0.9) * 1.5;
+    const expectedY = evalSwiGLU(donorGate, donorUp, donorDown, F, H, x);
+    const actualY = evalSwiGLU(outGate, outUp, outDown, F, H, x);
+    let maxAbsDiff = 0;
+    for (let h = 0; h < H; h++) {
+      maxAbsDiff = Math.max(maxAbsDiff, Math.abs(actualY[h] - expectedY[h]));
+    }
+    assert.ok(maxAbsDiff < 1e-5, `trial ${trial}: SwiGLU output diverged (maxAbsDiff=${maxAbsDiff})`);
+  }
+});
+
+test('transplantCrossArchExpert zero-pads extra FFN rows when srcFfnRows < targetFfnDim without modulo wrapping', async () => {
+  const H = 8;
+  const srcF = 4;
+  const tgtF = 10;
+  const E = 2;
+  const targetExpertIndex = 0;
+
+  const donorGate = new Float32Array(srcF * H);
+  const donorUp = new Float32Array(srcF * H);
+  const donorDown = new Float32Array(H * srcF);
+  for (let k = 0; k < srcF; k++) {
+    for (let h = 0; h < H; h++) {
+      donorGate[k * H + h] = (k + 1) * 0.5 + h * 0.05;
+      donorUp[k * H + h] = (k + 1) * 0.3 - h * 0.04;
+      donorDown[h * srcF + k] = (h + 1) * 0.2 + k * 0.1;
+    }
+  }
+
+  const packedGate = new Float32Array(E * tgtF * H).fill(2.0);
+  const packedUp = new Float32Array(E * tgtF * H).fill(2.0);
+  const packedDown = new Float32Array(E * H * tgtF).fill(3.0);
+
+  const donorModel = makeSyntheticModel('widen-donor', [
+    makeSyntheticF32Tensor('blk.0.ffn_gate.weight', [srcF, H], 'ffn_gate', donorGate),
+    makeSyntheticF32Tensor('blk.0.ffn_up.weight', [srcF, H], 'ffn_up', donorUp),
+    makeSyntheticF32Tensor('blk.0.ffn_down.weight', [H, srcF], 'ffn_down', donorDown),
+  ]);
+  const targetModel = makeSyntheticModel('widen-target', [
+    makeSyntheticF32Tensor('blk.0.ffn_gate_exps.weight', [E, tgtF, H], 'ffn_gate', packedGate),
+    makeSyntheticF32Tensor('blk.0.ffn_up_exps.weight', [E, tgtF, H], 'ffn_up', packedUp),
+    makeSyntheticF32Tensor('blk.0.ffn_down_exps.weight', [E, H, tgtF], 'ffn_down', packedDown),
+  ]);
+  const targetArch = extractMoEArchitecture(targetModel)!;
+
+  // Full transplant (alpha = 1): rows k >= srcF must be exact 0 (not duplicated donor rows)
+  const fullRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer: targetArch.layers[0],
+    targetExpertIndex,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 1,
+    rmsEnergyMatch: false,
+  });
+
+  const outGate = decodeTensorBytesToFloat32(fullRes.nextProjectionBytes.gate!, 'F32', tgtF * H);
+  const outUp = decodeTensorBytesToFloat32(fullRes.nextProjectionBytes.up!, 'F32', tgtF * H);
+  const outDown = decodeTensorBytesToFloat32(fullRes.nextProjectionBytes.down!, 'F32', H * tgtF);
+
+  for (let k = srcF; k < tgtF; k++) {
+    for (let h = 0; h < H; h++) {
+      assert.equal(outGate[k * H + h], 0, `widened gate row ${k} col ${h} must be zero-padded`);
+      assert.equal(outUp[k * H + h], 0, `widened up row ${k} col ${h} must be zero-padded`);
+      assert.equal(outDown[h * tgtF + k], 0, `widened down row ${h} col ${k} must be zero-padded`);
+    }
+  }
+
+  // Zero-padded widening preserves exact SwiGLU output of the donor
+  const x = new Float32Array([0.5, -0.3, 0.8, -0.2, 0.4, 0.1, -0.7, 0.6]);
+  const donorY = evalSwiGLU(donorGate, donorUp, donorDown, srcF, H, x);
+  const widenedY = evalSwiGLU(outGate, outUp, outDown, tgtF, H, x);
+  for (let h = 0; h < H; h++) {
+    assert.ok(Math.abs(widenedY[h] - donorY[h]) < 1e-5, `widened SwiGLU mismatch at dim ${h}`);
+  }
+
+  // Partial blend (alpha = 0.5): zero-padded rows blend cleanly with target weights (no NaN/Inf)
+  const blendedRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer: targetArch.layers[0],
+    targetExpertIndex,
+    alignmentMethod: 'coupled_svd_procrustes',
+    blendAlpha: 0.5,
+    rmsEnergyMatch: false,
+  });
+  const blendGate = decodeTensorBytesToFloat32(blendedRes.nextProjectionBytes.gate!, 'F32', tgtF * H);
+  const blendUp = decodeTensorBytesToFloat32(blendedRes.nextProjectionBytes.up!, 'F32', tgtF * H);
+  const blendDown = decodeTensorBytesToFloat32(blendedRes.nextProjectionBytes.down!, 'F32', H * tgtF);
+  for (let k = srcF; k < tgtF; k++) {
+    for (let h = 0; h < H; h++) {
+      assert.equal(blendGate[k * H + h], 1.0, `blended zero-padded gate row ${k} col ${h}`);
+      assert.equal(blendUp[k * H + h], 1.0, `blended zero-padded up row ${k} col ${h}`);
+      assert.equal(blendDown[h * tgtF + k], 1.5, `blended zero-padded down row ${h} col ${k}`);
+    }
   }
 });
 
