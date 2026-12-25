@@ -38,7 +38,12 @@ export interface TensorVolumeBox {
   declaredByteLength: number;
   observedElements: number;
   evidence: 'own-full' | 'own-prefix' | 'unavailable' | 'derived-wmap';
+  glyphStart: number;
   glyphCount: number;
+  baseScale: number;
+  selectedScale: number;
+  elemStartOffset: number;
+  elemStride: number;
   gridDims: [number, number, number];
 }
 
@@ -46,6 +51,8 @@ export interface LayerLabelAnchor {
   text: string;
   subtext: string;
   position: [number, number, number];
+  layerTag?: string;
+  tensorName?: string;
   isHighlight?: boolean;
   scale?: number;
 }
@@ -59,6 +66,7 @@ export interface ExplodedPlateFrame {
   weightCount: number;
   isHighlight: boolean;
   accentHex: number;
+  baseAccentHex: number;
 }
 
 export interface Binary3DSceneData {
@@ -354,6 +362,8 @@ export function buildBinary3DSceneData(params: {
   exactPage?: number;
   selectedCell?: { row: number; col: number };
   blastRadiusCoords?: [number, number][];
+  /** When false, non-cube modes emit pure unselected base colors/scales/plates/labels for in-place patching. */
+  highlightSelection?: boolean;
   getResolvedRawBytes: (name: string) => Uint8Array;
   getResolvedFloats: (name: string) => Float32Array;
   getResolvedDtype?: (name:string)=>string;
@@ -372,6 +382,7 @@ export function buildBinary3DSceneData(params: {
     exactPage = 0,
     selectedCell,
     blastRadiusCoords = [],
+    highlightSelection = true,
     getResolvedRawBytes,
     getResolvedFloats,
     getResolvedDtype,
@@ -559,7 +570,12 @@ export function buildBinary3DSceneData(params: {
         rms,
         layerTag: target.name,
         ...sourceEvidence(target,bytes,isDerived),
+        glyphStart: 0,
         glyphCount,
+        baseScale: 0.165,
+        selectedScale: 0.165,
+        elemStartOffset: 0,
+        elemStride: 1,
         gridDims: [64, rowsPerSlice, slices],
       });
 
@@ -685,7 +701,12 @@ export function buildBinary3DSceneData(params: {
       rms,
       layerTag: target.name,
       ...sourceEvidence(target,bytes,isDerived),
+      glyphStart: 0,
       glyphCount: outIdx,
+      baseScale,
+      selectedScale: baseScale,
+      elemStartOffset: 0,
+      elemStride: stride,
       gridDims: [nx, ny, nz],
     });
     labels.push({
@@ -815,15 +836,15 @@ export function buildBinary3DSceneData(params: {
       const list = buckets.get(layerKey) ?? [];
       const y = (yIdx - (totalLayers - 1) / 2) * layerYSpacing;
       const layerTag = macroLabel(layerKey);
-      const isLayerSelected = list.some((t) => t.name === selectedTensorName);
+      const isLayerSelected = highlightSelection && list.some((t) => t.name === selectedTensorName);
       const layerParams = list.reduce((acc, item) => acc + item.elementCount, 0);
 
       if (isExploded) {
-        const accentHex = isLayerSelected
-          ? 0x22d3ee
-          : layerKey === 'global-embedding' || layerKey === 'global-output-norm'
+        const baseAccentHex =
+          layerKey === 'global-embedding' || layerKey === 'global-output-norm'
             ? 0xa78bfa
             : 0x334155;
+        const accentHex = isLayerSelected ? 0x22d3ee : baseAccentHex;
         plateFrames.push({
           layerTag,
           y: y - 0.14,
@@ -833,6 +854,7 @@ export function buildBinary3DSceneData(params: {
           weightCount: layerParams,
           isHighlight: isLayerSelected,
           accentHex,
+          baseAccentHex,
         });
       }
 
@@ -932,6 +954,7 @@ export function buildBinary3DSceneData(params: {
           text: isExploded ? `${layerTag} PLATE` : layerTag,
           subtext: `0x${firstOffset.toString(16).toUpperCase()} · ${layerParams.toLocaleString()}w`,
           position: [isExploded ? -plateW * 0.5 - 2.9 : -9.2 * spread, y, isExploded ? plateD * 0.25 : 0],
+          layerTag,
           isHighlight: isLayerSelected,
         });
       }
@@ -1004,12 +1027,14 @@ export function buildBinary3DSceneData(params: {
         gridDims,
       });
 
-      if (colIdx === 0 && (trackIdx % trackLabelStride === 0 || t.name === selectedTensorName)) {
+      if (colIdx === 0 && (trackIdx % trackLabelStride === 0 || (highlightSelection && t.name === selectedTensorName))) {
         labels.push({
           text: `0x${t.byteOffset.toString(16).toUpperCase().padStart(5, '0')}`,
           subtext: t.name.length > 18 ? `${t.name.slice(0, 17)}…` : t.name,
           position: [-colsPerTrack * trackSpacingX * 0.5 - 1.5, y, z],
-          isHighlight: t.name === selectedTensorName,
+          layerTag: `0x${t.byteOffset.toString(16).toUpperCase()}`,
+          tensorName: t.name,
+          isHighlight: highlightSelection && t.name === selectedTensorName,
         });
       }
     });
@@ -1035,7 +1060,7 @@ export function buildBinary3DSceneData(params: {
   const colorsU8 = new Uint8Array(totalGlyphs * 3);
 
   // Build blast-radius flat index set for the currently selected tensor
-  const selectedTensorRec = model.tensors.find((t) => t.name === selectedTensorName);
+  const selectedTensorRec = highlightSelection ? model.tensors.find((t) => t.name === selectedTensorName) : undefined;
   const blastFlatSet = new Set<number>();
   if (selectedTensorRec && blastRadiusCoords.length > 0) {
     const { cols } = getMatrixDims(selectedTensorRec.logicalShape);
@@ -1071,7 +1096,7 @@ export function buildBinary3DSceneData(params: {
       }
     }
     if(!isDerived&&floats.length>ownElements)floats=floats.subarray(0,ownElements);
-    const isSelected = tensor.name === selectedTensorName;
+    const isSelected = highlightSelection && tensor.name === selectedTensorName;
     const isModified = modifiedTensorNames.has(tensor.name);
     const rms = Math.max(rmsMap.get(tensor.name) ?? 0.15, 1e-4);
     const baseRgb = getBaseColorForTensor(tensor, rms, maxRms, isSelected, isModified, colorMode, colormap);
@@ -1081,9 +1106,13 @@ export function buildBinary3DSceneData(params: {
     const dy = ny > 1 ? volH / (ny - 1) : 0;
     const dz = nz > 1 ? volD / (nz - 1) : 0;
     const minPitch = Math.min(dx || 0.18, dy || 0.18, dz || 0.18);
-    const baseScale = isExploded
-      ? Math.max(0.115, Math.min(0.185, Math.min(dx || 0.15, dz || 0.15) * (isSelected ? 2.1 : 1.85)))
-      : Math.max(0.068, Math.min(0.155, minPitch * (isSelected ? 1.02 : 0.9)));
+    const unselectedBaseScale = isExploded
+      ? Math.max(0.115, Math.min(0.185, Math.min(dx || 0.15, dz || 0.15) * 1.85))
+      : Math.max(0.068, Math.min(0.155, minPitch * 0.9));
+    const selectedBaseScale = isExploded
+      ? Math.max(0.115, Math.min(0.185, Math.min(dx || 0.15, dz || 0.15) * 2.1))
+      : Math.max(0.068, Math.min(0.155, minPitch * 1.02));
+    const baseScale = isSelected ? selectedBaseScale : unselectedBaseScale;
     const reliefAmp = isExploded ? 0.62 : Math.min(0.085, (dy || 0.1) * 0.42);
     const elemStride =
       totalExactPages > 1
@@ -1231,7 +1260,12 @@ export function buildBinary3DSceneData(params: {
       rms,
       layerTag,
       ...sourceEvidence(tensor,bytes,isDerived),
+      glyphStart: startCursor,
       glyphCount: cursor - startCursor,
+      baseScale: unselectedBaseScale,
+      selectedScale: selectedBaseScale,
+      elemStartOffset,
+      elemStride,
       gridDims,
     });
   }
@@ -1371,4 +1405,149 @@ export function buildBinary3DSceneData(params: {
       layerCount: plateFrames.length > 0 ? plateFrames.length : Math.max(1, new Set(volumes.map((v) => v.layerTag)).size),
     },
   };
+}
+
+/**
+ * Maps each tensor name to its macro-layer key, matching `buildBinary3DSceneData`
+ * so `Scene3DModel` can detect macro-layer changes in `exact-layer` scope without rebuilding.
+ */
+export function buildTensorMacroKeyMap(model: UnifiedModel): Map<string, string> {
+  const map = new Map<string, string>();
+  if (model.tensors.length === 0) return map;
+  for (const id of storedAtlasIdentities(model.tensors)) {
+    const key =
+      id.scope === 'Global' && id.role === 'Embedding'
+        ? 'global-embedding'
+        : id.scope === 'Global' && (id.role === 'Output' || id.role === 'Norm')
+          ? 'global-output-norm'
+          : id.groupKey;
+    map.set(id.name, key);
+  }
+  return map;
+}
+
+export interface Binary3DGlyphSliceBackup {
+  glyphStart: number;
+  glyphCount: number;
+  origColorsU8: Uint8Array;
+  origScaleChar: Float32Array;
+}
+
+/**
+ * Restores a previously patched tensor's glyph color and scale slice back to its base values.
+ */
+export function restoreBinary3DGlyphSelection(
+  colorsU8: Uint8Array,
+  scaleChar: Float32Array,
+  backup: Binary3DGlyphSliceBackup,
+): { start: number; count: number } {
+  const { glyphStart, glyphCount, origColorsU8, origScaleChar } = backup;
+  if (glyphCount > 0) {
+    colorsU8.set(origColorsU8, glyphStart * 3);
+    scaleChar.set(origScaleChar, glyphStart * 2);
+  }
+  return { start: glyphStart, count: glyphCount };
+}
+
+/**
+ * Patches ONLY the selected tensor's glyph slice in `colorsU8` and `scaleChar` in-place
+ * to match full `buildBinary3DSceneData` selection styling (cyan tint `[46, 232, 250]`,
+ * selected scale boost, and optional `blastRadiusCoords` amber highlight).
+ * Returns a compact slice backup for exact O(tensorGlyphCount) restoration on deselection.
+ */
+export function patchBinary3DGlyphSelection(params: {
+  colorsU8: Uint8Array;
+  scaleChar: Float32Array;
+  volume: TensorVolumeBox;
+  layoutMode: BinaryLayoutMode;
+  glyphMode: BinaryGlyphMode;
+  isModified: boolean;
+  blastRadiusCoords?: [number, number][];
+}): Binary3DGlyphSliceBackup | null {
+  const { colorsU8, scaleChar, volume, layoutMode, glyphMode, isModified, blastRadiusCoords = [] } = params;
+  const { glyphStart, glyphCount, baseScale, selectedScale, elemStartOffset, elemStride } = volume;
+  if (glyphCount <= 0) return null;
+
+  const cStart = glyphStart * 3;
+  const sStart = glyphStart * 2;
+  const origColorsU8 = colorsU8.slice(cStart, cStart + glyphCount * 3);
+  const origScaleChar = scaleChar.slice(sStart, sStart + glyphCount * 2);
+
+  const isExploded = layoutMode === 'exploded';
+  const glyphModeCode = glyphMode === 'bits' ? 0 : glyphMode === 'hex' ? 1 : 2;
+  const brightBase = isExploded ? 0.82 : 0.62;
+  const brightGain = isExploded ? 0.48 : 0.52;
+  const dimBase = isExploded ? 0.42 : 0.24;
+  const dimGain = isExploded ? 0.28 : 0.16;
+
+  const scaleRatio = baseScale > 0 ? selectedScale / baseScale : 1;
+  const applyCyanTint = !isModified && glyphModeCode !== 2;
+
+  let blastFlatSet: Set<number> | null = null;
+  if (blastRadiusCoords.length > 0) {
+    const { cols } = getMatrixDims(volume.tensor.logicalShape);
+    blastFlatSet = new Set<number>();
+    for (const [br, bc] of blastRadiusCoords) {
+      blastFlatSet.add(br * cols + bc);
+    }
+  }
+
+  for (let i = 0; i < glyphCount; i++) {
+    const p3 = cStart + i * 3;
+    const p2 = sStart + i * 2;
+    const origScale = origScaleChar[i * 2];
+    const glyphIdx = origScaleChar[i * 2 + 1];
+
+    let isHotBlast = false;
+    if (blastFlatSet !== null) {
+      const elemIdx = elemStride === 1 ? elemStartOffset + i : Math.floor(i * elemStride);
+      isHotBlast = blastFlatSet.has(elemIdx);
+    }
+
+    if (isHotBlast) {
+      colorsU8[p3] = 255;
+      colorsU8[p3 + 1] = 180;
+      colorsU8[p3 + 2] = 24;
+      scaleChar[p2] = selectedScale * 1.45;
+      continue;
+    }
+
+    scaleChar[p2] = origScale * scaleRatio;
+
+    if (applyCyanTint) {
+      const oR = origColorsU8[i * 3];
+      const oG = origColorsU8[i * 3 + 1];
+      const oB = origColorsU8[i * 3 + 2];
+      const factor = baseScale > 0 ? origScale / baseScale : 0;
+      const isZeroed = oR === 26 && oG === 36 && oB === 52 && Math.abs(factor - 0.65) < 1e-4;
+      if (!isZeroed) {
+        const isBright = glyphModeCode === 0 ? glyphIdx === 1 : glyphIdx >= 5;
+        if (isBright) {
+          let magNorm = (factor - 0.92) / 0.3;
+          if (magNorm < 0) magNorm = 0;
+          else if (magNorm > 1) magNorm = 1;
+          const lum = brightBase + magNorm * brightGain;
+          const rVal = (46 * lum + 0.5) | 0;
+          const gVal = (232 * lum + 0.5) | 0;
+          const bVal = (250 * lum + 0.5) | 0;
+          colorsU8[p3] = rVal > 255 ? 255 : rVal;
+          colorsU8[p3 + 1] = gVal > 255 ? 255 : gVal;
+          colorsU8[p3 + 2] = bVal > 255 ? 255 : bVal;
+        } else {
+          let magNorm = (factor - 0.78) / 0.16;
+          if (magNorm < 0) magNorm = 0;
+          else if (magNorm > 1) magNorm = 1;
+          const dim = dimBase + magNorm * dimGain;
+          const rVal = (46 * dim + 22.5) | 0;
+          const gVal = (232 * dim + 32.5) | 0;
+          const bVal = (250 * dim + 44.5) | 0;
+          colorsU8[p3] = rVal > 255 ? 255 : rVal;
+          colorsU8[p3 + 1] = gVal > 255 ? 255 : gVal;
+          colorsU8[p3 + 2] = bVal > 255 ? 255 : bVal;
+        }
+      }
+    }
+  }
+
+  return { glyphStart, glyphCount, origColorsU8, origScaleChar };
 }

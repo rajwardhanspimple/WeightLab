@@ -11,9 +11,13 @@
   --color-surface: #0E131D;
   --color-surface-elevated: #141B29;
   --color-hairline: #1E293B;
+  --color-text-primary: #E2E8F0;
   --color-text-muted: #94A3B8;
   --color-text-on-tint: #CBD5E1;
   --color-border-subtle: #1E293B;
+  --color-control-border: #64748B;
+  --color-control-border-hover: #7C8BA1;
+  --color-focus-ring: #22D3EE;
   --color-accent-cyan: #06B6D4;
   --color-accent-amber: #F59E0B;
   --color-status-nominal: #10B981;
@@ -42,7 +46,7 @@
   #root {
     height: 100%;
     background-color: #07090E;
-    color: #E2E8F0;
+    color: var(--color-text-primary);
     font-family: var(--font-sans);
     letter-spacing: 0.01em;
   }
@@ -55,12 +59,92 @@
     text-wrap: balance;
   }
 
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    outline-color: #06B6D4;
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"]
+  ):focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-obsidian);
+  }
+
+  @media (forced-colors: active) {
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      summary,
+      [tabindex]:not([tabindex="-1"]),
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"]
+    ):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+  }
+}
+
+@layer components {
+  .control-shell {
+    border-color: var(--color-control-border);
+  }
+
+  .control-shell:hover {
+    border-color: var(--color-control-border-hover);
+  }
+
+  .control-shell:focus-within {
+    border-color: var(--color-focus-ring);
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-obsidian);
+  }
+
+  .control-shell :focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  @media (forced-colors: active) {
+    .control-shell:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+  }
+
+  canvas[role="application"]:focus-visible {
+    outline: 2px solid #22D3EE;
+    outline-offset: -2px;
+  }
+
+  input[type="range"] {
+    min-height: 24px;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
   }
 }
 
@@ -68,7 +152,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision dark scrollbars */
+/* Precision dark scrollbars (>= 3:1 thumb contrast on #07090E track) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: #64748B #07090E;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -79,10 +169,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #64748B;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #7C8BA1;
 }

@@ -3,13 +3,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Binary, ChevronLeft, ChevronRight, Code2, Compass, Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
+  Binary3DGlyphSliceBackup,
   BinaryColorMode,
   BinaryGlyphMode,
   BinaryLayoutMode,
   BinaryLodScope,
   buildBinary3DSceneData,
+  buildTensorMacroKeyMap,
+  ExplodedPlateFrame,
   GLYPH_ATLAS_CHARS,
   GLYPH_ATLAS_COUNT,
+  LayerLabelAnchor,
+  patchBinary3DGlyphSelection,
+  restoreBinary3DGlyphSelection,
   TensorVolumeBox,
 } from '../core/binary3DLayout';
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
@@ -17,6 +23,9 @@ import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
 import { useContrastRevision } from '../state/useContrastMode';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { ActionButton, ChipButton, IconButton } from './ui';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DModelProps {
   model: UnifiedModel;
@@ -289,6 +298,8 @@ const GLYPH_POINTS_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const EMPTY_BLAST_COORDS: [number, number][] = [];
+
 export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   model,
   selectedTensorName,
@@ -315,6 +326,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const [hovered, setHovered] = useState<TensorVolumeBox | null>(null);
   const [dockExpanded, setDockExpanded] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectRef = useRef(onSelectTensor);
   const onEdit3DRef = useRef(onOpenTensor3DEditor);
@@ -323,15 +335,31 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   onEdit3DRef.current = onOpenTensor3DEditor;
   onDrillRef.current = onDrillToHeightmap;
 
+  const macroKeyMap = useMemo(() => buildTensorMacroKeyMap(model), [model]);
+  const activeMacroKey = lodScope === 'exact-layer' ? (macroKeyMap.get(selectedTensorName) ?? '') : '';
+  const structuralLayerTensorName = useMemo(() => {
+    if (lodScope !== 'exact-layer' || !activeMacroKey) return '';
+    return model.tensors.find((t) => macroKeyMap.get(t.name) === activeMacroKey)?.name ?? '';
+  }, [lodScope, activeMacroKey, model, macroKeyMap]);
+
+  const effectiveSelectedTensorName =
+    layoutMode === 'tensor-cube' || lodScope === 'exact-tensor'
+      ? selectedTensorName
+      : lodScope === 'exact-layer'
+        ? structuralLayerTensorName
+        : '';
+  const effectiveSelectedCell = layoutMode === 'tensor-cube' ? selectedCell : undefined;
+  const effectiveBlastRadiusCoords = layoutMode === 'tensor-cube' ? blastRadiusCoords : EMPTY_BLAST_COORDS;
+
   useEffect(() => {
     setExactPage(0);
-  }, [model.id, selectedTensorName, lodScope, layoutMode]);
+  }, [model.id, effectiveSelectedTensorName, lodScope, layoutMode]);
 
   const sceneData = useMemo(
     () =>
       buildBinary3DSceneData({
         model,
-        selectedTensorName,
+        selectedTensorName: effectiveSelectedTensorName,
         modifiedTensorNames,
         glyphMode,
         layoutMode,
@@ -341,15 +369,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         colorMode,
         colormap,
         spread,
-        selectedCell,
-        blastRadiusCoords,
+        selectedCell: effectiveSelectedCell,
+        blastRadiusCoords: effectiveBlastRadiusCoords,
+        highlightSelection: layoutMode === 'tensor-cube',
         getResolvedRawBytes,
         getResolvedFloats,
         getResolvedDtype,
       }),
     [
       model,
-      selectedTensorName,
+      effectiveSelectedTensorName,
       modifiedTensorNames,
       glyphMode,
       layoutMode,
@@ -359,8 +388,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       colorMode,
       colormap,
       spread,
-      selectedCell,
-      blastRadiusCoords,
+      effectiveSelectedCell,
+      effectiveBlastRadiusCoords,
       editRevision,
       getResolvedRawBytes,
       getResolvedFloats,
@@ -393,6 +422,20 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     plateGroup: THREE.Group;
     labelGroup: THREE.Group;
     grid: THREE.GridHelper;
+    plateEntries: Array<{
+      frame: ExplodedPlateFrame;
+      plateMat: THREE.MeshBasicMaterial;
+      rimMat: THREE.LineBasicMaterial;
+      isHighlighted: boolean;
+    }>;
+    labelEntries: Array<{
+      anchor: LayerLabelAnchor;
+      sprite: THREE.Sprite;
+      isCentered: boolean;
+      isHighlighted: boolean;
+    }>;
+    volumeByName: Map<string, TensorVolumeBox>;
+    appliedGlyphSlice: Binary3DGlyphSliceBackup | null;
     requestRender: () => void;
     setCameraPreset: (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => void;
     focusVolume: (vol: TensorVolumeBox) => void;
@@ -446,6 +489,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     const atlasTex = createGlyphAtlasTexture(maxAnisotropy);
@@ -678,6 +722,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       plateGroup,
       labelGroup,
       grid,
+      plateEntries: [],
+      labelEntries: [],
+      volumeByName: new Map(),
+      appliedGlyphSlice: null,
       requestRender,
       setCameraPreset,
       focusVolume,
@@ -694,12 +742,49 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      const curApi = sceneApiRef.current;
+      if (curApi) {
+        if (curApi.glyphMesh) {
+          curApi.glyphMesh.geometry.dispose();
+          (curApi.glyphMesh.material as THREE.Material).dispose();
+        }
+        if (curApi.proxyMesh) {
+          curApi.proxyMesh.geometry.dispose();
+          (curApi.proxyMesh.material as THREE.Material).dispose();
+        }
+        if (curApi.wireHighlight) {
+          curApi.wireHighlight.geometry.dispose();
+          (curApi.wireHighlight.material as THREE.Material).dispose();
+        }
+      }
+      while (conduitGroup.children.length > 0) {
+        const child = conduitGroup.children.pop() as THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (tickGroup.children.length > 0) {
+        const child = tickGroup.children.pop() as THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (plateGroup.children.length > 0) {
+        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (labelGroup.children.length > 0) {
+        const child = labelGroup.children.pop() as THREE.Sprite;
+        const mat = child.material as THREE.SpriteMaterial;
+        mat.map?.dispose();
+        mat.dispose();
+      }
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      setCanvasElement(null);
       sceneApiRef.current = null;
     };
   }, []);
@@ -711,7 +796,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     sceneApiRef.current?.setCameraPreset('iso', layoutMode);
   }, [layoutMode, modelShape, lodScope, model.id]);
 
-  // Sync 275K+ pure 3D floating text glyphs, CAD corner ticks, exploded plates, conduits, proxy hitboxes, and labels
+  // 1. Base WebGL scene sync: rebuilds heavy glyph/proxy/conduit/tick/plate/label meshes ONLY when sceneData changes
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
@@ -750,6 +835,9 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       child.geometry?.dispose();
       (child.material as THREE.Material)?.dispose();
     }
+    api.plateEntries = [];
+    api.volumeByName = new Map();
+    api.appliedGlyphSlice = null;
 
     const bnd = sceneData.sceneBounds;
     api.camera.far = Math.max(260, bnd.radius * 9);
@@ -841,38 +929,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const proxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, sceneData.volumes.length);
       proxyMesh.frustumCulled = false;
 
-      let selectedVol: TensorVolumeBox | null = null;
       sceneData.volumes.forEach((vol, idx) => {
         dummy.position.set(vol.center[0], vol.center[1], vol.center[2]);
         dummy.scale.set(vol.size[0], vol.size[1], vol.size[2]);
         dummy.updateMatrix();
         proxyMesh.setMatrixAt(idx, dummy.matrix);
-        if (vol.tensor.name === selectedTensorName) {
-          selectedVol = vol;
-        }
+        api.volumeByName.set(vol.tensor.name, vol);
       });
       proxyMesh.instanceMatrix.needsUpdate = true;
       scene.add(proxyMesh);
       api.proxyMesh = proxyMesh;
-
-      // Crisp cyan/amber wireframe bounding outline on ONLY the selected tensor volume
-      if (selectedVol) {
-        const sel = selectedVol as TensorVolumeBox;
-        const edges = new THREE.EdgesGeometry(
-          new THREE.BoxGeometry(sel.size[0] + 0.08, sel.size[1] + 0.08, sel.size[2] + 0.08),
-        );
-        const wire = new THREE.LineSegments(
-          edges,
-          new THREE.LineBasicMaterial({
-            color: modifiedTensorNames.has(sel.tensor.name) ? 0xf59e0b : 0x22d3ee,
-            transparent: true,
-            opacity: 0.72,
-          }),
-        );
-        wire.position.set(sel.center[0], sel.center[1], sel.center[2]);
-        scene.add(wire);
-        api.wireHighlight = wire;
-      }
     }
 
     // 3. Delicate 3D CAD corner ticks framing each volumetric tensor prism (zero opaque faces)
@@ -943,13 +1009,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           opacity: pf.isHighlight ? 0.85 : 0.48,
         });
         plateGroup.add(new THREE.LineSegments(rimGeo, rimMat));
+        api.plateEntries.push({
+          frame: pf,
+          plateMat,
+          rimMat,
+          isHighlighted: pf.isHighlight,
+        });
       }
     }
 
     requestRender();
-  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, spread]);
+  }, [sceneData, layoutMode, spread]);
 
-  // 5. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
+  // 2. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
@@ -961,6 +1033,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       mat.map?.dispose();
       mat.dispose();
     }
+    api.labelEntries = [];
 
     const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
     const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
@@ -983,10 +1056,155 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         sprite.scale.set(5.6 * lbl.scale, 0.85 * lbl.scale, 1);
       }
       labelGroup.add(sprite);
+      api.labelEntries.push({
+        anchor: lbl,
+        sprite,
+        isCentered,
+        isHighlighted: Boolean(lbl.isHighlight),
+      });
     }
 
     requestRender();
   }, [sceneData.labels, layoutMode, contrastRevision]);
+
+  // 3. Lightweight selection sync: patches only wireframe, changed plates, changed label sprites, and affected glyph slices
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { scene, labelGroup, requestRender, maxAnisotropy } = api;
+
+    // A. Wireframe bounding outline on ONLY the selected tensor volume
+    if (api.wireHighlight) {
+      scene.remove(api.wireHighlight);
+      api.wireHighlight.geometry.dispose();
+      (api.wireHighlight.material as THREE.Material).dispose();
+      api.wireHighlight = null;
+    }
+
+    const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
+    if (selectedVol) {
+      const boxGeo = new THREE.BoxGeometry(
+        selectedVol.size[0] + 0.08,
+        selectedVol.size[1] + 0.08,
+        selectedVol.size[2] + 0.08,
+      );
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      boxGeo.dispose();
+      const wire = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({
+          color: modifiedTensorNames.has(selectedVol.tensor.name) ? 0xf59e0b : 0x22d3ee,
+          transparent: true,
+          opacity: 0.72,
+        }),
+      );
+      wire.position.set(selectedVol.center[0], selectedVol.center[1], selectedVol.center[2]);
+      scene.add(wire);
+      api.wireHighlight = wire;
+    }
+
+    if (layoutMode !== 'tensor-cube') {
+      // B. In-place BufferAttribute slice patch for previous and newly selected tensors
+      if (api.glyphMesh) {
+        const aColorAttr = api.glyphMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute | undefined;
+        const aScaleCharAttr = api.glyphMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute | undefined;
+        if (aColorAttr && aScaleCharAttr) {
+          aColorAttr.clearUpdateRanges();
+          aScaleCharAttr.clearUpdateRanges();
+          let dirty = false;
+
+          if (api.appliedGlyphSlice) {
+            const restored = restoreBinary3DGlyphSelection(
+              sceneData.colorsU8,
+              sceneData.scaleChar,
+              api.appliedGlyphSlice,
+            );
+            if (restored.count > 0) {
+              aColorAttr.addUpdateRange(restored.start * 3, restored.count * 3);
+              aScaleCharAttr.addUpdateRange(restored.start * 2, restored.count * 2);
+              dirty = true;
+            }
+            api.appliedGlyphSlice = null;
+          }
+
+          if (selectedVol && selectedVol.glyphCount > 0) {
+            const backup = patchBinary3DGlyphSelection({
+              colorsU8: sceneData.colorsU8,
+              scaleChar: sceneData.scaleChar,
+              volume: selectedVol,
+              layoutMode,
+              glyphMode,
+              isModified: modifiedTensorNames.has(selectedVol.tensor.name),
+              blastRadiusCoords,
+            });
+            if (backup) {
+              api.appliedGlyphSlice = backup;
+              aColorAttr.addUpdateRange(backup.glyphStart * 3, backup.glyphCount * 3);
+              aScaleCharAttr.addUpdateRange(backup.glyphStart * 2, backup.glyphCount * 2);
+              dirty = true;
+            }
+          }
+
+          if (dirty) {
+            aColorAttr.needsUpdate = true;
+            aScaleCharAttr.needsUpdate = true;
+          }
+        }
+      }
+
+      // C. Toggle material color & opacity on ONLY changed exploded plate meshes
+      const selectedLayerTag = selectedVol?.layerTag ?? '';
+      for (const entry of api.plateEntries) {
+        const shouldHighlight = Boolean(selectedLayerTag) && entry.frame.layerTag === selectedLayerTag;
+        if (entry.isHighlighted !== shouldHighlight) {
+          entry.isHighlighted = shouldHighlight;
+          entry.plateMat.color.setHex(shouldHighlight ? 0x0c2438 : 0x0b1220);
+          entry.plateMat.opacity = shouldHighlight ? 0.14 : 0.08;
+          entry.rimMat.color.setHex(shouldHighlight ? 0x22d3ee : entry.frame.baseAccentHex);
+          entry.rimMat.opacity = shouldHighlight ? 0.85 : 0.48;
+        }
+      }
+
+      // D. Swap ONLY changed margin label sprites (disposing replaced canvas textures cleanly)
+      const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
+      const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
+      for (const entry of api.labelEntries) {
+        if (!entry.anchor.layerTag && !entry.anchor.tensorName) continue;
+        const shouldHighlight = entry.anchor.tensorName
+          ? entry.anchor.tensorName === selectedTensorName
+          : Boolean(selectedLayerTag) && entry.anchor.layerTag === selectedLayerTag;
+        if (entry.isHighlighted !== shouldHighlight) {
+          labelGroup.remove(entry.sprite);
+          const oldMat = entry.sprite.material as THREE.SpriteMaterial;
+          oldMat.map?.dispose();
+          oldMat.dispose();
+
+          const nextSprite = createTextLabelSprite(
+            entry.anchor.text,
+            entry.anchor.subtext,
+            shouldHighlight,
+            maxAnisotropy,
+            entry.isCentered,
+            mutedColor,
+            onTintColor,
+          );
+          nextSprite.position.set(
+            entry.anchor.position[0],
+            entry.anchor.position[1],
+            entry.anchor.position[2],
+          );
+          if (entry.anchor.scale) {
+            nextSprite.scale.set(5.6 * entry.anchor.scale, 0.85 * entry.anchor.scale, 1);
+          }
+          labelGroup.add(nextSprite);
+          entry.sprite = nextSprite;
+          entry.isHighlighted = shouldHighlight;
+        }
+      }
+    }
+
+    requestRender();
+  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, glyphMode, blastRadiusCoords, contrastRevision]);
 
   const activeVolume = useMemo(
     () => sceneData.volumes.find((v) => v.tensor.name === selectedTensorName) ?? null,
@@ -1012,10 +1230,68 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const rawPct=sceneData.glyphCount/Math.max(1,sceneData.glyphDenominator)*100;
   const pctLabel=sceneData.isWmapDerived?'derived pattern':sceneData.isExact100Percent?'all positions shown':sceneData.totalExactPages>1?'page '+(sceneData.exactPage+1)+'/'+sceneData.totalExactPages+' · available only':rawPct<1&&sceneData.glyphCount>0?'<1% shown':rawPct.toFixed(rawPct<10?1:0)+'% shown';
 
+  const accessibleSummary = useMemo(() => {
+    const activeDesc = activeVolume
+      ? `${activeVolume.tensor.name} (${activeVolume.tensor.dtype}, shape ${activeVolume.tensor.logicalShape.join(' by ')})`
+      : selectedTensorName || 'none';
+    return `3D Binary Model for ${model.fileName}. Layout: ${layoutLabel}, shape: ${activeShapeLabel}, glyphs: ${glyphLabel}. Showing ${sceneData.volumes.length} tensor volumes and ${sceneData.glyphCount.toLocaleString()} glyphs (${pctLabel}). Selected tensor: ${activeDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step tensors, Enter or Space to open 3D tensor editor, and Escape to move focus to the camera toolbar.`;
+  }, [
+    model.fileName,
+    layoutLabel,
+    activeShapeLabel,
+    glyphLabel,
+    sceneData.volumes.length,
+    sceneData.glyphCount,
+    pctLabel,
+    activeVolume,
+    selectedTensorName,
+  ]);
+
+  const liveSelectionAnnouncement = useMemo(() => {
+    const activeName = activeVolume?.tensor.name ?? selectedTensorName ?? 'none';
+    return `${layoutLabel}, ${activeShapeLabel}, ${glyphLabel}. Selected tensor ${activeName}.`;
+  }, [layoutLabel, activeShapeLabel, glyphLabel, activeVolume, selectedTensorName]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const api = sceneApiRef.current;
+      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
+    },
+    label: `3D Binary Model viewport for ${model.fileName}`,
+    liveAnnouncement: liveSelectionAnnouncement,
+    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const vols = volumesRef.current;
+      if (vols.length === 0) return 'No tensor volumes available';
+      const curIdx = vols.findIndex((v) => v.tensor.name === selectedTensorName);
+      const nextIdx =
+        curIdx < 0
+          ? delta > 0
+            ? 0
+            : vols.length - 1
+          : (curIdx + delta + vols.length) % vols.length;
+      const next = vols[nextIdx];
+      onSelectRef.current(next.tensor.name);
+      return `Selected tensor ${next.tensor.name} (${nextIdx + 1} of ${vols.length})`;
+    },
+    onActivateItem: () => {
+      const targetName = selectedTensorName || volumesRef.current[0]?.tensor.name;
+      if (!targetName) return 'No tensor selected to open';
+      onEdit3DRef.current(targetName);
+      return `Opened 3D tensor editor for ${targetName}`;
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-model"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-model"
+      canStepItems={sceneData.volumes.length > 0}
+      canActivateItem={Boolean(selectedTensorName || sceneData.volumes.length > 0)}
+      activateLabel="Edit 3D"
+      itemNoun="tensor"
     >
       <div ref={containerRef} className="w-full h-full" />
 
@@ -1024,7 +1300,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
-          <span className="text-text-muted">·</span>
+          <span className="text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE] tabular-nums">
             {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>
@@ -1068,15 +1344,14 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
       {/* Unified collapsible compact bottom dock */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
-        <button
-          type="button"
+        <IconButton
           onClick={() => setDockExpanded((v) => !v)}
-          className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center shrink-0 cursor-pointer"
+          className="text-[#94A3B8] hover:text-[#F8FAFC]"
           aria-label="Toggle 3D controls"
           title="Toggle 3D controls"
         >
-          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
-        </button>
+          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
+        </IconButton>
 
         {dockExpanded && (
           <>
@@ -1090,19 +1365,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   { id: 'tensor-cube', label: 'Cube' },
                 ] as { id: BinaryLayoutMode; label: string }[]
               ).map((item) => (
-                <button
+                <ChipButton
                   key={item.id}
-                  type="button"
+                  active={layoutMode === item.id}
                   onClick={() => setLayoutMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors flex items-center gap-0.5 cursor-pointer ${
+                  className={`px-1.5 gap-0.5 ${
                     layoutMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                      : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
-                  {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" />}
+                  {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" aria-hidden="true" />}
                   {item.label}
-                </button>
+                </ChipButton>
               ))}
             </div>
 
@@ -1111,7 +1386,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#141B29] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1125,7 +1400,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="bg-[#141B29] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
@@ -1134,27 +1409,25 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
             {sceneData.totalExactPages > 1 && (
               <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
-                <button
-                  type="button"
+                <IconButton
                   aria-label="Previous exact page"
                   disabled={exactPage <= 0}
                   onClick={() => setExactPage((p) => Math.max(0, p - 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#F8FAFC]"
                 >
-                  <ChevronLeft className="w-2.5 h-2.5" />
-                </button>
+                  <ChevronLeft className="w-3 h-3" aria-hidden="true" />
+                </IconButton>
                 <span className="text-[#22D3EE] px-0.5">
                   {sceneData.exactPage + 1}/{sceneData.totalExactPages}
                 </span>
-                <button
-                  type="button"
+                <IconButton
                   aria-label="Next exact page"
                   disabled={exactPage >= sceneData.totalExactPages - 1}
                   onClick={() => setExactPage((p) => Math.min(sceneData.totalExactPages - 1, p + 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#F8FAFC]"
                 >
-                  <ChevronRight className="w-2.5 h-2.5" />
-                </button>
+                  <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                </IconButton>
               </div>
             )}
 
@@ -1166,18 +1439,18 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   { id: 'float', label: 'Flt' },
                 ] as { id: BinaryGlyphMode; label: string }[]
               ).map((item) => (
-                <button
+                <ChipButton
                   key={item.id}
-                  type="button"
+                  active={glyphMode === item.id}
                   onClick={() => setGlyphMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                  className={`px-1.5 ${
                     glyphMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                      : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {item.label}
-                </button>
+                </ChipButton>
               ))}
             </div>
 
@@ -1189,43 +1462,41 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 step={0.05}
                 value={spread}
                 onChange={(e) => setSpread(Number(e.target.value))}
-                className="w-6 accent-[#06B6D4]"
+                className="w-12 min-h-6 accent-[#06B6D4]"
                 aria-label="3D layer spread"
               />
             </label>
 
-            <button
-              type="button"
+            <ActionButton
               onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 shrink-0 cursor-pointer"
+              className="px-1.5 gap-0.5 text-[10px] font-mono text-[#E2E8F0] border-transparent shrink-0"
               title="Reset isometric overview"
             >
-              <RotateCcw className="w-2.5 h-2.5" />
+              <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
               Iso
-            </button>
+            </ActionButton>
             {activeVolume && (
-              <button
-                type="button"
+              <IconButton
                 onClick={() => sceneApiRef.current?.focusVolume(activeVolume)}
-                className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
+                className="bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE]"
+                aria-label="Zoom close to selected tensor"
                 title="Zoom close to selected tensor"
               >
-                <Crosshair className="w-2.5 h-2.5" />
-              </button>
+                <Crosshair className="w-3 h-3" aria-hidden="true" />
+              </IconButton>
             )}
-            <button
-              type="button"
+            <ActionButton
               onClick={() => sceneApiRef.current?.setCameraPreset('top')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] shrink-0 cursor-pointer"
+              className="px-1.5 text-[10px] font-mono text-[#E2E8F0] border-transparent shrink-0"
             >
               Top
-            </button>
+            </ActionButton>
 
             <select
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="bg-[#141B29] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>
@@ -1233,19 +1504,18 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
             </select>
 
             {selectedTensorName && (
-              <button
-                type="button"
+              <ActionButton
                 onClick={() => onOpenTensor3DEditor(selectedTensorName)}
-                className="px-1.5 py-0.5 rounded bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-[#FBBF24] flex items-center gap-0.5 font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                className="px-2 gap-1 bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border-[#F59E0B]/60 text-[#FBBF24] hover:text-[#FDE68A] text-[10px] font-mono font-semibold shrink-0"
                 title="Open dedicated 3D Binary & Bytecode Editor for the selected tensor"
               >
-                <Code2 className="w-2.5 h-2.5" />
+                <Code2 className="w-3 h-3" aria-hidden="true" />
                 Edit 3D
-              </button>
+              </ActionButton>
             )}
           </>
         )}
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };

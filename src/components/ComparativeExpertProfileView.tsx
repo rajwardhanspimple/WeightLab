@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -18,6 +18,11 @@ import {
   ComparativeProfileVerdict,
 } from '../core/expertProfile';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 interface ComparativeExpertProfileViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -171,6 +176,7 @@ export function ComparativeExpertProfileView({
   onSendToStrategy,
   onJumpToMixer,
 }: ComparativeExpertProfileViewProps) {
+  const announce = useAnnounce();
   const [syncLayer, setSyncLayer] = useState<boolean>(true);
   const [donorLayerInput, setDonorLayerInput] = useState<number>(selectedLayer);
   const [donorSlotIndex, setDonorSlotIndex] = useState<number>(0);
@@ -178,10 +184,55 @@ export function ComparativeExpertProfileView({
   const [showGapBands, setShowGapBands] = useState<boolean>(true);
   const [showThresholdLines, setShowThresholdLines] = useState<boolean>(true);
   const [hoveredProbeIdx, setHoveredProbeIdx] = useState<number | null>(null);
+  const [focusedProbeIdx, setFocusedProbeIdx] = useState<number | null>(null);
+  const [probeAnnouncement, setProbeAnnouncement] = useState('');
 
   const [report, setReport] = useState<ComparativeExpertProfileReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [matchingSlot, setMatchingSlot] = useState<boolean>(false);
+
+  const probeCount = report?.probes.length ?? 48;
+  const activeRovingProbeIdx = focusedProbeIdx ?? hoveredProbeIdx ?? 0;
+
+  const announceProbeByIdx = useCallback(
+    (idx: number) => {
+      const p = report?.probes[idx];
+      if (!p) return;
+      const aVal =
+        channelMode === 'swiglu'
+          ? p.activeSwiGLU
+          : channelMode === 'gate'
+            ? p.activeGate
+            : p.activeUp;
+      const bVal =
+        channelMode === 'swiglu'
+          ? p.donorSwiGLU
+          : channelMode === 'gate'
+            ? p.donorGate
+            : p.donorUp;
+      const delta = bVal - aVal;
+      setProbeAnnouncement(
+        `Probe #${p.probeIndex}, ${p.regime}, Expert A ${aVal.toFixed(3)}, Expert B ${bVal.toFixed(3)}, delta ${delta >= 0 ? '+' : ''}${delta.toFixed(3)}${p.isLatentGap ? ', latent gap' : ''}`,
+      );
+    },
+    [channelMode, report],
+  );
+
+  const { setItemRef: setProbeRef, handleKeyDown: handleProbeKeyDown } = useChartKeyboardNav({
+    count: probeCount,
+    activeIndex: activeRovingProbeIdx,
+    orientation: 'horizontal',
+    pageStep: 6,
+    onIndexChange: (nextIdx) => {
+      setFocusedProbeIdx(nextIdx);
+      setHoveredProbeIdx(nextIdx);
+      announceProbeByIdx(nextIdx);
+    },
+    onActivate: (idx) => {
+      setHoveredProbeIdx(idx);
+      announceProbeByIdx(idx);
+    },
+  });
 
   const effectiveDonorLayer = syncLayer ? selectedLayer : donorLayerInput;
 
@@ -207,6 +258,12 @@ export function ComparativeExpertProfileView({
         if (res && donorSlotIndex >= res.donorSlotCount) {
           setDonorSlotIndex(Math.max(0, res.donorSlotCount - 1));
         }
+        if (res) {
+          announce(
+            `Expert profile ready: ${verdictMeta(res.overallVerdict).label}, pattern cosine ${res.profileCosine.toFixed(3)}.`,
+            { politeness: 'polite', throttleKey: 'comparative-profile', throttleMs: 600 },
+          );
+        }
       })
       .catch(() => {
         if (alive) setReport(null);
@@ -229,6 +286,7 @@ export function ComparativeExpertProfileView({
 
   const handleFindBestSlot = async () => {
     setMatchingSlot(true);
+    announce('Scanning donor slots for closest activation profile.', 'polite');
     try {
       const res = await findBestProfileDonorSlot({
         activeLayerIndex: selectedLayer,
@@ -238,6 +296,10 @@ export function ComparativeExpertProfileView({
       });
       if (res) {
         setDonorSlotIndex(res.bestSlotIndex);
+        announce(
+          `Matched best donor slot ${res.bestSlotIndex} with cosine ${res.profileCosine.toFixed(3)}.`,
+          'polite',
+        );
       }
     } finally {
       setMatchingSlot(false);
@@ -387,7 +449,7 @@ export function ComparativeExpertProfileView({
               aria-label="Comparison donor model for expert profile"
               value={donorDemoId}
               onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#A855F7]"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#A855F7]"
             >
               {donorOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -411,7 +473,7 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorLayerInput(Math.max(0, Math.min(maxLayer, v)));
                 }}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] disabled:opacity-55 tabular-nums"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] disabled:opacity-55 tabular-nums"
               />
             </label>
 
@@ -429,24 +491,24 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorSlotIndex(Math.max(0, Math.min(donorMaxSlot, v)));
                 }}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
               />
             </label>
 
             <div className="col-span-4 flex items-center gap-1">
-              <button
-                type="button"
+              <ToggleChip
+                pressed={syncLayer}
                 onClick={() => setSyncLayer((s) => !s)}
                 title={syncLayer ? 'Donor block locked to active layer' : 'Donor block unlocked'}
                 className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   syncLayer
                     ? 'bg-[#06B6D4]/15 border-[#06B6D4]/45 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
-                {syncLayer ? <Link2 className="w-3 h-3" /> : <Link2Off className="w-3 h-3" />}
+                {syncLayer ? <Link2 className="w-3 h-3" aria-hidden="true" /> : <Link2Off className="w-3 h-3" aria-hidden="true" />}
                 <span>Sync</span>
-              </button>
+              </ToggleChip>
               <button
                 type="button"
                 disabled={matchingSlot || loading}
@@ -463,10 +525,14 @@ export function ComparativeExpertProfileView({
 
       {/* Empty / Loading State */}
       {!report && (
-        <div className="p-4 rounded border border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2">
+        <InlineAlert
+          severity="info"
+          announceMode="none"
+          className="p-4 border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2"
+        >
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#22D3EE]" aria-hidden="true" />
           <span>Decoding NVFP4 SwiGLU projections & running 48-probe sweep…</span>
-        </div>
+        </InlineAlert>
       )}
 
       {report && chartData && verdict && (
@@ -495,7 +561,7 @@ export function ComparativeExpertProfileView({
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.latentGapPercent >= 25
-                      ? 'text-[#FDA4AF]'
+                      ?'text-[#FDA4AF]'
                       : report.latentGapPercent >= 12
                         ? 'text-[#F59E0B]'
                         : 'text-[#34D399]'
@@ -508,7 +574,7 @@ export function ComparativeExpertProfileView({
                 <div className="text-[10px] text-text-muted">Thresh Ratio</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
-                    report.thresholdDiagnostic.status === 'severe_mismatch'
+                    report.thresholdDiagnostic.status ==='severe_mismatch'
                       ? 'text-[#FDA4AF]'
                       : report.thresholdDiagnostic.status === 'moderate_drift'
                         ? 'text-[#F59E0B]'
@@ -530,7 +596,10 @@ export function ComparativeExpertProfileView({
           {/* CHART 1: Overlaid Activation Pattern SVG (with Latent Gap Bands & Thresholds) */}
           <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-border-subtle">
+              <ToggleGroup
+                ariaLabel="Activation overlay channel"
+                className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-border-subtle"
+              >
                 {(
                   [
                     { id: 'swiglu', label: 'SwiGLU' },
@@ -538,45 +607,45 @@ export function ComparativeExpertProfileView({
                     { id: 'up', label: 'Up Proj' },
                   ] as const
                 ).map((ch) => (
-                  <button
+                  <ToggleChip
                     key={ch.id}
-                    type="button"
+                    pressed={channelMode === ch.id}
                     onClick={() => setChannelMode(ch.id)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                       channelMode === ch.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] font-semibold'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                        ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE] font-semibold'
+                        : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
                     {ch.label}
-                  </button>
+                  </ToggleChip>
                 ))}
-              </div>
+              </ToggleGroup>
 
-              <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                <button
-                  type="button"
+              <ToggleGroup ariaLabel="Chart overlay indicators" className="flex items-center gap-1.5 text-[10px] font-mono">
+                <ToggleChip
+                  pressed={showGapBands}
                   onClick={() => setShowGapBands((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showGapBands
                       ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
-                      : 'border-border-subtle bg-[#141B29] text-text-muted'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   Gaps
-                </button>
-                <button
-                  type="button"
+                </ToggleChip>
+                <ToggleChip
+                  pressed={showThresholdLines}
                   onClick={() => setShowThresholdLines((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showThresholdLines
                       ? 'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
-                      : 'border-border-subtle bg-[#141B29] text-text-muted'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   τ Lines
-                </button>
-              </div>
+                </ToggleChip>
+              </ToggleGroup>
             </div>
 
             <div
@@ -588,12 +657,15 @@ export function ComparativeExpertProfileView({
             </div>
 
             <div className="rounded border border-border-subtle bg-[#070A11] p-1">
+              <AccessibleChartFrame announcement={probeAnnouncement}>
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="w-full h-auto block cursor-crosshair"
-                role="img"
-                aria-label="Overlaid dual-expert SwiGLU activation profile with latent space gap bands and activation thresholds"
-                onMouseLeave={() => setHoveredProbeIdx(null)}
+                role="group"
+                aria-label="Overlaid dual-expert SwiGLU activation profile with latent space gap bands and activation thresholds. Use Left and Right arrow keys to inspect probes."
+                onMouseLeave={() => {
+                  if (focusedProbeIdx === null) setHoveredProbeIdx(null);
+                }}
               >
                 {/* Horizontal gridlines & Y ticks */}
                 {[0, 0.33, 0.66, 1].map((frac, idx) => {
@@ -613,7 +685,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={PAD_L - 4}
                         y={y + 3}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"
@@ -754,7 +826,7 @@ export function ComparativeExpertProfileView({
                     key={r.label}
                     x={xForProbe(r.idx)}
                     y={H - 6}
-                    fill="#64748B"
+                    fill="var(--color-text-muted)"
                     fontSize="7"
                     fontFamily="monospace"
                     textAnchor="middle"
@@ -794,20 +866,47 @@ export function ComparativeExpertProfileView({
                   </g>
                 )}
 
-                {/* Invisible Pointer Hit Columns for All 48 Probes */}
-                {chartData.pts.map((_p, idx) => (
-                  <rect
-                    key={`hit_${idx}`}
-                    x={xForProbe(idx) - plotW / 96}
-                    y={PAD_T}
-                    width={plotW / 48 + 1}
-                    height={plotH}
-                    fill="transparent"
-                    onMouseEnter={() => setHoveredProbeIdx(idx)}
-                    onClick={() => setHoveredProbeIdx(idx)}
-                  />
-                ))}
+                {/* Interactive Probe Hit Columns for All 48 Probes */}
+                {chartData.pts.map((p, idx) => {
+                  const isFocused = focusedProbeIdx === idx;
+                  const isSelected = hoveredProbeIdx === idx;
+                  return (
+                    <rect
+                      key={`hit_${idx}`}
+                      ref={setProbeRef(idx)}
+                      role="button"
+                      tabIndex={idx === activeRovingProbeIdx ? 0 : -1}
+                      aria-label={`Probe #${p.probeIndex}, ${p.regime}, Expert A ${p.aVal.toFixed(3)}, Expert B ${p.bVal.toFixed(3)}, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(3)}${p.isLatentGap ? ', latent gap' : ''}`}
+                      aria-pressed={isSelected}
+                      x={xForProbe(idx) - plotW / 96}
+                      y={PAD_T}
+                      width={plotW / 48 + 1}
+                      height={plotH}
+                      fill={isFocused ? 'rgba(34, 211, 238, 0.14)' : 'transparent'}
+                      stroke={isFocused ? '#F8FAFC' : 'none'}
+                      strokeWidth={isFocused ? 1.1 : 0}
+                      className="cursor-pointer focus:outline-none"
+                      onFocus={() => {
+                        setFocusedProbeIdx(idx);
+                        setHoveredProbeIdx(idx);
+                        announceProbeByIdx(idx);
+                      }}
+                      onBlur={() => setFocusedProbeIdx((cur) => (cur === idx ? null : cur))}
+                      onKeyDown={(e) => handleProbeKeyDown(e, idx, true)}
+                      onMouseEnter={() => setHoveredProbeIdx(idx)}
+                      onClick={() => {
+                        setHoveredProbeIdx(idx);
+                        announceProbeByIdx(idx);
+                        announce(
+                          `Probe ${p.probeIndex}, ${p.regime}: Expert A ${p.aVal.toFixed(3)}, Expert B ${p.bVal.toFixed(3)}, delta ${p.delta >= 0 ? '+' : ''}${p.delta.toFixed(3)}.`,
+                          { politeness: 'polite', throttleKey: 'probe-telemetry', throttleMs: 400 },
+                        );
+                      }}
+                    />
+                  );
+                })}
               </svg>
+              </AccessibleChartFrame>
             </div>
 
             {/* Compact Live Crosshair / Legend Telemetry Line */}
@@ -819,9 +918,9 @@ export function ComparativeExpertProfileView({
                   </span>
                   <span className="shrink-0">
                     <span className="text-[#22D3EE]">A {activeHoverProbe.aVal.toFixed(3)}</span>
-                    <span className="mx-1 text-text-muted">·</span>
+                    <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
                     <span className="text-[#D8B4FE]">B {activeHoverProbe.bVal.toFixed(3)}</span>
-                    <span className="mx-1 text-text-muted">·</span>
+                    <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
                     <span className={activeHoverProbe.isLatentGap ? 'text-[#F59E0B]' : 'text-[#34D399]'}>
                       Δ {activeHoverProbe.delta >= 0 ? '+' : ''}
                       {activeHoverProbe.delta.toFixed(3)}
@@ -832,7 +931,7 @@ export function ComparativeExpertProfileView({
                 <>
                   <span>
                     <span className="text-[#22D3EE]">━ Expert A (Active)</span>
-                    <span className="mx-1.5 text-text-muted">·</span>
+                    <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                     <span className="text-[#C084FC]">━ Expert B (Donor)</span>
                   </span>
                   <span className="text-[#F59E0B]">■ Shaded = Latent Gap</span>
@@ -874,7 +973,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={TPAD_L - 4}
                         y={y + 3}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"
@@ -956,7 +1055,7 @@ export function ComparativeExpertProfileView({
                         strokeDasharray="3 2"
                       />
 
-                      <text x={TPAD_L} y={TH - 5} fill="#64748B" fontSize="7" fontFamily="monospace">
+                      <text x={TPAD_L} y={TH - 5} fill="var(--color-text-muted)" fontSize="7" fontFamily="monospace">
                         τ = 0.00
                       </text>
                       <text
@@ -972,7 +1071,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={TW - TPAD_R}
                         y={TH - 5}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"
@@ -1085,7 +1184,7 @@ export function ComparativeExpertProfileView({
                   <div
                     key={reg.id}
                     className={`px-2.5 py-1.5 rounded border text-[11px] space-y-0.5 ${
-                      reg.severity === 'high'
+                      reg.severity ==='high'
                         ? 'border-[#F43F5E]/40 bg-[#F43F5E]/8 text-[#FECDD3]'
                         : 'border-[#F59E0B]/35 bg-[#F59E0B]/8 text-[#FDE68A]'
                     }`}
@@ -1159,7 +1258,7 @@ export function ComparativeExpertProfileView({
                     ),
                   })
                 }
-                className="w-full py-1.5 px-3 rounded border border-border-subtle bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
+                className="w-full py-1.5 px-3 rounded border border-control-border hover:border-control-border-hover bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
               >
                 <GitMerge className="w-3 h-3 text-[#C084FC]" aria-hidden="true" />
                 <span>Open Pair in Cross-Arch Mixer</span>

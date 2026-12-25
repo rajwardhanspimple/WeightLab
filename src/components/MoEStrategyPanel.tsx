@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -31,7 +31,13 @@ import {
   MoEArchitectureInfo,
   MoEHealthReport,
 } from '../core/moeEngine';
+import { InlineAlert } from './InlineAlert';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
+import { useAnnounce } from './LiveAnnouncer';
+import { ActionButton } from './ui';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip } from './ui/ToggleChip';
 
 type StrategySubTab = 'builder' | 'alignment';
 
@@ -93,7 +99,10 @@ export function MoEStrategyPanel({
   queuedExternalRule,
   onConsumeQueuedRule,
 }: MoEStrategyPanelProps) {
+  const announce = useAnnounce();
+  const prevWarningsRef = useRef<string>('');
   const [subTab, setSubTab] = useState<StrategySubTab>('builder');
+  const strategyTabs = useTabGroup();
   const [alignmentDonorId, setAlignmentDonorId] = useState<StrategyDonorId>('inkling_26b_nvfp4');
 
   const donorOptions = useMemo(() => {
@@ -227,39 +236,60 @@ export function MoEStrategyPanel({
     };
     void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
     setCopiedJson(true);
+    announce('Copied strategy JSON to clipboard.', 'polite');
     window.setTimeout(() => setCopiedJson(false), 1800);
   };
+
+  useEffect(() => {
+    const joined = compiledPlan.warnings.join(' | ');
+    if (joined && joined !== prevWarningsRef.current) {
+      announce(
+        compiledPlan.warnings.length === 1
+          ? `Strategy warning: ${compiledPlan.warnings[0]}`
+          : `${compiledPlan.warnings.length} strategy warnings: ${compiledPlan.warnings[0]}`,
+        { politeness: 'polite', throttleKey: 'moe-strategy-warnings', throttleMs: 600 },
+      );
+    }
+    prevWarningsRef.current = joined;
+  }, [compiledPlan.warnings, announce]);
 
   return (
     <div className="space-y-3" data-testid="moe-strategy-panel">
       {/* Segmented Sub-Tab Bar: Strategy Builder vs Layer Alignment Map */}
-      <div className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-border-subtle">
-        <button
-          type="button"
-          onClick={() => setSubTab('builder')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'builder'
-              ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Strategy Builder ({rules.filter((r) => r.enabled).length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('alignment')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'alignment'
-              ? 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <GitBranch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Alignment Map</span>
-        </button>
-      </div>
+      <TabList
+        idPrefix={strategyTabs.idPrefix}
+        ariaLabel="Strategy panel views"
+        activeId={subTab}
+        onChange={setSubTab}
+        className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-border-subtle"
+        tabClassName="py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+        items={[
+          {
+            id: 'builder',
+            activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Strategy Builder ({rules.filter((r) => r.enabled).length})</span>
+              </>
+            ),
+          },
+          {
+            id: 'alignment',
+            activeClassName: 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <GitBranch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Alignment Map</span>
+              </>
+            ),
+          },
+        ]}
+      />
 
+      <TabPanel idPrefix={strategyTabs.idPrefix} tabId={subTab}>
       {/* ================================================================ */}
       {/* SUB-TAB 1: EXPERT STRATEGY BUILDER                               */}
       {/* ================================================================ */}
@@ -271,14 +301,13 @@ export function MoEStrategyPanel({
               <span className="text-xs font-semibold text-[#F8FAFC]">Expert Strategy Builder</span>
               <div className="flex items-center gap-2 text-[10px] font-mono">
                 <span className="text-[#94A3B8]">Native · Bypasses MergeKit</span>
-                <button
-                  type="button"
+                <ActionButton
                   onClick={handleCopyStrategyJson}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] cursor-pointer"
+                  className="gap-1 text-[10px] font-mono"
                 >
-                  {copiedJson ? <Check className="w-3 h-3 text-[#34D399]" /> : <ClipboardCopy className="w-3 h-3" />}
+                  {copiedJson ? <Check className="w-3 h-3 text-[#34D399]" aria-hidden="true" /> : <ClipboardCopy className="w-3 h-3" aria-hidden="true" />}
                   <span>{copiedJson ? 'Copied' : 'JSON'}</span>
-                </button>
+                </ActionButton>
               </div>
             </div>
 
@@ -289,7 +318,7 @@ export function MoEStrategyPanel({
                 aria-label="Strategy recipe name"
                 value={strategyName}
                 onChange={(e) => setStrategyName(e.target.value)}
-                className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
               />
             </label>
 
@@ -299,21 +328,21 @@ export function MoEStrategyPanel({
                 <button
                   type="button"
                   onClick={() => applyPreset('mid_reasoning_graft')}
-                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] cursor-pointer truncate"
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] cursor-pointer truncate"
                 >
                   Mid Reasoning
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPreset('degrading_rescue')}
-                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#34D399] cursor-pointer truncate"
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#34D399] cursor-pointer truncate"
                 >
                   Rescue Bad
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPreset('gate_heavy_ties')}
-                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#D8B4FE] cursor-pointer truncate"
+                  className="py-1.5 px-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#D8B4FE] cursor-pointer truncate"
                 >
                   Gate TIES
                 </button>
@@ -339,7 +368,7 @@ export function MoEStrategyPanel({
                   <button
                     type="button"
                     onClick={() => setSubTab('alignment')}
-                    className="px-3 py-1.5 rounded bg-[#141B29] border border-border-subtle text-[#D8B4FE] text-xs font-mono cursor-pointer"
+                    className="px-3 py-1.5 rounded bg-[#141B29] border border-control-border hover:border-control-border-hover text-[#D8B4FE] text-xs font-mono cursor-pointer"
                   >
                     Open Alignment Map
                   </button>
@@ -385,7 +414,7 @@ export function MoEStrategyPanel({
                           aria-label={`Rule ${rIdx + 1} label`}
                           value={rule.label}
                           onChange={(e) => updateRule(rule.id, { label: e.target.value })}
-                          className="w-full min-w-0 bg-transparent border-b border-transparent focus:border-[#06B6D4] text-xs font-mono font-semibold text-[#F8FAFC] focus:outline-none truncate"
+                          className="w-full min-w-0 bg-transparent border-b border-transparent focus:border-[#06B6D4] text-xs font-mono font-semibold text-[#F8FAFC] truncate"
                         />
                       </div>
                       <button
@@ -405,7 +434,7 @@ export function MoEStrategyPanel({
                         aria-label={`Rule ${rIdx + 1} donor model`}
                         value={rule.donorDemoId}
                         onChange={(e) => updateRule(rule.id, { donorDemoId: e.target.value as StrategyDonorId })}
-                        className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                        className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
                       >
                         {donorOptions.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -435,7 +464,7 @@ export function MoEStrategyPanel({
                               });
                             }
                           }}
-                          className="w-full bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
                         />
                       </label>
                       <label className="col-span-3 space-y-0.5">
@@ -454,12 +483,15 @@ export function MoEStrategyPanel({
                               });
                             }
                           }}
-                          className="w-full bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
                         />
                       </label>
-                      <label className="col-span-6 space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="text-[#94A3B8]">Target Experts</span>
+                      <FormField
+                        label="Target Experts"
+                        className="col-span-6 space-y-0.5"
+                        labelHeaderClassName="flex items-center justify-between text-[10px]"
+                        labelClassName="text-[#94A3B8]"
+                        labelAction={
                           <button
                             type="button"
                             onClick={() => {
@@ -473,20 +505,24 @@ export function MoEStrategyPanel({
                           >
                             +E{selectedExpert}
                           </button>
-                        </div>
-                        <input
-                          type="text"
-                          aria-label={`Rule ${rIdx + 1} target experts`}
-                          value={draftText}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: raw }));
-                            updateRule(rule.id, { targetExperts: parseExpertIndexList(raw, maxExpert) });
-                          }}
-                          placeholder="e.g. 3, 11, 24-26"
-                          className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
-                        />
-                      </label>
+                        }
+                      >
+                        {(id) => (
+                          <input
+                            id={id}
+                            type="text"
+                            aria-label={`Rule ${rIdx + 1} target experts`}
+                            value={draftText}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: raw }));
+                              updateRule(rule.id, { targetExperts: parseExpertIndexList(raw, maxExpert) });
+                            }}
+                            placeholder="e.g. 3, 11, 24-26"
+                            className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                        )}
+                      </FormField>
                     </div>
 
                     {/* Donor Layer & Cluster Mapping + Alignment Bridge */}
@@ -499,7 +535,7 @@ export function MoEStrategyPanel({
                           onChange={(e) =>
                             updateRule(rule.id, { donorLayerMapping: e.target.value as DonorLayerMappingMode })
                           }
-                          className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#E2E8F0]"
+                          className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#E2E8F0]"
                         >
                           <option value="depth_proportional">Depth Proportional</option>
                           <option value="exact_index">Exact Layer Index</option>
@@ -507,40 +543,54 @@ export function MoEStrategyPanel({
                         </select>
                       </label>
 
-                      <label className="space-y-0.5">
-                        <span className="text-[10px] text-[#94A3B8]">
+                      <fieldset className="space-y-0.5 min-w-0 border-0 p-0 m-0">
+                        <legend className="text-[10px] text-[#94A3B8] mb-0.5">
                           Donor Cluster Start (0–{maxDonorSlots - 1})
-                        </span>
+                        </legend>
                         <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            aria-label={`Rule ${rIdx + 1} donor cluster start`}
-                            min={0}
-                            max={maxDonorSlots - 1}
-                            value={rule.donorSlotStart}
-                            onChange={(e) => {
-                              const v = Number.parseInt(e.target.value, 10);
-                              if (Number.isFinite(v)) {
-                                updateRule(rule.id, {
-                                  donorSlotStart: Math.max(0, Math.min(maxDonorSlots - 1, v)),
-                                });
-                              }
-                            }}
-                            className="w-16 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
-                          />
-                          <select
-                            aria-label={`Rule ${rIdx + 1} donor slot stride`}
-                            value={rule.donorSlotMapping}
-                            onChange={(e) =>
-                              updateRule(rule.id, { donorSlotMapping: e.target.value as DonorSlotMappingMode })
-                            }
-                            className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[10px] text-[#CBD5E1]"
+                          <FormField label={`Rule ${rIdx + 1} donor cluster start`} srOnlyLabel>
+                            {(id) => (
+                              <input
+                                id={id}
+                                type="number"
+                                aria-label={`Rule ${rIdx + 1} donor cluster start`}
+                                min={0}
+                                max={maxDonorSlots - 1}
+                                value={rule.donorSlotStart}
+                                onChange={(e) => {
+                                  const v = Number.parseInt(e.target.value, 10);
+                                  if (Number.isFinite(v)) {
+                                    updateRule(rule.id, {
+                                      donorSlotStart: Math.max(0, Math.min(maxDonorSlots - 1, v)),
+                                    });
+                                  }
+                                }}
+                                className="w-16 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                              />
+                            )}
+                          </FormField>
+                          <FormField
+                            label={`Rule ${rIdx + 1} donor slot stride`}
+                            srOnlyLabel
+                            className="flex-1 min-w-0 flex"
                           >
-                            <option value="matched_stride">Stride +1</option>
-                            <option value="fixed_cluster">Fixed #</option>
-                          </select>
+                            {(id) => (
+                              <select
+                                id={id}
+                                aria-label={`Rule ${rIdx + 1} donor slot stride`}
+                                value={rule.donorSlotMapping}
+                                onChange={(e) =>
+                                  updateRule(rule.id, { donorSlotMapping: e.target.value as DonorSlotMappingMode })
+                                }
+                                className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[10px] text-[#CBD5E1]"
+                              >
+                                <option value="matched_stride">Stride +1</option>
+                                <option value="fixed_cluster">Fixed #</option>
+                              </select>
+                            )}
+                          </FormField>
                         </div>
-                      </label>
+                      </fieldset>
                     </div>
 
                     {rule.donorLayerMapping === 'fixed_layer' && (
@@ -559,7 +609,7 @@ export function MoEStrategyPanel({
                               });
                             }
                           }}
-                          className="w-16 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-right text-[#F8FAFC] tabular-nums"
+                          className="w-16 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-right text-[#F8FAFC] tabular-nums"
                         />
                       </label>
                     )}
@@ -572,7 +622,7 @@ export function MoEStrategyPanel({
                         onChange={(e) =>
                           updateRule(rule.id, { alignmentMethod: e.target.value as CrossArchAlignmentMethod })
                         }
-                        className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#E2E8F0]"
+                        className="flex-1 min-w-0 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#E2E8F0]"
                       >
                         {BRIDGE_OPTIONS.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -598,20 +648,20 @@ export function MoEStrategyPanel({
                         <span className="text-[#CBD5E1] font-semibold">
                           Custom SwiGLU Weighting Ratios (Qwen : Donor)
                         </span>
-                        <button
-                          type="button"
+                        <ToggleChip
+                          pressed={isLinked}
                           onClick={() =>
                             setLinkedRatioRules((prev) => ({ ...prev, [rule.id]: !prev[rule.id] }))
                           }
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border cursor-pointer ${
                             isLinked
                               ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
-                              : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                              : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                           }`}
                         >
-                          {isLinked ? <Link2 className="w-3 h-3" /> : <Unlink2 className="w-3 h-3" />}
+                          {isLinked ? <Link2 className="w-3 h-3" aria-hidden="true" /> : <Unlink2 className="w-3 h-3" aria-hidden="true" />}
                           <span>{isLinked ? 'Linked' : 'Per-Proj'}</span>
-                        </button>
+                        </ToggleChip>
                       </div>
 
                       {(
@@ -680,7 +730,7 @@ export function MoEStrategyPanel({
           <button
             type="button"
             onClick={addBlankRule}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#CBD5E1] cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#CBD5E1] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
             <span>Add Custom Expert Layer Rule</span>
@@ -718,13 +768,15 @@ export function MoEStrategyPanel({
             {compiledPlan.warnings.length > 0 && (
               <div className="space-y-1">
                 {compiledPlan.warnings.map((w, i) => (
-                  <div
+                  <InlineAlert
                     key={i}
-                    className="flex items-start gap-1.5 px-2 py-1.5 rounded border border-[#F59E0B]/40 bg-[#1B160F] text-[10px] text-[#FDE68A] leading-snug"
+                    severity="warning"
+                    announceMode="none"
+                    className="flex items-start gap-1.5 px-2 py-1.5 bg-[#1B160F] text-[10px] leading-snug"
                   >
                     <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{w}</span>
-                  </div>
+                  </InlineAlert>
                 ))}
               </div>
             )}
@@ -765,6 +817,7 @@ export function MoEStrategyPanel({
           onAddSelectionToStrategy={handleAddFromAlignmentMap}
         />
       )}
+      </TabPanel>
     </div>
   );
 }

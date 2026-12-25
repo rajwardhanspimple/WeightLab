@@ -1,8 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
 import { layoutGraph } from '../core/graphLayout.js';
+import { formatAccessibleStateSuffix, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
+
+const PAN_STEP_PX = 80;
 
 interface ArchitectureGraphProps {
   model: UnifiedModel;
@@ -20,6 +24,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
   const declaredGraph=model.graph.evidence==="declared-onnx";
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 40, y: 28 });
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
     active: false,
     startX: 0,
@@ -50,7 +55,49 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
     dragRef.current.active = false;
   };
 
+  const panBy = (dx: number, dy: number) => {
+    setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+  };
+
+  const handleViewportKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    switch (e.key) {
+      case 'ArrowLeft':
+        e.preventDefault();
+        panBy(PAN_STEP_PX, 0);
+        break;
+      case 'ArrowRight':
+        e.preventDefault();
+        panBy(-PAN_STEP_PX, 0);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        panBy(0, PAN_STEP_PX);
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        panBy(0, -PAN_STEP_PX);
+        break;
+      case '+':
+      case '=':
+        e.preventDefault();
+        setZoom((z) => Math.min(2.2, z + 0.15));
+        break;
+      case '-':
+      case '_':
+        e.preventDefault();
+        setZoom((z) => Math.max(0.12, z - 0.15));
+        break;
+      case '0':
+        e.preventDefault();
+        fit();
+        break;
+      default:
+        break;
+    }
+  };
+
   const activeNode = nodes.find((n) => n.node.tensorNames.includes(selectedTensorName));
+  const svgAriaLabel = `${declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups graph'}: ${nodes.length} nodes, ${declaredGraph ? `${edges.length} declared edges` : 'no execution edges'}`;
 
   return (
     <div className="relative w-full h-full bg-[#07090E] overflow-hidden flex flex-col" data-testid="architecture-graph">
@@ -60,45 +107,95 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
           <span className="text-[#F8FAFC] font-semibold">
             {declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups · execution unknown'}
           </span>
-          <span className="mx-1.5 text-text-muted">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span>{nodes.length} nodes</span>
-          <span className="mx-1.5 text-text-muted">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span>{declaredGraph? edges.length+" declared edges" : "Execution edges unavailable"}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-3">
+          <EncodingLegend
+            compact
+            ariaLabel="Graph node state legend"
+            items={[{ tokenKey: 'modified', label: `${VISUAL_ENCODING_TOKENS.modified.glyph} ${VISUAL_ENCODING_TOKENS.modified.shortCode} Modified` }]}
+          />
+          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 mr-1.5" role="group" aria-label="Pan graph viewport">
+            <button
+              type="button"
+              onClick={() => panBy(PAN_STEP_PX, 0)}
+              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              aria-label="Pan graph left"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => panBy(0, PAN_STEP_PX)}
+              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              aria-label="Pan graph up"
+            >
+              <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => panBy(0, -PAN_STEP_PX)}
+              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              aria-label="Pan graph down"
+            >
+              <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => panBy(-PAN_STEP_PX, 0)}
+              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              aria-label="Pan graph right"
+            >
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.12, z - 0.15))}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
             aria-label="Zoom out graph"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <span className="px-1.5 text-[#94A3B8] tabular-nums">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.2, z + 0.15))}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
             aria-label="Zoom in graph"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => {
               fit();
             }}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
             aria-label="Fit graph viewport"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
+          </div>
         </div>
       </div>
 
       {/* Interactive SVG Canvas */}
-      <div className="relative flex-1 overflow-hidden">
-        <svg ref={svgRef}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={`${svgAriaLabel}. Use arrow keys to pan, plus or minus to zoom, 0 to fit.`}
+        onKeyDown={handleViewportKeyDown}
+        className="relative flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+      >
+        <svg
+          ref={svgRef}
+          role="group"
+          aria-label={svgAriaLabel}
           className="w-full h-full cursor-grab active:cursor-grabbing"
           onMouseDown={onMouseDown}
           onMouseMove={onMouseMove}
@@ -132,30 +229,37 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
               const primaryTensor = node.tensorNames[0];
               const displayLabel=declaredGraph?node.label:node.group+" · "+(node.storageRole==="Other"?"Other (unknown)":node.storageRole??"Unclassified");
 
+              const isFocused = focusedNodeId === node.id;
+              const modifiedToken = VISUAL_ENCODING_TOKENS.modified;
+              const modSuffix = isModified ? ` · ${formatAccessibleStateSuffix({ isModified: true })}` : '';
+
               return (
                 <g
                   key={node.id}
                   data-node={node.id}
                   data-scope={node.storageScope}
                   data-role={node.storageRole}
-                  aria-label={node.label+" · "+node.tensorNames.length+" stored tensors"}
+                  aria-label={`${node.label} · ${node.tensorNames.length} stored tensors${modSuffix}`}
                   role={primaryTensor?"button":undefined} tabIndex={primaryTensor?0:undefined}
                   aria-pressed={primaryTensor?isSelected:undefined}
-                  onKeyDown={e=>{if(primaryTensor&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelectTensor(primaryTensor);}}}
+                  onFocus={() => setFocusedNodeId(node.id)}
+                  onBlur={() => setFocusedNodeId((cur) => (cur === node.id ? null : cur))}
+                  onKeyDown={e=>{if(primaryTensor&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();onSelectTensor(primaryTensor);}}}
                   transform={`translate(${x}, ${y})`}
-                  className={primaryTensor ? 'cursor-pointer' : 'cursor-default'}
+                  className={`${primaryTensor ? 'cursor-pointer' : 'cursor-default'} focus:outline-none`}
                   onClick={() => {
                     if (primaryTensor) onSelectTensor(primaryTensor);
                   }}
                 >
-                  <title>{node.label} · {node.tensorNames.length} tensor(s) · {declaredGraph?"declared operator":((node.storedBytes??0).toLocaleString()+" exact stored bytes, "+node.paramCount.toLocaleString()+" stored elements; no execution evidence")}</title>
+                  <title>{node.label} · {node.tensorNames.length} tensor(s){modSuffix} · {declaredGraph?"declared operator":((node.storedBytes??0).toLocaleString()+" exact stored bytes, "+node.paramCount.toLocaleString()+" stored elements; no execution evidence")}</title>
                   <rect
                     width={w}
                     height={h}
                     rx={6}
                     fill={isSelected ? '#122233' : '#0E131D'}
-                    stroke={isSelected ? '#06B6D4' : isModified ? '#F59E0B' : '#1E293B'}
-                    strokeWidth={isSelected ? 1.8 : 1.2}
+                    stroke={isFocused ? '#F8FAFC' : isSelected ? '#06B6D4' : isModified ? modifiedToken.color : '#1E293B'}
+                    strokeWidth={isFocused ? 2.4 : isSelected ? 1.8 : isModified ? 1.5 : 1.2}
+                    strokeDasharray={isModified && !isSelected && !isFocused ? modifiedToken.dashArray.join(' ') : undefined}
                   />
                   {/* Parameter footprint bar */}
                   <rect x={10} y={h - 10} width={w - 20} height={3} rx={1.5} fill="#1E293B" />
@@ -165,18 +269,42 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                     width={(w - 20) * fillRatio}
                     height={3}
                     rx={1.5}
-                    fill={isModified ? '#F59E0B' : '#06B6D4'}
+                    fill={isModified ? modifiedToken.color : '#06B6D4'}
                   />
 
                   <text x={12} y={22} fill="#F8FAFC" fontSize={12} fontFamily="IBM Plex Sans, sans-serif" fontWeight={600}>
-                    {displayLabel.length>35?displayLabel.slice(0,34)+"…":displayLabel}
+                    {displayLabel.length>(isModified?28:35)?displayLabel.slice(0,isModified?27:34)+"…":displayLabel}
                   </text>
                   <text x={12} y={40} fill="#94A3B8" fontSize={10} fontFamily="JetBrains Mono, monospace">
                     {declaredGraph?node.opType:"Stored bytes"} · {declaredGraph?formatParams(node.paramCount):formatBytes(node.storedBytes??0)} · {node.tensorNames.length} tensor
                     {node.tensorNames.length === 1 ? '' : 's'}
                   </text>
 
-                  {isModified && <circle cx={w - 14} cy={16} r={4} fill="#F59E0B" />}
+                  {isModified && (
+                    <g data-testid="node-modified-badge" aria-hidden="true">
+                      <rect
+                        x={w - 50}
+                        y={8}
+                        width={42}
+                        height={16}
+                        rx={3}
+                        fill="#1A150B"
+                        stroke={modifiedToken.color}
+                        strokeWidth={1.1}
+                      />
+                      <text
+                        x={w - 29}
+                        y={19}
+                        textAnchor="middle"
+                        fill="#FEF3C7"
+                        fontSize={9}
+                        fontFamily="JetBrains Mono, monospace"
+                        fontWeight={700}
+                      >
+                        {`${modifiedToken.glyph} ${modifiedToken.shortCode}`}
+                      </text>
+                    </g>
+                  )}
                 </g>
               );
             })}
@@ -195,15 +323,21 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                 <button
                   key={tName}
                   type="button"
+                  aria-pressed={active}
+                  aria-label={mod ? `${tName} (modified)` : tName}
                   onClick={() => onSelectTensor(tName)}
-                  className={`px-2 py-0.5 rounded shrink-0 border ${
+                  className={`px-2 py-0.5 rounded shrink-0 border cursor-pointer ${
                     active
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {tName}
-                  {mod && <span className="ml-1 text-[#F59E0B]">*</span>}
+                  {mod && (
+                    <span className="ml-1.5 text-[#FEF3C7] font-semibold">
+                      {VISUAL_ENCODING_TOKENS.modified.glyph} {VISUAL_ENCODING_TOKENS.modified.shortCode}
+                    </span>
+                  )}
                 </button>
               );
             })}

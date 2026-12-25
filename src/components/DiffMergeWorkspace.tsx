@@ -3,6 +3,8 @@ import { GitCompareArrows, Layers, Search, Upload } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
 import { getMatrixDims, UnifiedModel } from '../core/types';
 import { computeModelDiffSummary, computePairwiseDiff, MergeMethod } from '../core/weightMath';
+import { WorkspaceHeader } from './WorkspaceHeader';
+import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface DiffMergeWorkspaceProps {
   modelA: UnifiedModel;
@@ -111,50 +113,49 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="diff-merge-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
-          <div>
-            <h2 className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
-              <GitCompareArrows className="w-4 h-4 text-[#06B6D4]" />
-              Two-Model Weight Diff & Merge Studio
-            </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
+        <WorkspaceHeader
+          title="Two-Model Weight Diff & Merge Studio"
+          icon={<GitCompareArrows className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle={
+            <>
               Compare Model A (<span className="font-mono text-[#E2E8F0]">{modelA.fileName}</span>) against a fine-tuned or quantized Model B, inspect element-wise <span className="font-mono">B - A</span> deltas, and blend via LERP, SLERP, Task Arithmetic, or TIES-Sign.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".gguf,.safetensors,.onnx,.npy"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onLoadLocalB(f);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={onLoadDemoB}
-              className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
-            >
-              Load MicroLlama-4L-Instruct (B)
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Open Model B
-            </button>
-          </div>
-        </div>
+            </>
+          }
+          actions={
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".gguf,.safetensors,.onnx,.npy"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onLoadLocalB(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={onLoadDemoB}
+                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
+              >
+                Load MicroLlama-4L-Instruct (B)
+              </button>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+              >
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                Open Model B
+              </button>
+            </>
+          }
+        />
 
         {!modelB ? (
           <div className="bg-[#0E131D] border border-border-subtle rounded-md p-8 text-center space-y-3">
-            <div className="text-sm font-medium text-[#F8FAFC]">Load Model B to Compare & Merge</div>
+            <h2 className="text-sm font-medium text-[#F8FAFC]">Load Model B to Compare & Merge</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
               Pair the active model with a fine-tuned variant or a local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
             </p>
@@ -179,7 +180,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                   <div
                     className={`text-sm font-semibold tabular-nums mt-0.5 ${
                       divergenceOverview.meanCos < 0.92
-                        ? 'text-[#FDA4AF]'
+                        ?'text-[#FDA4AF]'
                         : divergenceOverview.meanCos < 0.985
                           ? 'text-[#FDE68A]'
                           : 'text-[#34D399]'
@@ -217,9 +218,9 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
             <div className="lg:col-span-2 bg-[#0E131D] border border-border-subtle rounded-md overflow-hidden">
               <div className="px-3.5 py-2.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[#F8FAFC] font-medium truncate">
+                  <h2 className="text-[#F8FAFC] font-medium font-mono truncate">
                     Model B: {modelB.fileName}
-                  </span>
+                  </h2>
                   <span className="text-[#94A3B8] shrink-0">({matched.length} matched)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -231,14 +232,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter tensor..."
                       aria-label="Filter diff tensors"
-                      className="w-36 bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
+                      className="w-36 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:border-[#06B6D4]"
                     />
                   </div>
                   <select
                     aria-label="Sort diff tensors"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as 'cosine_asc' | 'max_desc' | 'name')}
-                    className="bg-[#07090E] border border-border-subtle rounded px-1.5 py-1 text-[11px] text-[#CBD5E1]"
+                    className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[11px] text-[#CBD5E1]"
                   >
                     <option value="cosine_asc">Lowest Cos</option>
                     <option value="max_desc">Max |Δ| ↓</option>
@@ -257,32 +258,45 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
-                    {visibleSummary.map((row) => (
-                      <tr
-                        key={row.name}
-                        onClick={() => setSelectedName(row.name)}
-                        className={`cursor-pointer ${
-                          row.name === activeName
-                            ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
-                            : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                        }`}
-                      >
-                        <td className="px-3 py-2 truncate max-w-[230px]">{row.name}</td>
-                        <td
-                          className={`px-3 py-2 ${
-                            row.cosineSimilarity < 0.97 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                    {visibleSummary.map((row) => {
+                      const isSelected = row.name === activeName;
+                      return (
+                        <SelectableTableRow
+                          key={row.name}
+                          selected={isSelected}
+                          onSelect={() => setSelectedName(row.name)}
+                          className={`cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                              : 'hover:bg-[#141B29] text-[#CBD5E1]'
                           }`}
                         >
-                          {row.cosineSimilarity.toFixed(5)}
-                        </td>
-                        <td className="px-3 py-2 text-[#22D3EE]">
-                          {formatNumber(row.l2Delta, 4)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {formatNumber(row.maxAbsDiff, 4)}
-                        </td>
-                      </tr>
-                    ))}
+                          <td className="px-3 py-2 max-w-[230px]">
+                            <SelectableRowTrigger
+                              selected={isSelected}
+                              onSelect={() => setSelectedName(row.name)}
+                              className="truncate block"
+                              aria-label={`Select diff tensor ${row.name}`}
+                            >
+                              {row.name}
+                            </SelectableRowTrigger>
+                          </td>
+                          <td
+                            className={`px-3 py-2 ${
+                              row.cosineSimilarity < 0.97 ? 'text-[#F59E0B]' : 'text-[#10B981]'
+                            }`}
+                          >
+                            {row.cosineSimilarity.toFixed(5)}
+                          </td>
+                          <td className="px-3 py-2 text-[#22D3EE]">
+                            {formatNumber(row.l2Delta, 4)}
+                          </td>
+                          <td className="px-3 py-2">
+                            {formatNumber(row.maxAbsDiff, 4)}
+                          </td>
+                        </SelectableTableRow>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -293,12 +307,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               {activeEntry && (
                 <div className="bg-[#0E131D] border border-border-subtle rounded-md p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-[#F8FAFC] font-medium truncate">{activeEntry.name}</span>
+                    <h2 className="text-[#F8FAFC] font-medium font-mono truncate">{activeEntry.name}</h2>
                     <span className="text-[#94A3B8] text-[10px]">B - A Delta</span>
                   </div>
                   <div className="bg-[#07090E] border border-border-subtle rounded p-2 flex items-center justify-center">
                     <canvas
                       ref={diffCanvasRef}
+                      role="img"
+                      aria-label={`Difference heatmap for ${activeEntry.name} (Model B minus Model A): cosine similarity ${activeEntry.cosineSimilarity.toFixed(5)}, L2 delta ${formatNumber(activeEntry.l2Delta, 4)}, max absolute delta ${formatNumber(activeEntry.maxAbsDiff, 4)}`}
                       className="w-full h-40 object-contain"
                       style={{ imageRendering: 'pixelated' }}
                     />
@@ -311,17 +327,17 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               )}
 
               <div className="bg-[#0E131D] border border-border-subtle rounded-md p-3.5 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                  <Layers className="w-3.5 h-3.5 text-[#06B6D4]" />
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                  <Layers className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
                   Merge Configuration
-                </div>
+                </h2>
 
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Interpolation Method</span>
                   <select
                     value={method}
                     onChange={(e) => setMethod(e.target.value as MergeMethod)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1.5 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs text-[#F8FAFC]"
                   >
                     <option value="slerp">SLERP (Spherical Linear)</option>
                     <option value="lerp">LERP ((1-α)A + αB)</option>
@@ -360,7 +376,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                     type="button"
                     disabled={matched.length === 0 || modelA.isReadOnly}
                     onClick={() => onApplyMerge(matched.map((m) => m.name), method, alpha)}
-                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium disabled:opacity-40"
+                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium disabled:opacity-40"
                   >
                     Merge All Matched ({matched.length})
                   </button>

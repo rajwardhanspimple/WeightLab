@@ -1,7 +1,11 @@
-import { MouseEvent, useEffect, useRef, useState } from 'react';
+import { MouseEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { getCssColorToken } from '../core/contrastMode';
 import { CrossLayerKLTrendPoint, CrossLayerKLTrendReport } from '../core/expertEvaluator';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 import { useContrastRevision } from '../state/useContrastMode';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
+import { EncodingLegend } from './EncodingLegend';
 
 interface KLLayerTrendChartProps {
   report: CrossLayerKLTrendReport;
@@ -24,7 +28,44 @@ export function KLLayerTrendChart({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(360);
   const [hoverLayer, setHoverLayer] = useState<number | null>(null);
+  const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const instructionsId = useId();
   const contrastRevision = useContrastRevision();
+
+  const selectedIdx = useMemo(() => {
+    const idx = report.points.findIndex((p) => p.layerIndex === selectedLayer);
+    return idx >= 0 ? idx : 0;
+  }, [report.points, selectedLayer]);
+
+  const activeKeyboardIdx = focusedIdx ?? selectedIdx;
+  const focusedPoint: CrossLayerKLTrendPoint | undefined =
+    focusedIdx !== null ? report.points[focusedIdx] : undefined;
+
+  const formatLayerSummary = useCallback((pt: CrossLayerKLTrendPoint, selected = false) => {
+    return `${selected ? 'Selected ' : ''}Layer blk.${pt.layerIndex}, ${pt.depthZone} depth, mean KL ${pt.meanKL.toFixed(3)}, peak KL ${pt.maxKL.toFixed(3)}, ${pt.degradingCount} of ${pt.sampledExperts} degrading${pt.modifiedCount > 0 ? `, ${pt.modifiedCount} modified` : ''}`;
+  }, []);
+
+  const { handleKeyDown: handleTrendKeyDown } = useChartKeyboardNav({
+    count: report.points.length,
+    activeIndex: activeKeyboardIdx,
+    orientation: 'horizontal',
+    onIndexChange: (nextIdx) => {
+      setFocusedIdx(nextIdx);
+      const pt = report.points[nextIdx];
+      if (pt) {
+        setHoverLayer(pt.layerIndex);
+        setAnnouncement(formatLayerSummary(pt));
+      }
+    },
+    onActivate: (idx) => {
+      const pt = report.points[idx];
+      if (pt) {
+        onSelectLayer(pt.layerIndex);
+        setAnnouncement(formatLayerSummary(pt, true));
+      }
+    },
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -109,12 +150,13 @@ export function KLLayerTrendChart({
       ctx.fillText(tv.toFixed(tv >= 2 ? 1 : 2), PAD_LEFT - 5, y);
     }
 
-    // 3. Degrading threshold dashed horizontal reference line
+    // 3. Degrading threshold dotted horizontal reference line
     if (report.degradingThreshold <= maxY) {
       const ty = Math.round(yOf(report.degradingThreshold)) + 0.5;
       ctx.save();
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+      ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_threshold.dashArray]);
+      ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_threshold.color;
+      ctx.globalAlpha = 0.72;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(PAD_LEFT, ty);
@@ -123,7 +165,9 @@ export function KLLayerTrendChart({
       ctx.restore();
     }
 
-    // 4. Max-KL peak envelope (translucent amber line)
+    // 4. Max-KL peak envelope (dashed line from shared visual encoding token)
+    ctx.save();
+    ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_max.dashArray]);
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = xOf(i);
@@ -131,11 +175,13 @@ export function KLLayerTrendChart({
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.38)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_max.color;
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = 1.35;
     ctx.stroke();
+    ctx.restore();
 
-    // 5. Mean-KL gradient area fill + crisp trend line
+    // 5. Mean-KL gradient area fill + crisp solid trend line
     const grad = ctx.createLinearGradient(0, PAD_TOP, 0, PAD_TOP + plotH);
     grad.addColorStop(0, 'rgba(6, 182, 212, 0.28)');
     grad.addColorStop(1, 'rgba(6, 182, 212, 0.02)');
@@ -152,6 +198,8 @@ export function KLLayerTrendChart({
     ctx.fillStyle = grad;
     ctx.fill();
 
+    ctx.save();
+    ctx.setLineDash([...VISUAL_ENCODING_TOKENS.kl_mean.dashArray]);
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = xOf(i);
@@ -159,9 +207,10 @@ export function KLLayerTrendChart({
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = '#22D3EE';
-    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = VISUAL_ENCODING_TOKENS.kl_mean.color;
+    ctx.lineWidth = 1.85;
     ctx.stroke();
+    ctx.restore();
 
     // 6. Selected layer vertical cursor + Hover cursor
     const drawCursor = (layerIdx: number, color: string, dashed: boolean) => {
@@ -183,25 +232,41 @@ export function KLLayerTrendChart({
       drawCursor(hoverLayer, 'rgba(148, 163, 184, 0.6)', true);
     }
 
-    // 7. Hotspot dots (rose) & Swapped/Modified layer diamonds (purple/amber)
+    // 7. Distinct point shapes: Swapped (square), Modified (diamond), Hotspot (triangle)
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       const x = xOf(i);
       const y = yOf(p.meanKL);
-      if (p.modifiedCount > 0) {
-        ctx.fillStyle = p.swappedCount > 0 ? '#C084FC' : '#F59E0B';
+      if (p.modifiedCount > 0 && p.swappedCount > 0) {
+        const half = 3.6;
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_swapped.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
+        ctx.fillRect(x - half, y - half, half * 2, half * 2);
+        ctx.strokeRect(x - half, y - half, half * 2, half * 2);
+      } else if (p.modifiedCount > 0) {
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_modified.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.moveTo(x, y - 4.5);
-        ctx.lineTo(x + 4.5, y);
-        ctx.lineTo(x, y + 4.5);
-        ctx.lineTo(x - 4.5, y);
+        ctx.moveTo(x, y - 4.6);
+        ctx.lineTo(x + 4.6, y);
+        ctx.lineTo(x, y + 4.6);
+        ctx.lineTo(x - 4.6, y);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       } else if (p.isHotspot) {
-        ctx.fillStyle = '#F43F5E';
+        ctx.fillStyle = VISUAL_ENCODING_TOKENS.kl_hotspot.color;
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+        ctx.moveTo(x, y - 4.2);
+        ctx.lineTo(x + 4.1, y + 3.4);
+        ctx.lineTo(x - 4.1, y + 3.4);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
       if (p.layerIndex === selectedLayer) {
         ctx.strokeStyle = '#F8FAFC';
@@ -243,25 +308,65 @@ export function KLLayerTrendChart({
   };
 
   const activePoint: CrossLayerKLTrendPoint | undefined =
+    focusedPoint ??
     report.points.find((p) => p.layerIndex === (hoverLayer ?? selectedLayer)) ??
     report.points[0];
 
+  const minLayer = report.points[0]?.layerIndex ?? 0;
+  const maxLayer = report.points[report.points.length - 1]?.layerIndex ?? 0;
+  const currentLayerVal = activePoint?.layerIndex ?? selectedLayer;
+
   return (
+    <AccessibleChartFrame
+      announcement={announcement}
+      descriptionId={instructionsId}
+      instructions="Use Left and Right arrow keys, Home, or End to step through layers. Press Enter or Space to select the focused layer."
+    >
     <div ref={containerRef} className="space-y-1.5">
       <div className="relative rounded border border-border-subtle overflow-hidden bg-[#090D15]">
         <canvas
           ref={canvasRef}
+          tabIndex={0}
+          role="slider"
           aria-label="Cross-layer KL-divergence trend chart"
+          aria-describedby={instructionsId}
+          aria-valuemin={minLayer}
+          aria-valuemax={maxLayer}
+          aria-valuenow={currentLayerVal}
+          aria-valuetext={activePoint ? formatLayerSummary(activePoint) : undefined}
           style={{ width: `${canvasWidth}px`, height: `${CHART_HEIGHT}px` }}
-          className="block cursor-crosshair"
+          className="block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+          onFocus={() => {
+            setFocusedIdx(selectedIdx);
+            const pt = report.points[selectedIdx];
+            if (pt) setAnnouncement(formatLayerSummary(pt));
+          }}
+          onBlur={() => {
+            setFocusedIdx(null);
+            setHoverLayer(null);
+          }}
+          onKeyDown={(e) => handleTrendKeyDown(e, activeKeyboardIdx)}
           onMouseMove={(e) => setHoverLayer(resolveLayerFromEvent(e))}
-          onMouseLeave={() => setHoverLayer(null)}
+          onMouseLeave={() => {
+            if (focusedIdx === null) setHoverLayer(null);
+          }}
           onClick={(e) => {
             const layerIdx = resolveLayerFromEvent(e);
-            if (layerIdx !== null) onSelectLayer(layerIdx);
+            if (layerIdx !== null) {
+              onSelectLayer(layerIdx);
+              const pt = report.points.find((p) => p.layerIndex === layerIdx);
+              if (pt) setAnnouncement(formatLayerSummary(pt, true));
+            }
           }}
         />
       </div>
+
+      {/* Shared non-color encoding legend below chart */}
+      <EncodingLegend
+        compact
+        ariaLabel="KL trend chart legend"
+        items={['kl_mean', 'kl_max', 'kl_threshold', 'kl_hotspot', 'kl_modified', 'kl_swapped']}
+      />
 
       {/* Live readout for hovered or selected layer */}
       {activePoint && (
@@ -284,5 +389,6 @@ export function KLLayerTrendChart({
         </div>
       )}
     </div>
+    </AccessibleChartFrame>
   );
 }
