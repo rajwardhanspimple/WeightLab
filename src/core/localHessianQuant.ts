@@ -56,42 +56,29 @@
 // (NVFP4-only scope); MXFP4 (32-wide) would need a blockdiag(H16, H16)
 // approximation and is out of scope here.
 
-import { nearestE2M1Code, ue4m3Value } from './quantCodecs';
+import { f32ToUe4m3, ue4m3Value } from './quantCodecs';
 import type { ByotTelemetry } from './byotTelemetry';
 
 /** Evidence origin for every Hessian consumed by this module. */
 export const LOCAL_HESSIAN_EVIDENCE_ORIGIN = 'calibration-required' as const;
 
-// ---------------------------------------------------------------------------
-// Local mirror of quantCodecs' still-private f32ToUe4m3, on the Lane A import
-// ---------------------------------------------------------------------------
+const E2M1_MAG_F64 = new Float64Array([0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]);
 
 /**
- * Exact mirror of quantCodecs' private f32ToUe4m3 (quantCodecs.ts:159):
- * clamp |val| to [0, 448], nearest UE4M3 code scanning 0..126 (strict `<`
- * keeps the smaller code on ties; code 127 is never produced here).
+ * Branchless, division-free E2M1 code (0..15) using precomputed `invScale = 1 / scale`
+ * for `scale > 0`. Matches `nearestE2M1Code(v, scale)` including NaN handling.
  */
-function f32ToUe4m3Local(val: number): number {
-  const abs = Math.max(0, Math.min(448, Math.abs(val)));
-  let best = 0;
-  let bestErr = Infinity;
-  for (let i = 0; i < 127; i++) {
-    const err = Math.abs(ue4m3Value(i) - abs);
-    if (err < bestErr) {
-      bestErr = err;
-      best = i;
-    }
-  }
-  return best;
-}
-
-// E2M1 magnitude levels indexed by code & 0x7 (mirror of E2M1_TABLE,
-// quantCodecs.ts:20; sign comes from bit 3 of the code).
-const E2M1_MAGNITUDES = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0] as const;
-
-function e2m1Decoded(code: number, scale: number): number {
-  const mag = E2M1_MAGNITUDES[code & 0x7] * scale;
-  return (code & 0x8) !== 0 ? -mag : mag;
+function e2m1CodeWithInvScale(v: number, invScale: number): number {
+  const a = Math.abs(v) * invScale;
+  const magIdx =
+    +!(a < 0.25) +
+    +!(a < 0.75) +
+    +!(a < 1.25) +
+    +!(a < 1.75) +
+    +!(a < 2.5) +
+    +!(a < 3.5) +
+    +!(a < 5.0);
+  return (v < 0 ? 8 : 0) + magIdx;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,63 +164,94 @@ function assertFiniteValues(values: Float32Array, label: string): void {
 // Candidate scoring
 // ---------------------------------------------------------------------------
 
-function fastCandidateCodes(micro: ArrayLike<number>): number[] {
+// Reusable scratch buffers to eliminate per-micro-block heap allocations.
+const LH_CAND_SCRATCH = new Int32Array(10);
+const LH_DELTA_SCRATCH = new Float64Array(MICRO);
+const LH_CODES_SCRATCH = new Uint8Array(MICRO);
+
+function fillFastCandidateCodes(values: Float32Array, offset: number, out: Int32Array): number {
   let amax = 0;
-  for (let i = 0; i < MICRO; i++) amax = Math.max(amax, Math.abs(micro[i] ?? 0));
-  const baseCode = f32ToUe4m3Local(amax / 6);
-  const ordered = [
-    baseCode,
-    f32ToUe4m3Local(amax / 4), // four-over-six candidate (max -> 4 instead of 6)
-    baseCode - 1, baseCode + 1, baseCode - 2, baseCode + 2,
-    baseCode - 3, baseCode + 3, baseCode - 4, baseCode + 4,
-  ];
-  const seen = new Set<number>();
-  const out: number[] = [];
-  for (const cand of ordered) {
-    if (cand < 0 || cand > 127 || seen.has(cand)) continue;
-    seen.add(cand);
-    out.push(cand);
+  for (let i = 0; i < MICRO; i++) {
+    const v = values[offset + i];
+    const av = v < 0 ? -v : v;
+    if (av > amax) amax = av;
   }
-  return out;
+  const baseCode = f32ToUe4m3(amax / 6);
+  let count = 0;
+  out[count++] = baseCode;
+  const fourOverSix = f32ToUe4m3(amax / 4); // four-over-six candidate (max -> 4 instead of 6)
+  if (fourOverSix !== baseCode) {
+    out[count++] = fourOverSix;
+  }
+  for (let delta = 1; delta <= 4; delta++) {
+    const lo = baseCode - delta;
+    if (lo >= 0 && lo !== fourOverSix) {
+      out[count++] = lo;
+    }
+    const hi = baseCode + delta;
+    if (hi <= 127 && hi !== fourOverSix) {
+      out[count++] = hi;
+    }
+  }
+  return count;
 }
 
-interface MicroChoice {
-  scaleCode: number;
-  scaleValue: number;
-  weightedError: number;
-  plainSse: number;
-  /** E2M1 codes 0..15 for this micro-block, encoded exactly like quantizeBlock. */
-  codes: Uint8Array;
-}
-
-function chooseMicroScale(
+function chooseMicroScaleInto(
   values: Float32Array,
   offset: number,
   hSym: Float64Array,
   exhaustive: boolean,
-): MicroChoice {
-  const micro = values.subarray(offset, offset + MICRO);
-  const candidates: number[] = [];
-  if (exhaustive) {
-    for (let code = 1; code <= 127; code++) candidates.push(code);
-  } else {
-    candidates.push(...fastCandidateCodes(micro));
-  }
-
-  const delta = new Float64Array(MICRO);
-  let bestCode = candidates[0];
-  let bestScale = ue4m3Value(bestCode);
+  outBytes: Uint8Array,
+  blockByteOff: number,
+  sb: number,
+  microBlockIndex: number,
+): LocalHessianBlockResult {
+  const delta = LH_DELTA_SCRATCH;
+  let bestCode: number;
+  let bestScale: number;
   let bestWeighted = Infinity;
   let bestPlain = Infinity;
 
-  for (const code of candidates) {
+  let candCount: number;
+  if (exhaustive) {
+    bestCode = 1;
+    bestScale = ue4m3Value(1);
+    candCount = 127;
+  } else {
+    candCount = fillFastCandidateCodes(values, offset, LH_CAND_SCRATCH);
+    bestCode = LH_CAND_SCRATCH[0];
+    bestScale = ue4m3Value(bestCode);
+  }
+
+  for (let cIdx = 0; cIdx < candCount; cIdx++) {
+    const code = exhaustive ? cIdx + 1 : LH_CAND_SCRATCH[cIdx];
     const scale = ue4m3Value(code);
     let plain = 0;
-    for (let i = 0; i < MICRO; i++) {
-      const v = micro[i];
-      const d = e2m1Decoded(nearestE2M1Code(v, scale), scale) - v;
-      delta[i] = d;
-      plain += d * d;
+    if (scale > 0) {
+      const invScale = 1 / scale;
+      for (let i = 0; i < MICRO; i++) {
+        const v = values[offset + i];
+        const a = Math.abs(v) * invScale;
+        const magIdx =
+          +!(a < 0.25) +
+          +!(a < 0.75) +
+          +!(a < 1.25) +
+          +!(a < 1.75) +
+          +!(a < 2.5) +
+          +!(a < 3.5) +
+          +!(a < 5.0);
+        const mag = E2M1_MAG_F64[magIdx] * scale;
+        const d = (v < 0 ? -mag : mag) - v;
+        delta[i] = d;
+        plain += d * d;
+      }
+    } else {
+      for (let i = 0; i < MICRO; i++) {
+        const v = values[offset + i];
+        const d = -v;
+        delta[i] = d;
+        plain += d * d;
+      }
     }
     // weighted = Δ^T H_sym Δ (Float64; JS numbers are Float64).
     let weighted = 0;
@@ -253,15 +271,27 @@ function chooseMicroScale(
     }
   }
 
-  // Encode nibbles exactly like quantizeBlock's NVFP4 branch
-  // (quantCodecs.ts:1151): `scaleValue || 1` so a chosen code-0 scale packs
-  // codes against scale 1 (only reachable in fast mode on a near-zero
-  // micro-block, where every value still rounds to code 0 at scale 1).
-  const encodeScale = bestScale !== 0 ? bestScale : 1;
-  const codes = new Uint8Array(MICRO);
-  for (let i = 0; i < MICRO; i++) codes[i] = nearestE2M1Code(micro[i], encodeScale);
+  // Encode nibbles exactly like quantizeBlock's NVFP4 branch: `scaleValue || 1`
+  // so a chosen code-0 scale packs codes against scale 1 (only reachable in fast
+  // mode on a near-zero micro-block, where every value still rounds to code 0).
+  const invEncodeScale = 1 / (bestScale !== 0 ? bestScale : 1);
+  const codes = LH_CODES_SCRATCH;
+  for (let i = 0; i < MICRO; i++) {
+    codes[i] = e2m1CodeWithInvScale(values[offset + i], invEncodeScale);
+  }
+  outBytes[blockByteOff + sb] = bestCode;
+  const qBase = blockByteOff + 4 + sb * 8;
+  for (let i = 0; i < 8; i++) {
+    outBytes[qBase + i] = codes[i] | (codes[i + 8] << 4);
+  }
 
-  return { scaleCode: bestCode, scaleValue: bestScale, weightedError: bestWeighted, plainSse: bestPlain, codes };
+  return {
+    microBlockIndex,
+    scaleCode: bestCode,
+    scaleValue: bestScale,
+    weightedError: bestWeighted,
+    plainSse: bestPlain,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -302,20 +332,10 @@ export function quantizeNvfp4BlockLocalHessian(
   const syms = hessians.map((h, i) => symmetrizeHessian(h, `quantizeNvfp4BlockLocalHessian hessians[${i}]`));
 
   const bytes = new Uint8Array(BLOCK_BYTES);
-  const blocks: LocalHessianBlockResult[] = [];
+  const blocks = new Array<LocalHessianBlockResult>(4);
+  const exhaustive = options?.exhaustive === true;
   for (let sb = 0; sb < 4; sb++) {
-    const choice = chooseMicroScale(values, sb * MICRO, syms[sb], options?.exhaustive === true);
-    bytes[sb] = choice.scaleCode;
-    for (let i = 0; i < 8; i++) {
-      bytes[4 + sb * 8 + i] = choice.codes[i] | (choice.codes[i + 8] << 4);
-    }
-    blocks.push({
-      microBlockIndex: sb,
-      scaleCode: choice.scaleCode,
-      scaleValue: choice.scaleValue,
-      weightedError: choice.weightedError,
-      plainSse: choice.plainSse,
-    });
+    blocks[sb] = chooseMicroScaleInto(values, sb * MICRO, syms[sb], exhaustive, bytes, 0, sb, sb);
   }
   return { bytes, blocks };
 }
@@ -358,23 +378,23 @@ export function quantizeNvfp4TensorLocalHessian(
   }
 
   const bytes = new Uint8Array(numBlocks * BLOCK_BYTES);
-  const blocks: LocalHessianBlockResult[] = [];
+  const blocks = new Array<LocalHessianBlockResult>(needed);
+  const exhaustive = options?.exhaustive === true;
   for (let b = 0; b < numBlocks; b++) {
+    const byteOff = b * BLOCK_BYTES;
+    const valBlockOff = b * BLOCK_ELEMS;
     for (let sb = 0; sb < 4; sb++) {
       const microIndex = b * 4 + sb;
-      const choice = chooseMicroScale(values, b * BLOCK_ELEMS + sb * MICRO, syms[microIndex], options?.exhaustive === true);
-      const byteOff = b * BLOCK_BYTES;
-      bytes[byteOff + sb] = choice.scaleCode;
-      for (let i = 0; i < 8; i++) {
-        bytes[byteOff + 4 + sb * 8 + i] = choice.codes[i] | (choice.codes[i + 8] << 4);
-      }
-      blocks.push({
-        microBlockIndex: microIndex,
-        scaleCode: choice.scaleCode,
-        scaleValue: choice.scaleValue,
-        weightedError: choice.weightedError,
-        plainSse: choice.plainSse,
-      });
+      blocks[microIndex] = chooseMicroScaleInto(
+        values,
+        valBlockOff + sb * MICRO,
+        syms[microIndex],
+        exhaustive,
+        bytes,
+        byteOff,
+        sb,
+        microIndex,
+      );
     }
   }
   return { bytes, blocks };

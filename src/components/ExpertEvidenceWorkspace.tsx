@@ -326,7 +326,7 @@ export function ExpertEvidenceWorkspace() {
   const [receiverId, setReceiverId] = useState('');
   const view = inspectExpertEvidence(sourceId, receiverId === sourceOnly ? null : receiverId);
   return (
-    <article className="min-w-0 space-y-4 rounded-md border border-[#1E293B] bg-[#0E131D] p-4" data-testid="expert-evidence-workspace">
+    <article className="min-w-0 space-y-4 rounded-md border border-border-subtle bg-[#0E131D] p-4" data-testid="expert-evidence-workspace">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]"><BookOpen className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" /> Expert translation evidence</h2>
