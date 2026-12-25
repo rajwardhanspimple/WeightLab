@@ -1,5 +1,7 @@
 import { MouseEvent, useEffect, useRef, useState } from 'react';
+import { getCssColorToken } from '../core/contrastMode';
 import { CrossLayerKLTrendPoint, CrossLayerKLTrendReport } from '../core/expertEvaluator';
+import { useContrastRevision } from '../state/useContrastMode';
 
 interface KLLayerTrendChartProps {
   report: CrossLayerKLTrendReport;
@@ -22,6 +24,7 @@ export function KLLayerTrendChart({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(360);
   const [hoverLayer, setHoverLayer] = useState<number | null>(null);
+  const contrastRevision = useContrastRevision();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -87,9 +90,11 @@ export function KLLayerTrendChart({
     }
 
     // 2. Horizontal gridlines & Y labels
-    ctx.strokeStyle = '#1E293B';
+    const mutedLabelColor = getCssColorToken('--color-text-muted', '#94A3B8');
+    const subtleBorderColor = getCssColorToken('--color-border-subtle', '#1E293B');
+    ctx.strokeStyle = subtleBorderColor;
     ctx.lineWidth = 1;
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedLabelColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -210,7 +215,7 @@ export function KLLayerTrendChart({
     }
 
     // 8. X-axis block ticks (Early / Mid / Deep)
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedLabelColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -225,7 +230,7 @@ export function KLLayerTrendChart({
     }
 
     ctx.restore();
-  }, [report, canvasWidth, selectedLayer, hoverLayer]);
+  }, [report, canvasWidth, selectedLayer, hoverLayer, contrastRevision]);
 
   const resolveLayerFromEvent = (e: MouseEvent<HTMLCanvasElement>): number | null => {
     if (report.points.length === 0) return null;
@@ -243,7 +248,7 @@ export function KLLayerTrendChart({
 
   return (
     <div ref={containerRef} className="space-y-1.5">
-      <div className="relative rounded border border-[#1E293B] overflow-hidden bg-[#090D15]">
+      <div className="relative rounded border border-border-subtle overflow-hidden bg-[#090D15]">
         <canvas
           ref={canvasRef}
           aria-label="Cross-layer KL-divergence trend chart"
@@ -272,7 +277,7 @@ export function KLLayerTrendChart({
                 {activePoint.modifiedCount} mod
               </span>
             )}
-            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-[#64748B]'}>
+            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-text-muted'}>
               {activePoint.degradingCount}/{activePoint.sampledExperts} deg
             </span>
           </span>
