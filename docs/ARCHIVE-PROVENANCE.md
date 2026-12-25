@@ -7,9 +7,11 @@ WeightLab's active source is the canonical browser `src/` and native `studio-nat
 | Prior location | Count | Bytes | Historical proof |
 | --- | ---: | ---: | --- |
 | `imports/W8SMITH2-/` | 217 | 14,852,163 | Pinned integrated historical commit `f9c2708392b0bb87b2ddbc4180305db6a2528b2a`, uploaded subtree `73d966559cc7adab56b966a9ed680553a4f3f228`. |
-| `notebooks/WeightLab-Basalt.ipynb` | 1 | 20,247 | Same historical commit, Git blob `5b2f78bd262ad5111376f085a3a20e4d147452e6`; exact notebook also remains in the retained ZIP. |
+| `notebooks/WeightLab-Basalt.ipynb` | 1 | 20,247 | Same historical commit, Git blob `5b2f78bd262ad5111376f085a3a20e4d147452e6`; the ZIP was retired from the current tree and remains in private Git history. |
 | `public/assets/aistudio/` | 2 | 142,738 | Exact formerly promoted blobs in independently accepted commit `dddc925c654ed84e6fb35e275010a23710029e8a` and identical original uploaded blobs. No active source imports of those files were found (the historical context note retains a reference). |
 | **Total retired from current tree** | **220** | **15,015,148** | Sorted path/Git blob/mode/length SHA-256 `5d082e756820efe7ccebbb59b00f22bb377e81c369b615c519c965e0a3af7e8a`. |
+| `archives/`, `docs/research/`, `scripts/research/basalt/` | 18 | 1,229,788 | Original files in pinned commit `f9c2708392b0bb87b2ddbc4180305db6a2528b2a`, separately sorted historical path/blob/mode/size SHA-256 `d8ce3b6a02e659595716ae9ccfa8e5ba19470d596a196e4f4afe13f2015357e3`. |
+| **Total after research retirement** | **238** | **16,244,936** | Current-tree-only retirements; all 238 original blobs are checked against the pinned historical tree. |
 
 ## Uploaded source
 
@@ -17,9 +19,9 @@ The original uploaded W8SMITH2- source repository commit `cd2e394dbc881d590cda6f
 
 The [source map](FILE-INTEGRATION-MAP.json) retains the original per-file identity and overlap decisions. Version 2 distinguishes **current tracked paths**, **retired historical paths**, and **active versus retired promotion targets**. The verifier requires a full Git history checkout; it checks the exact historical commit trees, ancestry, path, mode, byte length and Git blob for every retired entry, and every current tracked file. Missing history, changed bytes, restored retired paths or unaccounted current paths cause refusal. No original repository, historical Git ref, or source history is deleted or rewritten.
 
-## Notebook
+## Retired research and fixtures
 
-The [retained research archive](../archives/WeightLab-v2.6-Basalt.zip) contains `WeightLab/notebooks/WeightLab-Basalt.ipynb`. Its extracted stream was independently compared with the former current notebook: both SHA-256 `f99a30e4fb76954173a033b019f808988aae5a47d74c0fa1f926fc458dc9a951` (20,247 bytes). The [archive checksum ledger](../archives/SHA256SUMS.txt) and historical [Basalt notes](research/BASALT.md) remain. Existing historical research remains separate from the application and no model payloads are promoted in this cleanup.
+The earlier research ZIP, its checksum, two research guides, and 14 research scripts were added in historical commit [`b108ac4`](https://github.com/rajwardhanspimple/WeightLab/commit/b108ac47e05e2a01934203a237169ca3432c6684). The ZIP contains `WeightLab/notebooks/WeightLab-Basalt.ipynb`, matching the former current notebook SHA-256 `f99a30e4fb76954173a033b019f808988aae5a47d74c0fa1f926fc458dc9a951` (20,247 bytes). All 18 research paths are retired from the current tree, but the exact prior Git blobs and archive remain in private history. The 21 synthetic native checkpoint fixtures were independently extracted byte-for-byte into [`studio-native/tests/fixtures/checkpoint-format/`](../studio-native/tests/fixtures/checkpoint-format/) so CI does not need the ZIP. No model payloads or Basalt engine implementation are promoted.
 
 ## Publication boundary
 

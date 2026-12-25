@@ -1,0 +1,19 @@
+{
+  "schema": "weightlab.logical-header/1",
+  "profile": "glm",
+  "layer": 8,
+  "slot": 1,
+  "axes": "out,in",
+  "gate": [
+    2048,
+    6144
+  ],
+  "up": [
+    2048,
+    6144
+  ],
+  "down": [
+    6144,
+    2048
+  ]
+}

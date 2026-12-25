@@ -13,8 +13,6 @@ on:
       - 'package.json'
       - 'bun.lock'
       - 'docs/FILE-INTEGRATION-MAP.json'
-      - 'archives/WeightLab-v2.6-Basalt.zip'
-      - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
   pull_request:
     paths:
@@ -26,8 +24,6 @@ on:
       - 'package.json'
       - 'bun.lock'
       - 'docs/FILE-INTEGRATION-MAP.json'
-      - 'archives/WeightLab-v2.6-Basalt.zip'
-      - 'archives/SHA256SUMS.txt'
       - '.github/workflows/native-studio.yml'
   workflow_dispatch:
 
@@ -46,13 +42,11 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=25 update
           sudo apt-get install -y qtbase5-dev cmake ninja-build g++ dpkg-dev
-      - name: Verify archive and build native executable
+      - name: Build native executable with checked-in synthetic fixtures
         shell: bash
         run: |
           set -euo pipefail
-          (cd archives && sha256sum -c SHA256SUMS.txt)
-          mkdir ci-fixtures
-          (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
+          test -f studio-native/tests/fixtures/checkpoint-format/small.safetensors
           cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-native --parallel 2
       - name: Run native synthetic core and actual offscreen widget checks
@@ -60,8 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p proof
-          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux | tee proof/linux-test.log
-          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux-dpi125 | tee proof/linux-dpi125.log
+          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio --self-test studio-native/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux | tee proof/linux-test.log
+          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio --self-test studio-native/tests/fixtures/checkpoint-format --proof-dir proof/ci-linux-dpi125 | tee proof/linux-dpi125.log
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.24.0
@@ -76,12 +70,12 @@ jobs:
           bun="$RUNNER_TEMP/weightlab-bun/package/bin/bun"
           test "$("$bun" --version)" = 1.5.0
           "$bun" install --frozen-lockfile --ignore-scripts
-          node --import tsx scripts/verify-native-browser-exchange.ts build-native/weightlab-studio ci-fixtures/WeightLab/tests/fixtures/checkpoint-format > proof/cross-entry-linux.json
+          node --import tsx scripts/verify-native-browser-exchange.ts build-native/weightlab-studio studio-native/tests/fixtures/checkpoint-format > proof/cross-entry-linux.json
       - name: Build versioned native Ubuntu package and digest
         shell: bash
         run: |
           set -euo pipefail
-          studio-native/packaging/build-deb.sh build-native/weightlab-studio ci-fixtures/WeightLab/tests/fixtures/checkpoint-format dist "0.1.0+g${GITHUB_SHA:0:10}"
+          studio-native/packaging/build-deb.sh build-native/weightlab-studio studio-native/tests/fixtures/checkpoint-format dist "0.1.0+g${GITHUB_SHA:0:10}"
           dpkg-deb -I dist/*.deb
           dpkg-deb -x dist/*.deb build-native/guide-package
           node studio-native/tests/workflow-audit.mjs build-native/weightlab-studio --package build-native/guide-package/usr/share/weightlab-studio --fixtures build-native/guide-package/usr/share/weightlab-studio/fixtures > proof/workflow-audit.json
@@ -115,13 +109,11 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt5-base
-      - name: Verify archive and compile Windows native executable
+      - name: Compile Windows native executable with checked-in synthetic fixtures
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          (cd archives && sha256sum -c SHA256SUMS.txt)
-          mkdir ci-fixtures
-          (cd ci-fixtures && cmake -E tar xf ../archives/WeightLab-v2.6-Basalt.zip)
+          test -f studio-native/tests/fixtures/checkpoint-format/small.safetensors
           cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-native --parallel 2
       - name: Run Windows native synthetic core and actual offscreen widget checks
@@ -129,13 +121,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p proof
-          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows | tee proof/windows-test.log
-          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio.exe --self-test ci-fixtures/WeightLab/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows-dpi125 | tee proof/windows-dpi125.log
+          QT_QPA_PLATFORM=offscreen ./build-native/weightlab-studio.exe --self-test studio-native/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows | tee proof/windows-test.log
+          QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.25 ./build-native/weightlab-studio.exe --self-test studio-native/tests/fixtures/checkpoint-format --proof-dir proof/ci-windows-dpi125 | tee proof/windows-dpi125.log
       - name: Collect the two native Windows entry points and exact runtime closure
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          studio-native/packaging/build-windows.sh build-native ci-fixtures/WeightLab/tests/fixtures/checkpoint-format package/WeightLabStudio
+          studio-native/packaging/build-windows.sh build-native studio-native/tests/fixtures/checkpoint-format package/WeightLabStudio
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.24.0
@@ -156,7 +148,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frozen install failed' }
           & $bun run lint
           if ($LASTEXITCODE -ne 0) { throw 'Typecheck failed' }
-          node --import tsx scripts/verify-native-browser-exchange.ts package/WeightLabStudio/weightlab-studio.exe ci-fixtures/WeightLab/tests/fixtures/checkpoint-format | Set-Content -Encoding utf8 proof/cross-entry-windows.json
+          node --import tsx scripts/verify-native-browser-exchange.ts package/WeightLabStudio/weightlab-studio.exe studio-native/tests/fixtures/checkpoint-format | Set-Content -Encoding utf8 proof/cross-entry-windows.json
           if ($LASTEXITCODE -ne 0) { throw 'Native/browser exchange failed' }
       - name: Create private portable archive and digest
         shell: pwsh
