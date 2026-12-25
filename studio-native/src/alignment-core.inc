@@ -160,6 +160,8 @@ LoadedCalibrationActivations loadCalibrationActivations(const QString& path,
     out.hTgt = parseJsonMatrix2D(obj["tgt"], expectedTgtHidden, "tgt activations");
     require(out.hSrc.rows() == out.hTgt.rows(),
             "Source and target activation matrices must have identical sample counts");
+    require(out.hSrc.squaredNorm() > 0.0 && out.hTgt.squaredNorm() > 0.0,
+            "Calibration activations must contain non-zero signal energy in both source and target");
 
     // Hash canonical FP64 little-endian payloads for provenance.
     auto hashMat = [](const AlignRowMatrix& m) {

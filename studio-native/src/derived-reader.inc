@@ -45,9 +45,11 @@ Model readAlignedMoexModel(QFile&f,Model m,const Progress&pg){
     fields(o,{"schema","profile","alignmentMode","basisCorrespondence","receiver","chunks","canStage","training","router","runtimeWrapperRequired"});
     const QString modeStr=o["alignmentMode"].toString();
     const QString basis=o["basisCorrespondence"].toString();
+    const bool validModeBasisPair =
+        (modeStr=="whitened_ridge" && (basis=="verified-whitened-ridge" || basis=="verified-tikhonov-ridge")) ||
+        (modeStr=="weight_space_svd" && basis=="weight-space-only (uncalibrated basis rotation ambiguity)");
     require(o["schema"]=="weightlab.moex/7"&&o["profile"]==AlignedExpertProfile&&
-            (modeStr=="whitened_ridge"||modeStr=="weight_space_svd")&&
-            (basis=="verified-whitened-ridge"||basis=="verified-tikhonov-ridge"||basis=="weight-space-only (uncalibrated basis rotation ambiguity)")&&
+            validModeBasisPair&&
             o["router"]=="not included"&&o["training"]==QJsonValue(false)&&o["canStage"]==QJsonValue(false)&&
             o["runtimeWrapperRequired"]==QJsonValue(false),
             "Unsupported aligned expert contract");

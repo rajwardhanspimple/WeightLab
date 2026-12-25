@@ -340,4 +340,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "kimi-mixture-core.inc"
 #include "kimi-wrapper-receiver-core.inc"
 #include "alignment-core.inc"
+#include "kimi-local-fold-core.inc"
 }

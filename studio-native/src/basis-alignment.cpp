@@ -87,25 +87,42 @@ LowRankFactor truncateFactoredProduct(const Eigen::MatrixXd& A,
     const Eigen::Index r = A.cols();
     require(B.cols() == r && r > 0, "Invalid factored product dimensions");
 
-    Eigen::HouseholderQR<Eigen::MatrixXd> qrA(A);
-    Eigen::MatrixXd Q1 = qrA.householderQ() * Eigen::MatrixXd::Identity(m, r);
-    Eigen::MatrixXd R1 = qrA.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    Eigen::MatrixXd Q1, R1;
+    if (m >= r) {
+        Eigen::HouseholderQR<Eigen::MatrixXd> qrA(A);
+        Q1 = qrA.householderQ() * Eigen::MatrixXd::Identity(m, r);
+        R1 = qrA.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    } else {
+        Q1 = Eigen::MatrixXd::Identity(m, m);
+        R1 = A;
+    }
 
-    Eigen::HouseholderQR<Eigen::MatrixXd> qrB(B);
-    Eigen::MatrixXd Q2 = qrB.householderQ() * Eigen::MatrixXd::Identity(n, r);
-    Eigen::MatrixXd R2 = qrB.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    Eigen::MatrixXd Q2, R2;
+    if (n >= r) {
+        Eigen::HouseholderQR<Eigen::MatrixXd> qrB(B);
+        Q2 = qrB.householderQ() * Eigen::MatrixXd::Identity(n, r);
+        R2 = qrB.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    } else {
+        Q2 = Eigen::MatrixXd::Identity(n, n);
+        R2 = B;
+    }
 
     Eigen::MatrixXd core = R1 * R2.transpose();
     Eigen::BDCSVD<Eigen::MatrixXd> svd(core, Eigen::ComputeThinU | Eigen::ComputeThinV);
     const Eigen::VectorXd& sv = svd.singularValues();
 
     const int keepLimit = (maxRank > 0) ? std::min<int>(maxRank, int(sv.size())) : int(sv.size());
-    const double tol = sv.size() > 0 ? sv(0) * 1e-12 : 0.0;
+    const double svMax = (sv.size() > 0 && std::isfinite(sv(0))) ? sv(0) : 0.0;
+    const double tol = svMax > 0.0
+        ? svMax * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon())
+        : 0.0;
     int effRank = 0;
-    for (int i = 0; i < keepLimit; ++i) {
-        if (sv(i) > tol) ++effRank;
+    if (svMax > 0.0) {
+        for (int i = 0; i < keepLimit; ++i) {
+            if (sv(i) > tol) ++effRank;
+        }
     }
-    if (effRank == 0 && keepLimit > 0) effRank = 1;
+    require(effRank > 0, "Factored transport operator has zero numerical rank");
 
     Eigen::VectorXd sqrtS(effRank);
     for (int i = 0; i < effRank; ++i) {
@@ -117,6 +134,99 @@ LowRankFactor truncateFactoredProduct(const Eigen::MatrixXd& A,
     out.left = (Q1 * svd.matrixU().leftCols(effRank)) * sqrtS.asDiagonal();
     out.right = (Q2 * svd.matrixV().leftCols(effRank)) * sqrtS.asDiagonal();
     return out;
+}
+
+// Measure numerical rank of factored matrix A * B^T from exact core singular values.
+int measureFactoredNumericalRank(const Eigen::MatrixXd& A, const Eigen::MatrixXd& B) {
+    const Eigen::Index m = A.rows();
+    const Eigen::Index n = B.rows();
+    const Eigen::Index r = A.cols();
+    if (m <= 0 || n <= 0 || r <= 0 || B.cols() != r) return 0;
+    if (!A.allFinite() || !B.allFinite() || A.squaredNorm() <= 0.0 || B.squaredNorm() <= 0.0) return 0;
+
+    Eigen::MatrixXd R1;
+    if (m >= r) {
+        Eigen::HouseholderQR<Eigen::MatrixXd> qrA(A);
+        R1 = qrA.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    } else {
+        R1 = A;
+    }
+
+    Eigen::MatrixXd R2;
+    if (n >= r) {
+        Eigen::HouseholderQR<Eigen::MatrixXd> qrB(B);
+        R2 = qrB.matrixQR().topLeftCorner(r, r).triangularView<Eigen::Upper>();
+    } else {
+        R2 = B;
+    }
+
+    Eigen::MatrixXd core = R1 * R2.transpose();
+    Eigen::BDCSVD<Eigen::MatrixXd> svd(core);
+    const Eigen::VectorXd& sv = svd.singularValues();
+    if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return 0;
+
+    const double tol = sv(0) * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
+    int effRank = 0;
+    for (Eigen::Index i = 0; i < sv.size(); ++i) {
+        if (sv(i) > tol) ++effRank;
+    }
+    return effRank;
+}
+
+// Measure numerical rank of dense matrix M from actual singular values / eigenvalues.
+int measureDenseNumericalRank(const RowMatrixXd& M) {
+    const Eigen::Index m = M.rows();
+    const Eigen::Index n = M.cols();
+    if (m <= 0 || n <= 0 || !M.allFinite() || M.squaredNorm() <= 0.0) return 0;
+
+    const Eigen::Index minDim = std::min(m, n);
+    if (minDim <= 384) {
+        Eigen::MatrixXd Md = M;
+        Eigen::BDCSVD<Eigen::MatrixXd> svd(Md);
+        const Eigen::VectorXd& sv = svd.singularValues();
+        if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return 0;
+        const double tol = sv(0) * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
+        int effRank = 0;
+        for (Eigen::Index i = 0; i < sv.size(); ++i) {
+            if (sv(i) > tol) ++effRank;
+        }
+        return effRank;
+    }
+
+    if (minDim <= 1024) {
+        Eigen::MatrixXd G = (m <= n) ? Eigen::MatrixXd(M * M.transpose()) : Eigen::MatrixXd(M.transpose() * M);
+        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(G, Eigen::EigenvaluesOnly);
+        if (es.info() != Eigen::Success) return 0;
+        const double maxEig = std::max(0.0, es.eigenvalues()(minDim - 1));
+        if (!std::isfinite(maxEig) || maxEig <= 0.0) return 0;
+        const double svMax = std::sqrt(maxEig);
+        const double tol = svMax * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
+        int effRank = 0;
+        for (Eigen::Index i = 0; i < minDim; ++i) {
+            if (std::sqrt(std::max(0.0, es.eigenvalues()(i))) > tol) ++effRank;
+        }
+        return effRank;
+    }
+
+    // Deterministic subspace probe for very large dense matrices.
+    const Eigen::Index probeCols = std::min<Eigen::Index>(n, 64);
+    Eigen::MatrixXd Q = deterministicDctBasis(n, probeCols);
+    for (int it = 0; it < 2; ++it) {
+        Eigen::MatrixXd Y = M * Q;
+        Eigen::MatrixXd Z = M.transpose() * Y;
+        Eigen::HouseholderQR<Eigen::MatrixXd> qr(Z);
+        Q = qr.householderQ() * Eigen::MatrixXd::Identity(n, probeCols);
+    }
+    Eigen::MatrixXd B = M * Q;
+    Eigen::BDCSVD<Eigen::MatrixXd> svd(B);
+    const Eigen::VectorXd& sv = svd.singularValues();
+    if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return 0;
+    const double tol = sv(0) * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
+    int effRank = 0;
+    for (Eigen::Index i = 0; i < sv.size(); ++i) {
+        if (sv(i) > tol) ++effRank;
+    }
+    return effRank;
 }
 
 // Compute truncated rank-k SVD of a dense matrix T [m x n] (using exact BDCSVD when
@@ -132,12 +242,17 @@ LowRankFactor truncateDenseMatrix(const RowMatrixXd& T, int maxRank) {
         Eigen::MatrixXd Td = T;
         Eigen::BDCSVD<Eigen::MatrixXd> svd(Td, Eigen::ComputeThinU | Eigen::ComputeThinV);
         const Eigen::VectorXd& sv = svd.singularValues();
-        const double tol = sv.size() > 0 ? sv(0) * 1e-12 : 0.0;
+        const double svMax = (sv.size() > 0 && std::isfinite(sv(0))) ? sv(0) : 0.0;
+        const double tol = svMax > 0.0
+            ? svMax * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon())
+            : 0.0;
         int effRank = 0;
-        for (int i = 0; i < targetRank; ++i) {
-            if (sv(i) > tol) ++effRank;
+        if (svMax > 0.0) {
+            for (int i = 0; i < targetRank; ++i) {
+                if (sv(i) > tol) ++effRank;
+            }
         }
-        if (effRank == 0) effRank = 1;
+        require(effRank > 0, "Dense transport operator has zero numerical rank");
         Eigen::VectorXd sqrtS(effRank);
         for (int i = 0; i < effRank; ++i) sqrtS(i) = std::sqrt(std::max(0.0, sv(i)));
         LowRankFactor out;
@@ -159,12 +274,17 @@ LowRankFactor truncateDenseMatrix(const RowMatrixXd& T, int maxRank) {
     Eigen::MatrixXd B = T * Q; // [m x oversample]
     Eigen::BDCSVD<Eigen::MatrixXd> svd(B, Eigen::ComputeThinU | Eigen::ComputeThinV);
     const Eigen::VectorXd& sv = svd.singularValues();
-    const double tol = sv.size() > 0 ? sv(0) * 1e-12 : 0.0;
+    const double svMax = (sv.size() > 0 && std::isfinite(sv(0))) ? sv(0) : 0.0;
+    const double tol = svMax > 0.0
+        ? svMax * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon())
+        : 0.0;
     int effRank = 0;
-    for (int i = 0; i < targetRank && i < int(sv.size()); ++i) {
-        if (sv(i) > tol) ++effRank;
+    if (svMax > 0.0) {
+        for (int i = 0; i < targetRank && i < int(sv.size()); ++i) {
+            if (sv(i) > tol) ++effRank;
+        }
     }
-    if (effRank == 0) effRank = 1;
+    require(effRank > 0, "Dense transport operator has zero numerical rank");
     Eigen::VectorXd sqrtS(effRank);
     for (int i = 0; i < effRank; ++i) sqrtS(i) = std::sqrt(std::max(0.0, sv(i)));
 
@@ -233,6 +353,13 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
     require(std::isfinite(maxCond) && maxCond >= 1.0, "maxConditionNumber must be finite and >= 1");
     require(X.allFinite() && Y.allFinite(), "Non-finite value in calibration activations");
 
+    const double xNormSq = X.squaredNorm();
+    const double yNormSq = Y.squaredNorm();
+    require(std::isfinite(xNormSq) && xNormSq > 0.0,
+            "Calibration input activations have zero signal/energy");
+    require(std::isfinite(yNormSq) && yNormSq > 0.0,
+            "Calibration target activations have zero signal/energy");
+
     Eigen::VectorXd invScale;
     RowMatrixXd Xeff;
     const RowMatrixXd* Xptr = &X;
@@ -249,6 +376,9 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
         Xptr = &Xeff;
     }
     const RowMatrixXd& Xw = *Xptr;
+    const double xwNormSq = Xw.squaredNorm();
+    require(std::isfinite(xwNormSq) && xwNormSq > 0.0,
+            "Whitened calibration activations have zero signal/energy");
 
     RidgeDirectionResult out;
     const bool useDual = (N < dIn);
@@ -261,6 +391,22 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
         Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(K, Eigen::EigenvaluesOnly);
         require(es.info() == Eigen::Success, "Eigenvalue computation failed on activation Gram matrix");
         const double maxEig = std::max(0.0, es.eigenvalues()(N - 1));
+        require(std::isfinite(maxEig) && maxEig > 0.0,
+                "Calibration activations have zero spectral energy (rank-0 Gram matrix)");
+        const double gramTol = maxEig * std::max(double(N), double(dIn)) * std::numeric_limits<double>::epsilon();
+        int xRank = 0;
+        for (Eigen::Index i = 0; i < N; ++i) {
+            if (es.eigenvalues()(i) > gramTol) ++xRank;
+        }
+        require(xRank > 0, "Calibration activations have zero numerical rank");
+
+        // Verify non-zero cross-covariance ||Xw^T Y||_F^2 = tr((Xw Xw^T)(Y Y^T))
+        const Eigen::MatrixXd Ky = Y * Y.transpose();
+        const double crossCovNormSq = (K.array() * Ky.array()).sum();
+        const double scaleRefSq = xwNormSq * yNormSq;
+        require(std::isfinite(crossCovNormSq) && crossCovNormSq > scaleRefSq * 1e-24,
+                "Calibration activations have zero or degenerate cross-covariance");
+
         const double cond = (maxEig + lambda) / lambda;
         require(std::isfinite(cond) && cond <= maxCond,
                 QStringLiteral("Ridge system is ill-conditioned (cond=%1 > max=%2); increase lambda")
@@ -289,7 +435,9 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
             out.map = out.left * out.right.transpose();
         } else {
             out.map = unwhitenedXt * W;
-            out.effectiveRank = int(std::min({N, dIn, dOut}));
+            out.effectiveRank = measureFactoredNumericalRank(unwhitenedXt, W.transpose());
+            require(out.effectiveRank > 0,
+                    "Fitted dual Ridge transport operator has zero measured numerical rank");
         }
     } else {
         // Primal normal equations:
@@ -302,9 +450,19 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
             require(es.info() == Eigen::Success, "Eigenvalue computation failed on primal Gram matrix");
             minEig = std::max(0.0, es.eigenvalues()(0));
             maxEig = std::max(0.0, es.eigenvalues()(dIn - 1));
+            require(std::isfinite(maxEig) && maxEig > 0.0,
+                    "Calibration activations have zero spectral energy (rank-0 Gram matrix)");
+            const double gramTol = maxEig * std::max(double(N), double(dIn)) * std::numeric_limits<double>::epsilon();
+            int xRank = 0;
+            for (Eigen::Index i = 0; i < dIn; ++i) {
+                if (es.eigenvalues()(i) > gramTol) ++xRank;
+            }
+            require(xRank > 0, "Calibration activations have zero numerical rank");
         } else {
             maxEig = estimateLargestEigenvalueSym(G);
             minEig = 0.0;
+            require(std::isfinite(maxEig) && maxEig > 0.0,
+                    "Calibration activations have zero spectral energy (rank-0 Gram matrix)");
         }
         const double cond = (maxEig + lambda) / (minEig + lambda);
         require(std::isfinite(cond) && cond <= maxCond,
@@ -314,10 +472,15 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
         out.conditionNumber = cond;
         out.maxSingularValue = std::sqrt(maxEig);
 
+        Eigen::MatrixXd rhs = Xw.transpose() * Y;
+        const double crossCovNormSq = rhs.squaredNorm();
+        const double scaleRefSq = xwNormSq * yNormSq;
+        require(std::isfinite(crossCovNormSq) && crossCovNormSq > scaleRefSq * 1e-24,
+                "Calibration activations have zero or degenerate cross-covariance");
+
         G.diagonal().array() += lambda;
         Eigen::LLT<Eigen::MatrixXd> llt(G);
         require(llt.info() == Eigen::Success, "Cholesky factorization failed on regularized primal Gram matrix");
-        Eigen::MatrixXd rhs = Xw.transpose() * Y;
         Eigen::MatrixXd Tw = llt.solve(rhs);
         require(Tw.allFinite(), "Non-finite solution in primal Ridge solve");
 
@@ -330,11 +493,16 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
             out.right = std::move(fac.right);
             out.map = out.left * out.right.transpose();
         } else {
-            out.effectiveRank = int(std::min(dIn, dOut));
+            out.effectiveRank = measureDenseNumericalRank(out.map);
+            require(out.effectiveRank > 0,
+                    "Fitted primal Ridge transport operator has zero measured numerical rank");
         }
     }
 
-    require(out.map.allFinite(), "Fitted Ridge transport operator contains non-finite values");
+    require(out.map.allFinite() && out.map.squaredNorm() > 0.0,
+            "Fitted Ridge transport operator is non-finite or identically zero");
+    require(out.effectiveRank > 0 && out.maxSingularValue > 0.0,
+            "Fitted Ridge transport operator must have positive measured rank and singular value");
     return out;
 }
 
@@ -413,6 +581,9 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
     require(N > 0 && hTgt.rows() == N, "Source and target activations must have equal non-zero sample count");
     require(dSrc > 0 && dSrc <= MAX_ALIGN_DIM && dTgt > 0 && dTgt <= MAX_ALIGN_DIM,
             "Activation hidden dimensions outside [1, 8192]");
+    require(hSrc.allFinite() && hTgt.allFinite(), "Non-finite value in calibration activations");
+    require(hSrc.squaredNorm() > 0.0 && hTgt.squaredNorm() > 0.0,
+            "Calibration activations must contain non-zero signal energy in both source and target");
 
     // Output map: T_out = (H_src^T H_src + lambda I)^{-1} H_src^T H_tgt  [dSrc x dTgt]
     // (or explicitly diagonal-RMS-whitened when opts.whiten == true)
@@ -421,6 +592,11 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
     // Input map: T_in = (H_tgt^T H_tgt + lambda I)^{-1} H_tgt^T H_src    [dTgt x dSrc]
     // Stored as P = T_in^T [dSrc x dTgt] so alignedGate = srcGate * P and alignedUp = srcUp * P.
     auto inSol = solveRidgeDirection(hTgt, hSrc, opts.lambda, opts.maxConditionNumber, opts.maxRank, opts.whiten);
+
+    require(outSol.effectiveRank > 0 && inSol.effectiveRank > 0,
+            "Whitened Ridge alignment requires positive measured numerical rank in both directions");
+    require(outSol.maxSingularValue > 0.0 && inSol.maxSingularValue > 0.0,
+            "Whitened Ridge alignment requires positive activation singular values in both directions");
 
     BasisAlignmentOperator op;
     op.mode = AlignmentMode::WhitenedRidge;

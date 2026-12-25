@@ -2005,7 +2005,7 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "updated-post-integration",
+      "decision": "preserve-exact; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/CMakeLists.txt",
         "mode": "100644",
@@ -2031,7 +2031,7 @@
       "sha": "986ec175c6f512916ed198d2d932c66623d194e9",
       "mode": "100755",
       "size": 949,
-      "decision": "updated-post-integration",
+      "decision": "preserve-exact; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/build-linux-local.sh",
         "mode": "100755",
@@ -2075,8 +2075,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27158,
-        "sha": "b8ee06e3fc99c1aabb53e80540d2473c4ca86896"
+        "size": 28576,
+        "sha": "cf5fe4efd011b045c74d5226639ab35e6fd42600"
       }
     },
     {
@@ -2626,8 +2626,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2365,
-        "sha": "e7154f1728c48105297e1b592f3145e77eb0eebc"
+        "size": 2391,
+        "sha": "976c30533d233a6a4aaecd5567a34a5c18916439"
       }
     },
     {
@@ -2693,8 +2693,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -2877,8 +2877,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34663,
-        "sha": "8eab527b08e035a2687c44e928d687b9a4a9d3e4"
+        "size": 34699,
+        "sha": "2c0f8af17642a1aecb6cc15f5cf2f4b6e6b7d39e"
       }
     },
     {
@@ -2906,12 +2906,12 @@
       "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2",
       "mode": "100644",
       "size": 4167,
-      "decision": "preserve-modified",
+      "decision": "preserve-exact; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/src/derived-reader.inc",
         "mode": "100644",
-        "size": 7848,
-        "sha": "8f7a057ddbd9b6374abd07f0b4ecf3a2cb9c8071"
+        "size": 7917,
+        "sha": "2f338f8de6fba48fb78dc81639879d09d29463a5"
       }
     },
     {
@@ -3224,8 +3224,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -3251,8 +3251,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 71121,
-        "sha": "8f627007bb51fb52e558b09e8d345fe7faa6ed98"
+        "size": 72659,
+        "sha": "03b6a390659a5fadde683ba9f896736c6edb3435"
       }
     },
     {
@@ -3658,8 +3658,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85804,
-        "sha": "504488abb9b2073fb04c002bfee0a83bc72236bf"
+        "size": 85840,
+        "sha": "fd513e1263a9a9ec230b737b0215f12a2c279267"
       }
     },
     {
@@ -3671,8 +3671,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -3781,8 +3781,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32112,
-        "sha": "fd5c67121e1aa4812e954d3a4a54dcf58e5ea42c"
+        "size": 33508,
+        "sha": "9958497e9141a9dbf9be5739dbf0d032b3703113"
       }
     },
     {
@@ -4478,7 +4478,7 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "updated-post-integration",
+      "decision": "exact-accepted-native; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/CMakeLists.txt",
         "mode": "100644",
@@ -4504,7 +4504,7 @@
       "sha": "986ec175c6f512916ed198d2d932c66623d194e9",
       "mode": "100755",
       "size": 949,
-      "decision": "updated-post-integration",
+      "decision": "exact-accepted-native; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/build-linux-local.sh",
         "mode": "100755",
@@ -4562,8 +4562,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27158,
-        "sha": "b8ee06e3fc99c1aabb53e80540d2473c4ca86896"
+        "size": 28576,
+        "sha": "cf5fe4efd011b045c74d5226639ab35e6fd42600"
       }
     },
     {
@@ -5304,8 +5304,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2365,
-        "sha": "e7154f1728c48105297e1b592f3145e77eb0eebc"
+        "size": 2391,
+        "sha": "976c30533d233a6a4aaecd5567a34a5c18916439"
       }
     },
     {
@@ -5371,8 +5371,8 @@
       "current": {
         "path": "studio-native/src/action-picker.inc",
         "mode": "100644",
-        "size": 18355,
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c"
+        "size": 18676,
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae"
       }
     },
     {
@@ -5558,8 +5558,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34663,
-        "sha": "8eab527b08e035a2687c44e928d687b9a4a9d3e4"
+        "size": 34699,
+        "sha": "2c0f8af17642a1aecb6cc15f5cf2f4b6e6b7d39e"
       }
     },
     {
@@ -5587,12 +5587,12 @@
       "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2",
       "mode": "100644",
       "size": 4167,
-      "decision": "modified-accepted-native",
+      "decision": "exact-accepted-native; updated in PR #143 (native basis alignment)",
       "current": {
         "path": "studio-native/src/derived-reader.inc",
         "mode": "100644",
-        "size": 7848,
-        "sha": "8f7a057ddbd9b6374abd07f0b4ecf3a2cb9c8071"
+        "size": 7917,
+        "sha": "2f338f8de6fba48fb78dc81639879d09d29463a5"
       }
     },
     {
@@ -5965,8 +5965,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4714,
-        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
+        "size": 5275,
+        "sha": "e1292318acffefc0adef82c985af5938a73add47"
       }
     },
     {
@@ -6068,8 +6068,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 71121,
-        "sha": "8f627007bb51fb52e558b09e8d345fe7faa6ed98"
+        "size": 72659,
+        "sha": "03b6a390659a5fadde683ba9f896736c6edb3435"
       }
     },
     {
@@ -6473,8 +6473,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85804,
-        "sha": "504488abb9b2073fb04c002bfee0a83bc72236bf"
+        "size": 85840,
+        "sha": "fd513e1263a9a9ec230b737b0215f12a2c279267"
       }
     },
     {
@@ -6486,8 +6486,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11598,
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
+        "size": 11704,
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
       }
     },
     {
@@ -6604,8 +6604,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32112,
-        "sha": "fd5c67121e1aa4812e954d3a4a54dcf58e5ea42c"
+        "size": 33508,
+        "sha": "9958497e9141a9dbf9be5739dbf0d032b3703113"
       }
     },
     {
@@ -10966,8 +10966,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 14128,
-          "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73"
+          "size": 27947,
+          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba"
         }
       ]
     },
@@ -10983,8 +10983,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 94611,
-          "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300"
+          "size": 100754,
+          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa"
         }
       ]
     },
@@ -11255,8 +11255,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 33812,
-          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
+          "size": 39856,
+          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae"
         }
       ]
     },
@@ -11272,8 +11272,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 109380,
-          "sha": "bdd52654298cc4f1fd9840825be7109ce62c2289"
+          "size": 109072,
+          "sha": "2805fba4851ad3c83a04455ff17122dd0416a251"
         }
       ]
     },
@@ -11340,8 +11340,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14654,
-          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
+          "size": 32383,
+          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf"
         }
       ]
     },
@@ -11357,8 +11357,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 94802,
+          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
         }
       ]
     },
@@ -11952,8 +11952,8 @@
         {
           "path": "src/core/tensorIO.ts",
           "mode": "100644",
-          "size": 17709,
-          "sha": "f3a101fd743653b3e9c3425cb6fa36b6f2119229"
+          "size": 34465,
+          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b"
         }
       ]
     },
@@ -12724,16 +12724,40 @@
       "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
     },
     {
-      "path": "src/core/nativeAlignmentArtifact.ts",
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
       "mode": "100644",
-      "size": 13274,
-      "sha": "e788f1fe0c196a4dc2803fb1a5ecf7d529aa64fc"
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
     },
     {
       "path": "src/core/nativeAlignmentArtifact.test.ts",
       "mode": "100644",
       "size": 16268,
       "sha": "6c5093614d75eb2ee3b30e64ce541481af55c24b"
+    },
+    {
+      "path": "src/core/nativeAlignmentArtifact.ts",
+      "mode": "100644",
+      "size": 13274,
+      "sha": "e788f1fe0c196a4dc2803fb1a5ecf7d529aa64fc"
     },
     {
       "path": "studio-native/docs/BASIS-ALIGNMENT.md",
@@ -12744,20 +12768,20 @@
     {
       "path": "studio-native/src/alignment-core.inc",
       "mode": "100644",
-      "size": 29410,
-      "sha": "24d4acaef0ea2e9a4e62f733d1179c9ed6f3a8e3"
+      "size": 29586,
+      "sha": "1a41b00e4ed5e245b360a9fc68b8e9373cce8f18"
     },
     {
       "path": "studio-native/src/alignment-tests.inc",
       "mode": "100644",
-      "size": 22597,
-      "sha": "ef6728254b212b9262e96f6a82a56f7f2225e4b1"
+      "size": 29781,
+      "sha": "40ece43290208fb385575e42f9034df5398df618"
     },
     {
       "path": "studio-native/src/basis-alignment.cpp",
       "mode": "100644",
-      "size": 32181,
-      "sha": "f7e055a6920dba0e5eef689f285de3b50bf7de08"
+      "size": 40517,
+      "sha": "571c1042b8004ba0beb073bb169dd6ec2f39c985"
     },
     {
       "path": "studio-native/src/basis-alignment.hpp",

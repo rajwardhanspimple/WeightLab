@@ -105,6 +105,62 @@ void verifyBasisAlignment(const QString& tmpDir) {
         threw = false;
         try { fitWhitenedRidgeAlignment(Hill, Hill.leftCols(4), strictCondWhitened); } catch (...) { threw = true; }
         assertTest(threw, "Whitened Ridge rejects ill-conditioned system exceeding maxConditionNumber");
+
+        // Regression: single all-zero paired row (dual path N=1 < d) must fail closed
+        // for both whitened and unwhitened Ridge (never emit a verified operator).
+        RowMat Zsrc1 = RowMat::Zero(1, 8);
+        RowMat Ztgt1 = RowMat::Zero(1, 4);
+        for (bool wh : {true, false}) {
+            AlignmentOptions zOpts;
+            zOpts.lambda = 1e-2;
+            zOpts.whiten = wh;
+            threw = false;
+            try { fitWhitenedRidgeAlignment(Zsrc1, Ztgt1, zOpts); } catch (...) { threw = true; }
+            assertTest(threw, wh
+                ? "Whitened Ridge fails closed on single all-zero paired row"
+                : "Tikhonov Ridge fails closed on single all-zero paired row");
+        }
+
+        // Regression: multi-row all-zero (primal path N >= d) and one-sided zero inputs fail closed
+        RowMat Zprimal = RowMat::Zero(6, 4);
+        RowMat NZprimal = RowMat::Identity(6, 4);
+        threw = false;
+        try { fitWhitenedRidgeAlignment(Zprimal, Zprimal, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge fails closed on primal all-zero calibration inputs");
+
+        threw = false;
+        try { fitWhitenedRidgeAlignment(NZprimal, Zprimal, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge fails closed when target calibration activations are all-zero");
+
+        threw = false;
+        try { fitWhitenedRidgeAlignment(Zprimal, NZprimal, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge fails closed when source calibration activations are all-zero");
+
+        // Regression: non-zero src and non-zero tgt with zero cross-covariance (H_src^T H_tgt == 0)
+        // must fail closed in both dual (N < d) and primal (N >= d) paths and with maxRank truncation.
+        RowMat OrthSrcDual = RowMat::Zero(2, 6);
+        RowMat OrthTgtDual = RowMat::Zero(2, 4);
+        OrthSrcDual(0, 0) = 1.0;
+        OrthTgtDual(1, 0) = 1.0;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(OrthSrcDual, OrthTgtDual, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Dual Ridge fails closed on zero cross-covariance calibration inputs");
+
+        AlignmentOptions truncOpts = okOpts;
+        truncOpts.maxRank = 2;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(OrthSrcDual, OrthTgtDual, truncOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Truncated dual Ridge fails closed on zero cross-covariance calibration inputs");
+
+        RowMat OrthSrcPrimal = RowMat::Zero(6, 4);
+        RowMat OrthTgtPrimal = RowMat::Zero(6, 4);
+        OrthSrcPrimal(0, 0) = 1.0;
+        OrthSrcPrimal(1, 1) = 1.0;
+        OrthTgtPrimal(2, 0) = 1.0;
+        OrthTgtPrimal(3, 1) = 1.0;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(OrthSrcPrimal, OrthTgtPrimal, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Primal Ridge fails closed on zero cross-covariance calibration inputs");
     }
 
     // 2b. Explicit diagonal RMS whitening behavior and accurate whitening labels
@@ -381,6 +437,78 @@ void verifyBasisAlignment(const QString& tmpDir) {
         bool moexTamperRejected = false;
         try { loadModel(tamperedMoexPath); } catch (...) { moexTamperRejected = true; }
         assertTest(moexTamperRejected, "Tampered MOEX v7 payload fails closed");
+
+        // Regression: single all-zero paired row JSON fails closed end-to-end in alignExpertOffline
+        {
+            QJsonArray zSrcRow, zTgtRow;
+            for (int j = 0; j < Hsrc; ++j) zSrcRow.append(0.0);
+            for (int j = 0; j < Htgt; ++j) zTgtRow.append(0.0);
+            const QString zeroActPath = QDir(tmpDir).filePath("align-zero-activations.json");
+            putNew(zeroActPath, QJsonDocument(QJsonObject{
+                {"src", QJsonArray{zSrcRow}},
+                {"tgt", QJsonArray{zTgtRow}}
+            }).toJson(QJsonDocument::Compact));
+            bool zeroOfflineRejected = false;
+            try {
+                alignExpertOffline(
+                    srcPath, tgtPath,
+                    QDir(tmpDir).filePath("aligned-zero-fail.safetensors"),
+                    QDir(tmpDir).filePath("aligned-zero-fail.json"),
+                    "whitened-ridge", zeroActPath, 1e-2, 0, "F32", {});
+            } catch (...) {
+                zeroOfflineRejected = true;
+            }
+            assertTest(zeroOfflineRejected, "alignExpertOffline fails closed on single all-zero paired activation row");
+        }
+
+        // Regression: mismatched alignmentMode + basisCorrespondence pairs in MOEX v7
+        // (with otherwise valid manifest SHA-256 and valid chunk SHA-256s) must be rejected by readAlignedMoexModel.
+        {
+            const QByteArray goodMoex = readBytes(outMoex);
+            const quint32 origManifestLen = qFromLittleEndian<quint32>(
+                reinterpret_cast<const uchar*>(goodMoex.constData() + 8));
+            const QByteArray payload = goodMoex.mid(64 + int(origManifestLen));
+            const QJsonObject baseManifest = QJsonDocument::fromJson(goodMoex.mid(64, int(origManifestLen))).object();
+
+            auto writeMutatedMoex = [&](const QString& fname, const QString& modeVal, const QString& basisVal) {
+                QJsonObject m = baseManifest;
+                m["alignmentMode"] = modeVal;
+                m["basisCorrespondence"] = basisVal;
+                const QByteArray json = QJsonDocument(m).toJson(QJsonDocument::Compact);
+                const QByteArray manifestSha = QCryptographicHash::hash(json, QCryptographicHash::Sha256);
+                QByteArray prefix(64, '\0');
+                std::memcpy(prefix.data(), "MOEX\x07", 5);
+                qToLittleEndian<quint32>(quint32(json.size()), reinterpret_cast<uchar*>(prefix.data() + 8));
+                std::memcpy(prefix.data() + 12, manifestSha.constData(), 32);
+                const QString path = QDir(tmpDir).filePath(fname);
+                putNew(path, prefix + json + payload);
+                return path;
+            };
+
+            const QString badPair1 = writeMutatedMoex(
+                "moex-bad-pair-svd-whitened.moex", "weight_space_svd", "verified-whitened-ridge");
+            bool rej1 = false;
+            try { loadModel(badPair1); } catch (...) { rej1 = true; }
+            assertTest(rej1, "MOEX v7 rejects weight_space_svd paired with verified-whitened-ridge");
+
+            const QString badPair2 = writeMutatedMoex(
+                "moex-bad-pair-svd-tikhonov.moex", "weight_space_svd", "verified-tikhonov-ridge");
+            bool rej2 = false;
+            try { loadModel(badPair2); } catch (...) { rej2 = true; }
+            assertTest(rej2, "MOEX v7 rejects weight_space_svd paired with verified-tikhonov-ridge");
+
+            const QString badPair3 = writeMutatedMoex(
+                "moex-bad-pair-ridge-uncal.moex", "whitened_ridge", "weight-space-only (uncalibrated basis rotation ambiguity)");
+            bool rej3 = false;
+            try { loadModel(badPair3); } catch (...) { rej3 = true; }
+            assertTest(rej3, "MOEX v7 rejects whitened_ridge paired with weight-space-only label");
+
+            const QString goodSvdPair = writeMutatedMoex(
+                "moex-good-pair-svd.moex", "weight_space_svd", "weight-space-only (uncalibrated basis rotation ambiguity)");
+            const Model goodSvdModel = loadModel(goodSvdPair);
+            assertTest(goodSvdModel.alignedExpert && goodSvdModel.format == "MOEX v7",
+                       "MOEX v7 accepts valid weight_space_svd + weight-space-only pair");
+        }
 
         // Reload MOEX v7 as an input to alignExpertOffline (full input->output MOEX round-trip)
         const QString outMoexRoundTrip = QDir(tmpDir).filePath("aligned-roundtrip.safetensors");

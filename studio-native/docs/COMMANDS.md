@@ -238,6 +238,30 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Compare Kimi budgets to original Qwen3.6 slot. [Offline guide](KIMI-QWEN36-COMPATIBILITY.md).
 
+## Write a new file
+
+### Capture token-embedding proxy activations (audit-only)
+
+    weightlab-studio --capture-target-activations TARGET.safetensors LAYER DATASET.json NEW_ACTIVATIONS.json
+
+**Result:** weightlab.authentic-activations/1 tagged captureSource=token-embedding-proxy (precedingTransformerExecuted=false, stagingEligible=false) bound to checkpoint and dataset SHA-256.
+
+**Limit:** Reads embed_tokens with optional layernorm and skips preceding transformer execution; native staging remains disabled for proxy-only captures.
+
+**In Studio:** Console-only QA. [Offline guide](KIMI-LOCAL-SWIGLU-FOLD.md).
+
+### Fold Kimi expert into native local SwiGLU
+
+    weightlab-studio --fold-kimi-local-swiglu CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin TARGET.safetensors LAYER SLOT ACTIVATIONS.json MAX_REL_L2 prefix|spread [NEW_STAGED.safetensors]
+
+**Result:** weightlab.kimi-local-swiglu-fold-receipt/1 with empirical norm calibration, non-additivity bounds, held-out BF16 verification and optional byte-isolated SafeTensors staging.
+
+**Limit:** Finite-domain approximation only; staging requires real target-layer captured inputs (captureSource=target-layer-forward, precedingTransformerExecuted=true) and independently held-out examples; proxy captures keep staging disabled.
+
+**In Studio:** Fold Kimi expert into local native SwiGLU. [Offline guide](KIMI-LOCAL-SWIGLU-FOLD.md).
+
+## Run a fresh calculation
+
 ### Matched router policy bench for full Kimi wrappers
 
     weightlab-studio --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]
