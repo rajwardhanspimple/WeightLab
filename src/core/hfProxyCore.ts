@@ -1,4 +1,4 @@
-import { fetchHfRedirects, readBoundedBody, readExactRange } from "./hfTransport.js";
+import { fetchHfRedirects, readBoundedBody, readBoundedRangePrefix, readExactRange } from "./hfTransport.js";
 /**
  * Pure server-side Hugging Face SafeTensors HTTP Range streaming engine.
  * Streams real config.json, model.safetensors.index.json, binary SafeTensors headers,
@@ -59,6 +59,7 @@ function decodePackedFp4(
 export const HF_UPSTREAM_ORIGIN = 'https://huggingface.co';
 export const MAX_HF_SLICE_BYTES = 16 * 1024 * 1024; // 16 MiB cap per slice request
 const MAX_HEADER_BYTES = 128 * 1024 * 1024; // 128 MiB safety cap on SafeTensors JSON header
+const SHARD_HEADER_PROBE_BYTES = 64 * 1024; // 64 KiB speculative prefix probe (bytes=0-65535)
 const FETCH_TIMEOUT_MS = 25_000;
 const INDEX_FETCH_TIMEOUT_MS = 120_000; // 120s for ultra-scale 100+ MB SafeTensors index files (e.g. Kimi-K3.1-Pro 117.6 MB)
 
@@ -220,6 +221,7 @@ const inflightRepoLoads = new Map<string, Promise<CachedRepoIndex>>();
 const repoLoadProgress = new Map<string, HfRepoLoadProgress>();
 const repoLoadErrors = new Map<string, { error: string; failedAt: number }>();
 const shardHeaderCache = new Map<string, ParsedShardHeader>();
+const inflightShardHeaders = new Map<string, Promise<ParsedShardHeader>>();
 const MAX_SHARD_HEADER_CACHE = 400;
 type CachedTensorSlice = { bytes: Uint8Array; dtype: string; shape: number[]; totalBytes: number; shard: string };
 const tensorSliceCache = new Map<string, CachedTensorSlice>();
@@ -242,6 +244,7 @@ export function clearHfProxyCachesForTests(): void {
   repoLoadProgress.clear();
   repoLoadErrors.clear();
   shardHeaderCache.clear();
+  inflightShardHeaders.clear();
   tensorSliceCache.clear();
   inflightSliceFetches.clear();
 }
@@ -364,56 +367,87 @@ export async function fetchShardHeader(repo: string, shard: string): Promise<Par
   const cacheKey = `${safeRepo}::${safeShard}`;
   const cached = shardHeaderCache.get(cacheKey);
   if (cached) return cached;
+  const inflight = inflightShardHeaders.get(cacheKey);
+  if (inflight) return inflight;
 
-  await ensureRepoRevision(safeRepo);
-  const url = buildHfResolveUrl(safeRepo, safeShard);
-  const r0 = await fetchHfResilient(url, { Range: 'bytes=0-7' });
-  const prefix = await readExactRange(r0,0,8);
-  const lenBuf = prefix.bytes;
-  const dv = new DataView(lenBuf.buffer, lenBuf.byteOffset, lenBuf.byteLength);
-  const headerLenBig = dv.getBigUint64(0, true);
-  if (headerLenBig <= 0n || headerLenBig > BigInt(MAX_HEADER_BYTES)) {
-    throw new Error(`Invalid SafeTensors header size (${headerLenBig}) in ${safeShard}`);
-  }
-  const headerLen = Number(headerLenBig);
+  const job = (async (): Promise<ParsedShardHeader> => {
+    await ensureRepoRevision(safeRepo);
+    const url = buildHfResolveUrl(safeRepo, safeShard);
+    const probeEndInclusive = SHARD_HEADER_PROBE_BYTES - 1;
+    const r0 = await fetchHfResilient(url, { Range: `bytes=0-${probeEndInclusive}` });
+    const prefix = await readBoundedRangePrefix(r0, probeEndInclusive);
+    const dv = new DataView(prefix.bytes.buffer, prefix.bytes.byteOffset, 8);
+    const headerLenBig = dv.getBigUint64(0, true);
+    if (headerLenBig <= 0n || headerLenBig > BigInt(MAX_HEADER_BYTES)) {
+      throw new Error(`Invalid SafeTensors header size (${headerLenBig}) in ${safeShard}`);
+    }
+    const headerLen = Number(headerLenBig);
+    if (8 + headerLen > prefix.total) {
+      throw new Error(`Invalid SafeTensors header size (${headerLen}) in ${safeShard}`);
+    }
 
-  const r1 = await fetchHfResilient(url, { Range: `bytes=8-${8 + headerLen - 1}` });
-  const rawHeader=await readExactRange(r1,8,8+headerLen,prefix.total);
-  const hdrJson=parseJsonTextSafely<Record<string,unknown>>(new TextDecoder("utf-8",{fatal:true}).decode(rawHeader.bytes),"SafeTensors header ("+safeShard+")");
-  const entries: Record<string, SafeTensorHeaderEntry> = Object.create(null);
-  for (const [k, v] of Object.entries(hdrJson)) {
-    if (k === "__metadata__") continue;
-    if (!v || typeof v !== "object") throw new Error("Invalid remote tensor descriptor");
-    validateHfTensorName(k);
-    const rec = v as Partial<SafeTensorHeaderEntry>;
-    if (
-      typeof rec.dtype === 'string' &&
-      Array.isArray(rec.shape) &&
-      Array.isArray(rec.data_offsets) &&
-      rec.data_offsets.length === 2 && rec.shape.every(n=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0) && rec.data_offsets.every(n=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0) && rec.data_offsets[1]>=rec.data_offsets[0] && rec.data_offsets[1]<=prefix.total-8-headerLen
-    ) {
-      entries[k] = {
-        dtype: rec.dtype,
-        shape: rec.shape.map((n) => Number(n)),
-        data_offsets: [Number(rec.data_offsets[0]), Number(rec.data_offsets[1])],
-      };
-    } else throw new Error("Invalid remote tensor range or shape: "+k);
-  }
-  const nonEmpty=Object.values(entries).filter(e=>e.data_offsets[1]>e.data_offsets[0]).sort((a,b)=>a.data_offsets[0]-b.data_offsets[0]);
-  let previousEnd=0;for(const e of nonEmpty){if(e.data_offsets[0]<previousEnd)throw new Error("Overlapping remote tensor ranges");previousEnd=e.data_offsets[1];}
+    let headerBytes: Uint8Array;
+    if (8 + headerLen <= prefix.bytes.byteLength) {
+      headerBytes = prefix.bytes.subarray(8, 8 + headerLen);
+    } else {
+      const tailStart = prefix.bytes.byteLength;
+      const tailEndExclusive = 8 + headerLen;
+      const r1 = await fetchHfResilient(url, { Range: `bytes=${tailStart}-${tailEndExclusive - 1}` });
+      const tail = await readExactRange(r1, tailStart, tailEndExclusive, prefix.total);
+      headerBytes = new Uint8Array(headerLen);
+      const headPart = prefix.bytes.subarray(8);
+      headerBytes.set(headPart, 0);
+      headerBytes.set(tail.bytes, headPart.byteLength);
+    }
 
-  const parsed: ParsedShardHeader = {
-    shard: safeShard,
-    dataStart: 8 + headerLen,
-    totalBytes: prefix.total,
-    entries,
-  };
-  if (shardHeaderCache.size >= MAX_SHARD_HEADER_CACHE) {
-    const oldestKey = shardHeaderCache.keys().next().value;
-    if (oldestKey) shardHeaderCache.delete(oldestKey);
+    const hdrJson = parseJsonTextSafely<Record<string, unknown>>(
+      new TextDecoder("utf-8", { fatal: true }).decode(headerBytes),
+      "SafeTensors header (" + safeShard + ")",
+    );
+    const entries: Record<string, SafeTensorHeaderEntry> = Object.create(null);
+    for (const [k, v] of Object.entries(hdrJson)) {
+      if (k === "__metadata__") continue;
+      if (!v || typeof v !== "object") throw new Error("Invalid remote tensor descriptor");
+      validateHfTensorName(k);
+      const rec = v as Partial<SafeTensorHeaderEntry>;
+      if (
+        typeof rec.dtype === 'string' &&
+        Array.isArray(rec.shape) &&
+        Array.isArray(rec.data_offsets) &&
+        rec.data_offsets.length === 2 && rec.shape.every(n=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0) && rec.data_offsets.every(n=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0) && rec.data_offsets[1]>=rec.data_offsets[0] && rec.data_offsets[1]<=prefix.total-8-headerLen
+      ) {
+        entries[k] = {
+          dtype: rec.dtype,
+          shape: rec.shape.map((n) => Number(n)),
+          data_offsets: [Number(rec.data_offsets[0]), Number(rec.data_offsets[1])],
+        };
+      } else throw new Error("Invalid remote tensor range or shape: "+k);
+    }
+    const nonEmpty=Object.values(entries).filter(e=>e.data_offsets[1]>e.data_offsets[0]).sort((a,b)=>a.data_offsets[0]-b.data_offsets[0]);
+    let previousEnd=0;for(const e of nonEmpty){if(e.data_offsets[0]<previousEnd)throw new Error("Overlapping remote tensor ranges");previousEnd=e.data_offsets[1];}
+
+    const parsed: ParsedShardHeader = {
+      shard: safeShard,
+      dataStart: 8 + headerLen,
+      totalBytes: prefix.total,
+      entries,
+    };
+    if (shardHeaderCache.size >= MAX_SHARD_HEADER_CACHE) {
+      const oldestKey = shardHeaderCache.keys().next().value;
+      if (oldestKey) shardHeaderCache.delete(oldestKey);
+    }
+    shardHeaderCache.set(cacheKey, parsed);
+    return parsed;
+  })();
+
+  inflightShardHeaders.set(cacheKey, job);
+  try {
+    return await job;
+  } finally {
+    if (inflightShardHeaders.get(cacheKey) === job) {
+      inflightShardHeaders.delete(cacheKey);
+    }
   }
-  shardHeaderCache.set(cacheKey, parsed);
-  return parsed;
 }
 
 function readNum(obj: Record<string, unknown> | undefined, keys: string[]): number {

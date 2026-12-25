@@ -7,6 +7,7 @@ import {
   computeRealRouterMetricsFromSlice,
   computeSampledByteRms,
   fetchHfTensorSlice,
+  fetchShardHeader,
   getOrLoadHfRepoIndex,
   MAX_HF_SLICE_BYTES,
   parseJsonTextSafely,
@@ -425,6 +426,174 @@ test('hfProxyCore groups split-expert shards, streams >4 spanned experts cleanly
       assert.equal(allSixBytes[e * 64], (e + 1) * 0x11, `Expert ${e} byte must not be zero-filled`);
       assert.equal(allSixBytes[e * 64 + 63], (e + 1) * 0x11, `Expert ${e} tail byte must match`);
     }
+  } finally {
+    setHfProxyFetcherForTests(null);
+    clearHfProxyCachesForTests();
+  }
+});
+
+test('fetchShardHeader coalesces 6 concurrent cold-shard slice calls into one 64 KiB prefix Range request', async () => {
+  const repo = 'mock/Coalesce-Cold-Shard';
+  const shard1 = buildMockSafeTensorsShard([
+    { name: 'model.embed_tokens.weight', dtype: 'BF16', shape: [8, 8], bytes: new Uint8Array(128).fill(1) },
+    { name: 'model.layers.0.mlp.experts.0.gate_proj.weight', dtype: 'U8', shape: [4, 16], bytes: new Uint8Array(64).fill(1) },
+  ]);
+  const shard2 = buildMockSafeTensorsShard([
+    { name: 'model.layers.2.mlp.experts.0.gate_proj.weight', dtype: 'U8', shape: [4, 16], bytes: new Uint8Array(64).fill(2) },
+  ]);
+  const coldTensors = Array.from({ length: 6 }, (_, i) => ({
+    name: `model.layers.3.mlp.experts.${i + 1}.gate_proj.weight`,
+    dtype: 'U8',
+    shape: [4, 16],
+    bytes: new Uint8Array(64).fill(0x20 + i),
+  }));
+  const shard3Cold = buildMockSafeTensorsShard(coldTensors);
+  const shard4 = buildMockSafeTensorsShard([
+    { name: 'model.layers.3.mlp.experts.0.gate_proj.weight', dtype: 'U8', shape: [4, 16], bytes: new Uint8Array(64).fill(3) },
+    { name: 'model.layers.4.mlp.experts.0.gate_proj.weight', dtype: 'U8', shape: [4, 16], bytes: new Uint8Array(64).fill(4) },
+    { name: 'lm_head.weight', dtype: 'BF16', shape: [8, 8], bytes: new Uint8Array(128).fill(5) },
+  ]);
+
+  const weightMap: Record<string, string> = {
+    'model.embed_tokens.weight': 'model-00001-of-00004.safetensors',
+    'model.layers.0.mlp.experts.0.gate_proj.weight': 'model-00001-of-00004.safetensors',
+    'model.layers.2.mlp.experts.0.gate_proj.weight': 'model-00002-of-00004.safetensors',
+    'model.layers.3.mlp.experts.0.gate_proj.weight': 'model-00004-of-00004.safetensors',
+    'model.layers.4.mlp.experts.0.gate_proj.weight': 'model-00004-of-00004.safetensors',
+    'lm_head.weight': 'model-00004-of-00004.safetensors',
+  };
+  for (const t of coldTensors) {
+    weightMap[t.name] = 'model-00003-of-00004.safetensors';
+  }
+
+  const baseFetcher = createMockHfFetcher({
+    [`${repo}/resolve/main/config.json`]: JSON.stringify({
+      model_type: 'deepseek_v3',
+      num_hidden_layers: 5,
+      hidden_size: 32,
+      n_routed_experts: 7,
+      num_experts_per_tok: 2,
+    }),
+    [`${repo}/resolve/main/model.safetensors.index.json`]: JSON.stringify({ weight_map: weightMap }),
+    [`${repo}/resolve/main/model-00001-of-00004.safetensors`]: shard1,
+    [`${repo}/resolve/main/model-00002-of-00004.safetensors`]: shard2,
+    [`${repo}/resolve/main/model-00003-of-00004.safetensors`]: shard3Cold,
+    [`${repo}/resolve/main/model-00004-of-00004.safetensors`]: shard4,
+  });
+
+  const coldShardRanges: string[] = [];
+  setHfProxyFetcherForTests(async (input, init) => {
+    const url = new URL(input);
+    const range = new Headers(init?.headers).get('Range');
+    if (url.pathname.endsWith('/model-00003-of-00004.safetensors') && range) {
+      coldShardRanges.push(range);
+      // Yield a tick so all 6 concurrent callers collide while the header request is in flight
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    return baseFetcher(input, init);
+  });
+  clearHfProxyCachesForTests();
+
+  try {
+    await getOrLoadHfRepoIndex(repo);
+    assert.equal(coldShardRanges.length, 0, 'Cold shard must remain uncached after manifest load');
+
+    const slices = await Promise.all(
+      coldTensors.map((t) => fetchHfTensorSlice(repo, t.name, 0, 64)),
+    );
+    for (let i = 0; i < coldTensors.length; i++) {
+      assert.deepEqual(slices[i].bytes, coldTensors[i].bytes);
+    }
+
+    const prefixHeaderReqs = coldShardRanges.filter((r) => r === 'bytes=0-65535');
+    const secondHeaderReqs = coldShardRanges.filter((r) => /^bytes=(?:8|65536)-/.test(r));
+    assert.equal(prefixHeaderReqs.length, 1, 'Expected exactly 1 coalesced 64 KiB prefix header request');
+    assert.equal(secondHeaderReqs.length, 0, 'Expected 0 second header requests when header fits in 64 KiB');
+    assert.equal(coldShardRanges.length, 7, 'Expected 1 header request + 6 tensor slice requests');
+  } finally {
+    setHfProxyFetcherForTests(null);
+    clearHfProxyCachesForTests();
+  }
+});
+
+test('fetchShardHeader fetches only tail bytes=65536-... when SafeTensors header exceeds 65,528 bytes', async () => {
+  const repo = 'mock/Large-Header-Shard';
+  const shardName = 'model-00001-of-00001.safetensors';
+  // Build ~75 KiB JSON header with >700 tensors
+  const tensors = Array.from({ length: 750 }, (_, i) => ({
+    name: `model.layers.${Math.floor(i / 10)}.mlp.experts.${i % 10}.gate_proj_long_descriptor_name_${String(i).padStart(4, '0')}.weight`,
+    dtype: 'BF16',
+    shape: [2, 4],
+    bytes: new Uint8Array(16).fill(i & 0xff),
+  }));
+  const shardBytes = buildMockSafeTensorsShard(tensors);
+  const headerLen = Number(new DataView(shardBytes.buffer).getBigUint64(0, true));
+  assert.ok(headerLen > 65_528, `Expected headerLen (${headerLen}) > 65,528 bytes`);
+
+  const baseFetcher = createMockHfFetcher({
+    [`${repo}/resolve/main/${shardName}`]: shardBytes,
+  });
+  const recordedRanges: string[] = [];
+  setHfProxyFetcherForTests(async (input, init) => {
+    const range = new Headers(init?.headers).get('Range');
+    if (range) recordedRanges.push(range);
+    return baseFetcher(input, init);
+  });
+  clearHfProxyCachesForTests();
+
+  try {
+    const parsed = await fetchShardHeader(repo, shardName);
+    assert.deepEqual(recordedRanges, ['bytes=0-65535', `bytes=65536-${8 + headerLen - 1}`]);
+    assert.equal(parsed.shard, shardName);
+    assert.equal(parsed.dataStart, 8 + headerLen);
+    assert.equal(parsed.totalBytes, shardBytes.byteLength);
+    assert.equal(Object.keys(parsed.entries).length, tensors.length);
+    assert.deepEqual(parsed.entries[tensors[0].name], {
+      dtype: 'BF16',
+      shape: [2, 4],
+      data_offsets: [0, 16],
+    });
+    const lastIdx = tensors.length - 1;
+    assert.deepEqual(parsed.entries[tensors[lastIdx].name], {
+      dtype: 'BF16',
+      shape: [2, 4],
+      data_offsets: [lastIdx * 16, (lastIdx + 1) * 16],
+    });
+  } finally {
+    setHfProxyFetcherForTests(null);
+    clearHfProxyCachesForTests();
+  }
+});
+
+test('fetchShardHeader evicts failed in-flight promise so a subsequent retry succeeds', async () => {
+  const repo = 'mock/Retry-Eviction';
+  const shardName = 'model.safetensors';
+  const shardBytes = buildMockSafeTensorsShard([
+    { name: 'layers.0.weight', dtype: 'F32', shape: [4], bytes: new Uint8Array(16).fill(7) },
+  ]);
+  const baseFetcher = createMockHfFetcher({
+    [`${repo}/resolve/main/${shardName}`]: shardBytes,
+  });
+
+  let shardAttempts = 0;
+  setHfProxyFetcherForTests(async (input, init) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith(`/${shardName}`)) {
+      shardAttempts++;
+      if (shardAttempts === 1) {
+        return new Response('Internal Server Error', { status: 500 });
+      }
+    }
+    return baseFetcher(input, init);
+  });
+  clearHfProxyCachesForTests();
+
+  try {
+    await assert.rejects(() => fetchShardHeader(repo, shardName));
+    const retried = await fetchShardHeader(repo, shardName);
+    assert.equal(shardAttempts, 2);
+    assert.equal(retried.shard, shardName);
+    assert.deepEqual(retried.entries['layers.0.weight'].shape, [4]);
   } finally {
     setHfProxyFetcherForTests(null);
     clearHfProxyCachesForTests();
