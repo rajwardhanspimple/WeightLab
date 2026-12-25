@@ -10352,8 +10352,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34509,
-          "sha": "f2bfaeb234387b30b1946bc06687afdce24cddaa"
+          "size": 37345,
+          "sha": "381ce5050ac66a61bd28dfac182afc8420b0e58c"
         }
       ]
     },
@@ -10454,8 +10454,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30529,
-          "sha": "9f6ddd216900340e84ed64a15ceb60a123dc277b"
+          "size": 30474,
+          "sha": "61565f180b32d1fa1a7c0d44ddfa95acf975700f"
         }
       ]
     },
@@ -10624,8 +10624,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112276,
-          "sha": "1751800d2bfa6ef3ada3fe550f94ee8ab526eeec"
+          "size": 112345,
+          "sha": "730c170fc5c552cc073bfab7088694f7c13dded1"
         }
       ]
     },
@@ -10794,8 +10794,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 6255,
-          "sha": "6aa77b541b86ea1282ff4ad53ed7965b243ea617"
+          "size": 6965,
+          "sha": "8c6e5f8593494727a71d6a31494251e7115cd2e6"
         }
       ]
     },
@@ -12320,6 +12320,12 @@
       "mode": "100644",
       "size": 10831,
       "sha": "844cd9f1922fd03da08fcff8d2a98546ab16db55"
+    },
+    {
+      "path": "src/components/ModalDialog.tsx",
+      "mode": "100644",
+      "size": 4494,
+      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
     },
     {
       "path": "src/components/MoexContractReference.tsx",

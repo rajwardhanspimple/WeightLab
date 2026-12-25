@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -15,6 +15,7 @@ import {
 import { DistributionView } from './components/DistributionView';
 import { HeatmapCanvas } from './components/HeatmapCanvas';
 import { LeftExplorer } from './components/LeftExplorer';
+import { getFocusableElements } from './components/ModalDialog';
 import { NumericGrid } from './components/NumericGrid';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
@@ -81,6 +82,11 @@ export default function App() {
   const [leftPanel,setLeftPanel]=useState(true),[rightPanel,setRightPanel]=useState(true);
   const [compactPanel,setCompactPanel]=useState<'left'|'right'|null>(null);
   const [canvasFocus,setCanvasFocus]=useState(false);
+  const explorerToggleRef = useRef<HTMLButtonElement>(null);
+  const inspectorToggleRef = useRef<HTMLButtonElement>(null);
+  const explorerPanelRef = useRef<HTMLDivElement>(null);
+  const inspectorPanelRef = useRef<HTMLDivElement>(null);
+  const prevCompactPanelRef = useRef<'left' | 'right' | null>(null);
   useEffect(()=>{const resize=()=>setCompactStudio(window.innerWidth<1180);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const visibleLeft=!canvasFocus&&(compactStudio?compactPanel==='left':leftPanel),visibleRight=!canvasFocus&&(compactStudio?compactPanel==='right':rightPanel);
   const togglePane=(p:'left'|'right')=>{
@@ -176,13 +182,73 @@ export default function App() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
+  const compactDrawerOpen = workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
+
+  useEffect(() => {
+    const prevPanel = prevCompactPanelRef.current;
+    if (compactDrawerOpen && compactPanel) {
+      const panelEl = compactPanel === 'left' ? explorerPanelRef.current : inspectorPanelRef.current;
+      if (panelEl && prevPanel !== compactPanel) {
+        const focusables = getFocusableElements(panelEl);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        } else {
+          panelEl.focus();
+        }
+      }
+    } else if (prevPanel !== null && compactStudio && !canvasFocus && workspaceTab === 'studio') {
+      const toggleEl = prevPanel === 'left' ? explorerToggleRef.current : inspectorToggleRef.current;
+      if (toggleEl && toggleEl.isConnected) {
+        toggleEl.focus();
+      }
+    }
+    prevCompactPanelRef.current = compactDrawerOpen ? compactPanel : null;
+  }, [compactDrawerOpen, compactPanel, compactStudio, canvasFocus, workspaceTab]);
+
+  useEffect(() => {
+    if (!compactDrawerOpen || !compactPanel) return;
+    const panelEl = compactPanel === 'left' ? explorerPanelRef.current : inspectorPanelRef.current;
+    if (!panelEl) return;
+
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      if (document.querySelector('dialog[open]')) return;
+      const focusables = getFocusableElements(panelEl);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        panelEl.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || active === panelEl || !panelEl.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !panelEl.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleTab);
+    return () => window.removeEventListener('keydown', handleTab);
+  }, [compactDrawerOpen, compactPanel]);
+
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
+      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
+        if(document.querySelector('dialog[open]'))return;
+        e.preventDefault();
+        setCompactPanel(null);
+        return;
+      }
       const t=e.target as HTMLElement|null;
       if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
-      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){e.preventDefault();setCompactPanel(null);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
   },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
@@ -306,16 +372,16 @@ export default function App() {
               <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden" data-testid="studio-pane-shell">
                 <nav aria-label="Studio canvas and panels" className="h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 flex items-center gap-2 text-xs">
                   <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
-                  <button type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
-                  <button type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
+                  <button ref={explorerToggleRef} type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
+                  <button ref={inspectorToggleRef} type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
                   <div className="flex-1 min-w-0 truncate text-slate-400 font-mono" title={selectedTensorName??''}>{selectedTensorName??'Select a source tensor'}</div>
                   <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus} title="Alt+5 · Focus or restore canvas" onClick={()=>setCanvasFocus(v=>!v)} className="px-2 py-1 rounded border border-teal-700 text-teal-200 whitespace-nowrap">{canvasFocus?'Restore panels':'Focus canvas'}</button>
                 </nav>
                 <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
-                  <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
                     <LeftExplorer store={store} />
                   </div>
-                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+                <section data-testid="studio-center-stage" inert={compactDrawerOpen} className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
                   {/* Studio Lens Bar */}
                   <div className="h-11 shrink-0 px-3 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">
@@ -557,7 +623,7 @@ export default function App() {
                   </div>
                 </section>
 
-                <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
+                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
