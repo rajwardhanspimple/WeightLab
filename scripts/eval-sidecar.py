@@ -303,11 +303,18 @@ def run_transformers_backend(
     samples: List[Dict[str, str]],
     device: str,
     max_seq_len: int,
+    identity_path: Optional[Path] = None,
+    skip_identity_control: bool = False,
 ) -> Dict[str, Any]:
     """
     Runs unmodified Hugging Face Transformers AutoModelForCausalLM checkpoints on
     authentic dataset samples with read-only forward hooks to collect exact causal
     token NLLs, routing counts, and paired layer activations.
+
+    Runs the identity control arm independently (fresh model load + forward pass on
+    `identity_path` or `baseline_path`) unless `skip_identity_control=True`, in which
+    case identity control is explicitly marked unavailable rather than copying baseline
+    loss into the identity arm.
     """
     try:
         import torch
@@ -377,23 +384,52 @@ def run_transformers_backend(
         return group_results, layer_acts, layer_routes
 
     base_groups, base_acts, _ = eval_checkpoint(baseline_path)
+    ident_groups: Optional[List[Dict[str, Any]]] = None
+    id_ckpt = identity_path if identity_path is not None else baseline_path
+    if not skip_identity_control:
+        ident_groups, _, _ = eval_checkpoint(id_ckpt)
     cand_groups, cand_acts, _ = eval_checkpoint(candidate_path)
     if not base_groups or len(base_groups) != len(cand_groups):
         raise RuntimeError("Baseline and candidate produced mismatched group counts")
+    if ident_groups is not None and len(ident_groups) != len(base_groups):
+        raise RuntimeError("Baseline and identity control produced mismatched group counts")
+
+    groups_out: List[Dict[str, Any]] = []
+    for idx, (b, c) in enumerate(zip(base_groups, cand_groups)):
+        if b["id"] != c["id"] or b["scoredTokens"] != c["scoredTokens"]:
+            raise RuntimeError(f"Baseline and candidate group alignment mismatch at index {idx}")
+        entry: Dict[str, Any] = {
+            "id": b["id"],
+            "domain": b["domain"],
+            "scoredTokens": b["scoredTokens"],
+            "baselineNll": b["meanNll"],
+            "candidateNll": c["meanNll"],
+        }
+        if ident_groups is not None:
+            i = ident_groups[idx]
+            if i["id"] != b["id"] or i["scoredTokens"] != b["scoredTokens"]:
+                raise RuntimeError(f"Baseline and identity control group alignment mismatch at index {idx}")
+            entry["identityNll"] = i["meanNll"]
+        groups_out.append(entry)
+
+    identity_meta: Dict[str, Any] = (
+        {
+            "available": True,
+            "independentRun": True,
+            "checkpointPath": str(id_ckpt),
+        }
+        if not skip_identity_control
+        else {
+            "available": False,
+            "independentRun": False,
+            "reason": "Identity control skipped via --skip-identity-control; identity arm not evaluated.",
+        }
+    )
 
     return {
         "runtimeId": "pytorch-transformers-native",
-        "groups": [
-            {
-                "id": b["id"],
-                "domain": b["domain"],
-                "scoredTokens": b["scoredTokens"],
-                "baselineNll": b["meanNll"],
-                "identityNll": b["meanNll"],
-                "candidateNll": c["meanNll"],
-            }
-            for b, c in zip(base_groups, cand_groups)
-        ],
+        "identityControl": identity_meta,
+        "groups": groups_out,
         "layerActivations": [
             {
                 "layerIndex": l_idx,
@@ -413,10 +449,16 @@ def run_llama_cpp_backend(
     dataset_file: Path,
     llama_bin: str,
     samples: List[Dict[str, str]],
+    identity_path: Optional[Path] = None,
+    skip_identity_control: bool = False,
 ) -> Dict[str, Any]:
     """
     Invokes unmodified llama.cpp (`llama-perplexity`) on native GGUF checkpoints
     against the authentic dataset file and parses exact perplexity / mean NLL.
+
+    Runs an independent `llama-perplexity` invocation for the identity control arm
+    unless `skip_identity_control=True`, in which case identity control is explicitly
+    marked unavailable rather than copying baseline loss into the identity arm.
     """
     def eval_gguf(gguf_path: Path) -> float:
         cmd = [llama_bin, "-m", str(gguf_path), "-f", str(dataset_file)]
@@ -431,22 +473,144 @@ def run_llama_cpp_backend(
         return math.log(max(1.0, ppl))
 
     base_nll = eval_gguf(baseline_path)
+    id_ckpt = identity_path if identity_path is not None else baseline_path
+    ident_nll: Optional[float] = None if skip_identity_control else eval_gguf(id_ckpt)
     cand_nll = eval_gguf(candidate_path)
+
+    groups_out: List[Dict[str, Any]] = []
+    for s in samples:
+        entry: Dict[str, Any] = {
+            "id": s["id"],
+            "domain": s["domain"],
+            "scoredTokens": max(1, len(s["text"].split())),
+            "baselineNll": base_nll,
+            "candidateNll": cand_nll,
+        }
+        if ident_nll is not None:
+            entry["identityNll"] = ident_nll
+        groups_out.append(entry)
+
+    identity_meta: Dict[str, Any] = (
+        {
+            "available": True,
+            "independentRun": True,
+            "checkpointPath": str(id_ckpt),
+        }
+        if not skip_identity_control
+        else {
+            "available": False,
+            "independentRun": False,
+            "reason": "Identity control skipped via --skip-identity-control; identity arm not evaluated.",
+        }
+    )
+
     return {
         "runtimeId": f"llama.cpp ({Path(llama_bin).name})",
-        "groups": [
-            {
-                "id": s["id"],
-                "domain": s["domain"],
-                "scoredTokens": max(1, len(s["text"].split())),
-                "baselineNll": base_nll,
-                "identityNll": base_nll,
-                "candidateNll": cand_nll,
-            }
-            for s in samples
-        ],
+        "identityControl": identity_meta,
+        "groups": groups_out,
         "layerActivations": [],
     }
+
+
+def _is_finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _check_checkpoint_binding(
+    recorded: Any,
+    actual: Dict[str, Any],
+    label: str,
+) -> None:
+    if not isinstance(recorded, dict):
+        raise ValueError(
+            f"Unverified external scores rejected: missing {label} checkpoint provenance binding."
+        )
+    rec_cfg = recorded.get("configSha256")
+    if rec_cfg != actual["configSha256"]:
+        raise ValueError(
+            f"Unverified external scores rejected: {label} configSha256 mismatch "
+            f"(scores={rec_cfg!r}, actual={actual['configSha256']!r})."
+        )
+    actual_index = actual.get("shardIndexSha256")
+    rec_index = recorded.get("shardIndexSha256")
+    if actual_index is not None or rec_index is not None:
+        if rec_index != actual_index:
+            raise ValueError(
+                f"Unverified external scores rejected: {label} shardIndexSha256 mismatch "
+                f"(scores={rec_index!r}, actual={actual_index!r})."
+            )
+    rec_shards = recorded.get("shardHashes")
+    if not isinstance(rec_shards, dict) or rec_shards != actual["shardHashes"]:
+        raise ValueError(
+            f"Unverified external scores rejected: {label} shardHashes do not match actual checkpoint shards."
+        )
+
+
+def validate_external_scores_binding(
+    eval_data: Any,
+    dataset: str,
+    dataset_sha: str,
+    samples: List[Dict[str, str]],
+    base_prov: Dict[str, Any],
+    cand_prov: Dict[str, Any],
+) -> None:
+    """
+    Binds imported `--backend external-scores` payloads to the actual hashed baseline
+    checkpoint, candidate checkpoint, and authentic dataset cohort before allowing
+    a verified receipt or BYOT v2 bundle to be emitted. Fails closed on any mismatch.
+    """
+    if not isinstance(eval_data, dict):
+        raise ValueError("Unverified external scores rejected: scores JSON must be an object.")
+
+    prov = eval_data.get("checkpointProvenance")
+    if prov is None:
+        prov = eval_data.get("provenance")
+    if not isinstance(prov, dict):
+        raise ValueError(
+            "Unverified external scores rejected: scores JSON must include checkpointProvenance "
+            "binding baseline, candidate, datasetId, and datasetSha256."
+        )
+
+    _check_checkpoint_binding(prov.get("baseline"), base_prov, "baseline")
+    _check_checkpoint_binding(prov.get("candidate"), cand_prov, "candidate")
+
+    ds_obj = prov.get("dataset") if isinstance(prov.get("dataset"), dict) else {}
+    rec_ds_sha = prov.get("datasetSha256") or ds_obj.get("inputSha256")
+    if rec_ds_sha != dataset_sha:
+        raise ValueError(
+            f"Unverified external scores rejected: datasetSha256 mismatch "
+            f"(scores={rec_ds_sha!r}, actual={dataset_sha!r})."
+        )
+    rec_ds_id = prov.get("datasetId") or ds_obj.get("datasetId")
+    if rec_ds_id != dataset:
+        raise ValueError(
+            f"Unverified external scores rejected: datasetId mismatch "
+            f"(scores={rec_ds_id!r}, actual={dataset!r})."
+        )
+
+    groups = eval_data.get("groups")
+    if not isinstance(groups, list) or not groups:
+        raise ValueError("Unverified external scores rejected: missing non-empty groups array.")
+    if len(groups) != len(samples):
+        raise ValueError(
+            f"Unverified external scores rejected: cohort group count mismatch "
+            f"(scores={len(groups)}, cohort={len(samples)})."
+        )
+    for idx, (g, s) in enumerate(zip(groups, samples)):
+        if not isinstance(g, dict):
+            raise ValueError(f"Unverified external scores rejected: group[{idx}] must be an object.")
+        rec_id = g.get("id") if g.get("id") is not None else g.get("groupId")
+        if rec_id != s["id"]:
+            raise ValueError(
+                f"Unverified external scores rejected: cohort group[{idx}] id mismatch "
+                f"(scores={rec_id!r}, cohort={s['id']!r})."
+            )
+        rec_domain = g.get("domain")
+        if rec_domain != s["domain"]:
+            raise ValueError(
+                f"Unverified external scores rejected: cohort group[{idx}] domain mismatch "
+                f"(scores={rec_domain!r}, cohort={s['domain']!r})."
+            )
 
 
 def write_outputs(
@@ -464,25 +628,33 @@ def write_outputs(
     if not groups:
         raise ValueError("Evaluation produced zero scored groups")
 
+    identity_meta = eval_data.get("identityControl") if isinstance(eval_data.get("identityControl"), dict) else {}
+    meta_available = identity_meta.get("available", True) is not False
+    meta_independent = identity_meta.get("independentRun", True) is not False
+    all_groups_have_identity = all(_is_finite_number(g.get("identityNll")) for g in groups)
+    identity_available = bool(meta_available and meta_independent and all_groups_have_identity)
+
     # Compute overall & per-domain paired NLL / perplexity / contrasts
     def build_slice(slice_groups: List[Dict[str, Any]], domain_name: Optional[str] = None) -> Dict[str, Any]:
         total_tok = sum(int(g["scoredTokens"]) for g in slice_groups)
         base_nll = sum(float(g["baselineNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
-        ident_nll = sum(float(g["identityNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
         cand_nll = sum(float(g["candidateNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
         ci, limitation = paired_confidence_interval(
             [float(g["baselineNll"]) for g in slice_groups],
             [float(g["candidateNll"]) for g in slice_groups],
             [int(g["scoredTokens"]) for g in slice_groups],
         )
+        arms_obj: Dict[str, Any] = {
+            "baseline": {"meanNll": base_nll, "perplexity": math.exp(base_nll)},
+            "candidate": {"meanNll": cand_nll, "perplexity": math.exp(cand_nll)},
+        }
+        if identity_available:
+            ident_nll = sum(float(g["identityNll"]) * int(g["scoredTokens"]) for g in slice_groups) / total_tok
+            arms_obj["identity"] = {"meanNll": ident_nll, "perplexity": math.exp(ident_nll)}
         obj: Dict[str, Any] = {
             "independentGroups": len(slice_groups),
             "scoredTokens": total_tok,
-            "arms": {
-                "baseline": {"meanNll": base_nll, "perplexity": math.exp(base_nll)},
-                "identity": {"meanNll": ident_nll, "perplexity": math.exp(ident_nll)},
-                "candidate": {"meanNll": cand_nll, "perplexity": math.exp(cand_nll)},
-            },
+            "arms": arms_obj,
             "contrasts": [
                 {
                     "treatment": "candidate",
@@ -504,10 +676,33 @@ def write_outputs(
     overall_slice = build_slice(groups)
     domain_slices = [build_slice(d_groups, dom) for dom, d_groups in sorted(by_domain.items())]
 
-    mismatches = sum(
-        1 for g in groups if abs(float(g["baselineNll"]) - float(g["identityNll"])) > 1e-9
-    )
-    identity_passed = mismatches == 0
+    if identity_available:
+        mismatches = sum(
+            1 for g in groups if abs(float(g["baselineNll"]) - float(g["identityNll"])) > 1e-9
+        )
+        identity_passed = mismatches == 0
+        identity_control_obj: Dict[str, Any] = {
+            "available": True,
+            "passed": identity_passed,
+            "groups": len(groups),
+            "mismatchingGroups": mismatches,
+            "orderedRoutesAndChoiceWinnersMustMatchExactly": True,
+        }
+    else:
+        mismatches = len(groups)
+        identity_passed = False
+        reason = str(
+            identity_meta.get("reason")
+            or "Identity control arm was not evaluated independently; comparisons withheld."
+        )
+        identity_control_obj = {
+            "available": False,
+            "passed": False,
+            "groups": len(groups),
+            "mismatchingGroups": mismatches,
+            "reason": reason,
+            "orderedRoutesAndChoiceWinnersMustMatchExactly": False,
+        }
 
     # Write binary float32 sidecar for paired activations & construct BYOT v2 + layerTelemetry
     bin_path = output_dir / "paired-activations.f32"
@@ -656,12 +851,7 @@ def write_outputs(
             "inputSha256": dataset_sha,
             "target": {"layer": target_layer, "slot": target_slot},
         },
-        "identityControl": {
-            "passed": identity_passed,
-            "groups": len(groups),
-            "mismatchingGroups": mismatches,
-            "orderedRoutesAndChoiceWinnersMustMatchExactly": True,
-        },
+        "identityControl": identity_control_obj,
         "quality": {
             "kind": "causal-target-logprobs",
             "gainUnit": GAIN_UNIT,
@@ -724,6 +914,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument("--baseline", required=True, type=Path, help="Path to untouched baseline checkpoint dir or GGUF file")
     parser.add_argument("--candidate", required=True, type=Path, help="Path to modified native-format candidate checkpoint dir or GGUF file")
+    parser.add_argument("--identity", type=Path, default=None, help="Optional path to independent identity/no-op checkpoint (defaults to an independent re-run of --baseline)")
+    parser.add_argument("--skip-identity-control", action="store_true", help="Skip running the identity control arm and mark identityControl unavailable/failed instead of copying baseline loss")
     parser.add_argument("--dataset", required=True, choices=SUPPORTED_DATASETS, help="Authentic benchmark cohort name")
     parser.add_argument("--dataset-file", required=True, type=Path, help="Local authentic dataset cohort file (.jsonl or .txt)")
     parser.add_argument("--backend", required=True, choices=SUPPORTED_BACKENDS, help="Native inference backend")
@@ -739,6 +931,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     base_prov = hash_checkpoint_provenance(args.baseline)
     cand_prov = hash_checkpoint_provenance(args.candidate)
+    if args.identity is not None:
+        hash_checkpoint_provenance(args.identity)
     samples, dataset_sha = load_authentic_dataset(
         args.dataset,
         args.dataset_file,
@@ -746,13 +940,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
 
     if args.backend == "transformers":
-        eval_data = run_transformers_backend(args.baseline, args.candidate, samples, args.device, args.max_seq_len)
+        eval_data = run_transformers_backend(
+            args.baseline,
+            args.candidate,
+            samples,
+            args.device,
+            args.max_seq_len,
+            identity_path=args.identity,
+            skip_identity_control=args.skip_identity_control,
+        )
     elif args.backend == "llama.cpp":
-        eval_data = run_llama_cpp_backend(args.baseline, args.candidate, args.dataset_file, args.llama_bin, samples)
+        eval_data = run_llama_cpp_backend(
+            args.baseline,
+            args.candidate,
+            args.dataset_file,
+            args.llama_bin,
+            samples,
+            identity_path=args.identity,
+            skip_identity_control=args.skip_identity_control,
+        )
     else:
         if not args.scores_json or not args.scores_json.is_file():
             raise FileNotFoundError("--scores-json is required for --backend external-scores")
         eval_data = json.loads(args.scores_json.read_text(encoding="utf-8"))
+        validate_external_scores_binding(
+            eval_data=eval_data,
+            dataset=args.dataset,
+            dataset_sha=dataset_sha,
+            samples=samples,
+            base_prov=base_prov,
+            cand_prov=cand_prov,
+        )
 
     receipt_path, byot_path = write_outputs(
         output_dir=args.output_dir,

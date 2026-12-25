@@ -39,4 +39,12 @@ void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
     assertTest(!rProv.checkpointProvenance.isEmpty()&&rProv.layerTelemetry.size()==1,"extended sidecar receipt provenance and layerTelemetry accepted");
     auto badProv=withProv;badProv["checkpointProvenance"]=QJsonObject{{"baseline",cpEntry},{"candidate",cpEntry},{"datasetSha256",QString(64,'f')}};
     assertTest(rejects(badProv,"tampered-dataset-hash"),"mismatched checkpointProvenance.datasetSha256 refused");
+    auto noIdSlice=slice;noIdSlice["arms"]=QJsonObject{{"baseline",baseline},{"candidate",treatment}};
+    auto noIdDom=dom;noIdDom["arms"]=QJsonObject{{"baseline",baseline},{"candidate",treatment}};
+    auto noIdQ=q;noIdQ["overall"]=noIdSlice;noIdQ["domains"]=QJsonArray{noIdDom};
+    auto noIdReport=report;noIdReport["quality"]=noIdQ;noIdReport["identityControl"]=QJsonObject{{"available",false},{"passed",false},{"groups",24},{"mismatchingGroups",24}};
+    auto noIdPath=QDir(tmp).filePath("identity-unavailable.json");putNew(noIdPath,QJsonDocument(noIdReport).toJson());
+    assertTest(!readEvidence(noIdPath).identity,"unavailable identity control disclosed as not passed");
+    auto fakePass=noIdReport;fakePass["identityControl"]=QJsonObject{{"available",false},{"passed",true},{"groups",24},{"mismatchingGroups",0}};
+    assertTest(rejects(fakePass,"unavailable-identity-pass"),"unavailable identity control cannot pass");
 }

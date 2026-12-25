@@ -13,6 +13,8 @@ EvidenceReport readEvidence(const QString&path){
     r.provenance=txt(exp["provenance"],420);r.inputHash=hexHash(exp["inputSha256"]);r.method=txt(unc["method"],300);r.confidence=num(unc["confidence"]);
     require(r.confidence>0&&r.confidence<1&&id["passed"].isBool()&&unc["multiplicityAdjusted"].isBool(),"Missing uncertainty or control status");
     r.adjusted=unc["multiplicityAdjusted"].toBool();r.identity=id["passed"].toBool();
+    bool identityAvailable=true;
+    if(id.contains("available")){require(id["available"].isBool(),"Invalid identity control availability");identityAvailable=id["available"].toBool();require(identityAvailable||!r.identity,"Identity control cannot pass when marked unavailable");}
     const auto controlGroups=integer(id["groups"],1,10000000,"identity groups"),mismatches=integer(id["mismatchingGroups"],0,controlGroups,"identity mismatches");
     require(!r.identity||mismatches==0,"Inconsistent passed identity control with mismatching groups");
     auto summary=[&](const QString&name,const QJsonObject&o){
@@ -21,7 +23,7 @@ EvidenceReport readEvidence(const QString&path){
         for(auto it=arms.begin();it!=arms.end();++it){require(it.key().size()<=120,"Arm label too long");auto ob=it.value().toObject();double nll=num(ob["meanNll"]),pp=num(ob["perplexity"]);require(nll>=0&&pp>=1,"Invalid NLL/perplexity range");
             require(std::abs(std::log(pp)-nll)<=1e-11*qMax(1.0,nll),"Perplexity conflicts with reported mean NLL in "+name+": "+it.key());
             v.arms[it.key()]={nll,pp};}
-        require(v.arms.contains("baseline")&&v.arms.contains("identity"),"Missing baseline or identity arm");
+        require(v.arms.contains("baseline")&&(!identityAvailable||v.arms.contains("identity")),"Missing baseline or identity arm");
         const auto items=o["contrasts"].toArray();require(!items.isEmpty()&&items.size()<=20,"Unsupported contrast count");
         for(const auto&item:items){auto c=item.toObject();EvidenceContrast k;k.treatment=txt(c["treatment"],120);k.reference=txt(c["reference"],120);
             require(v.arms.contains(k.treatment)&&v.arms.contains(k.reference)&&k.treatment!=k.reference,"Contrast references absent or duplicate arm");

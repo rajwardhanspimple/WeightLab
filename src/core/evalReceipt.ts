@@ -106,6 +106,7 @@ export interface VerifiedEvalReceipt {
   uncertaintyMethod: string;
   confidence: number;
   multiplicityAdjusted: boolean;
+  identityAvailable: boolean;
   identityPassed: boolean;
   identityGroups: number;
   identityMismatches: number;
@@ -419,9 +420,12 @@ export function parseEvalReceipt(
     confidence > 0 && confidence < 1 && typeof id.passed === 'boolean' && typeof unc.multiplicityAdjusted === 'boolean',
     'Missing uncertainty or control status',
   );
+  const identityAvailable = id.available === undefined ? true : id.available;
+  req(typeof identityAvailable === 'boolean', 'Invalid identityControl.available flag');
   const identityGroups = reqInt(id.groups, 1, 10_000_000, 'identityControl.groups');
   const identityMismatches = reqInt(id.mismatchingGroups, 0, identityGroups, 'identityControl.mismatchingGroups');
   req(!id.passed || identityMismatches === 0, 'Inconsistent passed identity control with mismatching groups');
+  req(identityAvailable || !id.passed, 'Identity control cannot pass when marked unavailable');
 
   const parseSlice = (name: string, o: unknown): EvalReceiptSlice => {
     req(isObj(o), `Malformed slice ${name}`);
@@ -444,7 +448,10 @@ export function parseEvalReceipt(
       );
       arms[k] = { meanNll, perplexity };
     }
-    req(arms.baseline !== undefined && arms.identity !== undefined, `Missing baseline or identity arm in ${name}`);
+    req(
+      arms.baseline !== undefined && (!identityAvailable || arms.identity !== undefined),
+      `Missing baseline or identity arm in ${name}`,
+    );
     req(Array.isArray(o.contrasts) && o.contrasts.length >= 1 && o.contrasts.length <= 20, `Unsupported contrast count in ${name}`);
     const contrasts: EvalReceiptContrast[] = o.contrasts.map((item, ci) => {
       req(isObj(item), `Malformed contrast ${ci} in ${name}`);
@@ -531,6 +538,7 @@ export function parseEvalReceipt(
     uncertaintyMethod,
     confidence,
     multiplicityAdjusted: unc.multiplicityAdjusted,
+    identityAvailable,
     identityPassed: id.passed,
     identityGroups,
     identityMismatches,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -34,6 +34,39 @@ import { loadDemoModel } from './demoModels';
 import { extractMoEArchitecture, analyzeMoEExpertHealth } from './moeEngine';
 import { localHessianFromByot } from './localHessianQuant';
 import { sha256BytesHex } from './sha256';
+
+let cachedPythonExecutable: string | null = null;
+
+/**
+ * Resolves a working Python 3 interpreter across POSIX and Windows by probing
+ * `sys.executable`, avoiding reliance on a broken `python3` alias on Windows.
+ */
+function resolvePythonExecutable(): string {
+  if (cachedPythonExecutable) return cachedPythonExecutable;
+
+  const candidates: Array<[string, string[]]> = [];
+  if (process.env.PYTHON && process.env.PYTHON.trim().length > 0) {
+    candidates.push([process.env.PYTHON.trim(), []]);
+  }
+  if (process.platform === 'win32') {
+    candidates.push(['py', ['-3']], ['python', []], ['python3', []]);
+  } else {
+    candidates.push(['python3', []], ['python', []]);
+  }
+
+  for (const [cmd, prefix] of candidates) {
+    const res = spawnSync(
+      cmd,
+      [...prefix, '-c', 'import sys; print(sys.executable)'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    if (res.status === 0 && typeof res.stdout === 'string' && res.stdout.trim().length > 0) {
+      cachedPythonExecutable = res.stdout.trim();
+      return cachedPythonExecutable;
+    }
+  }
+  throw new Error('Could not locate a working Python 3 interpreter via PYTHON, py -3, python, or python3');
+}
 
 function hex64(seed: string): string {
   return sha256BytesHex(new TextEncoder().encode(seed));
@@ -259,24 +292,42 @@ test('authentic-eval: scripts/eval-sidecar.py executes on real SafeTensors check
     writeFileSync(join(candDir, 'model.safetensors.index.json'), indexJson);
 
     const datasetPath = join(workDir, 'wikitext-cohort.txt');
-    writeFileSync(
-      datasetPath,
-      [
-        'The Valkyria Chronicles series is a tactical role-playing video game series developed by Sega.',
-        'In numerical linear algebra, the singular value decomposition is a factorization of a real or complex matrix.',
-        'Mixture-of-experts layers route each token to a sparse subset of feed-forward subnetworks.',
-        'Cryptographic hash functions map arbitrary-length byte sequences to fixed-size digests.',
-      ].join('\n') + '\n',
-    );
+    const datasetText = [
+      'The Valkyria Chronicles series is a tactical role-playing video game series developed by Sega.',
+      'In numerical linear algebra, the singular value decomposition is a factorization of a real or complex matrix.',
+      'Mixture-of-experts layers route each token to a sparse subset of feed-forward subnetworks.',
+      'Cryptographic hash functions map arbitrary-length byte sequences to fixed-size digests.',
+    ].join('\n\n') + '\n';
+    writeFileSync(datasetPath, datasetText);
+
+    const configSha = sha256BytesHex(new TextEncoder().encode(configJson));
+    const indexSha = sha256BytesHex(new TextEncoder().encode(indexJson));
+    const baseShardSha = sha256BytesHex(baseShard);
+    const candShardSha = sha256BytesHex(candShard);
+    const datasetSha = sha256BytesHex(new TextEncoder().encode(datasetText));
 
     const scoresPath = join(workDir, 'native-backend-scores.json');
     const externalScores = {
-      runtime: 'transformers-torch-2.6 (external-scores)',
+      runtimeId: 'transformers-torch-2.6 (external-scores)',
+      checkpointProvenance: {
+        baseline: {
+          configSha256: configSha,
+          shardIndexSha256: indexSha,
+          shardHashes: { 'model-00001-of-00001.safetensors': baseShardSha },
+        },
+        candidate: {
+          configSha256: configSha,
+          shardIndexSha256: indexSha,
+          shardHashes: { 'model-00001-of-00001.safetensors': candShardSha },
+        },
+        datasetId: 'wikitext',
+        datasetSha256: datasetSha,
+      },
       groups: [
-        { groupId: 'doc-0', domain: 'wikitext', scoredTokens: 64, baselineNll: 2.41, candidateNll: 2.36, identityNll: 2.41 },
-        { groupId: 'doc-1', domain: 'wikitext', scoredTokens: 72, baselineNll: 2.55, candidateNll: 2.49, identityNll: 2.55 },
-        { groupId: 'doc-2', domain: 'wikitext', scoredTokens: 68, baselineNll: 2.32, candidateNll: 2.28, identityNll: 2.32 },
-        { groupId: 'doc-3', domain: 'wikitext', scoredTokens: 80, baselineNll: 2.48, candidateNll: 2.43, identityNll: 2.48 },
+        { id: 'group-1', domain: 'wikitext', scoredTokens: 64, baselineNll: 2.41, candidateNll: 2.36, identityNll: 2.41 },
+        { id: 'group-2', domain: 'wikitext', scoredTokens: 72, baselineNll: 2.55, candidateNll: 2.49, identityNll: 2.55 },
+        { id: 'group-3', domain: 'wikitext', scoredTokens: 68, baselineNll: 2.32, candidateNll: 2.28, identityNll: 2.32 },
+        { id: 'group-4', domain: 'wikitext', scoredTokens: 80, baselineNll: 2.48, candidateNll: 2.43, identityNll: 2.48 },
       ],
       layerActivations: [
         {
@@ -299,8 +350,9 @@ test('authentic-eval: scripts/eval-sidecar.py executes on real SafeTensors check
     writeFileSync(scoresPath, JSON.stringify(externalScores));
 
     const scriptPath = resolve(process.cwd(), 'scripts/eval-sidecar.py');
+    const pythonExe = resolvePythonExecutable();
     execFileSync(
-      'python3',
+      pythonExe,
       [
         scriptPath,
         '--baseline', baseDir,
@@ -319,6 +371,7 @@ test('authentic-eval: scripts/eval-sidecar.py executes on real SafeTensors check
     assert.equal(receipt.format, 'weightlab.expert-eval-report.v1');
     assert.equal(receipt.status, 'scored');
     assert.equal(receipt.evidence, 'model-output');
+    assert.equal(receipt.identityAvailable, true);
     assert.equal(receipt.identityPassed, true);
     assert.equal(receipt.identityMismatches, 0);
     assert.ok(receipt.slices.length >= 1);
@@ -543,4 +596,308 @@ test('authentic-eval: parseEvalReceipt fails closed on tampered datasetSha256 or
       }),
     EvalReceiptError,
   );
+
+  // Unavailable identity control cannot pass
+  const fakePass = structuredClone(validPayload) as Record<string, unknown>;
+  fakePass.identityControl = { available: false, passed: true, groups: 4, mismatchingGroups: 0 };
+  assert.throws(() => parseEvalReceipt(fakePass), EvalReceiptError);
+});
+
+test('authentic-eval: identity control cannot pass by construction (independent run divergence fails; skipped/missing identity is marked unavailable)', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'weightlab-sidecar-identity-'));
+  try {
+    const scriptPath = resolve(process.cwd(), 'scripts/eval-sidecar.py');
+    const pythonExe = resolvePythonExecutable();
+
+    // 1) Verify run_llama_cpp_backend runs an independent identity invocation and fails when identity diverges,
+    //    and marks identity unavailable (omitting arms.identity) when skip_identity_control=True.
+    const pyCheck = `
+import importlib.util, json, math, subprocess, sys
+from pathlib import Path
+from unittest import mock
+
+spec = importlib.util.spec_from_file_location("eval_sidecar", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+work = Path(sys.argv[2])
+base_gguf = work / "base.gguf"
+cand_gguf = work / "cand.gguf"
+ds = work / "cohort.txt"
+base_gguf.write_bytes(b"GGUF-BASE")
+cand_gguf.write_bytes(b"GGUF-CAND")
+ds.write_text("First authentic block.\\n\\nSecond authentic block.\\n", encoding="utf-8")
+
+samples, ds_sha = mod.load_authentic_dataset("wikitext", ds)
+base_prov = mod.hash_checkpoint_provenance(base_gguf)
+cand_prov = mod.hash_checkpoint_provenance(cand_gguf)
+
+# Simulate independent baseline, identity (drifted!), and candidate runs
+calls = []
+ppls = [10.0, 10.5, 9.5]
+def fake_run(cmd, capture_output=True, text=True, check=False):
+    idx = len(calls)
+    calls.append(cmd)
+    return subprocess.CompletedProcess(cmd, 0, stdout=f"Final estimate: PPL = {ppls[idx]}\\n", stderr="")
+
+with mock.patch.object(mod.subprocess, "run", side_effect=fake_run):
+    eval_data = mod.run_llama_cpp_backend(base_gguf, cand_gguf, ds, "llama-perplexity", samples)
+
+assert len(calls) == 3, f"Expected 3 independent invocations (baseline, identity, candidate), got {len(calls)}"
+out_diverged = work / "out-diverged"
+receipt_path, _ = mod.write_outputs(out_diverged, "wikitext", ds_sha, base_prov, cand_prov, eval_data, 0, 0)
+receipt_diverged = json.loads(receipt_path.read_text(encoding="utf-8"))
+assert receipt_diverged["identityControl"]["available"] is True
+assert receipt_diverged["identityControl"]["passed"] is False
+assert receipt_diverged["identityControl"]["mismatchingGroups"] == len(samples)
+
+# Simulate skip_identity_control=True: only 2 invocations, identityControl marked unavailable & failed, no identity arm
+calls_skip = []
+ppls_skip = [10.0, 9.5]
+def fake_run_skip(cmd, capture_output=True, text=True, check=False):
+    idx = len(calls_skip)
+    calls_skip.append(cmd)
+    return subprocess.CompletedProcess(cmd, 0, stdout=f"Final estimate: PPL = {ppls_skip[idx]}\\n", stderr="")
+
+with mock.patch.object(mod.subprocess, "run", side_effect=fake_run_skip):
+    eval_skip = mod.run_llama_cpp_backend(base_gguf, cand_gguf, ds, "llama-perplexity", samples, skip_identity_control=True)
+
+assert len(calls_skip) == 2, f"Expected 2 invocations when identity skipped, got {len(calls_skip)}"
+out_skipped = work / "out-skipped"
+receipt_skip_path, _ = mod.write_outputs(out_skipped, "wikitext", ds_sha, base_prov, cand_prov, eval_skip, 0, 0)
+receipt_skipped = json.loads(receipt_skip_path.read_text(encoding="utf-8"))
+assert receipt_skipped["identityControl"]["available"] is False
+assert receipt_skipped["identityControl"]["passed"] is False
+assert receipt_skipped["identityControl"]["mismatchingGroups"] == len(samples)
+assert "identity" not in receipt_skipped["quality"]["overall"]["arms"]
+
+# 2) Verify run_transformers_backend runs an independent identity pass (not copying baseline loss)
+import types
+fake_torch = types.ModuleType("torch")
+class _NoGrad:
+    def __enter__(self): return None
+    def __exit__(self, *a): return False
+fake_torch.float16 = "float16"
+fake_torch.float32 = "float32"
+fake_torch.no_grad = _NoGrad
+fake_torch.is_tensor = lambda x: False
+
+tf_load_calls = []
+tf_losses = [2.40, 2.55, 2.40, 2.61, 2.30, 2.45] # baseline (2), diverged identity (2), candidate (2)
+tf_loss_idx = [0]
+
+class _FakeTensor:
+    def __init__(self, val, shape=(1, 4)):
+        self._val = val
+        self.shape = shape
+    def to(self, _dev): return self
+    def detach(self): return self
+    def cpu(self): return self
+    def item(self): return self._val
+
+class _FakeTokenizer:
+    pad_token_id = 0
+    eos_token_id = 0
+    @classmethod
+    def from_pretrained(cls, *_a, **_kw): return cls()
+    def __call__(self, text, **_kw): return {"input_ids": _FakeTensor(0, (1, 5))}
+
+class _FakeModel:
+    device = "cpu"
+    @classmethod
+    def from_pretrained(cls, ckpt, **_kw):
+        tf_load_calls.append(ckpt)
+        return cls()
+    def eval(self): return self
+    def named_modules(self): return []
+    def __call__(self, input_ids=None, labels=None):
+        val = tf_losses[tf_loss_idx[0]]
+        tf_loss_idx[0] += 1
+        return types.SimpleNamespace(loss=_FakeTensor(val))
+
+fake_transformers = types.ModuleType("transformers")
+fake_transformers.AutoModelForCausalLM = _FakeModel
+fake_transformers.AutoTokenizer = _FakeTokenizer
+
+with mock.patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
+    tf_eval = mod.run_transformers_backend(work / "base_dir", work / "cand_dir", samples, "cpu", 128)
+assert len(tf_load_calls) == 3, f"Expected 3 independent model loads in transformers backend, got {len(tf_load_calls)}"
+out_tf = work / "out-tf-diverged"
+tf_receipt_path, _ = mod.write_outputs(out_tf, "wikitext", ds_sha, base_prov, cand_prov, tf_eval, 0, 0)
+tf_receipt = json.loads(tf_receipt_path.read_text(encoding="utf-8"))
+assert tf_receipt["identityControl"]["available"] is True
+assert tf_receipt["identityControl"]["passed"] is False
+assert tf_receipt["identityControl"]["mismatchingGroups"] == 1
+
+tf_load_calls.clear()
+tf_loss_idx[0] = 0
+with mock.patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_transformers}):
+    tf_skip = mod.run_transformers_backend(work / "base_dir", work / "cand_dir", samples, "cpu", 128, skip_identity_control=True)
+assert len(tf_load_calls) == 2, f"Expected 2 model loads when identity skipped in transformers backend, got {len(tf_load_calls)}"
+out_tf_skip = work / "out-tf-skipped"
+tf_skip_path, _ = mod.write_outputs(out_tf_skip, "wikitext", ds_sha, base_prov, cand_prov, tf_skip, 0, 0)
+tf_skip_receipt = json.loads(tf_skip_path.read_text(encoding="utf-8"))
+assert tf_skip_receipt["identityControl"]["available"] is False
+assert tf_skip_receipt["identityControl"]["passed"] is False
+assert "identity" not in tf_skip_receipt["quality"]["overall"]["arms"]
+
+print(json.dumps({"diverged": str(receipt_path), "skipped": str(receipt_skip_path), "tfDiverged": str(tf_receipt_path), "tfSkipped": str(tf_skip_path)}))
+`;
+    const out = execFileSync(pythonExe, ['-B', '-c', pyCheck, scriptPath, workDir], { encoding: 'utf8' });
+    const paths = JSON.parse(out.trim()) as { diverged: string; skipped: string; tfDiverged: string; tfSkipped: string };
+
+    // Verify TypeScript parseEvalReceipt agrees on all receipts
+    const divergedReceipt = parseEvalReceipt(readFileSync(paths.diverged, 'utf8'));
+    assert.equal(divergedReceipt.identityAvailable, true);
+    assert.equal(divergedReceipt.identityPassed, false);
+    assert.equal(divergedReceipt.identityMismatches, 2);
+
+    const skippedReceipt = parseEvalReceipt(readFileSync(paths.skipped, 'utf8'));
+    assert.equal(skippedReceipt.identityAvailable, false);
+    assert.equal(skippedReceipt.identityPassed, false);
+    assert.equal(skippedReceipt.identityMismatches, 2);
+    assert.equal(skippedReceipt.slices[0].arms.identity, undefined);
+
+    const tfDivergedReceipt = parseEvalReceipt(readFileSync(paths.tfDiverged, 'utf8'));
+    assert.equal(tfDivergedReceipt.identityAvailable, true);
+    assert.equal(tfDivergedReceipt.identityPassed, false);
+    assert.equal(tfDivergedReceipt.identityMismatches, 1);
+
+    const tfSkippedReceipt = parseEvalReceipt(readFileSync(paths.tfSkipped, 'utf8'));
+    assert.equal(tfSkippedReceipt.identityAvailable, false);
+    assert.equal(tfSkippedReceipt.identityPassed, false);
+    assert.equal(tfSkippedReceipt.slices[0].arms.identity, undefined);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('authentic-eval: external-scores rejects mismatched or unbound checkpoint/cohort scores as unverified', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'weightlab-sidecar-binding-'));
+  try {
+    const baseDir = join(workDir, 'baseline');
+    const candDir = join(workDir, 'candidate');
+    mkdirSync(baseDir, { recursive: true });
+    mkdirSync(candDir, { recursive: true });
+
+    const configJson = JSON.stringify({ architectures: ['Qwen3MoeForCausalLM'], num_hidden_layers: 1, num_experts: 4 });
+    const baseShard = makeMinimalSafetensors('model.layers.0.mlp.weight', new Float32Array([0.1, 0.2]));
+    const candShard = makeMinimalSafetensors('model.layers.0.mlp.weight', new Float32Array([0.1, 0.25]));
+    writeFileSync(join(baseDir, 'config.json'), configJson);
+    writeFileSync(join(baseDir, 'model-00001-of-00001.safetensors'), baseShard);
+    writeFileSync(join(candDir, 'config.json'), configJson);
+    writeFileSync(join(candDir, 'model-00001-of-00001.safetensors'), candShard);
+
+    const datasetPath = join(workDir, 'wikitext-cohort.txt');
+    const datasetText = 'First cohort block.\n\nSecond cohort block.\n';
+    writeFileSync(datasetPath, datasetText);
+
+    const configSha = sha256BytesHex(new TextEncoder().encode(configJson));
+    const baseShardSha = sha256BytesHex(baseShard);
+    const candShardSha = sha256BytesHex(candShard);
+    const datasetSha = sha256BytesHex(new TextEncoder().encode(datasetText));
+
+    const validScores = {
+      runtimeId: 'transformers-torch-2.6 (external-scores)',
+      checkpointProvenance: {
+        baseline: {
+          configSha256: configSha,
+          shardHashes: { 'model-00001-of-00001.safetensors': baseShardSha },
+        },
+        candidate: {
+          configSha256: configSha,
+          shardHashes: { 'model-00001-of-00001.safetensors': candShardSha },
+        },
+        datasetId: 'wikitext',
+        datasetSha256: datasetSha,
+      },
+      groups: [
+        { id: 'group-1', domain: 'wikitext', scoredTokens: 32, baselineNll: 2.4, candidateNll: 2.35, identityNll: 2.4 },
+        { id: 'group-2', domain: 'wikitext', scoredTokens: 32, baselineNll: 2.5, candidateNll: 2.45, identityNll: 2.5 },
+      ],
+    };
+
+    const scriptPath = resolve(process.cwd(), 'scripts/eval-sidecar.py');
+    const pythonExe = resolvePythonExecutable();
+
+    const runCase = (tag: string, mutate: (obj: Record<string, unknown>) => void, expectedErrRe: RegExp) => {
+      const payload = structuredClone(validScores) as Record<string, unknown>;
+      mutate(payload);
+      const scoresPath = join(workDir, `scores-${tag}.json`);
+      const outDir = join(workDir, `out-${tag}`);
+      writeFileSync(scoresPath, JSON.stringify(payload));
+      const res = spawnSync(
+        pythonExe,
+        [
+          scriptPath,
+          '--baseline', baseDir,
+          '--candidate', candDir,
+          '--dataset', 'wikitext',
+          '--dataset-file', datasetPath,
+          '--backend', 'external-scores',
+          '--scores-json', scoresPath,
+          '--output-dir', outDir,
+        ],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      assert.notEqual(res.status, 0, `Case ${tag} must fail closed`);
+      assert.match(res.stderr, expectedErrRe, `Case ${tag} stderr mismatch`);
+      assert.equal(existsSync(join(outDir, 'eval-receipt.json')), false, `Case ${tag} must not emit verified receipt`);
+    };
+
+    runCase('missing-provenance', (o) => { delete o.checkpointProvenance; }, /Unverified external scores rejected.*checkpointProvenance/i);
+    runCase('wrong-candidate-shard', (o) => {
+      const cp = o.checkpointProvenance as Record<string, Record<string, unknown>>;
+      cp.candidate.shardHashes = { 'model-00001-of-00001.safetensors': hex64('wrong-shard') };
+    }, /Unverified external scores rejected.*candidate shardHashes/i);
+    runCase('wrong-baseline-config', (o) => {
+      const cp = o.checkpointProvenance as Record<string, Record<string, unknown>>;
+      cp.baseline.configSha256 = hex64('wrong-config');
+    }, /Unverified external scores rejected.*baseline configSha256/i);
+    runCase('wrong-dataset-sha', (o) => {
+      const cp = o.checkpointProvenance as Record<string, unknown>;
+      cp.datasetSha256 = hex64('wrong-dataset');
+    }, /Unverified external scores rejected.*datasetSha256/i);
+    runCase('wrong-dataset-id', (o) => {
+      const cp = o.checkpointProvenance as Record<string, unknown>;
+      cp.datasetId = 'mmlu';
+    }, /Unverified external scores rejected.*datasetId/i);
+    runCase('wrong-cohort-group-count', (o) => {
+      const gs = o.groups as Array<Record<string, unknown>>;
+      gs.pop();
+    }, /Unverified external scores rejected.*cohort group count/i);
+    runCase('wrong-cohort-group-id', (o) => {
+      const gs = o.groups as Array<Record<string, unknown>>;
+      gs[0].id = 'different-doc-99';
+    }, /Unverified external scores rejected.*cohort group\[0\] id/i);
+
+    // Omitting identityNll in external-scores must mark identityControl unavailable & failed (never pass by construction)
+    const missingIdScores = structuredClone(validScores);
+    for (const g of missingIdScores.groups) {
+      delete (g as { identityNll?: number }).identityNll;
+    }
+    const missingIdPath = join(workDir, 'scores-missing-identity.json');
+    const missingIdOut = join(workDir, 'out-missing-identity');
+    writeFileSync(missingIdPath, JSON.stringify(missingIdScores));
+    execFileSync(
+      pythonExe,
+      [
+        scriptPath,
+        '--baseline', baseDir,
+        '--candidate', candDir,
+        '--dataset', 'wikitext',
+        '--dataset-file', datasetPath,
+        '--backend', 'external-scores',
+        '--scores-json', missingIdPath,
+        '--output-dir', missingIdOut,
+      ],
+      { stdio: 'pipe' },
+    );
+    const parsedMissingId = parseEvalReceipt(readFileSync(join(missingIdOut, 'eval-receipt.json'), 'utf8'));
+    assert.equal(parsedMissingId.identityAvailable, false);
+    assert.equal(parsedMissingId.identityPassed, false);
+    assert.equal(parsedMissingId.identityMismatches, 2);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
 });
