@@ -15,6 +15,8 @@ import {
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DModelProps {
   model: UnifiedModel;
@@ -311,6 +313,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const [hovered, setHovered] = useState<TensorVolumeBox | null>(null);
   const [dockExpanded, setDockExpanded] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectRef = useRef(onSelectTensor);
   const onEdit3DRef = useRef(onOpenTensor3DEditor);
@@ -442,6 +445,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     const atlasTex = createGlyphAtlasTexture(maxAnisotropy);
@@ -696,6 +700,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      setCanvasElement(null);
       sceneApiRef.current = null;
     };
   }, []);
@@ -986,10 +991,68 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const rawPct=sceneData.glyphCount/Math.max(1,sceneData.glyphDenominator)*100;
   const pctLabel=sceneData.isWmapDerived?'derived pattern':sceneData.isExact100Percent?'all positions shown':sceneData.totalExactPages>1?'page '+(sceneData.exactPage+1)+'/'+sceneData.totalExactPages+' · available only':rawPct<1&&sceneData.glyphCount>0?'<1% shown':rawPct.toFixed(rawPct<10?1:0)+'% shown';
 
+  const accessibleSummary = useMemo(() => {
+    const activeDesc = activeVolume
+      ? `${activeVolume.tensor.name} (${activeVolume.tensor.dtype}, shape ${activeVolume.tensor.logicalShape.join(' by ')})`
+      : selectedTensorName || 'none';
+    return `3D Binary Model for ${model.fileName}. Layout: ${layoutLabel}, shape: ${activeShapeLabel}, glyphs: ${glyphLabel}. Showing ${sceneData.volumes.length} tensor volumes and ${sceneData.glyphCount.toLocaleString()} glyphs (${pctLabel}). Selected tensor: ${activeDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step tensors, Enter or Space to open 3D tensor editor, and Escape to move focus to the camera toolbar.`;
+  }, [
+    model.fileName,
+    layoutLabel,
+    activeShapeLabel,
+    glyphLabel,
+    sceneData.volumes.length,
+    sceneData.glyphCount,
+    pctLabel,
+    activeVolume,
+    selectedTensorName,
+  ]);
+
+  const liveSelectionAnnouncement = useMemo(() => {
+    const activeName = activeVolume?.tensor.name ?? selectedTensorName ?? 'none';
+    return `${layoutLabel}, ${activeShapeLabel}, ${glyphLabel}. Selected tensor ${activeName}.`;
+  }, [layoutLabel, activeShapeLabel, glyphLabel, activeVolume, selectedTensorName]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const api = sceneApiRef.current;
+      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
+    },
+    label: `3D Binary Model viewport for ${model.fileName}`,
+    liveAnnouncement: liveSelectionAnnouncement,
+    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const vols = volumesRef.current;
+      if (vols.length === 0) return 'No tensor volumes available';
+      const curIdx = vols.findIndex((v) => v.tensor.name === selectedTensorName);
+      const nextIdx =
+        curIdx < 0
+          ? delta > 0
+            ? 0
+            : vols.length - 1
+          : (curIdx + delta + vols.length) % vols.length;
+      const next = vols[nextIdx];
+      onSelectRef.current(next.tensor.name);
+      return `Selected tensor ${next.tensor.name} (${nextIdx + 1} of ${vols.length})`;
+    },
+    onActivateItem: () => {
+      const targetName = selectedTensorName || volumesRef.current[0]?.tensor.name;
+      if (!targetName) return 'No tensor selected to open';
+      onEdit3DRef.current(targetName);
+      return `Opened 3D tensor editor for ${targetName}`;
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-model"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-model"
+      canStepItems={sceneData.volumes.length > 0}
+      canActivateItem={Boolean(selectedTensorName || sceneData.volumes.length > 0)}
+      activateLabel="Edit 3D"
+      itemNoun="tensor"
     >
       <div ref={containerRef} className="w-full h-full" />
 
@@ -1182,9 +1245,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 type="button"
                 onClick={() => sceneApiRef.current?.focusVolume(activeVolume)}
                 className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
+                aria-label="Focus selected tensor"
                 title="Zoom close to selected tensor"
               >
-                <Crosshair className="w-2.5 h-2.5" />
+                <Crosshair className="w-2.5 h-2.5" aria-hidden="true" />
               </button>
             )}
             <button
@@ -1220,6 +1284,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           </>
         )}
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };

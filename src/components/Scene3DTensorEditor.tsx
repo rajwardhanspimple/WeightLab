@@ -22,6 +22,8 @@ import {
   TensorEditorViewMode,
 } from '../core/tensorEditor3DLayout';
 import { TensorRecord } from '../core/types';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DTensorEditorProps {
   tensor: TensorRecord;
@@ -194,6 +196,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   const [floatDraft, setFloatDraft] = useState<string>('0');
   const [hoveredInfo, setHoveredInfo] = useState<{ byteIndex: number; bitIndex: number } | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const emittedCell=useRef<string|null>(null);
   const token=`${tensor.name}:${selectedOuterIndex}:${selectedCell.row}:${selectedCell.col}`;
@@ -319,6 +322,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     const atlasTex = createEditorGlyphAtlas(maxAnisotropy);
@@ -575,6 +579,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      setCanvasElement(null);
       sceneApiRef.current = null;
     };
   }, []);
@@ -795,10 +800,78 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     if(nextDesc.decodedAvailable){emittedCell.current=`${tensor.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;onSelectCell(nextDesc.row,nextDesc.col,nextDesc.outerIndex);}
   };
 
+  const accessibleSummary = useMemo(() => {
+    return `3D Tensor Byte Editor for ${tensor.name} (${resolvedDtype}). View mode: ${viewMode}, click mode: ${clickMode}, ${isReadOnly ? 'read-only' : 'editable'}. Slice ${sceneData.activeSliceIndex + 1} of ${sceneData.sliceCount}, ${sceneData.totalBytes.toLocaleString()} loaded bytes. Selected byte #${byteDesc.byteIndex} (0x${byteDesc.hex}, bits ${byteDesc.bits}, active bit b${7 - selectedBitIndex}) at outer ${selectedOuterIndex} cell [${selectedCell.row}, ${selectedCell.col}]. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step bytes, Enter or Space to flip the active bit, and Escape to move focus to the camera toolbar.`;
+  }, [
+    tensor.name,
+    resolvedDtype,
+    viewMode,
+    clickMode,
+    isReadOnly,
+    sceneData.activeSliceIndex,
+    sceneData.sliceCount,
+    sceneData.totalBytes,
+    byteDesc.byteIndex,
+    byteDesc.hex,
+    byteDesc.bits,
+    selectedBitIndex,
+    selectedOuterIndex,
+    selectedCell.row,
+    selectedCell.col,
+  ]);
+
+  const liveByteAnnouncement = useMemo(() => {
+    return `View ${viewMode}, slice ${sceneData.activeSliceIndex + 1} of ${sceneData.sliceCount}. Byte #${byteDesc.byteIndex} hex 0x${byteDesc.hex}, bit b${7 - selectedBitIndex}.`;
+  }, [viewMode, sceneData.activeSliceIndex, sceneData.sliceCount, byteDesc.byteIndex, byteDesc.hex, selectedBitIndex]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const api = sceneApiRef.current;
+      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
+    },
+    label: `3D Tensor Byte Editor viewport for ${tensor.name}`,
+    liveAnnouncement: liveByteAnnouncement,
+    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const total = rawBytesRef.current.length;
+      if (total <= 0) return 'No bytes available';
+      const nextByte = (activeByteIndex + delta + total) % total;
+      setSelectedByteIndex(nextByte);
+      setSelectedBitIndex(0);
+      const nextDesc = describeTensorByte(
+        tensorRef.current,
+        resolvedDtypeRef.current,
+        rawBytesRef.current,
+        baseRawBytes,
+        floatsRef.current,
+        nextByte,
+      );
+      if (nextDesc.decodedAvailable) {
+        emittedCell.current = `${tensorRef.current.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;
+        onSelectCellRef.current(nextDesc.row, nextDesc.col, nextDesc.outerIndex);
+      }
+      return `Selected byte #${nextByte} (0x${nextDesc.hex}, bit b7)`;
+    },
+    onActivateItem: () => {
+      if (isReadOnlyRef.current) {
+        return `Read-only mode: cannot flip bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
+      }
+      onFlipRawBitRef.current(tensorRef.current.name, activeByteIndex, selectedBitIndex);
+      return `Flipped bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-tensor-editor"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-tensor-editor"
+      controlsOffsetClassName="bottom-36 right-3"
+      canStepItems={rawBytes.length > 0}
+      canActivateItem={!isReadOnly && rawBytes.length > 0}
+      activateLabel="Flip Bit"
+      itemNoun="byte"
     >
       <div ref={containerRef} className="w-full h-full" />
 
@@ -1043,6 +1116,6 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           </form>
         </div>
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };

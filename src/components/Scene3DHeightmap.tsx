@@ -7,6 +7,8 @@ import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '.
 import { getMatrixDims, TensorRecord } from '../core/types';
 import { computeLodChannels } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel} from '../core/matrixEvidence';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DHeightmapProps {
   tensor: TensorRecord;
@@ -40,6 +42,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
   const [wireframe, setWireframe] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ row: number; col: number; value: number|undefined;observed?:number;expected?:number;finite?:number } | null>(null);
 
   const onSelectCellRef = useRef(onSelectCell);
@@ -130,6 +133,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = !isSoftwareGl;
     container.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -345,6 +349,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      setCanvasElement(null);
       sceneApiRef.current = null;
     };
   }, []);
@@ -465,10 +470,76 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
 
   const hasGrads = Boolean(gradValues && gradValues.length === values.length && !tensor.wmapTile);
 
+  const totalCells = Math.max(0, fullRows * fullCols);
+
+  const selectedCellSummaryValue = useMemo(() => {
+    const tile = displaySource.tile;
+    if (tile.rows <= 0 || tile.cols <= 0) return 'unavailable';
+    const selU = (selectedCell.col + 0.5) / Math.max(1, fullCols);
+    const selV = (selectedCell.row + 0.5) / Math.max(1, fullRows);
+    const tr = Math.min(tile.rows - 1, Math.floor(selV * tile.rows));
+    const tc = Math.min(tile.cols - 1, Math.floor(selU * tile.cols));
+    const idx = tr * tile.cols + tc;
+    const observed = tile.observedCounts?.[idx];
+    const val = tile.patternScope?.kind === 'unavailable' || observed === 0 ? undefined : tile.signedMean[idx];
+    return matrixEvidenceText(val, formatNumber);
+  }, [displaySource.tile, selectedCell.row, selectedCell.col, fullRows, fullCols]);
+
+  const accessibleSummary = useMemo(() => {
+    return `3D Heightmap for ${tensor.name}. Source: ${displaySource.sourceLabel}, LOD grid ${displaySource.tile.rows} by ${displaySource.tile.cols}, full matrix ${fullRows} by ${fullCols}, wireframe ${wireframe ? 'on' : 'off'}, height scale ${heightScale.toFixed(2)}. Selected cell [${selectedCell.row}, ${selectedCell.col}] value ${selectedCellSummaryValue}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step grid cells, Enter or Space to inspect selected cell, and Escape to move focus to the camera toolbar.`;
+  }, [
+    tensor.name,
+    displaySource.sourceLabel,
+    displaySource.tile.rows,
+    displaySource.tile.cols,
+    fullRows,
+    fullCols,
+    wireframe,
+    heightScale,
+    selectedCell.row,
+    selectedCell.col,
+    selectedCellSummaryValue,
+  ]);
+
+  const liveCellAnnouncement = useMemo(() => {
+    return `${displaySource.sourceLabel}. Selected cell [${selectedCell.row}, ${selectedCell.col}], value ${selectedCellSummaryValue}.`;
+  }, [displaySource.sourceLabel, selectedCell.row, selectedCell.col, selectedCellSummaryValue]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const api = sceneApiRef.current;
+      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
+    },
+    label: `3D Heightmap viewport for ${tensor.name}`,
+    liveAnnouncement: liveCellAnnouncement,
+    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const dims = fullDimsRef.current;
+      const total = dims.rows * dims.cols;
+      if (total <= 0) return 'No grid cells available';
+      const curIdx = selectedCell.row * dims.cols + selectedCell.col;
+      const nextIdx = (curIdx + delta + total) % total;
+      const nextRow = Math.floor(nextIdx / dims.cols);
+      const nextCol = nextIdx % dims.cols;
+      onSelectCellRef.current(nextRow, nextCol);
+      return `Selected cell [${nextRow}, ${nextCol}]`;
+    },
+    onActivateItem: () => {
+      onSelectCellRef.current(selectedCell.row, selectedCell.col);
+      return `Cell [${selectedCell.row}, ${selectedCell.col}] value ${selectedCellSummaryValue}`;
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-heightmap"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-heightmap"
+      canStepItems={totalCells > 0}
+      canActivateItem={totalCells > 0}
+      activateLabel="Inspect Cell"
+      itemNoun="cell"
     >
       <div ref={containerRef} className="w-full h-full" />
 
@@ -592,6 +663,6 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
           </>
         )}
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };

@@ -43,6 +43,11 @@
   textarea {
     outline-color: #06B6D4;
   }
+
+  canvas[role="application"]:focus-visible {
+    outline: 2px solid #22D3EE;
+    outline-offset: -2px;
+  }
 }
 
 .tabular-nums {
