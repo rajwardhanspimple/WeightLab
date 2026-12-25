@@ -120,8 +120,8 @@ const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: strin
 const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: string }[] = [
   {
     id: 'coupled_svd_procrustes',
-    label: 'Coupled SwiGLU + Tap-Fold Sign Align',
-    note: 'Deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
+    label: 'Coupled SwiGLU + Tap-Fold Sign Align (Unaligned Stride Fold)',
+    note: 'Legacy unaligned 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
   },
   {
     id: 'ties_sign_consensus',

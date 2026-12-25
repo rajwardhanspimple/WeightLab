@@ -2005,7 +2005,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "preserve-exact"
+      "decision": "updated-post-integration",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1324,
+        "sha": "913b38211ceb77af4d221f037658d38fd79185db"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -2025,7 +2031,13 @@
       "sha": "986ec175c6f512916ed198d2d932c66623d194e9",
       "mode": "100755",
       "size": 949,
-      "decision": "preserve-exact"
+      "decision": "updated-post-integration",
+      "current": {
+        "path": "studio-native/build-linux-local.sh",
+        "mode": "100755",
+        "size": 1107,
+        "sha": "d1e672eb26993137b93d52b8391de19f26e0ed4f"
+      }
     },
     {
       "path": "studio-native/docs/CAUSAL-BLOCK-REPLAY.md",
@@ -2063,8 +2075,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27158,
+        "sha": "b8ee06e3fc99c1aabb53e80540d2473c4ca86896"
       }
     },
     {
@@ -2614,8 +2626,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2365,
+        "sha": "e7154f1728c48105297e1b592f3145e77eb0eebc"
       }
     },
     {
@@ -2859,8 +2871,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34563,
+        "sha": "4004c7f7c8107d42e1726c260e04fc636bd4dd0c"
       }
     },
     {
@@ -2872,8 +2884,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8816,
+        "sha": "a5eb3aefcfc1bf570b6302ef90098fb54c9b1f44"
       }
     },
     {
@@ -3215,8 +3227,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 64492,
+        "sha": "4b84f0311ed1062bab54aa755a4c7327325a61c5"
       }
     },
     {
@@ -3745,8 +3757,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32112,
+        "sha": "fd5c67121e1aa4812e954d3a4a54dcf58e5ea42c"
       }
     },
     {
@@ -4258,8 +4270,8 @@
       "current": {
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
-        "size": 13903,
-        "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
+        "size": 13958,
+        "sha": "4628e519839bf7046ae2f5c8ce4b0091608f2427"
       }
     },
     {
@@ -4442,7 +4454,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "exact-accepted-native"
+      "decision": "updated-post-integration",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1324,
+        "sha": "913b38211ceb77af4d221f037658d38fd79185db"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -4462,7 +4480,13 @@
       "sha": "986ec175c6f512916ed198d2d932c66623d194e9",
       "mode": "100755",
       "size": 949,
-      "decision": "exact-accepted-native"
+      "decision": "updated-post-integration",
+      "current": {
+        "path": "studio-native/build-linux-local.sh",
+        "mode": "100755",
+        "size": 1107,
+        "sha": "d1e672eb26993137b93d52b8391de19f26e0ed4f"
+      }
     },
     {
       "path": "studio-native/docs/ARCHITECTURE-COVERAGE.md",
@@ -4514,8 +4538,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 25849,
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e"
+        "size": 27158,
+        "sha": "b8ee06e3fc99c1aabb53e80540d2473c4ca86896"
       }
     },
     {
@@ -5256,8 +5280,8 @@
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
         "mode": "100644",
-        "size": 2346,
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c"
+        "size": 2365,
+        "sha": "e7154f1728c48105297e1b592f3145e77eb0eebc"
       }
     },
     {
@@ -5504,8 +5528,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 34502,
-        "sha": "5d7d510401267afff6dd2f799875066fe0d7dda0"
+        "size": 34563,
+        "sha": "4004c7f7c8107d42e1726c260e04fc636bd4dd0c"
       }
     },
     {
@@ -5517,8 +5541,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8816,
+        "sha": "a5eb3aefcfc1bf570b6302ef90098fb54c9b1f44"
       }
     },
     {
@@ -5996,8 +6020,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 64492,
+        "sha": "4b84f0311ed1062bab54aa755a4c7327325a61c5"
       }
     },
     {
@@ -6532,8 +6556,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 30653,
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0"
+        "size": 32112,
+        "sha": "fd5c67121e1aa4812e954d3a4a54dcf58e5ea42c"
       }
     },
     {
@@ -9241,8 +9265,8 @@
         {
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
-          "size": 13903,
-          "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
+          "size": 13958,
+          "sha": "4628e519839bf7046ae2f5c8ce4b0091608f2427"
         }
       ]
     },
@@ -10571,8 +10595,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36591,
-          "sha": "a89bb1f48732659511aa7016a772fef128548039"
+          "size": 36615,
+          "sha": "5468ff07bf2c58b2e7b05232d335437d9dd92ab2"
         }
       ]
     },
@@ -10588,8 +10612,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112002,
-          "sha": "ca29501a3f943cf1af0ff26274c8406cb89b003b"
+          "size": 112029,
+          "sha": "b962718b35389bc61bb67a7a8ebfeca6ab559e6a"
         }
       ]
     },
@@ -11200,8 +11224,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107069,
-          "sha": "4640651a22a264db33469fbecf4b71747ff46608"
+          "size": 109268,
+          "sha": "36dc6a5e5a3c9dab6b5bbcaa02b641c3462d88cb"
         }
       ]
     },
@@ -12632,6 +12656,54 @@
       "mode": "100644",
       "size": 10518,
       "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
+    },
+    {
+      "path": "src/core/nativeAlignmentArtifact.ts",
+      "mode": "100644",
+      "size": 13246,
+      "sha": "390577a6e4ccbe2e759d5b4032892d3dca96f9a5"
+    },
+    {
+      "path": "src/core/nativeAlignmentArtifact.test.ts",
+      "mode": "100644",
+      "size": 15056,
+      "sha": "22aa96ff2b1a8e132a94fc0def94ec36ea93d745"
+    },
+    {
+      "path": "studio-native/docs/BASIS-ALIGNMENT.md",
+      "mode": "100644",
+      "size": 2386,
+      "sha": "f535130f30d00d39615bff1a13cf90ebb0ce34a9"
+    },
+    {
+      "path": "studio-native/src/alignment-core.inc",
+      "mode": "100644",
+      "size": 29073,
+      "sha": "b0bb5b8ca3378bf7e751ba848da3875b7c0b1276"
+    },
+    {
+      "path": "studio-native/src/alignment-tests.inc",
+      "mode": "100644",
+      "size": 15746,
+      "sha": "139f45fac6e34f52cb1329b334c6d23fab74a90c"
+    },
+    {
+      "path": "studio-native/src/basis-alignment.cpp",
+      "mode": "100644",
+      "size": 30755,
+      "sha": "d4708b41ff4a0aaff578e8138dfc894b4ccb97a6"
+    },
+    {
+      "path": "studio-native/src/basis-alignment.hpp",
+      "mode": "100644",
+      "size": 5565,
+      "sha": "ce396b9c1e8fa50accf2867b1e72d7b615ded0ba"
+    },
+    {
+      "path": "studio-native/src/expert-matching.hpp",
+      "mode": "100644",
+      "size": 12897,
+      "sha": "cd26a74db5b0a64de3aa54acc599d4942c9fc870"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

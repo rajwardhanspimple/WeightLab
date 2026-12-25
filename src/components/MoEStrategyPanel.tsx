@@ -71,7 +71,7 @@ const STRATEGY_DONOR_OPTIONS: { id: StrategyDonorId; label: string }[] = [
 ];
 
 const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
-  { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Tap-Fold Sign Align' },
+  { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Tap-Fold Sign Align (Unaligned Stride Fold)' },
   { id: 'ties_sign_consensus', label: 'TIES Sign-Consensus Trim' },
   { id: 'salience_subspace_fold', label: 'Salience Subspace Fold' },
 ];

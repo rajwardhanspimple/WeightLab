@@ -345,6 +345,26 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Combine local shards"
     },
     {
+      "command": "--align-expert",
+      "arguments": "SOURCE TARGET OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--dtype BF16|F16|F32] [--probes VECTORS.json]",
+      "category": "write",
+      "title": "Align an expert across architectures offline",
+      "receipt": "Native target SafeTensors/MOEX expert plus weightlab.basis-alignment/1 compact artifact and weightlab.align-expert-receipt/1.",
+      "limits": "Whitened Ridge requires real calibration activations (no synthetic generation). Weight-space SVD leaves basis rotation ambiguity uncalibrated.",
+      "guide": "docs/BASIS-ALIGNMENT.md",
+      "gui": ""
+    },
+    {
+      "command": "--align-kimi-qwen36",
+      "arguments": "CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIR OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--probes VECTORS.json]",
+      "category": "write",
+      "title": "Align authenticated Kimi K3.1 Pro to Qwen3.6-35B-A3B",
+      "receipt": "Native BF16 Qwen3.6 target expert plus weightlab.basis-alignment/1 artifact and weightlab.kimi-qwen36-alignment/1 receipt.",
+      "limits": "Requires authenticated Kimi and Qwen3.6 ranges; whitened Ridge requires real paired calibration activations with no synthetic probes.",
+      "guide": "docs/BASIS-ALIGNMENT.md",
+      "gui": ""
+    },
+    {
       "command": "--self-test",
       "arguments": "FIXTURE_DIRECTORY --proof-dir PROOF_DIRECTORY",
       "category": "qa",

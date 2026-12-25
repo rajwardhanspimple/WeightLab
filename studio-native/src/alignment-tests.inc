@@ -1,0 +1,298 @@
+void verifyBasisAlignment(const QString& tmpDir) {
+    using RowMat = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+
+    // 1. Hungarian assignment exactness & parity with src/core/expertMatching.ts
+    {
+        // Rectangular 3x5 with negative and positive costs
+        const QVector<double> cost35{
+            -2.0, 4.0, 1.0, 0.5, 3.0,
+             3.0,-1.0, 2.0, 1.5, 0.0,
+             1.0, 2.0,-3.0, 4.0, 2.0
+        };
+        const auto res = hungarianAssignment(cost35, 3, 5);
+        assertTest(res.rowToCol == QVector<int>({0, 1, 2}), "Hungarian 3x5 optimal row assignment");
+        assertTest(res.colToRow == QVector<int>({0, 1, 2, -1, -1}), "Hungarian 3x5 col inverse");
+        assertTest(std::abs(res.totalCost - (-6.0)) < 1e-12, "Hungarian 3x5 exact totalCost");
+
+        // Transposed rectangular 5x3 (rows > cols)
+        const QVector<double> cost53{
+            5.0, 9.0, 8.0,
+            7.0, 5.1, 6.0,
+            6.0, 8.0, 5.2,
+            9.0, 9.0, 9.0,
+            8.0, 7.0, 9.0
+        };
+        const auto res53 = hungarianAssignment(cost53, 5, 3);
+        assertTest(res53.rowToCol == QVector<int>({0, 1, 2, -1, -1}), "Hungarian 5x3 shifted positive cost");
+        assertTest(std::abs(res53.totalCost - 15.3) < 1e-12, "Hungarian 5x3 totalCost");
+
+        // Tie-breaking determinism (all equal costs -> identity smallest-index assignment)
+        const QVector<double> ties(16, 1.0);
+        const auto resTie = hungarianAssignment(ties, 4, 4);
+        assertTest(resTie.rowToCol == QVector<int>({0, 1, 2, 3}), "Hungarian smallest-index tie-break");
+
+        // Coupled SwiGLU neuron permutation invariance:
+        // Permuting gate rows, up rows, and down columns by the same permutation
+        // preserves SwiGLU(x) to machine precision.
+        SwiGLUWeights w;
+        w.hidden = 6;
+        w.intermediate = 4;
+        w.gate.resize(4, 6);
+        w.up.resize(4, 6);
+        w.down.resize(6, 4);
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 6; ++j) {
+                w.gate(i, j) = std::sin(double((i + 1) * (j + 2)) * 0.31);
+                w.up(i, j) = std::cos(double((i + 2) * (j + 1)) * 0.27);
+                w.down(j, i) = std::sin(double((i + 3) * (j + 3)) * 0.19);
+            }
+        }
+        QVector<double> gVec(w.gate.data(), w.gate.data() + w.gate.size());
+        QVector<double> uVec(w.up.data(), w.up.data() + w.up.size());
+        QVector<double> dVec(w.down.data(), w.down.data() + w.down.size());
+        QVector<double> pg, pu, pd;
+        applyCoupledSwiGLUNeuronMap(gVec, uVec, dVec, 4, 6, QVector<int>({2, 0, 3, 1}), pg, pu, pd);
+        SwiGLUWeights wp;
+        wp.hidden = 6;
+        wp.intermediate = 4;
+        wp.gate = Eigen::Map<const RowMat>(pg.constData(), 4, 6);
+        wp.up = Eigen::Map<const RowMat>(pu.constData(), 4, 6);
+        wp.down = Eigen::Map<const RowMat>(pd.constData(), 6, 4);
+        Eigen::VectorXd x(6);
+        x << 0.4, -0.7, 1.1, -0.2, 0.9, -0.5;
+        const double diff = (swiGLUForward(w, x) - swiGLUForward(wp, x)).norm();
+        assertTest(diff < 1e-13, "Coupled SwiGLU permutation preserves exact forward output");
+    }
+
+    // 2. Fail-closed Ridge validation (invalid lambda, non-finite inputs, ill-conditioned system)
+    {
+        RowMat H(4, 4);
+        H.setIdentity();
+        AlignmentOptions badLambda;
+        badLambda.lambda = 0.0;
+        bool threw = false;
+        try { fitWhitenedRidgeAlignment(H, H, badLambda); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge rejects lambda == 0");
+
+        badLambda.lambda = -1.0;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(H, H, badLambda); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge rejects negative lambda");
+
+        RowMat Hnan = H;
+        Hnan(1, 2) = std::numeric_limits<double>::quiet_NaN();
+        AlignmentOptions okOpts;
+        okOpts.lambda = 1e-2;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(Hnan, H, okOpts); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge rejects NaN activations");
+
+        RowMat Hill(4, 6);
+        Hill.setZero();
+        Hill(0, 0) = 1e8;
+        AlignmentOptions strictCond;
+        strictCond.lambda = 1e-4;
+        strictCond.maxConditionNumber = 1e10;
+        threw = false;
+        try { fitWhitenedRidgeAlignment(Hill, Hill.leftCols(4), strictCond); } catch (...) { threw = true; }
+        assertTest(threw, "Ridge rejects ill-conditioned system exceeding maxConditionNumber");
+    }
+
+    // 3. High-dimensional 7168 -> 2048 and 3584 -> 2048 whitened Ridge + low-rank SVD solves
+    {
+        QElapsedTimer timer;
+        timer.start();
+        const int N = 48;
+        const int dSrc = 7168;
+        const int dTgt = 2048;
+
+        // Deterministic low-rank paired basis transform test at full Kimi -> Qwen3.6 width (7168 -> 2048)
+        RowMat hSrc(N, dSrc);
+        RowMat hTgt(N, dTgt);
+        for (int i = 0; i < N; ++i) {
+            for (int j = 0; j < dSrc; ++j) {
+                hSrc(i, j) = std::sin(double((i + 1) * (j + 1) * 13 + j * 7) * 0.0017) * 0.05;
+            }
+        }
+        // Known linear map between source and target subspaces: hTgt(:, c) = hSrc(:, 3*c + 5) - 0.5 * hSrc(:, 3*c + 1)
+        for (int i = 0; i < N; ++i) {
+            for (int c = 0; c < dTgt; ++c) {
+                hTgt(i, c) = hSrc(i, 3 * c + 5) - 0.5 * hSrc(i, 3 * c + 1);
+            }
+        }
+
+        AlignmentOptions opts;
+        opts.mode = AlignmentMode::WhitenedRidge;
+        opts.lambda = 1e-4;
+        opts.maxRank = 48;
+        const BasisAlignmentOperator op = fitWhitenedRidgeAlignment(hSrc, hTgt, opts);
+        assertTest(op.srcHidden == 7168 && op.tgtHidden == 2048, "7168x2048 Ridge dimensions");
+        assertTest(op.calibrated && op.basisCorrespondence == "verified-whitened-ridge", "7168x2048 verified basisCorrespondence");
+        assertTest(op.ridge.usedDualSolver && op.lowRankStored && op.rank <= 48, "7168x2048 dual Woodbury + low-rank SVD");
+
+        const RowMat pred = (hSrc * op.outputLeft) * op.outputRight.transpose();
+        const double relErr = (pred - hTgt).norm() / hTgt.norm();
+        assertTest(relErr < 1e-2, QString("7168x2048 Ridge reconstruction error too high: %1").arg(relErr));
+        assertTest(timer.elapsed() < 15000, "7168x2048 Ridge + SVD solve completed within bounded time");
+
+        // 3584 -> 2048 latent-width Ridge solve
+        const RowMat hLat = hSrc.leftCols(3584);
+        RowMat hTgtLat(N, 2048);
+        for (int i = 0; i < N; ++i) {
+            for (int c = 0; c < 2048; ++c) {
+                hTgtLat(i, c) = 0.7 * hLat(i, c) + 0.3 * hLat(i, (c + 1500) % 3584);
+            }
+        }
+        const BasisAlignmentOperator opLat = fitWhitenedRidgeAlignment(hLat, hTgtLat, opts);
+        const double relErrLat = (((hLat * opLat.outputLeft) * opLat.outputRight.transpose()) - hTgtLat).norm() / hTgtLat.norm();
+        assertTest(opLat.srcHidden == 3584 && opLat.tgtHidden == 2048 && relErrLat < 1e-2, "3584x2048 Ridge solve accuracy");
+    }
+
+    // 4. Weight-space SVD high-dimensional solve (3584 -> 2048) marks uncalibrated basis correspondence
+    {
+        SwiGLUWeights src, tgt;
+        src.hidden = 3584; src.intermediate = 32;
+        tgt.hidden = 2048; tgt.intermediate = 16;
+        src.gate.resize(32, 3584); src.up.resize(32, 3584); src.down.resize(3584, 32);
+        tgt.gate.resize(16, 2048); tgt.up.resize(16, 2048); tgt.down.resize(2048, 16);
+        for (int i = 0; i < 32; ++i) {
+            for (int j = 0; j < 3584; ++j) {
+                const double v = std::sin(double((i + 1) * 19 + j * 3) * 0.004) * 0.08;
+                src.gate(i, j) = v;
+                src.up(i, j) = std::cos(double((i + 2) * 11 + j * 5) * 0.004) * 0.08;
+                src.down(j, i) = v * 0.5;
+            }
+        }
+        for (int i = 0; i < 16; ++i) {
+            for (int j = 0; j < 2048; ++j) {
+                const double v = std::sin(double((i + 1) * 17 + j * 7) * 0.005) * 0.08;
+                tgt.gate(i, j) = v;
+                tgt.up(i, j) = std::cos(double((i + 3) * 13 + j * 3) * 0.005) * 0.08;
+                tgt.down(j, i) = v * 0.5;
+            }
+        }
+        AlignmentOptions svdOpts;
+        svdOpts.mode = AlignmentMode::WeightSpaceSvd;
+        svdOpts.maxRank = 24;
+        const BasisAlignmentOperator svdOp = fitWeightSpaceSvdAlignment(src, tgt, svdOpts);
+        assertTest(!svdOp.calibrated && svdOp.basisCorrespondence.contains("weight-space-only"),
+                   "Weight-space SVD explicitly marks uncalibrated basis correspondence");
+        assertTest(svdOp.rank == 24 && svdOp.srcHidden == 3584 && svdOp.tgtHidden == 2048, "Weight-space SVD geometry");
+    }
+
+    // 5. End-to-end alignExpertOffline on rotated/permuted SwiGLU experts -> SafeTensors + artifact JSON
+    {
+        // Construct a target expert (H=8, F=4) and a source expert (H=16, F=6) whose first 8
+        // coordinates are embedded via an orthogonal matrix Q (not identity) + neuron permutation.
+        const int Hsrc = 16, Fsrc = 6, Htgt = 8, Ftgt = 4;
+        // Orthonormal columns Q [16 x 8] (non-trivial rotation across all 16 source coordinates)
+        Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(Hsrc, Htgt);
+        for (int j = 0; j < Htgt; ++j) {
+            const double ang = double(j + 1) * 0.43;
+            Q(2 * j, j) = std::cos(ang);
+            Q(2 * j + 1, j) = std::sin(ang);
+        }
+        // Target expert weights
+        SwiGLUWeights tgt;
+        tgt.hidden = Htgt; tgt.intermediate = Ftgt;
+        tgt.gate.resize(Ftgt, Htgt); tgt.up.resize(Ftgt, Htgt); tgt.down.resize(Htgt, Ftgt);
+        for (int i = 0; i < Ftgt; ++i) {
+            for (int j = 0; j < Htgt; ++j) {
+                tgt.gate(i, j) = std::sin(double((i + 1) * 5 + j * 3) * 0.37) * 0.6;
+                tgt.up(i, j) = std::cos(double((i + 2) * 7 + j * 2) * 0.29) * 0.6;
+                tgt.down(j, i) = std::sin(double((i + 3) * 4 + j * 5) * 0.31) * 0.5;
+            }
+        }
+        // Source expert embeds target neurons into permuted slots {4, 1, 5, 2} in rotated basis Q
+        SwiGLUWeights src;
+        src.hidden = Hsrc; src.intermediate = Fsrc;
+        src.gate = RowMat::Zero(Fsrc, Hsrc);
+        src.up = RowMat::Zero(Fsrc, Hsrc);
+        src.down = RowMat::Zero(Hsrc, Fsrc);
+        const int perm[4]{4, 1, 5, 2};
+        for (int k = 0; k < Ftgt; ++k) {
+            src.gate.row(perm[k]) = tgt.gate.row(k) * Q.transpose();
+            src.up.row(perm[k]) = tgt.up.row(k) * Q.transpose();
+            src.down.col(perm[k]) = Q * tgt.down.col(k);
+        }
+
+        // Helper to write a clean F32 SafeTensors expert file
+        auto writeExpertSafe = [](const QString& path, const SwiGLUWeights& w) {
+            auto toF32 = [](const RowMat& m) {
+                QByteArray b(int(m.size() * 4), Qt::Uninitialized);
+                auto* dst = reinterpret_cast<uchar*>(b.data());
+                for (Eigen::Index i = 0; i < m.size(); ++i) {
+                    float f = float(m.data()[i]);
+                    quint32 bits = 0; std::memcpy(&bits, &f, 4);
+                    qToLittleEndian<quint32>(bits, dst + i * 4);
+                }
+                return b;
+            };
+            const QByteArray g = toF32(w.gate), u = toF32(w.up), d = toF32(w.down);
+            const QJsonObject hdr{
+                {"gate.weight", QJsonObject{{"dtype","F32"},{"shape",QJsonArray{w.intermediate,w.hidden}},{"data_offsets",QJsonArray{0,g.size()}}}},
+                {"up.weight", QJsonObject{{"dtype","F32"},{"shape",QJsonArray{w.intermediate,w.hidden}},{"data_offsets",QJsonArray{g.size(),g.size()+u.size()}}}},
+                {"down.weight", QJsonObject{{"dtype","F32"},{"shape",QJsonArray{w.hidden,w.intermediate}},{"data_offsets",QJsonArray{g.size()+u.size(),g.size()+u.size()+d.size()}}}}
+            };
+            QByteArray hb = QJsonDocument(hdr).toJson(QJsonDocument::Compact);
+            QByteArray len(8, '\0');
+            qToLittleEndian<quint64>(quint64(hb.size()), reinterpret_cast<uchar*>(len.data()));
+            putNew(path, len + hb + g + u + d);
+        };
+
+        const QString srcPath = QDir(tmpDir).filePath("align-src.safetensors");
+        const QString tgtPath = QDir(tmpDir).filePath("align-tgt.safetensors");
+        writeExpertSafe(srcPath, src);
+        writeExpertSafe(tgtPath, tgt);
+
+        // Paired activations: hTgt [24 x 8], hSrc = hTgt * Q^T [24 x 16]
+        QJsonArray srcActArr, tgtActArr, probeArr;
+        for (int n = 0; n < 24; ++n) {
+            Eigen::VectorXd xt(Htgt);
+            for (int j = 0; j < Htgt; ++j) xt(j) = std::sin(double((n + 1) * (j + 1) * 7 + n * 3 + j * 13) * 0.23) + 0.3 * std::cos(double((n + 2) * (j + 3)) * 0.41);
+            const Eigen::VectorXd xs = Q * xt;
+            QJsonArray rT, rS;
+            for (int j = 0; j < Htgt; ++j) rT.append(xt(j));
+            for (int j = 0; j < Hsrc; ++j) rS.append(xs(j));
+            tgtActArr.append(rT);
+            srcActArr.append(rS);
+            if (n < 6) probeArr.append(rT);
+        }
+        const QString actPath = QDir(tmpDir).filePath("align-activations.json");
+        putNew(actPath, QJsonDocument(QJsonObject{{"src", srcActArr}, {"tgt", tgtActArr}, {"probes", probeArr}}).toJson(QJsonDocument::Compact));
+
+        const QString outExpert = QDir(tmpDir).filePath("aligned-target.safetensors");
+        const QString outArtifact = QDir(tmpDir).filePath("aligned-artifact.json");
+        const QJsonObject receipt = alignExpertOffline(
+            srcPath, tgtPath, outExpert, outArtifact, "whitened-ridge", actPath, 1e-6, 0, "F32", {});
+
+        assertTest(receipt["schema"] == "weightlab.align-expert-receipt/1", "Alignment receipt schema");
+        assertTest(receipt["calibrated"] == true && receipt["basisCorrespondence"] == "verified-whitened-ridge",
+                   "Alignment receipt verified basisCorrespondence");
+        assertTest(receipt["runtimeWrapperRequired"] == false, "Zero runtime wrapper required");
+
+        const QJsonObject ver = receipt["verification"].toObject();
+        assertTest(ver["alignedRelativeL2"].toDouble() < 1e-3,
+                   QString("Aligned relative L2 should be near zero, got %1").arg(ver["alignedRelativeL2"].toDouble()));
+        assertTest(ver["baselineRelativeL2"].toDouble() > 0.5, "Unaligned baseline error is large");
+        assertTest(ver["alignedCosine"].toDouble() > 0.9999, "Aligned cosine similarity near 1.0");
+
+        // Verify exported SafeTensors readback matches target shapes & dtype
+        const Model exportedModel = loadModel(outExpert);
+        assertTest(exportedModel.format == "SafeTensors" && exportedModel.tensors.size() == 3, "Exported SafeTensors readback");
+        assertTest(hashFile(outExpert) == receipt["exportedTarget"].toObject()["fileSHA256"].toString(),
+                   "Exported SafeTensors SHA-256 matches receipt");
+
+        // Verify weight-svd mode runs without activations and marks uncalibrated
+        const QString outSvdExpert = QDir(tmpDir).filePath("aligned-svd.safetensors");
+        const QString outSvdArtifact = QDir(tmpDir).filePath("aligned-svd.json");
+        const QJsonObject svdReceipt = alignExpertOffline(
+            srcPath, tgtPath, outSvdExpert, outSvdArtifact, "weight-svd", {}, 1e-2, 8, "BF16", {});
+        assertTest(svdReceipt["calibrated"] == false &&
+                   svdReceipt["basisCorrespondence"].toString().contains("weight-space-only"),
+                   "Weight-SVD receipt marks uncalibrated");
+        const Model svdModel = loadModel(outSvdExpert);
+        assertTest(svdModel.format == "SafeTensors" && svdModel.tensors[0].dtype == "BF16",
+                   "Weight-SVD BF16 SafeTensors export verified");
+    }
+}

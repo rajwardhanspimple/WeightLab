@@ -5,6 +5,7 @@
 #include "batch-plan.hpp"
 #include "cohort-statistics.hpp"
 #include "core.hpp"
+#include "basis-alignment.hpp"
 #include "policy-cohort-stats.hpp"
 #include "catalog.hpp"
 #include "routed-solver.hpp"
@@ -338,4 +339,5 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
 #include "kimi-wrapper-core.inc"
 #include "kimi-mixture-core.inc"
 #include "kimi-wrapper-receiver-core.inc"
+#include "alignment-core.inc"
 }

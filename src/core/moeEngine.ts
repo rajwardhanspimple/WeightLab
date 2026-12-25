@@ -17,6 +17,12 @@ import {
   UnifiedModel,
 } from './types';
 import { mulberry32, sha256Hex } from './weightMath';
+import {
+  applyNativeBasisAlignmentToExpert,
+  type NativeBasisAlignmentArtifact,
+  parseNativeBasisAlignmentArtifact,
+  type ParsedNativeBasisAlignment,
+} from './nativeAlignmentArtifact';
 
 /**
  * Phase 4 (WP 4.1) scale-search tier, plumbed through the MoE edit path.
@@ -35,9 +41,10 @@ export type MoELayoutMode = 'stack' | 'cylinder' | 'layer-focus';
 export type MoEColorMode = 'router' | 'health' | 'edits' | 'rms';
 export type MoEExpertHealthGrade = 'best' | 'healthy' | 'redundant' | 'degrading' | 'n-a';
 export type CrossArchAlignmentMethod =
-  | 'coupled_svd_procrustes'
+  | 'coupled_svd_procrustes' // Legacy id retained for saved strategies (unaligned 4-tap stride folding, not SVD/Procrustes)
   | 'ties_sign_consensus'
-  | 'salience_subspace_fold';
+  | 'salience_subspace_fold'
+  | 'native_basis_alignment';
 
 export interface MoEExpertBinaryDiff {
   layerIndex: number;
@@ -2554,6 +2561,8 @@ export async function transplantCrossArchExpert(options: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   scaleSearch?: ScaleSearchTier;
+  /** Precomputed native C++ `weightlab.basis-alignment/1` artifact (JSON string, raw object, or parsed). */
+  nativeAlignmentArtifact?: string | NativeBasisAlignmentArtifact | ParsedNativeBasisAlignment;
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
@@ -2577,6 +2586,7 @@ export async function transplantCrossArchExpert(options: {
     layerBinaryOverrides,
     rawOverlays,
     scaleSearch,
+    nativeAlignmentArtifact,
   } = options;
   const scaleSearchOptions: ScaleSearchOptions | undefined = scaleSearch ? { scaleSearch } : undefined;
 
@@ -2699,55 +2709,92 @@ export async function transplantCrossArchExpert(options: {
     targetDownRead.elementCount,
   );
 
-  // Compute coupled SwiGLU neuron importance ranking if srcFfnRows !== targetFfnDim
-  const neuronOrder: number[] = [];
-  if (srcFfnRows > targetFfnDim) {
-    const scored: { k: number; imp: number }[] = [];
-    for (let k = 0; k < srcFfnRows; k++) {
-      let gNorm = 0;
-      let uNorm = 0;
-      const off = k * srcHiddenDim;
-      const step = Math.max(1, Math.floor(srcHiddenDim / 64));
-      for (let h = 0; h < srcHiddenDim; h += step) {
-        gNorm += srcGate[off + h] * srcGate[off + h];
-        uNorm += srcUp[off + h] * srcUp[off + h];
-      }
-      scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
+  // Step 3: Project each coupled SwiGLU neuron (gate_k, up_k, down_k) into target hiddenDim.
+  // When `native_basis_alignment` is selected (or a precomputed native alignment artifact is
+  // supplied), apply the verified C++ Ridge/SVD operator and coupled Hungarian neuron map
+  // directly without running large-matrix SVD in JavaScript.
+  let alignedGate: Float32Array;
+  let alignedUp: Float32Array;
+  let alignedDownT: Float32Array;
+  let nativeAlignmentLabelSuffix = '';
+
+  if (alignmentMethod === 'native_basis_alignment' || nativeAlignmentArtifact !== undefined) {
+    if (nativeAlignmentArtifact === undefined) {
+      throw new Error(
+        'alignmentMethod "native_basis_alignment" requires a precomputed nativeAlignmentArtifact from weightlab-studio.',
+      );
     }
-    scored.sort((a, b) => b.imp - a.imp);
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
+    const parsedArtifact: ParsedNativeBasisAlignment =
+      typeof nativeAlignmentArtifact === 'object' &&
+      nativeAlignmentArtifact !== null &&
+      'neuronMap' in nativeAlignmentArtifact &&
+      nativeAlignmentArtifact.neuronMap instanceof Int32Array
+        ? (nativeAlignmentArtifact as ParsedNativeBasisAlignment)
+        : await parseNativeBasisAlignmentArtifact(nativeAlignmentArtifact as string | NativeBasisAlignmentArtifact);
+
+    const projected = applyNativeBasisAlignmentToExpert(
+      srcGate,
+      srcUp,
+      srcDownT,
+      srcFfnRows,
+      srcHiddenDim,
+      targetFfnDim,
+      targetHiddenDim,
+      parsedArtifact,
+    );
+    alignedGate = projected.alignedGate;
+    alignedUp = projected.alignedUp;
+    alignedDownT = projected.alignedDownT;
+    nativeAlignmentLabelSuffix = ` · ${parsedArtifact.artifact.mode} (${parsedArtifact.artifact.basisCorrespondence})`;
   } else {
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
-  }
-
-  // Step 3: Project each coupled SwiGLU neuron (gate_k, up_k, down_k) into target hiddenDim
-  const alignedGate = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
-
-  for (let k = 0; k < targetFfnDim; k++) {
-    const sk = neuronOrder[k];
-    const srcOff = sk * srcHiddenDim;
-    const dstOff = k * targetHiddenDim;
-    projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
-
-    // Coupled sign alignment: ONE sign decision per neuron from the combined
-    // gate+up agreement with target rows, applied to gate, up AND down together.
-    // (Flipping gate/up independently — and never down — breaks SwiGLU coupling:
-    // silu(gate.x) * (up.x) transformed correctly requires a shared sign.)
-    if (alignmentMethod === 'coupled_svd_procrustes') {
-      let dot = 0;
-      for (let j = 0; j < targetHiddenDim; j++) {
-        dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
-        dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+    // Compute coupled SwiGLU neuron importance ranking if srcFfnRows !== targetFfnDim
+    const neuronOrder: number[] = [];
+    if (srcFfnRows > targetFfnDim) {
+      const scored: { k: number; imp: number }[] = [];
+      for (let k = 0; k < srcFfnRows; k++) {
+        let gNorm = 0;
+        let uNorm = 0;
+        const off = k * srcHiddenDim;
+        const step = Math.max(1, Math.floor(srcHiddenDim / 64));
+        for (let h = 0; h < srcHiddenDim; h += step) {
+          gNorm += srcGate[off + h] * srcGate[off + h];
+          uNorm += srcUp[off + h] * srcUp[off + h];
+        }
+        scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
       }
-      if (dot < 0) {
+      scored.sort((a, b) => b.imp - a.imp);
+      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
+    } else {
+      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
+    }
+
+    alignedGate = new Float32Array(targetFfnDim * targetHiddenDim);
+    alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
+    alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+
+    for (let k = 0; k < targetFfnDim; k++) {
+      const sk = neuronOrder[k];
+      const srcOff = sk * srcHiddenDim;
+      const dstOff = k * targetHiddenDim;
+      projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
+
+      // Coupled sign alignment: ONE sign decision per neuron from the combined
+      // gate+up agreement with target rows, applied to gate, up AND down together.
+      // (Legacy coupled_svd_procrustes: unaligned 4-tap stride folding retained for saved strategies.)
+      if (alignmentMethod === 'coupled_svd_procrustes') {
+        let dot = 0;
         for (let j = 0; j < targetHiddenDim; j++) {
-          alignedGate[dstOff + j] = -alignedGate[dstOff + j];
-          alignedUp[dstOff + j] = -alignedUp[dstOff + j];
-          alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
+          dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+        }
+        if (dot < 0) {
+          for (let j = 0; j < targetHiddenDim; j++) {
+            alignedGate[dstOff + j] = -alignedGate[dstOff + j];
+            alignedUp[dstOff + j] = -alignedUp[dstOff + j];
+            alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          }
         }
       }
     }
@@ -2859,7 +2906,7 @@ export async function transplantCrossArchExpert(options: {
   const dHash = await sha256Hex(nextDownBytes);
   const combinedSha256 = await sha256Hex(new TextEncoder().encode(`${gHash}:${uHash}:${dHash}`));
 
-  const bridgeLabel = `${donorSummary.arch} [${donorLayer.ffnDim}×${srcHiddenDim}] → ${targetLayer.dtype} [${targetFfnDim}×${targetHiddenDim}] (${alignmentMethod})`;
+  const bridgeLabel = `${donorSummary.arch} [${donorLayer.ffnDim}×${srcHiddenDim}] → ${targetLayer.dtype} [${targetFfnDim}×${targetHiddenDim}] (${alignmentMethod}${nativeAlignmentLabelSuffix})`;
 
   return {
     nextProjectionBytes: {
