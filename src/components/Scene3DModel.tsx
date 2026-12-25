@@ -15,6 +15,7 @@ import {
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
+import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
 
 interface Scene3DModelProps {
   model: UnifiedModel;
@@ -967,6 +968,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     [sceneData.volumes, selectedTensorName],
   );
 
+  const dockOuterRef = useRef<HTMLDivElement>(null);
+
   const glyphLabel =
     glyphMode === 'bits'
       ? '0/1 Binary Bits'
@@ -986,76 +989,47 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const rawPct=sceneData.glyphCount/Math.max(1,sceneData.glyphDenominator)*100;
   const pctLabel=sceneData.isWmapDerived?'derived pattern':sceneData.isExact100Percent?'all positions shown':sceneData.totalExactPages>1?'page '+(sceneData.exactPage+1)+'/'+sceneData.totalExactPages+' · available only':rawPct<1&&sceneData.glyphCount>0?'<1% shown':rawPct.toFixed(rawPct<10?1:0)+'% shown';
 
-  return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-model"
-    >
-      <div ref={containerRef} className="w-full h-full" />
-
-      {/* Minimal top-left HUD readout (no blur over WebGL) */}
-      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono text-[#94A3B8]">
-        <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
-          <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
-          <span>3D Binary Model</span>
-          <span className="text-[#475569]">·</span>
-          <span className="text-[#22D3EE] tabular-nums">
-            {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
-          </span>
-        </div>
-        <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
-          {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {sceneData.isWmapDerived?'derived tiles':sceneData.glyphUnit}
-          {sceneData.totalExactPages>1?` · positions [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()})`:''}
-        </div>
-        <div className="text-[10px] text-[#CBD5E1] mt-0.5 tabular-nums">
-          {sceneData.isWmapDerived?'Derived .wmap tiles · not original weight bytes':`Own loaded bytes ${formatBytes(sceneData.observedSourceBytes)} / ${formatBytes(sceneData.totalRepresentedBytes)} declared`}
-        </div>
-        <div className="text-[10px] text-[#94A3B8] mt-0.5">Physical storage only · no execution edges{sceneData.unavailableTensors||sceneData.partialTensors?` · ${sceneData.unavailableTensors} unavailable / ${sceneData.partialTensors} partial`:''}{sceneData.nonFiniteSampledOmitted?` · ${sceneData.nonFiniteSampledOmitted} nonfinite sampled values omitted`:''}</div>
-      </div>
-
-      {/* Hover / Active tensor volumetric readout */}
-      {(hovered || activeVolume) && (
-        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
-          {(() => {
-            const target = hovered ?? activeVolume!;
-            const t = target.tensor;
-            return (
-              <>
-                <div className="text-[#F8FAFC] font-medium truncate max-w-[260px]">
-                  {t.name}
-                </div>
-                <div className="text-[#94A3B8] text-[10px] mt-0.5 tabular-nums">
-                  {t.dtype} · [{t.logicalShape.join('×')}] · 3D {target.gridDims.join('×')} · {formatParams(t.elementCount)}
-                </div>
-                <div data-testid="3d-volume-evidence" className="text-[10px] text-[#CBD5E1] mt-0.5">{target.layerTag} · {target.evidence==='derived-wmap'?'derived tile pattern':target.evidence==='unavailable'?'unavailable · hollow geometry':target.evidence==='own-prefix'?'own prefix only':'own bytes available'} · {formatBytes(target.byteLength)} / {formatBytes(target.declaredByteLength)}</div>
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
-          WebGL context lost — awaiting browser restore...
-        </div>
-      )}
-
-      {/* Unified collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
-        <button
-          type="button"
-          onClick={() => setDockExpanded((v) => !v)}
-          className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center shrink-0 cursor-pointer"
-          aria-label="Toggle 3D controls"
-          title="Toggle 3D controls"
-        >
-          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
-        </button>
-
-        {dockExpanded && (
-          <>
-            <span className="w-px h-3.5 bg-[#1E293B] shrink-0" />
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0" role="group" aria-label="Binary 3D placement layout">
+  const dockItems = useMemo<ResponsiveToolbarItem[]>(() => {
+    const items: ResponsiveToolbarItem[] = [
+      {
+        id: 'layout-mode',
+        label: 'Layout mode',
+        pinned: true,
+        measureKey: `layout:${layoutMode}`,
+        renderInline: () => (
+          <div
+            className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0"
+            role="group"
+            aria-label="Binary 3D placement layout"
+          >
+            {(
+              [
+                { id: 'architecture', label: 'Stack' },
+                { id: 'exploded', label: 'Explode' },
+                { id: 'bytestream', label: 'Bytes' },
+                { id: 'tensor-cube', label: 'Cube' },
+              ] as { id: BinaryLayoutMode; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLayoutMode(item.id)}
+                className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                  layoutMode === item.id
+                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" />}
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <div className="space-y-1 px-1 py-1" role="group" aria-label="Binary 3D placement layout">
+            <div className="text-[10px] font-mono text-[#94A3B8]">Layout</div>
+            <div className="flex flex-wrap gap-1">
               {(
                 [
                   { id: 'architecture', label: 'Stack' },
@@ -1067,11 +1041,14 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setLayoutMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors flex items-center gap-0.5 cursor-pointer ${
+                  onClick={() => {
+                    setLayoutMode(item.id);
+                    closeMenu();
+                  }}
+                  className={`px-2 py-1 rounded text-[10px] font-mono transition-colors flex items-center gap-1 cursor-pointer ${
                     layoutMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                      : 'bg-[#141B29] text-[#CBD5E1] hover:text-[#F8FAFC] border border-[#1E293B]'
                   }`}
                 >
                   {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" />}
@@ -1079,13 +1056,37 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 </button>
               ))}
             </div>
-
+          </div>
+        ),
+      },
+      {
+        id: 'model-shape',
+        label: '3D model shape',
+        measureKey: `shape:${modelShape}`,
+        renderInline: () => (
+          <select
+            aria-label="3D model shape"
+            title="Choose 3D model geometry shape"
+            value={modelShape}
+            onChange={(e) => setModelShape(e.target.value as Model3DShape)}
+            className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+          >
+            {MODEL_3D_SHAPES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Shape</span>
             <select
               aria-label="3D model shape"
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1093,46 +1094,147 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 </option>
               ))}
             </select>
-
+          </label>
+        ),
+      },
+      {
+        id: 'lod-scope',
+        label: 'LOD scope',
+        measureKey: `lod:${lodScope}`,
+        renderInline: () => (
+          <select
+            aria-label="3D exact LOD scope"
+            title="Exact LOD scope (zero averaging)"
+            value={lodScope}
+            onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
+            className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+          >
+            <option value="all">Full</option>
+            <option value="exact-layer">Physical group</option>
+            <option value="exact-tensor">Exact Tensor</option>
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>LOD</span>
             <select
               aria-label="3D exact LOD scope"
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
               <option value="exact-tensor">Exact Tensor</option>
             </select>
+          </label>
+        ),
+      },
+    ];
 
-            {sceneData.totalExactPages > 1 && (
-              <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
-                <button
-                  type="button"
-                  aria-label="Previous exact page"
-                  disabled={exactPage <= 0}
-                  onClick={() => setExactPage((p) => Math.max(0, p - 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronLeft className="w-2.5 h-2.5" />
-                </button>
-                <span className="text-[#22D3EE] px-0.5">
-                  {sceneData.exactPage + 1}/{sceneData.totalExactPages}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next exact page"
-                  disabled={exactPage >= sceneData.totalExactPages - 1}
-                  onClick={() => setExactPage((p) => Math.min(sceneData.totalExactPages - 1, p + 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronRight className="w-2.5 h-2.5" />
-                </button>
-              </div>
-            )}
+    if (sceneData.totalExactPages > 1) {
+      items.push({
+        id: 'exact-pages',
+        label: 'Exact page',
+        measureKey: `page:${sceneData.exactPage + 1}/${sceneData.totalExactPages}`,
+        renderInline: () => (
+          <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
+            <button
+              type="button"
+              aria-label="Previous exact page"
+              disabled={exactPage <= 0}
+              onClick={() => setExactPage((p) => Math.max(0, p - 1))}
+              className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronLeft className="w-2.5 h-2.5" />
+            </button>
+            <span className="text-[#22D3EE] px-0.5">
+              {sceneData.exactPage + 1}/{sceneData.totalExactPages}
+            </span>
+            <button
+              type="button"
+              aria-label="Next exact page"
+              disabled={exactPage >= sceneData.totalExactPages - 1}
+              onClick={() => setExactPage((p) => Math.min(sceneData.totalExactPages - 1, p + 1))}
+              className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronRight className="w-2.5 h-2.5" />
+            </button>
+          </div>
+        ),
+        renderOverflow: () => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[#94A3B8]">
+            <span>Page</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Previous exact page"
+                disabled={exactPage <= 0}
+                onClick={() => setExactPage((p) => Math.max(0, p - 1))}
+                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronLeft className="w-3 h-3" />
+              </button>
+              <span className="text-[#22D3EE] px-1">
+                {sceneData.exactPage + 1}/{sceneData.totalExactPages}
+              </span>
+              <button
+                type="button"
+                aria-label="Next exact page"
+                disabled={exactPage >= sceneData.totalExactPages - 1}
+                onClick={() => setExactPage((p) => Math.min(sceneData.totalExactPages - 1, p + 1))}
+                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        ),
+      });
+    }
 
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0" role="group" aria-label="3D text weight representation">
+    items.push(
+      {
+        id: 'glyph-mode',
+        label: 'Glyph mode',
+        measureKey: `glyph:${glyphMode}`,
+        renderInline: () => (
+          <div
+            className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0"
+            role="group"
+            aria-label="3D text weight representation"
+          >
+            {(
+              [
+                { id: 'bits', label: '0/1' },
+                { id: 'hex', label: 'Hex' },
+                { id: 'float', label: 'Flt' },
+              ] as { id: BinaryGlyphMode; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setGlyphMode(item.id)}
+                className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                  glyphMode === item.id
+                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ),
+        renderOverflow: () => (
+          <div
+            className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]"
+            role="group"
+            aria-label="3D text weight representation"
+          >
+            <span>Glyphs</span>
+            <div className="flex items-center gap-1">
               {(
                 [
                   { id: 'bits', label: '0/1' },
@@ -1144,81 +1246,323 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setGlyphMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
                     glyphMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/40'
+                      : 'bg-[#07090E] text-[#CBD5E1] hover:text-[#F8FAFC] border border-[#1E293B]'
                   }`}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
+          </div>
+        ),
+      },
+      {
+        id: 'spread',
+        label: '3D layer spread',
+        renderInline: () => (
+          <label className="flex items-center gap-0.5 text-[10px] font-mono text-[#94A3B8] shrink-0" title="3D layer spacing">
+            <input
+              type="range"
+              min={0.75}
+              max={1.75}
+              step={0.05}
+              value={spread}
+              onChange={(e) => setSpread(Number(e.target.value))}
+              className="w-6 accent-[#06B6D4]"
+              aria-label="3D layer spread"
+            />
+          </label>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Spacing</span>
+            <input
+              type="range"
+              min={0.75}
+              max={1.75}
+              step={0.05}
+              value={spread}
+              onChange={(e) => setSpread(Number(e.target.value))}
+              className="w-24 accent-[#06B6D4]"
+              aria-label="3D layer spread"
+            />
+          </label>
+        ),
+      },
+      {
+        id: 'cam-iso',
+        label: 'Iso',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
+            className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+            title="Reset isometric overview"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+            Iso
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              sceneApiRef.current?.setCameraPreset('iso');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3 text-[#94A3B8]" />
+            <span>Reset Isometric View (Iso)</span>
+          </button>
+        ),
+      },
+    );
 
-            <label className="flex items-center gap-0.5 text-[10px] font-mono text-[#94A3B8] shrink-0" title="3D layer spacing">
-              <input
-                type="range"
-                min={0.75}
-                max={1.75}
-                step={0.05}
-                value={spread}
-                onChange={(e) => setSpread(Number(e.target.value))}
-                className="w-6 accent-[#06B6D4]"
-                aria-label="3D layer spread"
-              />
-            </label>
+    if (activeVolume) {
+      items.push({
+        id: 'cam-focus',
+        label: 'Focus tensor',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => sceneApiRef.current?.focusVolume(activeVolume)}
+            className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
+            title="Zoom close to selected tensor"
+            aria-label="Zoom close to selected tensor"
+          >
+            <Crosshair className="w-2.5 h-2.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              sceneApiRef.current?.focusVolume(activeVolume);
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#22D3EE] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <Crosshair className="w-3 h-3" />
+            <span>Focus Selected Tensor</span>
+          </button>
+        ),
+      });
+    }
 
-            <button
-              type="button"
-              onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 shrink-0 cursor-pointer"
-              title="Reset isometric overview"
-            >
-              <RotateCcw className="w-2.5 h-2.5" />
-              Iso
-            </button>
-            {activeVolume && (
-              <button
-                type="button"
-                onClick={() => sceneApiRef.current?.focusVolume(activeVolume)}
-                className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
-                title="Zoom close to selected tensor"
-              >
-                <Crosshair className="w-2.5 h-2.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => sceneApiRef.current?.setCameraPreset('top')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] shrink-0 cursor-pointer"
-            >
-              Top
-            </button>
-
+    items.push(
+      {
+        id: 'cam-top',
+        label: 'Top',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => sceneApiRef.current?.setCameraPreset('top')}
+            className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] shrink-0 cursor-pointer whitespace-nowrap"
+          >
+            Top
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              sceneApiRef.current?.setCameraPreset('top');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <span>Top-Down View (Top)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'color-mode',
+        label: 'Color encoding',
+        measureKey: `color:${colorMode}`,
+        renderInline: () => (
+          <select
+            aria-label="3D text color encoding"
+            value={colorMode}
+            onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
+            className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+          >
+            <option value="role">Role</option>
+            <option value="magnitude">RMS</option>
+            <option value="dtype">Dtype</option>
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Color</span>
             <select
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>
               <option value="dtype">Dtype</option>
             </select>
+          </label>
+        ),
+      },
+    );
 
-            {selectedTensorName && (
-              <button
-                type="button"
-                onClick={() => onOpenTensor3DEditor(selectedTensorName)}
-                className="px-1.5 py-0.5 rounded bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-[#FBBF24] flex items-center gap-0.5 font-semibold shrink-0 cursor-pointer whitespace-nowrap"
-                title="Open dedicated 3D Binary & Bytecode Editor for the selected tensor"
-              >
-                <Code2 className="w-2.5 h-2.5" />
-                Edit 3D
-              </button>
-            )}
-          </>
+    if (selectedTensorName) {
+      items.push({
+        id: 'edit-3d',
+        label: 'Edit 3D',
+        measureKey: `edit3d:${selectedTensorName}`,
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => onOpenTensor3DEditor(selectedTensorName)}
+            className="px-1.5 py-0.5 rounded bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-[#FBBF24] flex items-center gap-0.5 font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+            title="Open dedicated 3D Binary & Bytecode Editor for the selected tensor"
+          >
+            <Code2 className="w-2.5 h-2.5" />
+            Edit 3D
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onOpenTensor3DEditor(selectedTensorName);
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-[#FBBF24] flex items-center gap-2 text-[11px] font-mono font-semibold cursor-pointer"
+            title="Open dedicated 3D Binary & Bytecode Editor for the selected tensor"
+          >
+            <Code2 className="w-3 h-3" />
+            <span>Edit 3D</span>
+          </button>
+        ),
+      });
+    }
+
+    return items;
+  }, [
+    activeVolume,
+    colorMode,
+    exactPage,
+    glyphMode,
+    layoutMode,
+    lodScope,
+    modelShape,
+    onOpenTensor3DEditor,
+    sceneData.exactPage,
+    sceneData.totalExactPages,
+    selectedTensorName,
+    spread,
+  ]);
+
+  return (
+    <div
+      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
+      data-testid="scene-3d-model"
+    >
+      <div ref={containerRef} className="absolute inset-0" />
+
+      {/* Responsive HUD container: side-by-side on wide screens, stacked cleanly without overlap on narrow screens */}
+      <div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2">
+        {/* Minimal top-left HUD readout (no blur over WebGL) */}
+        <div
+          data-testid="3d-source-coverage"
+          className="max-w-full sm:max-w-[62%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono text-[#94A3B8]"
+        >
+          <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
+            <Binary className="w-3.5 h-3.5 text-[#06B6D4] shrink-0" />
+            <span>3D Binary Model</span>
+            <span className="text-[#475569]">·</span>
+            <span className="text-[#22D3EE] tabular-nums">
+              {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
+            </span>
+          </div>
+          <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
+            {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {sceneData.isWmapDerived?'derived tiles':sceneData.glyphUnit}
+            {sceneData.totalExactPages>1?` · positions [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()})`:''}
+          </div>
+          <div className="text-[10px] text-[#CBD5E1] mt-0.5 tabular-nums">
+            {sceneData.isWmapDerived?'Derived .wmap tiles · not original weight bytes':`Own loaded bytes ${formatBytes(sceneData.observedSourceBytes)} / ${formatBytes(sceneData.totalRepresentedBytes)} declared`}
+          </div>
+          <div className="text-[10px] text-[#94A3B8] mt-0.5">Physical storage only · no execution edges{sceneData.unavailableTensors||sceneData.partialTensors?` · ${sceneData.unavailableTensors} unavailable / ${sceneData.partialTensors} partial`:''}{sceneData.nonFiniteSampledOmitted?` · ${sceneData.nonFiniteSampledOmitted} nonfinite sampled values omitted`:''}</div>
+        </div>
+
+        {/* Hover / Active tensor volumetric readout */}
+        {(hovered || activeVolume) && (
+          <div
+            data-testid="3d-active-tensor-card"
+            className="max-w-full sm:max-w-[36%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono"
+          >
+            {(() => {
+              const target = hovered ?? activeVolume!;
+              const t = target.tensor;
+              return (
+                <>
+                  <div className="text-[#F8FAFC] font-medium truncate max-w-full">
+                    {t.name}
+                  </div>
+                  <div className="text-[#94A3B8] text-[10px] mt-0.5 tabular-nums">
+                    {t.dtype} · [{t.logicalShape.join('×')}] · 3D {target.gridDims.join('×')} · {formatParams(t.elementCount)}
+                  </div>
+                  <div data-testid="3d-volume-evidence" className="text-[10px] text-[#CBD5E1] mt-0.5">{target.layerTag} · {target.evidence==='derived-wmap'?'derived tile pattern':target.evidence==='unavailable'?'unavailable · hollow geometry':target.evidence==='own-prefix'?'own prefix only':'own bytes available'} · {formatBytes(target.byteLength)} / {formatBytes(target.declaredByteLength)}</div>
+                </>
+              );
+            })()}
+          </div>
         )}
+      </div>
+
+      {contextLost && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
+          WebGL context lost — awaiting browser restore...
+        </div>
+      )}
+
+      {/* Unified collapsible compact bottom dock */}
+      <div
+        ref={dockOuterRef}
+        className="absolute bottom-3 left-2 right-2 z-20 flex justify-center pointer-events-none"
+      >
+        <div className="pointer-events-auto max-w-full flex items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded px-1.5 py-1 text-[10px]">
+          <button
+            type="button"
+            onClick={() => setDockExpanded((v) => !v)}
+            className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center shrink-0 cursor-pointer"
+            aria-label="Toggle 3D controls"
+            title="Toggle 3D controls"
+          >
+            <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
+          </button>
+
+          {dockExpanded && (
+            <>
+              <span className="w-px h-3.5 bg-[#1E293B] shrink-0" />
+              <ResponsiveToolbar
+                items={dockItems}
+                gap={4}
+                popoverPlacement="top"
+                popoverAlign="right"
+                moreLabel="More controls"
+                moreTestId="scene3d-model-more"
+                popoverTestId="scene3d-model-more-menu"
+                measureContainerRef={dockOuterRef}
+                reservedWidth={42}
+                triggerClassName="px-1.5 py-0.5 text-[10px] font-mono"
+              />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

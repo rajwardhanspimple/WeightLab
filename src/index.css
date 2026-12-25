@@ -49,6 +49,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Safe horizontal clip with fallback for older browser engines */
+.overflow-x-clip-safe {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 /* Precision dark scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

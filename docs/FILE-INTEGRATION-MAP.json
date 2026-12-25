@@ -10316,8 +10316,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34263,
-          "sha": "9d6cc64bfd97370148d99f30b266ea11b05fa219"
+          "size": 38128,
+          "sha": "d6062a16a30193e93f73190150c03902fdcef580"
         }
       ]
     },
@@ -10503,8 +10503,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 18035,
-          "sha": "47f16c6d4f9cfc14dd2a573ac1800ab80cf865af"
+          "size": 18046,
+          "sha": "d547c9ec8ab2ecd8835c3bd6f6e0451ed47ab4e8"
         }
       ]
     },
@@ -10656,8 +10656,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 42895,
-          "sha": "54f1cfa98a651f4485768460567fb6efe2f29b44"
+          "size": 42906,
+          "sha": "faa917aecb5d1a51c9cd019d9e635511d6e9a225"
         }
       ]
     },
@@ -10690,8 +10690,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 38094,
-          "sha": "8b6d9afe5c420bb9a6d951f89d75eac474e9fc8b"
+          "size": 46747,
+          "sha": "42886de51610bdec97f898e70a516816fb98ada5"
         }
       ]
     },
@@ -10707,8 +10707,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 48431,
-          "sha": "158af2ec9d46359a473e671e7aac0739e4861f7c"
+          "size": 60826,
+          "sha": "27e33cb506ff3b24a48af67e21e719d140984687"
         }
       ]
     },
@@ -10724,8 +10724,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 67907,
-          "sha": "08d8f3ddfc785affebaa92859bb325e1c1cdc221"
+          "size": 84879,
+          "sha": "d483e3be7991d969ea52c99b1eb2aed33437a271"
         }
       ]
     },
@@ -10758,8 +10758,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 5206,
-          "sha": "b27d43c985cf723d73261ba8cac126a3a44b9cd0"
+          "size": 9337,
+          "sha": "de74b040b163a0a93c36653c178c0f85d9c6c046"
         }
       ]
     },
@@ -11948,8 +11948,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 1280,
-          "sha": "599b39eb2263bd83cfc34bef0db139d133a916a4"
+          "size": 1416,
+          "sha": "7d443b2a2d49de798542b26273754be6a5fe9b41"
         }
       ]
     },
@@ -12626,6 +12626,13 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "src/components/ResponsiveToolbar.tsx",
+      "mode": "100644",
+      "size": 23200,
+      "sha": "a083e2eba4cf47a1f24dbe4636beb31cbb07b9bf",
+      "purpose": "Shared priority-plus responsive overflow toolbar primitive for WCAG 2.2 SC 1.4.10 Reflow and SC 1.4.4 Resize Text"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

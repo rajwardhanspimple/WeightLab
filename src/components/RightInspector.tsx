@@ -157,7 +157,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   return (
     <aside
-      className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden"
+      className="w-full max-w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden"
       data-testid="right-inspector"
     >
       {/* Active Tensor Header (zero-pill metadata) */}
