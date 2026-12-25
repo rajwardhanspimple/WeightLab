@@ -1,4 +1,15 @@
 import {
+  byotPairedActivationsForTensor,
+  type ByotTelemetry,
+  type DecodedByotPairedActivations,
+} from './byotTelemetry';
+import { applyNeuronPermutation, hungarianAssignment } from './expertMatching';
+import {
+  rectangularProcrustes,
+  transportTaskVector,
+  type ProcrustesTransportMode,
+} from './procrustesTransport';
+import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
   encodeFloat32ToTensorBytes,
@@ -35,9 +46,38 @@ export type MoELayoutMode = 'stack' | 'cylinder' | 'layer-focus';
 export type MoEColorMode = 'router' | 'health' | 'edits' | 'rms';
 export type MoEExpertHealthGrade = 'best' | 'healthy' | 'redundant' | 'degrading' | 'n-a';
 export type CrossArchAlignmentMethod =
+  | 'calibrated_procrustes_hungarian'
   | 'coupled_svd_procrustes'
   | 'ties_sign_consensus'
   | 'salience_subspace_fold';
+
+export interface CrossArchAlignmentReceipt {
+  method: CrossArchAlignmentMethod;
+  transportMode?: ProcrustesTransportMode;
+  basisCorrespondence: 'verified_calibrated_procrustes_hungarian' | 'uncalibrated_legacy';
+  alignmentResidual?: number;
+  orthogonalityError?: number;
+  outputAlignmentResidual?: number;
+  outputOrthogonalityError?: number;
+  hungarianTotalCost?: number;
+  matchedNeurons?: number;
+  calibrationDataset?: string;
+  sourceCheckpoint?: string;
+  targetCheckpoint?: string;
+  tokenCount?: number;
+  tensorSha256: {
+    gate: string;
+    up: string;
+    down: string;
+    combined: string;
+  };
+  targetShapes: {
+    gate: [number, number];
+    up: [number, number];
+    down: [number, number];
+  };
+  targetDtype: string;
+}
 
 export interface MoEExpertBinaryDiff {
   layerIndex: number;
@@ -72,6 +112,7 @@ export interface MoETransferProvenance {
   sha256: string;
   validated: boolean;
   recordedAt: number;
+  alignmentReceipt?: CrossArchAlignmentReceipt;
 }
 
 export interface MoEExpertHealthMetric {
@@ -2539,6 +2580,135 @@ export interface CrossArchProjectionAlphas {
   down?: number;
 }
 
+export interface CrossArchCalibrationInput {
+  srcAct: Float32Array;
+  tgtAct: Float32Array;
+  tokens: number;
+  dSrc: number;
+  dTgt: number;
+  srcOutAct?: Float32Array;
+  tgtOutAct?: Float32Array;
+  dSrcOut?: number;
+  dTgtOut?: number;
+  calibrationDataset?: string;
+  sourceCheckpoint?: string;
+  targetCheckpoint?: string;
+}
+
+function resolveValidatedPairedActivations(
+  srcHiddenDim: number,
+  targetHiddenDim: number,
+  byotTelemetry?: ByotTelemetry | null,
+  pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null,
+): CrossArchCalibrationInput {
+  let resolved: CrossArchCalibrationInput | null = null;
+  if (pairedActivations) {
+    resolved = pairedActivations;
+  } else if (byotTelemetry) {
+    const decoded = byotPairedActivationsForTensor(byotTelemetry);
+    if (decoded) resolved = decoded;
+  }
+  if (!resolved) {
+    throw new Error(
+      'Calibrated Procrustes + Hungarian alignment requires authentic paired source and target BYOT activations ' +
+        '(sourceSamples & targetSamples). Silent fallback to legacy stride folding is disabled.',
+    );
+  }
+  const { srcAct, tgtAct, tokens, dSrc, dTgt } = resolved;
+  if (!Number.isInteger(tokens) || tokens < 1) {
+    throw new Error(`Calibrated alignment requires at least 1 paired calibration token, got ${tokens}.`);
+  }
+  if (dSrc !== srcHiddenDim) {
+    throw new Error(
+      `Paired calibration source width (${dSrc}) does not match donor hidden width (${srcHiddenDim}).`,
+    );
+  }
+  if (dTgt !== targetHiddenDim) {
+    throw new Error(
+      `Paired calibration target width (${dTgt}) does not match target hidden width (${targetHiddenDim}).`,
+    );
+  }
+  if (srcAct.length !== tokens * dSrc || tgtAct.length !== tokens * dTgt) {
+    throw new Error(
+      `Paired calibration tensor lengths (${srcAct.length}, ${tgtAct.length}) disagree with [${tokens}x${dSrc}] / [${tokens}x${dTgt}].`,
+    );
+  }
+  for (let i = 0; i < srcAct.length; i++) {
+    if (!Number.isFinite(srcAct[i]!)) {
+      throw new Error(`Paired calibration source activation contains non-finite value at index ${i}.`);
+    }
+  }
+  for (let i = 0; i < tgtAct.length; i++) {
+    if (!Number.isFinite(tgtAct[i]!)) {
+      throw new Error(`Paired calibration target activation contains non-finite value at index ${i}.`);
+    }
+  }
+  if (resolved.srcOutAct || resolved.tgtOutAct) {
+    if (!resolved.srcOutAct || !resolved.tgtOutAct) {
+      throw new Error('Paired calibration output activations must provide both source and target arrays.');
+    }
+    const dSrcOut = resolved.dSrcOut ?? srcHiddenDim;
+    const dTgtOut = resolved.dTgtOut ?? targetHiddenDim;
+    if (dSrcOut !== srcHiddenDim || dTgtOut !== targetHiddenDim) {
+      throw new Error(
+        `Paired calibration output widths (${dSrcOut} -> ${dTgtOut}) must match hidden widths (${srcHiddenDim} -> ${targetHiddenDim}).`,
+      );
+    }
+    if (resolved.srcOutAct.length !== tokens * dSrcOut || resolved.tgtOutAct.length !== tokens * dTgtOut) {
+      throw new Error('Paired calibration output activation lengths do not match token count and hidden widths.');
+    }
+    for (let i = 0; i < resolved.srcOutAct.length; i++) {
+      if (!Number.isFinite(resolved.srcOutAct[i]!)) {
+        throw new Error(`Paired calibration source output activation contains non-finite value at index ${i}.`);
+      }
+    }
+    for (let i = 0; i < resolved.tgtOutAct.length; i++) {
+      if (!Number.isFinite(resolved.tgtOutAct[i]!)) {
+        throw new Error(`Paired calibration target output activation contains non-finite value at index ${i}.`);
+      }
+    }
+  }
+  return resolved;
+}
+
+/**
+ * Computes coupled SwiGLU neuron cosine distance between donor neuron `sIdx`
+ * and target neuron `tIdx` using the concatenated (gate_row, up_row, down_col)
+ * signature so gate, up, and down remain strictly coupled.
+ */
+function coupledNeuronCost(
+  srcGate: Float32Array,
+  srcUp: Float32Array,
+  srcDownT: Float32Array,
+  sIdx: number,
+  tgtGate: Float32Array,
+  tgtUp: Float32Array,
+  tgtDownT: Float32Array,
+  tIdx: number,
+  hiddenDim: number,
+): number {
+  const sOff = sIdx * hiddenDim;
+  const tOff = tIdx * hiddenDim;
+  let dot = 0;
+  let nS = 0;
+  let nT = 0;
+  for (let j = 0; j < hiddenDim; j++) {
+    const sg = srcGate[sOff + j]!;
+    const su = srcUp[sOff + j]!;
+    const sd = srcDownT[sOff + j]!;
+    const tg = tgtGate[tOff + j]!;
+    const tu = tgtUp[tOff + j]!;
+    const td = tgtDownT[tOff + j]!;
+    dot += sg * tg + su * tu + sd * td;
+    nS += sg * sg + su * su + sd * sd;
+    nT += tg * tg + tu * tu + td * td;
+  }
+  if (nS === 0 && nT === 0) return 0;
+  if (nS === 0 || nT === 0) return 1;
+  const cos = Math.max(-1, Math.min(1, dot / (Math.sqrt(nS) * Math.sqrt(nT))));
+  return 1 - cos;
+}
+
 export async function transplantCrossArchExpert(options: {
   donorModel: UnifiedModel;
   donorLayerIndex: number;
@@ -2554,6 +2724,9 @@ export async function transplantCrossArchExpert(options: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   scaleSearch?: ScaleSearchTier;
+  byotTelemetry?: ByotTelemetry | null;
+  pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null;
+  transportMode?: ProcrustesTransportMode;
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
@@ -2561,6 +2734,7 @@ export async function transplantCrossArchExpert(options: {
   totalBytes: number;
   combinedSha256: string;
   bridgeLabel: string;
+  alignmentReceipt: CrossArchAlignmentReceipt;
 }> {
   const {
     donorModel,
@@ -2577,6 +2751,9 @@ export async function transplantCrossArchExpert(options: {
     layerBinaryOverrides,
     rawOverlays,
     scaleSearch,
+    byotTelemetry,
+    pairedActivations,
+    transportMode,
   } = options;
   const scaleSearchOptions: ScaleSearchOptions | undefined = scaleSearch ? { scaleSearch } : undefined;
 
@@ -2699,55 +2876,237 @@ export async function transplantCrossArchExpert(options: {
     targetDownRead.elementCount,
   );
 
-  // Compute coupled SwiGLU neuron importance ranking if srcFfnRows !== targetFfnDim
-  const neuronOrder: number[] = [];
-  if (srcFfnRows > targetFfnDim) {
-    const scored: { k: number; imp: number }[] = [];
-    for (let k = 0; k < srcFfnRows; k++) {
-      let gNorm = 0;
-      let uNorm = 0;
-      const off = k * srcHiddenDim;
-      const step = Math.max(1, Math.floor(srcHiddenDim / 64));
-      for (let h = 0; h < srcHiddenDim; h += step) {
-        gNorm += srcGate[off + h] * srcGate[off + h];
-        uNorm += srcUp[off + h] * srcUp[off + h];
-      }
-      scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
-    }
-    scored.sort((a, b) => b.imp - a.imp);
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
-  } else {
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
-  }
-
   // Step 3: Project each coupled SwiGLU neuron (gate_k, up_k, down_k) into target hiddenDim
-  const alignedGate = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedGate: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedUp: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedDownT: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
 
-  for (let k = 0; k < targetFfnDim; k++) {
-    const sk = neuronOrder[k];
-    const srcOff = sk * srcHiddenDim;
-    const dstOff = k * targetHiddenDim;
-    projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
-
-    // Coupled sign alignment: ONE sign decision per neuron from the combined
-    // gate+up agreement with target rows, applied to gate, up AND down together.
-    // (Flipping gate/up independently — and never down — breaks SwiGLU coupling:
-    // silu(gate.x) * (up.x) transformed correctly requires a shared sign.)
-    if (alignmentMethod === 'coupled_svd_procrustes') {
-      let dot = 0;
-      for (let j = 0; j < targetHiddenDim; j++) {
-        dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
-        dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+  let calibratedReceiptMeta:
+    | {
+        transportMode: ProcrustesTransportMode;
+        alignmentResidual: number;
+        orthogonalityError: number;
+        outputAlignmentResidual?: number;
+        outputOrthogonalityError?: number;
+        hungarianTotalCost: number;
+        matchedNeurons: number;
+        calibrationDataset?: string;
+        sourceCheckpoint?: string;
+        targetCheckpoint?: string;
+        tokenCount: number;
       }
-      if (dot < 0) {
+    | undefined;
+
+  if (alignmentMethod === 'calibrated_procrustes_hungarian') {
+    const cal = resolveValidatedPairedActivations(
+      srcHiddenDim,
+      targetHiddenDim,
+      byotTelemetry,
+      pairedActivations,
+    );
+    const effectiveMode: ProcrustesTransportMode =
+      transportMode ?? (srcHiddenDim > targetHiddenDim ? 'whitened' : 'orthogonal');
+
+    const inFit = rectangularProcrustes(cal.srcAct, cal.tgtAct, cal.tokens, srcHiddenDim, targetHiddenDim, {
+      mode: effectiveMode,
+    });
+    const outFit =
+      cal.srcOutAct && cal.tgtOutAct
+        ? rectangularProcrustes(cal.srcOutAct, cal.tgtOutAct, cal.tokens, srcHiddenDim, targetHiddenDim, {
+            mode: effectiveMode,
+          })
+        : inFit;
+
+    // Transport donor gate/up [srcFfnRows x srcHiddenDim] -> [srcFfnRows x targetHiddenDim]
+    // and donor down [srcHiddenDim x srcFfnRows] -> [targetHiddenDim x srcFfnRows] via
+    // transportTaskVector:
+    //   W_gate_tgt = I^T @ W_gate_src @ T_in  = W_gate_src @ T_in
+    //   W_up_tgt   = I^T @ W_up_src   @ T_in  = W_up_src   @ T_in
+    //   W_down_tgt = T_out^T @ W_down_src @ I = T_out^T @ W_down_src
+    const eyeFfn = new Float64Array(srcFfnRows * srcFfnRows);
+    for (let i = 0; i < srcFfnRows; i++) eyeFfn[i * srcFfnRows + i] = 1;
+
+    const projGate64 = transportTaskVector(srcGate, srcFfnRows, srcHiddenDim, inFit.T, eyeFfn);
+    const projUp64 = transportTaskVector(srcUp, srcFfnRows, srcHiddenDim, inFit.T, eyeFfn);
+
+    // Build srcDown [srcHiddenDim x srcFfnRows] from srcDownT [srcFfnRows x srcHiddenDim].
+    const srcDown = new Float32Array(srcHiddenDim * srcFfnRows);
+    for (let k = 0; k < srcFfnRows; k++) {
+      const kOff = k * srcHiddenDim;
+      for (let h = 0; h < srcHiddenDim; h++) {
+        srcDown[h * srcFfnRows + k] = srcDownT[kOff + h]!;
+      }
+    }
+    const projDown64 = transportTaskVector(srcDown, srcHiddenDim, srcFfnRows, eyeFfn, outFit.T);
+
+    const projGateF32 = Float32Array.from(projGate64);
+    const projUpF32 = Float32Array.from(projUp64);
+    // Transpose projDown [targetHiddenDim x srcFfnRows] -> [srcFfnRows x targetHiddenDim].
+    const projDownTF32 = new Float32Array(srcFfnRows * targetHiddenDim);
+    for (let h = 0; h < targetHiddenDim; h++) {
+      const hOff = h * srcFfnRows;
+      for (let k = 0; k < srcFfnRows; k++) {
+        projDownTF32[k * targetHiddenDim + h] = projDown64[hOff + k]!;
+      }
+    }
+
+    // Transpose tgtDownF [targetHiddenDim x targetFfnDim] -> [targetFfnDim x targetHiddenDim].
+    const tgtDownTF32 = new Float32Array(targetFfnDim * targetHiddenDim);
+    for (let h = 0; h < targetHiddenDim; h++) {
+      const hOff = h * targetFfnDim;
+      for (let k = 0; k < targetFfnDim; k++) {
+        tgtDownTF32[k * targetHiddenDim + h] = tgtDownF[hOff + k]!;
+      }
+    }
+
+    // Coupled SwiGLU Hungarian neuron matching: ONE shared permutation across
+    // gate rows, up rows, and down columns.
+    const cost = new Float64Array(srcFfnRows * targetFfnDim);
+    for (let s = 0; s < srcFfnRows; s++) {
+      for (let t = 0; t < targetFfnDim; t++) {
+        cost[s * targetFfnDim + t] = coupledNeuronCost(
+          projGateF32,
+          projUpF32,
+          projDownTF32,
+          s,
+          tgtGateF,
+          tgtUpF,
+          tgtDownTF32,
+          t,
+          targetHiddenDim,
+        );
+      }
+    }
+
+    const assignment = hungarianAssignment(cost, srcFfnRows, targetFfnDim);
+    let matchedNeurons = 0;
+
+    if (srcFfnRows === targetFfnDim) {
+      // Full bijection: perm[t] = matched source neuron index for target slot t.
+      const perm = assignment.colToRow.slice();
+      matchedNeurons = targetFfnDim;
+      alignedGate = applyNeuronPermutation(projGateF32, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(projUpF32, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(projDownTF32, targetFfnDim, targetHiddenDim, perm);
+    } else if (srcFfnRows > targetFfnDim) {
+      // Every target slot is matched to a distinct source neuron.
+      // Gather the matched source subset in ascending source order, then apply
+      // ONE shared permutation via applyNeuronPermutation to place each into its
+      // Hungarian-assigned target slot.
+      const selectedSrc = assignment.colToRow.slice().sort((a, b) => a - b);
+      const srcToLocal = new Map<number, number>();
+      selectedSrc.forEach((sIdx, localIdx) => srcToLocal.set(sIdx, localIdx));
+      const subGate = new Float32Array(targetFfnDim * targetHiddenDim);
+      const subUp = new Float32Array(targetFfnDim * targetHiddenDim);
+      const subDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+      for (let i = 0; i < targetFfnDim; i++) {
+        const sIdx = selectedSrc[i]!;
+        subGate.set(projGateF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+        subUp.set(projUpF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+        subDownT.set(projDownTF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+      }
+      const perm = assignment.colToRow.map((sIdx) => srcToLocal.get(sIdx)!);
+      matchedNeurons = targetFfnDim;
+      alignedGate = applyNeuronPermutation(subGate, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(subUp, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(subDownT, targetFfnDim, targetHiddenDim, perm);
+    } else {
+      // Fewer source neurons than target slots: build a target-sized buffer where
+      // matched slots receive their assigned source neuron via ONE shared permutation,
+      // and unmatched target slots retain their existing target weights (zero delta).
+      const paddedGate = new Float32Array(targetFfnDim * targetHiddenDim);
+      const paddedUp = new Float32Array(targetFfnDim * targetHiddenDim);
+      const paddedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+      paddedGate.set(projGateF32, 0);
+      paddedUp.set(projUpF32, 0);
+      paddedDownT.set(projDownTF32, 0);
+      let nextFill = srcFfnRows;
+      const perm = new Array<number>(targetFfnDim);
+      for (let t = 0; t < targetFfnDim; t++) {
+        const sIdx = assignment.colToRow[t]!;
+        if (sIdx >= 0) {
+          perm[t] = sIdx;
+          matchedNeurons++;
+        } else {
+          const fillSlot = nextFill++;
+          paddedGate.set(tgtGateF.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim), fillSlot * targetHiddenDim);
+          paddedUp.set(tgtUpF.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim), fillSlot * targetHiddenDim);
+          paddedDownT.set(
+            tgtDownTF32.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim),
+            fillSlot * targetHiddenDim,
+          );
+          perm[t] = fillSlot;
+        }
+      }
+      alignedGate = applyNeuronPermutation(paddedGate, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(paddedUp, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(paddedDownT, targetFfnDim, targetHiddenDim, perm);
+    }
+
+    calibratedReceiptMeta = {
+      transportMode: effectiveMode,
+      alignmentResidual: inFit.residual,
+      orthogonalityError: inFit.orthogonalityError,
+      ...(outFit !== inFit
+        ? {
+            outputAlignmentResidual: outFit.residual,
+            outputOrthogonalityError: outFit.orthogonalityError,
+          }
+        : {}),
+      hungarianTotalCost: assignment.totalCost,
+      matchedNeurons,
+      calibrationDataset: cal.calibrationDataset,
+      sourceCheckpoint: cal.sourceCheckpoint,
+      targetCheckpoint: cal.targetCheckpoint,
+      tokenCount: cal.tokens,
+    };
+  } else {
+    // Legacy uncalibrated path: compute coupled SwiGLU neuron importance ranking
+    // if srcFfnRows !== targetFfnDim and project via projectHiddenVectorOrthonormal.
+    const neuronOrder: number[] = [];
+    if (srcFfnRows > targetFfnDim) {
+      const scored: { k: number; imp: number }[] = [];
+      for (let k = 0; k < srcFfnRows; k++) {
+        let gNorm = 0;
+        let uNorm = 0;
+        const off = k * srcHiddenDim;
+        const step = Math.max(1, Math.floor(srcHiddenDim / 64));
+        for (let h = 0; h < srcHiddenDim; h += step) {
+          gNorm += srcGate[off + h] * srcGate[off + h];
+          uNorm += srcUp[off + h] * srcUp[off + h];
+        }
+        scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
+      }
+      scored.sort((a, b) => b.imp - a.imp);
+      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
+    } else {
+      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
+    }
+
+    for (let k = 0; k < targetFfnDim; k++) {
+      const sk = neuronOrder[k];
+      const srcOff = sk * srcHiddenDim;
+      const dstOff = k * targetHiddenDim;
+      projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
+
+      // Coupled sign alignment: ONE sign decision per neuron from the combined
+      // gate+up agreement with target rows, applied to gate, up AND down together.
+      // (Flipping gate/up independently — and never down — breaks SwiGLU coupling:
+      // silu(gate.x) * (up.x) transformed correctly requires a shared sign.)
+      if (alignmentMethod === 'coupled_svd_procrustes') {
+        let dot = 0;
         for (let j = 0; j < targetHiddenDim; j++) {
-          alignedGate[dstOff + j] = -alignedGate[dstOff + j];
-          alignedUp[dstOff + j] = -alignedUp[dstOff + j];
-          alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
+          dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+        }
+        if (dot < 0) {
+          for (let j = 0; j < targetHiddenDim; j++) {
+            alignedGate[dstOff + j] = -alignedGate[dstOff + j];
+            alignedUp[dstOff + j] = -alignedUp[dstOff + j];
+            alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          }
         }
       }
     }
@@ -2861,6 +3220,26 @@ export async function transplantCrossArchExpert(options: {
 
   const bridgeLabel = `${donorSummary.arch} [${donorLayer.ffnDim}×${srcHiddenDim}] → ${targetLayer.dtype} [${targetFfnDim}×${targetHiddenDim}] (${alignmentMethod})`;
 
+  const alignmentReceipt: CrossArchAlignmentReceipt = {
+    method: alignmentMethod,
+    basisCorrespondence: calibratedReceiptMeta
+      ? 'verified_calibrated_procrustes_hungarian'
+      : 'uncalibrated_legacy',
+    ...(calibratedReceiptMeta ?? {}),
+    tensorSha256: {
+      gate: gHash,
+      up: uHash,
+      down: dHash,
+      combined: combinedSha256,
+    },
+    targetShapes: {
+      gate: [targetFfnDim, targetHiddenDim],
+      up: [targetFfnDim, targetHiddenDim],
+      down: [targetHiddenDim, targetFfnDim],
+    },
+    targetDtype: targetGateRead.tensor.dtype,
+  };
+
   return {
     nextProjectionBytes: {
       gate: nextGateBytes,
@@ -2872,6 +3251,7 @@ export async function transplantCrossArchExpert(options: {
     totalBytes: nextGateBytes.byteLength + nextUpBytes.byteLength + nextDownBytes.byteLength,
     combinedSha256,
     bridgeLabel,
+    alignmentReceipt,
   };
 }
 

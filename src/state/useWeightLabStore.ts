@@ -2289,19 +2289,26 @@ export function useWeightLabStore() {
         return null;
       }
 
-      const result = await transplantCrossArchExpert({
-        donorModel,
-        donorLayerIndex: options.donorLayerIndex,
-        donorSlotIndex: options.donorSlotIndex,
-        targetLayer,
-        targetExpertIndex: options.targetExpertIndex,
-        alignmentMethod: options.alignmentMethod,
-        blendAlpha: options.blendAlpha,
-        tiesTrimPercent: options.tiesTrimPercent,
-        expertSliceOverlays,
-        layerBinaryOverrides,
-        rawOverlays,
-      });
+      let result;
+      try {
+        result = await transplantCrossArchExpert({
+          donorModel,
+          donorLayerIndex: options.donorLayerIndex,
+          donorSlotIndex: options.donorSlotIndex,
+          targetLayer,
+          targetExpertIndex: options.targetExpertIndex,
+          alignmentMethod: options.alignmentMethod,
+          blendAlpha: options.blendAlpha,
+          tiesTrimPercent: options.tiesTrimPercent,
+          expertSliceOverlays,
+          layerBinaryOverrides,
+          rawOverlays,
+          byotTelemetry,
+        });
+      } catch (err) {
+        showToast('error', err instanceof Error ? err.message : String(err));
+        return null;
+      }
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
       const afterSlices = new Map<string, Uint8Array | undefined>();
@@ -2349,6 +2356,7 @@ export function useWeightLabStore() {
         sha256: result.combinedSha256,
         validated: true,
         recordedAt: Date.now(),
+        alignmentReceipt: result.alignmentReceipt,
       };
 
       const beforeDiffs = new Map<string, unknown>([[eid, expertBinaryDiffs.get(eid)]]);
@@ -2397,6 +2405,7 @@ export function useWeightLabStore() {
       modifiedExperts,
       expertBinaryDiffs,
       moeTransfers,
+      byotTelemetry,
       pushJournal,
       showToast,
     ],

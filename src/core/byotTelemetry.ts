@@ -49,8 +49,43 @@ export interface ByotLocalHessianBlocks {
 
 export interface ByotPairedActivations {
   tensorName: string;
-  /** Rows [tokens][dim]: nonempty, rectangular, finite. */
-  samples: number[][];
+  /** Legacy single-side rows [tokens][dim]: nonempty, rectangular, finite. */
+  samples?: number[][];
+  /** Paired source activation matrix [tokens][sourceDim] from authentic calibration text on a real checkpoint. */
+  sourceSamples?: number[][];
+  /** Paired target activation matrix [tokens][targetDim] on the exact same calibration tokens/order. */
+  targetSamples?: number[][];
+  /** Optional paired source output activations [tokens][sourceOutDim] if distinct from input. */
+  sourceOutputSamples?: number[][];
+  /** Optional paired target output activations [tokens][targetOutDim] if distinct from input. */
+  targetOutputSamples?: number[][];
+  /** Source checkpoint identifier (e.g. 'moonshotai/Kimi-K3.1-Pro'). */
+  sourceCheckpoint?: string;
+  /** Target checkpoint identifier (e.g. 'Qwen/Qwen3.6-35B-A3B'). */
+  targetCheckpoint?: string;
+  /** Authentic calibration corpus identifier (e.g. 'wikitext-2-raw-v1', 'c4-validation'). */
+  calibrationDataset?: string;
+  /** Optional layer index where the paired activations were captured. */
+  layerIndex?: number;
+  /** Optional declared token count (must equal sourceSamples.length when present). */
+  tokenCount?: number;
+}
+
+export interface DecodedByotPairedActivations {
+  tensorName: string;
+  srcAct: Float32Array;
+  tgtAct: Float32Array;
+  tokens: number;
+  dSrc: number;
+  dTgt: number;
+  srcOutAct?: Float32Array;
+  tgtOutAct?: Float32Array;
+  dSrcOut?: number;
+  dTgtOut?: number;
+  sourceCheckpoint?: string;
+  targetCheckpoint?: string;
+  calibrationDataset?: string;
+  layerIndex?: number;
 }
 
 export interface ByotTelemetry {
@@ -105,7 +140,19 @@ const HOPE_F_KEYS = new Set(['layerIndex', 'expertCount', 'matrix']);
 const REAP_KEYS = new Set(['layerIndex', 'expertCount', 'scores', 'routedCounts']);
 const IMATRIX_KEYS = new Set(['tensorName', 'channelSumsSq']);
 const HESSIAN_KEYS = new Set(['tensorName', 'blockSize', 'blocks']);
-const PAIRED_KEYS = new Set(['tensorName', 'samples']);
+const PAIRED_KEYS = new Set([
+  'tensorName',
+  'samples',
+  'sourceSamples',
+  'targetSamples',
+  'sourceOutputSamples',
+  'targetOutputSamples',
+  'sourceCheckpoint',
+  'targetCheckpoint',
+  'calibrationDataset',
+  'layerIndex',
+  'tokenCount',
+]);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -367,28 +414,34 @@ function collectValidation(input: unknown): { errors: string[]; value?: ByotTele
     } else {
       unknownKeys(p, PAIRED_KEYS, 'pairedActivations', errors);
       checkTensorName(p, 'pairedActivations', errors);
-      const samples = p.samples;
-      if (!Array.isArray(samples)) {
-        errors.push(`pairedActivations.samples: must be an array, got ${fmtVal(samples)}`);
-      } else {
-        if (samples.length < 1) {
-          errors.push(`pairedActivations.samples: must be non-empty, got ${samples.length}`);
+
+      const checkMatrix = (
+        v: unknown,
+        fieldPath: string,
+      ): { rows: number; cols: number } | undefined => {
+        if (!Array.isArray(v)) {
+          errors.push(`${fieldPath}: must be an array, got ${fmtVal(v)}`);
+          return undefined;
+        }
+        if (v.length < 1) {
+          errors.push(`${fieldPath}: must be non-empty, got ${v.length}`);
+          return undefined;
         }
         let width: number | undefined;
         let structuralReported = false;
-        samples.forEach((row, ri) => {
+        v.forEach((row, ri) => {
           countNumbers(state, row);
-          const path = `pairedActivations.samples[${ri}]`;
+          const rowPath = `${fieldPath}[${ri}]`;
           if (!Array.isArray(row)) {
             if (!structuralReported) {
-              errors.push(`${path}: must be an array, got ${fmtVal(row)}`);
+              errors.push(`${rowPath}: must be an array, got ${fmtVal(row)}`);
               structuralReported = true;
             }
             return;
           }
           if (row.length < 1) {
             if (!structuralReported) {
-              errors.push(`${path}: must be a non-empty array`);
+              errors.push(`${rowPath}: must be a non-empty array`);
               structuralReported = true;
             }
             return;
@@ -396,11 +449,77 @@ function collectValidation(input: unknown): { errors: string[]; value?: ByotTele
           if (width === undefined) {
             width = row.length;
           } else if (row.length !== width && !structuralReported) {
-            errors.push(`${path}: expected length ${width} (rectangular samples), got ${row.length}`);
+            errors.push(`${rowPath}: expected length ${width} (rectangular samples), got ${row.length}`);
             structuralReported = true;
           }
-          checkNumberArray(row, path, errors);
+          checkNumberArray(row, rowPath, errors);
         });
+        return width !== undefined ? { rows: v.length, cols: width } : undefined;
+      };
+
+      const hasLegacySamples = has(p, 'samples');
+      const hasSourceSamples = has(p, 'sourceSamples');
+      const hasTargetSamples = has(p, 'targetSamples');
+      const hasSourceOut = has(p, 'sourceOutputSamples');
+      const hasTargetOut = has(p, 'targetOutputSamples');
+
+      if (!hasLegacySamples && !hasSourceSamples && !hasTargetSamples) {
+        errors.push('pairedActivations: must provide either samples or paired sourceSamples and targetSamples');
+      }
+      if (hasLegacySamples) {
+        checkMatrix(p.samples, 'pairedActivations.samples');
+      }
+      if (hasSourceSamples !== hasTargetSamples) {
+        errors.push('pairedActivations: sourceSamples and targetSamples must both be provided together');
+      }
+      let pairedRows: number | undefined;
+      if (hasSourceSamples && hasTargetSamples) {
+        const srcShape = checkMatrix(p.sourceSamples, 'pairedActivations.sourceSamples');
+        const tgtShape = checkMatrix(p.targetSamples, 'pairedActivations.targetSamples');
+        if (srcShape && tgtShape) {
+          if (srcShape.rows !== tgtShape.rows) {
+            errors.push(
+              `pairedActivations: sourceSamples token count (${srcShape.rows}) != targetSamples token count (${tgtShape.rows})`,
+            );
+          } else {
+            pairedRows = srcShape.rows;
+          }
+        }
+      }
+      if (hasSourceOut !== hasTargetOut) {
+        errors.push('pairedActivations: sourceOutputSamples and targetOutputSamples must both be provided together');
+      }
+      if (hasSourceOut && hasTargetOut) {
+        const srcOutShape = checkMatrix(p.sourceOutputSamples, 'pairedActivations.sourceOutputSamples');
+        const tgtOutShape = checkMatrix(p.targetOutputSamples, 'pairedActivations.targetOutputSamples');
+        if (srcOutShape && tgtOutShape) {
+          if (srcOutShape.rows !== tgtOutShape.rows) {
+            errors.push(
+              `pairedActivations: sourceOutputSamples token count (${srcOutShape.rows}) != targetOutputSamples token count (${tgtOutShape.rows})`,
+            );
+          } else if (pairedRows !== undefined && srcOutShape.rows !== pairedRows) {
+            errors.push(
+              `pairedActivations: output token count (${srcOutShape.rows}) != input token count (${pairedRows})`,
+            );
+          }
+        }
+      }
+      for (const strKey of ['sourceCheckpoint', 'targetCheckpoint', 'calibrationDataset'] as const) {
+        if (has(p, strKey)) {
+          const sv = p[strKey];
+          if (typeof sv !== 'string' || sv.trim().length === 0) {
+            errors.push(`pairedActivations.${strKey}: must be a non-empty string, got ${fmtVal(sv)}`);
+          }
+        }
+      }
+      if (has(p, 'layerIndex')) {
+        checkIntField(p, 'layerIndex', 'pairedActivations', errors, { min: 0 });
+      }
+      if (has(p, 'tokenCount')) {
+        const tc = checkIntField(p, 'tokenCount', 'pairedActivations', errors, { min: 1 });
+        if (tc !== undefined && pairedRows !== undefined && tc !== pairedRows) {
+          errors.push(`pairedActivations.tokenCount: ${tc} does not match sample rows (${pairedRows})`);
+        }
       }
     }
   }
@@ -452,10 +571,19 @@ function normalizeCopied(raw: Record<string, unknown>): ByotTelemetry {
   }
   if (has(raw, 'pairedActivations')) {
     const p = raw.pairedActivations as Record<string, unknown>;
-    out.pairedActivations = {
-      tensorName: p.tensorName as string,
-      samples: (p.samples as unknown[][]).map((row) => numArr(row)),
-    };
+    const copyRows = (rows: unknown): number[][] => (rows as unknown[][]).map((row) => numArr(row));
+    const pa: ByotPairedActivations = { tensorName: p.tensorName as string };
+    if (has(p, 'samples')) pa.samples = copyRows(p.samples);
+    if (has(p, 'sourceSamples')) pa.sourceSamples = copyRows(p.sourceSamples);
+    if (has(p, 'targetSamples')) pa.targetSamples = copyRows(p.targetSamples);
+    if (has(p, 'sourceOutputSamples')) pa.sourceOutputSamples = copyRows(p.sourceOutputSamples);
+    if (has(p, 'targetOutputSamples')) pa.targetOutputSamples = copyRows(p.targetOutputSamples);
+    if (has(p, 'sourceCheckpoint')) pa.sourceCheckpoint = p.sourceCheckpoint as string;
+    if (has(p, 'targetCheckpoint')) pa.targetCheckpoint = p.targetCheckpoint as string;
+    if (has(p, 'calibrationDataset')) pa.calibrationDataset = p.calibrationDataset as string;
+    if (has(p, 'layerIndex')) pa.layerIndex = p.layerIndex as number;
+    if (has(p, 'tokenCount')) pa.tokenCount = p.tokenCount as number;
+    out.pairedActivations = pa;
   }
   return out;
 }
@@ -534,6 +662,73 @@ export function byotImatrixForTensor(t: ByotTelemetry, tensorName: string): Floa
 }
 
 /**
+ * Returns flattened Float32 paired activation matrices for the Procrustes lane,
+ * or null when absent / unpaired (e.g. legacy single-side `samples` only) /
+ * non-matching tensorName (when tensorName is specified).
+ */
+export function byotPairedActivationsForTensor(
+  t: ByotTelemetry,
+  tensorName?: string,
+): DecodedByotPairedActivations | null {
+  const p = t.pairedActivations;
+  if (!p) return null;
+  if (tensorName !== undefined && p.tensorName !== tensorName) return null;
+  if (!p.sourceSamples || !p.targetSamples) return null;
+  const tokens = p.sourceSamples.length;
+  if (tokens < 1 || p.targetSamples.length !== tokens) return null;
+  const dSrc = p.sourceSamples[0]?.length ?? 0;
+  const dTgt = p.targetSamples[0]?.length ?? 0;
+  if (dSrc < 1 || dTgt < 1) return null;
+
+  const flatten = (rows: number[][], cols: number): Float32Array | null => {
+    const out = new Float32Array(rows.length * cols);
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || row.length !== cols) return null;
+      for (let c = 0; c < cols; c++) {
+        const v = row[c]!;
+        if (!Number.isFinite(v)) return null;
+        out[r * cols + c] = v;
+      }
+    }
+    return out;
+  };
+
+  const srcAct = flatten(p.sourceSamples, dSrc);
+  const tgtAct = flatten(p.targetSamples, dTgt);
+  if (!srcAct || !tgtAct) return null;
+
+  const out: DecodedByotPairedActivations = {
+    tensorName: p.tensorName,
+    srcAct,
+    tgtAct,
+    tokens,
+    dSrc,
+    dTgt,
+    ...(p.sourceCheckpoint !== undefined ? { sourceCheckpoint: p.sourceCheckpoint } : {}),
+    ...(p.targetCheckpoint !== undefined ? { targetCheckpoint: p.targetCheckpoint } : {}),
+    ...(p.calibrationDataset !== undefined ? { calibrationDataset: p.calibrationDataset } : {}),
+    ...(p.layerIndex !== undefined ? { layerIndex: p.layerIndex } : {}),
+  };
+
+  if (p.sourceOutputSamples && p.targetOutputSamples) {
+    if (p.sourceOutputSamples.length !== tokens || p.targetOutputSamples.length !== tokens) return null;
+    const dSrcOut = p.sourceOutputSamples[0]?.length ?? 0;
+    const dTgtOut = p.targetOutputSamples[0]?.length ?? 0;
+    if (dSrcOut < 1 || dTgtOut < 1) return null;
+    const srcOutAct = flatten(p.sourceOutputSamples, dSrcOut);
+    const tgtOutAct = flatten(p.targetOutputSamples, dTgtOut);
+    if (!srcOutAct || !tgtOutAct) return null;
+    out.srcOutAct = srcOutAct;
+    out.tgtOutAct = tgtOutAct;
+    out.dSrcOut = dSrcOut;
+    out.dTgtOut = dTgtOut;
+  }
+
+  return out;
+}
+
+/**
  * Serializes to deterministic JSON: canonical (fixed) key order at every
  * level, compact separators. Throws ByotTelemetryError if `t` is invalid.
  * parseByotTelemetry(serializeByotTelemetry(t)) deep-equals `t`.
@@ -577,10 +772,24 @@ export function serializeByotTelemetry(t: ByotTelemetry): string {
     };
   }
   if (v.pairedActivations !== undefined) {
-    ordered.pairedActivations = {
-      tensorName: v.pairedActivations.tensorName,
-      samples: v.pairedActivations.samples,
-    };
+    const pa: Record<string, unknown> = { tensorName: v.pairedActivations.tensorName };
+    if (v.pairedActivations.samples !== undefined) pa.samples = v.pairedActivations.samples;
+    if (v.pairedActivations.sourceSamples !== undefined) pa.sourceSamples = v.pairedActivations.sourceSamples;
+    if (v.pairedActivations.targetSamples !== undefined) pa.targetSamples = v.pairedActivations.targetSamples;
+    if (v.pairedActivations.sourceOutputSamples !== undefined) {
+      pa.sourceOutputSamples = v.pairedActivations.sourceOutputSamples;
+    }
+    if (v.pairedActivations.targetOutputSamples !== undefined) {
+      pa.targetOutputSamples = v.pairedActivations.targetOutputSamples;
+    }
+    if (v.pairedActivations.sourceCheckpoint !== undefined) pa.sourceCheckpoint = v.pairedActivations.sourceCheckpoint;
+    if (v.pairedActivations.targetCheckpoint !== undefined) pa.targetCheckpoint = v.pairedActivations.targetCheckpoint;
+    if (v.pairedActivations.calibrationDataset !== undefined) {
+      pa.calibrationDataset = v.pairedActivations.calibrationDataset;
+    }
+    if (v.pairedActivations.layerIndex !== undefined) pa.layerIndex = v.pairedActivations.layerIndex;
+    if (v.pairedActivations.tokenCount !== undefined) pa.tokenCount = v.pairedActivations.tokenCount;
+    ordered.pairedActivations = pa;
   }
   return JSON.stringify(ordered);
 }
