@@ -2843,9 +2843,9 @@
       "decision": "adapted-current",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
-        "sha": "bc09a05031418fb2b165422bf66ca962dc060806",
+        "sha": "4347983027e468f2752e9fae09c12896cf3148a0",
         "mode": "100644",
-        "size": 12738
+        "size": 12969
       }
     },
     {
@@ -5542,9 +5542,9 @@
       "decision": "adapted-native",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
-        "sha": "bc09a05031418fb2b165422bf66ca962dc060806",
+        "sha": "4347983027e468f2752e9fae09c12896cf3148a0",
         "mode": "100644",
-        "size": 12738
+        "size": 12969
       }
     },
     {
@@ -5853,9 +5853,9 @@
       "decision": "adapted-native",
       "current": {
         "path": "studio-native/src/kimi-budget-core.inc",
-        "sha": "ad161823decf586d3406f7548b7731c2747fd736",
+        "sha": "10376829b47baa40ab802c906098f70e0e63b275",
         "mode": "100644",
-        "size": 24173
+        "size": 24438
       }
     },
     {
@@ -7332,7 +7332,7 @@
       "newRuntimeExports": [],
       "oldNamedTests": [],
       "newNamedTests": [],
-      "decision": "New schema/layout standard additions match newer v1 browser contract; native v2\u2013v5 separately documented and never implied interoperable.",
+      "decision": "New schema/layout standard additions match newer v1 browser contract; native v2–v5 separately documented and never implied interoperable.",
       "activeTargets": [
         "docs/history/weightsmith-browser/MoE_Arch_Standardization.md"
       ]
@@ -8326,7 +8326,7 @@
       ],
       "oldNamedTests": [],
       "newNamedTests": [],
-      "decision": "Removed arbitrary hidden-width archGain\u00d73.2 factor and false semantic probe regime names, added actual harmonic RMS probes, bounded matrices/health/candidate results; no learned feature claim.",
+      "decision": "Removed arbitrary hidden-width archGain×3.2 factor and false semantic probe regime names, added actual harmonic RMS probes, bounded matrices/health/candidate results; no learned feature claim.",
       "activeTargets": [
         "src/core/expertProfile.ts"
       ]
@@ -8695,7 +8695,7 @@
       ],
       "oldNamedTests": [],
       "newNamedTests": [],
-      "decision": "Strict manifest schema/no extra roles, physical tensor fingerprints and checks, 64-byte alignment, dense down-column slicing, transposed router, packed raw bit-exact extraction; browser v1 not native v2\u2013v5.",
+      "decision": "Strict manifest schema/no extra roles, physical tensor fingerprints and checks, 64-byte alignment, dense down-column slicing, transposed router, packed raw bit-exact extraction; browser v1 not native v2–v5.",
       "activeTargets": [
         "src/core/moexCodec.ts"
       ]
@@ -10691,8 +10691,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36713,
-          "sha": "3460140bdc43c96484b4fbe20205ce9eab30eb2c"
+          "size": 37320,
+          "sha": "43900ebed9dcd5a7be08c2f531b0b2404b1c80ba"
         }
       ]
     },
@@ -10708,8 +10708,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 113153,
-          "sha": "d132236bbd5fae389b955716b047a0e1a09e6c55"
+          "size": 113370,
+          "sha": "56edb79530c344d98bccfbca432e55fdb34c55c7"
         }
       ]
     },
@@ -11320,8 +11320,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 123514,
-          "sha": "8107c057a1cf784d417328b0058a9f543121b960"
+          "size": 126564,
+          "sha": "06ba4c9c8e2b6552234e88d07aa0edddb578559c"
         }
       ]
     },
@@ -11864,8 +11864,8 @@
         {
           "path": "src/core/procrustesTransport.ts",
           "mode": "100644",
-          "size": 58217,
-          "sha": "95353f5a4c11baf7d4cb50732bb6f92a760fa510"
+          "size": 56855,
+          "sha": "5f539895f866157e57998c3ed23f3a8e0f28fafd"
         }
       ]
     },
@@ -12102,8 +12102,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 179874,
-          "sha": "0911dbe036c1b09c51117978951165e822efc348"
+          "size": 195602,
+          "sha": "38c96addf9f17b6bc0a3da2674e3e5ce02da92dd"
         }
       ]
     },
@@ -12839,21 +12839,21 @@
     },
     {
       "path": "src/core/calibratedAlignment.test.ts",
-      "sha": "287ba73d33f9f6c9bbea1b51f51bda27300144fd",
+      "sha": "8f699c4bf6a83a18ec3ec4ebfb929933a5e51e7d",
       "mode": "100644",
-      "size": 32015
+      "size": 54107
     },
     {
       "path": "studio-native/src/calibrated-alignment.hpp",
-      "sha": "24d93e2bbec63299f174906479e4a59432206cec",
+      "sha": "6279597e90916dce0925442175c5a44d38e128d0",
       "mode": "100644",
-      "size": 41264
+      "size": 42118
     },
     {
       "path": "studio-native/src/calibrated-alignment-tests.inc",
-      "sha": "7cd557295b8ddad6fb174c0185ee5b479f820286",
+      "sha": "f42b9a6bced1168ed5d0066a0cc05c60254d2914",
       "mode": "100644",
-      "size": 14180
+      "size": 17702
     },
     {
       "path": "studio-native/src/io-metrics.hpp",

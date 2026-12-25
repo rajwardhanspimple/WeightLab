@@ -592,6 +592,10 @@ inline ProcrustesFit solveRectangularProcrustes(const std::vector<double>& srcAc
                                                 const QString& mode = "orthogonal",
                                                 double ridge = 1e-4) {
     require(tokens >= 1 && dSrc >= 1 && dTgt >= 1, "Invalid Procrustes dimensions");
+    require(mode != "cca", "Procrustes transport mode 'cca' is not supported; use 'orthogonal' or 'whitened'");
+    require(mode == "orthogonal" || mode == "whitened",
+            "Unsupported Procrustes transport mode: " + mode + " (expected 'orthogonal' or 'whitened')");
+    require(std::isfinite(ridge) && ridge >= 0.0, "Procrustes ridge must be a finite non-negative number");
     require(srcAct.size() == size_t(tokens) * dSrc && tgtAct.size() == size_t(tokens) * dTgt,
             "Activation buffer size mismatch");
     for (double v : srcAct) require(std::isfinite(v), "Non-finite source calibration activation");
@@ -838,6 +842,11 @@ inline AlignedExpertWeights alignCoupledSwiGLUNeurons(const std::vector<double>&
             std::memcpy(out.gate.data() + size_t(t) * tgtH, projGate.data() + size_t(s) * tgtH, sizeof(double) * tgtH);
             std::memcpy(out.up.data() + size_t(t) * tgtH, projUp.data() + size_t(s) * tgtH, sizeof(double) * tgtH);
             for (int h = 0; h < tgtH; ++h) out.down[size_t(h) * tgtFfn + t] = projDown[size_t(h) * srcFfn + s];
+        } else {
+            // Preserve existing target weights on unmatched slots (zero delta) for parity with TS moeEngine.
+            std::memcpy(out.gate.data() + size_t(t) * tgtH, tgtGate.data() + size_t(t) * tgtH, sizeof(double) * tgtH);
+            std::memcpy(out.up.data() + size_t(t) * tgtH, tgtUp.data() + size_t(t) * tgtH, sizeof(double) * tgtH);
+            for (int h = 0; h < tgtH; ++h) out.down[size_t(h) * tgtFfn + t] = tgtDown[size_t(h) * tgtFfn + t];
         }
     }
     return out;

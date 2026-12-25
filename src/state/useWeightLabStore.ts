@@ -172,6 +172,17 @@ export interface ExportArtifactResult {
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
 export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
+export interface CrossArchLiveOverlaySnapshot {
+  expertSliceOverlays: Map<string, Uint8Array>;
+  layerBinaryOverrides: Map<string, CompositeByteSegment[]>;
+  rawOverlays: Map<string, Uint8Array>;
+  modifiedExperts: Map<string, MoEExpertStatus>;
+  expertBinaryDiffs: Map<string, MoEExpertBinaryDiff>;
+  moeTransfers: MoETransferProvenance[];
+  byotTelemetry?: ByotTelemetry | null;
+  activationSeq?: number;
+}
+
 export interface CrossArchTransplantCommitInput {
   donorModel: UnifiedModel;
   targetLayer: MoEArchitectureInfo['layers'][number];
@@ -191,6 +202,15 @@ export interface CrossArchTransplantCommitInput {
   expertBinaryDiffs: Map<string, MoEExpertBinaryDiff>;
   moeTransfers: MoETransferProvenance[];
   seq: number;
+  /** Optional live snapshot getter to re-read latest overlays/revisions after every await. */
+  getLatestState?: () => CrossArchLiveOverlaySnapshot;
+  expectedActivationSeq?: number;
+  /** Pre-await target slice snapshot keyed by makeExpertSliceKey(tensorName, targetExpertIndex). */
+  expectedTargetSlices?: Map<string, Uint8Array | undefined>;
+  /** Pre-await tensor revision tokens keyed by tensorName. */
+  expectedTensorRevisions?: Map<string, string>;
+  getTensorRevision?: (tensorName: string) => string;
+  bumpTensorRevision?: (tensorName: string) => void;
   setExpertSliceOverlays: (next: Map<string, Uint8Array>) => void;
   setModifiedExperts: (updater: (prev: Map<string, MoEExpertStatus>) => Map<string, MoEExpertStatus>) => void;
   setExpertBinaryDiffs: (
@@ -201,6 +221,44 @@ export interface CrossArchTransplantCommitInput {
   setHydrationRevision: (updater: (r: number) => number) => void;
   pushJournal: (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>) => void;
   showToast: (kind: 'info' | 'success' | 'warn' | 'error', text: string) => void;
+}
+
+function hasStaleTargetConflict(params: {
+  latest: CrossArchLiveOverlaySnapshot;
+  expectedActivationSeq?: number;
+  expectedTargetSlices?: Map<string, Uint8Array | undefined>;
+  expectedTensorRevisions?: Map<string, string>;
+  getTensorRevision?: (tensorName: string) => string;
+}): boolean {
+  const {
+    latest,
+    expectedActivationSeq,
+    expectedTargetSlices,
+    expectedTensorRevisions,
+    getTensorRevision,
+  } = params;
+  if (
+    expectedActivationSeq !== undefined &&
+    latest.activationSeq !== undefined &&
+    latest.activationSeq !== expectedActivationSeq
+  ) {
+    return true;
+  }
+  if (expectedTensorRevisions && getTensorRevision) {
+    for (const [tensorName, expectedRev] of expectedTensorRevisions.entries()) {
+      if (getTensorRevision(tensorName) !== expectedRev) {
+        return true;
+      }
+    }
+  }
+  if (expectedTargetSlices) {
+    for (const [sliceKey, expectedBytes] of expectedTargetSlices.entries()) {
+      if (latest.expertSliceOverlays.get(sliceKey) !== expectedBytes) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export async function commitCrossArchTransplantResult(
@@ -222,6 +280,12 @@ export async function commitCrossArchTransplantResult(
     expertBinaryDiffs,
     moeTransfers,
     seq,
+    getLatestState,
+    expectedActivationSeq,
+    expectedTargetSlices,
+    expectedTensorRevisions,
+    getTensorRevision,
+    bumpTensorRevision,
     setExpertSliceOverlays,
     setModifiedExperts,
     setExpertBinaryDiffs,
@@ -244,37 +308,91 @@ export async function commitCrossArchTransplantResult(
     return null;
   }
 
+  const readLatest = (): CrossArchLiveOverlaySnapshot =>
+    getLatestState?.() ?? {
+      expertSliceOverlays,
+      layerBinaryOverrides,
+      rawOverlays,
+      modifiedExperts,
+      expertBinaryDiffs,
+      moeTransfers,
+    };
+
   const { resolveMoEProjectionTensor, computeExpertBinaryDiff } = await loadMoeEngine();
+
+  const latestAfterLoad = readLatest();
+  if (
+    hasStaleTargetConflict({
+      latest: latestAfterLoad,
+      expectedActivationSeq,
+      expectedTargetSlices,
+      expectedTensorRevisions,
+      getTensorRevision,
+    })
+  ) {
+    showToast(
+      'warn',
+      `Aborted stale cross-arch mix for L${options.targetLayerIndex}·E${options.targetExpertIndex}: a newer edit landed on the target tensor while awaiting.`,
+    );
+    return null;
+  }
 
   const beforeSlices = new Map<string, Uint8Array | undefined>();
   const afterSlices = new Map<string, Uint8Array | undefined>();
-  const nextSlices = new Map(expertSliceOverlays);
+  const nextSlices = new Map(latestAfterLoad.expertSliceOverlays);
   const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
   let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
+  const touchedTensorNames = new Set<string>();
 
   for (const proj of projections) {
     const bytes = result.nextProjectionBytes[proj];
     const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
     if (!bytes || !res) continue;
     primaryTensorName = res.tensor.name;
+    touchedTensorNames.add(res.tensor.name);
     const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
-    beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
+    beforeSlices.set(sliceKey, latestAfterLoad.expertSliceOverlays.get(sliceKey));
     afterSlices.set(sliceKey, bytes);
     nextSlices.set(sliceKey, bytes);
   }
-
-  const eid = makeExpertIdKey(options.targetLayerIndex, options.targetExpertIndex);
-  const beforeMod = new Map<string, MoEExpertStatus | undefined>([[eid, modifiedExperts.get(eid)]]);
-  const afterMod = new Map<string, MoEExpertStatus | undefined>([[eid, 'cross_arch_mixed']]);
 
   const diff = await computeExpertBinaryDiff(
     targetLayer,
     options.targetExpertIndex,
     'cross_arch_mixed',
     nextSlices,
-    layerBinaryOverrides,
-    rawOverlays,
+    latestAfterLoad.layerBinaryOverrides,
+    latestAfterLoad.rawOverlays,
   );
+
+  // Re-check latest state/revisions AFTER computeExpertBinaryDiff await so a concurrent
+  // edit that landed during diff hashing is never overwritten.
+  const latestAtCommit = readLatest();
+  if (
+    hasStaleTargetConflict({
+      latest: latestAtCommit,
+      expectedActivationSeq,
+      expectedTargetSlices,
+      expectedTensorRevisions,
+      getTensorRevision,
+    })
+  ) {
+    showToast(
+      'warn',
+      `Aborted stale cross-arch mix for L${options.targetLayerIndex}·E${options.targetExpertIndex}: a newer edit landed on the target tensor while awaiting.`,
+    );
+    return null;
+  }
+
+  // Rebase onto latest overlays so concurrent edits on OTHER experts are preserved.
+  const committedSlices = new Map(latestAtCommit.expertSliceOverlays);
+  for (const [sliceKey, bytes] of afterSlices.entries()) {
+    if (bytes) committedSlices.set(sliceKey, bytes);
+  }
+
+  const eid = makeExpertIdKey(options.targetLayerIndex, options.targetExpertIndex);
+  const beforeMod = new Map<string, MoEExpertStatus | undefined>([[eid, latestAtCommit.modifiedExperts.get(eid)]]);
+  const afterMod = new Map<string, MoEExpertStatus | undefined>([[eid, 'cross_arch_mixed']]);
 
   const transferRecord: MoETransferProvenance = {
     id: `tr_xarch_${Date.now()}_${seq}`,
@@ -295,12 +413,15 @@ export async function commitCrossArchTransplantResult(
     alignmentReceipt: result.alignmentReceipt,
   };
 
-  const beforeDiffs = new Map<string, unknown>([[eid, expertBinaryDiffs.get(eid)]]);
+  const beforeDiffs = new Map<string, unknown>([[eid, latestAtCommit.expertBinaryDiffs.get(eid)]]);
   const afterDiffs = new Map<string, unknown>([[eid, diff]]);
-  const beforeTransfers = [...moeTransfers];
-  const afterTransfers = [transferRecord, ...moeTransfers];
+  const beforeTransfers = [...latestAtCommit.moeTransfers];
+  const afterTransfers = [transferRecord, ...latestAtCommit.moeTransfers];
 
-  setExpertSliceOverlays(nextSlices);
+  for (const tensorName of touchedTensorNames) {
+    bumpTensorRevision?.(tensorName);
+  }
+  setExpertSliceOverlays(committedSlices);
   setModifiedExperts((prev) => new Map(prev).set(eid, 'cross_arch_mixed'));
   setExpertBinaryDiffs((prev) => new Map(prev).set(eid, diff));
   setMoeTransfers(afterTransfers);
@@ -330,6 +451,441 @@ export async function commitCrossArchTransplantResult(
   );
 
   return { diff, transfer: transferRecord, bridgeLabel: result.bridgeLabel };
+}
+
+export async function runAsyncCrossArchMix(input: {
+  targetModel: UnifiedModel;
+  targetLayer: MoEArchitectureInfo['layers'][number];
+  options: {
+    donorDemoId?: StrategyDonorId;
+    donorModelOverride?: UnifiedModel;
+    donorLayerIndex: number;
+    donorSlotIndex: number;
+    targetLayerIndex: number;
+    targetExpertIndex: number;
+    alignmentMethod: CrossArchAlignmentMethod;
+    blendAlpha: number;
+    tiesTrimPercent?: number;
+  };
+  loadDonorModel: (donorDemoId: StrategyDonorId) => Promise<UnifiedModel>;
+  getLatestState: () => CrossArchLiveOverlaySnapshot;
+  getTensorRevision: (tensorName: string) => string;
+  bumpTensorRevision: (tensorName: string) => void;
+  getSeq: () => number;
+  setExpertSliceOverlays: (next: Map<string, Uint8Array>) => void;
+  setModifiedExperts: (updater: (prev: Map<string, MoEExpertStatus>) => Map<string, MoEExpertStatus>) => void;
+  setExpertBinaryDiffs: (
+    updater: (prev: Map<string, MoEExpertBinaryDiff>) => Map<string, MoEExpertBinaryDiff>,
+  ) => void;
+  setMoeTransfers: (next: MoETransferProvenance[]) => void;
+  setLastMoeWmapValidation: (next: null) => void;
+  setHydrationRevision: (updater: (r: number) => number) => void;
+  pushJournal: (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>) => void;
+  showToast: (kind: 'info' | 'success' | 'warn' | 'error', text: string) => void;
+}): Promise<{
+  diff: MoEExpertBinaryDiff;
+  transfer: MoETransferProvenance;
+  bridgeLabel: string;
+} | null> {
+  const {
+    targetModel,
+    targetLayer,
+    options,
+    loadDonorModel,
+    getLatestState,
+    getTensorRevision,
+    bumpTensorRevision,
+    getSeq,
+    setExpertSliceOverlays,
+    setModifiedExperts,
+    setExpertBinaryDiffs,
+    setMoeTransfers,
+    setLastMoeWmapValidation,
+    setHydrationRevision,
+    pushJournal,
+    showToast,
+  } = input;
+
+  const initialState = getLatestState();
+  const expectedActivationSeq = initialState.activationSeq;
+
+  const [donorModel, { transplantCrossArchExpert, resolveMoEProjectionTensor }] = await Promise.all([
+    options.donorModelOverride
+      ? Promise.resolve(options.donorModelOverride)
+      : options.donorDemoId
+        ? loadDonorModel(options.donorDemoId)
+        : Promise.resolve(null),
+    loadMoeEngine(),
+  ]);
+
+  if (!donorModel) {
+    showToast('error', 'Select a donor model to mix from.');
+    return null;
+  }
+
+  // Re-read current overlays & revisions AFTER awaiting donor/engine lazy load.
+  const preTransplantState = getLatestState();
+  if (
+    expectedActivationSeq !== undefined &&
+    preTransplantState.activationSeq !== undefined &&
+    preTransplantState.activationSeq !== expectedActivationSeq
+  ) {
+    showToast('warn', 'Aborted cross-arch mix: active model changed while loading donor.');
+    return null;
+  }
+
+  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+  const expectedTensorRevisions = new Map<string, string>();
+  const expectedTargetSlices = new Map<string, Uint8Array | undefined>();
+  for (const proj of projections) {
+    const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
+    if (!res) continue;
+    expectedTensorRevisions.set(res.tensor.name, getTensorRevision(res.tensor.name));
+    const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
+    expectedTargetSlices.set(sliceKey, preTransplantState.expertSliceOverlays.get(sliceKey));
+  }
+
+  let result;
+  try {
+    result = await transplantCrossArchExpert({
+      donorModel,
+      donorLayerIndex: options.donorLayerIndex,
+      donorSlotIndex: options.donorSlotIndex,
+      targetLayer,
+      targetExpertIndex: options.targetExpertIndex,
+      targetModel,
+      alignmentMethod: options.alignmentMethod,
+      blendAlpha: options.blendAlpha,
+      tiesTrimPercent: options.tiesTrimPercent,
+      expertSliceOverlays: preTransplantState.expertSliceOverlays,
+      layerBinaryOverrides: preTransplantState.layerBinaryOverrides,
+      rawOverlays: preTransplantState.rawOverlays,
+      byotTelemetry: preTransplantState.byotTelemetry,
+    });
+  } catch (err) {
+    showToast('error', err instanceof Error ? err.message : String(err));
+    return null;
+  }
+
+  return commitCrossArchTransplantResult({
+    donorModel,
+    targetLayer,
+    options,
+    result,
+    expertSliceOverlays: preTransplantState.expertSliceOverlays,
+    layerBinaryOverrides: preTransplantState.layerBinaryOverrides,
+    rawOverlays: preTransplantState.rawOverlays,
+    modifiedExperts: preTransplantState.modifiedExperts,
+    expertBinaryDiffs: preTransplantState.expertBinaryDiffs,
+    moeTransfers: preTransplantState.moeTransfers,
+    seq: getSeq(),
+    getLatestState,
+    expectedActivationSeq,
+    expectedTargetSlices,
+    expectedTensorRevisions,
+    getTensorRevision,
+    bumpTensorRevision,
+    setExpertSliceOverlays,
+    setModifiedExperts,
+    setExpertBinaryDiffs,
+    setMoeTransfers,
+    setLastMoeWmapValidation,
+    setHydrationRevision,
+    pushJournal,
+    showToast,
+  });
+}
+
+export async function executeBatchCrossArchTransplant(input: {
+  targetModel: UnifiedModel;
+  moeArchitecture: MoEArchitectureInfo;
+  plan: CompiledExpertStrategyPlan;
+  loadDonorModel: (donorDemoId: StrategyDonorId) => Promise<UnifiedModel>;
+  getLatestState: () => CrossArchLiveOverlaySnapshot;
+  getTensorRevision: (tensorName: string) => string;
+  bumpTensorRevision: (tensorName: string) => void;
+  getSeq: () => number;
+  setExpertSliceOverlays: (next: Map<string, Uint8Array>) => void;
+  setModifiedExperts: (next: Map<string, MoEExpertStatus>) => void;
+  setExpertBinaryDiffs: (next: Map<string, MoEExpertBinaryDiff>) => void;
+  setMoeTransfers: (next: MoETransferProvenance[]) => void;
+  setLastMoeWmapValidation: (next: null) => void;
+  setHydrationRevision: (updater: (r: number) => number) => void;
+  pushJournal: (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>) => void;
+  showToast: (kind: 'info' | 'success' | 'warn' | 'error', text: string) => void;
+}): Promise<{ executedCount: number; totalBytes: number; layersTouched: number[] } | null> {
+  const {
+    targetModel,
+    moeArchitecture,
+    plan,
+    loadDonorModel,
+    getLatestState,
+    getTensorRevision,
+    bumpTensorRevision,
+    getSeq,
+    setExpertSliceOverlays,
+    setModifiedExperts,
+    setExpertBinaryDiffs,
+    setMoeTransfers,
+    setLastMoeWmapValidation,
+    setHydrationRevision,
+    pushJournal,
+    showToast,
+  } = input;
+
+  if (targetModel.isReadOnly) return null;
+  if (plan.operations.length === 0) {
+    showToast('warn', 'Strategy plan has 0 executable expert operations.');
+    return null;
+  }
+
+  const initialState = getLatestState();
+  const expectedActivationSeq = initialState.activationSeq;
+
+  const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
+    await loadMoeEngine();
+
+  const startState = getLatestState();
+  if (
+    expectedActivationSeq !== undefined &&
+    startState.activationSeq !== undefined &&
+    startState.activationSeq !== expectedActivationSeq
+  ) {
+    showToast('warn', `Aborted strategy "${plan.strategyName}": active model changed while loading.`);
+    return null;
+  }
+
+  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+  const expectedTensorRevisions = new Map<string, string>();
+  const expectedTargetSlices = new Map<string, Uint8Array | undefined>();
+  for (const op of plan.operations) {
+    const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
+    if (!targetLayer) continue;
+    for (const proj of projections) {
+      const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
+      if (!res) continue;
+      if (!expectedTensorRevisions.has(res.tensor.name)) {
+        expectedTensorRevisions.set(res.tensor.name, getTensorRevision(res.tensor.name));
+      }
+      const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
+      if (!expectedTargetSlices.has(sliceKey)) {
+        expectedTargetSlices.set(sliceKey, startState.expertSliceOverlays.get(sliceKey));
+      }
+    }
+  }
+
+  const beforeSlices = new Map<string, Uint8Array | undefined>();
+  const afterSlices = new Map<string, Uint8Array | undefined>();
+  const beforeMod = new Map<string, MoEExpertStatus | undefined>();
+  const afterMod = new Map<string, MoEExpertStatus | undefined>();
+
+  const workingSlices = new Map(startState.expertSliceOverlays);
+  const nextDiffs = new Map<string, MoEExpertBinaryDiff>();
+  const newTransfers: MoETransferProvenance[] = [];
+  const touchedTensorNames = new Set<string>();
+
+  let totalBytes = 0;
+  let totalAffected = 0;
+  let maxDelta = 0;
+  let primaryTensorName = `blk.${plan.operations[0].targetLayerIndex}.ffn_gate_exps.weight`;
+  const touchedLayerSet = new Set<number>();
+
+  for (const op of plan.operations) {
+    const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
+    if (!targetLayer) continue;
+
+    const donorModel = await loadDonorModel(op.donorDemoId);
+    const latestMid = getLatestState();
+    if (
+      hasStaleTargetConflict({
+        latest: latestMid,
+        expectedActivationSeq,
+        expectedTargetSlices,
+        expectedTensorRevisions,
+        getTensorRevision,
+      })
+    ) {
+      showToast(
+        'warn',
+        `Aborted strategy "${plan.strategyName}": a newer edit landed on a target tensor while awaiting.`,
+      );
+      return null;
+    }
+
+    let result;
+    try {
+      result = await transplantCrossArchExpert({
+        donorModel,
+        donorLayerIndex: op.donorLayerIndex,
+        donorSlotIndex: op.donorSlotIndex,
+        targetLayer,
+        targetExpertIndex: op.targetExpertIndex,
+        targetModel,
+        alignmentMethod: op.alignmentMethod,
+        blendAlpha: op.effectiveAlpha,
+        projectionAlphas: {
+          gate: op.gateRatio,
+          up: op.upRatio,
+          down: op.downRatio,
+        },
+        rmsEnergyMatch: op.rmsEnergyMatch,
+        tiesTrimPercent: op.tiesTrimPercent,
+        expertSliceOverlays: workingSlices,
+        layerBinaryOverrides: latestMid.layerBinaryOverrides,
+        rawOverlays: latestMid.rawOverlays,
+        byotTelemetry: latestMid.byotTelemetry,
+      });
+    } catch (err) {
+      showToast(
+        'error',
+        `Strategy "${plan.strategyName}" failed on L${op.targetLayerIndex}·E${op.targetExpertIndex}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
+
+    const isValidated = result.alignmentReceipt.basisCorrespondence !== 'unverified_degenerate_calibration';
+    if (!isValidated) {
+      const reason =
+        result.alignmentReceipt.verificationRefusalReason ??
+        'Degenerate or zero-rank paired calibration activations cannot verify basis correspondence.';
+      showToast(
+        'error',
+        `Refused unverified batch strategy "${plan.strategyName}" on L${op.targetLayerIndex}·E${op.targetExpertIndex}: ${reason} Editable overlays were not modified.`,
+      );
+      return null;
+    }
+
+    for (const proj of projections) {
+      const bytes = result.nextProjectionBytes[proj];
+      const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
+      if (!bytes || !res) continue;
+      primaryTensorName = res.tensor.name;
+      touchedTensorNames.add(res.tensor.name);
+      const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
+      if (!beforeSlices.has(sliceKey)) {
+        beforeSlices.set(sliceKey, startState.expertSliceOverlays.get(sliceKey));
+      }
+      afterSlices.set(sliceKey, bytes);
+      workingSlices.set(sliceKey, bytes);
+    }
+
+    const eid = makeExpertIdKey(op.targetLayerIndex, op.targetExpertIndex);
+    if (!beforeMod.has(eid)) {
+      beforeMod.set(eid, startState.modifiedExperts.get(eid));
+    }
+    afterMod.set(eid, 'cross_arch_mixed');
+
+    const diff = await computeExpertBinaryDiff(
+      targetLayer,
+      op.targetExpertIndex,
+      'cross_arch_mixed',
+      workingSlices,
+      latestMid.layerBinaryOverrides,
+      latestMid.rawOverlays,
+    );
+    nextDiffs.set(eid, diff);
+
+    newTransfers.push({
+      id: `tr_strat_${Date.now()}_${getSeq()}_${op.targetLayerIndex}_${op.targetExpertIndex}`,
+      kind: 'cross_arch_mix',
+      sourceModelFileName: donorModel.fileName,
+      sourceArch: donorModel.arch,
+      sourceLayerIndex: op.donorLayerIndex,
+      sourceSlotIndex: op.donorSlotIndex,
+      targetLayerIndex: op.targetLayerIndex,
+      targetExpertIndex: op.targetExpertIndex,
+      alignmentMethod: op.alignmentMethod,
+      blendAlpha: op.effectiveAlpha,
+      projections,
+      byteLength: result.totalBytes,
+      sha256: result.combinedSha256,
+      validated: isValidated,
+      recordedAt: Date.now(),
+      alignmentReceipt: result.alignmentReceipt,
+    });
+
+    totalBytes += result.totalBytes;
+    totalAffected += result.affectedCount;
+    if (result.maxAbsDelta > maxDelta) maxDelta = result.maxAbsDelta;
+    touchedLayerSet.add(op.targetLayerIndex);
+  }
+
+  // Final conflict check after all awaits before mutating store state.
+  const latestAtCommit = getLatestState();
+  if (
+    hasStaleTargetConflict({
+      latest: latestAtCommit,
+      expectedActivationSeq,
+      expectedTargetSlices,
+      expectedTensorRevisions,
+      getTensorRevision,
+    })
+  ) {
+    showToast(
+      'warn',
+      `Aborted stale batch strategy "${plan.strategyName}": a newer edit landed on a target tensor while awaiting.`,
+    );
+    return null;
+  }
+
+  // Rebase batch mutations onto latest overlays so edits to unrelated experts are preserved.
+  const committedSlices = new Map(latestAtCommit.expertSliceOverlays);
+  for (const [sliceKey, bytes] of afterSlices.entries()) {
+    if (bytes) committedSlices.set(sliceKey, bytes);
+  }
+  const committedMod = new Map(latestAtCommit.modifiedExperts);
+  for (const [eid, status] of afterMod.entries()) {
+    if (status) committedMod.set(eid, status);
+  }
+  const committedDiffs = new Map(latestAtCommit.expertBinaryDiffs);
+  const beforeDiffs = new Map<string, unknown>();
+  const afterDiffs = new Map<string, unknown>();
+  for (const [eid, diff] of nextDiffs.entries()) {
+    beforeDiffs.set(eid, latestAtCommit.expertBinaryDiffs.get(eid));
+    afterDiffs.set(eid, diff);
+    committedDiffs.set(eid, diff);
+  }
+  const beforeTransfers = [...latestAtCommit.moeTransfers];
+  const afterTransfers = [...newTransfers, ...latestAtCommit.moeTransfers];
+
+  for (const tensorName of touchedTensorNames) {
+    bumpTensorRevision(tensorName);
+  }
+  setExpertSliceOverlays(committedSlices);
+  setModifiedExperts(committedMod);
+  setExpertBinaryDiffs(committedDiffs);
+  setMoeTransfers(afterTransfers);
+  setLastMoeWmapValidation(null);
+  setHydrationRevision((r) => r + 1);
+
+  const layersTouched = Array.from(touchedLayerSet).sort((a, b) => a - b);
+  pushJournal({
+    tensorName: primaryTensorName,
+    editMode: 'moe_paste',
+    summary: `Strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s) [G:${Math.round(plan.avgGateRatio * 100)}% U:${Math.round(plan.avgUpRatio * 100)}% D:${Math.round(plan.avgDownRatio * 100)}%]`,
+    affectedCount: Math.max(1, totalAffected),
+    maxAbsDelta: maxDelta,
+    hasNonFinite: false,
+    beforeExpertSlices: beforeSlices,
+    afterExpertSlices: afterSlices,
+    beforeModifiedExperts: beforeMod,
+    afterModifiedExperts: afterMod,
+    beforeExpertBinaryDiffs: beforeDiffs,
+    afterExpertBinaryDiffs: afterDiffs,
+    beforeMoeTransfers: beforeTransfers,
+    afterMoeTransfers: afterTransfers,
+  });
+
+  showToast(
+    'success',
+    `Executed strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s)`,
+  );
+
+  return {
+    executedCount: newTransfers.length,
+    totalBytes,
+    layersTouched,
+  };
 }
 
 export function useWeightLabStore() {
@@ -376,10 +932,30 @@ export function useWeightLabStore() {
 
   // Sparse Per-Expert MoE binary overlays & persistent cross-model MoE clipboard
   const [expertSliceOverlays, setExpertSliceOverlays] = useState<Map<string, Uint8Array>>(new Map());
+  const expertSliceOverlaysRef = useRef<Map<string, Uint8Array>>(expertSliceOverlays);
+  useEffect(() => {
+    expertSliceOverlaysRef.current = expertSliceOverlays;
+  }, [expertSliceOverlays]);
   const [layerBinaryOverrides, setLayerBinaryOverrides] = useState<Map<string, CompositeByteSegment[]>>(new Map());
+  const layerBinaryOverridesRef = useRef<Map<string, CompositeByteSegment[]>>(layerBinaryOverrides);
+  useEffect(() => {
+    layerBinaryOverridesRef.current = layerBinaryOverrides;
+  }, [layerBinaryOverrides]);
   const [modifiedExperts, setModifiedExperts] = useState<Map<string, MoEExpertStatus>>(new Map());
+  const modifiedExpertsRef = useRef<Map<string, MoEExpertStatus>>(modifiedExperts);
+  useEffect(() => {
+    modifiedExpertsRef.current = modifiedExperts;
+  }, [modifiedExperts]);
   const [expertBinaryDiffs, setExpertBinaryDiffs] = useState<Map<string, MoEExpertBinaryDiff>>(new Map());
+  const expertBinaryDiffsRef = useRef<Map<string, MoEExpertBinaryDiff>>(expertBinaryDiffs);
+  useEffect(() => {
+    expertBinaryDiffsRef.current = expertBinaryDiffs;
+  }, [expertBinaryDiffs]);
   const [moeTransfers, setMoeTransfers] = useState<MoETransferProvenance[]>([]);
+  const moeTransfersRef = useRef<MoETransferProvenance[]>(moeTransfers);
+  useEffect(() => {
+    moeTransfersRef.current = moeTransfers;
+  }, [moeTransfers]);
   const [lastMoeWmapValidation, setLastMoeWmapValidation] = useState<MoEWmapValidationReport | null>(null);
   const [moeClipboard, setMoeClipboard] = useState<MoEClipboardPayload | null>(null);
   const [moexSessionVault, setMoexSessionVault] = useState<
@@ -388,6 +964,10 @@ export function useWeightLabStore() {
   // Phase-3 BYOT offline telemetry (HOPE F matrices + REAP scores imported from a
   // runtime-calibrated sidecar JSON). Per-model: cleared on model switch in activateModel.
   const [byotTelemetry, setByotTelemetry] = useState<ByotTelemetry | null>(null);
+  const byotTelemetryRef = useRef<ByotTelemetry | null>(byotTelemetry);
+  useEffect(() => {
+    byotTelemetryRef.current = byotTelemetry;
+  }, [byotTelemetry]);
   const [byotReport, setByotReport] = useState<string | null>(null);
   const donorModelCacheRef = useRef<Map<string, UnifiedModel>>(new Map());
 
@@ -2539,6 +3119,20 @@ export function useWeightLabStore() {
     [getOrLoadDonorModel],
   );
 
+  const getLatestCrossArchSnapshot = useCallback(
+    (): CrossArchLiveOverlaySnapshot => ({
+      expertSliceOverlays: expertSliceOverlaysRef.current,
+      layerBinaryOverrides: layerBinaryOverridesRef.current,
+      rawOverlays: rawOverlaysRef.current,
+      modifiedExperts: modifiedExpertsRef.current,
+      expertBinaryDiffs: expertBinaryDiffsRef.current,
+      moeTransfers: moeTransfersRef.current,
+      byotTelemetry: byotTelemetryRef.current,
+      activationSeq: activationSeqRef.current,
+    }),
+    [],
+  );
+
   const mixCrossArchExpert = useCallback(
     async (options: {
       donorDemoId?: StrategyDonorId;
@@ -2558,53 +3152,25 @@ export function useWeightLabStore() {
         return null;
       }
 
-      const donorModel =
-        options.donorModelOverride ??
-        (options.donorDemoId ? await getOrLoadDonorModel(options.donorDemoId) : null);
-      if (!donorModel) {
-        showToast('error', 'Select a donor model to mix from.');
-        return null;
-      }
-
-      const { transplantCrossArchExpert } = await loadMoeEngine();
-
-      let result;
-      try {
-        result = await transplantCrossArchExpert({
-          donorModel,
-          donorLayerIndex: options.donorLayerIndex,
-          donorSlotIndex: options.donorSlotIndex,
-          targetLayer,
-          targetExpertIndex: options.targetExpertIndex,
-          alignmentMethod: options.alignmentMethod,
-          blendAlpha: options.blendAlpha,
-          tiesTrimPercent: options.tiesTrimPercent,
-          expertSliceOverlays,
-          layerBinaryOverrides,
-          rawOverlays,
-          byotTelemetry,
-        });
-      } catch (err) {
-        showToast('error', err instanceof Error ? err.message : String(err));
-        return null;
-      }
-
-      return commitCrossArchTransplantResult({
-        donorModel,
+      return runAsyncCrossArchMix({
+        targetModel: model,
         targetLayer,
         options,
-        result,
-        expertSliceOverlays,
-        layerBinaryOverrides,
-        rawOverlays,
-        modifiedExperts,
-        expertBinaryDiffs,
-        moeTransfers,
-        seq: seqRef.current,
-        setExpertSliceOverlays,
+        loadDonorModel: getOrLoadDonorModel,
+        getLatestState: getLatestCrossArchSnapshot,
+        getTensorRevision: (tensorName) => tensorRevisionsRef.current.get(tensorName),
+        bumpTensorRevision: (tensorName) => tensorRevisionsRef.current.bump(tensorName),
+        getSeq: () => seqRef.current,
+        setExpertSliceOverlays: (next) => {
+          expertSliceOverlaysRef.current = next;
+          setExpertSliceOverlays(next);
+        },
         setModifiedExperts,
         setExpertBinaryDiffs,
-        setMoeTransfers,
+        setMoeTransfers: (next) => {
+          moeTransfersRef.current = next;
+          setMoeTransfers(next);
+        },
         setLastMoeWmapValidation,
         setHydrationRevision,
         pushJournal,
@@ -2615,13 +3181,7 @@ export function useWeightLabStore() {
       model,
       moeArchitecture,
       getOrLoadDonorModel,
-      expertSliceOverlays,
-      layerBinaryOverrides,
-      rawOverlays,
-      modifiedExperts,
-      expertBinaryDiffs,
-      moeTransfers,
-      byotTelemetry,
+      getLatestCrossArchSnapshot,
       pushJournal,
       showToast,
     ],
@@ -2905,165 +3465,42 @@ export function useWeightLabStore() {
       plan: CompiledExpertStrategyPlan,
     ): Promise<{ executedCount: number; totalBytes: number; layersTouched: number[] } | null> => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
-      if (plan.operations.length === 0) {
-        showToast('warn', 'Strategy plan has 0 executable expert operations.');
-        return null;
-      }
-
-      const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
-        await loadMoeEngine();
-
-      const beforeSlices = new Map<string, Uint8Array | undefined>();
-      const afterSlices = new Map<string, Uint8Array | undefined>();
-      const beforeMod = new Map<string, MoEExpertStatus | undefined>();
-      const afterMod = new Map<string, MoEExpertStatus | undefined>();
-
-      const nextSlices = new Map(expertSliceOverlays);
-      const nextMod = new Map(modifiedExperts);
-      const nextDiffs = new Map(expertBinaryDiffs);
-      const newTransfers: MoETransferProvenance[] = [];
-
-      const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
-      let totalBytes = 0;
-      let totalAffected = 0;
-      let maxDelta = 0;
-      let primaryTensorName = `blk.${plan.operations[0].targetLayerIndex}.ffn_gate_exps.weight`;
-      const touchedLayerSet = new Set<number>();
-
-      for (const op of plan.operations) {
-        const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
-        if (!targetLayer) continue;
-
-        const donorModel = await getOrLoadDonorModel(op.donorDemoId);
-        const result = await transplantCrossArchExpert({
-          donorModel,
-          donorLayerIndex: op.donorLayerIndex,
-          donorSlotIndex: op.donorSlotIndex,
-          targetLayer,
-          targetExpertIndex: op.targetExpertIndex,
-          alignmentMethod: op.alignmentMethod,
-          blendAlpha: op.effectiveAlpha,
-          projectionAlphas: {
-            gate: op.gateRatio,
-            up: op.upRatio,
-            down: op.downRatio,
-          },
-          rmsEnergyMatch: op.rmsEnergyMatch,
-          tiesTrimPercent: op.tiesTrimPercent,
-          expertSliceOverlays: nextSlices,
-          layerBinaryOverrides,
-          rawOverlays,
-        });
-
-        for (const proj of projections) {
-          const bytes = result.nextProjectionBytes[proj];
-          const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
-          if (!bytes || !res) continue;
-          primaryTensorName = res.tensor.name;
-          const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
-          if (!beforeSlices.has(sliceKey)) {
-            beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
-          }
-          afterSlices.set(sliceKey, bytes);
-          nextSlices.set(sliceKey, bytes);
-        }
-
-        const eid = makeExpertIdKey(op.targetLayerIndex, op.targetExpertIndex);
-        if (!beforeMod.has(eid)) {
-          beforeMod.set(eid, modifiedExperts.get(eid));
-        }
-        afterMod.set(eid, 'cross_arch_mixed');
-        nextMod.set(eid, 'cross_arch_mixed');
-
-        const diff = await computeExpertBinaryDiff(
-          targetLayer,
-          op.targetExpertIndex,
-          'cross_arch_mixed',
-          nextSlices,
-          layerBinaryOverrides,
-          rawOverlays,
-        );
-        nextDiffs.set(eid, diff);
-
-        newTransfers.push({
-          id: `tr_strat_${Date.now()}_${seqRef.current}_${op.targetLayerIndex}_${op.targetExpertIndex}`,
-          kind: 'cross_arch_mix',
-          sourceModelFileName: donorModel.fileName,
-          sourceArch: donorModel.arch,
-          sourceLayerIndex: op.donorLayerIndex,
-          sourceSlotIndex: op.donorSlotIndex,
-          targetLayerIndex: op.targetLayerIndex,
-          targetExpertIndex: op.targetExpertIndex,
-          alignmentMethod: op.alignmentMethod,
-          blendAlpha: op.effectiveAlpha,
-          projections,
-          byteLength: result.totalBytes,
-          sha256: result.combinedSha256,
-          validated: true,
-          recordedAt: Date.now(),
-        });
-
-        totalBytes += result.totalBytes;
-        totalAffected += result.affectedCount;
-        if (result.maxAbsDelta > maxDelta) maxDelta = result.maxAbsDelta;
-        touchedLayerSet.add(op.targetLayerIndex);
-      }
-
-      const beforeDiffs = new Map<string, unknown>();
-      const afterDiffs = new Map<string, unknown>();
-      for (const eid of afterMod.keys()) {
-        beforeDiffs.set(eid, expertBinaryDiffs.get(eid));
-        afterDiffs.set(eid, nextDiffs.get(eid));
-      }
-      const beforeTransfers = [...moeTransfers];
-      const afterTransfers = [...newTransfers, ...moeTransfers];
-
-      setExpertSliceOverlays(nextSlices);
-      setModifiedExperts(nextMod);
-      setExpertBinaryDiffs(nextDiffs);
-      setMoeTransfers(afterTransfers);
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
-      const layersTouched = Array.from(touchedLayerSet).sort((a, b) => a - b);
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_paste',
-        summary: `Strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s) [G:${Math.round(plan.avgGateRatio * 100)}% U:${Math.round(plan.avgUpRatio * 100)}% D:${Math.round(plan.avgDownRatio * 100)}%]`,
-        affectedCount: Math.max(1, totalAffected),
-        maxAbsDelta: maxDelta,
-        hasNonFinite: false,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        beforeMoeTransfers: beforeTransfers,
-        afterMoeTransfers: afterTransfers,
+      return executeBatchCrossArchTransplant({
+        targetModel: model,
+        moeArchitecture,
+        plan,
+        loadDonorModel: getOrLoadDonorModel,
+        getLatestState: getLatestCrossArchSnapshot,
+        getTensorRevision: (tensorName) => tensorRevisionsRef.current.get(tensorName),
+        bumpTensorRevision: (tensorName) => tensorRevisionsRef.current.bump(tensorName),
+        getSeq: () => seqRef.current,
+        setExpertSliceOverlays: (next) => {
+          expertSliceOverlaysRef.current = next;
+          setExpertSliceOverlays(next);
+        },
+        setModifiedExperts: (next) => {
+          modifiedExpertsRef.current = next;
+          setModifiedExperts(next);
+        },
+        setExpertBinaryDiffs: (next) => {
+          expertBinaryDiffsRef.current = next;
+          setExpertBinaryDiffs(next);
+        },
+        setMoeTransfers: (next) => {
+          moeTransfersRef.current = next;
+          setMoeTransfers(next);
+        },
+        setLastMoeWmapValidation,
+        setHydrationRevision,
+        pushJournal,
+        showToast,
       });
-
-      showToast(
-        'success',
-        `Executed strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s)`,
-      );
-
-      return {
-        executedCount: newTransfers.length,
-        totalBytes,
-        layersTouched,
-      };
     },
     [
       model,
       moeArchitecture,
-      expertSliceOverlays,
-      modifiedExperts,
-      expertBinaryDiffs,
-      moeTransfers,
-      layerBinaryOverrides,
-      rawOverlays,
       getOrLoadDonorModel,
+      getLatestCrossArchSnapshot,
       pushJournal,
       showToast,
     ],

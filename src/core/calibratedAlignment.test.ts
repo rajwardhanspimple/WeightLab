@@ -14,9 +14,22 @@ import {
   scalableThinSvd,
   svdViaGram,
   symmetricEigh,
+  transportTaskVector,
 } from './procrustesTransport';
-import { extractMoEArchitecture, transplantCrossArchExpert } from './moeEngine';
-import { commitCrossArchTransplantResult } from '../state/useWeightLabStore';
+import {
+  extractMoEArchitecture,
+  makeExpertSliceKey,
+  resolveValidatedPairedActivations,
+  transplantCrossArchExpert,
+} from './moeEngine';
+import {
+  commitCrossArchTransplantResult,
+  executeBatchCrossArchTransplant,
+  runAsyncCrossArchMix,
+  type CrossArchLiveOverlaySnapshot,
+} from '../state/useWeightLabStore';
+import { createTensorRevisionTracker } from './patchEditGuard';
+import type { CompiledExpertStrategyPlan } from './expertStrategy';
 import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes } from './quantCodecs';
 import type { TensorRecord, UnifiedModel } from './types';
 import { mulberry32 } from './weightMath';
@@ -209,7 +222,7 @@ test('scalable SVD & symmetricEigh exceed 256 cap (320x300 exact + 7168x2048 & 3
   assert.equal(svdRand.k, 16);
 });
 
-test('whitened and CCA-regularized Procrustes improve shrinking anisotropic residual and streaming accumulator matches dense', () => {
+test('whitened Procrustes works on anisotropic shrinking data, streaming accumulator matches dense, and cca / negative ridge are rejected', () => {
   const tokens = 96;
   const dSrc = 48;
   const dTgt = 24;
@@ -234,15 +247,24 @@ test('whitened and CCA-regularized Procrustes improve shrinking anisotropic resi
 
   const orthRes = rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'orthogonal' });
   const whitenedRes = rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'whitened' });
-  const ccaRes = rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'cca' });
 
   assert.ok(orthRes.orthogonalityError < 1e-6);
   assert.ok(whitenedRes.orthogonalityError < 1e-6);
-  assert.ok(ccaRes.orthogonalityError < 1e-6);
-  assert.ok(ccaRes.canonicalCorrelations && ccaRes.canonicalCorrelations.length === dTgt);
-  assert.ok(
-    ccaRes.residual < orthRes.residual,
-    `CCA residual (${ccaRes.residual}) should beat unwhitened orthogonal (${orthRes.residual}) on anisotropic shrinking data`,
+  assert.ok(Number.isFinite(whitenedRes.residual));
+
+  // C++/TS parity: 'cca' must be explicitly rejected rather than falling back to 'orthogonal'.
+  assert.throws(
+    () => rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'cca' as never }),
+    /cca.*not supported/i,
+  );
+  // C++/TS parity: negative ridge (< 0) and non-finite ridge must be rejected.
+  assert.throws(
+    () => rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'whitened', ridge: -1e-4 }),
+    /ridge must be/i,
+  );
+  assert.throws(
+    () => rectangularProcrustes(srcAct, tgtAct, tokens, dSrc, dTgt, { mode: 'whitened', ridge: Number.NaN }),
+    /ridge must be/i,
   );
 
   // Streaming CrossCovarianceAccumulator matches single-shot cross-covariance.
@@ -892,6 +914,660 @@ test('commitCrossArchTransplantResult blocks unverified degenerate calibration f
   assert.equal(modified.size, 1);
   assert.equal(transfers.length, 1);
   assert.equal(hydrationRev, 1);
+  assert.equal(journalCalls, 1);
+  assert.equal(toasts[toasts.length - 1]!.kind, 'success');
+});
+
+test('srcFfnRows = 16384 with identity permutation completes cleanly without allocating an N x N matrix', async () => {
+  const srcFfnRows = 16384;
+  const srcH = 4;
+  const tgtH = 4;
+
+  // 1. Direct transportTaskVector check with 'identity' and Int32Array sparse permutation.
+  const tauA = new Float32Array(srcFfnRows * srcH);
+  for (let i = 0; i < tauA.length; i++) tauA[i] = ((i % 29) - 14) * 0.05;
+  const Tin = new Float64Array([
+    0, 1, 0, 0,
+    1, 0, 0, 0,
+    0, 0, 0, 1,
+    0, 0, 1, 0,
+  ]);
+  const idPerm = new Int32Array(srcFfnRows);
+  for (let i = 0; i < srcFfnRows; i++) idPerm[i] = i;
+
+  const outDirect = transportTaskVector(tauA, srcFfnRows, srcH, Tin, 'identity');
+  const outSparse = transportTaskVector(tauA, srcFfnRows, srcH, Tin, idPerm);
+  assert.equal(outDirect.length, srcFfnRows * tgtH);
+  assert.equal(outSparse.length, srcFfnRows * tgtH);
+  for (let i = 0; i < 64; i++) {
+    assert.equal(outDirect[i], outSparse[i]);
+  }
+  // Verify swap permutation applied by Tin on row 0: [tauA[1], tauA[0], tauA[3], tauA[2]].
+  assert.ok(Math.abs(outDirect[0]! - tauA[1]!) < 1e-6);
+  assert.ok(Math.abs(outDirect[1]! - tauA[0]!) < 1e-6);
+
+  // 2. End-to-end transplantCrossArchExpert with srcFfnRows = 16384 (2.15 GB if dense N x N were allocated!).
+  const gate = new Float32Array(srcFfnRows * srcH);
+  const up = new Float32Array(srcFfnRows * srcH);
+  const down = new Float32Array(srcH * srcFfnRows);
+  for (let i = 0; i < gate.length; i++) {
+    gate[i] = ((i % 19) - 9) * 0.02;
+    up[i] = ((i % 23) - 11) * 0.02;
+    down[i] = ((i % 17) - 8) * 0.02;
+  }
+  const donorModel = makeInMemoryMoeModel('donor-16k.safetensors', 'donor-16k', srcH, srcFfnRows, gate, up, down, 'F32');
+  const targetModel = makeInMemoryMoeModel('target-16k.safetensors', 'target-16k', tgtH, srcFfnRows, gate, up, down, 'F32');
+  const targetLayer = extractMoEArchitecture(targetModel)!.layers[0]!;
+
+  const srcAct = new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ]);
+  const tgtAct = new Float32Array([
+    0, 1, 0, 0,
+    1, 0, 0, 0,
+    0, 0, 0, 1,
+    0, 0, 1, 0,
+  ]);
+
+  const res = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    targetModel,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    neuronMatching: 'identity',
+    pairedActivations: {
+      srcAct,
+      tgtAct,
+      tokens: 4,
+      dSrc: srcH,
+      dTgt: tgtH,
+      layerIndex: 0,
+      sourceCheckpoint: 'donor-16k',
+      targetCheckpoint: 'target-16k',
+      calibrationDataset: '16k-identity-oom-regression',
+    },
+  });
+  assert.equal(res.alignmentReceipt.basisCorrespondence, 'verified_calibrated_procrustes_hungarian');
+  assert.equal(res.alignmentReceipt.matchedNeurons, srcFfnRows);
+  assert.deepEqual(res.alignmentReceipt.targetShapes.gate, [srcFfnRows, tgtH]);
+});
+
+test('resolveValidatedPairedActivations rejects mismatched layerIndex and source/target checkpoint IDs', async () => {
+  const srcH = 4;
+  const tgtH = 4;
+  const srcAct = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0]);
+  const tgtAct = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0]);
+  const basePair = {
+    srcAct,
+    tgtAct,
+    tokens: 2,
+    dSrc: srcH,
+    dTgt: tgtH,
+    layerIndex: 3,
+    sourceCheckpoint: 'moonshotai/Kimi-K3.1-Pro',
+    targetCheckpoint: 'Qwen/Qwen3.6-35B-A3B',
+  };
+
+  // Exact match succeeds.
+  const ok = resolveValidatedPairedActivations(srcH, tgtH, null, basePair, {
+    expectedLayerIndex: 3,
+    expectedSourceCheckpointIds: ['moonshotai/Kimi-K3.1-Pro'],
+    expectedTargetCheckpointIds: ['Qwen/Qwen3.6-35B-A3B'],
+  });
+  assert.equal(ok.layerIndex, 3);
+
+  // Mismatched layerIndex rejects.
+  assert.throws(
+    () =>
+      resolveValidatedPairedActivations(srcH, tgtH, null, basePair, {
+        expectedLayerIndex: 7,
+        expectedSourceCheckpointIds: ['moonshotai/Kimi-K3.1-Pro'],
+        expectedTargetCheckpointIds: ['Qwen/Qwen3.6-35B-A3B'],
+      }),
+    /layerIndex.*does not match/i,
+  );
+
+  // Mismatched sourceCheckpoint rejects.
+  assert.throws(
+    () =>
+      resolveValidatedPairedActivations(srcH, tgtH, null, basePair, {
+        expectedLayerIndex: 3,
+        expectedSourceCheckpointIds: ['allenai/OLMoE-1B-7B'],
+        expectedTargetCheckpointIds: ['Qwen/Qwen3.6-35B-A3B'],
+      }),
+    /sourceCheckpoint.*does not match/i,
+  );
+
+  // Mismatched targetCheckpoint rejects.
+  assert.throws(
+    () =>
+      resolveValidatedPairedActivations(srcH, tgtH, null, basePair, {
+        expectedLayerIndex: 3,
+        expectedSourceCheckpointIds: ['moonshotai/Kimi-K3.1-Pro'],
+        expectedTargetCheckpointIds: ['ibm-granite/granite-4.0'],
+      }),
+    /targetCheckpoint.*does not match/i,
+  );
+
+  // Also enforced through transplantCrossArchExpert when BYOT envelope carries mismatched metadata.
+  const ffn = 4;
+  const w = new Float32Array(ffn * srcH).fill(0.1);
+  const donorModel = makeInMemoryMoeModel('donor.safetensors', 'donor-ckpt', srcH, ffn, w, w, w, 'F32');
+  const targetModel = makeInMemoryMoeModel('target.safetensors', 'target-ckpt', tgtH, ffn, w, w, w, 'F32');
+  const targetLayer = extractMoEArchitecture(targetModel)!.layers[0]!;
+
+  const badLayerByot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    pairedActivations: {
+      tensorName: 'layers.5.mlp',
+      sourceSamples: [[1, 0, 0, 0], [0, 1, 0, 0]],
+      targetSamples: [[1, 0, 0, 0], [0, 1, 0, 0]],
+      sourceCheckpoint: 'donor-ckpt',
+      targetCheckpoint: 'target-ckpt',
+      layerIndex: 5,
+    },
+  });
+  await assert.rejects(
+    () =>
+      transplantCrossArchExpert({
+        donorModel,
+        donorLayerIndex: 0,
+        donorSlotIndex: 0,
+        targetLayer,
+        targetExpertIndex: 0,
+        targetModel,
+        alignmentMethod: 'calibrated_procrustes_hungarian',
+        blendAlpha: 1.0,
+        byotTelemetry: badLayerByot,
+      }),
+    /layerIndex.*does not match/i,
+  );
+
+  const badTargetByot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    pairedActivations: {
+      tensorName: 'layers.0.mlp',
+      sourceSamples: [[1, 0, 0, 0], [0, 1, 0, 0]],
+      targetSamples: [[1, 0, 0, 0], [0, 1, 0, 0]],
+      sourceCheckpoint: 'donor-ckpt',
+      targetCheckpoint: 'wrong-target-ckpt',
+      layerIndex: 0,
+    },
+  });
+  await assert.rejects(
+    () =>
+      transplantCrossArchExpert({
+        donorModel,
+        donorLayerIndex: 0,
+        donorSlotIndex: 0,
+        targetLayer,
+        targetExpertIndex: 0,
+        targetModel,
+        alignmentMethod: 'calibrated_procrustes_hungarian',
+        blendAlpha: 1.0,
+        byotTelemetry: badTargetByot,
+      }),
+    /targetCheckpoint.*does not match/i,
+  );
+});
+
+test('async mixCrossArchExpert (runAsyncCrossArchMix) never overwrites a newer concurrent edit on the target tensor', async () => {
+  const h = 4;
+  const ffn = 4;
+  const donorW = new Float32Array(ffn * h).fill(0.5);
+  const tgtW = new Float32Array(ffn * h).fill(0.1);
+  const donorModel = makeInMemoryMoeModel('donor.safetensors', 'donor-async', h, ffn, donorW, donorW, donorW, 'F32');
+  const targetModel = makeInMemoryMoeModel('target.safetensors', 'target-async', h, ffn, tgtW, tgtW, tgtW, 'F32');
+  const targetLayer = extractMoEArchitecture(targetModel)!.layers[0]!;
+
+  const tracker = createTensorRevisionTracker();
+  const targetGateTensorName = targetLayer.gateTensor!.name;
+  const targetGateSliceKey = makeExpertSliceKey(targetGateTensorName, 0);
+  const newerEditBytes = new Uint8Array([0xde, 0xad, 0xbe, 0xef]);
+
+  const byot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    pairedActivations: {
+      tensorName: 'blk.0.mlp',
+      sourceSamples: [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ],
+      targetSamples: [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ],
+      sourceCheckpoint: 'donor-async',
+      targetCheckpoint: 'target-async',
+      layerIndex: 0,
+    },
+  });
+
+  // Case 1: Concurrent edit lands on the target tensor while commitCrossArchTransplantResult awaits computeExpertBinaryDiff.
+  let overlays = new Map<string, Uint8Array>();
+  let modified = new Map<string, 'edited' | 'pasted' | 'ablated' | 'cross_arch_mixed'>();
+  let diffs = new Map<string, unknown>();
+  let transfers: unknown[] = [];
+  let journalCalls = 0;
+  const toasts: { kind: string; text: string }[] = [];
+
+  const getLatestState = (): CrossArchLiveOverlaySnapshot => ({
+    expertSliceOverlays: overlays,
+    layerBinaryOverrides: new Map(),
+    rawOverlays: new Map(),
+    modifiedExperts: modified,
+    expertBinaryDiffs: diffs as never,
+    moeTransfers: transfers as never,
+    byotTelemetry: byot,
+    activationSeq: 1,
+  });
+
+  const validResult = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    targetModel,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    byotTelemetry: byot,
+  });
+
+  const expectedRev = new Map<string, string>([[targetGateTensorName, tracker.get(targetGateTensorName)]]);
+  const expectedSlices = new Map<string, Uint8Array | undefined>([[targetGateSliceKey, overlays.get(targetGateSliceKey)]]);
+
+  // Simulate a newer user edit landing on the target tensor while the async mix was awaiting!
+  overlays = new Map(overlays).set(targetGateSliceKey, newerEditBytes);
+  tracker.bump(targetGateTensorName);
+
+  const aborted = await commitCrossArchTransplantResult({
+    donorModel,
+    targetLayer,
+    options: {
+      donorLayerIndex: 0,
+      donorSlotIndex: 0,
+      targetLayerIndex: 0,
+      targetExpertIndex: 0,
+      alignmentMethod: 'calibrated_procrustes_hungarian',
+      blendAlpha: 1.0,
+    },
+    result: validResult,
+    expertSliceOverlays: new Map(), // stale pre-await closure
+    layerBinaryOverrides: new Map(),
+    rawOverlays: new Map(),
+    modifiedExperts: new Map(),
+    expertBinaryDiffs: new Map(),
+    moeTransfers: [],
+    seq: 1,
+    getLatestState,
+    expectedActivationSeq: 1,
+    expectedTargetSlices: expectedSlices,
+    expectedTensorRevisions: expectedRev,
+    getTensorRevision: (t) => tracker.get(t),
+    bumpTensorRevision: (t) => tracker.bump(t),
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (updater) => {
+      modified = updater(modified);
+    },
+    setExpertBinaryDiffs: (updater) => {
+      diffs = updater(diffs as never);
+    },
+    setMoeTransfers: (next) => {
+      transfers = next;
+    },
+    setLastMoeWmapValidation: () => {},
+    setHydrationRevision: () => {},
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  assert.equal(aborted, null);
+  assert.deepEqual(overlays.get(targetGateSliceKey), newerEditBytes, 'Newer concurrent edit must never be overwritten');
+  assert.equal(journalCalls, 0);
+  assert.equal(toasts[toasts.length - 1]!.kind, 'warn');
+
+  // Case 2: Concurrent edit lands on an UNRELATED expert while runAsyncCrossArchMix awaits donor load -> rebased cleanly!
+  const unrelatedSliceKey = makeExpertSliceKey(targetGateTensorName, 1);
+  const unrelatedBytes = new Uint8Array([0xca, 0xfe, 0xba, 0xbe]);
+  overlays = new Map<string, Uint8Array>();
+  modified = new Map();
+  diffs = new Map();
+  transfers = [];
+  journalCalls = 0;
+
+  let resolveDonor!: (m: UnifiedModel) => void;
+  const donorPromise = new Promise<UnifiedModel>((resolve) => {
+    resolveDonor = resolve;
+  });
+
+  const mixPromise = runAsyncCrossArchMix({
+    targetModel,
+    targetLayer,
+    options: {
+      donorDemoId: 'inkling_26b_nvfp4',
+      donorLayerIndex: 0,
+      donorSlotIndex: 0,
+      targetLayerIndex: 0,
+      targetExpertIndex: 0,
+      alignmentMethod: 'calibrated_procrustes_hungarian',
+      blendAlpha: 1.0,
+    },
+    loadDonorModel: () => donorPromise,
+    getLatestState,
+    getTensorRevision: (t) => tracker.get(t),
+    bumpTensorRevision: (t) => tracker.bump(t),
+    getSeq: () => 2,
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (updater) => {
+      modified = updater(modified);
+    },
+    setExpertBinaryDiffs: (updater) => {
+      diffs = updater(diffs as never);
+    },
+    setMoeTransfers: (next) => {
+      transfers = next;
+    },
+    setLastMoeWmapValidation: () => {},
+    setHydrationRevision: () => {},
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  // Unrelated expert 1 edit arrives while donor is loading.
+  overlays = new Map(overlays).set(unrelatedSliceKey, unrelatedBytes);
+  resolveDonor(donorModel);
+
+  const rebased = await mixPromise;
+  assert.ok(rebased !== null);
+  assert.deepEqual(
+    overlays.get(unrelatedSliceKey),
+    unrelatedBytes,
+    'Concurrent edit on unrelated expert must be preserved after rebase',
+  );
+  assert.ok(overlays.has(targetGateSliceKey));
+  assert.equal(journalCalls, 1);
+});
+
+test('C++/TS parity: srcFfn < tgtFfn preserves unmatched target weights and batch cross-arch path enforces calibration gate', async () => {
+  const h = 4;
+  const srcFfn = 2;
+  const tgtFfn = 4;
+
+  const srcGate = new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+  ]);
+  const srcUp = new Float32Array([
+    0.5, 0, 0, 0,
+    0, 0.5, 0, 0,
+  ]);
+  const srcDown = new Float32Array(h * srcFfn);
+  srcDown[0 * srcFfn + 0] = 0.25;
+  srcDown[1 * srcFfn + 1] = 0.25;
+
+  const tgtGate = new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 3.5, 0,
+    0, 0, 0, -2.5,
+  ]);
+  const tgtUp = new Float32Array([
+    0.5, 0, 0, 0,
+    0, 0.5, 0, 0,
+    0, 0, 1.25, 0,
+    0, 0, 0, -1.75,
+  ]);
+  const tgtDown = new Float32Array(h * tgtFfn);
+  tgtDown[0 * tgtFfn + 0] = 0.25;
+  tgtDown[1 * tgtFfn + 1] = 0.25;
+  tgtDown[2 * tgtFfn + 2] = 4.25;
+  tgtDown[3 * tgtFfn + 3] = -3.75;
+
+  const donorModel = makeInMemoryMoeModel('narrow-donor.safetensors', 'narrow-donor', h, srcFfn, srcGate, srcUp, srcDown, 'F32');
+  const targetModel = makeInMemoryMoeModel('wide-target.safetensors', 'wide-target', h, tgtFfn, tgtGate, tgtUp, tgtDown, 'F32');
+  const targetArch = extractMoEArchitecture(targetModel)!;
+  const targetLayer = targetArch.layers[0]!;
+
+  const validByot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    pairedActivations: {
+      tensorName: 'blk.0.mlp',
+      sourceSamples: [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ],
+      targetSamples: [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ],
+      sourceCheckpoint: 'narrow-donor',
+      targetCheckpoint: 'wide-target',
+      layerIndex: 0,
+    },
+  });
+
+  // 1. Verify srcFfn < tgtFfn preserves existing target weights on unmatched slots (matching C++ alignCoupledSwiGLUNeurons).
+  const narrowRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    targetModel,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    byotTelemetry: validByot,
+  });
+  const outGate = decodeTensorBytesToFloat32(narrowRes.nextProjectionBytes.gate!, 'F32', tgtFfn * h);
+  const outUp = decodeTensorBytesToFloat32(narrowRes.nextProjectionBytes.up!, 'F32', tgtFfn * h);
+  const outDown = decodeTensorBytesToFloat32(narrowRes.nextProjectionBytes.down!, 'F32', h * tgtFfn);
+  assert.ok(Math.abs(outGate[2 * h + 2]! - 3.5) < 1e-5, 'Unmatched target gate slot 2 must be preserved');
+  assert.ok(Math.abs(outGate[3 * h + 3]! - -2.5) < 1e-5, 'Unmatched target gate slot 3 must be preserved');
+  assert.ok(Math.abs(outUp[2 * h + 2]! - 1.25) < 1e-5, 'Unmatched target up slot 2 must be preserved');
+  assert.ok(Math.abs(outUp[3 * h + 3]! - -1.75) < 1e-5, 'Unmatched target up slot 3 must be preserved');
+  assert.ok(Math.abs(outDown[2 * tgtFfn + 2]! - 4.25) < 1e-5, 'Unmatched target down slot 2 must be preserved');
+  assert.ok(Math.abs(outDown[3 * tgtFfn + 3]! - -3.75) < 1e-5, 'Unmatched target down slot 3 must be preserved');
+
+  // 2. Batch cross-architecture transplant path: blocks unverified_degenerate_calibration atomically.
+  const degenerateByot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    pairedActivations: {
+      tensorName: 'blk.0.mlp',
+      sourceSamples: [[0, 0, 0, 0]],
+      targetSamples: [[0, 0, 0, 0]],
+      sourceCheckpoint: 'narrow-donor',
+      targetCheckpoint: 'wide-target',
+      layerIndex: 0,
+    },
+  });
+
+  const plan: CompiledExpertStrategyPlan = {
+    strategyName: 'Calibrated Batch Test',
+    activeModelFileName: targetModel.fileName,
+    activeArch: 'qwen35',
+    totalRules: 1,
+    enabledRules: 1,
+    operations: [
+      {
+        ruleId: 'r1',
+        ruleLabel: 'Batch Calibrated E0',
+        targetLayerIndex: 0,
+        targetExpertIndex: 0,
+        donorDemoId: 'inkling_26b_nvfp4',
+        donorLayerIndex: 0,
+        donorSlotIndex: 0,
+        alignmentMethod: 'calibrated_procrustes_hungarian',
+        gateRatio: 1.0,
+        upRatio: 1.0,
+        downRatio: 1.0,
+        effectiveAlpha: 1.0,
+        rmsEnergyMatch: false,
+        tiesTrimPercent: 30,
+        estimatedBytes: 192,
+      },
+      {
+        ruleId: 'r1',
+        ruleLabel: 'Batch Calibrated E1',
+        targetLayerIndex: 0,
+        targetExpertIndex: 1,
+        donorDemoId: 'inkling_26b_nvfp4',
+        donorLayerIndex: 0,
+        donorSlotIndex: 1,
+        alignmentMethod: 'calibrated_procrustes_hungarian',
+        gateRatio: 1.0,
+        upRatio: 1.0,
+        downRatio: 1.0,
+        effectiveAlpha: 1.0,
+        rmsEnergyMatch: false,
+        tiesTrimPercent: 30,
+        estimatedBytes: 192,
+      },
+    ],
+    uniqueLayersTouched: [0],
+    uniqueExpertsCount: 2,
+    overwrittenConflicts: 0,
+    estimatedPatchedBytes: 384,
+    warnings: [],
+    avgGateRatio: 1.0,
+    avgUpRatio: 1.0,
+    avgDownRatio: 1.0,
+  };
+
+  const tracker = createTensorRevisionTracker();
+  let overlays = new Map<string, Uint8Array>();
+  let modified = new Map<string, 'edited' | 'pasted' | 'ablated' | 'cross_arch_mixed'>();
+  let diffs = new Map<string, unknown>();
+  let transfers: { validated?: boolean; alignmentReceipt?: { basisCorrespondence?: string } }[] = [];
+  let journalCalls = 0;
+  const toasts: { kind: string; text: string }[] = [];
+
+  const blockedBatch = await executeBatchCrossArchTransplant({
+    targetModel,
+    moeArchitecture: targetArch,
+    plan,
+    loadDonorModel: async () => donorModel,
+    getLatestState: () => ({
+      expertSliceOverlays: overlays,
+      layerBinaryOverrides: new Map(),
+      rawOverlays: new Map(),
+      modifiedExperts: modified,
+      expertBinaryDiffs: diffs as never,
+      moeTransfers: transfers as never,
+      byotTelemetry: degenerateByot,
+      activationSeq: 1,
+    }),
+    getTensorRevision: (t) => tracker.get(t),
+    bumpTensorRevision: (t) => tracker.bump(t),
+    getSeq: () => 1,
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (next) => {
+      modified = next;
+    },
+    setExpertBinaryDiffs: (next) => {
+      diffs = next as never;
+    },
+    setMoeTransfers: (next) => {
+      transfers = next as never;
+    },
+    setLastMoeWmapValidation: () => {},
+    setHydrationRevision: () => {},
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  assert.equal(blockedBatch, null, 'Batch cross-arch transplant must block unverified_degenerate_calibration');
+  assert.equal(overlays.size, 0, 'Blocked batch must not mutate editable overlays');
+  assert.equal(journalCalls, 0);
+  assert.equal(toasts[toasts.length - 1]!.kind, 'error');
+
+  // 3. Batch cross-architecture transplant succeeds with valid paired BYOT and records verified receipts.
+  const okBatch = await executeBatchCrossArchTransplant({
+    targetModel,
+    moeArchitecture: targetArch,
+    plan,
+    loadDonorModel: async () => donorModel,
+    getLatestState: () => ({
+      expertSliceOverlays: overlays,
+      layerBinaryOverrides: new Map(),
+      rawOverlays: new Map(),
+      modifiedExperts: modified,
+      expertBinaryDiffs: diffs as never,
+      moeTransfers: transfers as never,
+      byotTelemetry: validByot,
+      activationSeq: 1,
+    }),
+    getTensorRevision: (t) => tracker.get(t),
+    bumpTensorRevision: (t) => tracker.bump(t),
+    getSeq: () => 2,
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (next) => {
+      modified = next;
+    },
+    setExpertBinaryDiffs: (next) => {
+      diffs = next as never;
+    },
+    setMoeTransfers: (next) => {
+      transfers = next as never;
+    },
+    setLastMoeWmapValidation: () => {},
+    setHydrationRevision: () => {},
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  assert.ok(okBatch !== null);
+  assert.equal(okBatch.executedCount, 2);
+  assert.equal(overlays.size, 6); // 2 experts * 3 projections
+  assert.equal(transfers.length, 2);
+  assert.equal(transfers[0]!.validated, true);
+  assert.equal(transfers[0]!.alignmentReceipt?.basisCorrespondence, 'verified_calibrated_procrustes_hungarian');
   assert.equal(journalCalls, 1);
   assert.equal(toasts[toasts.length - 1]!.kind, 'success');
 });

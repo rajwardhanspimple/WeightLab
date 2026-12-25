@@ -112,6 +112,7 @@ QJsonObject compareCoordinateProjection(const QString&source,const QString&recei
             {"targetIntermediate",r.f}
         };
         if(!exportOut.isEmpty()){
+            require(calVerified,QString("Refusing --export-target '%1': calibration is unverified_degenerate_calibration (rankUsed=%2, residual=%3); zero output files written.").arg(exportOut).arg(fit.rankUsed).arg(fit.residual));
             report(pg,"Writing native target SafeTensors expert",3,4);
             const auto exp=calibrated::exportNativeExpertSafeTensors(exportOut,aligned.gate,aligned.up,aligned.down,r.f,r.h,r.dtype);
             nativeExportJson=QJsonObject{

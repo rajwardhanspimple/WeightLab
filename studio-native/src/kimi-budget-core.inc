@@ -177,6 +177,9 @@ KimiCalibratedOutcome runKimiCalibratedAlignment(const KimiCapsuleCapture& sourc
         };
     }
     if (!exportOut.isEmpty()) {
+        require(calVerified,
+                QString("Refusing --export-target '%1': calibration is unverified_degenerate_calibration (rankUsed=%2, residual=%3); zero output files written.")
+                    .arg(exportOut).arg(fit.rankUsed).arg(fit.residual));
         report(pg, "Exporting native target SafeTensors expert", 4, 4);
         const auto exp = calibrated::exportNativeExpertSafeTensors(exportOut, aligned.gate, aligned.up, aligned.down, f, h, targetDtype);
         out.nativeExport = QJsonObject{

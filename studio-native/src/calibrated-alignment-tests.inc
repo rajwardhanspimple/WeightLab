@@ -238,4 +238,81 @@ void verifyCalibratedAlignment(const QDir& fixtures, const QString& tmp) {
     assertTest(zeroBc["verified"] == false, "All-zero calibration must report verified == false");
     assertTest(zeroBc["status"] == "unverified_degenerate_calibration",
                "All-zero calibration must refuse calibrated/verified status");
+
+    // 6. Native --export-target must fail closed and write zero files when calVerified == false.
+    QString refusedUnverifiedExport = QDir(tmp).filePath("refused-unverified-export.safetensors");
+    bool threwOnUnverifiedExport = false;
+    try {
+        compareCoordinateProjection(srcMoex, tgtMoex, {}, {}, {}, zeroCalPath, refusedUnverifiedExport);
+    } catch (...) {
+        threwOnUnverifiedExport = true;
+    }
+    assertTest(threwOnUnverifiedExport, "compareCoordinateProjection --export-target must throw when calVerified == false");
+    assertTest(!QFileInfo::exists(refusedUnverifiedExport),
+               "compareCoordinateProjection --export-target must write zero output files when calVerified == false");
+
+    // 7. C++/TS parity: explicit rejection of 'cca' mode and negative ridge (< 0).
+    std::vector<double> smallSrc{1.0, 0.0, 0.0, 1.0};
+    std::vector<double> smallTgt{1.0, 0.0, 0.0, 1.0};
+    bool rejectedCca = false;
+    try {
+        calibrated::solveRectangularProcrustes(smallSrc, smallTgt, 2, 2, 2, "cca");
+    } catch (...) {
+        rejectedCca = true;
+    }
+    assertTest(rejectedCca, "solveRectangularProcrustes must explicitly reject 'cca' mode");
+
+    bool rejectedNegRidge = false;
+    try {
+        calibrated::solveRectangularProcrustes(smallSrc, smallTgt, 2, 2, 2, "whitened", -1e-4);
+    } catch (...) {
+        rejectedNegRidge = true;
+    }
+    assertTest(rejectedNegRidge, "solveRectangularProcrustes must reject negative ridge (< 0)");
+
+    // 8. C++/TS parity: srcFfn < tgtFfn preserves existing target weights on unmatched slots (zero delta).
+    const int pH = 4, pSrcFfn = 2, pTgtFfn = 4;
+    std::vector<double> pSrcGate{
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+    };
+    std::vector<double> pSrcUp{
+        0.5, 0.0, 0.0, 0.0,
+        0.0, 0.5, 0.0, 0.0,
+    };
+    std::vector<double> pSrcDown(pH * pSrcFfn, 0.0);
+    pSrcDown[0 * pSrcFfn + 0] = 0.25;
+    pSrcDown[1 * pSrcFfn + 1] = 0.25;
+
+    std::vector<double> pTgtGate{
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 3.5, 0.0,
+        0.0, 0.0, 0.0, -2.5,
+    };
+    std::vector<double> pTgtUp{
+        0.5, 0.0, 0.0, 0.0,
+        0.0, 0.5, 0.0, 0.0,
+        0.0, 0.0, 1.25, 0.0,
+        0.0, 0.0, 0.0, -1.75,
+    };
+    std::vector<double> pTgtDown(pH * pTgtFfn, 0.0);
+    pTgtDown[0 * pTgtFfn + 0] = 0.25;
+    pTgtDown[1 * pTgtFfn + 1] = 0.25;
+    pTgtDown[2 * pTgtFfn + 2] = 4.25;
+    pTgtDown[3 * pTgtFfn + 3] = -3.75;
+
+    auto narrowAligned = calibrated::alignCoupledSwiGLUNeurons(
+        pSrcGate, pSrcUp, pSrcDown, pSrcFfn, pTgtGate, pTgtUp, pTgtDown, pTgtFfn, pH);
+    assertTest(narrowAligned.matchedNeurons == pSrcFfn, "srcFfn < tgtFfn should match all srcFfn neurons");
+    // Unmatched target slots 2 and 3 must preserve existing target weights exactly.
+    assertTest(std::abs(narrowAligned.gate[2 * pH + 2] - 3.5) < 1e-12 &&
+                   std::abs(narrowAligned.gate[3 * pH + 3] - (-2.5)) < 1e-12,
+               "srcFfn < tgtFfn must preserve unmatched target gate weights");
+    assertTest(std::abs(narrowAligned.up[2 * pH + 2] - 1.25) < 1e-12 &&
+                   std::abs(narrowAligned.up[3 * pH + 3] - (-1.75)) < 1e-12,
+               "srcFfn < tgtFfn must preserve unmatched target up weights");
+    assertTest(std::abs(narrowAligned.down[2 * pTgtFfn + 2] - 4.25) < 1e-12 &&
+                   std::abs(narrowAligned.down[3 * pTgtFfn + 3] - (-3.75)) < 1e-12,
+               "srcFfn < tgtFfn must preserve unmatched target down weights");
 }

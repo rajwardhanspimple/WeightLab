@@ -1913,6 +1913,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               busyLabel={busyLabel}
               hasCustomDonor={Boolean(store.compareModel)}
               customDonorLabel={store.compareModel?.fileName}
+              hasPairedByot={Boolean(
+                store.byotTelemetry?.pairedActivations?.sourceSamples?.length &&
+                  store.byotTelemetry?.pairedActivations?.targetSamples?.length,
+              )}
               onSelectExpert={handleSelectExpert}
               buildMoeLayerAlignmentMap={buildMoeLayerAlignmentMap}
               evaluateMoeAlignedLayerExperts={evaluateMoeAlignedLayerExperts}

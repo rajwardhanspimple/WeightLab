@@ -76,7 +76,7 @@ export interface SvdViaGramResult {
   k: number;
 }
 
-export type ProcrustesTransportMode = 'orthogonal' | 'whitened' | 'cca';
+export type ProcrustesTransportMode = 'orthogonal' | 'whitened';
 
 export interface RandomizedSvdOptions {
   /** Target rank `r <= min(rows, cols)`. Defaults to `min(rows, cols, 128)`. */
@@ -100,11 +100,9 @@ export interface RectangularProcrustesOptions extends ScalableSvdOptions {
    * - `'orthogonal'` (default): semi-orthogonal polar factor `U V^T`.
    * - `'whitened'`: ridge-whitened source covariance `(G_src + lambda I)^{-1/2} C`
    *   projected to a semi-orthogonal map (reduces shrinking-case anisotropy error).
-   * - `'cca'`: CCA-regularized basis transport `C_xx^{-1/2} U diag(rho) V^T C_yy^{1/2}`
-   *   for shrinking projections where source width exceeds target width.
    */
   mode?: ProcrustesTransportMode;
-  /** Relative ridge regularization factor for `'whitened'` / `'cca'` (default `1e-4`). */
+  /** Relative ridge regularization factor for `'whitened'` (default `1e-4`, must be >= 0). */
   ridge?: number;
 }
 
@@ -1257,8 +1255,22 @@ export function rectangularProcrustes(
   assertFiniteArray(srcAct, 'rectangularProcrustes srcAct');
   assertFiniteArray(tgtAct, 'rectangularProcrustes tgtAct');
 
-  const mode: ProcrustesTransportMode = options?.mode ?? 'orthogonal';
+  const rawMode = (options?.mode ?? 'orthogonal') as string;
+  if (rawMode === 'cca') {
+    throw new RangeError(
+      "rectangularProcrustes: mode 'cca' is not supported; use 'orthogonal' or 'whitened'",
+    );
+  }
+  if (rawMode !== 'orthogonal' && rawMode !== 'whitened') {
+    throw new RangeError(
+      `rectangularProcrustes: unsupported mode '${rawMode}' (expected 'orthogonal' or 'whitened')`,
+    );
+  }
+  const mode: ProcrustesTransportMode = rawMode;
   const ridge = options?.ridge ?? 1e-4;
+  if (typeof ridge !== 'number' || !Number.isFinite(ridge) || ridge < 0) {
+    throw new RangeError(`rectangularProcrustes: ridge must be a finite number >= 0, got ${ridge}`);
+  }
   const minDim = Math.min(dSrc, dTgt);
 
   // Fast exact low-rank QR path when tokens < min(dSrc, dTgt) and dims exceed
@@ -1329,69 +1341,29 @@ export function rectangularProcrustes(
     const lamS = Math.max(1e-12, ridge * (trS / rs));
     const GsInvSqrt = smallRegSymPow(Gs, rs, lamS, -0.5);
 
-    if (mode === 'whitened') {
-      // Whitened cross-covariance in Q_s / Q_t coords: W = Gs^{-1/2} @ M
-      const W = mulDense(GsInvSqrt, rs, rs, M, rt);
-      const { U: Uw, S, Vt: Vwt, k: kw } = scalableThinSvd(W, rs, rt);
-      const tol = S[0]! * Math.sqrt(Math.max(dSrc, dTgt) * Number.EPSILON);
-      let r = 0;
-      while (r < kw && S[r]! > tol) r++;
-      const UwR = new Float64Array(rs * r);
-      const VwR = new Float64Array(rt * r);
-      for (let i = 0; i < rs; i++) {
-        for (let c = 0; c < r; c++) UwR[i * r + c] = Uw[i * kw + c]!;
-      }
-      for (let c = 0; c < r; c++) {
-        for (let j = 0; j < rt; j++) VwR[j * r + c] = Vwt[c * rt + j]!;
-      }
-      const Ur = mulDense(Qs, dSrc, rs, UwR, r);
-      const Vr = mulDense(Qt, dTgt, rt, VwR, r);
-      const T = completeSemiOrthogonalPolar(Ur, Vr, dSrc, dTgt, r);
-      return {
-        T,
-        residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
-        orthogonalityError: computeSemiOrthogonalityError(T, dSrc, dTgt),
-        mode,
-        rankUsed: r,
-      };
-    }
-
-    // CCA mode: M_cca = Gs^{-1/2} M Gt^{-1/2} = Uc diag(rho) Vc^T
-    // T_cca = Qs (Gs^{-1/2} Uc diag(rho) Vc^T Gt^{1/2}) Qt^T
-    const Gt = mulDense(Rt, rt, tokens, RtT, rt);
-    let trT = 0;
-    for (let i = 0; i < rt; i++) trT += Gt[i * rt + i]!;
-    const lamT = Math.max(1e-12, ridge * (trT / rt));
-    const GtInvSqrt = smallRegSymPow(Gt, rt, lamT, -0.5);
-    const GtSqrt = smallRegSymPow(Gt, rt, lamT, 0.5);
-
-    const Mcca = mulDense(mulDense(GsInvSqrt, rs, rs, M, rt), rs, rt, GtInvSqrt, rt);
-    const { U: Uc, S: rho, Vt: Vct, k: kc } = scalableThinSvd(Mcca, rs, rt);
-    // Core = Gs^{-1/2} @ Uc @ diag(rho) @ Vct @ Gt^{1/2}  [rs x rt]
-    const UcScaled = new Float64Array(rs * kc);
+    // Whitened cross-covariance in Q_s / Q_t coords: W = Gs^{-1/2} @ M
+    const W = mulDense(GsInvSqrt, rs, rs, M, rt);
+    const { U: Uw, S, Vt: Vwt, k: kw } = scalableThinSvd(W, rs, rt);
+    const tol = S[0]! * Math.sqrt(Math.max(dSrc, dTgt) * Number.EPSILON);
+    let r = 0;
+    while (r < kw && S[r]! > tol) r++;
+    const UwR = new Float64Array(rs * r);
+    const VwR = new Float64Array(rt * r);
     for (let i = 0; i < rs; i++) {
-      for (let c = 0; c < kc; c++) UcScaled[i * kc + c] = Uc[i * kc + c]! * rho[c]!;
+      for (let c = 0; c < r; c++) UwR[i * r + c] = Uw[i * kw + c]!;
     }
-    const core = mulDense(
-      mulDense(GsInvSqrt, rs, rs, mulDense(UcScaled, rs, kc, Vct, rt), rt),
-      rs,
-      rt,
-      GtSqrt,
-      rt,
-    );
-    const T = mulDense(mulDense(Qs, dSrc, rs, core, rt), dSrc, rt, transposeDense(Qt, dTgt, rt), dTgt);
-    // Measure semi-orthogonality error on the canonical orthogonal factor Qs Uc Vct Qt^T.
-    const Ur = mulDense(Qs, dSrc, rs, Uc, kc);
-    const Vr = mulDense(Qt, dTgt, rt, transposeDense(Vct, kc, rt), kc);
-    const Torth = completeSemiOrthogonalPolar(Ur, Vr, dSrc, dTgt, kc);
-    const ccaRank = countSignificantSingularValues(rho, kc, Math.max(dSrc, dTgt));
+    for (let c = 0; c < r; c++) {
+      for (let j = 0; j < rt; j++) VwR[j * r + c] = Vwt[c * rt + j]!;
+    }
+    const Ur = mulDense(Qs, dSrc, rs, UwR, r);
+    const Vr = mulDense(Qt, dTgt, rt, VwR, r);
+    const T = completeSemiOrthogonalPolar(Ur, Vr, dSrc, dTgt, r);
     return {
       T,
       residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
-      orthogonalityError: computeSemiOrthogonalityError(Torth, dSrc, dTgt),
+      orthogonalityError: computeSemiOrthogonalityError(T, dSrc, dTgt),
       mode,
-      canonicalCorrelations: rho,
-      rankUsed: ccaRank,
+      rankUsed: r,
     };
   }
 
@@ -1400,7 +1372,7 @@ export function rectangularProcrustes(
   acc.addBatch(srcAct, tgtAct, tokens);
   const C = acc.C;
 
-  if (mode === 'whitened' || mode === 'cca') {
+  if (mode === 'whitened') {
     // Dense G_src = H_src^T H_src [dSrc x dSrc] (used when tokens >= minDim).
     const Gs = new Float64Array(dSrc * dSrc);
     for (let tok = 0; tok < tokens; tok++) {
@@ -1420,62 +1392,16 @@ export function rectangularProcrustes(
     const lamS = Math.max(1e-12, ridge * (trS / dSrc));
     const GsInvSqrt = smallRegSymPow(Gs, dSrc, lamS, -0.5);
 
-    if (mode === 'whitened') {
-      const W = mulDense(GsInvSqrt, dSrc, dSrc, C, dTgt);
-      const { U, S, Vt, k } = scalableThinSvd(W, dSrc, dTgt, options);
-      const T = mulDense(U, dSrc, k, Vt, dTgt);
-      const rankUsed = countSignificantSingularValues(S, k, Math.max(dSrc, dTgt));
-      return {
-        T,
-        residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
-        orthogonalityError: computeSemiOrthogonalityError(T, dSrc, dTgt),
-        mode,
-        rankUsed,
-      };
-    }
-
-    // CCA mode on dense covariances.
-    const Gt = new Float64Array(dTgt * dTgt);
-    for (let tok = 0; tok < tokens; tok++) {
-      const tOff = tok * dTgt;
-      for (let i = 0; i < dTgt; i++) {
-        const ti = tgtAct[tOff + i]!;
-        if (ti === 0) continue;
-        const gOff = i * dTgt;
-        for (let j = i; j < dTgt; j++) Gt[gOff + j]! += ti * tgtAct[tOff + j]!;
-      }
-    }
-    for (let i = 0; i < dTgt; i++) {
-      for (let j = i + 1; j < dTgt; j++) Gt[j * dTgt + i] = Gt[i * dTgt + j]!;
-    }
-    let trT = 0;
-    for (let i = 0; i < dTgt; i++) trT += Gt[i * dTgt + i]!;
-    const lamT = Math.max(1e-12, ridge * (trT / dTgt));
-    const GtInvSqrt = smallRegSymPow(Gt, dTgt, lamT, -0.5);
-    const GtSqrt = smallRegSymPow(Gt, dTgt, lamT, 0.5);
-
-    const Mcca = mulDense(mulDense(GsInvSqrt, dSrc, dSrc, C, dTgt), dSrc, dTgt, GtInvSqrt, dTgt);
-    const { U: Uc, S: rho, Vt: Vct, k: kc } = scalableThinSvd(Mcca, dSrc, dTgt, options);
-    const UcScaled = new Float64Array(dSrc * kc);
-    for (let i = 0; i < dSrc; i++) {
-      for (let c = 0; c < kc; c++) UcScaled[i * kc + c] = Uc[i * kc + c]! * rho[c]!;
-    }
-    const T = mulDense(
-      mulDense(GsInvSqrt, dSrc, dSrc, mulDense(UcScaled, dSrc, kc, Vct, dTgt), dTgt),
-      dSrc,
-      dTgt,
-      GtSqrt,
-      dTgt,
-    );
-    const Torth = mulDense(Uc, dSrc, kc, Vct, dTgt);
-    const ccaRank = countSignificantSingularValues(rho, kc, Math.max(dSrc, dTgt));
+    const W = mulDense(GsInvSqrt, dSrc, dSrc, C, dTgt);
+    const { U, S, Vt, k } = scalableThinSvd(W, dSrc, dTgt, options);
+    const T = mulDense(U, dSrc, k, Vt, dTgt);
+    const rankUsed = countSignificantSingularValues(S, k, Math.max(dSrc, dTgt));
     return {
       T,
       residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
-      orthogonalityError: computeSemiOrthogonalityError(Torth, dSrc, dTgt),
+      orthogonalityError: computeSemiOrthogonalityError(T, dSrc, dTgt),
       mode,
-      canonicalCorrelations: rho,
-      rankUsed: ccaRank,
+      rankUsed,
     };
   }
 
@@ -1500,12 +1426,14 @@ export function rectangularProcrustes(
  *
  * @throws RangeError on inconsistent shapes/lengths or non-finite entries.
  */
+export type TransportMapInput = Float64Array | Int32Array | 'identity';
+
 export function transportTaskVector(
   tauA: Float32Array,
   doutA: number,
   dinA: number,
-  Tin: Float64Array,
-  Tout: Float64Array,
+  Tin: TransportMapInput,
+  Tout: TransportMapInput,
 ): Float64Array {
   if (!Number.isInteger(doutA) || !Number.isInteger(dinA) || doutA < 1 || dinA < 1) {
     throw new RangeError(`transportTaskVector: doutA/dinA must be positive integers, got ${doutA}/${dinA}`);
@@ -1515,35 +1443,94 @@ export function transportTaskVector(
       `transportTaskVector: tauA length ${tauA.length} != doutA*dinA (${doutA * dinA})`,
     );
   }
-  if (Tin.length % dinA !== 0 || Tin.length === 0) {
-    throw new RangeError(`transportTaskVector: Tin length ${Tin.length} is not a positive multiple of dinA=${dinA}`);
-  }
-  if (Tout.length % doutA !== 0 || Tout.length === 0) {
-    throw new RangeError(
-      `transportTaskVector: Tout length ${Tout.length} is not a positive multiple of doutA=${doutA}`,
-    );
-  }
   assertFiniteArray(tauA, 'transportTaskVector tauA');
-  assertFiniteArray(Tin, 'transportTaskVector Tin');
-  assertFiniteArray(Tout, 'transportTaskVector Tout');
 
-  const dinB = Tin.length / dinA;
-  const doutB = Tout.length / doutA;
+  let dinB: number;
+  if (Tin === 'identity') {
+    dinB = dinA;
+  } else if (Tin instanceof Int32Array) {
+    if (Tin.length === 0) {
+      throw new RangeError('transportTaskVector: Tin permutation must be non-empty');
+    }
+    for (let j = 0; j < Tin.length; j++) {
+      const idx = Tin[j]!;
+      if (idx < 0 || idx >= dinA) {
+        throw new RangeError(`transportTaskVector: Tin permutation index ${idx} out of range [0, ${dinA})`);
+      }
+    }
+    dinB = Tin.length;
+  } else {
+    if (Tin.length % dinA !== 0 || Tin.length === 0) {
+      throw new RangeError(`transportTaskVector: Tin length ${Tin.length} is not a positive multiple of dinA=${dinA}`);
+    }
+    assertFiniteArray(Tin, 'transportTaskVector Tin');
+    dinB = Tin.length / dinA;
+  }
 
-  // Temp = tauA @ Tin  ([doutA x dinB]).
-  const temp = new Float64Array(doutA * dinB);
-  for (let i = 0; i < doutA; i++) {
-    for (let kk = 0; kk < dinA; kk++) {
-      const a = tauA[i * dinA + kk]!;
-      if (a === 0) continue;
-      const tOff = kk * dinB;
-      const oOff = i * dinB;
+  let doutB: number;
+  if (Tout === 'identity') {
+    doutB = doutA;
+  } else if (Tout instanceof Int32Array) {
+    if (Tout.length === 0) {
+      throw new RangeError('transportTaskVector: Tout permutation must be non-empty');
+    }
+    for (let p = 0; p < Tout.length; p++) {
+      const idx = Tout[p]!;
+      if (idx < 0 || idx >= doutA) {
+        throw new RangeError(`transportTaskVector: Tout permutation index ${idx} out of range [0, ${doutA})`);
+      }
+    }
+    doutB = Tout.length;
+  } else {
+    if (Tout.length % doutA !== 0 || Tout.length === 0) {
+      throw new RangeError(
+        `transportTaskVector: Tout length ${Tout.length} is not a positive multiple of doutA=${doutA}`,
+      );
+    }
+    assertFiniteArray(Tout, 'transportTaskVector Tout');
+    doutB = Tout.length / doutA;
+  }
+
+  // Step 1: Temp = tauA @ Tin  ([doutA x dinB]).
+  let temp: Float64Array;
+  if (Tin === 'identity') {
+    temp = Float64Array.from(tauA);
+  } else if (Tin instanceof Int32Array) {
+    temp = new Float64Array(doutA * dinB);
+    for (let i = 0; i < doutA; i++) {
+      const srcOff = i * dinA;
+      const dstOff = i * dinB;
       for (let j = 0; j < dinB; j++) {
-        temp[oOff + j]! += a * Tin[tOff + j]!;
+        temp[dstOff + j] = tauA[srcOff + Tin[j]!]!;
+      }
+    }
+  } else {
+    temp = new Float64Array(doutA * dinB);
+    for (let i = 0; i < doutA; i++) {
+      for (let kk = 0; kk < dinA; kk++) {
+        const a = tauA[i * dinA + kk]!;
+        if (a === 0) continue;
+        const tOff = kk * dinB;
+        const oOff = i * dinB;
+        for (let j = 0; j < dinB; j++) {
+          temp[oOff + j]! += a * Tin[tOff + j]!;
+        }
       }
     }
   }
-  // tauB = Tout^T @ Temp  ([doutB x dinB]): tauB[p,j] = sum_i Tout[i,p] Temp[i,j].
+
+  // Step 2: tauB = Tout^T @ Temp  ([doutB x dinB]).
+  if (Tout === 'identity') {
+    return temp;
+  }
+  if (Tout instanceof Int32Array) {
+    const tauB = new Float64Array(doutB * dinB);
+    for (let p = 0; p < doutB; p++) {
+      const srcRow = Tout[p]!;
+      tauB.set(temp.subarray(srcRow * dinB, (srcRow + 1) * dinB), p * dinB);
+    }
+    return tauB;
+  }
   const tauB = new Float64Array(doutB * dinB);
   for (let p = 0; p < doutB; p++) {
     for (let i = 0; i < doutA; i++) {

@@ -2576,13 +2576,28 @@ export interface CrossArchCalibrationInput {
   calibrationDataset?: string;
   sourceCheckpoint?: string;
   targetCheckpoint?: string;
+  layerIndex?: number;
 }
 
-function resolveValidatedPairedActivations(
+export interface PairedActivationBinding {
+  expectedLayerIndex?: number;
+  expectedSourceCheckpointIds?: readonly string[];
+  expectedTargetCheckpointIds?: readonly string[];
+}
+
+export const HUNGARIAN_NEURON_MAX_DIM = 2048;
+
+function checkpointMatchesAny(actual: string, expectedIds: readonly string[]): boolean {
+  const norm = actual.trim();
+  return expectedIds.some((id) => id.trim() === norm);
+}
+
+export function resolveValidatedPairedActivations(
   srcHiddenDim: number,
   targetHiddenDim: number,
   byotTelemetry?: ByotTelemetry | null,
   pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null,
+  binding?: PairedActivationBinding,
 ): CrossArchCalibrationInput {
   let resolved: CrossArchCalibrationInput | null = null;
   if (pairedActivations) {
@@ -2596,6 +2611,37 @@ function resolveValidatedPairedActivations(
       'Calibrated Procrustes + Hungarian alignment requires authentic paired source and target BYOT activations ' +
         '(sourceSamples & targetSamples). Silent fallback to legacy stride folding is disabled.',
     );
+  }
+  if (binding?.expectedLayerIndex !== undefined && resolved.layerIndex !== undefined) {
+    if (resolved.layerIndex !== binding.expectedLayerIndex) {
+      throw new Error(
+        `Paired calibration layerIndex (${resolved.layerIndex}) does not match target layerIndex (${binding.expectedLayerIndex}).`,
+      );
+    }
+  }
+  if (
+    binding?.expectedSourceCheckpointIds &&
+    binding.expectedSourceCheckpointIds.length > 0 &&
+    resolved.sourceCheckpoint !== undefined &&
+    resolved.sourceCheckpoint.trim().length > 0
+  ) {
+    if (!checkpointMatchesAny(resolved.sourceCheckpoint, binding.expectedSourceCheckpointIds)) {
+      throw new Error(
+        `Paired calibration sourceCheckpoint (${JSON.stringify(resolved.sourceCheckpoint)}) does not match donor checkpoint (${binding.expectedSourceCheckpointIds.join(' | ')}).`,
+      );
+    }
+  }
+  if (
+    binding?.expectedTargetCheckpointIds &&
+    binding.expectedTargetCheckpointIds.length > 0 &&
+    resolved.targetCheckpoint !== undefined &&
+    resolved.targetCheckpoint.trim().length > 0
+  ) {
+    if (!checkpointMatchesAny(resolved.targetCheckpoint, binding.expectedTargetCheckpointIds)) {
+      throw new Error(
+        `Paired calibration targetCheckpoint (${JSON.stringify(resolved.targetCheckpoint)}) does not match target checkpoint (${binding.expectedTargetCheckpointIds.join(' | ')}).`,
+      );
+    }
   }
   const { srcAct, tgtAct, tokens, dSrc, dTgt } = resolved;
   if (!Number.isInteger(tokens) || tokens < 1) {
@@ -2718,6 +2764,9 @@ export async function transplantCrossArchExpert(options: {
   byotTelemetry?: ByotTelemetry | null;
   pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null;
   transportMode?: ProcrustesTransportMode;
+  targetModel?: UnifiedModel | null;
+  targetCheckpointId?: string;
+  neuronMatching?: 'hungarian' | 'identity';
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
@@ -2745,6 +2794,9 @@ export async function transplantCrossArchExpert(options: {
     byotTelemetry,
     pairedActivations,
     transportMode,
+    targetModel,
+    targetCheckpointId,
+    neuronMatching,
   } = options;
   const scaleSearchOptions: ScaleSearchOptions | undefined = scaleSearch ? { scaleSearch } : undefined;
 
@@ -2893,11 +2945,25 @@ export async function transplantCrossArchExpert(options: {
   let calibrationVerified = false;
 
   if (alignmentMethod === 'calibrated_procrustes_hungarian') {
+    const expectedSourceCheckpointIds = [donorModel.id, donorModel.fileName, donorModel.arch].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0,
+    );
+    const expectedTargetCheckpointIds = [
+      targetCheckpointId,
+      targetModel?.id,
+      targetModel?.fileName,
+      targetModel?.arch,
+    ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
     const cal = resolveValidatedPairedActivations(
       srcHiddenDim,
       targetHiddenDim,
       byotTelemetry,
       pairedActivations,
+      {
+        expectedLayerIndex: targetLayer.layerIndex,
+        expectedSourceCheckpointIds,
+        expectedTargetCheckpointIds,
+      },
     );
     const effectiveMode: ProcrustesTransportMode =
       transportMode ?? (srcHiddenDim > targetHiddenDim ? 'whitened' : 'orthogonal');
@@ -2913,37 +2979,18 @@ export async function transplantCrossArchExpert(options: {
         : inFit;
 
     // Transport donor gate/up [srcFfnRows x srcHiddenDim] -> [srcFfnRows x targetHiddenDim]
-    // and donor down [srcHiddenDim x srcFfnRows] -> [targetHiddenDim x srcFfnRows] via
-    // transportTaskVector:
-    //   W_gate_tgt = I^T @ W_gate_src @ T_in  = W_gate_src @ T_in
-    //   W_up_tgt   = I^T @ W_up_src   @ T_in  = W_up_src   @ T_in
-    //   W_down_tgt = T_out^T @ W_down_src @ I = T_out^T @ W_down_src
-    const eyeFfn = new Float64Array(srcFfnRows * srcFfnRows);
-    for (let i = 0; i < srcFfnRows; i++) eyeFfn[i * srcFfnRows + i] = 1;
-
-    const projGate64 = transportTaskVector(srcGate, srcFfnRows, srcHiddenDim, inFit.T, eyeFfn);
-    const projUp64 = transportTaskVector(srcUp, srcFfnRows, srcHiddenDim, inFit.T, eyeFfn);
-
-    // Build srcDown [srcHiddenDim x srcFfnRows] from srcDownT [srcFfnRows x srcHiddenDim].
-    const srcDown = new Float32Array(srcHiddenDim * srcFfnRows);
-    for (let k = 0; k < srcFfnRows; k++) {
-      const kOff = k * srcHiddenDim;
-      for (let h = 0; h < srcHiddenDim; h++) {
-        srcDown[h * srcFfnRows + k] = srcDownT[kOff + h]!;
-      }
-    }
-    const projDown64 = transportTaskVector(srcDown, srcHiddenDim, srcFfnRows, eyeFfn, outFit.T);
+    // and donor downT [srcFfnRows x srcHiddenDim] -> [srcFfnRows x targetHiddenDim] using
+    // the direct 'identity' bypass on the FFN neuron axis (never allocating an N x N matrix):
+    //   W_gate_tgt = W_gate_src @ T_in
+    //   W_up_tgt   = W_up_src   @ T_in
+    //   W_down_tgt^T = (T_out^T @ W_down_src)^T = W_down_src^T @ T_out = srcDownT @ T_out
+    const projGate64 = transportTaskVector(srcGate, srcFfnRows, srcHiddenDim, inFit.T, 'identity');
+    const projUp64 = transportTaskVector(srcUp, srcFfnRows, srcHiddenDim, inFit.T, 'identity');
+    const projDownT64 = transportTaskVector(srcDownT, srcFfnRows, srcHiddenDim, outFit.T, 'identity');
 
     const projGateF32 = Float32Array.from(projGate64);
     const projUpF32 = Float32Array.from(projUp64);
-    // Transpose projDown [targetHiddenDim x srcFfnRows] -> [srcFfnRows x targetHiddenDim].
-    const projDownTF32 = new Float32Array(srcFfnRows * targetHiddenDim);
-    for (let h = 0; h < targetHiddenDim; h++) {
-      const hOff = h * srcFfnRows;
-      for (let k = 0; k < srcFfnRows; k++) {
-        projDownTF32[k * targetHiddenDim + h] = projDown64[hOff + k]!;
-      }
-    }
+    const projDownTF32 = Float32Array.from(projDownT64);
 
     // Transpose tgtDownF [targetHiddenDim x targetFfnDim] -> [targetFfnDim x targetHiddenDim].
     const tgtDownTF32 = new Float32Array(targetFfnDim * targetHiddenDim);
@@ -2954,31 +3001,68 @@ export async function transplantCrossArchExpert(options: {
       }
     }
 
-    // Coupled SwiGLU Hungarian neuron matching: ONE shared permutation across
-    // gate rows, up rows, and down columns.
-    const cost = new Float64Array(srcFfnRows * targetFfnDim);
-    for (let s = 0; s < srcFfnRows; s++) {
+    // Coupled SwiGLU neuron matching: ONE shared permutation across gate rows, up rows,
+    // and down columns. Bypass dense O(N^2) Hungarian cost allocation when identity mode
+    // is explicitly requested or FFN width exceeds HUNGARIAN_NEURON_MAX_DIM (2048).
+    const useIdentityMatching =
+      neuronMatching === 'identity' || Math.max(srcFfnRows, targetFfnDim) > HUNGARIAN_NEURON_MAX_DIM;
+
+    let colToRow: number[];
+    let hungarianTotalCost = 0;
+    if (useIdentityMatching) {
+      const matched = Math.min(srcFfnRows, targetFfnDim);
+      colToRow = new Array<number>(targetFfnDim);
       for (let t = 0; t < targetFfnDim; t++) {
-        cost[s * targetFfnDim + t] = coupledNeuronCost(
-          projGateF32,
-          projUpF32,
-          projDownTF32,
-          s,
-          tgtGateF,
-          tgtUpF,
-          tgtDownTF32,
-          t,
-          targetHiddenDim,
-        );
+        if (t < matched) {
+          colToRow[t] = t;
+          hungarianTotalCost += coupledNeuronCost(
+            projGateF32,
+            projUpF32,
+            projDownTF32,
+            t,
+            tgtGateF,
+            tgtUpF,
+            tgtDownTF32,
+            t,
+            targetHiddenDim,
+          );
+        } else {
+          colToRow[t] = -1;
+        }
       }
+    } else {
+      const cost = new Float64Array(srcFfnRows * targetFfnDim);
+      for (let s = 0; s < srcFfnRows; s++) {
+        for (let t = 0; t < targetFfnDim; t++) {
+          cost[s * targetFfnDim + t] = coupledNeuronCost(
+            projGateF32,
+            projUpF32,
+            projDownTF32,
+            s,
+            tgtGateF,
+            tgtUpF,
+            tgtDownTF32,
+            t,
+            targetHiddenDim,
+          );
+        }
+      }
+      const assignment = hungarianAssignment(cost, srcFfnRows, targetFfnDim);
+      colToRow = assignment.colToRow;
+      hungarianTotalCost = assignment.totalCost;
     }
 
-    const assignment = hungarianAssignment(cost, srcFfnRows, targetFfnDim);
     let matchedNeurons = 0;
 
-    if (srcFfnRows === targetFfnDim) {
+    if (useIdentityMatching && srcFfnRows === targetFfnDim) {
+      // Direct zero-copy identity bypass for equal-width identity matching.
+      matchedNeurons = targetFfnDim;
+      alignedGate = projGateF32;
+      alignedUp = projUpF32;
+      alignedDownT = projDownTF32;
+    } else if (srcFfnRows === targetFfnDim) {
       // Full bijection: perm[t] = matched source neuron index for target slot t.
-      const perm = assignment.colToRow.slice();
+      const perm = colToRow.slice();
       matchedNeurons = targetFfnDim;
       alignedGate = applyNeuronPermutation(projGateF32, targetFfnDim, targetHiddenDim, perm);
       alignedUp = applyNeuronPermutation(projUpF32, targetFfnDim, targetHiddenDim, perm);
@@ -2987,8 +3071,8 @@ export async function transplantCrossArchExpert(options: {
       // Every target slot is matched to a distinct source neuron.
       // Gather the matched source subset in ascending source order, then apply
       // ONE shared permutation via applyNeuronPermutation to place each into its
-      // Hungarian-assigned target slot.
-      const selectedSrc = assignment.colToRow.slice().sort((a, b) => a - b);
+      // assigned target slot.
+      const selectedSrc = colToRow.slice().sort((a, b) => a - b);
       const srcToLocal = new Map<number, number>();
       selectedSrc.forEach((sIdx, localIdx) => srcToLocal.set(sIdx, localIdx));
       const subGate = new Float32Array(targetFfnDim * targetHiddenDim);
@@ -3000,7 +3084,7 @@ export async function transplantCrossArchExpert(options: {
         subUp.set(projUpF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
         subDownT.set(projDownTF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
       }
-      const perm = assignment.colToRow.map((sIdx) => srcToLocal.get(sIdx)!);
+      const perm = colToRow.map((sIdx) => srcToLocal.get(sIdx)!);
       matchedNeurons = targetFfnDim;
       alignedGate = applyNeuronPermutation(subGate, targetFfnDim, targetHiddenDim, perm);
       alignedUp = applyNeuronPermutation(subUp, targetFfnDim, targetHiddenDim, perm);
@@ -3018,7 +3102,7 @@ export async function transplantCrossArchExpert(options: {
       let nextFill = srcFfnRows;
       const perm = new Array<number>(targetFfnDim);
       for (let t = 0; t < targetFfnDim; t++) {
-        const sIdx = assignment.colToRow[t]!;
+        const sIdx = colToRow[t]!;
         if (sIdx >= 0) {
           perm[t] = sIdx;
           matchedNeurons++;
@@ -3078,7 +3162,7 @@ export async function transplantCrossArchExpert(options: {
             outputOrthogonalityError: outFit.orthogonalityError,
           }
         : {}),
-      hungarianTotalCost: assignment.totalCost,
+      hungarianTotalCost,
       matchedNeurons,
       calibrationDataset: cal.calibrationDataset,
       sourceCheckpoint: cal.sourceCheckpoint,
