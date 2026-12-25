@@ -268,27 +268,27 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
     },
     {
       "command": "--plan-transfer",
-      "arguments": "ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT",
+      "arguments": "ARCHIVE.moex TARGET TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]",
       "category": "plan",
       "title": "Review witnessed expert transfer",
       "receipt": "weightlab.native-transfer/1 with allowed, planned and protected ranges.",
-      "limits": "Status 3 means unsupported after inspection. Use the separate native review to stage a new checkpoint.",
+      "limits": "Status 3 means unsupported after inspection. Use --apply-transfer or the native review dialog to stage a new checkpoint.",
       "guide": "docs/NO-TRAINING-TRANSFERS.md",
       "gui": "Compare incoming expert"
     },
     {
       "command": "--plan-reindex",
-      "arguments": "TARGET BINDING SLOT_A SLOT_B",
+      "arguments": "TARGET BINDING SLOT_A SLOT_B [--copy-untouched-shards]",
       "category": "plan",
       "title": "Preview joint slot exchange",
       "receipt": "weightlab.router-reindex/1: router rows and expert ranges together.",
-      "limits": "No write from this CLI; native staging writes a copy. Top-k ties are order-sensitive.",
+      "limits": "No write from this CLI; use --apply-reindex or native staging to write a copy. Top-k ties are order-sensitive.",
       "guide": "docs/NO-TRAINING-TRANSFERS.md",
       "gui": "Exchange router and experts"
     },
     {
       "command": "--plan-router-redirect",
-      "arguments": "MODEL BINDING A B",
+      "arguments": "MODEL BINDING A B [--copy-untouched-shards]",
       "category": "plan",
       "title": "Preview router-only exchange",
       "receipt": "weightlab.router-redirect/1 with ranges and review hash.",
@@ -297,11 +297,31 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Redirect router traffic only"
     },
     {
+      "command": "--apply-transfer",
+      "arguments": "ARCHIVE.moex TARGET TARGET.binding.json SLOT MANIFEST_SHA NEW_OUTPUT [--allow-cross-arch] [--copy-untouched-shards]",
+      "category": "write",
+      "title": "Stage a reviewed expert transfer",
+      "receipt": "New checkpoint or sharded CoW directory plus weightlab.native-transfer/1 output receipt.",
+      "limits": "Requires the reviewed manifest SHA and unused destination. Refuses read-only/canStage=false archives; no training or quality certification.",
+      "guide": "docs/NO-TRAINING-TRANSFERS.md",
+      "gui": "Compare incoming expert"
+    },
+    {
+      "command": "--apply-reindex",
+      "arguments": "TARGET BINDING SLOT_A SLOT_B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]",
+      "category": "write",
+      "title": "Stage a reviewed joint slot exchange",
+      "receipt": "New checkpoint or sharded CoW directory plus weightlab.router-reindex/1 output receipt.",
+      "limits": "Requires the reviewed plan hash and unused destination. Top-k ties are order-sensitive; no training or quality certification.",
+      "guide": "docs/NO-TRAINING-TRANSFERS.md",
+      "gui": "Exchange router and experts"
+    },
+    {
       "command": "--apply-router-redirect",
-      "arguments": "MODEL BINDING A B REVIEW_SHA NEW.safetensors",
+      "arguments": "MODEL BINDING A B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]",
       "category": "write",
       "title": "Stage a reviewed router redirect",
-      "receipt": "New checkpoint plus weightlab.router-redirect/1 output receipt.",
+      "receipt": "New checkpoint or sharded CoW directory plus weightlab.router-redirect/1 output receipt.",
       "limits": "Requires the reviewed plan hash and unused destination. No training or quality certification.",
       "guide": "docs/ROUTER-REDIRECT.md",
       "gui": "Redirect router traffic only"

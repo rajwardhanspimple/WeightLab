@@ -548,27 +548,27 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ### Review witnessed expert transfer
 
-    weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT
+    weightlab-studio --plan-transfer ARCHIVE.moex TARGET TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]
 
 **Result:** weightlab.native-transfer/1 with allowed, planned and protected ranges.
 
-**Limit:** Status 3 means unsupported after inspection. Use the separate native review to stage a new checkpoint.
+**Limit:** Status 3 means unsupported after inspection. Use --apply-transfer or the native review dialog to stage a new checkpoint.
 
 **In Studio:** Compare incoming expert. [Offline guide](NO-TRAINING-TRANSFERS.md).
 
 ### Preview joint slot exchange
 
-    weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B
+    weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B [--copy-untouched-shards]
 
 **Result:** weightlab.router-reindex/1: router rows and expert ranges together.
 
-**Limit:** No write from this CLI; native staging writes a copy. Top-k ties are order-sensitive.
+**Limit:** No write from this CLI; use --apply-reindex or native staging to write a copy. Top-k ties are order-sensitive.
 
 **In Studio:** Exchange router and experts. [Offline guide](NO-TRAINING-TRANSFERS.md).
 
 ### Preview router-only exchange
 
-    weightlab-studio --plan-router-redirect MODEL BINDING A B
+    weightlab-studio --plan-router-redirect MODEL BINDING A B [--copy-untouched-shards]
 
 **Result:** weightlab.router-redirect/1 with ranges and review hash.
 
@@ -578,11 +578,31 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Write a new file
 
+### Stage a reviewed expert transfer
+
+    weightlab-studio --apply-transfer ARCHIVE.moex TARGET TARGET.binding.json SLOT MANIFEST_SHA NEW_OUTPUT [--allow-cross-arch] [--copy-untouched-shards]
+
+**Result:** New checkpoint or sharded CoW directory plus weightlab.native-transfer/1 output receipt.
+
+**Limit:** Requires the reviewed manifest SHA and unused destination. Refuses read-only/canStage=false archives; no training or quality certification.
+
+**In Studio:** Compare incoming expert. [Offline guide](NO-TRAINING-TRANSFERS.md).
+
+### Stage a reviewed joint slot exchange
+
+    weightlab-studio --apply-reindex TARGET BINDING SLOT_A SLOT_B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]
+
+**Result:** New checkpoint or sharded CoW directory plus weightlab.router-reindex/1 output receipt.
+
+**Limit:** Requires the reviewed plan hash and unused destination. Top-k ties are order-sensitive; no training or quality certification.
+
+**In Studio:** Exchange router and experts. [Offline guide](NO-TRAINING-TRANSFERS.md).
+
 ### Stage a reviewed router redirect
 
-    weightlab-studio --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors
+    weightlab-studio --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW_OUTPUT [--copy-untouched-shards]
 
-**Result:** New checkpoint plus weightlab.router-redirect/1 output receipt.
+**Result:** New checkpoint or sharded CoW directory plus weightlab.router-redirect/1 output receipt.
 
 **Limit:** Requires the reviewed plan hash and unused destination. No training or quality certification.
 
