@@ -4242,8 +4242,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 27186,
-        "sha": "7d56ef3a119a96c3528e8fb50609ac04f0054442"
+        "size": 27842,
+        "sha": "79c0736aa394a18ebf54c8b5b5f8f3c7038f1396"
       }
     },
     {
@@ -9536,8 +9536,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 27186,
-          "sha": "7d56ef3a119a96c3528e8fb50609ac04f0054442"
+          "size": 27842,
+          "sha": "79c0736aa394a18ebf54c8b5b5f8f3c7038f1396"
         }
       ]
     },
@@ -12342,8 +12342,8 @@
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 4095,
-      "sha": "72cbaa559a9a72d0f1685a7c8627d432d3ef15ee"
+      "size": 6398,
+      "sha": "47c95cf17a2716f42cf4f105438c71fddb1b8802"
     },
     {
       "path": "src/core/expertEvidenceReceipts.ts",

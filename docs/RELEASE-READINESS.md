@@ -25,3 +25,16 @@ The [archive provenance guide](ARCHIVE-PROVENANCE.md) records the exact previous
 - For a future authorized release, prepare an accurately versioned tag, source/license/third-party material, tested Windows x64 portable and Ubuntu amd64 package checksums and source provenance, scope limitations, and a concise changelog. Review the actual package contents; a successful clean CI install is not a license audit.
 - Verify meaningful user feedback and adoption evidence. Stars, internal clones, contributor attribution, CI activity and PR totals do not establish independent product users.
 - Any public source release, durable release, external contact or program application is a separate maintainer decision. Do not silently change repository visibility or use a private validation report as an external submission.
+
+## Codex for Open Source application readiness
+
+[OpenAI's Codex for Open Source program](https://openai.com/form/codex-for-oss/) considers maintainers of **active open-source projects** using signals such as meaningful usage, ecosystem importance and ongoing PR review, issue triage and releases. [Program details](https://developers.openai.com/community/codex-for-oss) and [terms](https://learn.chatgpt.com/docs/codex-for-oss-terms) are maintained by OpenAI; acceptance is not guaranteed. This repository is currently private and has **no project-wide license**, so documentation polish or a high PR count cannot make it eligible on its own. No application has been submitted here.
+
+Before the maintainer describes WeightLab as open source or applies on that basis:
+
+1. Choose whether to keep the prior no-copy/no-AI-use restriction or instead authorize an actual open-source license for rights-cleared material. A prohibition on copying, derivatives or AI use conflicts with an ordinary open-source grant; a public repository without a license is not automatically open source. Review third-party rights and the native binary obligations above before deciding.
+2. Complete the private full-history, archived-media, workflow-log and dependency review above **before** any visibility change. Decide explicitly what code and assets may be published; the exact historical Git objects cannot be made safe by deleting only current-tree files.
+3. If public release is authorized, provide tested source and binaries under clear terms, security/contact guidance, and usable contribution and release instructions. Keep the existing [contributor review checklist](../CONTRIBUTING.md) and [source/evidence index](README.md) accurate.
+4. Show independently verifiable adoption or ecosystem importance and real maintainer work. [PRs](https://github.com/rajwardhanspimple/WeightLab/pulls) and [issues](https://github.com/rajwardhanspimple/WeightLab/issues) include open review branches and unresolved reports; do not count them as merged features, resolved defects, independent users or releases. Reconcile issue status with accepted changes before citing it.
+
+Any license, public conversion, external application or claim of acceptance requires an explicit maintainer decision; this checklist grants none of them.

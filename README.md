@@ -1,6 +1,8 @@
 # WeightLab
 
-**One project, two complementary entry points.** WeightLab now integrates the historical WeightSmith workbench, the newer uploaded W8SMITH2- implementation, and the independently developed native Studio into one repository. The browser workbench's active source lives at the repository root (not in the imported folder). Native Studio is a real C++17/Qt desktop application, not a WebView. Both remain useful; neither silently claims the other's verification or format compatibility.
+**Inspect what model files actually store, without training or invented model behavior.** WeightLab brings a local-first React/TypeScript/Three.js workbench and an independent C++17/Qt desktop Studio into one repository. The browser app is at the root; Studio is a native executable, not a WebView. Each has its own supported formats, tests and evidence boundaries.
+
+**Project status:** Private research software; no project-wide open-source license or public release has been approved. [Release and OSS readiness](docs/RELEASE-READINESS.md) explains what remains before publication. Do not interpret a passing build, an expert archive or a visual graph as proof of model quality or general cross-model compatibility.
 
 | Start here | Choose this when… |
 |---|---|
@@ -9,7 +11,9 @@
 | **Safe hand-off** · [Shared file contract and exact cross-entry test](docs/BROWSER-WORKBENCH.md#native-file-handoff) | You want to export a supported local SafeTensors file from one entry point and inspect it in the other without changing the original. |
 | **Evidence and source integration** · [File mapping and collision decisions](docs/FULL-INTEGRATION.md) · [Native acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md) | You want to review exactly what was preserved, what changed intentionally, and what has actually been tested. |
 
-**Maintainer navigation:** [Repository and documentation index](docs/README.md) · [Contributor quickstart and review checklist](CONTRIBUTING.md) · [Historical browser notes](docs/history/weightsmith-browser/README.md).
+**Find your way:** [Run native](#1-run-the-native-desktop-application-windows-and-linux) · [Run browser](#2-run-the-integrated-browser-workbench) · [Evidence and limitations](#4-research-evidence-source-identity-and-verification) · [Repository map](#5-repository-map).
+
+**Maintain or review:** [Contributor quickstart](CONTRIBUTING.md) · [Documentation index](docs/README.md) · [Open issues](https://github.com/rajwardhanspimple/WeightLab/issues) · [Open PRs](https://github.com/rajwardhanspimple/WeightLab/pulls). Older browser notes are [historical context](docs/history/weightsmith-browser/README.md), not the current implementation.
 
 ## 1. Run the native desktop application (Windows and Linux)
 
