@@ -1,8 +1,8 @@
-# WeightLab Studio — native desktop candidate
+# WeightLab Studio — native desktop workbench
 
-A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; a separate fixed four-condition experiment can compare one pinned expert across up to three targets. Neither is a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native source is a private candidate independent of the existing archived browser application; it does not change the original checkpoint or its source archive.
+A C++17/Qt Widgets workbench for local checkpoint inspection, verified expert export, and witnessed no-training slot cloning, including declared floating-point derivatives. No embedded web runtime, Python dependency, or remote service. A separate read-only operation scores up to four explicit next-token targets through all 24 layers of one pinned Granite Base model; a separate fixed four-condition experiment can compare one pinned expert across up to three targets. Neither is a generator or a general model runtime. Probe Lab computes a single archived expert response only on explicit diagnostic inputs. The application starts empty rather than inventing data. This native application is part of the public WeightLab repository and builds independently from the browser workbench; it does not change the original checkpoint or its source archive.
 
-**Start here:** [Workflow guide](docs/COMMANDS.md) · [Read a run receipt](docs/RUN-LEDGER.md) · [Install the private build](docs/INSTALLING.md). Ctrl+K → **Browse offline workflow guide** works with an empty workspace. Console `--help COMMAND` and `--workflow-guide --json` do not require a graphical display.
+**Start here:** [Workflow guide](docs/COMMANDS.md) · [Read a run receipt](docs/RUN-LEDGER.md) · [Install a native CI preview](docs/INSTALLING.md). Ctrl+K → **Browse offline workflow guide** works with an empty workspace. Console `--help COMMAND` and `--workflow-guide --json` do not require a graphical display.
 
 ## Build
 
@@ -11,7 +11,7 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel
 
-On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For private packages and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided; this source does not elect a WeightLab license.
+On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For CI previews and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided. Original project-owned native source follows the [Apache-2.0 license scope](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSING.md); Qt and other runtime libraries retain separate terms.
 
 ## Features
 
@@ -65,7 +65,7 @@ The executable's integrated smoke and native tests use the checked-in `studio-na
 
 The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. Clean package consumption has been exercised by separate Ubuntu stock-container and Windows PATH-isolated jobs, with native X11/Win32 launches; [exact recorded run](docs/INSTALLING.md#verified-example). This is not a test of the user’s physical PC, GPU, monitor or every software configuration. Whole-model inference and a universal model-accuracy rate were not tested by this suite. Compact geometry down to 1092×550 logical at 125%, late-layer paging and cancellable work are exercised by native controls.
 
-The original project remains private and UNLICENSED pending rights-holder decisions. No publication or license grant is implied.
+WeightLab is public. Original project-owned application source uses [Apache-2.0](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSE) under the [documented scope](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSING.md); no pretrained model, third-party material or durable binary release is granted by that source license.
 
 ## Optional trained-checkpoint evidence
 
@@ -75,7 +75,7 @@ With the SHA-pinned [SmolLM2-135M revision](https://huggingface.co/HuggingFaceTB
 
 Select a layer heading to open its first 128 matching tensor rows. The arrows immediately below the hierarchy show the next/previous page for that layer, independently of the 3D viewport's 96-block geometry pages. Each page change selects a real tensor; the inspector and spatial view follow. Selecting by name or from the 3D view jumps to its hierarchy page. Search covers every indexed tensor, not just rows currently on screen. A filter that hides the inspected tensor leaves the inspection intact; clearing the filter restores that exact row. Collapsed groups release their displayed rows.
 
-## Private installable previews
+## Installable CI previews
 
 See [Installing the native preview](docs/INSTALLING.md) for the Windows portable archive and Ubuntu 24.04 .deb, digest checks, menu/desktop entry points and the two independent clean-consumer CI jobs. Only tiny synthetic controls are bundled. No public release or signing is implied.
 

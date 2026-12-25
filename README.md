@@ -1,6 +1,10 @@
 # WeightLab
 
-**One project, two complementary entry points.** WeightLab now integrates the historical WeightSmith workbench, the newer uploaded W8SMITH2- implementation, and the independently developed native Studio into one repository. The browser workbench's active source lives at the repository root (not in the imported folder). Native Studio is a real C++17/Qt desktop application, not a WebView. Both remain useful; neither silently claims the other's verification or format compatibility.
+**A local visual workbench for understanding model weights, tensor structure, and expert-format evidence.** WeightLab combines an interactive browser workbench with a standalone native C++17/Qt desktop Studio for Windows and Linux. Inspect stored layers and weights with explicit provenance, distinguish missing information from measured values, and compare only the supported, independently verified format and research scopes.
+
+**Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). CI builds are time-limited previews, not durable releases. Arbitrary cross-model transfer and useful router acceptance are not established.
+
+The project integrates the historical WeightSmith workbench and newer W8SMITH2- implementation with the native Studio. Both active entry points live in this repository; their formats and verification scopes are not interchangeable.
 
 | Start here | Choose this when… |
 |---|---|
@@ -9,7 +13,7 @@
 | **Safe hand-off** · [Shared file contract and exact cross-entry test](docs/BROWSER-WORKBENCH.md#native-file-handoff) | You want to export a supported local SafeTensors file from one entry point and inspect it in the other without changing the original. |
 | **Evidence and source integration** · [File mapping and collision decisions](docs/FULL-INTEGRATION.md) · [Native acceptance matrix](studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md) | You want to review exactly what was preserved, what changed intentionally, and what has actually been tested. |
 
-**Maintainer navigation:** [Repository and documentation index](docs/README.md) · [Contributor quickstart and review checklist](CONTRIBUTING.md) · [Historical browser notes](docs/history/weightsmith-browser/README.md).
+**Maintainer navigation:** [Repository and documentation index](docs/README.md) · [Contributors and contribution guidelines](CONTRIBUTING.md) · [Historical browser notes](docs/history/weightsmith-browser/README.md).
 
 ## 1. Run the native desktop application (Windows and Linux)
 
@@ -24,7 +28,7 @@ cmake --build build --config Release --parallel 2
 
 Linux (single-config): `./build/weightlab-studio`.
 
-Windows (Visual Studio): `build\Release\WeightLabStudio.exe` for GUI, or `build\Release\weightlab-studio.exe --help` for console. With a single-config generator, look directly in `build\`. Use matching Qt DLLs/plugins for local builds, or the [private native CI packages](studio-native/docs/INSTALLING.md) (Ubuntu 24.04 amd64 .deb and Windows x64 portable bundle, verified in hosted clean environments; expiring, unsigned previews, not a public release or physical-user-PC test).
+Windows (Visual Studio): `build\Release\WeightLabStudio.exe` for GUI, or `build\Release\weightlab-studio.exe --help` for console. With a single-config generator, look directly in `build\`. Use matching Qt DLLs/plugins for local builds, or the [native CI previews](studio-native/docs/INSTALLING.md) (Ubuntu 24.04 amd64 .deb and Windows x64 portable bundle, verified in hosted clean environments; expiring, unsigned previews, not a public release or physical-user-PC test).
 
 If Bun is installed for the browser tools, root conveniences `bun run native:configure`, `bun run native:build` and `bun run native:launch` invoke the same native build and executable. These commands are optional; native itself has no Bun dependency.
 
@@ -182,7 +186,7 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 - [MOEX v6 two-slot composition](studio-native/docs/KIMI-MOEX-V6.md) and [exact independently audited native receipt](studio-native/docs/QA-KIMI-MOEX-V6.json): two actual authenticated original selected expert ranges, explicit pre-norm caller-fixed mixture and wrong-order control, full portable parent replay. This historical receipt was independently validated before integration via #101; no router, target edit, original kernel or useful transfer claim.
 - [Original Kimi storage/latent/outer operation](studio-native/docs/KIMI-LATENT-SITU.md), [budget study](studio-native/docs/KIMI-RESIDUAL-BUDGET.md), [full-wrapper matched policy](studio-native/docs/KIMI-WRAPPER-ROUTER.md), [authentic original Qwen selected source and exact mathematical limitation](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md): only actual bounded original source ranges, declared isolated mathematical operators, measured unfavorable reduced-budget loss, mixed literal effects. The exact predetermined ray rejects **same-coordinate global finite bias-free standard SwiGLU equivalence**; no assertion about all approximate fits, other operators or actual Qwen/full Kimi inference.
 - [Safe source integration](docs/FULL-INTEGRATION.md) and [machine-readable every-file audit](docs/FILE-INTEGRATION-MAP.json) retain the original source tree identities, explicit per-file collision decisions, tested root capabilities and historical reproducibility. Original browser and uploaded historical source identities remain intact; see [archive provenance](docs/ARCHIVE-PROVENANCE.md). No model payloads or credentials are added. [Actual integrated local QA](docs/QA-FULL-INTEGRATION.json) records 253/253 canonical tests, 51/51 preserved legacy tests and real two-way browser/native file hand-off.
-- Earlier research-only Basalt material was removed from the current tree; [provenance and publication limits](docs/ARCHIVE-PROVENANCE.md) explain why it remains in private Git history. Native tests now use [checked-in synthetic fixtures](studio-native/tests/fixtures/checkpoint-format/) without an archived application ZIP.
+- Earlier research-only Basalt material was removed from the current tree; [provenance and publication limits](docs/ARCHIVE-PROVENANCE.md) explain why it remains in Git history, which is now accessible through the public repository. Native tests now use [checked-in synthetic fixtures](studio-native/tests/fixtures/checkpoint-format/) without an archived application ZIP.
 
 ## 5. Repository map
 
@@ -193,9 +197,9 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 | `scripts/`, `.github/workflows/`, `docs/` | Shared root checks, exact runtime handoff, source identity, indexed current guides and preserved historical research. |
 | `docs/history/weightsmith-browser/` | Relocated historical browser notes and inherited inactive AI Studio metadata; original bodies and original uploaded snapshot preserved. |
 | `weightsmith/` | Byte-identical original older browser sources and original Git history; reproducible legacy entry retained but not active root implementation. |
-| Historical W8SMITH2- upload | [Pinned archive provenance](docs/ARCHIVE-PROVENANCE.md#uploaded-source). Original source and upload remain in exact private history; the redundant current-tree folder is retired. Active root code is separately audited. |
+| Historical W8SMITH2- upload | [Pinned archive provenance](docs/ARCHIVE-PROVENANCE.md#uploaded-source). Original source and upload remain in exact historical Git records; the redundant current-tree folder is retired. Active root code is separately audited. |
 | `studio-native/tests/fixtures/` | Synthetic native/checkpoint test inputs, independent of the removed historical research archive. |
 
 [Current-tree archive provenance](docs/ARCHIVE-PROVENANCE.md) · [Release-readiness checklist](docs/RELEASE-READINESS.md).
 
-This repository remains private. No public release/license change, hosted model training, personal machine test, or checkpoint redistribution is implied by the integration.
+The WeightLab repository is public. Original project-owned source is available under [Apache-2.0](LICENSE) within the [documented license scope](LICENSING.md). No durable binary release, hosted model training, physical-machine test, checkpoint redistribution rights or general compatibility claim is implied by this source publication.

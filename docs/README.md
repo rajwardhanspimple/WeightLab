@@ -1,6 +1,6 @@
 # Repository map and documentation
 
-This index is the navigation entry for the integrated WeightLab source. Start at the [root README](../README.md) for the complete feature and command inventory, or [Contributing](../CONTRIBUTING.md) for the actual build and review workflow. The current repository is private; a reviewed branch is not a published release.
+This index is the navigation entry for the integrated WeightLab source. Start at the [root README](../README.md) for the complete feature and command inventory, or [Contributors](../CONTRIBUTING.md) for attribution and contribution guidelines. WeightLab is public; a reviewed branch is not a durable release. See the [original-source Apache-2.0 scope](../LICENSING.md).
 
 ## Where each directory belongs
 
@@ -48,6 +48,6 @@ Root package/lock/toolchain configuration deliberately stays at root for both en
 
 See the [release-readiness checklist](RELEASE-READINESS.md) and [exact archive provenance](ARCHIVE-PROVENANCE.md) before any maintainer-authorized publication.
 
-The repository is not cleared for public release by reorganizing files. The exact older and uploaded source trees are intentionally retained rather than deduplicated. The uploaded archive includes historical `.aistudio`, `.agents`, `.opencode`, `dist` and `graphify-out`; review their original contents, historical media, notebook, archived application ZIP in Git history, full Git history and any upstream licensing before changing visibility. The two inherited unused root `public/assets/aistudio/` files and the separate Basalt research are retired only from the current tree, with original historical identities preserved. Only the required synthetic native fixtures were copied from that archive for current tests. Retirement does not clear Git history or historical workflow logs. There is no root project license selected; the earlier Basalt MIT notice remains historical and does not license WeightLab. Do not claim GPL/MIT/Apache or open-source licensing for the whole repository without the maintainer's decision and rights review.
+The public repository's original project-owned source is licensed under [Apache-2.0](../LICENSE) within the [license scope](../LICENSING.md). Current-tree organization does not license upstream or historical materials, establish binary release compliance, or sanitize any earlier public-accessible history. Retired uploaded source, historical .aistudio/.agents/.opencode/dist/graphify records, media, notebooks and Basalt archive remain in historical Git records; their separate rights, privacy and workflow-log exposure require review. The earlier Basalt MIT notice is historical and does not license WeightLab. Current synthetic test fixtures remain distinct from trained data and are not newly licensed by the source grant.
 
 This organizational review does not alter model operations, source writer/validator, staging authority, existing denied paths, original snapshots, or release settings. Use the normal existing hosted checks and independently review the exact candidate before a future merge.

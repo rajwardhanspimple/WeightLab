@@ -2016,8 +2016,8 @@
       "current": {
         "path": "studio-native/README.md",
         "mode": "100644",
-        "size": 26698,
-        "sha": "b6b8c2eb0e3cffd06f50bd4b936bcb09c6044149"
+        "size": 27086,
+        "sha": "6dca97bb72df5b02759b00c4d968976c7303c27b"
       }
     },
     {
@@ -2044,7 +2044,7 @@
         "path": "studio-native/docs/CI.md",
         "mode": "100644",
         "size": 2490,
-        "sha": "11c038dae1471ed0b94a13ab4b5484c32008c149"
+        "sha": "c2916996759e52026bf4ccc53203fe1fdb1ebb82"
       }
     },
     {
@@ -2182,14 +2182,26 @@
       "sha": "73377fd7429bed40bc955d96d5901d704077f3cf",
       "mode": "100644",
       "size": 4216,
-      "decision": "preserve-exact"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/docs/INSTALLING.md",
+        "mode": "100644",
+        "size": 4199,
+        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+      }
     },
     {
       "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
       "sha": "481911e2e7bfc87b61d4d9ffee0921b4e4c7e41c",
       "mode": "100644",
       "size": 12442,
-      "decision": "preserve-exact"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
+        "mode": "100644",
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
+      }
     },
     {
       "path": "studio-native/docs/KIMI-EXPERT-PREFLIGHT.md",
@@ -2547,8 +2559,8 @@
       "current": {
         "path": "studio-native/docs/RUN-LEDGER.md",
         "mode": "100644",
-        "size": 17629,
-        "sha": "ca08cebc77e7997591915b54c118c443b641def7"
+        "size": 17641,
+        "sha": "65be7ce6e34437e1c428f56f76a6e5efe9fe41f1"
       }
     },
     {
@@ -2611,7 +2623,13 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "preserve-exact"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/packaging/USAGE.txt",
+        "mode": "100644",
+        "size": 1194,
+        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+      }
     },
     {
       "path": "studio-native/packaging/build-deb.sh",
@@ -2625,7 +2643,13 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "preserve-exact"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/packaging/build-windows.sh",
+        "mode": "100755",
+        "size": 3209,
+        "sha": "2fdb30de4d4a8c617ad024097fd5651d015a32fa"
+      }
     },
     {
       "path": "studio-native/packaging/bundle-common.sh",
@@ -4234,8 +4258,8 @@
       "current": {
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
-        "size": 13913,
-        "sha": "560192f6bfe54a10bd97038dc0f2a945444e2be7"
+        "size": 13903,
+        "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
       }
     },
     {
@@ -4254,8 +4278,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 27045,
-        "sha": "c9e92701593ce5ce64b77e7661eb2cedde35bbb9"
+        "size": 27763,
+        "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e"
       }
     },
     {
@@ -4281,8 +4305,8 @@
       "current": {
         "path": "docs/REPOSITORY-INTEGRATION.md",
         "mode": "100644",
-        "size": 3895,
-        "sha": "61629b661d4268c99d3c54c0cb2808fedd633522"
+        "size": 3903,
+        "sha": "49b08c263d45540d1ab0075bcbcc599baf72dcf8"
       }
     },
     {
@@ -4429,8 +4453,8 @@
       "current": {
         "path": "studio-native/README.md",
         "mode": "100644",
-        "size": 26698,
-        "sha": "b6b8c2eb0e3cffd06f50bd4b936bcb09c6044149"
+        "size": 27086,
+        "sha": "6dca97bb72df5b02759b00c4d968976c7303c27b"
       }
     },
     {
@@ -4471,7 +4495,7 @@
         "path": "studio-native/docs/CI.md",
         "mode": "100644",
         "size": 2490,
-        "sha": "11c038dae1471ed0b94a13ab4b5484c32008c149"
+        "sha": "c2916996759e52026bf4ccc53203fe1fdb1ebb82"
       }
     },
     {
@@ -4604,14 +4628,26 @@
       "sha": "73377fd7429bed40bc955d96d5901d704077f3cf",
       "mode": "100644",
       "size": 4216,
-      "decision": "exact-accepted-native"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/docs/INSTALLING.md",
+        "mode": "100644",
+        "size": 4199,
+        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+      }
     },
     {
       "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
       "sha": "481911e2e7bfc87b61d4d9ffee0921b4e4c7e41c",
       "mode": "100644",
       "size": 12442,
-      "decision": "exact-accepted-native"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
+        "mode": "100644",
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
+      }
     },
     {
       "path": "studio-native/docs/KIMI-EXPERT-PREFLIGHT.md",
@@ -5103,8 +5139,8 @@
       "current": {
         "path": "studio-native/docs/RECENT-VERIFIED-RUNS.md",
         "mode": "100644",
-        "size": 6685,
-        "sha": "7ff0b1d244b1c4226994a6beab87bf19962107d6"
+        "size": 6672,
+        "sha": "8583e0d3218a23a128361004366bc9bc2793764e"
       }
     },
     {
@@ -5151,8 +5187,8 @@
       "current": {
         "path": "studio-native/docs/RUN-LEDGER.md",
         "mode": "100644",
-        "size": 17629,
-        "sha": "ca08cebc77e7997591915b54c118c443b641def7"
+        "size": 17641,
+        "sha": "65be7ce6e34437e1c428f56f76a6e5efe9fe41f1"
       }
     },
     {
@@ -5229,7 +5265,13 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "exact-accepted-native"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/packaging/USAGE.txt",
+        "mode": "100644",
+        "size": 1194,
+        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+      }
     },
     {
       "path": "studio-native/packaging/build-deb.sh",
@@ -5243,7 +5285,13 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "exact-accepted-native"
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "current": {
+        "path": "studio-native/packaging/build-windows.sh",
+        "mode": "100755",
+        "size": 3209,
+        "sha": "2fdb30de4d4a8c617ad024097fd5651d015a32fa"
+      }
     },
     {
       "path": "studio-native/packaging/bundle-common.sh",
@@ -9193,8 +9241,8 @@
         {
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
-          "size": 13913,
-          "sha": "560192f6bfe54a10bd97038dc0f2a945444e2be7"
+          "size": 13903,
+          "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
         }
       ]
     },
@@ -9554,8 +9602,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 27045,
-          "sha": "c9e92701593ce5ce64b77e7661eb2cedde35bbb9"
+          "size": 27763,
+          "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e"
         }
       ]
     },
@@ -10164,8 +10212,8 @@
         {
           "path": "package.json",
           "mode": "100644",
-          "size": 1552,
-          "sha": "b9e176ffc08bf779423e774eba56c7f54978b129"
+          "size": 1579,
+          "sha": "37f248a5b575ad26d83d2466f86ea77f874538de"
         }
       ]
     },
@@ -10710,8 +10758,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 5213,
-          "sha": "b4ac505dbb5f921976e751f6a38e038309b2636c"
+          "size": 5206,
+          "sha": "b27d43c985cf723d73261ba8cac126a3a44b9cd0"
         }
       ]
     },
@@ -12018,20 +12066,20 @@
     {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
-      "size": 4911,
-      "sha": "33e623f4c48ba12458e3a443189c86b88e0014c1"
+      "size": 3177,
+      "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
     },
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
-      "size": 7938,
-      "sha": "dd43faa32fa040b9e34feb33d886552b2cf2fb7a"
+      "size": 7926,
+      "sha": "0d098f7a02c824821ba5c02049184be3dccc78f1"
     },
     {
       "path": "docs/ARCHIVE-PROVENANCE.md",
       "mode": "100644",
-      "size": 4791,
-      "sha": "e4af0dd9d0bb070a9a73bee7e776d2ec7990558f"
+      "size": 5048,
+      "sha": "1be4fbeeb8ca486a8c1ca21f78389a1918d09f59"
     },
     {
       "path": "docs/BROWSER-EXACT-BYTE-ADDRESS.md",
@@ -12096,14 +12144,14 @@
     {
       "path": "docs/FULL-INTEGRATION.md",
       "mode": "100644",
-      "size": 10406,
-      "sha": "3fe9be3f7a1fc6b9a70f74bead958b820cdc9131"
+      "size": 10434,
+      "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
     },
     {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
       "mode": "100644",
-      "size": 6086,
-      "sha": "2336e67cf55ca87695cdca2cb2b538417b653b27"
+      "size": 6097,
+      "sha": "81580d0d1aa3477b37199f8606bad23d91a9ca23"
     },
     {
       "path": "docs/QA-BROWSER-EXACT-BYTE-ADDRESS.json",
@@ -12168,20 +12216,20 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7861,
-      "sha": "0ae9709b724bccda527ca41e6b055a88067f1290"
+      "size": 7594,
+      "sha": "047564039b7b4bfd64b88e9c28bb6aab56f7d4f1"
     },
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 4120,
-      "sha": "1450aa23b5ec83abf6f95502032900637b277c11"
+      "size": 4453,
+      "sha": "2aa4ef79b5e26e82bf7c0feee32a8e1d3ea04f4b"
     },
     {
       "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
       "mode": "100644",
-      "size": 14411,
-      "sha": "311f11f3f9ffab434d1a8f3d3dd949e0659bb71f"
+      "size": 14393,
+      "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
     },
     {
       "path": "docs/history/weightsmith-browser/README.md",
@@ -12337,7 +12385,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "15cf4f9436c38a57b1aa3022ce2771f0e4a858e3"
+      "sha": "ae63f143452f582d66b4f1cd2d29ed289d26cc09"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",
@@ -12560,6 +12608,24 @@
       "mode": "100644",
       "size": 3503,
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11357,
+      "sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3177,
+      "sha": "07ea16b0498390cbe943b7861f460e42fba22fc8"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

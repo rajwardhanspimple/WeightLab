@@ -1,4 +1,4 @@
-WeightLab Studio • private native preview
+WeightLab Studio • native CI preview
 
 Windows x64: extract the complete archive to a writable folder before opening
 WeightLabStudio.exe. The optional weightlab-studio.exe is the console entry.
@@ -12,7 +12,9 @@ Choose Open checkpoint. The fixtures folder contains synthetic controls only;
 no trained checkpoint is included. No account, network access or Python is
 required by the installed application. Work with your own local model files.
 Your original file is not modified. Expert staging refuses existing paths.
-Windows packages are private unsigned previews, not public signed installers.
+Windows CI packages are unsigned previews, not maintained signed releases.
+Source-license scope: see the public repository's LICENSE and LICENSING.md;
+runtime libraries retain their separate terms.
 Do not disable OS protections for this preview.
 
 Offline reference: docs/COMMANDS.md and docs/RUN-LEDGER.md. In Studio use
