@@ -84,7 +84,7 @@ export interface EvalReceiptLayerTelemetry {
   expertCount: number;
   topK: number;
   routedTokens: number;
-  routingFrequencies: number[];
+  routingFrequencies?: number[];
   activationSummary: {
     meanOutputRms: number;
     baseOutputRms: number;
@@ -312,15 +312,18 @@ function parseLayerTelemetry(raw: unknown): EvalReceiptLayerTelemetry[] {
     const expertCount = reqInt(item.expertCount, 1, 4096, `${p}.expertCount`);
     const topK = reqInt(item.topK, 1, expertCount, `${p}.topK`);
     const routedTokens = reqInt(item.routedTokens, 0, Number.MAX_SAFE_INTEGER, `${p}.routedTokens`);
-    req(
-      Array.isArray(item.routingFrequencies) && item.routingFrequencies.length === expertCount,
-      `${p}.routingFrequencies length must equal expertCount (${expertCount})`,
-    );
-    const routingFrequencies = item.routingFrequencies.map((v, i) => {
-      const n = reqNum(v, `${p}.routingFrequencies[${i}]`);
-      req(n >= 0 && n <= 1.000001, `${p}.routingFrequencies[${i}] out of [0,1]`);
-      return n;
-    });
+    let routingFrequencies: number[] | undefined;
+    if (item.routingFrequencies !== undefined && item.routingFrequencies !== null) {
+      req(
+        Array.isArray(item.routingFrequencies) && item.routingFrequencies.length === expertCount,
+        `${p}.routingFrequencies length must equal expertCount (${expertCount})`,
+      );
+      routingFrequencies = item.routingFrequencies.map((v, i) => {
+        const n = reqNum(v, `${p}.routingFrequencies[${i}]`);
+        req(n >= 0 && n <= 1.000001, `${p}.routingFrequencies[${i}] out of [0,1]`);
+        return n;
+      });
+    }
     req(isObj(item.activationSummary), `${p}.activationSummary must be an object`);
     const act = item.activationSummary;
     const activationSummary = {
@@ -359,7 +362,7 @@ function parseLayerTelemetry(raw: unknown): EvalReceiptLayerTelemetry[] {
       expertCount,
       topK,
       routedTokens,
-      routingFrequencies,
+      ...(routingFrequencies !== undefined ? { routingFrequencies } : {}),
       activationSummary,
       ...(expertMetrics ? { expertMetrics } : {}),
     };

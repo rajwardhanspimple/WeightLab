@@ -512,6 +512,8 @@ function checkBlobRef(v: unknown, path: string, errors: string[]): void {
         errors.push(`${path}.byteLength: expected ${elemCount * 4} bytes for f32le shape ${JSON.stringify(v.shape)}, got ${byteLength}`);
       } else if (v.kind === 'f64le' && byteLength !== elemCount * 8) {
         errors.push(`${path}.byteLength: expected ${elemCount * 8} bytes for f64le shape ${JSON.stringify(v.shape)}, got ${byteLength}`);
+      } else if (v.kind === 'safetensors' && byteLength !== elemCount * 4 && byteLength !== elemCount * 8) {
+        errors.push(`${path}.byteLength: expected ${elemCount * 4} (F32) or ${elemCount * 8} (F64) bytes for safetensors shape ${JSON.stringify(v.shape)}, got ${byteLength}`);
       }
     }
   }
@@ -1075,6 +1077,12 @@ export async function resolveByotBinaryBlob(
     return source.readSlice(start, start + length);
   };
 
+  const totalBytes = source instanceof Uint8Array ? source.byteLength : source.size;
+  const elemCount = blobRef.shape.reduce((a, b) => a * b, 1);
+  if (!Number.isSafeInteger(elemCount) || elemCount < 1) {
+    throw new ByotTelemetryError(`Invalid blob shape ${JSON.stringify(blobRef.shape)} for ${blobRef.file}`);
+  }
+
   let payload: Uint8Array;
   let dtypeKind: 'f32le' | 'f64le' = blobRef.kind === 'f64le' ? 'f64le' : 'f32le';
 
@@ -1085,22 +1093,52 @@ export async function resolveByotBinaryBlob(
     if (!Number.isSafeInteger(headerLen) || headerLen <= 0 || headerLen > 64 * 1024 * 1024) {
       throw new ByotTelemetryError(`Invalid SafeTensors header length ${headerLen} in ${blobRef.file}`);
     }
+    const dataSectionStart = 8 + headerLen;
+    if (dataSectionStart > totalBytes) {
+      throw new ByotTelemetryError(
+        `SafeTensors header (${dataSectionStart} bytes) exceeds sidecar size (${totalBytes} bytes) in ${blobRef.file}`,
+      );
+    }
+    const dataSectionLength = totalBytes - dataSectionStart;
     const headerBytes = await readRange(8, headerLen);
-    const header = JSON.parse(new TextDecoder().decode(headerBytes)) as Record<
-      string,
-      { dtype?: string; shape?: number[]; data_offsets?: [number, number] }
-    >;
+    let header: Record<string, { dtype?: string; shape?: unknown; data_offsets?: unknown }>;
+    try {
+      const parsedHeader = JSON.parse(new TextDecoder().decode(headerBytes));
+      if (!isRecord(parsedHeader)) {
+        throw new Error('header is not a JSON object');
+      }
+      header = parsedHeader as Record<string, { dtype?: string; shape?: unknown; data_offsets?: unknown }>;
+    } catch (err) {
+      throw new ByotTelemetryError(
+        `Invalid SafeTensors JSON header in ${blobRef.file}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     const tensorName = blobRef.tensorName ?? '';
     const entry = header[tensorName];
-    if (!entry || !Array.isArray(entry.data_offsets) || entry.data_offsets.length !== 2) {
+    if (!isRecord(entry) || !Array.isArray(entry.data_offsets) || entry.data_offsets.length !== 2) {
       throw new ByotTelemetryError(`Tensor ${JSON.stringify(tensorName)} not found in SafeTensors sidecar ${blobRef.file}`);
     }
     const [relStart, relEnd] = entry.data_offsets;
-    const dataStart = 8 + headerLen + relStart;
-    const dataLen = relEnd - relStart;
-    if (dataLen !== blobRef.byteLength) {
+    if (
+      typeof relStart !== 'number' ||
+      !Number.isSafeInteger(relStart) ||
+      relStart < 0 ||
+      typeof relEnd !== 'number' ||
+      !Number.isSafeInteger(relEnd) ||
+      relEnd < relStart ||
+      relEnd > dataSectionLength
+    ) {
       throw new ByotTelemetryError(
-        `SafeTensors tensor ${JSON.stringify(tensorName)} byte length ${dataLen} != declared ${blobRef.byteLength}`,
+        `Invalid SafeTensors data_offsets [${String(relStart)}, ${String(relEnd)}] for ${JSON.stringify(tensorName)} in ${blobRef.file} (data section ${dataSectionLength} bytes)`,
+      );
+    }
+    if (
+      !Array.isArray(entry.shape) ||
+      entry.shape.length !== blobRef.shape.length ||
+      entry.shape.some((d, idx) => typeof d !== 'number' || !Number.isInteger(d) || d !== blobRef.shape[idx])
+    ) {
+      throw new ByotTelemetryError(
+        `SafeTensors tensor ${JSON.stringify(tensorName)} shape ${JSON.stringify(entry.shape)} != declared ${JSON.stringify(blobRef.shape)}`,
       );
     }
     if (entry.dtype === 'F64') dtypeKind = 'f64le';
@@ -1108,9 +1146,34 @@ export async function resolveByotBinaryBlob(
     else {
       throw new ByotTelemetryError(`Unsupported SafeTensors sidecar dtype ${String(entry.dtype)}; expected F32 or F64`);
     }
-    payload = await readRange(dataStart, dataLen);
+    const bytesPerElem = dtypeKind === 'f64le' ? 8 : 4;
+    const dataLen = relEnd - relStart;
+    if (dataLen !== elemCount * bytesPerElem) {
+      throw new ByotTelemetryError(
+        `SafeTensors tensor ${JSON.stringify(tensorName)} byte length ${dataLen} != shape ${JSON.stringify(blobRef.shape)} * ${bytesPerElem} (${elemCount * bytesPerElem})`,
+      );
+    }
+    if (dataLen !== blobRef.byteLength) {
+      throw new ByotTelemetryError(
+        `SafeTensors tensor ${JSON.stringify(tensorName)} byte length ${dataLen} != declared ${blobRef.byteLength}`,
+      );
+    }
+    payload = await readRange(dataSectionStart + relStart, dataLen);
   } else {
+    const bytesPerElem = dtypeKind === 'f64le' ? 8 : 4;
+    if (blobRef.byteLength !== elemCount * bytesPerElem) {
+      throw new ByotTelemetryError(
+        `Binary sidecar ${blobRef.file} byteLength ${blobRef.byteLength} != shape ${JSON.stringify(blobRef.shape)} * ${bytesPerElem} (${elemCount * bytesPerElem})`,
+      );
+    }
     payload = await readRange(blobRef.byteOffset, blobRef.byteLength);
+  }
+
+  const bytesPerElem = dtypeKind === 'f64le' ? 8 : 4;
+  if (payload.byteLength !== elemCount * bytesPerElem) {
+    throw new ByotTelemetryError(
+      `Binary sidecar ${blobRef.file} payload length ${payload.byteLength} != expected ${elemCount * bytesPerElem}`,
+    );
   }
 
   const actualSha = sha256BytesHex(payload);
@@ -1119,8 +1182,6 @@ export async function resolveByotBinaryBlob(
       `Binary sidecar SHA-256 mismatch for ${blobRef.file}@${blobRef.byteOffset}: expected ${blobRef.sha256}, got ${actualSha}`,
     );
   }
-
-  const elemCount = blobRef.shape.reduce((a, b) => a * b, 1);
   if (dtypeKind === 'f64le') {
     const out = new Float64Array(elemCount);
     const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
@@ -1442,30 +1503,15 @@ function mergeByotV2(b: ByotTelemetryV2, inc: ByotTelemetryV2): ByotMergeResult 
   return { merged, replacedLayers: [...replaced].sort((x, y) => x - y) };
 }
 
-function liftV1ToV2(v1: ByotTelemetryV1, provenance: ByotProvenance): ByotTelemetryV2 {
-  const imatrices: ByotImatrixEntry[] = [];
-  if (v1.imatrix) imatrices.push(v1.imatrix);
-  if (v1.imatrices) imatrices.push(...v1.imatrices);
-  return {
-    version: BYOT_V2_VERSION,
-    kind: BYOT_KIND,
-    ...(v1.source !== undefined ? { source: v1.source } : {}),
-    ...(v1.createdAt !== undefined ? { createdAt: v1.createdAt } : {}),
-    provenance,
-    ...(v1.hopeF ? { hopeF: [v1.hopeF] } : {}),
-    ...(v1.reapSaliency ? { reapSaliency: [v1.reapSaliency] } : {}),
-    ...(imatrices.length > 0 ? { imatrices } : {}),
-    ...(v1.localHessianBlocks ? { localHessianBlocks: [v1.localHessianBlocks] } : {}),
-  };
-}
-
 /**
  * Merges `incoming` onto `base` (both validated; fresh deep copies are made,
  * inputs are never mutated or aliased).
  *
- * - BYOT v2 + v2 (or v1 + v2): merges distinct layers cleanly across all per-layer
- *   arrays (`hopeF`, `reapSaliency`, `imatrices`, `localHessianBlocks`, `pairedActivations`,
+ * - BYOT v2 + v2: merges distinct layers cleanly across all per-layer arrays
+ *   (`hopeF`, `reapSaliency`, `imatrices`, `localHessianBlocks`, `pairedActivations`,
  *   `sidecarFiles`) while failing closed on checkpoint/dataset SHA-256 conflicts.
+ * - BYOT v1 + v2 (or v2 + v1): rejected with ByotTelemetryError so unverified v1
+ *   records are never stamped with a v2 bundle's cryptographic provenance.
  * - BYOT v1 + v1: preserves exact v1 backward compatibility (same-layer replacement;
  *   differing-layer hopeF/reapSaliency throws ByotTelemetryError).
  */
@@ -1484,11 +1530,11 @@ export function mergeByotTelemetry(base: ByotTelemetry, incoming: ByotTelemetry)
   if (isByotV2(b) && isByotV2(inc)) {
     return mergeByotV2(b, inc);
   }
-  if (isByotV2(b) && !isByotV2(inc)) {
-    return mergeByotV2(b, liftV1ToV2(inc, b.provenance));
-  }
-  if (!isByotV2(b) && isByotV2(inc)) {
-    return mergeByotV2(liftV1ToV2(b, inc.provenance), inc);
+  if (isByotV2(b) !== isByotV2(inc)) {
+    throw new ByotTelemetryError(
+      'mergeByotTelemetry: cannot merge unverified BYOT v1 telemetry with a provenance-bound BYOT v2 bundle ' +
+      '(v1 lacks cryptographic checkpoint/dataset provenance); re-export as BYOT v2 or merge v1+v1 separately',
+    );
   }
 
   // Both are BYOT v1 — preserve exact v1 semantics.

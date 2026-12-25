@@ -708,4 +708,298 @@ test('KL probe sampler shares identical neuron index sets across gate, up, and d
   );
 });
 
+test('expertEvaluator & SidecarReceiptReadout: withhold unverified receipts (identityPassed=false or identityAvailable=false) and reject unpaired/mismatched BYOT v2 baselines', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { SidecarReceiptReadout } = await import('../components/ExpertEvidenceWorkspace');
+  const { parseEvalReceipt } = await import('./evalReceipt');
+  const { AuthenticTelemetryRequiredError, evaluateCrossLayerKLTrend } = await import('./expertEvaluator');
+  const { sha256BytesHex } = await import('./sha256');
+
+  const hex64 = (s: string) => sha256BytesHex(new TextEncoder().encode(s));
+  const cfgSha = hex64('cfg');
+  const shardSha = hex64('shard');
+  const dsSha = hex64('dataset');
+
+  const makeReceiptPayload = (identityControl: Record<string, unknown>, includeIdentityArm: boolean) => ({
+    format: 'weightlab.expert-eval-report.v1',
+    status: 'scored',
+    evidence: 'model-output',
+    experiment: {
+      dataset: { id: 'wikitext' },
+      runtime: { id: 'transformers' },
+      provenance: 'local sidecar',
+      inputSha256: dsSha,
+    },
+    identityControl,
+    checkpointProvenance: {
+      baseline: { configSha256: cfgSha, shardHashes: { 's0.safetensors': shardSha } },
+      candidate: { configSha256: cfgSha, shardHashes: { 's0.safetensors': shardSha } },
+      datasetSha256: dsSha,
+    },
+    quality: {
+      kind: 'causal-target-logprobs',
+      gainUnit: 'nats per scored token (reference NLL minus treatment NLL)',
+      uncertainty: { method: 'paired-normal', confidence: 0.95, multiplicityAdjusted: false },
+      overall: {
+        independentGroups: 4,
+        scoredTokens: 200,
+        arms: {
+          baseline: { meanNll: 2.0, perplexity: Math.exp(2.0) },
+          ...(includeIdentityArm ? { identity: { meanNll: 2.0, perplexity: Math.exp(2.0) } } : {}),
+          candidate: { meanNll: 1.9, perplexity: Math.exp(1.9) },
+        },
+        contrasts: [
+          {
+            treatment: 'candidate',
+            reference: 'baseline',
+            gain: 0.1,
+            confidenceInterval: [0.05, 0.15],
+            limitation: null,
+          },
+        ],
+      },
+      domains: [],
+    },
+    layerTelemetry: [
+      {
+        layerIndex: 0,
+        expertCount: 2,
+        topK: 1,
+        routedTokens: 64,
+        routingFrequencies: [0.6, 0.4],
+        activationSummary: {
+          meanOutputRms: 0.9,
+          baseOutputRms: 1.0,
+          meanCosineSimilarity: 0.88,
+          meanKlDivergence: 0.05,
+        },
+      },
+    ],
+  });
+
+  const verifiedReceipt = parseEvalReceipt(
+    makeReceiptPayload({ available: true, passed: true, groups: 4, mismatchingGroups: 0 }, true),
+  );
+  const failedReceipt = parseEvalReceipt(
+    makeReceiptPayload({ available: true, passed: false, groups: 4, mismatchingGroups: 2 }, true),
+  );
+  const unavailableReceipt = parseEvalReceipt(
+    makeReceiptPayload({ available: false, passed: false, groups: 4, mismatchingGroups: 4 }, false),
+  );
+
+  // 1. UI rendering check via SidecarReceiptReadout
+  const verifiedHtml = renderToStaticMarkup(createElement(SidecarReceiptReadout, { receipt: verifiedReceipt }));
+  assert.match(verifiedHtml, /data-testid="sidecar-receipt-verified-badge"/);
+  assert.match(verifiedHtml, /data-testid="sidecar-receipt-contrasts"/);
+  assert.match(verifiedHtml, /data-testid="sidecar-receipt-layer-telemetry"/);
+
+  const failedHtml = renderToStaticMarkup(createElement(SidecarReceiptReadout, { receipt: failedReceipt }));
+  assert.doesNotMatch(failedHtml, /data-testid="sidecar-receipt-verified-badge"/);
+  assert.doesNotMatch(failedHtml, /data-testid="sidecar-receipt-contrasts"/);
+  assert.doesNotMatch(failedHtml, /data-testid="sidecar-receipt-layer-telemetry"/);
+  assert.match(failedHtml, /data-testid="sidecar-receipt-identity-failed"/);
+  assert.match(failedHtml, /Identity Control Failed/);
+  assert.match(failedHtml, /data-testid="sidecar-receipt-contrasts-withheld"/);
+
+  const unavailableHtml = renderToStaticMarkup(createElement(SidecarReceiptReadout, { receipt: unavailableReceipt }));
+  assert.doesNotMatch(unavailableHtml, /data-testid="sidecar-receipt-verified-badge"/);
+  assert.doesNotMatch(unavailableHtml, /data-testid="sidecar-receipt-contrasts"/);
+  assert.doesNotMatch(unavailableHtml, /data-testid="sidecar-receipt-layer-telemetry"/);
+  assert.match(unavailableHtml, /data-testid="sidecar-receipt-identity-unavailable"/);
+  assert.match(unavailableHtml, /Identity Control Skipped\/Unavailable/);
+  assert.match(unavailableHtml, /data-testid="sidecar-receipt-contrasts-withheld"/);
+
+  // 2. Evaluator check: failed & unavailable receipts must NOT be consumed as verified layerTelemetry
+  const expertCount = 2;
+  const dim = 16;
+  const makeT = (name: string): TensorRecord => {
+    const rawBytes = new Uint8Array(expertCount * dim * dim * 4);
+    return {
+      name,
+      dtype: 'F32',
+      physicalShape: [dim, dim, expertCount],
+      logicalShape: [expertCount, dim, dim],
+      elementCount: expertCount * dim * dim,
+      byteOffset: 0,
+      relativeOffset: 0,
+      byteLength: rawBytes.byteLength,
+      layerIndex: 0,
+      role: 'moe_expert',
+      group: 'ffn',
+      isRawOnly: false,
+      rawBytes,
+    };
+  };
+  const routerTensor: TensorRecord = {
+    name: 'blk.0.ffn_gate_inp.weight',
+    dtype: 'F32',
+    physicalShape: [dim, expertCount],
+    logicalShape: [expertCount, dim],
+    elementCount: expertCount * dim,
+    byteOffset: 0,
+    relativeOffset: 0,
+    byteLength: expertCount * dim * 4,
+    layerIndex: 0,
+    role: 'moe_router',
+    group: 'ffn',
+    isRawOnly: false,
+    rawBytes: new Uint8Array(expertCount * dim * 4),
+  };
+  const model: UnifiedModel = {
+    id: 'test-moe',
+    fileName: 'test-moe.gguf',
+    format: 'gguf',
+    formatVersion: '3',
+    byteSize: 1024,
+    arch: 'qwen3moe',
+    alignment: 32,
+    endianness: 'le',
+    isReadOnly: false,
+    warnings: [],
+    layoutFlags: [],
+    metadata: [],
+    tensors: [
+      makeT('blk.0.ffn_gate_exps.weight'),
+      makeT('blk.0.ffn_up_exps.weight'),
+      makeT('blk.0.ffn_down_exps.weight'),
+      routerTensor,
+    ],
+    byteMapSegments: [],
+    graph: { nodes: [], edges: [] },
+    totalParams: 1024,
+  };
+  const moeArch = extractMoEArchitecture(model);
+  assert.ok(moeArch);
+
+  // Verified receipt works
+  const okReport = await evaluateLayerExpertsKL({
+    activeModel: model,
+    moeArch,
+    layerIndex: 0,
+    baselineModel: null,
+    evalReceipt: verifiedReceipt,
+  });
+  assert.equal(okReport.probeConfig.evidenceSource, 'eval_receipt');
+
+  // Failed and unavailable receipts must be withheld -> AuthenticTelemetryRequiredError
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: model,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        evalReceipt: failedReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+  await assert.rejects(
+    () =>
+      evaluateLayerExpertsKL({
+        activeModel: model,
+        moeArch,
+        layerIndex: 0,
+        baselineModel: null,
+        evalReceipt: unavailableReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+  await assert.rejects(
+    () =>
+      evaluateCrossLayerKLTrend({
+        activeModel: model,
+        moeArch,
+        baselineModel: null,
+        evalReceipt: failedReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+  await assert.rejects(
+    () =>
+      evaluateCrossLayerKLTrend({
+        activeModel: model,
+        moeArch,
+        baselineModel: null,
+        evalReceipt: unavailableReceipt,
+      }),
+    AuthenticTelemetryRequiredError,
+  );
+
+  // 3. Missing or length-mismatched BYOT v2 baseline activations must never fall back to refFlat = candFlat (KL=0, cos=1)
+  const makeByotV2 = (pairedActivations: Array<Record<string, unknown>>) => ({
+    version: 2 as const,
+    kind: 'weightlab-byot' as const,
+    provenance: {
+      checkpoint: { configSha256: cfgSha, shardHashes: { 's0.safetensors': shardSha } },
+      dataset: { datasetId: 'wikitext', inputSha256: dsSha },
+    },
+    pairedActivations,
+  });
+
+  const warnings: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '));
+  };
+  try {
+    // Missing baselineSamples
+    await assert.rejects(
+      () =>
+        evaluateLayerExpertsKL({
+          activeModel: model,
+          moeArch,
+          layerIndex: 0,
+          baselineModel: null,
+          byotTelemetry: makeByotV2([
+            {
+              layerIndex: 0,
+              tensorName: 'model.layers.0.mlp',
+              samples: [
+                [0.5, -0.2, 0.8, 0.1],
+                [-0.3, 0.4, 0.2, 0.9],
+              ],
+            },
+          ]) as never,
+        }),
+      AuthenticTelemetryRequiredError,
+    );
+    assert.ok(
+      warnings.some((w) => /missing baseline/i.test(w)),
+      `Expected diagnostic warning for missing baseline, got: ${warnings.join(' | ')}`,
+    );
+
+    // Length-mismatched baselineSamples
+    warnings.length = 0;
+    await assert.rejects(
+      () =>
+        evaluateLayerExpertsKL({
+          activeModel: model,
+          moeArch,
+          layerIndex: 0,
+          baselineModel: null,
+          byotTelemetry: makeByotV2([
+            {
+              layerIndex: 0,
+              tensorName: 'model.layers.0.mlp',
+              samples: [
+                [0.5, -0.2, 0.8, 0.1],
+                [-0.3, 0.4, 0.2, 0.9],
+              ],
+              baselineSamples: [[0.5, -0.2, 0.8, 0.1]],
+            },
+          ]) as never,
+        }),
+      AuthenticTelemetryRequiredError,
+    );
+    assert.ok(
+      warnings.some((w) => /baseline activation length/i.test(w)),
+      `Expected diagnostic warning for length mismatch, got: ${warnings.join(' | ')}`,
+    );
+  } finally {
+    console.warn = origWarn;
+  }
+});
+
+
 

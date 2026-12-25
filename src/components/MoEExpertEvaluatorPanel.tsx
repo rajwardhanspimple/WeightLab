@@ -654,7 +654,7 @@ export function MoEExpertEvaluatorPanel({
                 )}
                 {evalReceipt && (
                   <div>
-                    Receipt ({evalReceiptFileName ?? evalReceipt.dataset}): {evalReceipt.dataset} · {evalReceipt.layerTelemetry.length}L · identity {evalReceipt.identityPassed ? 'PASS' : 'FAIL'}
+                    Receipt ({evalReceiptFileName ?? evalReceipt.dataset}): {evalReceipt.dataset} · {evalReceipt.layerTelemetry.length}L · identity {evalReceipt.identityAvailable ? (evalReceipt.identityPassed ? 'PASS' : 'FAIL') : 'UNAVAILABLE'}
                   </div>
                 )}
               </div>

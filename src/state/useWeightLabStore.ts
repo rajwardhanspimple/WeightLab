@@ -423,10 +423,13 @@ export function useWeightLabStore() {
       if (!options?.preserveMoexVault) {
         setMoexSessionVault([]);
       }
-      // BYOT telemetry is calibrated against the previous checkpoint — never carry
-      // its HOPE F / REAP layers across a model switch.
+      // BYOT telemetry, sidecar blobs, and evaluation receipts are calibrated against the
+      // previous checkpoint — never carry them across a model switch.
       setByotTelemetry(null);
       setByotReport(null);
+      setByotSidecarBlobs(new Map());
+      setEvalReceipt(null);
+      setEvalReceiptFileName(null);
       setMetadataState(loaded.metadata.map((m) => ({ ...m })));
       setJournal([]);
       setRedoStack([]);

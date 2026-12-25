@@ -62,8 +62,10 @@ EvidenceReport readEvidence(const QString&path){
             require(!seenLayers.contains(layerIdx),"Duplicate layerIndex in layerTelemetry");seenLayers.insert(layerIdx);
             int ec=int(integer(lt["expertCount"],1,4096,"layerTelemetry expertCount"));
             integer(lt["topK"],1,ec,"layerTelemetry topK");
-            require(lt["routingFrequencies"].isArray()&&lt["routingFrequencies"].toArray().size()==ec,"layerTelemetry routingFrequencies length mismatch");
-            for(const auto&fv:lt["routingFrequencies"].toArray()){double f=num(fv);require(f>=0&&f<=1.000001,"Invalid routing frequency");}
+            if(lt.contains("routingFrequencies")&&!lt["routingFrequencies"].isNull()){
+                require(lt["routingFrequencies"].isArray()&&lt["routingFrequencies"].toArray().size()==ec,"layerTelemetry routingFrequencies length mismatch");
+                for(const auto&fv:lt["routingFrequencies"].toArray()){double f=num(fv);require(f>=0&&f<=1.000001,"Invalid routing frequency");}
+            }
             require(lt["activationSummary"].isObject(),"Missing layerTelemetry activationSummary");
             auto act=lt["activationSummary"].toObject();
             require(num(act["meanOutputRms"])>=0&&num(act["baseOutputRms"])>=0&&num(act["meanKlDivergence"])>=0,"Invalid layerTelemetry activationSummary");

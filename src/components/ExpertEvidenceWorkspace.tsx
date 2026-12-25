@@ -105,6 +105,197 @@ export function ExpertEvidenceReadout({ view }: { view: ExpertEvidenceView }) {
   );
 }
 
+export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceipt }) {
+  const isIdentityVerified = receipt.identityAvailable && receipt.identityPassed;
+  return (
+    <div
+      className="space-y-3"
+      data-testid={isIdentityVerified ? 'sidecar-receipt-verified' : 'sidecar-receipt-unverified'}
+    >
+      {isIdentityVerified ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#10B981]/50 bg-[#064E3B]/25 px-3 py-2 text-xs"
+          data-testid="sidecar-receipt-verified-badge"
+        >
+          <div className="flex items-center gap-2 font-semibold text-[#A7F3D0]">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+            <span>
+              Verified {receipt.format} · {receipt.dataset} ({receipt.runtime})
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-[#6EE7B7]">
+            Identity control: PASS ({receipt.identityGroups} groups)
+          </span>
+        </div>
+      ) : !receipt.identityAvailable ? (
+        <div
+          role="alert"
+          data-testid="sidecar-receipt-identity-unavailable"
+          className="flex items-start gap-2 rounded border border-[#F59E0B]/60 bg-[#422006]/40 px-3 py-2 text-xs text-[#FDE68A]"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-semibold text-[#FCD34D]">
+              Identity Control Skipped/Unavailable — contrasts withheld
+            </div>
+            <div className="text-[11px] text-[#FDE68A]/90">
+              {receipt.format} · {receipt.dataset} ({receipt.runtime}) · Identity arm was not evaluated independently ({receipt.identityGroups} groups). Paired contrasts and layer telemetry are withheld.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          role="alert"
+          data-testid="sidecar-receipt-identity-failed"
+          className="flex items-start gap-2 rounded border border-[#EF4444]/60 bg-[#450A0A]/40 px-3 py-2 text-xs text-[#FECACA]"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-semibold text-[#FCA5A5]">
+              Identity Control Failed — contrasts withheld
+            </div>
+            <div className="text-[11px] text-[#FECACA]/90">
+              {receipt.format} · {receipt.dataset} ({receipt.runtime}) · {receipt.identityMismatches}/{receipt.identityGroups} mismatching groups. Paired contrasts and layer telemetry are withheld.
+            </div>
+          </div>
+        </div>
+      )}
+
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded bg-[#080E18] px-3 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Report SHA-256</dt>
+          <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.reportFileSha256}>
+            {receipt.reportFileSha256.slice(0, 16)}…
+          </dd>
+        </div>
+        <div className="rounded bg-[#080E18] px-3 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Dataset SHA-256</dt>
+          <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.inputSha256}>
+            {receipt.inputSha256.slice(0, 16)}…
+          </dd>
+        </div>
+        <div className="rounded bg-[#080E18] px-3 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Uncertainty</dt>
+          <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
+            {receipt.uncertaintyMethod} ({Math.round(receipt.confidence * 100)}%)
+          </dd>
+        </div>
+        <div className="rounded bg-[#080E18] px-3 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Layer telemetry</dt>
+          <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
+            {isIdentityVerified
+              ? `${receipt.layerTelemetry.length} layer${receipt.layerTelemetry.length === 1 ? '' : 's'}`
+              : 'Withheld (unverified identity)'}
+          </dd>
+        </div>
+      </dl>
+
+      {receipt.checkpointProvenance && (
+        <div className="rounded border border-[#263449] bg-[#0B111B] p-3 text-[11px] space-y-1.5">
+          <div className="font-semibold text-[#CBD5E1]">Verified checkpoint provenance</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 font-mono text-[#94A3B8]">
+            <div className="truncate" title={receipt.checkpointProvenance.baseline.configSha256}>
+              Baseline config: <span className="text-[#E2E8F0]">{receipt.checkpointProvenance.baseline.configSha256.slice(0, 16)}…</span> ({Object.keys(receipt.checkpointProvenance.baseline.shardHashes).length} shards)
+            </div>
+            <div className="truncate" title={receipt.checkpointProvenance.candidate.configSha256}>
+              Candidate config: <span className="text-[#E2E8F0]">{receipt.checkpointProvenance.candidate.configSha256.slice(0, 16)}…</span> ({Object.keys(receipt.checkpointProvenance.candidate.shardHashes).length} shards)
+            </div>
+          </div>
+        </div>
+      )}
+
+      {receipt.slices.map(slice => (
+        <div key={slice.name} className="space-y-2 rounded border border-[#263449] bg-[#0B111B] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F8FAFC]">Slice: {slice.name}</span>
+            <span className="font-mono text-[11px] text-[#94A3B8]">
+              {slice.independentGroups} groups · {slice.scoredTokens.toLocaleString()} scored tokens
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {Object.entries(slice.arms).map(([armName, arm]) => (
+              <div key={armName} className="rounded bg-[#080E18] px-3 py-2 text-xs">
+                <div className="font-mono text-[11px] text-[#94A3B8]">{armName}</div>
+                <div className="mt-1 font-mono tabular-nums text-[#F8FAFC]">
+                  NLL {arm.meanNll.toFixed(6)} · PPL {arm.perplexity.toFixed(4)}
+                </div>
+              </div>
+            ))}
+          </div>
+          {isIdentityVerified && slice.contrasts.length > 0 && (
+            <div className="space-y-1" data-testid="sidecar-receipt-contrasts">
+              <div className="text-[11px] font-semibold text-[#CBD5E1]">Paired gains (reference NLL − treatment NLL)</div>
+              {slice.contrasts.map((c, idx) => (
+                <div key={`${c.treatment}-${c.reference}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1.5 text-[11px]">
+                  <span className="font-mono text-[#CBD5E1]">{c.treatment} vs {c.reference}</span>
+                  <span className="font-mono tabular-nums text-[#F8FAFC]">{signed(c.gain)} nats</span>
+                  {c.confidenceInterval && (
+                    <span className="font-mono tabular-nums text-[#94A3B8]">
+                      [{signed(c.confidenceInterval[0])}, {signed(c.confidenceInterval[1])}]
+                    </span>
+                  )}
+                  {c.limitation && (
+                    <span className="font-mono text-[#FCD34D]">{c.limitation}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {!isIdentityVerified && slice.contrasts.length > 0 && (
+            <div
+              className="rounded bg-[#080E18] px-2.5 py-1.5 text-[11px] text-[#FCD34D]"
+              data-testid="sidecar-receipt-contrasts-withheld"
+            >
+              Paired contrasts withheld because identity control {receipt.identityAvailable ? 'failed' : 'was skipped/unavailable'}.
+            </div>
+          )}
+        </div>
+      ))}
+
+      {receipt.observedRoutes && (
+        <div className="rounded border border-[#263449] bg-[#0B111B] p-3 text-xs space-y-1.5">
+          <div className="font-semibold text-[#CBD5E1]">
+            Observed routing · Layer {receipt.observedRoutes.layer} · slot {receipt.observedRoutes.targetSlot} ({receipt.observedRoutes.expertCount} experts, top-{receipt.observedRoutes.topK})
+          </div>
+          <div className="space-y-1 text-[11px] font-mono text-[#94A3B8]">
+            {receipt.observedRoutes.slices.map(rs => (
+              <div key={rs.scope} className="flex flex-wrap gap-3">
+                <span className="text-[#E2E8F0]">{rs.scope}</span>
+                <span>{rs.routePositions.toLocaleString()} positions</span>
+                {Object.entries(rs.arms).map(([arm, m]) => (
+                  <span key={arm}>
+                    {arm}: occ {(m.targetTokenOccupancy * 100).toFixed(1)}%
+                    {m.normalizedLoadEntropy !== null ? ` · H=${m.normalizedLoadEntropy.toFixed(3)}` : ''}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isIdentityVerified && receipt.layerTelemetry.length > 0 && (
+        <details className="rounded border border-[#263449] bg-[#0B111B] p-3 text-xs" data-testid="sidecar-receipt-layer-telemetry">
+          <summary className="cursor-pointer font-semibold text-[#CBD5E1]">
+            Per-layer telemetry summary ({receipt.layerTelemetry.length} layers)
+          </summary>
+          <div className="mt-2 max-h-48 overflow-auto space-y-1 font-mono text-[11px]">
+            {receipt.layerTelemetry.map(lt => (
+              <div key={lt.layerIndex} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1">
+                <span className="text-[#E2E8F0]">Layer {lt.layerIndex}</span>
+                <span className="text-[#94A3B8]">{lt.routedTokens.toLocaleString()} tokens · {lt.expertCount} experts</span>
+                <span className="text-[#CBD5E1]">
+                  KL {lt.activationSummary.meanKlDivergence.toFixed(5)} · cos {lt.activationSummary.meanCosineSimilarity.toFixed(4)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function SidecarReceiptSection() {
   const [receipt, setReceipt] = useState<VerifiedEvalReceipt | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -182,140 +373,7 @@ function SidecarReceiptSection() {
         </div>
       )}
 
-      {receipt && (
-        <div className="space-y-3" data-testid="sidecar-receipt-verified">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#10B981]/50 bg-[#064E3B]/25 px-3 py-2 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-[#A7F3D0]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-              <span>
-                Verified {receipt.format} · {receipt.dataset} ({receipt.runtime})
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-[#6EE7B7]">
-              Identity control: {receipt.identityPassed ? `PASS (${receipt.identityGroups} groups)` : `FAIL (${receipt.identityMismatches}/${receipt.identityGroups} mismatches)`}
-            </span>
-          </div>
-
-          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded bg-[#080E18] px-3 py-2">
-              <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Report SHA-256</dt>
-              <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.reportFileSha256}>
-                {receipt.reportFileSha256.slice(0, 16)}…
-              </dd>
-            </div>
-            <div className="rounded bg-[#080E18] px-3 py-2">
-              <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Dataset SHA-256</dt>
-              <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.inputSha256}>
-                {receipt.inputSha256.slice(0, 16)}…
-              </dd>
-            </div>
-            <div className="rounded bg-[#080E18] px-3 py-2">
-              <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Uncertainty</dt>
-              <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
-                {receipt.uncertaintyMethod} ({Math.round(receipt.confidence * 100)}%)
-              </dd>
-            </div>
-            <div className="rounded bg-[#080E18] px-3 py-2">
-              <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Layer telemetry</dt>
-              <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
-                {receipt.layerTelemetry.length} layer{receipt.layerTelemetry.length === 1 ? '' : 's'}
-              </dd>
-            </div>
-          </dl>
-
-          {receipt.checkpointProvenance && (
-            <div className="rounded border border-[#263449] bg-[#0B111B] p-3 text-[11px] space-y-1.5">
-              <div className="font-semibold text-[#CBD5E1]">Verified checkpoint provenance</div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 font-mono text-[#94A3B8]">
-                <div className="truncate" title={receipt.checkpointProvenance.baseline.configSha256}>
-                  Baseline config: <span className="text-[#E2E8F0]">{receipt.checkpointProvenance.baseline.configSha256.slice(0, 16)}…</span> ({Object.keys(receipt.checkpointProvenance.baseline.shardHashes).length} shards)
-                </div>
-                <div className="truncate" title={receipt.checkpointProvenance.candidate.configSha256}>
-                  Candidate config: <span className="text-[#E2E8F0]">{receipt.checkpointProvenance.candidate.configSha256.slice(0, 16)}…</span> ({Object.keys(receipt.checkpointProvenance.candidate.shardHashes).length} shards)
-                </div>
-              </div>
-            </div>
-          )}
-
-          {receipt.slices.map(slice => (
-            <div key={slice.name} className="space-y-2 rounded border border-[#263449] bg-[#0B111B] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#F8FAFC]">Slice: {slice.name}</span>
-                <span className="font-mono text-[11px] text-[#94A3B8]">
-                  {slice.independentGroups} groups · {slice.scoredTokens.toLocaleString()} scored tokens
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {Object.entries(slice.arms).map(([armName, arm]) => (
-                  <div key={armName} className="rounded bg-[#080E18] px-3 py-2 text-xs">
-                    <div className="font-mono text-[11px] text-[#94A3B8]">{armName}</div>
-                    <div className="mt-1 font-mono tabular-nums text-[#F8FAFC]">
-                      NLL {arm.meanNll.toFixed(6)} · PPL {arm.perplexity.toFixed(4)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {slice.contrasts.length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-[#CBD5E1]">Paired gains (reference NLL − treatment NLL)</div>
-                  {slice.contrasts.map((c, idx) => (
-                    <div key={`${c.treatment}-${c.reference}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1.5 text-[11px]">
-                      <span className="font-mono text-[#CBD5E1]">{c.treatment} vs {c.reference}</span>
-                      <span className="font-mono tabular-nums text-[#F8FAFC]">{signed(c.gain)} nats</span>
-                      {c.confidenceInterval && (
-                        <span className="font-mono tabular-nums text-[#94A3B8]">
-                          [{signed(c.confidenceInterval[0])}, {signed(c.confidenceInterval[1])}]
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-
-          {receipt.observedRoutes && (
-            <div className="rounded border border-[#263449] bg-[#0B111B] p-3 text-xs space-y-1.5">
-              <div className="font-semibold text-[#CBD5E1]">
-                Observed routing · Layer {receipt.observedRoutes.layer} · slot {receipt.observedRoutes.targetSlot} ({receipt.observedRoutes.expertCount} experts, top-{receipt.observedRoutes.topK})
-              </div>
-              <div className="space-y-1 text-[11px] font-mono text-[#94A3B8]">
-                {receipt.observedRoutes.slices.map(rs => (
-                  <div key={rs.scope} className="flex flex-wrap gap-3">
-                    <span className="text-[#E2E8F0]">{rs.scope}</span>
-                    <span>{rs.routePositions.toLocaleString()} positions</span>
-                    {Object.entries(rs.arms).map(([arm, m]) => (
-                      <span key={arm}>
-                        {arm}: occ {(m.targetTokenOccupancy * 100).toFixed(1)}%
-                        {m.normalizedLoadEntropy !== null ? ` · H=${m.normalizedLoadEntropy.toFixed(3)}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {receipt.layerTelemetry.length > 0 && (
-            <details className="rounded border border-[#263449] bg-[#0B111B] p-3 text-xs">
-              <summary className="cursor-pointer font-semibold text-[#CBD5E1]">
-                Per-layer telemetry summary ({receipt.layerTelemetry.length} layers)
-              </summary>
-              <div className="mt-2 max-h-48 overflow-auto space-y-1 font-mono text-[11px]">
-                {receipt.layerTelemetry.map(lt => (
-                  <div key={lt.layerIndex} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1">
-                    <span className="text-[#E2E8F0]">Layer {lt.layerIndex}</span>
-                    <span className="text-[#94A3B8]">{lt.routedTokens.toLocaleString()} tokens · {lt.expertCount} experts</span>
-                    <span className="text-[#CBD5E1]">
-                      KL {lt.activationSummary.meanKlDivergence.toFixed(5)} · cos {lt.activationSummary.meanCosineSimilarity.toFixed(4)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
-        </div>
-      )}
+      {receipt && <SidecarReceiptReadout receipt={receipt} />}
     </section>
   );
 }
