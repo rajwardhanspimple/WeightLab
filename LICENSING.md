@@ -1,6 +1,6 @@
 # Licensing
 
-WeightLab is a public repository. The maintainer has chosen the **Apache License, Version 2.0** for the original, project-owned WeightLab software in the active source tree. The unmodified [LICENSE](LICENSE) contains the full terms; [NOTICE](NOTICE) identifies the original work. The grant permits use, copying, modification and distribution under its terms, including commercial use and the license's express patent provisions. The previous no-copy/no-AI-use restriction is not part of this Apache-2.0 grant.
+WeightLab is a public repository. The maintainer has chosen the **Apache License, Version 2.0** for the original, project-owned WeightLab software in the active source tree. The [LICENSE](LICENSE) contains the full Apache-2.0 terms, with the maintainer's copyright identification in its Appendix; [NOTICE](NOTICE) identifies the original work. The grant permits use, copying, modification and distribution under its terms, including commercial use and the license's express patent provisions. The previous no-copy/no-AI-use restriction is not part of this Apache-2.0 grant.
 
 ## Scope of the project grant
 
