@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { LeftExplorer } from './components/LeftExplorer';
+import { ResponsiveToolbar, ResponsiveToolbarItem } from './components/ResponsiveToolbar';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
@@ -224,8 +225,161 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [journal.length, redoStack.length, undo, redo,readOnlyLocalMoE]);
 
+  const lensToolbarItems = useMemo<ResponsiveToolbarItem[]>(
+    () =>
+      LENSES.map((lens) => {
+        const Icon = lens.icon;
+        const active = studioLens === lens.id;
+        return {
+          id: lens.id,
+          label: lens.label,
+          active,
+          renderInline: () => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStudioLens(lens.id)}
+              className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{lens.label}</span>
+            </button>
+          ),
+          renderOverflow: ({ closeMenu }) => (
+            <button
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setStudioLens(lens.id);
+                closeMenu();
+              }}
+              className={`w-full text-left px-2.5 py-2 rounded text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
+                  : 'text-[#E2E8F0] hover:bg-[#141B29] border border-transparent'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{lens.label}</span>
+            </button>
+          ),
+        };
+      }),
+    [setStudioLens, studioLens],
+  );
+
+  const lensTrailingItems = useMemo<ResponsiveToolbarItem[]>(
+    () => [
+      {
+        id: 'colormap',
+        label: 'Colormap',
+        pinned: true,
+        measureKey: colormap,
+        renderInline: () => (
+          <select
+            aria-label="Colormap palette"
+            value={colormap}
+            onChange={(e) => setColormap(e.target.value as ColormapName)}
+            className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+          >
+            <option value="coolwarm">Coolwarm</option>
+            <option value="cyan_amber">Cyan-Amber</option>
+            <option value="viridis">Viridis</option>
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
+            <span>Colormap</span>
+            <select
+              aria-label="Colormap palette"
+              value={colormap}
+              onChange={(e) => setColormap(e.target.value as ColormapName)}
+              className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+            >
+              <option value="coolwarm">Coolwarm</option>
+              <option value="cyan_amber">Cyan-Amber</option>
+              <option value="viridis">Viridis</option>
+            </select>
+          </label>
+        ),
+      },
+      {
+        id: 'undo',
+        label: 'Undo edit',
+        pinned: true,
+        measureKey: journal.length > 0 ? 'undo-on' : 'undo-off',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={undo}
+            disabled={journal.length === 0}
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo edit"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              undo();
+              closeMenu();
+            }}
+            disabled={journal.length === 0}
+            aria-label="Undo edit"
+            className="w-full text-left px-2.5 py-2 rounded text-xs text-[#E2E8F0] hover:bg-[#141B29] disabled:opacity-35 flex items-center gap-2 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Undo (Ctrl+Z)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'redo',
+        label: 'Redo edit',
+        pinned: true,
+        measureKey: redoStack.length > 0 ? 'redo-on' : 'redo-off',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={redo}
+            disabled={redoStack.length === 0}
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo edit"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              redo();
+              closeMenu();
+            }}
+            disabled={redoStack.length === 0}
+            aria-label="Redo edit"
+            className="w-full text-left px-2.5 py-2 rounded text-xs text-[#E2E8F0] hover:bg-[#141B29] disabled:opacity-35 flex items-center gap-2 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Redo (Ctrl+Y)</span>
+          </button>
+        ),
+      },
+    ],
+    [colormap, journal.length, redo, redoStack.length, setColormap, undo],
+  );
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+    <div className="min-h-screen w-full overflow-x-clip-safe overflow-y-auto lg:h-screen lg:overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
         activeTab={workspaceTab}
@@ -270,7 +424,7 @@ export default function App() {
       )}
 
       {/* Main Content Shell */}
-      <main className="flex-1 min-h-0 flex overflow-hidden">
+      <main className="flex-1 min-h-0 flex overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -309,83 +463,40 @@ export default function App() {
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
             {workspaceTab === 'studio' && (
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden" data-testid="studio-pane-shell">
-                <nav aria-label="Studio canvas and panels" className="h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 flex items-center gap-2 text-xs">
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-shell">
+                <nav aria-label="Studio canvas and panels" className="min-h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 py-1 flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1 text-xs">
                   <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
                   <button type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
                   <button type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
                   <div className="flex-1 min-w-0 truncate text-slate-400 font-mono" title={selectedTensorName??''}>{selectedTensorName??'Select a source tensor'}</div>
                   <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus} title="Alt+5 · Focus or restore canvas" onClick={()=>setCanvasFocus(v=>!v)} className="px-2 py-1 rounded border border-teal-700 text-teal-200 whitespace-nowrap">{canvasFocus?'Restore panels':'Focus canvas'}</button>
                 </nav>
-                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
-                  <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
+                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
+                  <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0`}>
                     <LeftExplorer store={store} />
                   </div>
-                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
                   {/* Studio Lens Bar */}
-                  <div className="h-11 shrink-0 px-3 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">
-                      {LENSES.map((lens) => {
-                        const Icon = lens.icon;
-                        const active = studioLens === lens.id;
-                        return (
-                          <button
-                            key={lens.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setStudioLens(lens.id)}
-                            className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
-                                : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
-                            }`}
-                          >
-                            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{lens.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Right-side compact Undo / Redo / Colormap */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <select
-                        aria-label="Colormap palette"
-                        value={colormap}
-                        onChange={(e) => setColormap(e.target.value as ColormapName)}
-                        className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
-                      >
-                        <option value="coolwarm">Coolwarm</option>
-                        <option value="cyan_amber">Cyan-Amber</option>
-                        <option value="viridis">Viridis</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={undo}
-                        disabled={journal.length === 0}
-                        title="Undo (Ctrl+Z)"
-                        aria-label="Undo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={redo}
-                        disabled={redoStack.length === 0}
-                        title="Redo (Ctrl+Y)"
-                        aria-label="Redo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35"
-                      >
-                        <Redo2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                  <div className="relative z-30 min-h-11 shrink-0 px-2 sm:px-3 py-1 border-b border-border-subtle bg-[#0E131D] flex items-center">
+                    <ResponsiveToolbar
+                      items={lensToolbarItems}
+                      trailingItems={lensTrailingItems}
+                      listRole="tablist"
+                      listAriaLabel="Studio visualization lenses"
+                      gap={4}
+                      popoverPlacement="bottom"
+                      popoverAlign="right"
+                      moreLabel="More"
+                      moreTestId="studio-lens-more"
+                      popoverTestId="studio-lens-more-menu"
+                      className="w-full"
+                      trailingClassName="gap-1.5"
+                    />
                   </div>
 
                   {/* Subtle Zero-Pill Model Telemetry Strip */}
-                  <div className="px-3.5 py-1.5 border-b border-border-subtle bg-[#0B0F17] flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
-                    <div className="truncate">
+                  <div className="px-3.5 py-1 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-text-muted tabular-nums">
+                    <div className="min-w-0 truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
                       <span className="mx-1.5 text-text-muted">·</span>
                       <span>{model.formatVersion}</span>
@@ -422,7 +533,7 @@ export default function App() {
                   </div>
 
                   {/* Active Central Visualization */}
-                  <div className="flex-1 min-h-0 relative">
+                  <div className="flex-1 min-h-[240px] lg:min-h-0 relative">
                     <Suspense
                       fallback={
                         <div
@@ -563,7 +674,7 @@ export default function App() {
                   </div>
                 </section>
 
-                <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
+                <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-[min(100%,336px)] max-w-full':'shrink-0 w-[336px]'} min-h-0`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}

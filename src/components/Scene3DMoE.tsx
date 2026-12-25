@@ -23,6 +23,7 @@ import {
   MoEHealthReport,
   MoELayoutMode,
 } from '../core/moeEngine';
+import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -812,145 +813,416 @@ export function Scene3DMoE({
       )}
 
       {/* Compact Collapsible Bottom Control Dock (solid dark surface — no backdrop-blur over WebGL) */}
-      <div className="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto bg-[#0E131D] border border-border-subtle rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
-          {controlsExpanded ? (
-            <>
-              {/* 3D Layout Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
-                <Layers className="w-3.5 h-3.5 text-text-muted mr-0.5" aria-hidden="true" />
-                {(
-                  [
-                    { id: 'stack', label: 'Stack' },
-                    { id: 'cylinder', label: 'Cylinder' },
-                    { id: 'layer-focus', label: 'Layer Focus' },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setLayoutMode(m.id)}
-                    className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                      layoutMode === m.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+      <Scene3DMoEDock
+        controlsExpanded={controlsExpanded}
+        setControlsExpanded={setControlsExpanded}
+        layoutMode={layoutMode}
+        setLayoutMode={setLayoutMode}
+        colorMode={colorMode}
+        onColorModeChange={onColorModeChange}
+        minLayer={minLayer}
+        maxLayer={maxLayer}
+        selectedLayer={selectedLayer}
+        selectedExpert={selectedExpert}
+        onSelectExpert={onSelectExpert}
+        showRoutingArcs={showRoutingArcs}
+        setShowRoutingArcs={setShowRoutingArcs}
+        fitCamera={(preset) => handlesRef.current?.fitCamera(preset)}
+        totalExperts={architecture.totalExperts}
+      />
+    </div>
+  );
+}
 
-              {/* Color Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
-                {(
-                  [
-                    { id: 'router', label: 'Router' },
-                    { id: 'health', label: 'Health' },
-                    { id: 'edits', label: 'Diff' },
-                    { id: 'rms', label: 'RMS' },
-                  ] as const
-                ).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => onColorModeChange(c.id)}
-                    className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-                      colorMode === c.id
-                        ? 'bg-[#1E293B] text-[#F8FAFC]'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
+interface Scene3DMoEDockProps {
+  controlsExpanded: boolean;
+  setControlsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+  layoutMode: MoELayoutMode;
+  setLayoutMode: (m: MoELayoutMode) => void;
+  colorMode: MoEColorMode;
+  onColorModeChange: (m: MoEColorMode) => void;
+  minLayer: number;
+  maxLayer: number;
+  selectedLayer: number;
+  selectedExpert: number;
+  onSelectExpert: (layer: number, expert: number) => void;
+  showRoutingArcs: boolean;
+  setShowRoutingArcs: React.Dispatch<React.SetStateAction<boolean>>;
+  fitCamera: (preset: 'iso' | 'top' | 'focus') => void;
+  totalExperts: number;
+}
 
-              {/* Layer Stepper */}
-              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
-                <button
-                  type="button"
-                  aria-label="Previous MoE layer"
-                  onClick={() => onSelectExpert(Math.max(minLayer, selectedLayer - 1), selectedExpert)}
-                  disabled={selectedLayer <= minLayer}
-                  className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <span className="tabular-nums text-[#E2E8F0] min-w-[42px] text-center">
-                  L{selectedLayer}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next MoE layer"
-                  onClick={() => onSelectExpert(Math.min(maxLayer, selectedLayer + 1), selectedExpert)}
-                  disabled={selectedLayer >= maxLayer}
-                  className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+function Scene3DMoEDock({
+  controlsExpanded,
+  setControlsExpanded,
+  layoutMode,
+  setLayoutMode,
+  colorMode,
+  onColorModeChange,
+  minLayer,
+  maxLayer,
+  selectedLayer,
+  selectedExpert,
+  onSelectExpert,
+  showRoutingArcs,
+  setShowRoutingArcs,
+  fitCamera,
+  totalExperts,
+}: Scene3DMoEDockProps) {
+  const dockOuterRef = useRef<HTMLDivElement>(null);
 
-              {/* Routing Arcs Toggle */}
+  const dockItems = useMemo<ResponsiveToolbarItem[]>(
+    () => [
+      {
+        id: 'layout-mode',
+        label: '3D layout mode',
+        pinned: true,
+        measureKey: `layout:${layoutMode}`,
+        renderInline: () => (
+          <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
+            <Layers className="w-3.5 h-3.5 text-text-muted mr-0.5" aria-hidden="true" />
+            {(
+              [
+                { id: 'stack', label: 'Stack' },
+                { id: 'cylinder', label: 'Cylinder' },
+                { id: 'layer-focus', label: 'Layer Focus' },
+              ] as const
+            ).map((m) => (
               <button
+                key={m.id}
                 type="button"
-                onClick={() => setShowRoutingArcs((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors cursor-pointer ${
-                  showRoutingArcs
-                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
-                    : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
+                onClick={() => setLayoutMode(m.id)}
+                className={`px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                  layoutMode === m.id
+                    ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                 }`}
               >
-                <GitBranch className="w-3 h-3" aria-hidden="true" />
-                <span>Routes</span>
+                {m.label}
               </button>
-
-              {/* Camera Presets */}
-              <div className="flex items-center gap-1 pl-1 border-l border-border-subtle">
+            ))}
+          </div>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 space-y-1 text-[10px] font-mono text-text-muted">
+            <div>Layout</div>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'stack', label: 'Stack' },
+                  { id: 'cylinder', label: 'Cylinder' },
+                  { id: 'layer-focus', label: 'Layer Focus' },
+                ] as const
+              ).map((m) => (
                 <button
+                  key={m.id}
                   type="button"
-                  title="Isometric View"
-                  onClick={() => handlesRef.current?.fitCamera('iso')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                  onClick={() => {
+                    setLayoutMode(m.id);
+                    closeMenu();
+                  }}
+                  className={`px-2 py-1 rounded cursor-pointer ${
+                    layoutMode === m.id
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                      : 'bg-[#07090E] text-[#CBD5E1] border border-[#1E293B]'
+                  }`}
                 >
-                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  <span>Iso</span>
+                  {m.label}
                 </button>
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'color-mode',
+        label: 'Color mode',
+        measureKey: `color:${colorMode}`,
+        renderInline: () => (
+          <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+            {(
+              [
+                { id: 'router', label: 'Router' },
+                { id: 'health', label: 'Health' },
+                { id: 'edits', label: 'Diff' },
+                { id: 'rms', label: 'RMS' },
+              ] as const
+            ).map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onColorModeChange(c.id)}
+                className={`px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                  colorMode === c.id
+                    ? 'bg-[#1E293B] text-[#F8FAFC]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 space-y-1 text-[10px] font-mono text-[#94A3B8]">
+            <div>Color</div>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'router', label: 'Router' },
+                  { id: 'health', label: 'Health' },
+                  { id: 'edits', label: 'Diff' },
+                  { id: 'rms', label: 'RMS' },
+                ] as const
+              ).map((c) => (
                 <button
+                  key={c.id}
                   type="button"
-                  title="Top-Down View"
-                  onClick={() => handlesRef.current?.fitCamera('top')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                  onClick={() => {
+                    onColorModeChange(c.id);
+                    closeMenu();
+                  }}
+                  className={`px-2 py-1 rounded cursor-pointer ${
+                    colorMode === c.id
+                      ? 'bg-[#1E293B] text-[#F8FAFC]'
+                      : 'bg-[#07090E] text-[#CBD5E1]'
+                  }`}
                 >
-                  <Compass className="w-3 h-3" aria-hidden="true" />
-                  <span>Top</span>
+                  {c.label}
                 </button>
-                <button
-                  type="button"
-                  title="Focus Selected Expert"
-                  onClick={() => handlesRef.current?.fitCamera('focus')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#22D3EE] cursor-pointer"
-                >
-                  <Crosshair className="w-3 h-3" aria-hidden="true" />
-                  <span>Focus</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <span className="text-[#94A3B8] px-1">
-              {layoutMode === 'layer-focus' ? `Layer Focus · L${selectedLayer}` : `${layoutMode} · ${architecture.totalExperts.toLocaleString()} Experts`}
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'layer-stepper',
+        label: 'Layer stepper',
+        measureKey: `layer:${selectedLayer}`,
+        renderInline: () => (
+          <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+            <button
+              type="button"
+              aria-label="Previous MoE layer"
+              onClick={() => onSelectExpert(Math.max(minLayer, selectedLayer - 1), selectedExpert)}
+              disabled={selectedLayer <= minLayer}
+              className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <span className="tabular-nums text-[#E2E8F0] min-w-[42px] text-center">
+              L{selectedLayer}
             </span>
-          )}
-
+            <button
+              type="button"
+              aria-label="Next MoE layer"
+              onClick={() => onSelectExpert(Math.min(maxLayer, selectedLayer + 1), selectedExpert)}
+              disabled={selectedLayer >= maxLayer}
+              className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ),
+        renderOverflow: () => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Layer</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Previous MoE layer"
+                onClick={() => onSelectExpert(Math.max(minLayer, selectedLayer - 1), selectedExpert)}
+                disabled={selectedLayer <= minLayer}
+                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="w-3 h-3" />
+              </button>
+              <span className="tabular-nums text-[#E2E8F0] min-w-[32px] text-center">
+                L{selectedLayer}
+              </span>
+              <button
+                type="button"
+                aria-label="Next MoE layer"
+                onClick={() => onSelectExpert(Math.min(maxLayer, selectedLayer + 1), selectedExpert)}
+                disabled={selectedLayer >= maxLayer}
+                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'routes-toggle',
+        label: 'Routes',
+        measureKey: `routes:${showRoutingArcs}`,
+        renderInline: () => (
           <button
             type="button"
-            onClick={() => setControlsExpanded((v) => !v)}
-            aria-label={controlsExpanded ? 'Collapse 3D controls' : 'Expand 3D controls'}
-            className="p-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            onClick={() => setShowRoutingArcs((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors cursor-pointer whitespace-nowrap ${
+              showRoutingArcs
+                ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
+                : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
+            }`}
           >
-            {controlsExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            <GitBranch className="w-3 h-3" aria-hidden="true" />
+            <span>Routes</span>
           </button>
-        </div>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              setShowRoutingArcs((v) => !v);
+              closeMenu();
+            }}
+            className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-mono flex items-center gap-2 cursor-pointer ${
+              showRoutingArcs ? 'bg-[#F59E0B]/15 text-[#FDE68A]' : 'text-[#E2E8F0] hover:bg-[#141B29]'
+            }`}
+          >
+            <GitBranch className="w-3 h-3" aria-hidden="true" />
+            <span>Routes ({showRoutingArcs ? 'On' : 'Off'})</span>
+          </button>
+        ),
+      },
+      {
+        id: 'cam-iso',
+        label: 'Iso',
+        renderInline: () => (
+          <button
+            type="button"
+            title="Isometric View"
+            onClick={() => fitCamera('iso')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+          >
+            <RotateCcw className="w-3 h-3" aria-hidden="true" />
+            <span>Iso</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              fitCamera('iso');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3 text-[#94A3B8]" aria-hidden="true" />
+            <span>Isometric View (Iso)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'cam-top',
+        label: 'Top',
+        renderInline: () => (
+          <button
+            type="button"
+            title="Top-Down View"
+            onClick={() => fitCamera('top')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+          >
+            <Compass className="w-3 h-3" aria-hidden="true" />
+            <span>Top</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              fitCamera('top');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <Compass className="w-3 h-3 text-[#94A3B8]" aria-hidden="true" />
+            <span>Top-Down View (Top)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'cam-focus',
+        label: 'Focus',
+        renderInline: () => (
+          <button
+            type="button"
+            title="Focus Selected Expert"
+            onClick={() => fitCamera('focus')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#22D3EE] cursor-pointer whitespace-nowrap"
+          >
+            <Crosshair className="w-3 h-3" aria-hidden="true" />
+            <span>Focus</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              fitCamera('focus');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#22D3EE] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <Crosshair className="w-3 h-3" aria-hidden="true" />
+            <span>Focus Selected Expert</span>
+          </button>
+        ),
+      },
+    ],
+    [
+      colorMode,
+      fitCamera,
+      layoutMode,
+      maxLayer,
+      minLayer,
+      onColorModeChange,
+      onSelectExpert,
+      selectedExpert,
+      selectedLayer,
+      setLayoutMode,
+      setShowRoutingArcs,
+      showRoutingArcs,
+    ],
+  );
+
+  return (
+    <div
+      ref={dockOuterRef}
+      className="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none"
+    >
+      <div className="pointer-events-auto bg-[#0E131D] border border-[#1E293B] rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] max-w-full">
+        {controlsExpanded ? (
+          <ResponsiveToolbar
+            items={dockItems}
+            gap={6}
+            popoverPlacement="top"
+            popoverAlign="right"
+            moreLabel="More controls"
+            moreTestId="scene3d-moe-more"
+            popoverTestId="scene3d-moe-more-menu"
+            measureContainerRef={dockOuterRef}
+            reservedWidth={48}
+            triggerClassName="px-1.5 py-0.5 text-[10.5px] font-mono"
+          />
+        ) : (
+          <span className="text-[#94A3B8] px-1 truncate">
+            {layoutMode === 'layer-focus'
+              ? `Layer Focus · L${selectedLayer}`
+              : `${layoutMode} · ${totalExperts.toLocaleString()} Experts`}
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setControlsExpanded((v) => !v)}
+          aria-label={controlsExpanded ? 'Collapse 3D controls' : 'Expand 3D controls'}
+          className="p-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] shrink-0 cursor-pointer"
+        >
+          {controlsExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+        </button>
       </div>
     </div>
   );

@@ -31,6 +31,7 @@ import {
 } from '../core/neuron3DLayout';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
+import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -1238,7 +1239,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       data-testid="scene-3d-neurons"
     >
       {/* Isolated WebGL mount container */}
-      <div ref={containerRef} className="w-full h-full" />
+      <div ref={containerRef} className="absolute inset-0" />
 
       {/* Graceful WebGL Context Loss Fallback */}
       {contextLost && (
@@ -1434,53 +1435,202 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         </div>
       )}
 
-      {/* Compact Collapsible Bottom Control Dock (Zero Clipping at 1440×900, Zero Backdrop-Blur) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-20px)]">
-        {!dockExpanded ? (
-          <button
-            type="button"
-            onClick={() => setDockExpanded(true)}
-            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-border-subtle hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
-          >
-            <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" />
-            <span>Matrix controls</span>
-          </button>
-        ) : (
-          <div className="px-1.5 py-1 rounded bg-[#0B0F17]/95 border border-border-subtle flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] overflow-x-auto no-scrollbar shadow-xl">
-            {/* Layout Mode: Stack vs Exploded */}
-            <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
+      {/* Compact Collapsible Bottom Control Dock (Zero Backdrop-Blur) */}
+      <Scene3DNeuronsDock
+        layoutMode={layoutMode}
+        setLayoutMode={setLayoutMode}
+        modelShape={modelShape}
+        setModelShape={setModelShape}
+        sceneData={sceneData}
+        setSynapseScopeOverride={setSynapseScopeOverride}
+        model={model}
+        selectedTensorName={selectedTensorName}
+        selectedOuterIndex={selectedOuterIndex}
+        setSynapsePage={setSynapsePage}
+        onSelectCell={onSelectCell}
+        selectedAxis={selectedAxis}
+        setSelectedAxis={setSelectedAxis}
+        connFilter={connFilter}
+        setConnFilter={setConnFilter}
+        effectiveTraceId={effectiveTraceId}
+        pickPeakNeuron={pickPeakNeuron}
+        weightCutoff={weightCutoff}
+        setWeightCutoff={setWeightCutoff}
+        pulseActive={pulseActive}
+        setPulseActive={setPulseActive}
+        setCameraPreset={setCameraPreset}
+        clearSelection={clearSelection}
+        activeTensorName={activeTensorName}
+        onOpenTensor3DEditor={onOpenTensor3DEditor}
+        dockExpanded={dockExpanded}
+        setDockExpanded={setDockExpanded}
+      />
+    </div>
+  );
+};
+
+interface Scene3DNeuronsDockProps {
+  layoutMode: NeuronLayoutMode;
+  setLayoutMode: (m: NeuronLayoutMode) => void;
+  modelShape: Model3DShape;
+  setModelShape: (s: Model3DShape) => void;
+  sceneData: ReturnType<typeof buildNeuron3DSceneData>;
+  setSynapseScopeOverride: (s: NeuronSynapseScope) => void;
+  model: UnifiedModel;
+  selectedTensorName: string;
+  selectedOuterIndex: number;
+  setSynapsePage: React.Dispatch<React.SetStateAction<number>>;
+  onSelectCell: (row: number, col: number, outerIndex: number) => void;
+  selectedAxis: StoredAxisRef | null;
+  setSelectedAxis: (a: StoredAxisRef | null) => void;
+  connFilter: NeuronConnectionFilter;
+  setConnFilter: (f: NeuronConnectionFilter) => void;
+  effectiveTraceId: number | null;
+  pickPeakNeuron: () => void;
+  weightCutoff: number;
+  setWeightCutoff: (v: number) => void;
+  pulseActive: boolean;
+  setPulseActive: React.Dispatch<React.SetStateAction<boolean>>;
+  setCameraPreset: (p: 'iso' | 'top') => void;
+  clearSelection: () => void;
+  activeTensorName: string | null;
+  onOpenTensor3DEditor: (name: string) => void;
+  dockExpanded: boolean;
+  setDockExpanded: (v: boolean) => void;
+}
+
+const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
+  layoutMode,
+  setLayoutMode,
+  modelShape,
+  setModelShape,
+  sceneData,
+  setSynapseScopeOverride,
+  model,
+  selectedTensorName,
+  selectedOuterIndex,
+  setSynapsePage,
+  onSelectCell,
+  selectedAxis,
+  setSelectedAxis,
+  connFilter,
+  setConnFilter,
+  effectiveTraceId,
+  pickPeakNeuron,
+  weightCutoff,
+  setWeightCutoff,
+  pulseActive,
+  setPulseActive,
+  setCameraPreset,
+  clearSelection,
+  activeTensorName,
+  onOpenTensor3DEditor,
+  dockExpanded,
+  setDockExpanded,
+}) => {
+  const dockOuterRef = useRef<HTMLDivElement>(null);
+
+  const selectedTensor = useMemo(
+    () => model.tensors.find((t) => t.name === selectedTensorName),
+    [model.tensors, selectedTensorName],
+  );
+  const outerCount = selectedTensor
+    ? getMatrixDims(selectedTensor.logicalShape).outerDims.reduce((a, b) => a * b, 1)
+    : 1;
+
+  const dockItems = useMemo<ResponsiveToolbarItem[]>(() => {
+    const items: ResponsiveToolbarItem[] = [
+      {
+        id: 'layout-mode',
+        label: 'Layout mode',
+        pinned: true,
+        measureKey: `layout:${layoutMode}`,
+        renderInline: () => (
+          <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLayoutMode('stack')}
+              className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
+                layoutMode === 'stack'
+                  ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              <Layers className="w-2.5 h-2.5" />
+              <span>Stack</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode('exploded')}
+              className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
+                layoutMode === 'exploded'
+                  ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              Explode
+            </button>
+          </div>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
+            <span>Layout</span>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setLayoutMode('stack')}
-                className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'stack'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                onClick={() => {
+                  setLayoutMode('stack');
+                  closeMenu();
+                }}
+                className={`px-1.5 py-0.5 rounded cursor-pointer ${
+                  layoutMode === 'stack' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'bg-[#07090E] text-[#CBD5E1]'
                 }`}
               >
-                <Layers className="w-2.5 h-2.5" />
-                <span>Stack</span>
+                Stack
               </button>
               <button
                 type="button"
-                onClick={() => setLayoutMode('exploded')}
-                className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'exploded'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                onClick={() => {
+                  setLayoutMode('exploded');
+                  closeMenu();
+                }}
+                className={`px-1.5 py-0.5 rounded cursor-pointer ${
+                  layoutMode === 'exploded' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'bg-[#07090E] text-[#CBD5E1]'
                 }`}
               >
                 Explode
               </button>
             </div>
-
-            {/* 3D Model Shape Selector */}
+          </div>
+        ),
+      },
+      {
+        id: 'model-shape',
+        label: '3D neuron model shape',
+        measureKey: `shape:${modelShape}`,
+        renderInline: () => (
+          <select
+            aria-label="3D neuron model shape"
+            title="Choose a visual shape; storage edges unchanged"
+            value={modelShape}
+            onChange={(e) => setModelShape(e.target.value as Model3DShape)}
+            className="bg-[#111827] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+          >
+            {MODEL_3D_SHAPES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Shape</span>
             <select
               aria-label="3D neuron model shape"
-              title="Choose a visual shape; storage edges unchanged"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE]"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1488,52 +1638,253 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 </option>
               ))}
             </select>
-
-            {/* Exact Zero-Truncation Synapse Scope Selector */}
+          </label>
+        ),
+      },
+      {
+        id: 'synapse-scope',
+        label: 'Stored coefficient scope',
+        measureKey: `scope:${sceneData.effectiveSynapseScope}`,
+        renderInline: () => (
+          <select
+            aria-label="Stored coefficient scope"
+            title="Declared stored coefficient scopes and bounded pages"
+            value={sceneData.effectiveSynapseScope}
+            onChange={(e) => setSynapseScopeOverride(e.target.value as NeuronSynapseScope)}
+            className="bg-[#111827] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+          >
+            <option value="exact-all">All matrix pages</option>
+            <option value="exact-layer">Physical group</option>
+            <option value="exact-matrix">Selected matrix</option>
+            <option value="exact-neuron">Incident axis</option>
+          </select>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+            <span>Scope</span>
             <select
               aria-label="Stored coefficient scope"
-              title="Declared stored coefficient scopes and bounded pages"
               value={sceneData.effectiveSynapseScope}
               onChange={(e) => setSynapseScopeOverride(e.target.value as NeuronSynapseScope)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0]"
             >
               <option value="exact-all">All matrix pages</option>
               <option value="exact-layer">Physical group</option>
               <option value="exact-matrix">Selected matrix</option>
               <option value="exact-neuron">Incident axis</option>
             </select>
+          </label>
+        ),
+      },
+    ];
 
-            {(()=>{const t=model.tensors.find(t=>t.name===selectedTensorName);const n=t?getMatrixDims(t.logicalShape).outerDims.reduce((a,b)=>a*b,1):1;return n>1?<label className="flex items-center gap-1 shrink-0">Outer <input aria-label="Stored matrix outer index" type="number" min={0} max={n-1} value={Math.min(n-1,selectedOuterIndex)} onChange={e=>{setSynapseScopeOverride("exact-matrix");setSynapsePage(0);onSelectCell(0,0,Math.max(0,Math.min(n-1,Number(e.target.value)||0)));}} className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"/></label>:null;})()}
-            {sceneData.effectiveSynapseScope==="exact-neuron"&&(()=>{const t=model.tensors.find(x=>x.name===selectedTensorName);if(!t)return null;const d=getMatrixDims(t.logicalShape),axis=selectedAxis?.axis??"row",index=selectedAxis?.index??0;const choose=(a:"row"|"column",n:number)=>{const max=a==="row"?d.rows:d.cols,idx=Math.max(0,Math.min(max-1,Math.floor(n)||0));setSelectedAxis({tensorName:t.name,outerIndex:selectedOuterIndex,axis:a,index:idx});onSelectCell(a==="row"?idx:0,a==="column"?idx:0,selectedOuterIndex);};return <div className="flex items-center gap-1 shrink-0"><select aria-label="Stored incident axis" value={axis} onChange={e=>choose(e.target.value as "row"|"column",0)} className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"><option value="row">Row</option><option value="column">Column</option></select><input aria-label="Stored incident index" type="number" min={0} max={(axis==="row"?d.rows:d.cols)-1} value={index} onChange={e=>choose(axis,Number(e.target.value))} className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"/></div>;})()}
-            {/* Exact Contiguous Synapse Page Stepper (only when scope exceeds single-pass 200K slice) */}
-            {sceneData.totalSynapsePages > 1 && (
-              <div className="flex items-center gap-0.5 bg-[#111827] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 tabular-nums">
-                <button
-                  type="button"
-                  aria-label="Previous stored coefficient page"
-                  disabled={sceneData.synapsePage <= 0}
-                  onClick={() => setSynapsePage((p) => Math.max(0, p - 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronLeft className="w-2.5 h-2.5" />
-                </button>
-                <span className="text-[#22D3EE]">
-                  {sceneData.synapsePage + 1}/{sceneData.totalSynapsePages}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next stored coefficient page"
-                  disabled={sceneData.synapsePage >= sceneData.totalSynapsePages - 1}
-                  onClick={() => setSynapsePage((p) => Math.min(sceneData.totalSynapsePages - 1, p + 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
-                >
-                  <ChevronRight className="w-2.5 h-2.5" />
-                </button>
-              </div>
-            )}
+    if (outerCount > 1) {
+      items.push({
+        id: 'outer-index',
+        label: 'Stored matrix outer index',
+        measureKey: `outer:${outerCount}:${selectedOuterIndex}`,
+        renderInline: () => (
+          <label className="flex items-center gap-1 shrink-0">
+            Outer
+            <input
+              aria-label="Stored matrix outer index"
+              type="number"
+              min={0}
+              max={outerCount - 1}
+              value={Math.min(outerCount - 1, selectedOuterIndex)}
+              onChange={(e) => {
+                setSynapseScopeOverride('exact-matrix');
+                setSynapsePage(0);
+                onSelectCell(0, 0, Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)));
+              }}
+              className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"
+            />
+          </label>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
+            <span>Outer index</span>
+            <input
+              aria-label="Stored matrix outer index"
+              type="number"
+              min={0}
+              max={outerCount - 1}
+              value={Math.min(outerCount - 1, selectedOuterIndex)}
+              onChange={(e) => {
+                setSynapseScopeOverride('exact-matrix');
+                setSynapsePage(0);
+                onSelectCell(0, 0, Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)));
+              }}
+              className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"
+            />
+          </label>
+        ),
+      });
+    }
 
-            {/* Synapse Display Filter */}
-            <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
+    if (sceneData.effectiveSynapseScope === 'exact-neuron' && selectedTensor) {
+      const d = getMatrixDims(selectedTensor.logicalShape);
+      const axis = selectedAxis?.axis ?? 'row';
+      const index = selectedAxis?.index ?? 0;
+      const choose = (a: 'row' | 'column', n: number) => {
+        const max = a === 'row' ? d.rows : d.cols;
+        const idx = Math.max(0, Math.min(max - 1, Math.floor(n) || 0));
+        setSelectedAxis({ tensorName: selectedTensor.name, outerIndex: selectedOuterIndex, axis: a, index: idx });
+        onSelectCell(a === 'row' ? idx : 0, a === 'column' ? idx : 0, selectedOuterIndex);
+      };
+      items.push({
+        id: 'incident-axis',
+        label: 'Stored incident axis',
+        measureKey: `axis:${axis}:${index}`,
+        renderInline: () => (
+          <div className="flex items-center gap-1 shrink-0">
+            <select
+              aria-label="Stored incident axis"
+              value={axis}
+              onChange={(e) => choose(e.target.value as 'row' | 'column', 0)}
+              className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
+            >
+              <option value="row">Row</option>
+              <option value="column">Column</option>
+            </select>
+            <input
+              aria-label="Stored incident index"
+              type="number"
+              min={0}
+              max={(axis === 'row' ? d.rows : d.cols) - 1}
+              value={index}
+              onChange={(e) => choose(axis, Number(e.target.value))}
+              className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
+            />
+          </div>
+        ),
+        renderOverflow: () => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
+            <span>Axis</span>
+            <div className="flex items-center gap-1">
+              <select
+                aria-label="Stored incident axis"
+                value={axis}
+                onChange={(e) => choose(e.target.value as 'row' | 'column', 0)}
+                className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
+              >
+                <option value="row">Row</option>
+                <option value="column">Column</option>
+              </select>
+              <input
+                aria-label="Stored incident index"
+                type="number"
+                min={0}
+                max={(axis === 'row' ? d.rows : d.cols) - 1}
+                value={index}
+                onChange={(e) => choose(axis, Number(e.target.value))}
+                className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
+              />
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    if (sceneData.totalSynapsePages > 1) {
+      items.push({
+        id: 'synapse-pages',
+        label: 'Coefficient page',
+        measureKey: `spage:${sceneData.synapsePage + 1}/${sceneData.totalSynapsePages}`,
+        renderInline: () => (
+          <div className="flex items-center gap-0.5 bg-[#111827] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 tabular-nums">
+            <button
+              type="button"
+              aria-label="Previous stored coefficient page"
+              disabled={sceneData.synapsePage <= 0}
+              onClick={() => setSynapsePage((p) => Math.max(0, p - 1))}
+              className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronLeft className="w-2.5 h-2.5" />
+            </button>
+            <span className="text-[#22D3EE]">
+              {sceneData.synapsePage + 1}/{sceneData.totalSynapsePages}
+            </span>
+            <button
+              type="button"
+              aria-label="Next stored coefficient page"
+              disabled={sceneData.synapsePage >= sceneData.totalSynapsePages - 1}
+              onClick={() => setSynapsePage((p) => Math.min(sceneData.totalSynapsePages - 1, p + 1))}
+              className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+            >
+              <ChevronRight className="w-2.5 h-2.5" />
+            </button>
+          </div>
+        ),
+        renderOverflow: () => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-text-muted">
+            <span>Page</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Previous stored coefficient page"
+                disabled={sceneData.synapsePage <= 0}
+                onClick={() => setSynapsePage((p) => Math.max(0, p - 1))}
+                className="p-1 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronLeft className="w-3 h-3" />
+              </button>
+              <span className="text-[#22D3EE]">
+                {sceneData.synapsePage + 1}/{sceneData.totalSynapsePages}
+              </span>
+              <button
+                type="button"
+                aria-label="Next stored coefficient page"
+                disabled={sceneData.synapsePage >= sceneData.totalSynapsePages - 1}
+                onClick={() => setSynapsePage((p) => Math.min(sceneData.totalSynapsePages - 1, p + 1))}
+                className="p-1 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    items.push(
+      {
+        id: 'conn-filter',
+        label: 'Connection filter',
+        measureKey: `filter:${connFilter}`,
+        renderInline: () => (
+          <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'selected', label: 'Trace' },
+                { id: 'strongest', label: 'Top' },
+              ] as { id: NeuronConnectionFilter; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setConnFilter(opt.id);
+                  if (opt.id === 'selected' && effectiveTraceId === null) {
+                    pickPeakNeuron();
+                  }
+                }}
+                className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
+                  connFilter === opt.id
+                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        ),
+        renderOverflow: () => (
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
+            <span>Filter</span>
+            <div className="flex items-center gap-1">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -1550,103 +1901,283 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                       pickPeakNeuron();
                     }
                   }}
-                  className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`px-1.5 py-0.5 rounded cursor-pointer ${
                     connFilter === opt.id
                       ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      : 'bg-[#07090E] text-[#CBD5E1]'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-
-            {/* Weight Cutoff Slider (defaults to 0% = ZERO hidden synapses!) */}
-            <label className="flex items-center gap-0.5 text-[10px] text-[#94A3B8] shrink-0 whitespace-nowrap tabular-nums">
-              <span>≥{Math.round(weightCutoff * 100)}%</span>
-              <input
-                type="range"
-                min={0}
-                max={0.75}
-                step={0.05}
-                value={weightCutoff}
-                onChange={(e) => setWeightCutoff(parseFloat(e.target.value))}
-                aria-label="Stored coefficient magnitude threshold"
-                className="w-8 accent-[#22D3EE] cursor-pointer"
-              />
-            </label>
-
-            {/* Signal Pulse Toggle */}
-            <button
-              type="button"
-              onClick={() => setPulseActive((v) => !v)}
-              className={`px-1 py-0.5 rounded border flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                pulseActive
-                  ? 'bg-[#10B981]/20 border-[#10B981]/55 text-[#34D399]'
-                  : 'bg-[#111827] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
-              }`}
-              title="Decorative highlight moving along stored coefficient links; not signal propagation"
-            >
-              <Activity className="w-2.5 h-2.5" />
-              <span>Highlight</span>
-            </button>
-
-            {/* Camera Presets + Edit 3D */}
-            <div className="flex items-center gap-0.5 shrink-0 border-l border-border-subtle pl-1">
-              <button
-                type="button"
-                onClick={() => setCameraPreset('iso')}
-                title="Isometric View"
-                className="px-1 py-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#CBD5E1] flex items-center gap-0.5 cursor-pointer"
-              >
-                <Compass className="w-2.5 h-2.5 text-[#22D3EE]" />
-                <span>Iso</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCameraPreset('top')}
-                title="Top View"
-                className="px-1 py-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#CBD5E1] cursor-pointer"
-              >
-                Top
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearSelection();
-                  setConnFilter('all');
-                  setWeightCutoff(0);
-                  setCameraPreset('iso');
-                }}
-                title="Reset View"
-                className="p-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
-              >
-                <RotateCcw className="w-2.5 h-2.5" />
-              </button>
-              {activeTensorName && (
-                <button
-                  type="button"
-                  onClick={() => onOpenTensor3DEditor(activeTensorName)}
-                  className="px-1.5 py-0.5 rounded bg-[#F59E0B]/18 hover:bg-[#F59E0B]/28 border border-[#F59E0B]/55 text-[#FBBF24] flex items-center gap-0.5 font-semibold whitespace-nowrap cursor-pointer"
-                  title="Open actual selected tensor in 3D byte editor"
-                >
-                  <Binary className="w-2.5 h-2.5" />
-                  <span>Edit 3D</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setDockExpanded(false)}
-                aria-label="Collapse neuron controls"
-                title="Collapse controls"
-                className="p-0.5 rounded text-text-muted hover:text-[#E2E8F0] cursor-pointer"
-              >
-                <X className="w-2.5 h-2.5" />
-              </button>
-            </div>
           </div>
-        )}
-      </div>
+        ),
+      },
+      {
+        id: 'weight-cutoff',
+        label: 'Magnitude threshold',
+        measureKey: `cutoff:${Math.round(weightCutoff * 100)}`,
+        renderInline: () => (
+          <label className="flex items-center gap-0.5 text-[10px] text-[#94A3B8] shrink-0 whitespace-nowrap tabular-nums">
+            <span>≥{Math.round(weightCutoff * 100)}%</span>
+            <input
+              type="range"
+              min={0}
+              max={0.75}
+              step={0.05}
+              value={weightCutoff}
+              onChange={(e) => setWeightCutoff(parseFloat(e.target.value))}
+              aria-label="Stored coefficient magnitude threshold"
+              className="w-8 accent-[#22D3EE] cursor-pointer"
+            />
+          </label>
+        ),
+        renderOverflow: () => (
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8] tabular-nums">
+            <span>Threshold ≥{Math.round(weightCutoff * 100)}%</span>
+            <input
+              type="range"
+              min={0}
+              max={0.75}
+              step={0.05}
+              value={weightCutoff}
+              onChange={(e) => setWeightCutoff(parseFloat(e.target.value))}
+              aria-label="Stored coefficient magnitude threshold"
+              className="w-20 accent-[#22D3EE] cursor-pointer"
+            />
+          </label>
+        ),
+      },
+      {
+        id: 'highlight',
+        label: 'Highlight',
+        measureKey: `pulse:${pulseActive}`,
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => setPulseActive((v) => !v)}
+            className={`px-1 py-0.5 rounded border flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              pulseActive
+                ? 'bg-[#10B981]/20 border-[#10B981]/55 text-[#34D399]'
+                : 'bg-[#111827] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
+            }`}
+            title="Decorative highlight moving along stored coefficient links; not signal propagation"
+          >
+            <Activity className="w-2.5 h-2.5" />
+            <span>Highlight</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              setPulseActive((v) => !v);
+              closeMenu();
+            }}
+            className={`w-full text-left px-2 py-1.5 rounded text-[11px] font-mono flex items-center gap-2 cursor-pointer ${
+              pulseActive ? 'bg-[#10B981]/20 text-[#34D399]' : 'text-[#E2E8F0] hover:bg-[#141B29]'
+            }`}
+          >
+            <Activity className="w-3 h-3" />
+            <span>Highlight ({pulseActive ? 'On' : 'Off'})</span>
+          </button>
+        ),
+      },
+      {
+        id: 'cam-iso',
+        label: 'Iso',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => setCameraPreset('iso')}
+            title="Isometric View"
+            className="px-1 py-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#CBD5E1] flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+          >
+            <Compass className="w-2.5 h-2.5 text-[#22D3EE]" />
+            <span>Iso</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              setCameraPreset('iso');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <Compass className="w-3 h-3 text-[#22D3EE]" />
+            <span>Isometric View (Iso)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'cam-top',
+        label: 'Top',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => setCameraPreset('top')}
+            title="Top View"
+            className="px-1 py-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#CBD5E1] cursor-pointer whitespace-nowrap"
+          >
+            Top
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              setCameraPreset('top');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] cursor-pointer"
+          >
+            Top View
+          </button>
+        ),
+      },
+      {
+        id: 'cam-reset',
+        label: 'Reset View',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => {
+              clearSelection();
+              setConnFilter('all');
+              setWeightCutoff(0);
+              setCameraPreset('iso');
+            }}
+            title="Reset View"
+            aria-label="Reset View"
+            className="p-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              clearSelection();
+              setConnFilter('all');
+              setWeightCutoff(0);
+              setCameraPreset('iso');
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded text-[11px] font-mono text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3 text-[#94A3B8]" />
+            <span>Reset View</span>
+          </button>
+        ),
+      },
+    );
+
+    if (activeTensorName) {
+      items.push({
+        id: 'edit-3d',
+        label: 'Edit 3D',
+        measureKey: `edit3d:${activeTensorName}`,
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={() => onOpenTensor3DEditor(activeTensorName)}
+            className="px-1.5 py-0.5 rounded bg-[#F59E0B]/18 hover:bg-[#F59E0B]/28 border border-[#F59E0B]/55 text-[#FBBF24] flex items-center gap-0.5 font-semibold whitespace-nowrap cursor-pointer"
+            title="Open actual selected tensor in 3D byte editor"
+          >
+            <Binary className="w-2.5 h-2.5" />
+            <span>Edit 3D</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenTensor3DEditor(activeTensorName);
+              closeMenu();
+            }}
+            className="w-full text-left px-2 py-1.5 rounded bg-[#F59E0B]/18 hover:bg-[#F59E0B]/28 border border-[#F59E0B]/55 text-[#FBBF24] flex items-center gap-2 text-[11px] font-mono font-semibold cursor-pointer"
+          >
+            <Binary className="w-3 h-3" />
+            <span>Edit 3D</span>
+          </button>
+        ),
+      });
+    }
+
+    return items;
+  }, [
+    activeTensorName,
+    clearSelection,
+    connFilter,
+    effectiveTraceId,
+    layoutMode,
+    modelShape,
+    onOpenTensor3DEditor,
+    onSelectCell,
+    outerCount,
+    pickPeakNeuron,
+    pulseActive,
+    sceneData.effectiveSynapseScope,
+    sceneData.synapsePage,
+    sceneData.totalSynapsePages,
+    selectedAxis,
+    selectedOuterIndex,
+    selectedTensor,
+    setCameraPreset,
+    setConnFilter,
+    setLayoutMode,
+    setModelShape,
+    setPulseActive,
+    setSelectedAxis,
+    setSynapsePage,
+    setSynapseScopeOverride,
+    setWeightCutoff,
+    weightCutoff,
+  ]);
+
+  return (
+    <div
+      ref={dockOuterRef}
+      className="absolute bottom-3 left-2 right-2 z-20 flex justify-center pointer-events-none"
+    >
+      {!dockExpanded ? (
+        <button
+          type="button"
+          onClick={() => setDockExpanded(true)}
+          className="pointer-events-auto px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-[#1E293B] hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
+        >
+          <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" />
+          <span>Matrix controls</span>
+        </button>
+      ) : (
+        <div className="pointer-events-auto max-w-full px-1.5 py-1 rounded bg-[#0B0F17]/95 border border-[#1E293B] flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] shadow-xl">
+          <ResponsiveToolbar
+            items={dockItems}
+            gap={4}
+            popoverPlacement="top"
+            popoverAlign="right"
+            moreLabel="More controls"
+            moreTestId="scene3d-neurons-more"
+            popoverTestId="scene3d-neurons-more-menu"
+            measureContainerRef={dockOuterRef}
+            reservedWidth={40}
+            triggerClassName="px-1.5 py-0.5 text-[10px] font-mono"
+          />
+          <button
+            type="button"
+            onClick={() => setDockExpanded(false)}
+            aria-label="Collapse neuron controls"
+            title="Collapse controls"
+            className="p-0.5 rounded text-[#64748B] hover:text-[#E2E8F0] shrink-0 cursor-pointer"
+          >
+            <X className="w-2.5 h-2.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
