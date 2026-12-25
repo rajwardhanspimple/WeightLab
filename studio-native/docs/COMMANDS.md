@@ -240,13 +240,13 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ## Write a new file
 
-### Capture authentic target hidden-state activations
+### Capture token-embedding proxy activations (audit-only)
 
     weightlab-studio --capture-target-activations TARGET.safetensors LAYER DATASET.json NEW_ACTIVATIONS.json
 
-**Result:** weightlab.authentic-activations/1 with disjoint calibration/held-out activations bound to checkpoint and dataset SHA-256.
+**Result:** weightlab.authentic-activations/1 tagged captureSource=token-embedding-proxy (precedingTransformerExecuted=false, stagingEligible=false) bound to checkpoint and dataset SHA-256.
 
-**Limit:** Unmodified local SafeTensors target and non-synthetic dataset required; no overwrite or training.
+**Limit:** Reads embed_tokens with optional layernorm and skips preceding transformer execution; native staging remains disabled for proxy-only captures.
 
 **In Studio:** Console-only QA. [Offline guide](KIMI-LOCAL-SWIGLU-FOLD.md).
 
@@ -256,7 +256,7 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **Result:** weightlab.kimi-local-swiglu-fold-receipt/1 with empirical norm calibration, non-additivity bounds, held-out BF16 verification and optional byte-isolated SafeTensors staging.
 
-**Limit:** Finite-domain approximation only; no global equivalence claim (excluded by proveKimiSwiGLURay), no synthetic data, no custom wrappers.
+**Limit:** Finite-domain approximation only; staging requires real target-layer captured inputs (captureSource=target-layer-forward, precedingTransformerExecuted=true) and independently held-out examples; proxy captures keep staging disabled.
 
 **In Studio:** Fold Kimi expert into local native SwiGLU. [Offline guide](KIMI-LOCAL-SWIGLU-FOLD.md).
 

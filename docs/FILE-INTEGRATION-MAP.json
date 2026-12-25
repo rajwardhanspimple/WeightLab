@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27064,
-        "sha": "af3d8a3593570e23a2d9bee8d67b0a9be05f99b9"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -3745,8 +3745,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 31846,
-        "sha": "ec62b732ad3dfbc08bb39f598100adc794e472e1"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -4514,8 +4514,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27064,
-        "sha": "af3d8a3593570e23a2d9bee8d67b0a9be05f99b9"
+        "size": 27267,
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
       }
     },
     {
@@ -6532,8 +6532,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 31846,
-        "sha": "ec62b732ad3dfbc08bb39f598100adc794e472e1"
+        "size": 32049,
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
       }
     },
     {
@@ -12636,14 +12636,14 @@
     {
       "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
       "mode": "100644",
-      "size": 3256,
-      "sha": "b2ea18d7458a4691d879d75d6c997a36ad1481ed"
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
     },
     {
       "path": "studio-native/src/kimi-local-fold-core.inc",
       "mode": "100644",
-      "size": 73249,
-      "sha": "9add3f7b974b29e1eeb6e12ff35c4f8784662f79"
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
     },
     {
       "path": "studio-native/src/kimi-local-fold-tests.inc",
@@ -12654,8 +12654,8 @@
     {
       "path": "studio-native/src/kimi-local-fold-view.inc",
       "mode": "100644",
-      "size": 6623,
-      "sha": "9e984c8a5c23ccd0ef6769c91c5d757210865a98"
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

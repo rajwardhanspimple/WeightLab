@@ -7,6 +7,12 @@ namespace {
 
 struct AuthenticActivations {
     QString datasetName, datasetSHA256, checkpointSHA256, fileSHA256;
+    QString captureSource;      // "target-layer-forward" (staging-eligible) | "token-embedding-proxy" (audit-only)
+    QString captureHook;        // target-layer MLP input hook identifier (required for target-layer-forward)
+    bool precedingTransformerExecuted = false;
+    bool independentHeldOutDeclared = false;
+    bool calibrationHeldOutDisjoint = false;
+    int overlapCount = 0;
     int layer = -1, hidden = 0;
     QVector<QVector<double>> calibration, heldOut;
 };
@@ -253,13 +259,34 @@ AuthenticActivations readAuthenticActivations(const QString& path, const QString
     if (expectedHidden > 0) {
         require(out.hidden == expectedHidden, "Activation hidden width disagrees with target SafeTensors header");
     }
-    auto parseList = [&](const QString& key) {
+    out.captureSource = o["captureSource"].toString().trimmed();
+    if (out.captureSource.isEmpty()) out.captureSource = "unspecified";
+    out.captureHook = o["captureHook"].toString().trimmed();
+    out.precedingTransformerExecuted = o["precedingTransformerExecuted"].isBool() && o["precedingTransformerExecuted"].toBool();
+    out.independentHeldOutDeclared = o["independentHeldOut"].isBool() && o["independentHeldOut"].toBool();
+
+    auto parseList = [&](const QString& key, QStringList& idsOut, bool& anyIdPresent, bool& allIdsValid) {
         require(o[key].isArray(), "Missing activation array: " + key);
         const auto arr = o[key].toArray();
         require(!arr.isEmpty() && arr.size() <= 4096, "Activation array must contain 1..4096 vectors: " + key);
+        const QJsonArray topIds = o[key + "ExampleIds"].toArray();
+        const bool hasTopIds = !topIds.isEmpty();
         QVector<QVector<double>> res;
         res.reserve(arr.size());
-        for (const auto& item : arr) {
+        for (int idx = 0; idx < arr.size(); ++idx) {
+            const auto& item = arr[idx];
+            QString exId;
+            if (item.isObject()) {
+                exId = item.toObject()["exampleId"].toString().trimmed();
+            } else if (hasTopIds && idx < topIds.size()) {
+                exId = topIds[idx].toString().trimmed();
+            }
+            if (!exId.isEmpty()) {
+                anyIdPresent = true;
+                idsOut << exId;
+            } else {
+                allIdsValid = false;
+            }
             const auto row = item.isObject() ? item.toObject()["values"].toArray() : item.toArray();
             require(row.size() == out.hidden, "Activation vector width mismatch in " + key);
             QVector<double> v(out.hidden);
@@ -272,8 +299,36 @@ AuthenticActivations readAuthenticActivations(const QString& path, const QString
         }
         return res;
     };
-    out.calibration = parseList("calibration");
-    out.heldOut = parseList("heldOut");
+    QStringList calIds, evalIds;
+    bool calAnyId = false, evalAnyId = false;
+    bool calAllIds = true, evalAllIds = true;
+    out.calibration = parseList("calibration", calIds, calAnyId, calAllIds);
+    out.heldOut = parseList("heldOut", evalIds, evalAnyId, evalAllIds);
+
+    const bool anyIds = calAnyId || evalAnyId;
+    const bool idsConsistent = !anyIds || (calAllIds && evalAllIds);
+    QSet<QString> calIdSet;
+    for (const QString& id : calIds) calIdSet.insert(id);
+    int idOverlap = 0;
+    for (const QString& id : evalIds) {
+        if (calIdSet.contains(id)) ++idOverlap;
+    }
+    auto vecKey = [](const QVector<double>& v) {
+        QByteArray bytes(v.size() * int(sizeof(double)), Qt::Uninitialized);
+        for (int i = 0; i < v.size(); ++i) {
+            const double normalized = (v[i] == 0.0) ? 0.0 : v[i];
+            std::memcpy(bytes.data() + i * int(sizeof(double)), &normalized, sizeof(double));
+        }
+        return digest(bytes);
+    };
+    QSet<QString> calVecSet;
+    for (const auto& v : out.calibration) calVecSet.insert(vecKey(v));
+    int vecOverlap = 0;
+    for (const auto& v : out.heldOut) {
+        if (calVecSet.contains(vecKey(v))) ++vecOverlap;
+    }
+    out.overlapCount = idOverlap + vecOverlap;
+    out.calibrationHeldOutDisjoint = idsConsistent && (idOverlap == 0) && (vecOverlap == 0);
     return out;
 }
 
@@ -1067,6 +1122,34 @@ QJsonObject buildLocalFoldReceipt(
     const Progress& pg)
 {
     QStringList blockReasons;
+    const bool targetLayerMatched = (acts.layer == layout.layer);
+    const bool targetLayerDomainOk =
+        acts.captureSource == "target-layer-forward" &&
+        acts.precedingTransformerExecuted &&
+        !acts.captureHook.isEmpty() &&
+        targetLayerMatched;
+    if (!targetLayerDomainOk) {
+        if (acts.captureSource == "token-embedding-proxy" || !acts.precedingTransformerExecuted) {
+            blockReasons << "Token-embedding proxy skips preceding transformer execution and does not establish the target layer's activation domain; staging is disabled";
+        } else if (acts.captureSource != "target-layer-forward") {
+            blockReasons << QString("Activation captureSource '%1' is not 'target-layer-forward'; staging requires real target-layer captured activation inputs").arg(acts.captureSource);
+        }
+        if (acts.captureHook.isEmpty()) {
+            blockReasons << "Missing target-layer captureHook provenance for real forward-pass activations";
+        }
+        if (!targetLayerMatched) {
+            blockReasons << QString("Activation capture layer %1 does not match target layer %2").arg(acts.layer).arg(layout.layer);
+        }
+    }
+    const bool independentHeldOutOk = acts.independentHeldOutDeclared && acts.calibrationHeldOutDisjoint;
+    if (!independentHeldOutOk) {
+        if (!acts.independentHeldOutDeclared) {
+            blockReasons << "Independent held-out evaluation split not attested (independentHeldOut must be true)";
+        }
+        if (!acts.calibrationHeldOutDisjoint) {
+            blockReasons << QString("Held-out examples are not disjoint from calibration examples (%1 overlapping example/vector(s))").arg(acts.overlapCount);
+        }
+    }
     const bool geometryOk = layout.valid && layout.hidden == acts.hidden;
     if (!geometryOk) blockReasons << (layout.valid ? "Activation hidden width disagrees with target SafeTensors header" : layout.error);
     const bool relL2Ok = !fit.quantOverflow && fit.heldOutRelativeL2 <= maxRelL2Threshold;
@@ -1076,7 +1159,7 @@ QJsonObject buildLocalFoldReceipt(
     const bool domainOk = fit.outOfDomainCount == 0;
     if (!domainOk) blockReasons << QString("%1 held-out activation sample(s) fell outside the verified empirical domain radius").arg(fit.outOfDomainCount);
 
-    const bool canStage = geometryOk && relL2Ok && domainOk;
+    const bool canStage = targetLayerDomainOk && independentHeldOutOk && geometryOk && relL2Ok && domainOk;
     QJsonObject staging{{"staged", false}, {"outputSHA256", QJsonValue(QJsonValue::Null)}};
     if (!destination.isEmpty()) {
         if (!canStage) {
@@ -1093,6 +1176,12 @@ QJsonObject buildLocalFoldReceipt(
             {"datasetSHA256", acts.datasetSHA256},
             {"activationsFileSHA256", acts.fileSHA256},
             {"checkpointSHA256", acts.checkpointSHA256},
+            {"captureSource", acts.captureSource},
+            {"captureHook", acts.captureHook.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(acts.captureHook)},
+            {"precedingTransformerExecuted", acts.precedingTransformerExecuted},
+            {"independentHeldOut", acts.independentHeldOutDeclared},
+            {"calibrationHeldOutDisjoint", acts.calibrationHeldOutDisjoint},
+            {"overlapCount", acts.overlapCount},
             {"syntheticDataUsed", false}
         }},
         {"target", QJsonObject{
@@ -1112,6 +1201,8 @@ QJsonObject buildLocalFoldReceipt(
         {"bf16Rounding", fit.bf16Rounding},
         {"fidelityGates", QJsonObject{
             {"maxRelativeL2Threshold", maxRelL2Threshold},
+            {"targetLayerDomainVerified", targetLayerDomainOk},
+            {"independentHeldOutVerified", independentHeldOutOk},
             {"relativeL2Passed", relL2Ok},
             {"domainEnvelopePassed", domainOk},
             {"geometryMatchesHeader", geometryOk},
@@ -1124,14 +1215,15 @@ QJsonObject buildLocalFoldReceipt(
         {"staging", staging},
         {"training", false},
         {"customRuntimeWrappers", false},
-        {"scope", "Finite-domain local SwiGLU fit with folded empirical post-aggregate RMSNorm calibration over authentic target activations. Does not claim global real-arithmetic equivalence with Kimi bounded SiTU (excluded by proveKimiSwiGLURay) or exact multi-expert post-norm additivity."}
+        {"scope", "Finite-domain local SwiGLU fit with folded empirical post-aggregate RMSNorm calibration over authentic target activations. Native staging requires real target-layer captured inputs (preceding transformer executed) and independently held-out examples; token-embedding proxies keep staging disabled. Does not claim global real-arithmetic equivalence with Kimi bounded SiTU (excluded by proveKimiSwiGLURay) or exact multi-expert post-norm additivity."}
     };
 }
 
 } // namespace
 
-// Capture authentic hidden-state activations by running an authentic token-ID evaluation dataset
-// through the unmodified target SafeTensors checkpoint's embedding + layer input norm.
+// Capture a token-embedding proxy by reading embed_tokens.weight with optional layer norm.
+// NOTE: This skips preceding transformer execution and does NOT establish a target layer's
+// activation domain; native staging remains disabled for proxy-only activation files.
 QJsonObject captureTargetActivations(const QString& targetPath, int layer, const QString& datasetPath,
                                      const QString& destination, const Progress& pg) {
     require(destination.endsWith(".json", Qt::CaseInsensitive) && !entryPresent(destination),
@@ -1204,9 +1296,27 @@ QJsonObject captureTargetActivations(const QString& targetPath, int layer, const
         return rows;
     };
 
+    QSet<U64> calTokenSet;
+    for (const auto& v : calIds) calTokenSet.insert(integer(v, 0, vocab - 1, "tokenId"));
+    bool disjointTokenIds = true;
+    for (const auto& v : evalIds) {
+        if (calTokenSet.contains(integer(v, 0, vocab - 1, "tokenId"))) {
+            disjointTokenIds = false;
+            break;
+        }
+    }
+    const QString proxyWarning =
+        "Token-embedding proxy only: reads embed_tokens with optional layernorm and skips preceding transformer execution. "
+        "Does not establish the target layer's activation domain; native staging remains disabled.";
+
     const QJsonObject payload{
         {"schema", "weightlab.authentic-activations/1"},
         {"synthetic", false},
+        {"captureSource", "token-embedding-proxy"},
+        {"precedingTransformerExecuted", false},
+        {"stagingEligible", false},
+        {"independentHeldOut", disjointTokenIds},
+        {"proxyWarning", proxyWarning},
         {"datasetName", dsName},
         {"datasetSHA256", dsSHA},
         {"checkpointSHA256", targetSHA},
@@ -1226,6 +1336,10 @@ QJsonObject captureTargetActivations(const QString& targetPath, int layer, const
         {"schema", "weightlab.authentic-activations-receipt/1"},
         {"outputPath", QFileInfo(destination).fileName()},
         {"activationsFileSHA256", digest(outBytes)},
+        {"captureSource", "token-embedding-proxy"},
+        {"precedingTransformerExecuted", false},
+        {"stagingEligible", false},
+        {"proxyWarning", proxyWarning},
         {"datasetName", dsName},
         {"datasetSHA256", dsSHA},
         {"checkpointSHA256", targetSHA},
@@ -1375,7 +1489,7 @@ QJsonObject verifyKimiLocalFoldCore(const QString& tmpDir) {
         require(f.write(prefix + hdrJson + payload) == prefix.size() + hdrJson.size() + payload.size(), "Write target bytes");
     }
 
-    // 3. Capture activations from the unmodified target checkpoint using a non-synthetic evaluation dataset.
+    // 3. Capture token-embedding proxy from the unmodified target checkpoint and verify staging stays disabled.
     QJsonArray calIds, evalIds;
     for (int i = 0; i < 24; ++i) calIds << i;
     for (int i = 24; i < 36; ++i) evalIds << i;
@@ -1387,18 +1501,22 @@ QJsonObject verifyKimiLocalFoldCore(const QString& tmpDir) {
                              {"datasetName", "local-verification-corpus"}, {"calibrationTokenIds", calIds}, {"heldOutTokenIds", evalIds}};
         f.write(QJsonDocument(ds).toJson(QJsonDocument::Compact));
     }
-    const QString actsPath = QDir(tmpDir).filePath("captured-activations.json");
-    const auto capReceipt = captureTargetActivations(targetPath, layer, dsPath, actsPath);
-    require(capReceipt["syntheticDataUsed"] == false && capReceipt["calibrationCount"].toInt() == 24 && capReceipt["heldOutCount"].toInt() == 12,
-            "Authentic activation capture receipt mismatch");
+    const QString proxyActsPath = QDir(tmpDir).filePath("captured-proxy-activations.json");
+    const auto capReceipt = captureTargetActivations(targetPath, layer, dsPath, proxyActsPath);
+    require(capReceipt["syntheticDataUsed"] == false &&
+            capReceipt["captureSource"].toString() == "token-embedding-proxy" &&
+            capReceipt["precedingTransformerExecuted"].toBool() == false &&
+            capReceipt["stagingEligible"].toBool() == false &&
+            capReceipt["calibrationCount"].toInt() == 24 && capReceipt["heldOutCount"].toInt() == 12,
+            "Token-embedding proxy capture receipt mismatch");
 
     // 4. Verify strict refusal of synthetic datasets.
     const QString synthPath = QDir(tmpDir).filePath("synthetic-activations.json");
     {
         QFile f(synthPath);
         require(f.open(QIODevice::WriteOnly | QIODevice::NewOnly), "Write synthetic control");
-        QFile orig(actsPath);
-        require(orig.open(QIODevice::ReadOnly), "Read captured acts");
+        QFile orig(proxyActsPath);
+        require(orig.open(QIODevice::ReadOnly), "Read captured proxy acts");
         auto obj = object(orig.readAll());
         obj["synthetic"] = true;
         f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -1407,7 +1525,7 @@ QJsonObject verifyKimiLocalFoldCore(const QString& tmpDir) {
     try { (void)readAuthenticActivations(synthPath, "", H); } catch (const std::exception&) { synthRefused = true; }
     require(synthRefused, "Synthetic activation dataset was not strictly refused");
 
-    // 5. Run local SwiGLU folding and compare against naive truncation baseline.
+    // 5. Inspect target layout and verify proxy-only calibration keeps staging disabled.
     QFile tf(targetPath);
     require(tf.open(QIODevice::ReadOnly), "Open target fixture");
     const Model targetModel = readModelOpen(tf, targetPath, {});
@@ -1415,22 +1533,124 @@ QJsonObject verifyKimiLocalFoldCore(const QString& tmpDir) {
     const auto layout = inspectTargetSlotLayout(targetModel, layer, slot);
     require(layout.valid && layout.layoutKind == "packed-gate-up" && layout.hidden == H && layout.intermediate == F,
             "Target Qwen3.6 packed layout detection failed");
-    const auto acts = readAuthenticActivations(actsPath, targetSHA, H);
+    const auto proxyActs = readAuthenticActivations(proxyActsPath, targetSHA, H);
+    require(proxyActs.captureSource == "token-embedding-proxy" && !proxyActs.precedingTransformerExecuted,
+            "Proxy activation provenance mismatch");
 
-    const auto fit = fitLocalSwiGLUFromKimi(kimi, downA, normA, upA, H, F, "BF16", acts.calibration, acts.heldOut, 1.25, {});
-    require(!fit.quantOverflow && fit.heldOutRelativeL2 < 0.35 && fit.heldOutCosine > 0.85,
-            QString("Local SwiGLU fit accuracy insufficient: relL2=%1 cos=%2").arg(fit.heldOutRelativeL2).arg(fit.heldOutCosine));
-
-    // 6. Stage into a new SafeTensors checkpoint and verify exact byte-range isolation.
-    const QString stagedPath = QDir(tmpDir).filePath("qwen36-staged-slot2.safetensors");
     const QJsonObject srcDigests{
         {"kimiCapsuleSHA256", QString(64, 'a')},
         {"kimiManifestSHA256", QString(64, 'b')},
         {"kimiExpertRangeSHA256", kimi.sourceDigest},
         {"kimiAdapterRangeSHA256", QString(64, 'c')}
     };
+    const auto proxyFit = fitLocalSwiGLUFromKimi(kimi, downA, normA, upA, H, F, "BF16", proxyActs.calibration, proxyActs.heldOut, 1.25, {});
+    const auto proxyReceipt = buildLocalFoldReceipt(srcDigests, proxyActs, targetPath, targetSHA, targetModel, layout, proxyFit, 2.0, "prefix", "", {});
+    require(!proxyReceipt["canStage"].toBool() &&
+            !proxyReceipt["fidelityGates"].toObject()["targetLayerDomainVerified"].toBool(),
+            "Proxy-only calibration must keep canStage=false");
+    const QString blockedProxyPath = QDir(tmpDir).filePath("blocked-proxy.safetensors");
+    bool threwProxy = false;
+    try { (void)buildLocalFoldReceipt(srcDigests, proxyActs, targetPath, targetSHA, targetModel, layout, proxyFit, 2.0, "prefix", blockedProxyPath, {}); }
+    catch (const std::exception&) { threwProxy = true; }
+    require(threwProxy && !QFileInfo::exists(blockedProxyPath), "Staging must refuse and write no file for token-embedding proxy");
+
+    // 6. Build actual target-layer captured activations with independently held-out examples and verify enforcement.
+    auto writeTargetLayerActs = [&](const QString& fileName, int capLayer, const QString& hook,
+                                    bool independentFlag, bool overlapId, bool overlapVec) {
+        QJsonArray calRows, evalRows;
+        auto makeLayerVec = [&](int sampleIdx) {
+            QJsonArray arr;
+            for (int j = 0; j < H; ++j) {
+                const double base = 0.25 * std::sin(double((sampleIdx + 1) * 7 + j * 11) * 0.23);
+                const double attn = 0.12 * std::cos(double((sampleIdx + 3) * 5 - j * 3) * 0.31);
+                arr << (base + attn);
+            }
+            return arr;
+        };
+        for (int i = 0; i < 24; ++i) {
+            calRows << QJsonObject{{"exampleId", QString("cal-%1").arg(i)}, {"values", makeLayerVec(i)}};
+        }
+        for (int i = 0; i < 12; ++i) {
+            const QString id = (overlapId && i == 0) ? QString("cal-0") : QString("eval-%1").arg(i);
+            const QJsonArray vals = (overlapVec && i == 0) ? makeLayerVec(0) : makeLayerVec(24 + i);
+            evalRows << QJsonObject{{"exampleId", id}, {"values", vals}};
+        }
+        const QJsonObject payload{
+            {"schema", "weightlab.authentic-activations/1"},
+            {"synthetic", false},
+            {"captureSource", "target-layer-forward"},
+            {"captureHook", hook},
+            {"precedingTransformerExecuted", true},
+            {"independentHeldOut", independentFlag},
+            {"datasetName", "local-verification-corpus"},
+            {"datasetSHA256", capReceipt["datasetSHA256"].toString()},
+            {"checkpointSHA256", targetSHA},
+            {"layer", capLayer},
+            {"hidden", H},
+            {"calibration", calRows},
+            {"heldOut", evalRows}
+        };
+        const QString outPath = QDir(tmpDir).filePath(fileName);
+        QFile f(outPath);
+        require(f.open(QIODevice::WriteOnly | QIODevice::NewOnly), "Write target-layer activations fixture");
+        f.write(QJsonDocument(payload).toJson(QJsonDocument::Compact));
+        return outPath;
+    };
+
+    const QString realActsPath = writeTargetLayerActs("target-layer-activations.json", layer,
+                                                      "model.language_model.layers.0.mlp.input", true, false, false);
+    const auto acts = readAuthenticActivations(realActsPath, targetSHA, H);
+    require(acts.captureSource == "target-layer-forward" && acts.precedingTransformerExecuted &&
+            acts.independentHeldOutDeclared && acts.calibrationHeldOutDisjoint && acts.overlapCount == 0,
+            "Real target-layer activation provenance verification failed");
+
+    const auto fit = fitLocalSwiGLUFromKimi(kimi, downA, normA, upA, H, F, "BF16", acts.calibration, acts.heldOut, 1.25, {});
+    require(!fit.quantOverflow && fit.heldOutRelativeL2 < 0.35 && fit.heldOutCosine > 0.85,
+            QString("Local SwiGLU fit accuracy insufficient: relL2=%1 cos=%2").arg(fit.heldOutRelativeL2).arg(fit.heldOutCosine));
+
+    // Verify enforcement of target-layer and independent held-out gates:
+    // (1) Unattested held-out split -> canStage == false
+    const auto unattestedActs = readAuthenticActivations(
+        writeTargetLayerActs("unattested-heldout.json", layer, "model.language_model.layers.0.mlp.input", false, false, false), targetSHA, H);
+    const auto unattestedReceipt = buildLocalFoldReceipt(srcDigests, unattestedActs, targetPath, targetSHA, targetModel, layout, fit, 2.0, "prefix", "", {});
+    require(!unattestedReceipt["canStage"].toBool() && !unattestedReceipt["fidelityGates"].toObject()["independentHeldOutVerified"].toBool(),
+            "Unattested held-out split must block canStage");
+
+    // (2) Overlapping exampleId between calibration and heldOut -> canStage == false
+    const auto overlapIdActs = readAuthenticActivations(
+        writeTargetLayerActs("overlap-id-heldout.json", layer, "model.language_model.layers.0.mlp.input", true, true, false), targetSHA, H);
+    const auto overlapIdReceipt = buildLocalFoldReceipt(srcDigests, overlapIdActs, targetPath, targetSHA, targetModel, layout, fit, 2.0, "prefix", "", {});
+    require(!overlapIdReceipt["canStage"].toBool() && !overlapIdReceipt["fidelityGates"].toObject()["independentHeldOutVerified"].toBool(),
+            "Overlapping calibration/heldOut exampleId must block canStage");
+
+    // (3) Overlapping activation vector between calibration and heldOut -> canStage == false
+    const auto overlapVecActs = readAuthenticActivations(
+        writeTargetLayerActs("overlap-vec-heldout.json", layer, "model.language_model.layers.0.mlp.input", true, false, true), targetSHA, H);
+    const auto overlapVecReceipt = buildLocalFoldReceipt(srcDigests, overlapVecActs, targetPath, targetSHA, targetModel, layout, fit, 2.0, "prefix", "", {});
+    require(!overlapVecReceipt["canStage"].toBool() && !overlapVecReceipt["fidelityGates"].toObject()["independentHeldOutVerified"].toBool(),
+            "Overlapping calibration/heldOut vector must block canStage");
+
+    // (4) Wrong target layer -> canStage == false
+    const auto wrongLayerActs = readAuthenticActivations(
+        writeTargetLayerActs("wrong-layer-acts.json", layer + 1, "model.language_model.layers.1.mlp.input", true, false, false), targetSHA, H);
+    const auto wrongLayerReceipt = buildLocalFoldReceipt(srcDigests, wrongLayerActs, targetPath, targetSHA, targetModel, layout, fit, 2.0, "prefix", "", {});
+    require(!wrongLayerReceipt["canStage"].toBool() && !wrongLayerReceipt["fidelityGates"].toObject()["targetLayerDomainVerified"].toBool(),
+            "Mismatched target layer capture must block canStage");
+
+    // (5) Missing captureHook -> canStage == false
+    const auto noHookActs = readAuthenticActivations(
+        writeTargetLayerActs("no-hook-acts.json", layer, "", true, false, false), targetSHA, H);
+    const auto noHookReceipt = buildLocalFoldReceipt(srcDigests, noHookActs, targetPath, targetSHA, targetModel, layout, fit, 2.0, "prefix", "", {});
+    require(!noHookReceipt["canStage"].toBool() && !noHookReceipt["fidelityGates"].toObject()["targetLayerDomainVerified"].toBool(),
+            "Missing target-layer captureHook must block canStage");
+
+    // 7. Stage into a new SafeTensors checkpoint using verified real target-layer activations + independent held-out examples.
+    const QString stagedPath = QDir(tmpDir).filePath("qwen36-staged-slot2.safetensors");
     const auto receipt = buildLocalFoldReceipt(srcDigests, acts, targetPath, targetSHA, targetModel, layout, fit, 0.35, "prefix", stagedPath, {});
-    require(receipt["canStage"].toBool() && receipt["staging"].toObject()["staged"].toBool(), "Expected passing receipt to stage");
+    require(receipt["canStage"].toBool() && receipt["staging"].toObject()["staged"].toBool() &&
+            receipt["fidelityGates"].toObject()["targetLayerDomainVerified"].toBool() &&
+            receipt["fidelityGates"].toObject()["independentHeldOutVerified"].toBool(),
+            "Expected passing real target-layer receipt to stage");
     require(receipt["fidelityGates"].toObject()["globalEquivalenceClaimed"].toBool() == false, "Must never claim global equivalence");
 
     // Byte-for-byte isolation check: ONLY the two target slot slices changed; header, embed, norm, router, and other slots are bit-identical.
@@ -1446,7 +1666,7 @@ QJsonObject verifyKimiLocalFoldCore(const QString& tmpDir) {
     require(reloaded.format == "SafeTensors" && reloaded.headerHash == targetModel.headerHash && reloaded.tensors.size() == targetModel.tensors.size(),
             "Staged checkpoint failed native SafeTensors reload");
 
-    // 7. Verify refusal gates:
+    // 8. Verify remaining refusal gates:
     // (a) Tight threshold -> canStage == false and staging blocked with no output file created.
     const QString blockedPath = QDir(tmpDir).filePath("blocked-threshold.safetensors");
     const auto blockedReceipt = buildLocalFoldReceipt(srcDigests, acts, targetPath, targetSHA, targetModel, layout, fit, 1e-6, "prefix", "", {});
