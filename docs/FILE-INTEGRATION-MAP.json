@@ -11296,8 +11296,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 106207,
-          "sha": "5ccbd287359861549680bca2d7220ff8400c5981"
+          "size": 106518,
+          "sha": "cd5e80f531115afa452b18aa6f471273eca76aa1"
         }
       ]
     },
@@ -11517,8 +11517,8 @@
         {
           "path": "src/core/phase1-certificates.test.ts",
           "mode": "100644",
-          "size": 14214,
-          "sha": "50a64b1adaae647f89fd7b9c5d40c67fd7d27ebc"
+          "size": 19501,
+          "sha": "c040883d9831dd9043b53a93bc17cb6ce533e711"
         }
       ]
     },
@@ -11857,8 +11857,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 124284,
-          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
+          "size": 128534,
+          "sha": "a21b0f5d38baac5dd2ef9266b0168c5cb21b1238"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 176988,
+          "sha": "fead6c152e8eb8812c855f0d48016b3c666207df"
         }
       ]
     },
