@@ -105,7 +105,11 @@ function createEditorLabelSprite(
     ctx.fillText(title, x, 34, canvas.width - 28);
 
     ctx.font = '500 21px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#CBD5E1' : '#64748B';
+    const mutedTextColor =
+      (typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
+        : '') || '#94A3B8';
+    ctx.fillStyle = isHighlight ? '#CBD5E1' : mutedTextColor;
     ctx.fillText(subtitle, x, 72, canvas.width - 28);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -818,10 +822,10 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             <div className="text-[#F8FAFC] font-semibold flex items-center gap-1 truncate">
               <Code2 className="w-3 h-3 text-[#F59E0B] shrink-0" />
               <span className="truncate">{tensor.name}</span>
-              <span className="text-[#475569]">·</span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span className="text-[#22D3EE] shrink-0">{resolvedDtype}</span>
             </div>
-            <div className="text-[9.5px] text-[#64748B] mt-0.5 truncate tabular-nums">
+            <div className="text-[9.5px] text-text-muted mt-0.5 truncate tabular-nums">
               {sceneData.totalBytes.toLocaleString()} own loaded / {tensor.byteLength.toLocaleString()} original B ·{' '}
               {sceneData.renderedBytes === sceneData.totalBytes ? 'all loaded bytes in 3D' : `${sceneData.renderedBytes.toLocaleString()} B`} ·{' '}
               {formatBytes(sceneData.totalBytes)}
@@ -842,7 +846,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             <div className="text-[#22D3EE]" data-testid="physical-byte-cell-address">Current physical outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}] · B#{byteDesc.byteIndex}</div>
           </div>
           {hoveredInfo && (
-            <div className="text-[#64748B] text-[9.5px] mt-0.5 tabular-nums">
+            <div className="text-text-muted text-[9.5px] mt-0.5 tabular-nums">
               Hover: B#{hoveredInfo.byteIndex}
               {hoveredInfo.bitIndex >= 0 ? ` · b${7 - hoveredInfo.bitIndex}` : ' (hex)'}
               {clickMode === 'flip' ? ' · click to flip' : ' · click to select'}
@@ -984,7 +988,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                         ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
                         : isOne
                           ? 'border-[#06B6D4]/60 bg-[#06B6D4]/15 text-[#22D3EE] hover:bg-[#06B6D4]/30'
-                          : 'border-[#1E293B] bg-[#07090E] text-[#64748B] hover:text-[#E2E8F0] hover:border-[#334155]'
+                          : 'border-[#1E293B] bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-[#334155]'
                     }`}
                     title={`Click to flip ${bitLabel} (${bitChar} → ${isOne ? '0' : '1'})`}
                   >

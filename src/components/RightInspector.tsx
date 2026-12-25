@@ -119,7 +119,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   if (!tensor) {
     return (
-      <aside className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex items-center justify-center p-6 text-xs text-[#64748B] font-mono">
+      <aside className="w-[336px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex items-center justify-center p-6 text-xs text-text-muted font-mono">
         Select a tensor to open the Surgical Inspector.
       </aside>
     );
@@ -169,9 +169,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
             <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
               <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
-              <span className="mx-1.5 text-[#475569]">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>[{tensor.logicalShape.join('×')}]</span>
-              <span className="mx-1.5 text-[#475569]">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>{formatBytes(tensor.byteLength)}</span>
             </div>
           </div>
@@ -209,7 +209,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   }
                   className="w-14 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5 text-[#10B981] text-center"
                 />
-                <span className="text-[#64748B]">/ {outerCount}</span>
+                <span className="text-text-muted">/ {outerCount}</span>
               </div>
             </div>
           );
@@ -218,7 +218,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {/* Active Cell Coordinates */}
         <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono tabular-nums bg-[#141B29] border border-[#1E293B] rounded px-2.5 py-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="text-[#64748B]">Cell</span>
+            <span className="text-text-muted">Cell</span>
             <input
               type="number"
               aria-label="Selected row"
@@ -230,7 +230,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               }
               className="w-12 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
-            <span className="text-[#475569]">,</span>
+            <span className="text-text-muted">,</span>
             <input
               type="number"
               aria-label="Selected column"
@@ -275,9 +275,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             >
               <span>
                 RMS <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
-                <span className="mx-1 text-[#475569]">·</span>κ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>κ{' '}
                 <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
-                <span className="mx-1 text-[#475569]">·</span>&gt;4σ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>&gt;4σ{' '}
                 <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
               </span>
               <span className={`font-semibold ${stateColor}`}>{stateLabel}</span>
@@ -294,7 +294,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
             tab === 'binary'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
           }`}
         >
           <Binary className="w-3.5 h-3.5" />
@@ -306,7 +306,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
             tab === 'float'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -318,7 +318,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
             tab === 'precision'
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -338,7 +338,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {tab === 'binary' && (
           <div className="space-y-4">
             {!blockInspection && (
-              <div className="text-xs text-[#64748B] font-mono">
+              <div className="text-xs text-text-muted font-mono">
                 {tensor?.wmapTile?'Raw binary block inspection is unavailable for .wmap LOD snapshots.':tensor?.source?'Own raw block bytes are not loaded at this coordinate yet. Select the exact tensor/cell to load its available source window.':'Own raw block bytes are unavailable for this tensor.'}
               </div>
             )}
@@ -422,7 +422,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           className={`w-6 h-6 rounded font-mono text-[11px] border transition-colors ${
                             bit === 1
                               ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]'
-                              : 'bg-[#141B29] border-[#1E293B] text-[#64748B] hover:border-[#94A3B8]'
+                              : 'bg-[#141B29] border-[#1E293B] text-text-muted hover:border-[#94A3B8]'
                           }`}
                           title={`Toggle mantissa bit #${msb}`}
                         >
@@ -433,7 +433,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   </div>
                 </div>
 
-                <div className="text-[10px] font-mono text-[#64748B] pt-1 border-t border-[#1E293B] tabular-nums">
+                <div className="text-[10px] font-mono text-text-muted pt-1 border-t border-[#1E293B] tabular-nums">
                   File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):matrixEvidenceText(ownBaseline,formatNumber)}
                 </div>
               </div>
@@ -494,7 +494,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
                           <span className="text-[#F8FAFC] font-medium">{field.name}</span>
-                          <span className="text-[10px] text-[#64748B]">
+                          <span className="text-[10px] text-text-muted">
                             {field.affectsSingleElement
                               ? '1 weight (zero bleed)'
                               : blockInspection.dtype === 'NVFP4' && field.id.startsWith('d_')
@@ -550,7 +550,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-2">
               <div className="text-[11px] font-mono text-[#94A3B8] flex justify-between">
                 <span>Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</span>
-                <span className="text-[#64748B]">Base {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):formatNumber(baselineVal,4)}</span>
+                <span className="text-text-muted">Base {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):formatNumber(baselineVal,4)}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <input
@@ -599,7 +599,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <label className="space-y-1">
-                  <span className="text-[10px] text-[#64748B]">Row Start</span>
+                  <span className="text-[10px] text-text-muted">Row Start</span>
                   <input
                     type="number"
                     min={0}
@@ -612,7 +612,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[10px] text-[#64748B]">Row End</span>
+                  <span className="text-[10px] text-text-muted">Row End</span>
                   <input
                     type="number"
                     min={0}
@@ -625,7 +625,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[10px] text-[#64748B]">Col Start</span>
+                  <span className="text-[10px] text-text-muted">Col Start</span>
                   <input
                     type="number"
                     min={0}
@@ -638,7 +638,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[10px] text-[#64748B]">Col End</span>
+                  <span className="text-[10px] text-text-muted">Col End</span>
                   <input
                     type="number"
                     min={0}
@@ -839,23 +839,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-1.5 text-[11px] font-mono tabular-nums">
                 <div className="text-[#94A3B8] font-semibold mb-1">Tensor Telemetry</div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">RMS / L2</span>
+                  <span className="text-text-muted">RMS / L2</span>
                   <span className="text-[#E2E8F0]">
                     {formatNumber(stats.rms, 4)} · {formatNumber(stats.l2Norm, 3)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">Range</span>
+                  <span className="text-text-muted">Range</span>
                   <span className="text-[#E2E8F0]">
                     [{formatNumber(stats.min, 3)}, {formatNumber(stats.max, 3)}]
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">Sparsity</span>
+                  <span className="text-text-muted">Sparsity</span>
                   <span className="text-[#E2E8F0]">{(stats.sparsity * 100).toFixed(2)}%</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#64748B]">Original Dtype</span>
+                  <span className="text-text-muted">Original Dtype</span>
                   <span className="text-[#E2E8F0]">{tensor.dtype}</span>
                 </div>
               </div>
@@ -863,7 +863,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
             {blockInspection && (
               <div className="bg-[#141B29] border border-[#1E293B] rounded p-3 space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                   Raw Block Bytes (Hex)
                 </div>
                 <div className="font-mono text-[10px] text-[#94A3B8] break-all leading-relaxed bg-[#07090E] p-2 rounded border border-[#1E293B] max-h-32 overflow-y-auto">

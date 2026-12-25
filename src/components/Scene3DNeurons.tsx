@@ -1262,7 +1262,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.renderedNeuronCount.toLocaleString()} / {sceneData.totalScopeNodes.toLocaleString()}
           </span>{' '}
           row/column axes (in scope)
-          <span className="mx-1.5 text-[#475569]">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE]">
             {sceneData.renderedSynapseCount.toLocaleString()}
             {sceneData.totalScopeSynapses !== sceneData.renderedSynapseCount &&
@@ -1314,17 +1314,17 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <div className="p-3 space-y-2.5">
             <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
               <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">PAGE RMS</div>
+                <div className="text-text-muted">PAGE RMS</div>
                 <div className="text-[#F8FAFC] font-semibold">{selectedNode.inDegree+selectedNode.outDegree>0?selectedNode.activationNorm.toPrecision(5):"n/a"}</div>
               </div>
               <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">COLUMN LINKS</div>
+                <div className="text-text-muted">COLUMN LINKS</div>
                 <div className="text-[#22D3EE] font-semibold">
                   {pathTrace.totalIncomingCount.toLocaleString()}
                 </div>
               </div>
               <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">ROW LINKS</div>
+                <div className="text-text-muted">ROW LINKS</div>
                 <div className="text-[#34D399] font-semibold">
                   {pathTrace.totalOutgoingCount.toLocaleString()}
                 </div>
@@ -1337,7 +1337,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
             {pathTrace.incomingEdges.length > 0 && (
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
                   <ArrowDownRight className="w-3 h-3 text-[#22D3EE]" />
                   <span>Strongest page column coefficients ({pathTrace.totalIncomingCount.toLocaleString()} total)</span>
                 </div>
@@ -1367,7 +1367,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
             {pathTrace.outgoingEdges.length > 0 && (
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
                   <ArrowUpRight className="w-3 h-3 text-[#34D399]" />
                   <span>Strongest page row coefficients ({pathTrace.totalOutgoingCount.toLocaleString()} total)</span>
                 </div>
@@ -1423,13 +1423,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#22D3EE] font-semibold">
             {hoveredNeuron.layerTag} · {hoveredNeuron.bankLabel} #{hoveredNeuron.neuronIndex.toLocaleString()}
           </span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>Page RMS {hoveredNeuron.inDegree+hoveredNeuron.outDegree?hoveredNeuron.activationNorm.toPrecision(5):"n/a"} · outer {hoveredNeuron.outerIndex}</span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>
             {hoveredNeuron.inDegree.toLocaleString()} in / {hoveredNeuron.outDegree.toLocaleString()} out
           </span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span className="text-[#94A3B8]">Click a stored row/column axis to inspect its visible incident coefficients</span>
         </div>
       )}
@@ -1639,7 +1639,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 onClick={() => setDockExpanded(false)}
                 aria-label="Collapse neuron controls"
                 title="Collapse controls"
-                className="p-0.5 rounded text-[#64748B] hover:text-[#E2E8F0] cursor-pointer"
+                className="p-0.5 rounded text-text-muted hover:text-[#E2E8F0] cursor-pointer"
               >
                 <X className="w-2.5 h-2.5" />
               </button>

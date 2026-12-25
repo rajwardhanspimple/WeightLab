@@ -105,7 +105,11 @@ function createTextLabelSprite(
     ctx.fillText(title, x, 36, canvas.width - 28);
 
     ctx.font = '500 22px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#CBD5E1' : '#64748B';
+    const mutedTextColor =
+      (typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
+        : '') || '#94A3B8';
+    ctx.fillStyle = isHighlight ? '#CBD5E1' : mutedTextColor;
     ctx.fillText(subtitle, x, 76, canvas.width - 28);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -998,12 +1002,12 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
-          <span className="text-[#475569]">·</span>
+          <span className="text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE] tabular-nums">
             {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>
         </div>
-        <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
+        <div className="text-[10px] text-text-muted mt-0.5 tabular-nums">
           {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {sceneData.isWmapDerived?'derived tiles':sceneData.glyphUnit}
           {sceneData.totalExactPages>1?` · positions [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()})`:''}
         </div>

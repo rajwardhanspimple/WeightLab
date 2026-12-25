@@ -377,13 +377,13 @@ export default function App() {
                   <div className="px-3.5 py-1.5 border-b border-[#1E293B] bg-[#0B0F17] flex items-center justify-between text-[11px] font-mono text-[#94A3B8] tabular-nums">
                     <div className="truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.formatVersion}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.arch}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">

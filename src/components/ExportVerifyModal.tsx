@@ -352,7 +352,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab === 'checkpoint'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5" />
@@ -364,7 +364,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab === 'wmap'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -376,7 +376,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab === 'mesh3d'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <Box className="w-3.5 h-3.5" />
@@ -419,7 +419,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                       </select>
                     </label>
                     <div className="bg-[#141B29] border border-[#1E293B] rounded px-3 py-2 flex flex-col justify-center">
-                      <span className="text-[10px] text-[#64748B]">
+                      <span className="text-[10px] text-text-muted">
                         {model.isDiskBacked ? 'Zero-RAM Streaming Guarantee' : 'Integrity Guarantee'}
                       </span>
                       <span className="text-[#10B981] text-[11px] mt-0.5">

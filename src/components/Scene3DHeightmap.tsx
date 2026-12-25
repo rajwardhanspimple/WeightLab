@@ -497,14 +497,14 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
             <div className="text-[#F8FAFC] text-[11px]">{matrixEvidenceText(hoverInfo.value,formatNumber)}{hoverInfo.value!==undefined?" · pooled mean":""}</div>
             {hoverInfo.expected!==undefined&&<div className="text-[10px] text-[#94A3B8]">{hoverInfo.finite}/{hoverInfo.expected} finite · {hoverInfo.observed}/{hoverInfo.expected} observed</div>}
             {(fullRows > displaySource.tile.rows || fullCols > displaySource.tile.cols) && (
-              <div className="text-[9px] text-[#64748B]">
+              <div className="text-[9px] text-text-muted">
                 Pooled {displaySource.tile.rows}×{displaySource.tile.cols} LOD mean
               </div>
             )}
           </>
         ) : (
           <>
-            <div className="text-[#64748B]">
+            <div className="text-text-muted">
               Selected [{selectedCell.row}, {selectedCell.col}]
             </div>
             <div className="text-[#94A3B8] text-[10px]">Click terrain to inspect cell</div>

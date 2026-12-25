@@ -342,7 +342,7 @@ export function LayerAlignmentMapView({
             <span className="text-[#22D3EE] font-semibold truncate">
               {alignMap.activeArch} · blk.{selectedLayer}
             </span>
-            <span className="text-[#64748B]">vs</span>
+            <span className="text-text-muted">vs</span>
             <span className="text-[#D8B4FE] font-semibold truncate">
               {alignMap.donorArch} · blk.{effectiveDonorLayer}
             </span>
@@ -824,7 +824,7 @@ export function LayerAlignmentMapView({
         {/* Scrollable Expert Compatibility Rows */}
         <div className="max-h-[240px] overflow-y-auto divide-y divide-[#1E293B] border border-[#1E293B] rounded bg-[#070A11]">
           {sortedCandidates.length === 0 ? (
-            <div className="p-3 text-center text-xs font-mono text-[#64748B]">
+            <div className="p-3 text-center text-xs font-mono text-text-muted">
               {candidatesLoading ? 'Probing cross-compatible experts…' : 'No experts match current filter.'}
             </div>
           ) : (
@@ -850,13 +850,13 @@ export function LayerAlignmentMapView({
                     {isPicked ? (
                       <CheckSquare className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" aria-hidden="true" />
                     ) : (
-                      <Square className="w-3.5 h-3.5 text-[#475569] shrink-0" aria-hidden="true" />
+                      <Square className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
                     )}
                     <span className="font-bold tabular-nums w-9">E{c.expertIndex}</span>
                     <span className="text-[10px] text-[#D8B4FE] tabular-nums">
                       ↔ #{c.recommendedDonorSlot}
                     </span>
-                    <span className="text-[10px] text-[#64748B] tabular-nums hidden sm:inline">
+                    <span className="text-[10px] text-text-muted tabular-nums hidden sm:inline">
                       RMS {c.rmsRatio.toFixed(2)}×
                     </span>
                   </div>

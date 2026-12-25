@@ -60,9 +60,9 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
           <span className="text-[#F8FAFC] font-semibold">
             {declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups · execution unknown'}
           </span>
-          <span className="mx-1.5 text-[#475569]">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span>{nodes.length} nodes</span>
-          <span className="mx-1.5 text-[#475569]">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span>{declaredGraph? edges.length+" declared edges" : "Execution edges unavailable"}</span>
         </div>
         <div className="flex items-center gap-1">

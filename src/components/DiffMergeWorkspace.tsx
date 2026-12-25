@@ -175,7 +175,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                 className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-[#0E131D] border border-[#1E293B] rounded-md p-3 font-mono"
               >
                 <div>
-                  <div className="text-[10px] text-[#64748B] uppercase">Mean Cosine Sim</div>
+                  <div className="text-[10px] text-text-muted uppercase">Mean Cosine Sim</div>
                   <div
                     className={`text-sm font-semibold tabular-nums mt-0.5 ${
                       divergenceOverview.meanCos < 0.92
@@ -189,17 +189,17 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[#64748B] uppercase">Alignment Verdict</div>
+                  <div className="text-[10px] text-text-muted uppercase">Alignment Verdict</div>
                   <div className="text-sm font-semibold text-[#F8FAFC] mt-0.5">{divergenceOverview.verdict}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[#64748B] uppercase">Drifted (&lt;0.97)</div>
+                  <div className="text-[10px] text-text-muted uppercase">Drifted (&lt;0.97)</div>
                   <div className="text-sm font-semibold text-[#F59E0B] tabular-nums mt-0.5">
                     {divergenceOverview.driftedCount} / {summary.length}
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[10px] text-[#64748B] uppercase">Most Diverged</div>
+                  <div className="text-[10px] text-text-muted uppercase">Most Diverged</div>
                   <button
                     type="button"
                     onClick={() => setSelectedName(divergenceOverview.mostDiverged.name)}
@@ -224,14 +224,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="relative">
-                    <Search className="w-3 h-3 text-[#64748B] absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <Search className="w-3 h-3 text-text-muted absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter tensor..."
                       aria-label="Filter diff tensors"
-                      className="w-36 bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#06B6D4]"
+                      className="w-36 bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
                     />
                   </div>
                   <select

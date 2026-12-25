@@ -634,25 +634,25 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   {/* Metadata Summary */}
                   <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
                     <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">MoE Family</div>
+                      <div className="text-text-muted">MoE Family</div>
                       <div className="text-[#E2E8F0] truncate">
                         {getMoEFamilySpec(activeVaultEntry.archive.manifest.moeFamily).name}
                       </div>
                     </div>
                     <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">Payload SHA-256</div>
+                      <div className="text-text-muted">Payload SHA-256</div>
                       <div className="text-[#22D3EE] tabular-nums truncate">
                         {activeVaultEntry.archive.manifest.integrity.payloadSha256.slice(0, 16)}…
                       </div>
                     </div>
                     <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">Source Layout</div>
+                      <div className="text-text-muted">Source Layout</div>
                       <div className="text-[#FDE68A] truncate">
                         {activeVaultEntry.archive.manifest.sourceModel.sourceLayoutStandard}
                       </div>
                     </div>
                     <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">EXPX→MOEX Schema</div>
+                      <div className="text-text-muted">EXPX→MOEX Schema</div>
                       <div
                         className={
                           activeVaultEntry.archive.verification.schemaValid
@@ -691,7 +691,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                       >
                         <div className="min-w-0">
                           <span className="text-[#22D3EE]">{t.role}</span>
-                          <span className="text-[#64748B] ml-1.5">
+                          <span className="text-text-muted ml-1.5">
                             [{t.logicalShape.join('×')}] · {t.dtype}
                           </span>
                         </div>

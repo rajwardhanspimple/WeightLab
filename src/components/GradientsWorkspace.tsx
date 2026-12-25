@@ -194,13 +194,13 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-[#0E131D] border border-[#1E293B] rounded-md p-3 font-mono"
             >
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase">Global ‖G‖₂</div>
+                <div className="text-[10px] text-text-muted uppercase">Global ‖G‖₂</div>
                 <div className="text-sm font-semibold text-[#22D3EE] tabular-nums mt-0.5">
                   {formatNumber(gradHealth.globalGL2, 4)}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-[#64748B]">
+                <div className="text-[10px] text-text-muted">
                   <span className="uppercase">Step Ratio</span> η‖G‖/‖W‖
                 </div>
                 <div
@@ -221,7 +221,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase">Exploding (&gt;1.0)</div>
+                <div className="text-[10px] text-text-muted uppercase">Exploding (&gt;1.0)</div>
                 <div
                   className={`text-sm font-semibold tabular-nums mt-0.5 ${
                     gradHealth.explodingCount > 0 ? 'text-[#FDA4AF]' : 'text-[#E2E8F0]'
@@ -231,7 +231,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase">Vanishing (&lt;1e-4)</div>
+                <div className="text-[10px] text-text-muted uppercase">Vanishing (&lt;1e-4)</div>
                 <div
                   className={`text-sm font-semibold tabular-nums mt-0.5 ${
                     gradHealth.vanishingCount > 0 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'
@@ -254,14 +254,14 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="relative">
-                    <Search className="w-3 h-3 text-[#64748B] absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                    <Search className="w-3 h-3 text-text-muted absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter tensor..."
                       aria-label="Filter gradient tensors"
-                      className="w-36 bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#06B6D4]"
+                      className="w-36 bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
                     />
                   </div>
                   <select
@@ -310,7 +310,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                           ) : row.matched ? (
                             <span className="text-[#10B981]">Matched</span>
                           ) : (
-                            <span className="text-[#64748B]">Unmatched</span>
+                            <span className="text-text-muted">Unmatched</span>
                           )}
                         </td>
                       </tr>

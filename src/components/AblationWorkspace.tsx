@@ -216,7 +216,11 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           }`}
                         >
                           <div className="truncate font-medium">{short}</div>
-                          <div className="text-[10px] text-[#64748B] tabular-nums">
+                          <div
+                            className={`text-[10px] tabular-nums ${
+                              active || modified ? 'text-text-on-tint' : 'text-text-muted'
+                            }`}
+                          >
                             [{t.logicalShape.join('×')}]
                           </div>
                         </button>
@@ -401,7 +405,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 </div>
               </>
             ) : (
-              <div className="text-xs text-[#64748B] font-mono">No 2D tensors available for head ablation.</div>
+              <div className="text-xs text-text-muted font-mono">No 2D tensors available for head ablation.</div>
             )}
           </div>
         </div>

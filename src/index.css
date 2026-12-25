@@ -15,6 +15,9 @@
   --color-accent-amber: #F59E0B;
   --color-status-nominal: #10B981;
   --color-status-hazard: #F43F5E;
+  --color-text-primary: #E2E8F0;
+  --color-text-muted: #94A3B8;
+  --color-text-on-tint: #CBD5E1;
 }
 
 @layer base {
@@ -23,7 +26,7 @@
   #root {
     height: 100%;
     background-color: #07090E;
-    color: #E2E8F0;
+    color: var(--color-text-primary);
     font-family: var(--font-sans);
     letter-spacing: 0.01em;
   }

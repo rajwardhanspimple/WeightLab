@@ -87,9 +87,13 @@ export function KLLayerTrendChart({
     }
 
     // 2. Horizontal gridlines & Y labels
+    const mutedTextColor =
+      (typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
+        : '') || '#94A3B8';
     ctx.strokeStyle = '#1E293B';
     ctx.lineWidth = 1;
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedTextColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -210,7 +214,7 @@ export function KLLayerTrendChart({
     }
 
     // 8. X-axis block ticks (Early / Mid / Deep)
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedTextColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -272,7 +276,7 @@ export function KLLayerTrendChart({
                 {activePoint.modifiedCount} mod
               </span>
             )}
-            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-[#64748B]'}>
+            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-text-muted'}>
               {activePoint.degradingCount}/{activePoint.sampledExperts} deg
             </span>
           </span>

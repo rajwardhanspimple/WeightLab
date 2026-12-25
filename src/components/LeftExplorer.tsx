@@ -175,7 +175,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               placeholder="HF repo: owner/model"
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-[#475569] focus:border-[#06B6D4] focus:outline-none"
+              className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
             />
           </div>
           <button
@@ -231,7 +231,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
           >
             <span>{byteMapScope.heading}</span>
-            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" /> : <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />}
+            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
           </button>
           {showByteMap && (
             <div className="px-3.5 pb-3 space-y-1.5">
@@ -281,14 +281,14 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {/* Tensor Search & Filter Controls */}
       <div className="p-3 border-b border-[#1E293B] space-y-2">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
-            className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-[#64748B] focus:border-[#06B6D4] focus:outline-none"
+            className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -347,7 +347,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       <div className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60" role="listbox" aria-label="Model tensors">
         {filteredTensors.length === 0 ? (
           <div className="p-6 text-center space-y-2">
-            <FolderOpen className="w-5 h-5 text-[#475569] mx-auto" aria-hidden="true" />
+            <FolderOpen className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
           </div>
         ) : (
@@ -383,7 +383,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#64748B]">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
                   <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
                   <span aria-hidden="true">·</span>
                   <span>[{t.logicalShape.join('×')}]</span>

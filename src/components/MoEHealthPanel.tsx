@@ -429,7 +429,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             <div className="text-[9px] text-[#94A3B8]">Best / Flagged</div>
             <div className="text-xs font-bold">
               <span className="text-[#34D399]">{moeHealthReport.bestCount}</span>
-              <span className="text-[#64748B]"> / </span>
+              <span className="text-text-muted"> / </span>
               <span className="text-[#FDA4AF]">{moeHealthReport.degradingCount}</span>
             </div>
           </div>
@@ -592,7 +592,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className={`text-xs font-bold mt-0.5 ${spectralZoneInfo(scan.spectralZone).color}`}>
                   {scan.spectralZone === 'dead_zero' ? '0.00' : scan.weightWatcherAlpha.toFixed(2)}
                 </div>
-                <div className="text-[9px] text-[#64748B] truncate">
+                <div className="text-[9px] text-text-muted truncate">
                   {scan.alphaReliable
                     ? spectralZoneInfo(scan.spectralZone).label
                     : `tail n=${scan.alphaTailCount} · α unreliable`}
@@ -608,7 +608,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {(scan.effectiveRankRatio * 100).toFixed(0)}%
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   σ₁/σ₂ {scan.spectralSpikeRatio.toFixed(2)}× · stable-rank{' '}
                   {scan.stableRank === null ? 'n/a' : scan.stableRank.toFixed(1)}
                 </div>
@@ -627,7 +627,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {scan.quantRiskScore}/100
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   {scan.dynamicRangeDb.toFixed(1)} dB · {scan.quantRiskTier}
                 </div>
               </div>
@@ -641,7 +641,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {scan.downProjCrestFactor.toFixed(2)}×
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   {scan.isSuperExpertCandidate ? 'Super anchor' : `${scan.downProjDominanceRatio.toFixed(2)}× vs G/U`}
                 </div>
               </div>
@@ -655,7 +655,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {scan.excessKurtosis.toFixed(2)}
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   {scan.outlier4SigmaPct.toFixed(2)}% &gt;4σ
                 </div>
               </div>
@@ -669,7 +669,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {scan.swigluDeadNeuronPct.toFixed(0)}%
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   G↔U {Math.abs(scan.gateUpAlignmentCos).toFixed(2)}
                 </div>
               </div>
@@ -688,7 +688,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   E{scan.nearestTwinExpert}
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   |cos| {Math.abs(scan.nearestTwinCosine).toFixed(2)}
                 </div>
               </button>
@@ -702,7 +702,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 >
                   {(scan.swigluEnergyHarmony * 100).toFixed(0)}%
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   Cond {scan.conditionNumberProxy.toFixed(1)}
                 </div>
               </div>
@@ -712,7 +712,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[10.5px] font-bold text-[#E2E8F0] mt-0.5 truncate">
                   {scan.gateRms.toFixed(2)}/{scan.upRms.toFixed(2)}/{scan.downRms.toFixed(2)}
                 </div>
-                <div className="text-[9px] text-[#64748B]">
+                <div className="text-[9px] text-text-muted">
                   {scan.nonFiniteCount > 0 ? `${scan.nonFiniteCount} NaN/Inf` : '0 NaN/Inf'}
                 </div>
               </div>
@@ -748,7 +748,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-medium text-[#E2E8F0]">
                   AIMER prune candidates{' '}
-                  <span className="text-[#64748B] font-normal">(weight-only · highest = prune first)</span>
+                  <span className="text-text-muted font-normal">(weight-only · highest = prune first)</span>
                 </p>
                 <button
                   type="button"
@@ -907,7 +907,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             )}
           </>
         ) : (
-          <div className="py-4 text-center text-[11px] font-mono text-[#64748B]">
+          <div className="py-4 text-center text-[11px] font-mono text-text-muted">
             {scanLoading
               ? 'Decoding Gate/Up/Down weight slices for spectral scan…'
               : 'Select an expert to compute real WeightWatcher α and SwiGLU spectral metrics.'}
@@ -1169,7 +1169,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
 
         <div className="divide-y divide-[#1E293B] border border-[#1E293B] rounded bg-[#0B0F17] max-h-[260px] overflow-y-auto">
           {triageList.length === 0 ? (
-            <div className="p-4 text-center text-[11px] font-mono text-[#64748B]">
+            <div className="p-4 text-center text-[11px] font-mono text-text-muted">
               No {triageCategory} experts in {triageScope === 'layer' ? `blk.${selectedLayer}` : 'this model'}.
             </div>
           ) : (
@@ -1276,7 +1276,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               <div key={paper.id} className="p-2.5 rounded bg-[#0B0F17] border border-[#1E293B] space-y-0.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[11px]">
                   <span className="font-semibold text-[#F8FAFC]">{paper.shortName}</span>
-                  <span className="font-mono text-[9.5px] text-[#64748B]">{paper.citation}</span>
+                  <span className="font-mono text-[9.5px] text-text-muted">{paper.citation}</span>
                 </div>
                 <div className="text-[10.5px] text-[#94A3B8] leading-snug">{paper.metricRole}</div>
               </div>

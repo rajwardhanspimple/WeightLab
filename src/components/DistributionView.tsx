@@ -250,7 +250,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {statRows.map((s) => (
           <div key={s.label} className="bg-[#0E131D] border border-[#1E293B] rounded px-3 py-2">
-            <div className="text-[10px] font-mono tracking-wider text-[#64748B]">{s.label}</div>
+            <div className="text-[10px] font-mono tracking-wider text-text-muted">{s.label}</div>
             <div className={`text-sm font-mono tabular-nums mt-0.5 font-medium ${s.accent ?? 'text-[#F8FAFC]'}`}>
               {s.value}
             </div>
@@ -262,7 +262,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
       <div className="bg-[#0E131D] border border-[#1E293B] rounded-md overflow-hidden">
         <div className="px-3 py-2 border-b border-[#1E293B] flex items-center justify-between">
           <span className="text-xs font-semibold text-[#F8FAFC]">Top Magnitude Outliers</span>
-          <span className="text-[10px] font-mono text-[#64748B]">Click row to inspect bit/block</span>
+          <span className="text-[10px] font-mono text-text-muted">Click row to inspect bit/block</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[11px] font-mono tabular-nums">
@@ -281,7 +281,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
                   onClick={() => onJumpToCell(row, col)}
                   className="hover:bg-[#141B29] cursor-pointer text-[#E2E8F0]"
                 >
-                  <td className="px-3 py-1.5 text-[#64748B]">#{idx + 1}</td>
+                  <td className="px-3 py-1.5 text-text-muted">#{idx + 1}</td>
                   <td className="px-3 py-1.5 text-[#22D3EE]">
                     [{row}, {col}]
                   </td>
@@ -293,7 +293,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
               ))}
               {stats.topOutliers.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-4 text-center text-[#64748B]">
+                  <td colSpan={4} className="px-3 py-4 text-center text-text-muted">
                     No individual cell samples available in recorded .wmap LOD summary.
                   </td>
                 </tr>

@@ -294,7 +294,7 @@ export function MoEStrategyPanel({
             </label>
 
             <div className="space-y-1">
-              <div className="text-[10px] font-mono text-[#64748B]">Load Native Strategy Preset</div>
+              <div className="text-[10px] font-mono text-text-muted">Load Native Strategy Preset</div>
               <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
                 <button
                   type="button"
@@ -392,7 +392,7 @@ export function MoEStrategyPanel({
                         type="button"
                         aria-label={`Remove rule ${rule.label}`}
                         onClick={() => removeRule(rule.id)}
-                        className="p-1 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#FDA4AF] cursor-pointer shrink-0"
+                        className="p-1 rounded hover:bg-[#1E293B] text-text-muted hover:text-[#FDA4AF] cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -652,7 +652,7 @@ export function MoEStrategyPanel({
                     </div>
 
                     {/* Rule Footer Summary */}
-                    <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B] pt-1 border-t border-[#1E293B]/70 tabular-nums">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pt-1 border-t border-[#1E293B]/70 tabular-nums">
                       <span className="truncate">
                         blk.{rule.targetLayerStart}
                         {rule.targetLayerEnd > rule.targetLayerStart ? `–${rule.targetLayerEnd}` : ''} ·{' '}
@@ -697,18 +697,18 @@ export function MoEStrategyPanel({
 
             <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px] tabular-nums">
               <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
-                <div className="text-[#64748B]">Layers</div>
+                <div className="text-text-muted">Layers</div>
                 <div className="text-[#F8FAFC] font-bold">{compiledPlan.uniqueLayersTouched.length}L</div>
               </div>
               <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
-                <div className="text-[#64748B]">Avg G / U / D</div>
+                <div className="text-text-muted">Avg G / U / D</div>
                 <div className="text-[#F8FAFC] font-bold">
                   {Math.round(compiledPlan.avgGateRatio * 100)}/{Math.round(compiledPlan.avgUpRatio * 100)}/
                   {Math.round(compiledPlan.avgDownRatio * 100)}
                 </div>
               </div>
               <div className="p-1.5 rounded bg-[#0B0F17] border border-[#1E293B]">
-                <div className="text-[#64748B]">Patched</div>
+                <div className="text-text-muted">Patched</div>
                 <div className="text-[#F8FAFC] font-bold">
                   {formatBytes(compiledPlan.estimatedPatchedBytes)}
                 </div>

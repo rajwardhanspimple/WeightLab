@@ -232,7 +232,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               Expert evidence
             </button>
           </div>
-          <span className="text-[11px] font-mono text-[#64748B]">
+          <span className="text-[11px] font-mono text-text-muted">
             Local ledger, project documentation and read-only research evidence
           </span>
         </div>
@@ -258,7 +258,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               </p>
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
@@ -360,7 +360,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-[#F8FAFC] truncate font-medium">{entry.key}</span>
-                      <span className="text-[10px] text-[#64748B]">{entry.valueType}</span>
+                      <span className="text-[10px] text-text-muted">{entry.valueType}</span>
                       {entry.isModified && <span className="text-[10px] text-[#F59E0B]">modified</span>}
                     </div>
                     {isEditing ? (
@@ -468,21 +468,21 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
           {/* Journal Search */}
           <div className="px-3.5 py-2 border-b border-[#1E293B] bg-[#0B0F17]">
             <div className="relative">
-              <Search className="w-3 h-3 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search className="w-3 h-3 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
                 value={journalSearch}
                 onChange={(e) => setJournalSearch(e.target.value)}
                 placeholder="Search edit journal by tensor or action..."
                 aria-label="Search overlay edit journal"
-                className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#06B6D4]"
+                className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
           </div>
 
           <div className="flex-1 max-h-[500px] overflow-y-auto divide-y divide-[#1E293B]">
             {visibleJournal.length === 0 ? (
-              <div className="p-6 text-center text-xs font-mono text-[#64748B]">
+              <div className="p-6 text-center text-xs font-mono text-text-muted">
                 {journal.length === 0
                   ? 'No edits recorded yet. Original checkpoint buffer remains 100% untouched.'
                   : 'No journal entries match the active search query.'}
@@ -530,7 +530,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                       )}
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B] tabular-nums">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-text-muted tabular-nums">
                     <span>
                       {item.affectedCount.toLocaleString()} affected · max |Δ|{' '}
                       {Number.isFinite(item.maxAbsDelta) ? item.maxAbsDelta.toExponential(2) : 'Non-finite'}
