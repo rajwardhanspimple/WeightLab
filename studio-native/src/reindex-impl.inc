@@ -43,7 +43,7 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
         src.setFileName(path);require(src.open(QIODevice::ReadOnly),readError(path));m=readModelOpen(src,path,pg);
         require(!m.readOnlySourceShard&&binding.source["profile"]!=ArchiveOnlyProfile,"Router editing is disabled for export-only sources and partial checkpoints");
         require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Reindex requires a single bound SafeTensors file up to 4 GiB");
-        require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router edit identity")==binding.sha,"Target bytes do not match trusted binding");
+        if(destination.isEmpty())require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router edit identity")==binding.sha,"Target bytes do not match trusted binding");
         totalBytes=m.fileBytes;
     }
     auto L=boundSlot(m,binding,a),R=boundSlot(m,binding,b);require(L.size()==R.size(),"Incomplete expert dependency sets");
@@ -117,22 +117,30 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
     }
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new SafeTensors output, never an existing file");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-router-XXXXXX");require(stage.open(),"Cannot create private router stage");
-    struct Gap{U64 pos,len;QString digest;};QVector<Gap> gaps;
-    auto keep=[&](U64 start,U64 length){if(length)gaps<<Gap{start,length,hashSegment(src,start,length,nullptr,&stage,pg,"Copying unmodified tensor bytes")};};
+    QCryptographicHash srcFullSha(QCryptographicHash::Sha256),expectedOutputSha(QCryptographicHash::Sha256);
+    auto keep=[&](U64 start,U64 length){if(length)streamSegment(src,start,length,nullptr,&stage,pg,"Copying unmodified tensor bytes",&srcFullSha,&expectedOutputSha);};
     U64 cursor=0;for(const auto&s:swaps){
         keep(cursor,s.target.offset-cursor);
-        require(hashSegment(src,s.source.offset,s.source.size,&s.source,&stage,pg,"Swapping routed slot bytes")==s.after,"Source changed during reindex");
+        require(hashSegment(src,s.target.offset,s.target.size,nullptr,nullptr,pg,"Reading replaced slot",nullptr,0,&srcFullSha)==s.before,"Source changed during reindex");
+        require(hashSegment(src,s.source.offset,s.source.size,&s.source,&stage,pg,"Swapping routed slot bytes",nullptr,0,&expectedOutputSha)==s.after,"Source changed during reindex");
         cursor=s.target.offset+s.target.size;
     }
     keep(cursor,m.fileBytes-cursor);
-    require(U64(src.size())==m.fileBytes&&hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Rechecking original checkpoint")==binding.sha,"Checkpoint changed during reindex");
+    require(U64(src.size())==m.fileBytes&&QString::fromLatin1(srcFullSha.result().toHex())==binding.sha,"Checkpoint changed during reindex");
+    const QString expectedSha=QString::fromLatin1(expectedOutputSha.result().toHex());
     require(stage.flush()&&U64(stage.size())==m.fileBytes,"Incomplete router swap output");const auto stagedPath=stage.fileName();stage.close();
     {QFile verify(stagedPath);require(verify.open(QIODevice::ReadOnly),"Cannot reopen router swap stage");
         auto parsed=readModelOpen(verify,stagedPath,pg);require(parsed.headerHash==m.headerHash&&parsed.format==m.format,"Reindexed file header changed");
-        for(const auto&g:gaps)require(hashSegment(verify,g.pos,g.len,nullptr,nullptr,pg,"Verifying untouched bytes")==g.digest&&
-            hashSegment(src,g.pos,g.len,nullptr,nullptr,pg,"Comparing original untouched bytes")==g.digest,"Unrelated tensor or header changed");
-        for(const auto&s:swaps)require(hashSegment(verify,s.target.offset,s.target.size,&s.target,nullptr,pg,"Verifying router/slot readback")==s.after,"Incorrect routed slot bytes");
-        p.outputSha=hashSegment(verify,0,m.fileBytes,nullptr,nullptr,pg,"Hashing reindexed output");}
+        QCryptographicHash outputSha(QCryptographicHash::Sha256);
+        cursor=0;
+        for(const auto&s:swaps){
+            if(s.target.offset>cursor)streamSegment(verify,cursor,s.target.offset-cursor,nullptr,nullptr,pg,"Verifying untouched bytes",&outputSha);
+            require(hashSegment(verify,s.target.offset,s.target.size,&s.target,nullptr,pg,"Verifying router/slot readback",nullptr,0,&outputSha)==s.after,"Incorrect routed slot bytes");
+            cursor=s.target.offset+s.target.size;
+        }
+        if(m.fileBytes>cursor)streamSegment(verify,cursor,m.fileBytes-cursor,nullptr,nullptr,pg,"Verifying untouched bytes",&outputSha);
+        p.outputSha=QString::fromLatin1(outputSha.result().toHex());
+        require(U64(verify.size())==m.fileBytes&&p.outputSha==expectedSha,"Unrelated tensor or header changed");}
     report(pg,"Committing reindexed checkpoint",1,1);require(!QFileInfo::exists(destination)&&stage.rename(destination),"Cannot commit a new router output without overwriting");
     stage.setAutoRemove(false);p.output=destination;return p;
 }

@@ -89,7 +89,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     }
     if(isSharded){
         require(m.headerHash==binding.sha,"Target sharded index SHA-256 does not match the trusted binding");
-    }else{
+    }else if(destination.isEmpty()){
         require(hashSegment(target,0,m.fileBytes,nullptr,nullptr,progress,"Checking target identity")==binding.sha,
                 "Target bytes do not match the trusted binding");
     }
@@ -197,7 +197,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         const U64 shardLimit=isSharded?m.shards[d.shard].bytes:m.fileBytes;
         const U64 cur=cursors.value(d.shard,0);
         require(d.offset>=cur&&d.size<=shardLimit&&d.offset<=shardLimit-d.size,"Overlapping or out-of-bounds edit");
-        auto before=hashTargetRange(d,"Reading planned target range");
+        auto before=(isSharded||destination.isEmpty())?hashTargetRange(d,"Reading planned target range"):QString();
         p.ranges.append({d.role,d.dtype,before,e.after,d.offset,d.size,d.shardName});
         p.plannedBytes=add(p.plannedBytes,d.size,"planned bytes");
         cursors[d.shard]=d.offset+d.size;
@@ -206,17 +206,19 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     p.verdict=isCrossArch?"Translated expert transfer":width?(binding.intermediate<a.intermediate?(widthPlan.folds.isEmpty()?"Witnessed inert-channel contraction":"Witnessed duplicate-channel contraction"):"Witnessed neutral-channel expansion"):numeric?"Witnessed numeric conversion":same?"Exact same lineage":"Witnessed repack";
     p.reason=isCrossArch?(isSharded?QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest and chunks verified by SHA-256; target index SHA-256 verified against binding and planned target tensor byte ranges read/hashed (full target shards are not whole-file SHA-256 verified against external digests); router and protected bytes unchanged.").arg(srcPrecision,binding.precision):QString("Cross-architecture translated expert transfer (%1 → %2). Archive manifest, chunks, and target checkpoint verified by SHA-256; router and protected bytes unchanged.").arg(srcPrecision,binding.precision)):width&&!widthPlan.folds.isEmpty()?QString("Same-basis SwiGLU contraction %1 → %2: byte-identical gate and up rows, exact same-dtype down-column sums. Real-arithmetic expert function is unchanged; finite-precision accumulation order may differ. Original router and protected bytes unchanged.").arg(a.intermediate).arg(binding.intermediate):width?QString("Exact intermediate mapping %1 → %2: only all-zero neutral pads or proven inert channels. Hidden basis, retained weight bytes and router are unchanged; no inference or whole-model quality claim.").arg(a.intermediate).arg(binding.intermediate):numeric?QString("Same-basis numeric clone %1 → %2. Round-to-nearest, ties to even. %3 values rounded; maximum absolute scalar error %4. No inference or quality claim; router unchanged.").arg(srcPrecision,binding.precision).arg(p.roundedScalars).arg(p.maxAbsError,0,'g',10):"Exact projection byte replacement only. No training; router and all other bytes stay unchanged. Model quality is not established.";
     if(destination.isEmpty())return p;
-    auto writeEditPayload=[&](const Edit&e,QIODevice*out){
+    auto writeEditPayload=[&](const Edit&e,QIODevice*out,QCryptographicHash*extraSha=nullptr){
         if(e.useBuffer){
             const QByteArray&buf=convertedBuffers[e.dst.role];
             require(digest(buf)==e.after&&out->write(buf)==buf.size(),"Failed writing converted quantized projection: "+e.dst.role);
+            noteWrite(U64(buf.size()));
+            if(extraSha){extraSha->addData(buf);noteSha(U64(buf.size()));}
         }else if(width){
-            require(mapWidthProjection(archive,e.src,e.dst,widthPlan,a.intermediate,a.hidden,e.fromHash,out,progress)==e.after,"Width donor changed during staging");
+            require(mapWidthProjection(archive,e.src,e.dst,widthPlan,a.intermediate,a.hidden,e.fromHash,out,progress,extraSha)==e.after,"Width donor changed during staging");
         }else if(numeric){
-            auto outRes=convertProjection(archive,e.src,e.dst,e.fromHash,out,progress);
+            auto outRes=convertProjection(archive,e.src,e.dst,e.fromHash,out,progress,extraSha);
             require(!outRes.overflow&&outRes.hash==e.after,"Archive changed while staging numeric conversion");
         }else{
-            require(hashSegment(archive,e.src.offset,e.src.bytes,&e.dst,out,progress,"Staging expert projection")==e.after,"Archive changed while staging");
+            require(hashSegment(archive,e.src.offset,e.src.bytes,&e.dst,out,progress,"Staging expert projection",nullptr,0,extraSha)==e.after,"Archive changed while staging");
         }
     };
     if(isSharded){
@@ -231,30 +233,37 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new .safetensors destination; existing files cannot be replaced");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-transfer-XXXXXX");
     require(stage.open(),"Cannot create a private stage beside destination");
-    // Keep independent expected digests of all protected gaps as they are copied.
-    struct Protected {U64 offset,length;QString sha;};QVector<Protected> protectedRanges;
+    // Stream target sequentially from 0 to m.fileBytes once: authenticate full target
+    // identity into targetFullSha while hashing every written byte into expectedOutputSha.
+    QCryptographicHash targetFullSha(QCryptographicHash::Sha256),expectedOutputSha(QCryptographicHash::Sha256);
     auto copyProtected=[&](U64 offset,U64 size){if(!size)return;
-        protectedRanges.append({offset,size,hashSegment(target,offset,size,nullptr,&stage,progress,"Copying protected bytes")});};
+        streamSegment(target,offset,size,nullptr,&stage,progress,"Copying protected bytes",&targetFullSha,&expectedOutputSha);};
     U64 cursor=0;
-    for(const auto&e:edits){
+    for(int ei=0;ei<edits.size();++ei){
+        const auto&e=edits[ei];
         copyProtected(cursor,e.dst.offset-cursor);
-        writeEditPayload(e,&stage);
+        p.ranges[ei].before=hashSegment(target,e.dst.offset,e.dst.size,nullptr,nullptr,progress,"Reading planned target range",nullptr,0,&targetFullSha);
+        writeEditPayload(e,&stage,&expectedOutputSha);
         cursor=e.dst.offset+e.dst.size;
     }
     copyProtected(cursor,m.fileBytes-cursor);
-    require(hashSegment(target,0,m.fileBytes,nullptr,nullptr,progress,"Rechecking target")==binding.sha&&U64(target.size())==m.fileBytes,"Target changed while staging");
+    require(QString::fromLatin1(targetFullSha.result().toHex())==binding.sha&&U64(target.size())==m.fileBytes,"Target changed while staging");
+    const QString expectedSha=QString::fromLatin1(expectedOutputSha.result().toHex());
     require(stage.flush()&&U64(stage.size())==m.fileBytes,"Incomplete staged checkpoint");
     auto path=stage.fileName();stage.close();
     {
         QFile verify(path);require(verify.open(QIODevice::ReadOnly),"Cannot reopen staged checkpoint");
         auto out=readModelOpen(verify,path,progress);require(out.format==m.format&&out.headerHash==m.headerHash,"Staged checkpoint header differs");
-        for(const auto&r:protectedRanges){
-            require(hashSegment(verify,r.offset,r.length,nullptr,nullptr,progress,"Verifying protected bytes")==r.sha
-                    &&hashSegment(target,r.offset,r.length,nullptr,nullptr,progress,"Comparing original protected bytes")==r.sha,
-                    "Protected bytes failed independent readback");
+        QCryptographicHash outputSha(QCryptographicHash::Sha256);
+        cursor=0;
+        for(const auto&e:edits){
+            if(e.dst.offset>cursor)streamSegment(verify,cursor,e.dst.offset-cursor,nullptr,nullptr,progress,"Verifying protected bytes",&outputSha);
+            require(hashSegment(verify,e.dst.offset,e.dst.size,&e.dst,nullptr,progress,"Verifying staged expert",nullptr,0,&outputSha)==e.after,"Projection readback mismatch");
+            cursor=e.dst.offset+e.dst.size;
         }
-        for(const auto&e:edits)require(hashSegment(verify,e.dst.offset,e.dst.size,&e.dst,nullptr,progress,"Verifying staged expert")==e.after,"Projection readback mismatch");
-        p.outputSha=hashSegment(verify,0,m.fileBytes,nullptr,nullptr,progress,"Hashing verified checkpoint copy");
+        if(m.fileBytes>cursor)streamSegment(verify,cursor,m.fileBytes-cursor,nullptr,nullptr,progress,"Verifying protected bytes",&outputSha);
+        p.outputSha=QString::fromLatin1(outputSha.result().toHex());
+        require(U64(verify.size())==m.fileBytes&&p.outputSha==expectedSha,"Protected bytes failed independent readback");
     }
     report(progress,"Committing new checkpoint",1,1);
     require(!QFileInfo::exists(destination),"A destination appeared before commit; nothing overwritten");

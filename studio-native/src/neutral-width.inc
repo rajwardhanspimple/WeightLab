@@ -44,7 +44,7 @@ WidthPlan neutralWidthPlan(QFile&archive,const Model&am,const Binding&source,con
     return r;
 }
 QString mapWidthProjection(QFile&archive,const Tensor&t,const Spec&d,const WidthPlan&w,int n,int hidden,
-        const QString&sha,QIODevice*out,const Progress&progress){
+        const QString&sha,QIODevice*out,const Progress&progress,QCryptographicHash*secondary=nullptr){
     const bool down=t.name=="down.weight";const int m=w.map.size(),unit=t.dtype=="F32"?4:2;
     const auto data=checkedProjection(archive,t,sha,progress);
     require(t.shape==(down?QVector<U64>{U64(hidden),U64(n)}:QVector<U64>{U64(n),U64(hidden)})&&
@@ -56,7 +56,7 @@ QString mapWidthProjection(QFile&archive,const Tensor&t,const Spec&d,const Width
         if(!(r&255))report(progress,out?"Staging exact channel mapping":"Checking exact channel mapping",r,rows);
         if(!down){const int old=w.map[r];if(old<0)row.fill(0);else std::memcpy(row.data(),data.constData()+old*hidden*unit,size_t(row.size()));}
         else for(int c=0;c<m;++c){const int old=w.map[c];char*p=row.data()+c*unit;if(old<0)std::memset(p,0,size_t(unit));else if(!w.partner.isEmpty()&&w.partner[old]>=0){const auto*base=reinterpret_cast<const uchar*>(data.constData())+r*n*unit;require(exactDownSum(base+old*unit,base+w.partner[old]*unit,t.dtype,reinterpret_cast<uchar*>(p)),"Fold sum changed after planning");}else std::memcpy(p,data.constData()+(r*n+old)*unit,size_t(unit));}
-        digest.addData(row);if(out)require(out->write(row)==row.size(),"Cannot stage mapped row");
+        digest.addData(row);noteSha(U64(row.size()));if(secondary){secondary->addData(row);noteSha(U64(row.size()));}if(out){require(out->write(row)==row.size(),"Cannot stage mapped row");noteWrite(U64(row.size()));}
     }
     return QString::fromLatin1(digest.result().toHex());
 }
