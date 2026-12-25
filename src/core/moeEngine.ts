@@ -54,7 +54,13 @@ export type CrossArchAlignmentMethod =
 export interface CrossArchAlignmentReceipt {
   method: CrossArchAlignmentMethod;
   transportMode?: ProcrustesTransportMode;
-  basisCorrespondence: 'verified_calibrated_procrustes_hungarian' | 'uncalibrated_legacy';
+  basisCorrespondence:
+    | 'verified_calibrated_procrustes_hungarian'
+    | 'unverified_degenerate_calibration'
+    | 'uncalibrated_legacy';
+  rankUsed?: number;
+  outputRankUsed?: number;
+  verificationRefusalReason?: string;
   alignmentResidual?: number;
   orthogonalityError?: number;
   outputAlignmentResidual?: number;
@@ -2676,6 +2682,14 @@ function resolveValidatedPairedActivations(
  * and target neuron `tIdx` using the concatenated (gate_row, up_row, down_col)
  * signature so gate, up, and down remain strictly coupled.
  */
+function hasNonZeroEnergy(arr: ArrayLike<number>): boolean {
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i]!;
+    if (v !== 0 && Number.isFinite(v)) return true;
+  }
+  return false;
+}
+
 function coupledNeuronCost(
   srcGate: Float32Array,
   srcUp: Float32Array,
@@ -2884,6 +2898,9 @@ export async function transplantCrossArchExpert(options: {
   let calibratedReceiptMeta:
     | {
         transportMode: ProcrustesTransportMode;
+        rankUsed: number;
+        outputRankUsed?: number;
+        verificationRefusalReason?: string;
         alignmentResidual: number;
         orthogonalityError: number;
         outputAlignmentResidual?: number;
@@ -2896,6 +2913,7 @@ export async function transplantCrossArchExpert(options: {
         tokenCount: number;
       }
     | undefined;
+  let calibrationVerified = false;
 
   if (alignmentMethod === 'calibrated_procrustes_hungarian') {
     const cal = resolveValidatedPairedActivations(
@@ -3043,8 +3061,38 @@ export async function transplantCrossArchExpert(options: {
       alignedDownT = applyNeuronPermutation(paddedDownT, targetFfnDim, targetHiddenDim, perm);
     }
 
+    const inRank = inFit.rankUsed ?? 0;
+    const outRank = outFit.rankUsed ?? 0;
+    const hasInputEnergy = hasNonZeroEnergy(cal.srcAct) && hasNonZeroEnergy(cal.tgtAct);
+    const hasOutputEnergy =
+      cal.srcOutAct && cal.tgtOutAct
+        ? hasNonZeroEnergy(cal.srcOutAct) && hasNonZeroEnergy(cal.tgtOutAct)
+        : true;
+    const hasFiniteResiduals = Number.isFinite(inFit.residual) && Number.isFinite(outFit.residual);
+    const hasPositiveRank = inRank > 0 && outRank > 0;
+    calibrationVerified = hasInputEnergy && hasOutputEnergy && hasFiniteResiduals && hasPositiveRank;
+
+    let verificationRefusalReason: string | undefined;
+    if (!calibrationVerified) {
+      if (!hasInputEnergy) {
+        verificationRefusalReason =
+          'Degenerate all-zero paired input calibration activations cannot verify basis correspondence.';
+      } else if (!hasOutputEnergy) {
+        verificationRefusalReason =
+          'Degenerate all-zero paired output calibration activations cannot verify basis correspondence.';
+      } else if (!hasPositiveRank) {
+        verificationRefusalReason =
+          `Zero-rank calibrated Procrustes fit (rankUsed=${inRank}${outFit !== inFit ? `, outputRankUsed=${outRank}` : ''}) cannot verify basis correspondence.`;
+      } else {
+        verificationRefusalReason = 'Non-finite calibrated Procrustes residual cannot verify basis correspondence.';
+      }
+    }
+
     calibratedReceiptMeta = {
       transportMode: effectiveMode,
+      rankUsed: inRank,
+      ...(outFit !== inFit ? { outputRankUsed: outRank } : {}),
+      ...(verificationRefusalReason ? { verificationRefusalReason } : {}),
       alignmentResidual: inFit.residual,
       orthogonalityError: inFit.orthogonalityError,
       ...(outFit !== inFit
@@ -3080,10 +3128,12 @@ export async function transplantCrossArchExpert(options: {
       scored.sort((a, b) => b.imp - a.imp);
       for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
     } else {
-      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
+      // Shape adaptation by zero-pad only (matching adaptOrSpliceExpertBytes):
+      // rows k >= srcFfnRows stay zero instead of wrapping modulo srcFfnRows.
+      for (let i = 0; i < srcFfnRows; i++) neuronOrder.push(i);
     }
 
-    for (let k = 0; k < targetFfnDim; k++) {
+    for (let k = 0; k < neuronOrder.length; k++) {
       const sk = neuronOrder[k];
       const srcOff = sk * srcHiddenDim;
       const dstOff = k * targetHiddenDim;
@@ -3091,19 +3141,16 @@ export async function transplantCrossArchExpert(options: {
       projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
       projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
 
-      // Coupled sign alignment: ONE sign decision per neuron from the combined
-      // gate+up agreement with target rows, applied to gate, up AND down together.
-      // (Flipping gate/up independently — and never down — breaks SwiGLU coupling:
-      // silu(gate.x) * (up.x) transformed correctly requires a shared sign.)
+      // SwiGLU-preserving sign alignment: SiLU(g·x) * (u·x) * d is invariant under
+      // negating (up, down) together, whereas SiLU(-z) !== -SiLU(z) so gate must
+      // remain unnegated. Choose the sign from the alignedUp dot product with target.
       if (alignmentMethod === 'coupled_svd_procrustes') {
         let dot = 0;
         for (let j = 0; j < targetHiddenDim; j++) {
-          dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
           dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
         }
         if (dot < 0) {
           for (let j = 0; j < targetHiddenDim; j++) {
-            alignedGate[dstOff + j] = -alignedGate[dstOff + j];
             alignedUp[dstOff + j] = -alignedUp[dstOff + j];
             alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
           }
@@ -3223,7 +3270,9 @@ export async function transplantCrossArchExpert(options: {
   const alignmentReceipt: CrossArchAlignmentReceipt = {
     method: alignmentMethod,
     basisCorrespondence: calibratedReceiptMeta
-      ? 'verified_calibrated_procrustes_hungarian'
+      ? calibrationVerified
+        ? 'verified_calibrated_procrustes_hungarian'
+        : 'unverified_degenerate_calibration'
       : 'uncalibrated_legacy',
     ...(calibratedReceiptMeta ?? {}),
     tensorSha256: {

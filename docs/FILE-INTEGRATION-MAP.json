@@ -2837,9 +2837,9 @@
       "decision": "adapted-current",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
-        "sha": "c7573bcd18b4fa519f68e565eb7b0735f09e9c33",
+        "sha": "bc09a05031418fb2b165422bf66ca962dc060806",
         "mode": "100644",
-        "size": 12559
+        "size": 12738
       }
     },
     {
@@ -5488,9 +5488,9 @@
       "decision": "adapted-native",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
-        "sha": "c7573bcd18b4fa519f68e565eb7b0735f09e9c33",
+        "sha": "bc09a05031418fb2b165422bf66ca962dc060806",
         "mode": "100644",
-        "size": 12559
+        "size": 12738
       }
     },
     {
@@ -5793,9 +5793,9 @@
       "decision": "adapted-native",
       "current": {
         "path": "studio-native/src/kimi-budget-core.inc",
-        "sha": "5e7dbb9cbf9d768b7f049d5b14114e4a1896250e",
+        "sha": "ad161823decf586d3406f7548b7731c2747fd736",
         "mode": "100644",
-        "size": 23993
+        "size": 24173
       }
     },
     {
@@ -11207,8 +11207,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 24146,
-          "sha": "8fb8e57225763e77dfcde5b5477361e8566a9369"
+          "size": 33812,
+          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
         }
       ]
     },
@@ -11224,8 +11224,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 122256,
-          "sha": "b64268513a39cd04237077e44822008c6740765e"
+          "size": 124324,
+          "sha": "fb53aacec0f7d3fd715fe729499c0f4e1a182726"
         }
       ]
     },
@@ -11394,8 +11394,8 @@
         {
           "path": "src/core/phase0-moeEngine.test.ts",
           "mode": "100644",
-          "size": 20443,
-          "sha": "b57c250d93d5dd33f6578f291d6a9b56304d1c77"
+          "size": 20360,
+          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004"
         }
       ]
     },
@@ -11768,8 +11768,8 @@
         {
           "path": "src/core/procrustesTransport.ts",
           "mode": "100644",
-          "size": 57580,
-          "sha": "5876b97d3d1c989035af9520e81cb7077c3f35f2"
+          "size": 58217,
+          "sha": "95353f5a4c11baf7d4cb50732bb6f92a760fa510"
         }
       ]
     },
@@ -12006,8 +12006,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165647,
-          "sha": "582a9f45ff36b89f7d50c2695911f1f1b9b82c4f"
+          "size": 165726,
+          "sha": "aa61c6f6388fb9ad8750901b2cf1756d75445950"
         }
       ]
     },
@@ -12659,21 +12659,21 @@
     },
     {
       "path": "src/core/calibratedAlignment.test.ts",
-      "sha": "5c79165df8b145970b01837dc9593776792f453a",
+      "sha": "6bd5bb21e86592fd7132cbba383e003da8c60539",
       "mode": "100644",
-      "size": 19717
+      "size": 25595
     },
     {
       "path": "studio-native/src/calibrated-alignment.hpp",
-      "sha": "bf752f7140c5e07f5e4e4526f5b628a98ccf5c18",
+      "sha": "24d93e2bbec63299f174906479e4a59432206cec",
       "mode": "100644",
-      "size": 40744
+      "size": 41264
     },
     {
       "path": "studio-native/src/calibrated-alignment-tests.inc",
-      "sha": "4c61d4ac6f558f02509e89833a0590541db06afc",
+      "sha": "7cd557295b8ddad6fb174c0185ee5b479f820286",
       "mode": "100644",
-      "size": 12935
+      "size": 14180
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

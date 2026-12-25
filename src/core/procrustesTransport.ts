@@ -1057,7 +1057,7 @@ export class CrossCovarianceAccumulator {
       T = completeSemiOrthogonalPolar(Ur, Vr, this.dSrc, this.dTgt, r);
       rankUsed = r;
     } else {
-      const { U, Vt, k } = scalableThinSvd(this.C, this.dSrc, this.dTgt, options);
+      const { U, S, Vt, k } = scalableThinSvd(this.C, this.dSrc, this.dTgt, options);
       T = new Float64Array(this.dSrc * this.dTgt);
       for (let i = 0; i < this.dSrc; i++) {
         for (let l = 0; l < k; l++) {
@@ -1068,12 +1068,22 @@ export class CrossCovarianceAccumulator {
           for (let j = 0; j < this.dTgt; j++) T[tOff + j]! += uil * Vt[vOff + j]!;
         }
       }
-      rankUsed = k;
+      rankUsed = countSignificantSingularValues(S, k, Math.max(this.dSrc, this.dTgt));
     }
 
     const orthogonalityError = computeSemiOrthogonalityError(T, this.dSrc, this.dTgt);
     return { T, orthogonalityError, rankUsed };
   }
+}
+
+function countSignificantSingularValues(S: Float64Array, k: number, maxDim: number): number {
+  if (k <= 0) return 0;
+  const s0 = S[0]!;
+  if (!(s0 > 0) || !Number.isFinite(s0)) return 0;
+  const tol = s0 * Math.sqrt(maxDim * Number.EPSILON);
+  let r = 0;
+  while (r < k && S[r]! > tol) r++;
+  return r;
 }
 
 function computeSemiOrthogonalityError(T: Float64Array, dSrc: number, dTgt: number): number {
@@ -1374,13 +1384,14 @@ export function rectangularProcrustes(
     const Ur = mulDense(Qs, dSrc, rs, Uc, kc);
     const Vr = mulDense(Qt, dTgt, rt, transposeDense(Vct, kc, rt), kc);
     const Torth = completeSemiOrthogonalPolar(Ur, Vr, dSrc, dTgt, kc);
+    const ccaRank = countSignificantSingularValues(rho, kc, Math.max(dSrc, dTgt));
     return {
       T,
       residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
       orthogonalityError: computeSemiOrthogonalityError(Torth, dSrc, dTgt),
       mode,
       canonicalCorrelations: rho,
-      rankUsed: kc,
+      rankUsed: ccaRank,
     };
   }
 
@@ -1411,14 +1422,15 @@ export function rectangularProcrustes(
 
     if (mode === 'whitened') {
       const W = mulDense(GsInvSqrt, dSrc, dSrc, C, dTgt);
-      const { U, Vt, k } = scalableThinSvd(W, dSrc, dTgt, options);
+      const { U, S, Vt, k } = scalableThinSvd(W, dSrc, dTgt, options);
       const T = mulDense(U, dSrc, k, Vt, dTgt);
+      const rankUsed = countSignificantSingularValues(S, k, Math.max(dSrc, dTgt));
       return {
         T,
         residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
         orthogonalityError: computeSemiOrthogonalityError(T, dSrc, dTgt),
         mode,
-        rankUsed: k,
+        rankUsed,
       };
     }
 
@@ -1456,13 +1468,14 @@ export function rectangularProcrustes(
       dTgt,
     );
     const Torth = mulDense(Uc, dSrc, kc, Vct, dTgt);
+    const ccaRank = countSignificantSingularValues(rho, kc, Math.max(dSrc, dTgt));
     return {
       T,
       residual: computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt),
       orthogonalityError: computeSemiOrthogonalityError(Torth, dSrc, dTgt),
       mode,
       canonicalCorrelations: rho,
-      rankUsed: kc,
+      rankUsed: ccaRank,
     };
   }
 

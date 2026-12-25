@@ -219,4 +219,23 @@ void verifyCalibratedAlignment(const QDir& fixtures, const QString& tmp) {
     try { compareCoordinateProjection(srcMoex, tgtMoex, {}, {}, {}, badValPath); } catch (...) { ++failClosed; }
     try { compareCoordinateProjection(srcMoex, tgtMoex, {}, {}, {}, {}, QDir(tmp).filePath("should-not-exist.safetensors")); } catch (...) { ++failClosed; }
     assertTest(failClosed == 4, "Calibrated alignment fail-closed rejections");
+
+    // 5. Degenerate all-zero paired sample in whitened mode must return rankUsed == 0 and refuse calibrated/verified status.
+    QJsonArray zeroSrcRow, zeroTgtRow;
+    for (int i = 0; i < dSrc; ++i) zeroSrcRow << 0.0;
+    for (int j = 0; j < dTgt; ++j) zeroTgtRow << 0.0;
+    QJsonObject zeroCalJson{
+        {"sourceSamples", QJsonArray{zeroSrcRow}},
+        {"targetSamples", QJsonArray{zeroTgtRow}},
+        {"calibrationDataset", "all-zero-degenerate"},
+    };
+    QString zeroCalPath = QDir(tmp).filePath("all-zero-calibration.json");
+    putNew(zeroCalPath, QJsonDocument(zeroCalJson).toJson(QJsonDocument::Compact));
+    auto zeroRes = compareCoordinateProjection(srcMoex, tgtMoex, {}, {}, {}, zeroCalPath);
+    assertTest(zeroRes["basisCorrespondence"].isObject(), "Degenerate calibration emits basisCorrespondence object");
+    auto zeroBc = zeroRes["basisCorrespondence"].toObject();
+    assertTest(zeroBc["rankUsed"].toInt() == 0, "All-zero calibration must report rankUsed == 0");
+    assertTest(zeroBc["verified"] == false, "All-zero calibration must report verified == false");
+    assertTest(zeroBc["status"] == "unverified_degenerate_calibration",
+               "All-zero calibration must refuse calibrated/verified status");
 }

@@ -570,6 +570,22 @@ inline double activationResidual(const std::vector<double>& srcAct, const std::v
     return denSq > 0.0 ? std::sqrt(numSq / denSq) : (numSq == 0.0 ? 0.0 : std::numeric_limits<double>::infinity());
 }
 
+inline bool hasNonZeroEnergy(const std::vector<double>& v) {
+    for (double x : v) {
+        if (x != 0.0 && std::isfinite(x)) return true;
+    }
+    return false;
+}
+
+inline bool isCalibrationVerified(const ProcrustesFit& fit,
+                                  const std::vector<double>& srcAct,
+                                  const std::vector<double>& tgtAct) {
+    return fit.rankUsed > 0 &&
+           std::isfinite(fit.residual) &&
+           hasNonZeroEnergy(srcAct) &&
+           hasNonZeroEnergy(tgtAct);
+}
+
 inline ProcrustesFit solveRectangularProcrustes(const std::vector<double>& srcAct,
                                                 const std::vector<double>& tgtAct,
                                                 int tokens, int dSrc, int dTgt,

@@ -140,9 +140,11 @@ KimiCalibratedOutcome runKimiCalibratedAlignment(const KimiCapsuleCapture& sourc
     const auto uEnc = calibrated::encodeFloatBuffer(aligned.up, targetDtype);
     const auto dEnc = calibrated::encodeFloatBuffer(aligned.down, targetDtype);
 
+    const bool calVerified = calibrated::isCalibrationVerified(fit, cal.srcAct, cal.tgtAct);
     KimiCalibratedOutcome out;
     out.basisCorrespondence = QJsonObject{
-        {"status", "calibrated"},
+        {"status", calVerified ? "calibrated" : "unverified_degenerate_calibration"},
+        {"verified", calVerified},
         {"method", "calibrated_procrustes_hungarian"},
         {"procrustesMode", fit.mode},
         {"calibrationSpace", dSrc == H ? "residual-7168" : "latent-3584"},

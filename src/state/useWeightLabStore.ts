@@ -2354,7 +2354,7 @@ export function useWeightLabStore() {
         projections,
         byteLength: result.totalBytes,
         sha256: result.combinedSha256,
-        validated: true,
+        validated: result.alignmentReceipt.basisCorrespondence !== 'unverified_degenerate_calibration',
         recordedAt: Date.now(),
         alignmentReceipt: result.alignmentReceipt,
       };

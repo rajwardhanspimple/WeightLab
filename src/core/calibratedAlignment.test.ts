@@ -558,3 +558,151 @@ test('transplantCrossArchExpert executes calibrated_procrustes_hungarian with co
   assert.ok(calErr < 0.05, `Calibrated SwiGLU relative L2 error too high: ${calErr}`);
   assert.ok(calErr < legErr * 0.1, `Calibrated (${calErr}) should vastly outperform legacy stride fold (${legErr})`);
 });
+
+test('refuses verified_calibrated_procrustes_hungarian for all-zero and zero-rank paired samples in whitened mode', async () => {
+  const srcH = 32;
+  const tgtH = 16;
+  const ffn = 8;
+
+  const srcGate = Float32Array.from(randomF64(ffn, srcH, 801), (x) => x * 0.25);
+  const srcUp = Float32Array.from(randomF64(ffn, srcH, 802), (x) => x * 0.25);
+  const srcDown = Float32Array.from(randomF64(srcH, ffn, 803), (x) => x * 0.25);
+  const tgtGate = Float32Array.from(randomF64(ffn, tgtH, 804), (x) => x * 0.25);
+  const tgtUp = Float32Array.from(randomF64(ffn, tgtH, 805), (x) => x * 0.25);
+  const tgtDown = Float32Array.from(randomF64(tgtH, ffn, 806), (x) => x * 0.25);
+
+  const donorModel = makeInMemoryMoeModel('zero-donor.safetensors', 'donor-moe', srcH, ffn, srcGate, srcUp, srcDown, 'F32');
+  const targetModel = makeInMemoryMoeModel('zero-target.safetensors', 'qwen36-moe', tgtH, ffn, tgtGate, tgtUp, tgtDown, 'F32');
+  const targetArch = extractMoEArchitecture(targetModel)!;
+  const targetLayer = targetArch.layers[0]!;
+
+  // 1. Single all-zero paired sample in whitened mode (low-rank QR path: tokens=1 < min(32, 16)).
+  const zeroSrc1 = new Float32Array(srcH);
+  const zeroTgt1 = new Float32Array(tgtH);
+  const zeroFit1 = rectangularProcrustes(zeroSrc1, zeroTgt1, 1, srcH, tgtH, { mode: 'whitened' });
+  assert.equal(zeroFit1.rankUsed, 0);
+
+  const zeroByot = parseByotTelemetry({
+    version: 1,
+    kind: 'weightlab-byot',
+    source: 'degenerate-zero-probe',
+    pairedActivations: {
+      tensorName: 'model.layers.0.mlp',
+      sourceSamples: [Array(srcH).fill(0)],
+      targetSamples: [Array(tgtH).fill(0)],
+      sourceCheckpoint: 'donor-moe',
+      targetCheckpoint: 'qwen36-moe',
+      calibrationDataset: 'empty-zero-sample',
+      layerIndex: 0,
+      tokenCount: 1,
+    },
+  });
+
+  const zeroRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    byotTelemetry: zeroByot,
+    transportMode: 'whitened',
+  });
+
+  assert.equal(zeroRes.alignmentReceipt.rankUsed, 0);
+  assert.equal(zeroRes.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+  assert.ok(
+    !zeroRes.alignmentReceipt.basisCorrespondence.startsWith('verified_'),
+    `Zero-rank calibration must never receive verified_* status, got ${zeroRes.alignmentReceipt.basisCorrespondence}`,
+  );
+  assert.ok(
+    typeof zeroRes.alignmentReceipt.verificationRefusalReason === 'string' &&
+      zeroRes.alignmentReceipt.verificationRefusalReason.length > 0,
+    'Receipt must include verificationRefusalReason for degenerate calibration',
+  );
+
+  // 2. Dense-path all-zero paired samples (tokens >= min(srcH, tgtH)) in whitened & orthogonal modes.
+  const denseTokens = 20;
+  const zeroSrcDense = new Float32Array(denseTokens * srcH);
+  const zeroTgtDense = new Float32Array(denseTokens * tgtH);
+  assert.equal(rectangularProcrustes(zeroSrcDense, zeroTgtDense, denseTokens, srcH, tgtH, { mode: 'whitened' }).rankUsed, 0);
+  assert.equal(rectangularProcrustes(zeroSrcDense, zeroTgtDense, denseTokens, srcH, tgtH, { mode: 'orthogonal' }).rankUsed, 0);
+
+  const denseZeroRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    pairedActivations: {
+      srcAct: zeroSrcDense,
+      tgtAct: zeroTgtDense,
+      tokens: denseTokens,
+      dSrc: srcH,
+      dTgt: tgtH,
+      calibrationDataset: 'dense-all-zero',
+    },
+    transportMode: 'whitened',
+  });
+  assert.equal(denseZeroRes.alignmentReceipt.rankUsed, 0);
+  assert.equal(denseZeroRes.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+
+  // 3. Non-zero but orthogonal/uncorrelated paired activations whose cross-covariance is identically zero (rank 0).
+  const orthSrc = new Float32Array(2 * srcH);
+  const orthTgt = new Float32Array(2 * tgtH);
+  orthSrc[0] = 1.0; // token 0 active in source only
+  orthTgt[tgtH] = 1.0; // token 1 active in target only -> H_src^T H_tgt = 0
+  const zeroCrossRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    pairedActivations: {
+      srcAct: orthSrc,
+      tgtAct: orthTgt,
+      tokens: 2,
+      dSrc: srcH,
+      dTgt: tgtH,
+      calibrationDataset: 'zero-cross-covariance',
+    },
+    transportMode: 'whitened',
+  });
+  assert.equal(zeroCrossRes.alignmentReceipt.rankUsed, 0);
+  assert.equal(zeroCrossRes.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+
+  // 4. Valid input activations paired with all-zero output activations must also refuse verification.
+  const validSrc = Float32Array.from(randomF64(4, srcH, 811));
+  const validTgt = Float32Array.from(randomF64(4, tgtH, 812));
+  const zeroOutRes = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    pairedActivations: {
+      srcAct: validSrc,
+      tgtAct: validTgt,
+      srcOutAct: new Float32Array(4 * srcH),
+      tgtOutAct: new Float32Array(4 * tgtH),
+      tokens: 4,
+      dSrc: srcH,
+      dTgt: tgtH,
+      calibrationDataset: 'zero-output-activations',
+    },
+    transportMode: 'whitened',
+  });
+  assert.equal(zeroOutRes.alignmentReceipt.outputRankUsed, 0);
+  assert.equal(zeroOutRes.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+});

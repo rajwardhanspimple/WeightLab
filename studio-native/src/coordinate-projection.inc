@@ -85,8 +85,10 @@ QJsonObject compareCoordinateProjection(const QString&source,const QString&recei
         const auto gEnc=calibrated::encodeFloatBuffer(aligned.gate,r.dtype);
         const auto uEnc=calibrated::encodeFloatBuffer(aligned.up,r.dtype);
         const auto dEnc=calibrated::encodeFloatBuffer(aligned.down,r.dtype);
+        const bool calVerified=calibrated::isCalibrationVerified(fit,cal.srcAct,cal.tgtAct);
         basisCorrespondence=QJsonObject{
-            {"status","calibrated"},
+            {"status",calVerified?"calibrated":"unverified_degenerate_calibration"},
+            {"verified",calVerified},
             {"method","calibrated_procrustes_hungarian"},
             {"procrustesMode",fit.mode},
             {"tokens",cal.tokens},
