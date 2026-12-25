@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 35849,
-          "sha": "3dd47efd05fe5b2c2ec2bdfef96ee87eb6322656"
+          "size": 38703,
+          "sha": "81839bcfaa175652088024929651dcd4007b383c"
         }
       ]
     },
@@ -10514,8 +10514,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30724,
-          "sha": "83f112197b5302e606c47de732048d1dfb56e81e"
+          "size": 30669,
+          "sha": "edacd38b9891f0afb45aefdb078c0d47cfb30e0a"
         }
       ]
     },
@@ -10684,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 113735,
-          "sha": "cecc6ed82301d394c1d8474db68fb5f764b4ed52"
+          "size": 113804,
+          "sha": "5589cbb1fe80714e65fe3eb0892cc303de2f343e"
         }
       ]
     },
@@ -10854,8 +10854,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 6255,
-          "sha": "6aa77b541b86ea1282ff4ad53ed7965b243ea617"
+          "size": 6965,
+          "sha": "8c6e5f8593494727a71d6a31494251e7115cd2e6"
         }
       ]
     },
@@ -12956,6 +12956,12 @@
       "mode": "100644",
       "size": 296,
       "sha": "34be117830721f8793e29a7286b9292500966f9c"
+    },
+    {
+      "path": "src/components/ModalDialog.tsx",
+      "mode": "100644",
+      "size": 4494,
+      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

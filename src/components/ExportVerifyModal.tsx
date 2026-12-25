@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Box,
@@ -21,6 +21,7 @@ import {
 import { TensorRecord, UnifiedModel } from '../core/types';
 import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
 import { ExportArtifactResult } from '../state/useWeightLabStore';
+import { ModalDialog } from './ModalDialog';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
@@ -182,6 +183,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   // 3D mesh export state
   const [meshTarget, setMeshTarget] = useState<'tensor' | 'full_model'>('tensor');
   const [meshStatus, setMeshStatus] = useState<string | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -195,15 +197,6 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setTab(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
 
   }, [isOpen,model.id,model.format]);
-
-  useEffect(()=>{
-    if(!isOpen)return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen,onClose]);
 
   if (!isOpen) return null;
 
@@ -318,14 +311,15 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#07090E]/80 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-modal-title"
-      data-testid="export-verify-modal"
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="export-modal-title"
+      testId="export-verify-modal"
+      initialFocusRef={closeButtonRef}
+      backdropClassName="backdrop:bg-[#07090E]/80"
     >
-      <div className="w-full max-w-2xl bg-[#0E131D] border border-border-subtle rounded-lg overflow-hidden shadow-2xl">
+      <div className="w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto bg-[#0E131D] border border-border-subtle rounded-lg shadow-2xl">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between">
           <div>
@@ -338,10 +332,11 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -700,6 +695,6 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           )}
         </TabPanel>
       </div>
-    </div>
+    </ModalDialog>
   );
 };
