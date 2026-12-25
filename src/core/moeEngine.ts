@@ -2851,7 +2851,9 @@ export async function transplantCrossArchExpert(options: {
     scored.sort((a, b) => b.imp - a.imp);
     for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
   } else {
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(i % srcFfnRows);
+    // Shape adaptation by zero-pad only (matching adaptOrSpliceExpertBytes):
+    // rows k >= srcFfnRows stay zero instead of wrapping modulo srcFfnRows.
+    for (let i = 0; i < srcFfnRows; i++) neuronOrder.push(i);
   }
 
   // Step 3: Project each coupled SwiGLU neuron (gate_k, up_k, down_k) into target hiddenDim
@@ -2859,7 +2861,7 @@ export async function transplantCrossArchExpert(options: {
   const alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
   const alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
 
-  for (let k = 0; k < targetFfnDim; k++) {
+  for (let k = 0; k < neuronOrder.length; k++) {
     const sk = neuronOrder[k];
     const srcOff = sk * srcHiddenDim;
     const dstOff = k * targetHiddenDim;
@@ -2867,19 +2869,16 @@ export async function transplantCrossArchExpert(options: {
     projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
     projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
 
-    // Coupled sign alignment: ONE sign decision per neuron from the combined
-    // gate+up agreement with target rows, applied to gate, up AND down together.
-    // (Flipping gate/up independently — and never down — breaks SwiGLU coupling:
-    // silu(gate.x) * (up.x) transformed correctly requires a shared sign.)
+    // SwiGLU-preserving sign alignment: SiLU(g·x) * (u·x) * d is invariant under
+    // negating (up, down) together, whereas SiLU(-z) !== -SiLU(z) so gate must
+    // remain unnegated. Choose the sign from the alignedUp dot product with target.
     if (alignmentMethod === 'coupled_svd_procrustes') {
       let dot = 0;
       for (let j = 0; j < targetHiddenDim; j++) {
-        dot += alignedGate[dstOff + j] * tgtGateF[dstOff + j];
         dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
       }
       if (dot < 0) {
         for (let j = 0; j < targetHiddenDim; j++) {
-          alignedGate[dstOff + j] = -alignedGate[dstOff + j];
           alignedUp[dstOff + j] = -alignedUp[dstOff + j];
           alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
         }

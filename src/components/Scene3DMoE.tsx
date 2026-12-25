@@ -813,15 +813,15 @@ export function Scene3DMoE({
         <div className="font-mono text-[11px] leading-relaxed">
           <div className="text-[#F8FAFC] font-semibold tracking-tight">
             <span>All-Experts 3D</span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span className="text-[#22D3EE] tabular-nums">
               {sceneData.visibleExperts.toLocaleString()} / {architecture.totalExperts.toLocaleString()} Experts
             </span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span className="text-[#94A3B8] tabular-nums">
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span
               className={
                 architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
@@ -831,7 +831,7 @@ export function Scene3DMoE({
             </span>
             {sceneData.changedExpertCount > 0 && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span className="text-[#FDE68A] tabular-nums">
                   Δ {sceneData.changedExpertCount} Binary Changed
                 </span>
@@ -844,11 +844,11 @@ export function Scene3DMoE({
             </span>
             {activeLayerRec && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span>
                   Router {(activeLayerRec.routerScores[selectedExpert] ?? 0).toFixed(3)}
                 </span>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span>
                   RMS {(activeLayerRec.expertRms[selectedExpert] ?? 0).toFixed(4)}
                 </span>
@@ -856,7 +856,7 @@ export function Scene3DMoE({
             )}
             {selectedHealth && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span
                   className={
                     selectedHealth.grade === 'best'
@@ -878,7 +878,7 @@ export function Scene3DMoE({
             )}
             {selectedDiff && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span className="text-[#E879F9]">
                   Δ {selectedDiff.byteDiffPct.toFixed(1)}% B vs Base
                 </span>
@@ -886,7 +886,7 @@ export function Scene3DMoE({
             )}
             {hoveredExpert && (
               <>
-                <span className="mx-2 text-[#475569]">|</span>
+                <span className="mx-2 text-text-muted">|</span>
                 <span className="text-[#FDE68A]">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
@@ -957,12 +957,12 @@ export function Scene3DMoE({
 
       {/* Compact Collapsible Bottom Control Dock (solid dark surface — no backdrop-blur over WebGL) */}
       <div className="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto bg-[#0E131D] border border-[#1E293B] rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
+        <div className="pointer-events-auto bg-[#0E131D] border border-border-subtle rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
           {controlsExpanded ? (
             <>
               {/* 3D Layout Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
-                <Layers className="w-3.5 h-3.5 text-[#64748B] mr-0.5" aria-hidden="true" />
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
+                <Layers className="w-3.5 h-3.5 text-text-muted mr-0.5" aria-hidden="true" />
                 {(
                   [
                     { id: 'stack', label: 'Stack' },
@@ -986,7 +986,7 @@ export function Scene3DMoE({
               </div>
 
               {/* Color Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
                 {(
                   [
                     { id: 'router', label: 'Router' },
@@ -1011,7 +1011,7 @@ export function Scene3DMoE({
               </div>
 
               {/* Layer Stepper */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
                 <button
                   type="button"
                   aria-label="Previous MoE layer"
@@ -1050,7 +1050,7 @@ export function Scene3DMoE({
               </button>
 
               {/* Camera Presets */}
-              <div className="flex items-center gap-1 pl-1 border-l border-[#1E293B]">
+              <div className="flex items-center gap-1 pl-1 border-l border-border-subtle">
                 <button
                   type="button"
                   title="Isometric View"

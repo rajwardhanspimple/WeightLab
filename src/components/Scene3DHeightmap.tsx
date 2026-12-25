@@ -494,7 +494,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-left coordinate & surface readout */}
-      <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
+      <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
         <div className="text-[#F8FAFC] font-semibold flex items-center gap-1.5">
           <Mountain className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span className="truncate max-w-[260px]">{tensor.name}</span>
@@ -509,7 +509,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       </div>
 
       {/* Top-right live probe */}
-      <div className="pointer-events-none absolute top-3 right-3 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
+      <div className="pointer-events-none absolute top-3 right-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
         {hoverInfo ? (
           <>
             <div className="text-[#22D3EE]">
@@ -518,14 +518,14 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
             <div className="text-[#F8FAFC] text-[11px]">{matrixEvidenceText(hoverInfo.value,formatNumber)}{hoverInfo.value!==undefined?" · pooled mean":""}</div>
             {hoverInfo.expected!==undefined&&<div className="text-[10px] text-[#94A3B8]">{hoverInfo.finite}/{hoverInfo.expected} finite · {hoverInfo.observed}/{hoverInfo.expected} observed</div>}
             {(fullRows > displaySource.tile.rows || fullCols > displaySource.tile.cols) && (
-              <div className="text-[9px] text-[#64748B]">
+              <div className="text-[9px] text-text-muted">
                 Pooled {displaySource.tile.rows}×{displaySource.tile.cols} LOD mean
               </div>
             )}
           </>
         ) : (
           <>
-            <div className="text-[#64748B]">
+            <div className="text-text-muted">
               Selected [{selectedCell.row}, {selectedCell.col}]
             </div>
             <div className="text-[#94A3B8] text-[10px]">Click terrain to inspect cell</div>
@@ -540,7 +540,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       )}
 
       {/* Collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1.5 text-[11px]">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-[#0E131D] border border-border-subtle rounded px-2 py-1.5 text-[11px]">
         <button
           type="button"
           onClick={() => setDockExpanded((v) => !v)}
@@ -602,7 +602,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
                   aria-label="3D heightmap data source"
                   value={heightSource}
                   onChange={(e) => onChangeHeightSource(e.target.value as 'weights' | 'gradients' | 'delta')}
-                  className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
+                  className="bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
                 >
                   <option value="weights">Weights</option>
                   <option value="gradients">Gradients</option>
