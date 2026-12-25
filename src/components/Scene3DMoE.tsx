@@ -813,11 +813,11 @@ export function Scene3DMoE({
 
       {/* Compact Collapsible Bottom Control Dock (solid dark surface — no backdrop-blur over WebGL) */}
       <div className="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto bg-[#0E131D] border border-[#1E293B] rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
+        <div className="pointer-events-auto bg-[#0E131D] border border-border-subtle rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
           {controlsExpanded ? (
             <>
               {/* 3D Layout Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
                 <Layers className="w-3.5 h-3.5 text-text-muted mr-0.5" aria-hidden="true" />
                 {(
                   [
@@ -842,7 +842,7 @@ export function Scene3DMoE({
               </div>
 
               {/* Color Mode */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
                 {(
                   [
                     { id: 'router', label: 'Router' },
@@ -867,7 +867,7 @@ export function Scene3DMoE({
               </div>
 
               {/* Layer Stepper */}
-              <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
+              <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
                 <button
                   type="button"
                   aria-label="Previous MoE layer"
@@ -906,7 +906,7 @@ export function Scene3DMoE({
               </button>
 
               {/* Camera Presets */}
-              <div className="flex items-center gap-1 pl-1 border-l border-[#1E293B]">
+              <div className="flex items-center gap-1 pl-1 border-l border-border-subtle">
                 <button
                   type="button"
                   title="Isometric View"

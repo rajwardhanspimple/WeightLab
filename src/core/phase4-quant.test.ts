@@ -7,6 +7,7 @@ import {
   encodeFloat32ToTensorBytesWithCertificates,
   dequantizeBlock,
   e8m0Value,
+  f32ToUe4m3,
   nearestE2M1Code,
   quantizeBlock,
   quantizeBlockWithCertificate,
@@ -427,4 +428,100 @@ test('(e) adaround maxPasses honored, finite under a wrong covariance, and valid
   const badCov = new Float64Array(c1);
   badCov[5] = Number.NaN;
   assert.throws(() => adaroundBlock(w, 'NVFP4', badCov), RangeError, 'non-finite covariance must throw RangeError');
+});
+
+// ---------- (f) LUT binary search f32ToUe4m3 & single-pass FP4 parity ----------
+
+test('(f) f32ToUe4m3 binary search matches exhaustive 0..126 scan on all midpoints and boundaries', () => {
+  const linearReference = (val: number): number => {
+    const abs = Math.max(0, Math.min(448, Math.abs(val)));
+    let best = 0;
+    let bestErr = Infinity;
+    for (let i = 0; i < 127; i++) {
+      const err = Math.abs(ue4m3Value(i) - abs);
+      if (err < bestErr) {
+        bestErr = err;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  // All 127 exact UE4M3 values and all 126 midpoints (+ below/above nudges)
+  for (let i = 0; i < 127; i++) {
+    const v = ue4m3Value(i);
+    assert.equal(f32ToUe4m3(v), linearReference(v), `exact UE4M3 value at code ${i}`);
+    assert.equal(f32ToUe4m3(-v), linearReference(-v), `negated exact UE4M3 value at code ${i}`);
+    if (i < 126) {
+      const next = ue4m3Value(i + 1);
+      const mid = (v + next) / 2;
+      // Exact midpoint must tie-break to the lower code `i`
+      assert.equal(f32ToUe4m3(mid), i, `midpoint between ${i} and ${i + 1} must tie-break to lower code`);
+      assert.equal(f32ToUe4m3(mid), linearReference(mid), `midpoint parity at ${i}`);
+      const eps = Math.max(1e-12, (next - v) * 1e-6);
+      assert.equal(f32ToUe4m3(mid - eps), linearReference(mid - eps), `below midpoint at ${i}`);
+      assert.equal(f32ToUe4m3(mid + eps), linearReference(mid + eps), `above midpoint at ${i}`);
+    }
+  }
+
+  // Boundary and special float inputs
+  for (const edge of [0, -0, 1e-12, -1e-12, 447.999, 448, 448.001, 1e9, -1e9, Infinity, -Infinity, Number.NaN]) {
+    assert.equal(f32ToUe4m3(edge), linearReference(edge), `boundary value ${edge}`);
+  }
+});
+
+test('(g) encodeFloat32ToTensorBytes and encodeFloat32ToTensorBytesWithCertificates match byte-for-byte on NVFP4 and MXFP4 (fast & exhaustive)', () => {
+  const rng = mulberry32(0x51a1e001);
+  // Mix of full blocks, all-zero block, heavy-tailed block, and partial final block (205 elems)
+  const sample = new Float32Array(205);
+  const g = gaussianBlock(rng, 64);
+  const h = heavyTailedBlock(rng, 64);
+  const tail = gaussianBlock(rng, 13);
+  sample.set(g, 0);
+  // 64..127 left as all zeros
+  sample.set(h, 128);
+  sample.set(tail, 192);
+
+  for (const dtype of ['NVFP4', 'MXFP4'] as const) {
+    const blockElems = dtype === 'NVFP4' ? 64 : 32;
+    const bytesPerBlock = dtype === 'NVFP4' ? 36 : 17;
+    for (const scaleSearch of ['fast', 'exhaustive'] as const) {
+      const opts = scaleSearch === 'exhaustive' ? { scaleSearch } : undefined;
+      const plainBytes = encodeFloat32ToTensorBytes(sample, dtype, opts);
+      const withCerts = encodeFloat32ToTensorBytesWithCertificates(sample, dtype, opts);
+
+      assert.deepEqual(
+        withCerts.bytes,
+        plainBytes,
+        `${dtype} (${scaleSearch}): tensor bytes with certificates must be byte-identical to plain encode`,
+      );
+
+      const nBlocks = Math.ceil(sample.length / blockElems);
+      assert.equal(withCerts.certificates.length, nBlocks);
+
+      for (let b = 0; b < nBlocks; b++) {
+        const chunk = new Float32Array(blockElems);
+        const start = b * blockElems;
+        const len = Math.min(blockElems, sample.length - start);
+        for (let i = 0; i < len; i++) chunk[i] = sample[start + i];
+
+        const singleBlock = quantizeBlockWithCertificate(chunk, dtype, opts);
+        const sliceBytes = withCerts.bytes.subarray(b * bytesPerBlock, (b + 1) * bytesPerBlock);
+        assert.deepEqual(sliceBytes, singleBlock.bytes, `${dtype} (${scaleSearch}) block ${b}: slice bytes mismatch`);
+
+        const cert = withCerts.certificates[b];
+        assert.equal(cert.blockIndex, b);
+        assert.equal(cert.blockElements, blockElems);
+        assert.equal(cert.scaleCode, singleBlock.certificate.scaleCode);
+        assert.equal(cert.scaleValue, singleBlock.certificate.scaleValue);
+        assert.equal(cert.mse, singleBlock.certificate.mse);
+        assert.equal(cert.maxAbsError, singleBlock.certificate.maxAbsError);
+        assert.equal(cert.clipCount, singleBlock.certificate.clipCount);
+        assert.equal(cert.roundEnergy, singleBlock.certificate.roundEnergy);
+        assert.equal(cert.clipEnergy, singleBlock.certificate.clipEnergy);
+        assert.equal(cert.scaleEnergy, singleBlock.certificate.scaleEnergy);
+        assert.equal(cert.searchTier, singleBlock.certificate.searchTier);
+      }
+    }
+  }
 });

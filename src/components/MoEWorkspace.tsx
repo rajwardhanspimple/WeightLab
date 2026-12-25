@@ -563,7 +563,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         />
 
         <div className="max-w-5xl w-full mx-auto my-auto">
-          <div className="border border-[#1E293B] bg-[#0E131D] rounded-lg p-5">
+          <div className="border border-border-subtle bg-[#0E131D] rounded-lg p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1
@@ -622,7 +622,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     className={`text-left p-3.5 rounded-md border transition-colors cursor-pointer group flex flex-col justify-between ${
                       preset.isLiveHf
                         ? 'border-[#10B981]/35 bg-[#0F1A20] hover:border-[#34D399]/80 hover:bg-[#13232B]'
-                        : 'border-[#1E293B] bg-[#111827] hover:border-[#06B6D4]/70 hover:bg-[#141E30]'
+                        : 'border-border-subtle bg-[#111827] hover:border-[#06B6D4]/70 hover:bg-[#141E30]'
                     }`}
                   >
                     <div>
@@ -642,7 +642,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                       </div>
                       <p className="text-[11px] text-[#94A3B8] mt-1.5 leading-relaxed line-clamp-3">{preset.summary}</p>
                     </div>
-                    <div className="mt-2.5 pt-2 border-t border-[#1E293B] flex items-center justify-between gap-2 font-mono text-[11px] text-[#CBD5E1]">
+                    <div className="mt-2.5 pt-2 border-t border-border-subtle flex items-center justify-between gap-2 font-mono text-[11px] text-[#CBD5E1]">
                       <span className="truncate">{cleanBadge}</span>
                       <span className={preset.isLiveHf ? 'text-[#34D399] shrink-0' : 'text-[#22D3EE] shrink-0'}>
                         {preset.isLiveHf ? 'Stream Live →' : 'Load Demo →'}
@@ -653,7 +653,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               })}
             </div>
 
-            <div className="mt-4 pt-3.5 border-t border-[#1E293B] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="mt-4 pt-3.5 border-t border-border-subtle flex flex-col md:flex-row md:items-center justify-between gap-3">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -674,7 +674,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     onChange={(e) => setHfRepoInput(e.target.value)}
                     placeholder="Stream any public HF SafeTensors repo (e.g. Amazon-FMR/Ergo)"
                     aria-label="Stream any public Hugging Face SafeTensors repository"
-                    className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#34D399] focus:outline-none"
+                    className="w-full bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#34D399] focus:outline-none"
                   />
                 </div>
                 <button
@@ -688,7 +688,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] shrink-0 cursor-pointer"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
                 <span>Open Local MoE File</span>
@@ -725,7 +725,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
       {/* Left/Center Main Column: Compact MoE Switcher Strip + 3D All-Experts Canvas */}
       <section className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        <div className="h-11 shrink-0 px-3.5 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between gap-2">
+        <div className="h-11 shrink-0 px-3.5 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <label htmlFor="moe-model-select" className="text-[11px] font-mono text-text-muted shrink-0">
               Active MoE
@@ -737,7 +737,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 const val = e.target.value;
                 if (val !== 'custom') switchDemo(val as DemoModelId);
               }}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4] max-w-[270px]"
+              className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4] max-w-[270px]"
             >
               {moePresets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -752,7 +752,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#CBD5E1] shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#CBD5E1] shrink-0 cursor-pointer"
             >
               <FolderOpen className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
               <span>Open</span>
@@ -799,7 +799,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
                 changedCount > 0
                   ? 'bg-[#F59E0B]/15 border-[#F59E0B]/55 text-[#FDE68A] hover:bg-[#F59E0B]/25'
-                  : 'bg-[#141B29] border-[#1E293B] text-text-muted hover:text-[#CBD5E1]'
+                  : 'bg-[#141B29] border-border-subtle text-text-muted hover:text-[#CBD5E1]'
               }`}
             >
               <Binary className="w-3 h-3" aria-hidden="true" />
@@ -834,7 +834,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               disabled={journal.length === 0}
               title="Undo (Ctrl+Z)"
               aria-label="Undo MoE edit"
-              className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+              className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
             </button>
@@ -844,7 +844,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               disabled={redoStack.length === 0}
               title="Redo (Ctrl+Y)"
               aria-label="Redo MoE edit"
-              className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+              className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
             >
               <Redo2 className="w-3.5 h-3.5" />
             </button>
@@ -867,9 +867,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
       </section>
 
       {/* Right Docked MoE Surgical Editor, Cross-Arch Mixer, Strategy Builder, Profile, Evaluator & Health */}
-      <aside className="w-[488px] shrink-0 border-l border-[#1E293B] bg-[#0E131D] flex flex-col overflow-hidden">
+      <aside className="w-[488px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex flex-col overflow-hidden">
         {/* Selected Expert Header */}
-        <div className="px-4 py-3 border-b border-[#1E293B] bg-[#0B0F17]">
+        <div className="px-4 py-3 border-b border-border-subtle bg-[#0B0F17]">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -936,7 +936,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   await copyMoeExpertBinary(selectedLayer, selectedExpert);
                 })
               }
-              className="p-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#22D3EE] shrink-0 cursor-pointer"
+              className="p-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#22D3EE] shrink-0 cursor-pointer"
             >
               <ClipboardCopy className="w-3.5 h-3.5" />
             </button>
@@ -996,7 +996,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               )}
             </div>
           ) : (
-            <div className="mt-2 px-2.5 py-1 rounded border border-[#1E293B] bg-[#101521] flex items-center justify-between font-mono text-[10px] text-text-muted">
+            <div className="mt-2 px-2.5 py-1 rounded border border-border-subtle bg-[#101521] flex items-center justify-between font-mono text-[10px] text-text-muted">
               <span>Base Binary Parity</span>
               <span className="text-[#34D399]">Bit-Exact to Original (0 B Δ)</span>
             </div>
@@ -1004,7 +1004,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
           {/* Quick Layer & Expert Numeric Steppers */}
           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] font-mono">
-            <div className="flex items-center justify-between bg-[#141B29] border border-[#1E293B] rounded px-2 py-1">
+            <div className="flex items-center justify-between bg-[#141B29] border border-border-subtle rounded px-2 py-1">
               <span className="text-text-muted">Layer</span>
               <input
                 type="number"
@@ -1021,7 +1021,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 className="w-14 bg-transparent text-right text-[#F8FAFC] focus:outline-none tabular-nums"
               />
             </div>
-            <div className="flex items-center justify-between bg-[#141B29] border border-[#1E293B] rounded px-2 py-1">
+            <div className="flex items-center justify-between bg-[#141B29] border border-border-subtle rounded px-2 py-1">
               <span className="text-text-muted">Expert</span>
               <input
                 type="number"
@@ -1042,7 +1042,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         </div>
 
         {/* 8-Tab Proportional Single-Line Switcher */}
-        <div className="flex items-stretch justify-between border-b border-[#1E293B] bg-[#0E131D] text-[10.5px] font-medium">
+        <div className="flex items-stretch justify-between border-b border-border-subtle bg-[#0E131D] text-[10.5px] font-medium">
           {(
             [
               { id: 'edit', label: 'Edit', title: 'Direct Binary Expert Editor', icon: Sliders },
@@ -1118,7 +1118,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         className={`flex items-center justify-between px-2.5 py-1.5 rounded border text-xs font-mono cursor-pointer transition-colors ${
                           checked
                             ? 'bg-[#06B6D4]/12 border-[#06B6D4]/45 text-[#F8FAFC]'
-                            : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                            : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
                         }`}
                       >
                         <span className="flex items-center gap-1.5">
@@ -1140,7 +1140,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
 
               {/* Surgical Weight Operations */}
-              <div className="space-y-2.5 pt-2 border-t border-[#1E293B]">
+              <div className="space-y-2.5 pt-2 border-t border-border-subtle">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                     Expert Weight Transforms
@@ -1158,7 +1158,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 0.75 }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                   >
                     ×0.75
                   </button>
@@ -1170,7 +1170,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 1.25 }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#22D3EE] disabled:opacity-40 cursor-pointer"
+                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#22D3EE] disabled:opacity-40 cursor-pointer"
                   >
                     ×1.25
                   </button>
@@ -1185,7 +1185,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#FDE68A] disabled:opacity-40 cursor-pointer"
+                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#FDE68A] disabled:opacity-40 cursor-pointer"
                   >
                     Prune 20%
                   </button>
@@ -1201,7 +1201,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
                   >
                     Clamp ±0.5
                   </button>
@@ -1215,7 +1215,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={scaleFactor}
                     onChange={(e) => setScaleFactor(e.target.value)}
                     aria-label="Scale factor"
-                    className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                   <button
                     type="button"
@@ -1243,7 +1243,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={prunePercent}
                     onChange={(e) => setPrunePercent(e.target.value)}
                     aria-label="Prune bottom percent"
-                    className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                   <button
                     type="button"
@@ -1258,7 +1258,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       );
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
                   >
                     <Scissors className="w-3 h-3 text-[#F59E0B]" aria-hidden="true" />
                     <span>Prune</span>
@@ -1274,7 +1274,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={clampLimit}
                     onChange={(e) => setClampLimit(e.target.value)}
                     aria-label="Clamp absolute limit"
-                    className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                   <button
                     type="button"
@@ -1290,7 +1290,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       );
                     }}
-                    className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
                   >
                     Clamp
                   </button>
@@ -1305,7 +1305,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={noiseSigma}
                     onChange={(e) => setNoiseSigma(e.target.value)}
                     aria-label="Gaussian noise sigma"
-                    className="flex-1 min-w-0 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                   <button
                     type="button"
@@ -1321,7 +1321,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       );
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] disabled:opacity-40 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
                     <span>Noise</span>
@@ -1346,7 +1346,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     type="button"
                     disabled={!expertStatus}
                     onClick={() => revertMoeExpert(selectedLayer, selectedExpert)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Revert Expert</span>
@@ -1355,7 +1355,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
 
               {/* Raw Binary Byte Hex Inspector & Surgical Patcher */}
-              <div className="pt-3 border-t border-[#1E293B] space-y-2">
+              <div className="pt-3 border-t border-border-subtle space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                     <Binary className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
@@ -1365,7 +1365,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     aria-label="Binary inspection projection"
                     value={hexProj}
                     onChange={(e) => setHexProj(e.target.value as MoEProjectionKey)}
-                    className="bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
+                    className="bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
                   >
                     {ALL_PROJECTIONS.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1380,7 +1380,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 </div>
 
                 {hexPreview ? (
-                  <div className="grid grid-cols-8 gap-1 p-2 rounded bg-[#07090E] border border-[#1E293B] font-mono text-[10px] tabular-nums">
+                  <div className="grid grid-cols-8 gap-1 p-2 rounded bg-[#07090E] border border-border-subtle font-mono text-[10px] tabular-nums">
                     {Array.from(hexPreview.subarray(0, 32)).map((b, idx) => {
                       const selectedByte = Number.parseInt(hexPatchByteIdx, 10) === idx;
                       const hex = b.toString(16).toUpperCase().padStart(2, '0');
@@ -1404,7 +1404,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     })}
                   </div>
                 ) : (
-                  <div className="p-2 rounded bg-[#07090E] border border-[#1E293B] text-[11px] font-mono text-text-muted">
+                  <div className="p-2 rounded bg-[#07090E] border border-border-subtle text-[11px] font-mono text-text-muted">
                     {hexLoading
                       ? 'Streaming raw slice bytes…'
                       : `No ${hexProj} projection tensor in this layer (0 B).`}
@@ -1419,9 +1419,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     onChange={(e) => setHexPatchByteIdx(e.target.value)}
                     aria-label="Byte index inside expert slice"
                     placeholder="Byte #"
-                    className="w-20 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-20 bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
-                  <div className="flex items-center flex-1 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1">
+                  <div className="flex items-center flex-1 bg-[#141B29] border border-border-subtle rounded px-2 py-1">
                     <span className="text-[11px] font-mono text-text-muted mr-1">0x</span>
                     <input
                       type="text"
@@ -1459,7 +1459,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     const resolved = resolveMoEProjectionTensor(activeLayerRec, hexProj, selectedExpert);
                     if (resolved) onOpenTensorInStudio(resolved.tensor.name);
                   }}
-                  className="w-full mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                  className="w-full mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
                 >
                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   <span>Inspect Tensor in Studio</span>
@@ -1629,7 +1629,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
 
               {/* Same-Model / Same-Arch Binary Copy & Paste */}
-              <div className="pt-3 border-t border-[#1E293B] space-y-2">
+              <div className="pt-3 border-t border-border-subtle space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] block">
                   Same-Arch Binary Copy / Paste
                 </span>
@@ -1660,7 +1660,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   onClick={() =>
                     void runAsyncAction('Capturing full MoE layer binary…', () => copyMoeLayerBinary(selectedLayer))
                   }
-                  className="w-full inline-flex items-center justify-between px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#E2E8F0] cursor-pointer"
+                  className="w-full inline-flex items-center justify-between px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#E2E8F0] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Layers className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
@@ -1712,7 +1712,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                             const v = Number.parseInt(e.target.value, 10);
                             if (Number.isFinite(v)) setPasteTargetLayer(Math.max(minLayer, Math.min(maxLayer, v)));
                           }}
-                          className="bg-[#0B0F17] border border-[#1E293B] rounded px-2 py-0.5 text-[#F8FAFC] tabular-nums"
+                          className="bg-[#0B0F17] border border-border-subtle rounded px-2 py-0.5 text-[#F8FAFC] tabular-nums"
                         />
                       </label>
                       {moeClipboard.kind !== 'full_layer' && (
@@ -1731,7 +1731,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                                 if (pasteTargetExpertEnd < clamped) setPasteTargetExpertEnd(clamped);
                               }
                             }}
-                            className="bg-[#0B0F17] border border-[#1E293B] rounded px-2 py-0.5 text-[#F8FAFC] tabular-nums"
+                            className="bg-[#0B0F17] border border-border-subtle rounded px-2 py-0.5 text-[#F8FAFC] tabular-nums"
                           />
                         </label>
                       )}
@@ -1763,7 +1763,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                               }
                             }}
                             aria-label="Paste end expert index"
-                            className="w-16 bg-[#0B0F17] border border-[#1E293B] rounded px-1.5 py-0.5 text-right text-[#F8FAFC] tabular-nums"
+                            className="w-16 bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-0.5 text-right text-[#F8FAFC] tabular-nums"
                           />
                         )}
                       </div>
@@ -1780,7 +1780,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                             className={`py-0.5 rounded border text-[10px] cursor-pointer ${
                               on
                                 ? 'bg-[#E879F9]/20 border-[#E879F9]/50 text-[#F5D0FE]'
-                                : 'bg-[#0B0F17] border-[#1E293B] text-text-muted'
+                                : 'bg-[#0B0F17] border-border-subtle text-text-muted'
                             }`}
                           >
                             {p.label}
@@ -1837,7 +1837,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     </button>
                   </div>
                 ) : (
-                  <div className="p-2.5 rounded border border-dashed border-[#1E293B] bg-[#0B0F17] text-[10px] font-mono text-text-muted">
+                  <div className="p-2.5 rounded border border-dashed border-border-subtle bg-[#0B0F17] text-[10px] font-mono text-text-muted">
                     Copy an expert or full layer above, switch to another Qwen MoE checkpoint below, and paste verbatim
                     binary bytes.
                   </div>
@@ -1856,7 +1856,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         className={`flex items-center justify-between px-2.5 py-1 rounded border text-[11px] font-mono transition-colors ${
                           isCurrent
                             ? 'bg-[#06B6D4]/12 border-[#06B6D4]/45 text-[#22D3EE] cursor-default'
-                            : 'bg-[#141B29] hover:bg-[#1E293B] border-[#1E293B] text-[#E2E8F0] cursor-pointer'
+                            : 'bg-[#141B29] hover:bg-[#1E293B] border-border-subtle text-[#E2E8F0] cursor-pointer'
                         }`}
                       >
                         <span className="truncate">{p.label}</span>
@@ -1868,7 +1868,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
 
               {/* Export Section */}
-              <div className="pt-3 border-t border-[#1E293B] space-y-1.5">
+              <div className="pt-3 border-t border-border-subtle space-y-1.5">
                 <button
                   type="button"
                   onClick={() => void openValidatedWmapModal()}
@@ -1880,7 +1880,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 <button
                   type="button"
                   onClick={onOpenExport}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-mono text-[#CBD5E1] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#CBD5E1] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
                   <span>Export Full Patched Checkpoint</span>
@@ -2114,7 +2114,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           {panelTab === 'roster' && activeLayerRec && (
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 flex items-center gap-1.5 bg-[#141B29] border border-[#1E293B] rounded px-2 py-1">
+                <div className="flex-1 flex items-center gap-1.5 bg-[#141B29] border border-border-subtle rounded px-2 py-1">
                   <Search className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   <input
                     type="text"
@@ -2130,7 +2130,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   onChange={(e) =>
                     setRosterSort(e.target.value as 'index' | 'quality_asc' | 'quality_desc' | 'router_desc')
                   }
-                  className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:outline-none focus:border-[#06B6D4]"
+                  className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:outline-none focus:border-[#06B6D4]"
                 >
                   <option value="index">Idx ↑</option>
                   <option value="quality_asc">Q ↑</option>
@@ -2155,7 +2155,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     className={`py-1 rounded border cursor-pointer ${
                       rosterFilter === f.id
                         ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
-                        : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                        : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
                     }`}
                   >
                     {f.label}
@@ -2163,7 +2163,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 ))}
               </div>
 
-              <div className="divide-y divide-[#1E293B] border border-[#1E293B] rounded bg-[#0B0F17]">
+              <div className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]">
                 {rosterEntries.length === 0 ? (
                   <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
                 ) : (
@@ -2256,8 +2256,8 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           aria-label="Export Validated MoE .wmap"
           className="fixed inset-0 z-50 bg-[#05070C]/80 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg rounded-lg border border-[#1E293B] bg-[#0E131D] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#1E293B] bg-[#0B0F17] flex items-center justify-between">
+          <div className="w-full max-w-lg rounded-lg border border-border-subtle bg-[#0E131D] shadow-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-border-subtle bg-[#0B0F17] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#22D3EE]" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-[#F8FAFC]">
@@ -2276,15 +2276,15 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-                <div className="p-2.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="p-2.5 rounded bg-[#0B0F17] border border-border-subtle">
                   <div className="text-[#94A3B8] text-[10px]">Changed Experts</div>
                   <div className="text-[#FDE68A] font-bold tabular-nums mt-0.5">{modifiedExperts.size}</div>
                 </div>
-                <div className="p-2.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="p-2.5 rounded bg-[#0B0F17] border border-border-subtle">
                   <div className="text-[#94A3B8] text-[10px]">Binary Patches</div>
                   <div className="text-[#22D3EE] font-bold tabular-nums mt-0.5">{expertSliceOverlays.size}</div>
                 </div>
-                <div className="p-2.5 rounded bg-[#0B0F17] border border-[#1E293B]">
+                <div className="p-2.5 rounded bg-[#0B0F17] border border-border-subtle">
                   <div className="text-[#94A3B8] text-[10px]">Cross-Model Ops</div>
                   <div className="text-[#E9D5FF] font-bold tabular-nums mt-0.5">
                     {moeTransfers.length + layerBinaryOverrides.size}
@@ -2298,7 +2298,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   Cross-Model &amp; Binary Patch Validation
                 </div>
                 {wmapValidation ? (
-                  <div className="divide-y divide-[#1E293B] border border-[#1E293B] rounded bg-[#0B0F17]">
+                  <div className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]">
                     {wmapValidation.checks.map((chk) => (
                       <div key={chk.id} className="px-3 py-2 flex items-start gap-2.5 text-xs">
                         {chk.passed ? (
@@ -2314,7 +2314,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     ))}
                   </div>
                 ) : (
-                  <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] text-xs font-mono text-[#94A3B8]">
+                  <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8]">
                     Running SHA-256 &amp; finite-weight validation across all binary patches…
                   </div>
                 )}
@@ -2346,11 +2346,11 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-[#1E293B] bg-[#0B0F17] flex items-center justify-end gap-2">
+            <div className="px-5 py-3 border-t border-border-subtle bg-[#0B0F17] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setWmapModalOpen(false)}
-                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#CBD5E1] cursor-pointer"
+                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#CBD5E1] cursor-pointer"
               >
                 Close
               </button>

@@ -818,7 +818,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             Back to 3D Model
           </button>
 
-          <div className="bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1 text-[10px] font-mono text-[#94A3B8] min-w-0">
+          <div className="bg-[#0E131D] border border-border-subtle rounded px-2 py-1 text-[10px] font-mono text-[#94A3B8] min-w-0">
             <div className="text-[#F8FAFC] font-semibold flex items-center gap-1 truncate">
               <Code2 className="w-3 h-3 text-[#F59E0B] shrink-0" />
               <span className="truncate">{tensor.name}</span>
@@ -834,7 +834,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         </div>
 
         {/* Right Byte Disassembly Readout */}
-        <div className="bg-[#0E131D] border border-[#1E293B] rounded px-2 py-1 text-[10px] font-mono max-w-[290px] shrink-0">
+        <div className="bg-[#0E131D] border border-border-subtle rounded px-2 py-1 text-[10px] font-mono max-w-[290px] shrink-0">
           <div className="flex items-center justify-between gap-2 text-[#F8FAFC]">
             <span className="truncate font-semibold">{byteDesc.roleLabel}</span>
             <span className={byteDesc.isModified ? 'text-[#F59E0B] shrink-0' : 'text-[#22D3EE] shrink-0'}>
@@ -862,11 +862,11 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       )}
 
       {/* Bottom 2-Row Compact 3D Binary & Code Editor Dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0E131D] border border-[#1E293B] rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
         {/* Row 1: 3D View Controls, Click-to-Flip Toggle & Slice Pager */}
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono flex-wrap">
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5" role="group" aria-label="3D tensor editor code view">
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5" role="group" aria-label="3D tensor editor code view">
               {(
                 [
                   { id: 'all-binary-hex', label: 'Bin+Hex' },
@@ -889,7 +889,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5" role="group" aria-label="3D click behavior">
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5" role="group" aria-label="3D click behavior">
               <button
                 type="button"
                 onClick={() => setClickMode('inspect')}
@@ -921,7 +921,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 bg-[#07090E] border border-[#1E293B] rounded px-1 py-0.5">
+            <div className="flex items-center gap-1 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5">
               <button
                 type="button"
                 onClick={() => jumpSlice(-1)}
@@ -964,7 +964,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         </div>
 
         {/* Row 2: Direct Live 8-Bit Switches + Hex Bytecode Patch + Decoded Float Editor */}
-        <div className="flex items-center gap-2 pt-1 border-t border-[#1E293B] text-[10px] font-mono flex-wrap">
+        <div className="flex items-center gap-2 pt-1 border-t border-border-subtle text-[10px] font-mono flex-wrap">
           <div className="flex items-center gap-1">
             <Binary className="w-3 h-3 text-[#06B6D4] shrink-0" />
             <span className="text-[#94A3B8] tabular-nums">B#{byteDesc.byteIndex}</span>
@@ -988,7 +988,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                         ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
                         : isOne
                           ? 'border-[#06B6D4]/60 bg-[#06B6D4]/15 text-[#22D3EE] hover:bg-[#06B6D4]/30'
-                          : 'border-[#1E293B] bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-[#334155]'
+                          : 'border-border-subtle bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-[#334155]'
                     }`}
                     title={`Click to flip ${bitLabel} (${bitChar} → ${isOne ? '0' : '1'})`}
                   >
@@ -1012,7 +1012,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly}
               value={hexDraft}
               onChange={(e) => setHexDraft(e.target.value.toUpperCase())}
-              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-[#1E293B] text-[#34D399] text-center uppercase focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-border-subtle text-[#34D399] text-center uppercase focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
             />
             <button
               type="submit"
@@ -1035,7 +1035,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
               value={floatDraft}
               onChange={(e) => setFloatDraft(e.target.value)}
-              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] tabular-nums focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] tabular-nums focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
             />
             <button
               type="submit"

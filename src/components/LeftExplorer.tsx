@@ -101,12 +101,12 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`w-[292px] shrink-0 bg-[#0E131D] border-r border-[#1E293B] flex flex-col min-h-0 select-none ${
+      className={`w-[292px] shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
         isDragging ? 'ring-1 ring-inset ring-[#06B6D4]' : ''
       }`}
     >
       {/* Model Selector & File Loader */}
-      <div className="p-3.5 border-b border-[#1E293B] space-y-2.5">
+      <div className="p-3.5 border-b border-border-subtle space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
             Active Checkpoint
@@ -142,7 +142,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             const val = e.target.value;
             if (val !== 'custom') switchDemo(val as DemoModelId);
           }}
-          className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
+          className="w-full bg-[#07090E] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
         >
           {DEMO_FIXTURES.map((f) => (
             <option key={f.id} value={f.id}>
@@ -175,13 +175,13 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               placeholder="HF repo: owner/model"
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+              className="w-full bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={!hfRepoInput.trim()}
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
+            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
           >
             Stream
           </button>
@@ -223,7 +223,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
 
       {/* Read-only stored segment map */}
       {model && byteMapScope && model.byteMapSegments.length > 0 && (
-        <div className="border-b border-[#1E293B]">
+        <div className="border-b border-border-subtle">
           <button
             type="button"
             onClick={() => setShowByteMap((v) => !v)}
@@ -237,7 +237,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             <div className="px-3.5 pb-3 space-y-1.5">
               <div className="text-[10px] text-[#94A3B8]" data-testid="byte-map-scope">Schematic widths, not to scale. {byteMapScope.detail}</div>
               <div
-                className="h-5 w-full bg-[#07090E] border border-[#1E293B] rounded-sm flex overflow-hidden"
+                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden"
                 role="group"
                 aria-label={`${byteMapScope.heading}; schematic widths, not to scale`}
               >
@@ -279,7 +279,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {model&&<PhysicalLayerGrid modelId={model.id} tensors={model.tensors} selectedTensorName={selectedTensorName} selectTensor={selectTensor} modifiedTensorNames={modifiedTensorNames}/>}
 
       {/* Tensor Search & Filter Controls */}
-      <div className="p-3 border-b border-[#1E293B] space-y-2">
+      <div className="p-3 border-b border-border-subtle space-y-2">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
@@ -288,7 +288,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
-            className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+            className="w-full bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -296,7 +296,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             aria-label="Filter by data type"
             value={dtypeFilter}
             onChange={(e) => setDtypeFilter(e.target.value)}
-            className="flex-1 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
+            className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
           >
             <option value="ALL">All Types ({model?.tensors.length ?? 0})</option>
             {dtypes.map((d) => (
@@ -311,7 +311,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                : 'bg-[#07090E] border-[#1E293B] text-[#94A3B8] hover:text-[#E2E8F0]'
+                : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
             }`}
           >
             Edited ({modifiedTensorNames.size})
@@ -334,7 +334,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               className={`py-1 rounded border transition-colors cursor-pointer ${
                 roleCategory === cat.id
                   ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                  : 'bg-[#07090E] border-[#1E293B] text-[#94A3B8] hover:text-[#E2E8F0]'
+                  : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat.label}

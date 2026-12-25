@@ -55,7 +55,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
   return (
     <div className="relative w-full h-full bg-[#07090E] overflow-hidden flex flex-col" data-testid="architecture-graph">
       {/* Top toolbar inside graph */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[#1E293B] bg-[#0E131D] text-[11px] font-mono">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
         <div className="text-[#94A3B8]">
           <span className="text-[#F8FAFC] font-semibold">
             {declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups · execution unknown'}
@@ -186,7 +186,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
       </div>
         {/* Bottom tensor selector strip when selected node owns multiple tensors */}
         {activeNode && activeNode.node.tensorNames.length > 1 && (
-          <div className="shrink-0 mx-3 mb-2 mt-1 bg-[#0E131D] border border-[#1E293B] rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
+          <div className="shrink-0 mx-3 mb-2 mt-1 bg-[#0E131D] border border-border-subtle rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
             <span className="text-[#94A3B8] shrink-0">{activeNode.node.label}:</span>
             {activeNode.node.tensorNames.map((tName) => {
               const active = tName === selectedTensorName;
@@ -199,7 +199,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                   className={`px-2 py-0.5 rounded shrink-0 border ${
                     active
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {tName}
