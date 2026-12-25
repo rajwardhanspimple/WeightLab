@@ -1335,7 +1335,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               sceneApiRef.current?.setCameraPreset('iso');
               closeMenu();
@@ -1367,7 +1366,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               sceneApiRef.current?.focusVolume(activeVolume);
               closeMenu();
@@ -1397,7 +1395,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               sceneApiRef.current?.setCameraPreset('top');
               closeMenu();
@@ -1461,7 +1458,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               onOpenTensor3DEditor(selectedTensorName);
               closeMenu();

@@ -1074,7 +1074,6 @@ function Scene3DMoEDock({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               setShowRoutingArcs((v) => !v);
               closeMenu();
@@ -1105,7 +1104,6 @@ function Scene3DMoEDock({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               fitCamera('iso');
               closeMenu();
@@ -1134,7 +1132,6 @@ function Scene3DMoEDock({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               fitCamera('top');
               closeMenu();
@@ -1163,7 +1160,6 @@ function Scene3DMoEDock({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               fitCamera('focus');
               closeMenu();

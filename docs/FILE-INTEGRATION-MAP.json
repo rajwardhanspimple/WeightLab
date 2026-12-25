@@ -10428,8 +10428,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 38583,
-          "sha": "0fad0f31ea366783bee2ac9f5fa2be48cd54b89c"
+          "size": 38492,
+          "sha": "ed5ab2e46de459d2e2e899bcdbce36d2498130d5"
         }
       ]
     },
@@ -10802,8 +10802,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 46762,
-          "sha": "2b3c8551f89c0e31991cd9d8df223573df813563"
+          "size": 46650,
+          "sha": "1f79a5a3b08109b90a84e65b689feb85f4556116"
         }
       ]
     },
@@ -10819,8 +10819,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 61581,
-          "sha": "9c0b8d76483208d5ccad3969021a159c09763870"
+          "size": 61469,
+          "sha": "0848e21edf01a5d1634b9447a3bdc1775f559545"
         }
       ]
     },
@@ -10836,8 +10836,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 84981,
-          "sha": "ceef088097d352d4c0d938b0476a0a0de06d0a86"
+          "size": 84841,
+          "sha": "6f7588c788f4d4094be955a74794640405f3913a"
         }
       ]
     },
@@ -10870,8 +10870,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 11747,
-          "sha": "74978c8be1adc317997e7310690c9e08c9bc8904"
+          "size": 11631,
+          "sha": "221238fd659a581e0a0dd95a2bbeef504caa5272"
         }
       ]
     },
@@ -12435,9 +12435,9 @@
     },
     {
       "path": "src/components/ResponsiveToolbar.tsx",
-      "sha": "a083e2eba4cf47a1f24dbe4636beb31cbb07b9bf",
+      "sha": "f99aa1b494296084e5f124114e50b95ceba1dfe5",
       "mode": "100644",
-      "size": 23200
+      "size": 26946
     },
     {
       "path": "src/components/byteMapPresentation.ts",
@@ -12594,6 +12594,12 @@
       "mode": "100644",
       "size": 8402,
       "sha": "2c0fbeadef21baa49e4d9cc01f5fbea3aa3e5bdd"
+    },
+    {
+      "path": "src/core/responsiveToolbarA11y.test.ts",
+      "sha": "062b59ebe5c8ac9c6891185a6343afb1fec78149",
+      "mode": "100644",
+      "size": 10947
     },
     {
       "path": "src/core/storageTopology.test.ts",

@@ -75,11 +75,105 @@ export interface ResponsiveToolbarProps {
   popoverClassName?: string;
 }
 
-interface LayoutSplit {
+export interface LayoutSplit {
   visiblePrimaryIds: string[];
   visibleTrailingIds: string[];
   overflowPrimaryIds: string[];
   overflowTrailingIds: string[];
+}
+
+export interface FocusableNodeLike {
+  isConnected: boolean;
+  focus: () => void;
+}
+
+export interface ContainerNodeLike<TNode = Node> {
+  isConnected?: boolean;
+  contains: (node: TNode | null) => boolean;
+  querySelector?: (selector: string) => FocusableNodeLike | null;
+}
+
+export interface ResolveCloseFocusOptions<TNode = Node> {
+  returnFocus: boolean;
+  activeBeforeClose: TNode | null;
+  currentActive: TNode | null;
+  body: TNode | null;
+  documentElement: TNode | null;
+  popover: ContainerNodeLike<TNode> | null;
+  trigger: (FocusableNodeLike & ContainerNodeLike<TNode>) | null;
+  root: ContainerNodeLike<TNode> | null;
+}
+
+/**
+ * Determines which element (if any) should receive focus after closing the overflow popover.
+ * Restores focus to the overflow trigger button (or active/first toolbar control if the trigger
+ * unmounted after a resize) unless focus intentionally moved to an external target.
+ */
+export function resolveOverflowCloseFocusTarget<TNode = Node>({
+  returnFocus,
+  activeBeforeClose,
+  currentActive,
+  body,
+  documentElement,
+  popover,
+  trigger,
+  root,
+}: ResolveCloseFocusOptions<TNode>): FocusableNodeLike | null {
+  if (!returnFocus) return null;
+
+  const focusWasInsidePopover = Boolean(
+    activeBeforeClose &&
+      (popover?.contains(activeBeforeClose) || trigger?.contains(activeBeforeClose)),
+  );
+
+  const focusMovedExternally =
+    Boolean(currentActive) &&
+    currentActive !== body &&
+    currentActive !== documentElement &&
+    !popover?.contains(currentActive) &&
+    !trigger?.contains(currentActive) &&
+    currentActive !== activeBeforeClose;
+
+  if (focusMovedExternally) {
+    return null;
+  }
+
+  if (
+    !focusWasInsidePopover &&
+    currentActive &&
+    currentActive !== body &&
+    currentActive !== documentElement
+  ) {
+    return null;
+  }
+
+  if (trigger && trigger.isConnected) {
+    return trigger;
+  }
+
+  if (root && root.isConnected !== false && root.querySelector) {
+    return (
+      root.querySelector('[aria-selected="true"], [aria-current="page"]') ??
+      root.querySelector(FOCUSABLE_SELECTOR)
+    );
+  }
+
+  return null;
+}
+
+/**
+ * Returns true when an open overflow popover should close on a layout split update
+ * (either because overflow disappeared or because the overflow membership changed on resize).
+ */
+export function shouldCloseOverflowOnSplitChange(
+  open: boolean,
+  prevSplit: LayoutSplit,
+  nextSplit: LayoutSplit,
+): boolean {
+  if (!open) return false;
+  const nextOverflowCount =
+    nextSplit.overflowPrimaryIds.length + nextSplit.overflowTrailingIds.length;
+  return nextOverflowCount === 0 || !splitEqual(prevSplit, nextSplit);
 }
 
 const FOCUSABLE_SELECTOR =
@@ -137,6 +231,7 @@ export function ResponsiveToolbar({
   const widthCacheRef = useRef<Map<string, { width: number; sig: string }>>(new Map());
   const moreWidthRef = useRef<number>(76);
   const rafIdRef = useRef<number | null>(null);
+  const focusRafIdRef = useRef<number | null>(null);
   const lastFontProbeWidthRef = useRef<number>(0);
 
   const [open, setOpen] = useState(false);
@@ -397,22 +492,53 @@ export function ResponsiveToolbar({
     };
   }, [measureContainerRef, scheduleRecompute]);
 
-  // Close popover if there are no longer any overflowed items.
+  // Close popover and restore focus cleanly when overflow items change on resize or vanish.
   const overflowCount = split.overflowPrimaryIds.length + split.overflowTrailingIds.length;
-  useEffect(() => {
-    if (overflowCount === 0 && open) {
-      setOpen(false);
-    }
-  }, [overflowCount, open]);
 
-  const closeMenu = useCallback((returnFocus = false) => {
+  const closeMenu = useCallback((returnFocus = true) => {
+    const activeBeforeClose = document.activeElement;
+    const popoverBeforeClose = popoverRef.current;
+
     setOpen(false);
-    if (returnFocus) {
-      requestAnimationFrame(() => {
-        triggerRef.current?.focus();
-      });
+
+    if (!returnFocus) return;
+
+    if (focusRafIdRef.current !== null) {
+      cancelAnimationFrame(focusRafIdRef.current);
     }
+    focusRafIdRef.current = requestAnimationFrame(() => {
+      focusRafIdRef.current = null;
+      const target = resolveOverflowCloseFocusTarget({
+        returnFocus,
+        activeBeforeClose,
+        currentActive: document.activeElement,
+        body: document.body,
+        documentElement: document.documentElement,
+        popover: popoverBeforeClose,
+        trigger: triggerRef.current,
+        root: rootRef.current,
+      });
+      target?.focus();
+    });
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (focusRafIdRef.current !== null) {
+        cancelAnimationFrame(focusRafIdRef.current);
+        focusRafIdRef.current = null;
+      }
+    };
+  }, []);
+
+  const prevSplitRef = useRef<LayoutSplit>(split);
+  useEffect(() => {
+    const prevSplit = prevSplitRef.current;
+    prevSplitRef.current = split;
+    if (shouldCloseOverflowOnSplitChange(open, prevSplit, split)) {
+      closeMenu(true);
+    }
+  }, [split, open, closeMenu]);
 
   // Close on outside click.
   useEffect(() => {
@@ -424,7 +550,7 @@ export function ResponsiveToolbar({
         !popoverRef.current?.contains(target) &&
         !triggerRef.current?.contains(target)
       ) {
-        setOpen(false);
+        closeMenu(false);
       }
     };
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
@@ -570,7 +696,12 @@ export function ResponsiveToolbar({
         style={{ gap: `${gap}px` }}
       >
         {visiblePrimary.map((item) => (
-          <div key={item.id} ref={setItemRef(item.id)} className="shrink-0 flex items-center">
+          <div
+            key={item.id}
+            ref={setItemRef(item.id)}
+            role={listRole === 'tablist' ? 'presentation' : undefined}
+            className="shrink-0 flex items-center"
+          >
             {item.renderInline()}
           </div>
         ))}
@@ -584,7 +715,6 @@ export function ResponsiveToolbar({
           data-testid={moreTestId}
           aria-expanded={open}
           aria-controls={menuId}
-          aria-haspopup="menu"
           aria-label={resolvedMoreAriaLabel}
           onClick={() => setOpen((v) => !v)}
           onKeyDown={handleTriggerKeyDown}
@@ -624,23 +754,23 @@ export function ResponsiveToolbar({
         <div
           ref={popoverRef}
           id={menuId}
-          role="menu"
-          aria-label={moreAriaLabel ?? `${moreLabel} menu`}
+          role="group"
+          aria-label={moreAriaLabel ?? `${moreLabel} controls`}
           data-testid={popoverTestId}
           onKeyDown={handlePopoverKeyDown}
           className={`absolute ${popoverPositionClasses} ${popoverAlignClasses} z-50 min-w-[180px] max-w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-md border border-[#334155] bg-[#0E131D] p-1.5 shadow-2xl flex flex-col gap-1 ${popoverClassName}`}
         >
           {overflowPrimary.map((item) => (
-            <div key={item.id} role="none" className="w-full">
-              {item.renderOverflow({ closeMenu: () => closeMenu(false) })}
+            <div key={item.id} className="w-full">
+              {item.renderOverflow({ closeMenu: () => closeMenu(true) })}
             </div>
           ))}
           {overflowPrimary.length > 0 && overflowTrailing.length > 0 && (
             <div role="separator" className="my-0.5 h-px bg-[#1E293B]" />
           )}
           {overflowTrailing.map((item) => (
-            <div key={item.id} role="none" className="w-full">
-              {item.renderOverflow({ closeMenu: () => closeMenu(false) })}
+            <div key={item.id} className="w-full">
+              {item.renderOverflow({ closeMenu: () => closeMenu(true) })}
             </div>
           ))}
         </div>

@@ -69,7 +69,6 @@ export function TopBar({
           renderOverflow: ({ closeMenu }) => (
             <button
               type="button"
-              role="menuitem"
               data-testid={`nav-tab-${item.id}`}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => {
@@ -123,7 +122,6 @@ export function TopBar({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             data-testid="contrast-mode-toggle"
             aria-pressed={isHighContrast}
             aria-label="Toggle high contrast mode"
@@ -165,7 +163,6 @@ export function TopBar({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             data-testid="native-handoff"
             onClick={() => {
               closeMenu();
@@ -214,7 +211,6 @@ export function TopBar({
           ) : (
             <button
               type="button"
-              role="menuitem"
               data-testid="btn-open-export"
               onClick={() => {
                 closeMenu();

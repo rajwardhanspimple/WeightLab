@@ -1971,7 +1971,6 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               setPulseActive((v) => !v);
               closeMenu();
@@ -2002,7 +2001,6 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               setCameraPreset('iso');
               closeMenu();
@@ -2030,7 +2028,6 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               setCameraPreset('top');
               closeMenu();
@@ -2063,7 +2060,6 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               clearSelection();
               setConnFilter('all');
@@ -2099,7 +2095,6 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               onOpenTensor3DEditor(activeTensorName);
               closeMenu();

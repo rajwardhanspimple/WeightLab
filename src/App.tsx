@@ -253,8 +253,7 @@ export default function App() {
           renderOverflow: ({ closeMenu }) => (
             <button
               type="button"
-              role="menuitemradio"
-              aria-checked={active}
+              aria-pressed={active}
               onClick={() => {
                 setStudioLens(lens.id);
                 closeMenu();
@@ -329,7 +328,6 @@ export default function App() {
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               undo();
               closeMenu();
@@ -363,7 +361,6 @@ export default function App() {
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
-            role="menuitem"
             onClick={() => {
               redo();
               closeMenu();
