@@ -2,7 +2,7 @@
 
 > Snapshot preserved for provenance. Statements about draft status and scope below refer to the old #35 head `fbab605…`, not to the later repository consolidation.
 
-At the recorded snapshot, this was a private review draft rather than a merged or tagged release. The repository later integrated reviewed source lineage; see the [integration record](../../docs/FULL-INTEGRATION.md). The historical wrapper is not an additional implementation milestone or a current branch-status assertion.
+At the recorded snapshot, this was a private review draft rather than a merged or tagged release. The repository later integrated reviewed source lineage; see the [integration record](https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/FULL-INTEGRATION.md). The historical wrapper is not an additional implementation milestone or a current branch-status assertion.
 
 ## Exact reviewed snapshot
 

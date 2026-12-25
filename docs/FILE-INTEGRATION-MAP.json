@@ -2016,8 +2016,8 @@
       "current": {
         "path": "studio-native/README.md",
         "mode": "100644",
-        "size": 26924,
-        "sha": "310d47bc54a376f38e02a5b8259121050fa358bb"
+        "size": 27086,
+        "sha": "6dca97bb72df5b02759b00c4d968976c7303c27b"
       }
     },
     {
@@ -2199,8 +2199,8 @@
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
         "mode": "100644",
-        "size": 12612,
-        "sha": "32c6981162cae2137a48bb5397dddf706dc20278"
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
       }
     },
     {
@@ -4453,8 +4453,8 @@
       "current": {
         "path": "studio-native/README.md",
         "mode": "100644",
-        "size": 26924,
-        "sha": "310d47bc54a376f38e02a5b8259121050fa358bb"
+        "size": 27086,
+        "sha": "6dca97bb72df5b02759b00c4d968976c7303c27b"
       }
     },
     {
@@ -4645,8 +4645,8 @@
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
         "mode": "100644",
-        "size": 12612,
-        "sha": "32c6981162cae2137a48bb5397dddf706dc20278"
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
       }
     },
     {
@@ -12385,7 +12385,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "677fd42d68ea097d334d2299fca335ea61086d22"
+      "sha": "ae63f143452f582d66b4f1cd2d29ed289d26cc09"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",

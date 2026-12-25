@@ -11,7 +11,7 @@ Use a C++17 toolchain, CMake 3.18+, and Qt 5.15 Core/Gui/Widgets development pac
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release --parallel
 
-On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For CI previews and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided. Original project-owned native source follows the [Apache-2.0 license scope](../LICENSING.md); Qt and other runtime libraries retain separate terms.
+On Linux run build/weightlab-studio. On Windows with Visual Studio multi-config generators run build/Release/weightlab-studio.exe. Use the Qt deployment tool (windeployqt) from the same Qt SDK for redistribution and honor Qt's licensing requirements. For CI previews and exact native/clean-run evidence on both platforms, see [installation and verification](docs/INSTALLING.md). A previous commit’s green result does not verify the commit you build. Qt is linked dynamically where provided. Original project-owned native source follows the [Apache-2.0 license scope](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSING.md); Qt and other runtime libraries retain separate terms.
 
 ## Features
 
@@ -65,7 +65,7 @@ The executable's integrated smoke and native tests use the checked-in `studio-na
 
 The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. Clean package consumption has been exercised by separate Ubuntu stock-container and Windows PATH-isolated jobs, with native X11/Win32 launches; [exact recorded run](docs/INSTALLING.md#verified-example). This is not a test of the user’s physical PC, GPU, monitor or every software configuration. Whole-model inference and a universal model-accuracy rate were not tested by this suite. Compact geometry down to 1092×550 logical at 125%, late-layer paging and cancellable work are exercised by native controls.
 
-WeightLab is public. Original project-owned application source uses [Apache-2.0](../LICENSE) under the [documented scope](../LICENSING.md); no pretrained model, third-party material or durable binary release is granted by that source license.
+WeightLab is public. Original project-owned application source uses [Apache-2.0](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSE) under the [documented scope](https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSING.md); no pretrained model, third-party material or durable binary release is granted by that source license.
 
 ## Optional trained-checkpoint evidence
 
