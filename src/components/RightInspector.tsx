@@ -169,9 +169,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
             <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
               <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
-              <span className="mx-1.5 text-text-muted">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>[{tensor.logicalShape.join('×')}]</span>
-              <span className="mx-1.5 text-text-muted">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>{formatBytes(tensor.byteLength)}</span>
             </div>
           </div>
@@ -275,9 +275,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             >
               <span>
                 RMS <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
-                <span className="mx-1 text-text-muted">·</span>κ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>κ{' '}
                 <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
-                <span className="mx-1 text-text-muted">·</span>&gt;4σ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>&gt;4σ{' '}
                 <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
               </span>
               <span className={`font-semibold ${stateColor}`}>{stateLabel}</span>

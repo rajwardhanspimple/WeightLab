@@ -11,6 +11,7 @@
   --color-surface: #0E131D;
   --color-surface-elevated: #141B29;
   --color-hairline: #1E293B;
+  --color-text-primary: #E2E8F0;
   --color-text-muted: #94A3B8;
   --color-text-on-tint: #CBD5E1;
   --color-border-subtle: #1E293B;
@@ -42,7 +43,7 @@
   #root {
     height: 100%;
     background-color: #07090E;
-    color: #E2E8F0;
+    color: var(--color-text-primary);
     font-family: var(--font-sans);
     letter-spacing: 0.01em;
   }

@@ -105,7 +105,11 @@ function createEditorLabelSprite(
     ctx.fillText(title, x, 34, canvas.width - 28);
 
     ctx.font = '500 21px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#CBD5E1' : '#64748B';
+    const mutedTextColor =
+      (typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
+        : '') || '#94A3B8';
+    ctx.fillStyle = isHighlight ? '#CBD5E1' : mutedTextColor;
     ctx.fillText(subtitle, x, 72, canvas.width - 28);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -818,7 +822,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             <div className="text-[#F8FAFC] font-semibold flex items-center gap-1 truncate">
               <Code2 className="w-3 h-3 text-[#F59E0B] shrink-0" />
               <span className="truncate">{tensor.name}</span>
-              <span className="text-text-muted">·</span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span className="text-[#22D3EE] shrink-0">{resolvedDtype}</span>
             </div>
             <div className="text-[9.5px] text-text-muted mt-0.5 truncate tabular-nums">

@@ -613,7 +613,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={PAD_L - 4}
                         y={y + 3}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"
@@ -754,7 +754,7 @@ export function ComparativeExpertProfileView({
                     key={r.label}
                     x={xForProbe(r.idx)}
                     y={H - 6}
-                    fill="#64748B"
+                    fill="var(--color-text-muted)"
                     fontSize="7"
                     fontFamily="monospace"
                     textAnchor="middle"
@@ -819,9 +819,9 @@ export function ComparativeExpertProfileView({
                   </span>
                   <span className="shrink-0">
                     <span className="text-[#22D3EE]">A {activeHoverProbe.aVal.toFixed(3)}</span>
-                    <span className="mx-1 text-text-muted">·</span>
+                    <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
                     <span className="text-[#D8B4FE]">B {activeHoverProbe.bVal.toFixed(3)}</span>
-                    <span className="mx-1 text-text-muted">·</span>
+                    <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
                     <span className={activeHoverProbe.isLatentGap ? 'text-[#F59E0B]' : 'text-[#34D399]'}>
                       Δ {activeHoverProbe.delta >= 0 ? '+' : ''}
                       {activeHoverProbe.delta.toFixed(3)}
@@ -832,7 +832,7 @@ export function ComparativeExpertProfileView({
                 <>
                   <span>
                     <span className="text-[#22D3EE]">━ Expert A (Active)</span>
-                    <span className="mx-1.5 text-text-muted">·</span>
+                    <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                     <span className="text-[#C084FC]">━ Expert B (Donor)</span>
                   </span>
                   <span className="text-[#F59E0B]">■ Shaded = Latent Gap</span>
@@ -874,7 +874,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={TPAD_L - 4}
                         y={y + 3}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"
@@ -956,7 +956,7 @@ export function ComparativeExpertProfileView({
                         strokeDasharray="3 2"
                       />
 
-                      <text x={TPAD_L} y={TH - 5} fill="#64748B" fontSize="7" fontFamily="monospace">
+                      <text x={TPAD_L} y={TH - 5} fill="var(--color-text-muted)" fontSize="7" fontFamily="monospace">
                         τ = 0.00
                       </text>
                       <text
@@ -972,7 +972,7 @@ export function ComparativeExpertProfileView({
                       <text
                         x={TW - TPAD_R}
                         y={TH - 5}
-                        fill="#64748B"
+                        fill="var(--color-text-muted)"
                         fontSize="7"
                         fontFamily="monospace"
                         textAnchor="end"

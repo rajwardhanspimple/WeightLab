@@ -1024,7 +1024,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
-          <span className="text-text-muted">·</span>
+          <span className="text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE] tabular-nums">
             {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>

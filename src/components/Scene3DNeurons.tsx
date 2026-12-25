@@ -1262,7 +1262,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.renderedNeuronCount.toLocaleString()} / {sceneData.totalScopeNodes.toLocaleString()}
           </span>{' '}
           row/column axes (in scope)
-          <span className="mx-1.5 text-text-muted">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE]">
             {sceneData.renderedSynapseCount.toLocaleString()}
             {sceneData.totalScopeSynapses !== sceneData.renderedSynapseCount &&
@@ -1423,13 +1423,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#22D3EE] font-semibold">
             {hoveredNeuron.layerTag} · {hoveredNeuron.bankLabel} #{hoveredNeuron.neuronIndex.toLocaleString()}
           </span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>Page RMS {hoveredNeuron.inDegree+hoveredNeuron.outDegree?hoveredNeuron.activationNorm.toPrecision(5):"n/a"} · outer {hoveredNeuron.outerIndex}</span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>
             {hoveredNeuron.inDegree.toLocaleString()} in / {hoveredNeuron.outDegree.toLocaleString()} out
           </span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span className="text-[#94A3B8]">Click a stored row/column axis to inspect its visible incident coefficients</span>
         </div>
       )}
