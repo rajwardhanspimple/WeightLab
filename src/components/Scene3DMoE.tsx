@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   buildMoE3DSceneData,
+  buildMoERoutingLines,
+  getMoESelectedScaleXZ,
   makeExpertIdKey,
   MoEArchitectureInfo,
   MoEColorMode,
@@ -115,22 +117,30 @@ export function Scene3DMoE({
     onSelectExpertRef.current = onSelectExpert;
   }, [onSelectExpert]);
 
+  const effectiveSelectedLayer = layoutMode === 'layer-focus' ? selectedLayer : -1;
+
   const sceneData = useMemo(
     () =>
       buildMoE3DSceneData(architecture, {
         layoutMode,
         colorMode,
-        selectedLayer,
-        selectedExpert,
-        showRoutingArcs,
+        selectedLayer: effectiveSelectedLayer,
+        selectedExpert: -1,
+        showRoutingArcs: false,
         modifiedExperts,
         healthReport,
       }),
-    [architecture, layoutMode, colorMode, selectedLayer, selectedExpert, showRoutingArcs, modifiedExperts, healthReport, editRevision],
+    [architecture, layoutMode, colorMode, effectiveSelectedLayer, modifiedExperts, healthReport, editRevision],
   );
 
   const sceneDataRef = useRef(sceneData);
   sceneDataRef.current = sceneData;
+
+  const selectedLayerRef = useRef(selectedLayer);
+  selectedLayerRef.current = selectedLayer;
+
+  const selectedExpertRef = useRef(selectedExpert);
+  selectedExpertRef.current = selectedExpert;
 
   const archRef = useRef(architecture);
   archRef.current = architecture;
@@ -152,7 +162,11 @@ export function Scene3DMoE({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     dynamicGroup: THREE.Group;
+    selectionGroup: THREE.Group;
     expertMesh: THREE.InstancedMesh | null;
+    hubMesh: THREE.InstancedMesh | null;
+    beaconMesh: THREE.InstancedMesh | null;
+    appliedSelection: { expertIdx: number; hubIdx: number };
     requestRender: () => void;
     fitCamera: (mode: 'iso' | 'top' | 'focus') => void;
   } | null>(null);
@@ -216,6 +230,9 @@ export function Scene3DMoE({
     const dynamicGroup = new THREE.Group();
     scene.add(dynamicGroup);
 
+    const selectionGroup = new THREE.Group();
+    scene.add(selectionGroup);
+
     let rafId: number | null = null;
     let disposed = false;
 
@@ -257,13 +274,13 @@ export function Scene3DMoE({
         let fx = cx;
         let fy = cy;
         let fz = cz;
-        for (let i = 0; i < sd.visibleExperts; i++) {
-          if (sd.layerIndices[i] === sd.selectedLayer && sd.expertIndices[i] === sd.selectedExpert) {
-            fx = sd.positions[i * 3];
-            fy = sd.positions[i * 3 + 1];
-            fz = sd.positions[i * 3 + 2];
-            break;
-          }
+        const focusIdx = sd.expertInstanceLookup.get(
+          makeExpertIdKey(selectedLayerRef.current, selectedExpertRef.current),
+        );
+        if (focusIdx !== undefined) {
+          fx = sd.positions[focusIdx * 3];
+          fy = sd.positions[focusIdx * 3 + 1];
+          fz = sd.positions[focusIdx * 3 + 2];
         }
         const dist = sd.layoutMode === 'layer-focus' ? 11 : 13;
         controls.target.set(fx, fy, fz);
@@ -403,7 +420,11 @@ export function Scene3DMoE({
       camera,
       controls,
       dynamicGroup,
+      selectionGroup,
       expertMesh: null,
+      hubMesh: null,
+      beaconMesh: null,
+      appliedSelection: { expertIdx: -1, hubIdx: -1 },
       requestRender,
       fitCamera,
     };
@@ -421,12 +442,16 @@ export function Scene3DMoE({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
-      dynamicGroup.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
+      const disposeGroupChildren = (grp: THREE.Group) => {
+        grp.traverse((obj) => {
+          if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else if (mat) mat.dispose();
+        });
+      };
+      disposeGroupChildren(dynamicGroup);
+      disposeGroupChildren(selectionGroup);
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -437,13 +462,13 @@ export function Scene3DMoE({
   // Track layout / model identity so we only auto-reframe camera on layout/model switch, not every click
   const lastCameraKeyRef = useRef<string>('');
 
-  // Rebuild instanced MoE meshes whenever sceneData updates
+  // 1. Base instanced MoE meshes: rebuilds expertMesh, hubMesh, and beaconMesh ONLY when base sceneData changes
   useEffect(() => {
     const h = handlesRef.current;
     if (!h) return;
 
     const { dynamicGroup } = h;
-    // Dispose previous dynamic children cleanly
+    // Dispose previous base children cleanly
     while (dynamicGroup.children.length > 0) {
       const child = dynamicGroup.children[0];
       dynamicGroup.remove(child);
@@ -454,6 +479,10 @@ export function Scene3DMoE({
         else if (mat) mat.dispose();
       });
     }
+    h.expertMesh = null;
+    h.hubMesh = null;
+    h.beaconMesh = null;
+    h.appliedSelection = { expertIdx: -1, hubIdx: -1 };
 
     const count = sceneData.visibleExperts;
     const expertGeo =
@@ -470,9 +499,6 @@ export function Scene3DMoE({
 
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    let selectedPos: [number, number, number] | null = null;
-    let selectedScale: [number, number, number] | null = null;
-    let selectedLayerY: number | null = null;
 
     for (let i = 0; i < count; i++) {
       const px = sceneData.positions[i * 3];
@@ -490,14 +516,6 @@ export function Scene3DMoE({
 
       color.setRGB(sceneData.colors[i * 3], sceneData.colors[i * 3 + 1], sceneData.colors[i * 3 + 2]);
       expertMesh.setColorAt(i, color);
-
-      if (sceneData.layerIndices[i] === selectedLayer) {
-        if (selectedLayerY === null) selectedLayerY = py - sy * 0.5;
-        if (sceneData.expertIndices[i] === selectedExpert) {
-          selectedPos = [px, py, pz];
-          selectedScale = [sx, sy, sz];
-        }
-      }
     }
     expertMesh.instanceMatrix.needsUpdate = true;
     if (expertMesh.instanceColor) expertMesh.instanceColor.needsUpdate = true;
@@ -519,24 +537,23 @@ export function Scene3DMoE({
       const hubMesh = new THREE.InstancedMesh(hubGeo, hubMat, hubCount);
       hubMesh.frustumCulled = false;
 
+      color.set('#22D3EE');
       for (let hi = 0; hi < hubCount; hi++) {
         const hx = sceneData.routerHubPositions[hi * 3];
         const hy = sceneData.routerHubPositions[hi * 3 + 1];
         const hz = sceneData.routerHubPositions[hi * 3 + 2];
-        const isSelHub = sceneData.routerHubLayers[hi] === selectedLayer;
         dummy.position.set(hx, hy, hz);
-        const s = isSelHub ? 1.45 : 1.0;
-        dummy.scale.set(s, s, s);
+        dummy.scale.set(1.0, 1.0, 1.0);
         dummy.rotation.set(0, Math.PI / 4, 0);
         dummy.updateMatrix();
         hubMesh.setMatrixAt(hi, dummy.matrix);
-        color.set(isSelHub ? '#F59E0B' : '#22D3EE');
         hubMesh.setColorAt(hi, color);
       }
       hubMesh.instanceMatrix.needsUpdate = true;
       if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
       hubMesh.computeBoundingSphere();
       dynamicGroup.add(hubMesh);
+      h.hubMesh = hubMesh;
     }
 
     // 3D Binary-Changed Delta Beacons floating directly above every expert modified vs. original model base
@@ -573,13 +590,142 @@ export function Scene3DMoE({
       if (beaconMesh.instanceColor) beaconMesh.instanceColor.needsUpdate = true;
       beaconMesh.computeBoundingSphere();
       dynamicGroup.add(beaconMesh);
+      h.beaconMesh = beaconMesh;
+    }
+
+    const camKey = `${architecture.modelId}:${layoutMode}`;
+    if (lastCameraKeyRef.current !== camKey) {
+      lastCameraKeyRef.current = camKey;
+      h.fitCamera('iso');
+    } else {
+      h.requestRender();
+    }
+  }, [sceneData, architecture.modelId, layoutMode]);
+
+  // 2. Lightweight selection sync: updates only affected expert/hub instances and lightweight selectionGroup overlays
+  useEffect(() => {
+    const h = handlesRef.current;
+    if (!h) return;
+
+    const { expertMesh, hubMesh, selectionGroup, appliedSelection } = h;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    const nextExpertIdx = sceneData.expertInstanceLookup.get(makeExpertIdKey(selectedLayer, selectedExpert)) ?? -1;
+    const nextHubIdx = sceneData.layerHubLookup.get(selectedLayer) ?? -1;
+
+    // A. Update ONLY previous and newly selected expert instances
+    if (expertMesh) {
+      let expertDirty = false;
+      const prevIdx = appliedSelection.expertIdx;
+      if (prevIdx >= 0 && prevIdx < sceneData.visibleExperts && prevIdx !== nextExpertIdx) {
+        dummy.position.set(
+          sceneData.positions[prevIdx * 3],
+          sceneData.positions[prevIdx * 3 + 1],
+          sceneData.positions[prevIdx * 3 + 2],
+        );
+        dummy.scale.set(
+          sceneData.scales[prevIdx * 3],
+          sceneData.scales[prevIdx * 3 + 1],
+          sceneData.scales[prevIdx * 3 + 2],
+        );
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        expertMesh.setMatrixAt(prevIdx, dummy.matrix);
+        color.setRGB(
+          sceneData.colors[prevIdx * 3],
+          sceneData.colors[prevIdx * 3 + 1],
+          sceneData.colors[prevIdx * 3 + 2],
+        );
+        expertMesh.setColorAt(prevIdx, color);
+        expertDirty = true;
+      }
+
+      if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
+        const px = sceneData.positions[nextExpertIdx * 3];
+        const py = sceneData.positions[nextExpertIdx * 3 + 1];
+        const pz = sceneData.positions[nextExpertIdx * 3 + 2];
+        const baseSx = sceneData.scales[nextExpertIdx * 3];
+        const sy = sceneData.scales[nextExpertIdx * 3 + 1];
+        const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
+
+        dummy.position.set(px, py, pz);
+        dummy.scale.set(selXZ, sy, selXZ);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        expertMesh.setMatrixAt(nextExpertIdx, dummy.matrix);
+        color.setRGB(0.16, 0.92, 1.0);
+        expertMesh.setColorAt(nextExpertIdx, color);
+        expertDirty = true;
+      }
+
+      if (expertDirty) {
+        expertMesh.instanceMatrix.needsUpdate = true;
+        if (expertMesh.instanceColor) expertMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // B. Update ONLY previous and newly selected router hub instances
+    if (hubMesh) {
+      let hubDirty = false;
+      const prevHubIdx = appliedSelection.hubIdx;
+      const hubCount = sceneData.routerHubLayers.length;
+      if (prevHubIdx >= 0 && prevHubIdx < hubCount && prevHubIdx !== nextHubIdx) {
+        dummy.position.set(
+          sceneData.routerHubPositions[prevHubIdx * 3],
+          sceneData.routerHubPositions[prevHubIdx * 3 + 1],
+          sceneData.routerHubPositions[prevHubIdx * 3 + 2],
+        );
+        dummy.scale.set(1.0, 1.0, 1.0);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.updateMatrix();
+        hubMesh.setMatrixAt(prevHubIdx, dummy.matrix);
+        color.set('#22D3EE');
+        hubMesh.setColorAt(prevHubIdx, color);
+        hubDirty = true;
+      }
+
+      if (nextHubIdx >= 0 && nextHubIdx < hubCount) {
+        dummy.position.set(
+          sceneData.routerHubPositions[nextHubIdx * 3],
+          sceneData.routerHubPositions[nextHubIdx * 3 + 1],
+          sceneData.routerHubPositions[nextHubIdx * 3 + 2],
+        );
+        dummy.scale.set(1.45, 1.45, 1.45);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.updateMatrix();
+        hubMesh.setMatrixAt(nextHubIdx, dummy.matrix);
+        color.set('#F59E0B');
+        hubMesh.setColorAt(nextHubIdx, color);
+        hubDirty = true;
+      }
+
+      if (hubDirty) {
+        hubMesh.instanceMatrix.needsUpdate = true;
+        if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    h.appliedSelection = { expertIdx: nextExpertIdx, hubIdx: nextHubIdx };
+
+    // C. Dispose and rebuild ONLY lightweight selectionGroup overlays (routing arcs, wireframe halo, layer guide plate)
+    while (selectionGroup.children.length > 0) {
+      const child = selectionGroup.children[0];
+      selectionGroup.remove(child);
+      child.traverse((obj) => {
+        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else if (mat) mat.dispose();
+      });
     }
 
     // Active Top-K Routing Pathway Arcs
-    if (sceneData.routeLinePositions.length > 0) {
+    const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
+    if (routing.positions.length > 0) {
       const lineGeo = new THREE.BufferGeometry();
-      lineGeo.setAttribute('position', new THREE.BufferAttribute(sceneData.routeLinePositions, 3));
-      lineGeo.setAttribute('color', new THREE.BufferAttribute(sceneData.routeLineColors, 3));
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(routing.positions, 3));
+      lineGeo.setAttribute('color', new THREE.BufferAttribute(routing.colors, 3));
       const lineMat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -587,25 +733,29 @@ export function Scene3DMoE({
       });
       const lines = new THREE.LineSegments(lineGeo, lineMat);
       lines.frustumCulled = false;
-      dynamicGroup.add(lines);
+      selectionGroup.add(lines);
     }
 
     // Selected Expert Wireframe Halo
-    if (selectedPos && selectedScale) {
-      const selBoxGeo = new THREE.BoxGeometry(
-        selectedScale[0] * 1.24,
-        selectedScale[1] * 1.18 + 0.14,
-        selectedScale[2] * 1.24,
-      );
+    if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
+      const px = sceneData.positions[nextExpertIdx * 3];
+      const py = sceneData.positions[nextExpertIdx * 3 + 1];
+      const pz = sceneData.positions[nextExpertIdx * 3 + 2];
+      const baseSx = sceneData.scales[nextExpertIdx * 3];
+      const sy = sceneData.scales[nextExpertIdx * 3 + 1];
+      const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
+
+      const selBoxGeo = new THREE.BoxGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
       const selEdges = new THREE.EdgesGeometry(selBoxGeo);
       selBoxGeo.dispose();
       const selMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
       const selFrame = new THREE.LineSegments(selEdges, selMat);
-      selFrame.position.set(selectedPos[0], selectedPos[1], selectedPos[2]);
-      dynamicGroup.add(selFrame);
+      selFrame.position.set(px, py, pz);
+      selectionGroup.add(selFrame);
     }
 
     // Selected Layer Spatial Guide Plate / Ring
+    const selectedLayerY = sceneData.layerBaseY.get(selectedLayer) ?? null;
     if (selectedLayerY !== null) {
       if (layoutMode === 'cylinder') {
         const outerR = Math.max(14.3, (sceneData.bounds.max[0] - sceneData.bounds.min[0]) * 0.52);
@@ -620,7 +770,7 @@ export function Scene3DMoE({
         });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.position.set(0, selectedLayerY - 0.04, 0);
-        dynamicGroup.add(ring);
+        selectionGroup.add(ring);
       } else if (layoutMode === 'stack') {
         const plateW = Math.max(24, sceneData.bounds.max[0] - sceneData.bounds.min[0] + 2);
         const plateD = Math.max(11.5, sceneData.bounds.max[2] - sceneData.bounds.min[2] + 2);
@@ -635,22 +785,16 @@ export function Scene3DMoE({
         });
         const plate = new THREE.Mesh(plateGeo, plateMat);
         plate.position.set(sceneData.bounds.center[0], selectedLayerY - 0.05, sceneData.bounds.center[2]);
-        dynamicGroup.add(plate);
+        selectionGroup.add(plate);
       } else {
         const grid = new THREE.GridHelper(34, 34, '#1E293B', '#0F172A');
         grid.position.set(0, -0.02, 0);
-        dynamicGroup.add(grid);
+        selectionGroup.add(grid);
       }
     }
 
-    const camKey = `${architecture.modelId}:${layoutMode}`;
-    if (lastCameraKeyRef.current !== camKey) {
-      lastCameraKeyRef.current = camKey;
-      h.fitCamera('iso');
-    } else {
-      h.requestRender();
-    }
-  }, [sceneData, architecture.modelId, layoutMode, selectedLayer, selectedExpert]);
+    h.requestRender();
+  }, [sceneData, layoutMode, selectedLayer, selectedExpert, showRoutingArcs]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;

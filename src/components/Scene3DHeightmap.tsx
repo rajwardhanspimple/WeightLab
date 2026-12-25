@@ -85,6 +85,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     setCameraPreset: (preset: 'iso' | 'top' | 'low') => void;
     widthWorld: number;
     depthWorld: number;
+    heightBound: number;
   } | null>(null);
 
   // Mount Three.js renderer ONCE
@@ -327,6 +328,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       setCameraPreset,
       widthWorld: 10,
       depthWorld: 10,
+      heightBound: 1e-4,
     };
 
     return () => {
@@ -338,6 +340,16 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      if (sceneApiRef.current?.terrainMesh) {
+        scene.remove(sceneApiRef.current.terrainMesh);
+        sceneApiRef.current.terrainMesh.geometry.dispose();
+        (sceneApiRef.current.terrainMesh.material as THREE.Material).dispose();
+      }
+      if (sceneApiRef.current?.markerMesh) {
+        scene.remove(sceneApiRef.current.markerMesh);
+        sceneApiRef.current.markerMesh.geometry.dispose();
+        (sceneApiRef.current.markerMesh.material as THREE.Material).dispose();
+      }
       controls.dispose();
       envTex.dispose();
       pmrem.dispose();
@@ -360,12 +372,6 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       api.terrainMesh.geometry.dispose();
       (api.terrainMesh.material as THREE.Material).dispose();
       api.terrainMesh = null;
-    }
-    if (api.markerMesh) {
-      scene.remove(api.markerMesh);
-      api.markerMesh.geometry.dispose();
-      (api.markerMesh.material as THREE.Material).dispose();
-      api.markerMesh = null;
     }
 
     const { tile } = displaySource;
@@ -392,6 +398,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     const rms=Math.sqrt(sumSq/Math.max(1,nFinite));
     const colorBound = Math.max(rms * 2.2, 1e-4);
     const heightBound = Math.max(rms * 3.0, 1e-4);
+    api.heightBound = heightBound;
 
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
@@ -440,28 +447,42 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     scene.add(mesh);
     api.terrainMesh = mesh;
 
-    // Selected cell beacon pin
+    requestRender();
+  }, [displaySource, colormap, heightScale, wireframe, blastRadiusCoords, fullRows, fullCols]);
+
+  // Lightweight marker-position sync on cell selection (avoids rebuilding terrain geometry/normals)
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { scene, requestRender } = api;
+
+    if (!api.markerMesh) {
+      const pinGeo = new THREE.SphereGeometry(0.14, 12, 12);
+      const pinMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const pin = new THREE.Mesh(pinGeo, pinMat);
+      scene.add(pin);
+      api.markerMesh = pin;
+    }
+
+    const { tile } = displaySource;
     const selU = (selectedCell.col + 0.5) / Math.max(1, fullCols);
     const selV = (selectedCell.row + 0.5) / Math.max(1, fullRows);
     const selTr = Math.min(tile.rows - 1, Math.floor(selV * tile.rows));
     const selTc = Math.min(tile.cols - 1, Math.floor(selU * tile.cols));
     const selIdx = selTr * tile.cols + selTc;
-    const selVal=tile.signedMean[selIdx];
-    const selY=Number.isFinite(selVal)?Math.max(-1.6,Math.min(1.6,selVal/heightBound))*heightScale*.72:0;
+    const selVal = tile.signedMean[selIdx];
+    const selY = Number.isFinite(selVal)
+      ? Math.max(-1.6, Math.min(1.6, selVal / api.heightBound)) * heightScale * 0.72
+      : 0;
 
-    const pinGeo = new THREE.SphereGeometry(0.14, 12, 12);
-    const pinMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-    const pin = new THREE.Mesh(pinGeo, pinMat);
-    pin.position.set(
-      selU * widthWorld - widthWorld / 2,
+    api.markerMesh.position.set(
+      selU * api.widthWorld - api.widthWorld / 2,
       selY + 0.18,
-      selV * depthWorld - depthWorld / 2,
+      selV * api.depthWorld - api.depthWorld / 2,
     );
-    scene.add(pin);
-    api.markerMesh = pin;
 
     requestRender();
-  }, [displaySource, colormap, heightScale, wireframe, blastRadiusCoords, selectedCell, fullRows, fullCols]);
+  }, [selectedCell, displaySource, heightScale, fullRows, fullCols]);
 
   const hasGrads = Boolean(gradValues && gradValues.length === values.length && !tensor.wmapTile);
 
