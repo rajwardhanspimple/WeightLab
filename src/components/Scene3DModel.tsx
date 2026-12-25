@@ -3,13 +3,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Binary, ChevronLeft, ChevronRight, Code2, Compass, Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
+  Binary3DGlyphSliceBackup,
   BinaryColorMode,
   BinaryGlyphMode,
   BinaryLayoutMode,
   BinaryLodScope,
   buildBinary3DSceneData,
+  buildTensorMacroKeyMap,
+  ExplodedPlateFrame,
   GLYPH_ATLAS_CHARS,
   GLYPH_ATLAS_COUNT,
+  LayerLabelAnchor,
+  patchBinary3DGlyphSelection,
+  restoreBinary3DGlyphSelection,
   TensorVolumeBox,
 } from '../core/binary3DLayout';
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
@@ -289,6 +295,8 @@ const GLYPH_POINTS_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+const EMPTY_BLAST_COORDS: [number, number][] = [];
+
 export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   model,
   selectedTensorName,
@@ -323,15 +331,31 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   onEdit3DRef.current = onOpenTensor3DEditor;
   onDrillRef.current = onDrillToHeightmap;
 
+  const macroKeyMap = useMemo(() => buildTensorMacroKeyMap(model), [model]);
+  const activeMacroKey = lodScope === 'exact-layer' ? (macroKeyMap.get(selectedTensorName) ?? '') : '';
+  const structuralLayerTensorName = useMemo(() => {
+    if (lodScope !== 'exact-layer' || !activeMacroKey) return '';
+    return model.tensors.find((t) => macroKeyMap.get(t.name) === activeMacroKey)?.name ?? '';
+  }, [lodScope, activeMacroKey, model, macroKeyMap]);
+
+  const effectiveSelectedTensorName =
+    layoutMode === 'tensor-cube' || lodScope === 'exact-tensor'
+      ? selectedTensorName
+      : lodScope === 'exact-layer'
+        ? structuralLayerTensorName
+        : '';
+  const effectiveSelectedCell = layoutMode === 'tensor-cube' ? selectedCell : undefined;
+  const effectiveBlastRadiusCoords = layoutMode === 'tensor-cube' ? blastRadiusCoords : EMPTY_BLAST_COORDS;
+
   useEffect(() => {
     setExactPage(0);
-  }, [model.id, selectedTensorName, lodScope, layoutMode]);
+  }, [model.id, effectiveSelectedTensorName, lodScope, layoutMode]);
 
   const sceneData = useMemo(
     () =>
       buildBinary3DSceneData({
         model,
-        selectedTensorName,
+        selectedTensorName: effectiveSelectedTensorName,
         modifiedTensorNames,
         glyphMode,
         layoutMode,
@@ -341,15 +365,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         colorMode,
         colormap,
         spread,
-        selectedCell,
-        blastRadiusCoords,
+        selectedCell: effectiveSelectedCell,
+        blastRadiusCoords: effectiveBlastRadiusCoords,
+        highlightSelection: layoutMode === 'tensor-cube',
         getResolvedRawBytes,
         getResolvedFloats,
         getResolvedDtype,
       }),
     [
       model,
-      selectedTensorName,
+      effectiveSelectedTensorName,
       modifiedTensorNames,
       glyphMode,
       layoutMode,
@@ -359,8 +384,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       colorMode,
       colormap,
       spread,
-      selectedCell,
-      blastRadiusCoords,
+      effectiveSelectedCell,
+      effectiveBlastRadiusCoords,
       editRevision,
       getResolvedRawBytes,
       getResolvedFloats,
@@ -393,6 +418,20 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     plateGroup: THREE.Group;
     labelGroup: THREE.Group;
     grid: THREE.GridHelper;
+    plateEntries: Array<{
+      frame: ExplodedPlateFrame;
+      plateMat: THREE.MeshBasicMaterial;
+      rimMat: THREE.LineBasicMaterial;
+      isHighlighted: boolean;
+    }>;
+    labelEntries: Array<{
+      anchor: LayerLabelAnchor;
+      sprite: THREE.Sprite;
+      isCentered: boolean;
+      isHighlighted: boolean;
+    }>;
+    volumeByName: Map<string, TensorVolumeBox>;
+    appliedGlyphSlice: Binary3DGlyphSliceBackup | null;
     requestRender: () => void;
     setCameraPreset: (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => void;
     focusVolume: (vol: TensorVolumeBox) => void;
@@ -678,6 +717,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       plateGroup,
       labelGroup,
       grid,
+      plateEntries: [],
+      labelEntries: [],
+      volumeByName: new Map(),
+      appliedGlyphSlice: null,
       requestRender,
       setCameraPreset,
       focusVolume,
@@ -694,6 +737,42 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      const curApi = sceneApiRef.current;
+      if (curApi) {
+        if (curApi.glyphMesh) {
+          curApi.glyphMesh.geometry.dispose();
+          (curApi.glyphMesh.material as THREE.Material).dispose();
+        }
+        if (curApi.proxyMesh) {
+          curApi.proxyMesh.geometry.dispose();
+          (curApi.proxyMesh.material as THREE.Material).dispose();
+        }
+        if (curApi.wireHighlight) {
+          curApi.wireHighlight.geometry.dispose();
+          (curApi.wireHighlight.material as THREE.Material).dispose();
+        }
+      }
+      while (conduitGroup.children.length > 0) {
+        const child = conduitGroup.children.pop() as THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (tickGroup.children.length > 0) {
+        const child = tickGroup.children.pop() as THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (plateGroup.children.length > 0) {
+        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
+        child.geometry?.dispose();
+        (child.material as THREE.Material)?.dispose();
+      }
+      while (labelGroup.children.length > 0) {
+        const child = labelGroup.children.pop() as THREE.Sprite;
+        const mat = child.material as THREE.SpriteMaterial;
+        mat.map?.dispose();
+        mat.dispose();
+      }
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
@@ -711,7 +790,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     sceneApiRef.current?.setCameraPreset('iso', layoutMode);
   }, [layoutMode, modelShape, lodScope, model.id]);
 
-  // Sync 275K+ pure 3D floating text glyphs, CAD corner ticks, exploded plates, conduits, proxy hitboxes, and labels
+  // 1. Base WebGL scene sync: rebuilds heavy glyph/proxy/conduit/tick/plate/label meshes ONLY when sceneData changes
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
@@ -750,6 +829,9 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       child.geometry?.dispose();
       (child.material as THREE.Material)?.dispose();
     }
+    api.plateEntries = [];
+    api.volumeByName = new Map();
+    api.appliedGlyphSlice = null;
 
     const bnd = sceneData.sceneBounds;
     api.camera.far = Math.max(260, bnd.radius * 9);
@@ -841,38 +923,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const proxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, sceneData.volumes.length);
       proxyMesh.frustumCulled = false;
 
-      let selectedVol: TensorVolumeBox | null = null;
       sceneData.volumes.forEach((vol, idx) => {
         dummy.position.set(vol.center[0], vol.center[1], vol.center[2]);
         dummy.scale.set(vol.size[0], vol.size[1], vol.size[2]);
         dummy.updateMatrix();
         proxyMesh.setMatrixAt(idx, dummy.matrix);
-        if (vol.tensor.name === selectedTensorName) {
-          selectedVol = vol;
-        }
+        api.volumeByName.set(vol.tensor.name, vol);
       });
       proxyMesh.instanceMatrix.needsUpdate = true;
       scene.add(proxyMesh);
       api.proxyMesh = proxyMesh;
-
-      // Crisp cyan/amber wireframe bounding outline on ONLY the selected tensor volume
-      if (selectedVol) {
-        const sel = selectedVol as TensorVolumeBox;
-        const edges = new THREE.EdgesGeometry(
-          new THREE.BoxGeometry(sel.size[0] + 0.08, sel.size[1] + 0.08, sel.size[2] + 0.08),
-        );
-        const wire = new THREE.LineSegments(
-          edges,
-          new THREE.LineBasicMaterial({
-            color: modifiedTensorNames.has(sel.tensor.name) ? 0xf59e0b : 0x22d3ee,
-            transparent: true,
-            opacity: 0.72,
-          }),
-        );
-        wire.position.set(sel.center[0], sel.center[1], sel.center[2]);
-        scene.add(wire);
-        api.wireHighlight = wire;
-      }
     }
 
     // 3. Delicate 3D CAD corner ticks framing each volumetric tensor prism (zero opaque faces)
@@ -943,13 +1003,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           opacity: pf.isHighlight ? 0.85 : 0.48,
         });
         plateGroup.add(new THREE.LineSegments(rimGeo, rimMat));
+        api.plateEntries.push({
+          frame: pf,
+          plateMat,
+          rimMat,
+          isHighlighted: pf.isHighlight,
+        });
       }
     }
 
     requestRender();
-  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, spread]);
+  }, [sceneData, layoutMode, spread]);
 
-  // 5. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
+  // 2. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
@@ -961,6 +1027,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       mat.map?.dispose();
       mat.dispose();
     }
+    api.labelEntries = [];
 
     const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
     const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
@@ -983,10 +1050,155 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         sprite.scale.set(5.6 * lbl.scale, 0.85 * lbl.scale, 1);
       }
       labelGroup.add(sprite);
+      api.labelEntries.push({
+        anchor: lbl,
+        sprite,
+        isCentered,
+        isHighlighted: Boolean(lbl.isHighlight),
+      });
     }
 
     requestRender();
   }, [sceneData.labels, layoutMode, contrastRevision]);
+
+  // 3. Lightweight selection sync: patches only wireframe, changed plates, changed label sprites, and affected glyph slices
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { scene, labelGroup, requestRender, maxAnisotropy } = api;
+
+    // A. Wireframe bounding outline on ONLY the selected tensor volume
+    if (api.wireHighlight) {
+      scene.remove(api.wireHighlight);
+      api.wireHighlight.geometry.dispose();
+      (api.wireHighlight.material as THREE.Material).dispose();
+      api.wireHighlight = null;
+    }
+
+    const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
+    if (selectedVol) {
+      const boxGeo = new THREE.BoxGeometry(
+        selectedVol.size[0] + 0.08,
+        selectedVol.size[1] + 0.08,
+        selectedVol.size[2] + 0.08,
+      );
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      boxGeo.dispose();
+      const wire = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({
+          color: modifiedTensorNames.has(selectedVol.tensor.name) ? 0xf59e0b : 0x22d3ee,
+          transparent: true,
+          opacity: 0.72,
+        }),
+      );
+      wire.position.set(selectedVol.center[0], selectedVol.center[1], selectedVol.center[2]);
+      scene.add(wire);
+      api.wireHighlight = wire;
+    }
+
+    if (layoutMode !== 'tensor-cube') {
+      // B. In-place BufferAttribute slice patch for previous and newly selected tensors
+      if (api.glyphMesh) {
+        const aColorAttr = api.glyphMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute | undefined;
+        const aScaleCharAttr = api.glyphMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute | undefined;
+        if (aColorAttr && aScaleCharAttr) {
+          aColorAttr.clearUpdateRanges();
+          aScaleCharAttr.clearUpdateRanges();
+          let dirty = false;
+
+          if (api.appliedGlyphSlice) {
+            const restored = restoreBinary3DGlyphSelection(
+              sceneData.colorsU8,
+              sceneData.scaleChar,
+              api.appliedGlyphSlice,
+            );
+            if (restored.count > 0) {
+              aColorAttr.addUpdateRange(restored.start * 3, restored.count * 3);
+              aScaleCharAttr.addUpdateRange(restored.start * 2, restored.count * 2);
+              dirty = true;
+            }
+            api.appliedGlyphSlice = null;
+          }
+
+          if (selectedVol && selectedVol.glyphCount > 0) {
+            const backup = patchBinary3DGlyphSelection({
+              colorsU8: sceneData.colorsU8,
+              scaleChar: sceneData.scaleChar,
+              volume: selectedVol,
+              layoutMode,
+              glyphMode,
+              isModified: modifiedTensorNames.has(selectedVol.tensor.name),
+              blastRadiusCoords,
+            });
+            if (backup) {
+              api.appliedGlyphSlice = backup;
+              aColorAttr.addUpdateRange(backup.glyphStart * 3, backup.glyphCount * 3);
+              aScaleCharAttr.addUpdateRange(backup.glyphStart * 2, backup.glyphCount * 2);
+              dirty = true;
+            }
+          }
+
+          if (dirty) {
+            aColorAttr.needsUpdate = true;
+            aScaleCharAttr.needsUpdate = true;
+          }
+        }
+      }
+
+      // C. Toggle material color & opacity on ONLY changed exploded plate meshes
+      const selectedLayerTag = selectedVol?.layerTag ?? '';
+      for (const entry of api.plateEntries) {
+        const shouldHighlight = Boolean(selectedLayerTag) && entry.frame.layerTag === selectedLayerTag;
+        if (entry.isHighlighted !== shouldHighlight) {
+          entry.isHighlighted = shouldHighlight;
+          entry.plateMat.color.setHex(shouldHighlight ? 0x0c2438 : 0x0b1220);
+          entry.plateMat.opacity = shouldHighlight ? 0.14 : 0.08;
+          entry.rimMat.color.setHex(shouldHighlight ? 0x22d3ee : entry.frame.baseAccentHex);
+          entry.rimMat.opacity = shouldHighlight ? 0.85 : 0.48;
+        }
+      }
+
+      // D. Swap ONLY changed margin label sprites (disposing replaced canvas textures cleanly)
+      const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
+      const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
+      for (const entry of api.labelEntries) {
+        if (!entry.anchor.layerTag && !entry.anchor.tensorName) continue;
+        const shouldHighlight = entry.anchor.tensorName
+          ? entry.anchor.tensorName === selectedTensorName
+          : Boolean(selectedLayerTag) && entry.anchor.layerTag === selectedLayerTag;
+        if (entry.isHighlighted !== shouldHighlight) {
+          labelGroup.remove(entry.sprite);
+          const oldMat = entry.sprite.material as THREE.SpriteMaterial;
+          oldMat.map?.dispose();
+          oldMat.dispose();
+
+          const nextSprite = createTextLabelSprite(
+            entry.anchor.text,
+            entry.anchor.subtext,
+            shouldHighlight,
+            maxAnisotropy,
+            entry.isCentered,
+            mutedColor,
+            onTintColor,
+          );
+          nextSprite.position.set(
+            entry.anchor.position[0],
+            entry.anchor.position[1],
+            entry.anchor.position[2],
+          );
+          if (entry.anchor.scale) {
+            nextSprite.scale.set(5.6 * entry.anchor.scale, 0.85 * entry.anchor.scale, 1);
+          }
+          labelGroup.add(nextSprite);
+          entry.sprite = nextSprite;
+          entry.isHighlighted = shouldHighlight;
+        }
+      }
+    }
+
+    requestRender();
+  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, glyphMode, blastRadiusCoords, contrastRevision]);
 
   const activeVolume = useMemo(
     () => sceneData.volumes.find((v) => v.tensor.name === selectedTensorName) ?? null,

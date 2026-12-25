@@ -10769,8 +10769,8 @@
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 23497,
-          "sha": "b533c098acf639f27057432c30d4c84fb0bb929a"
+          "size": 24286,
+          "sha": "6268560e397a6dd570b496144f64992f9978197a"
         }
       ]
     },
@@ -10786,8 +10786,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 38124,
-          "sha": "61872130617197c7279ba0d9d6d156dd0d9db80c"
+          "size": 43881,
+          "sha": "6c0e65d1be320fc1ed52cdee72da7a5354840a70"
         }
       ]
     },
@@ -10803,8 +10803,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 49182,
-          "sha": "8af7a7fb41c883d3329e3210319e67e9ee39148b"
+          "size": 57588,
+          "sha": "054e1651cfe92e82683e593b0314560d20ba022a"
         }
       ]
     },
@@ -10888,8 +10888,8 @@
         {
           "path": "src/core/binary3DLayout.ts",
           "mode": "100644",
-          "size": 58762,
-          "sha": "0d8c06c68e070b5d35fe5dc513521b7154fc2303"
+          "size": 65398,
+          "sha": "2c901f8d6700b302efe91f571b05186e2df7e477"
         }
       ]
     },
@@ -11296,8 +11296,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 106207,
-          "sha": "5ccbd287359861549680bca2d7220ff8400c5981"
+          "size": 110194,
+          "sha": "162b98f3af515c6f891f788bb636f121fe8cbd80"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 176893,
+          "sha": "80e1a4459ecd7e5ed8a10187b7a3b27a27b5133c"
         }
       ]
     },
@@ -12788,6 +12788,12 @@
       "mode": "100644",
       "size": 3322,
       "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
+    },
+    {
+      "path": "src/core/scene3DSelectionStability.test.ts",
+      "mode": "100644",
+      "size": 9867,
+      "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
     },
     {
       "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
