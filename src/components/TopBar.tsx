@@ -1,4 +1,4 @@
-import { Download, Monitor } from 'lucide-react';
+import { Contrast, Download, Monitor } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
@@ -9,6 +9,8 @@ interface TopBarProps {
   onOpenExport: () => void;
   editCount: number;
   readOnlyAtlas?: boolean;
+  isHighContrast: boolean;
+  onToggleContrast: () => void;
 }
 
 const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
@@ -20,7 +22,15 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
   { id: 'metadata', label: 'Metadata & Ledger' },
 ];
 
-export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount, readOnlyAtlas = false }: TopBarProps) {
+export function TopBar({
+  activeTab,
+  onSelectTab,
+  onOpenExport,
+  editCount,
+  readOnlyAtlas = false,
+  isHighContrast,
+  onToggleContrast,
+}: TopBarProps) {
   const guide = useRef<HTMLDialogElement>(null);
 
   const primaryItems = useMemo<ResponsiveToolbarItem[]>(
@@ -39,7 +49,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount, readOn
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative py-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive ? 'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                isActive ? 'text-[#F8FAFC]' : 'text-text-muted hover:text-[#E2E8F0]'
               }`}
             >
               <span>{item.label}</span>
@@ -87,6 +97,55 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount, readOn
 
   const trailingItems = useMemo<ResponsiveToolbarItem[]>(() => {
     const items: ResponsiveToolbarItem[] = [
+      {
+        id: 'contrast-mode',
+        label: 'High Contrast',
+        pinned: false,
+        measureKey: `contrast:${isHighContrast}`,
+        renderInline: () => (
+          <button
+            type="button"
+            data-testid="contrast-mode-toggle"
+            aria-pressed={isHighContrast}
+            aria-label="Toggle high contrast mode"
+            title={isHighContrast ? 'Switch to standard dark contrast' : 'Switch to high contrast mode'}
+            onClick={onToggleContrast}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              isHighContrast
+                ? 'bg-[#06B6D4]/20 border-[#22D3EE] text-[#F8FAFC] hover:bg-[#06B6D4]/30'
+                : 'bg-[#141B29] border-[#475569] text-[#E2E8F0] hover:border-[#06B6D4]'
+            }`}
+          >
+            <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>High Contrast</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="contrast-mode-toggle"
+            aria-pressed={isHighContrast}
+            aria-label="Toggle high contrast mode"
+            title={isHighContrast ? 'Switch to standard dark contrast' : 'Switch to high contrast mode'}
+            onClick={() => {
+              onToggleContrast();
+              closeMenu();
+            }}
+            className={`w-full text-left px-2.5 py-2 rounded text-xs font-medium flex items-center justify-between gap-2 cursor-pointer ${
+              isHighContrast
+                ? 'bg-[#06B6D4]/18 text-[#F8FAFC] border border-[#22D3EE]/50'
+                : 'text-[#E2E8F0] hover:bg-[#141B29] border border-transparent'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Contrast className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+              <span>High Contrast</span>
+            </span>
+            <span className="text-[10px] font-mono text-text-muted">{isHighContrast ? 'ON' : 'OFF'}</span>
+          </button>
+        ),
+      },
       {
         id: 'native-handoff',
         label: 'Native Studio',
@@ -170,10 +229,10 @@ export function TopBar({ activeTab, onSelectTab, onOpenExport, editCount, readOn
       },
     ];
     return items;
-  }, [onOpenExport, readOnlyAtlas]);
+  }, [isHighContrast, onOpenExport, onToggleContrast, readOnlyAtlas]);
 
   return (
-    <header className="relative z-40 min-h-13 shrink-0 bg-[#0E131D] border-b border-[#1E293B] px-3 sm:px-5 py-0.5 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-5 gap-y-1">
+    <header className="relative z-40 min-h-13 shrink-0 bg-[#0E131D] border-b border-border-subtle px-3 sm:px-5 py-0.5 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-5 gap-y-1">
       {/* Zone 1: Single-element display wordmark */}
       <a
         href="#studio"

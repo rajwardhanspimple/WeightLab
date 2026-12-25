@@ -11,10 +11,29 @@
   --color-surface: #0E131D;
   --color-surface-elevated: #141B29;
   --color-hairline: #1E293B;
+  --color-text-muted: #94A3B8;
+  --color-text-on-tint: #CBD5E1;
+  --color-border-subtle: #1E293B;
   --color-accent-cyan: #06B6D4;
   --color-accent-amber: #F59E0B;
   --color-status-nominal: #10B981;
   --color-status-hazard: #F43F5E;
+}
+
+/* High-contrast theme overrides (WCAG 2.2 SC 1.4.3 / G18 / G174).
+ * Preserves Windows Forced Colors Mode by not setting forced-color-adjust: none. */
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="default"]) {
+    --color-text-muted: #CBD5E1;
+    --color-text-on-tint: #F8FAFC;
+    --color-border-subtle: #475569;
+  }
+}
+
+:root[data-contrast="high"] {
+  --color-text-muted: #CBD5E1;
+  --color-text-on-tint: #F8FAFC;
+  --color-border-subtle: #475569;
 }
 
 @layer base {

@@ -12,18 +12,25 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { DistributionView } from './components/DistributionView';
-import { HeatmapCanvas } from './components/HeatmapCanvas';
 import { LeftExplorer } from './components/LeftExplorer';
-import { NumericGrid } from './components/NumericGrid';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './components/ResponsiveToolbar';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
+import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
-// Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, and export modal.
+// Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
+const DistributionView = lazy(() =>
+  import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
+);
+const HeatmapCanvas = lazy(() =>
+  import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
+);
+const NumericGrid = lazy(() =>
+  import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })),
+);
 const LocalPhysicalMoEEntry=lazy(()=>import('./components/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
 const MoEWorkspace = lazy(() =>
   import('./components/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
@@ -71,6 +78,7 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
 
 export default function App() {
   const store = useWeightLabStore();
+  const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
@@ -278,7 +286,7 @@ export default function App() {
             aria-label="Colormap palette"
             value={colormap}
             onChange={(e) => setColormap(e.target.value as ColormapName)}
-            className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+            className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
           >
             <option value="coolwarm">Coolwarm</option>
             <option value="cyan_amber">Cyan-Amber</option>
@@ -286,13 +294,13 @@ export default function App() {
           </select>
         ),
         renderOverflow: () => (
-          <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-[#94A3B8]">
+          <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
             <span>Colormap</span>
             <select
               aria-label="Colormap palette"
               value={colormap}
               onChange={(e) => setColormap(e.target.value as ColormapName)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+              className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
             >
               <option value="coolwarm">Coolwarm</option>
               <option value="cyan_amber">Cyan-Amber</option>
@@ -313,7 +321,7 @@ export default function App() {
             disabled={journal.length === 0}
             title="Undo (Ctrl+Z)"
             aria-label="Undo edit"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -347,7 +355,7 @@ export default function App() {
             disabled={redoStack.length === 0}
             title="Redo (Ctrl+Y)"
             aria-label="Redo edit"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
@@ -382,6 +390,8 @@ export default function App() {
         onOpenExport={() => {if(!readOnlyLocalMoE)setExportOpen(true);}}
         readOnlyAtlas={readOnlyLocalMoE}
         editCount={journal.length}
+        isHighContrast={isHighContrast}
+        onToggleContrast={toggleContrastMode}
       />
 
       {/* Error Banner */}
@@ -420,7 +430,7 @@ export default function App() {
       <main className="flex-1 min-h-0 flex overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
-            <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-[#1E293B] space-y-3.5">
+            <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
                 {loadingPercent !== null && (
@@ -444,7 +454,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={cancelActiveLoad}
-                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     Cancel
                   </button>
@@ -470,7 +480,7 @@ export default function App() {
                   </div>
                 <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
                   {/* Studio Lens Bar */}
-                  <div className="relative z-30 min-h-11 shrink-0 px-2 sm:px-3 py-1 border-b border-[#1E293B] bg-[#0E131D] flex items-center">
+                  <div className="relative z-30 min-h-11 shrink-0 px-2 sm:px-3 py-1 border-b border-border-subtle bg-[#0E131D] flex items-center">
                     <ResponsiveToolbar
                       items={lensToolbarItems}
                       trailingItems={lensTrailingItems}
@@ -488,16 +498,16 @@ export default function App() {
                   </div>
 
                   {/* Subtle Zero-Pill Model Telemetry Strip */}
-                  <div className="px-3.5 py-1 border-b border-[#1E293B] bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
+                  <div className="px-3.5 py-1 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-text-muted tabular-nums">
                     <div className="min-w-0 truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted">·</span>
                       <span>{model.formatVersion}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted">·</span>
                       <span>{model.arch}</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
-                      <span className="mx-1.5 text-[#475569]">·</span>
+                      <span className="mx-1.5 text-text-muted">·</span>
                       <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">

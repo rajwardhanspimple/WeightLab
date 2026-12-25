@@ -670,15 +670,15 @@ export function Scene3DMoE({
         <div className="font-mono text-[11px] leading-relaxed">
           <div className="text-[#F8FAFC] font-semibold tracking-tight">
             <span>All-Experts 3D</span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span className="text-[#22D3EE] tabular-nums">
               {sceneData.visibleExperts.toLocaleString()} / {architecture.totalExperts.toLocaleString()} Experts
             </span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span className="text-[#94A3B8] tabular-nums">
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
-            <span className="mx-1.5 text-[#475569]">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             <span
               className={
                 architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
@@ -688,7 +688,7 @@ export function Scene3DMoE({
             </span>
             {sceneData.changedExpertCount > 0 && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span className="text-[#FDE68A] tabular-nums">
                   Δ {sceneData.changedExpertCount} Binary Changed
                 </span>
@@ -701,11 +701,11 @@ export function Scene3DMoE({
             </span>
             {activeLayerRec && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span>
                   Router {(activeLayerRec.routerScores[selectedExpert] ?? 0).toFixed(3)}
                 </span>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span>
                   RMS {(activeLayerRec.expertRms[selectedExpert] ?? 0).toFixed(4)}
                 </span>
@@ -713,7 +713,7 @@ export function Scene3DMoE({
             )}
             {selectedHealth && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span
                   className={
                     selectedHealth.grade === 'best'
@@ -735,7 +735,7 @@ export function Scene3DMoE({
             )}
             {selectedDiff && (
               <>
-                <span className="mx-1.5 text-[#475569]">·</span>
+                <span className="mx-1.5 text-text-muted">·</span>
                 <span className="text-[#E879F9]">
                   Δ {selectedDiff.byteDiffPct.toFixed(1)}% B vs Base
                 </span>
@@ -743,7 +743,7 @@ export function Scene3DMoE({
             )}
             {hoveredExpert && (
               <>
-                <span className="mx-2 text-[#475569]">|</span>
+                <span className="mx-2 text-text-muted">|</span>
                 <span className="text-[#FDE68A]">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
@@ -879,8 +879,8 @@ function Scene3DMoEDock({
         pinned: true,
         measureKey: `layout:${layoutMode}`,
         renderInline: () => (
-          <div className="flex items-center gap-1 pr-2 border-r border-[#1E293B]">
-            <Layers className="w-3.5 h-3.5 text-[#64748B] mr-0.5" aria-hidden="true" />
+          <div className="flex items-center gap-1 pr-2 border-r border-border-subtle">
+            <Layers className="w-3.5 h-3.5 text-text-muted mr-0.5" aria-hidden="true" />
             {(
               [
                 { id: 'stack', label: 'Stack' },
@@ -904,7 +904,7 @@ function Scene3DMoEDock({
           </div>
         ),
         renderOverflow: ({ closeMenu }) => (
-          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 space-y-1 text-[10px] font-mono text-[#94A3B8]">
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 space-y-1 text-[10px] font-mono text-text-muted">
             <div>Layout</div>
             <div className="flex flex-wrap gap-1">
               {(

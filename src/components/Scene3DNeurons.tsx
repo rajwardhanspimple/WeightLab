@@ -1249,7 +1249,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       )}
 
       {/* Top-Left Compact Exact Architecture Readout (Zero-Pill, Non-Occluding) */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 px-3 py-2 rounded bg-[#0B0F17]/92 border border-[#1E293B] text-[11px] font-mono text-[#CBD5E1] max-w-[400px]">
+      <div className="pointer-events-none absolute top-3 left-3 z-10 px-3 py-2 rounded bg-[#0B0F17]/92 border border-border-subtle text-[11px] font-mono text-[#CBD5E1] max-w-[400px]">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[#F8FAFC] font-semibold tracking-tight">
             STORED MATRIX CONNECTIVITY · {activeShapeLabel.toUpperCase()}
@@ -1263,7 +1263,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.renderedNeuronCount.toLocaleString()} / {sceneData.totalScopeNodes.toLocaleString()}
           </span>{' '}
           row/column axes (in scope)
-          <span className="mx-1.5 text-[#475569]">·</span>
+          <span className="mx-1.5 text-text-muted">·</span>
           <span className="text-[#22D3EE]">
             {sceneData.renderedSynapseCount.toLocaleString()}
             {sceneData.totalScopeSynapses !== sceneData.renderedSynapseCount &&
@@ -1292,8 +1292,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
       {/* Top-Right Selected Neuron Circuit Inspector */}
       {selectedNode && pathTrace && (
-        <div className="absolute top-3 right-3 z-10 w-[276px] rounded bg-[#0B0F17]/95 border border-[#1E293B] text-[11px] font-mono text-[#E2E8F0] shadow-xl">
-          <div className="px-3 py-2 border-b border-[#1E293B] flex items-center justify-between gap-2">
+        <div className="absolute top-3 right-3 z-10 w-[276px] rounded bg-[#0B0F17]/95 border border-border-subtle text-[11px] font-mono text-[#E2E8F0] shadow-xl">
+          <div className="px-3 py-2 border-b border-border-subtle flex items-center justify-between gap-2">
             <div className="truncate">
               <div className="text-[#22D3EE] font-semibold truncate">
                 {selectedNode.layerTag} · {selectedNode.bankLabel}
@@ -1314,18 +1314,18 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
           <div className="p-3 space-y-2.5">
             <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">PAGE RMS</div>
+              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
+                <div className="text-text-muted">PAGE RMS</div>
                 <div className="text-[#F8FAFC] font-semibold">{selectedNode.inDegree+selectedNode.outDegree>0?selectedNode.activationNorm.toPrecision(5):"n/a"}</div>
               </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">COLUMN LINKS</div>
+              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
+                <div className="text-text-muted">COLUMN LINKS</div>
                 <div className="text-[#22D3EE] font-semibold">
                   {pathTrace.totalIncomingCount.toLocaleString()}
                 </div>
               </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]">
-                <div className="text-[#64748B]">ROW LINKS</div>
+              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
+                <div className="text-text-muted">ROW LINKS</div>
                 <div className="text-[#34D399] font-semibold">
                   {pathTrace.totalOutgoingCount.toLocaleString()}
                 </div>
@@ -1338,7 +1338,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
             {pathTrace.incomingEdges.length > 0 && (
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
                   <ArrowDownRight className="w-3 h-3 text-[#22D3EE]" />
                   <span>Strongest page column coefficients ({pathTrace.totalIncomingCount.toLocaleString()} total)</span>
                 </div>
@@ -1351,7 +1351,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(src.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-[#1E293B] flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {src.layerTag} {src.bank.toUpperCase()} #{src.neuronIndex}
@@ -1368,7 +1368,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
             {pathTrace.outgoingEdges.length > 0 && (
               <div>
-                <div className="text-[10px] text-[#64748B] uppercase tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
                   <ArrowUpRight className="w-3 h-3 text-[#34D399]" />
                   <span>Strongest page row coefficients ({pathTrace.totalOutgoingCount.toLocaleString()} total)</span>
                 </div>
@@ -1381,7 +1381,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(dst.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-[#1E293B] flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {dst.layerTag} {dst.bank.toUpperCase()} #{dst.neuronIndex}
@@ -1400,7 +1400,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               <button
                 type="button"
                 onClick={() => setCameraPreset('focus')}
-                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Crosshair className="w-3 h-3 text-[#22D3EE]" />
                 <span>Focus</span>
@@ -1424,13 +1424,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#22D3EE] font-semibold">
             {hoveredNeuron.layerTag} · {hoveredNeuron.bankLabel} #{hoveredNeuron.neuronIndex.toLocaleString()}
           </span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted">|</span>
           <span>Page RMS {hoveredNeuron.inDegree+hoveredNeuron.outDegree?hoveredNeuron.activationNorm.toPrecision(5):"n/a"} · outer {hoveredNeuron.outerIndex}</span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted">|</span>
           <span>
             {hoveredNeuron.inDegree.toLocaleString()} in / {hoveredNeuron.outDegree.toLocaleString()} out
           </span>
-          <span className="mx-1.5 text-[#475569]">|</span>
+          <span className="mx-1.5 text-text-muted">|</span>
           <span className="text-[#94A3B8]">Click a stored row/column axis to inspect its visible incident coefficients</span>
         </div>
       )}
@@ -1546,7 +1546,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         pinned: true,
         measureKey: `layout:${layoutMode}`,
         renderInline: () => (
-          <div className="flex items-center rounded bg-[#111827] border border-[#1E293B] p-0.5 shrink-0">
+          <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setLayoutMode('stack')}
@@ -1573,7 +1573,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
           </div>
         ),
         renderOverflow: ({ closeMenu }) => (
-          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
             <span>Layout</span>
             <div className="flex items-center gap-1">
               <button
@@ -1630,7 +1630,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
               aria-label="3D neuron model shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#111827] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE]"
+              className="bg-[#111827] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE]"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1666,7 +1666,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
               aria-label="Stored coefficient scope"
               value={sceneData.effectiveSynapseScope}
               onChange={(e) => setSynapseScopeOverride(e.target.value as NeuronSynapseScope)}
-              className="bg-[#111827] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0]"
+              className="bg-[#111827] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0]"
             >
               <option value="exact-all">All matrix pages</option>
               <option value="exact-layer">Physical group</option>
@@ -1697,12 +1697,12 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
                 setSynapsePage(0);
                 onSelectCell(0, 0, Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)));
               }}
-              className="w-16 bg-[#111827] border border-[#1E293B] text-[#22D3EE] px-1 rounded"
+              className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"
             />
           </label>
         ),
         renderOverflow: () => (
-          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+          <label className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
             <span>Outer index</span>
             <input
               aria-label="Stored matrix outer index"
@@ -1715,7 +1715,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
                 setSynapsePage(0);
                 onSelectCell(0, 0, Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)));
               }}
-              className="w-16 bg-[#111827] border border-[#1E293B] text-[#22D3EE] px-1 rounded"
+              className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"
             />
           </label>
         ),
@@ -1742,7 +1742,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
               aria-label="Stored incident axis"
               value={axis}
               onChange={(e) => choose(e.target.value as 'row' | 'column', 0)}
-              className="bg-[#111827] border border-[#1E293B] rounded text-[#22D3EE]"
+              className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
             >
               <option value="row">Row</option>
               <option value="column">Column</option>
@@ -1754,19 +1754,19 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
               max={(axis === 'row' ? d.rows : d.cols) - 1}
               value={index}
               onChange={(e) => choose(axis, Number(e.target.value))}
-              className="w-16 bg-[#111827] border border-[#1E293B] rounded text-[#22D3EE]"
+              className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
             />
           </div>
         ),
         renderOverflow: () => (
-          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
             <span>Axis</span>
             <div className="flex items-center gap-1">
               <select
                 aria-label="Stored incident axis"
                 value={axis}
                 onChange={(e) => choose(e.target.value as 'row' | 'column', 0)}
-                className="bg-[#111827] border border-[#1E293B] rounded text-[#22D3EE]"
+                className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
               >
                 <option value="row">Row</option>
                 <option value="column">Column</option>
@@ -1778,7 +1778,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
                 max={(axis === 'row' ? d.rows : d.cols) - 1}
                 value={index}
                 onChange={(e) => choose(axis, Number(e.target.value))}
-                className="w-16 bg-[#111827] border border-[#1E293B] rounded text-[#22D3EE]"
+                className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"
               />
             </div>
           </div>
@@ -1792,7 +1792,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         label: 'Coefficient page',
         measureKey: `spage:${sceneData.synapsePage + 1}/${sceneData.totalSynapsePages}`,
         renderInline: () => (
-          <div className="flex items-center gap-0.5 bg-[#111827] border border-[#1E293B] rounded px-0.5 py-0.5 shrink-0 tabular-nums">
+          <div className="flex items-center gap-0.5 bg-[#111827] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 tabular-nums">
             <button
               type="button"
               aria-label="Previous stored coefficient page"
@@ -1817,7 +1817,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
           </div>
         ),
         renderOverflow: () => (
-          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[#94A3B8]">
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-text-muted">
             <span>Page</span>
             <div className="flex items-center gap-1">
               <button
@@ -1825,7 +1825,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
                 aria-label="Previous stored coefficient page"
                 disabled={sceneData.synapsePage <= 0}
                 onClick={() => setSynapsePage((p) => Math.max(0, p - 1))}
-                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+                className="p-1 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
@@ -1837,7 +1837,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
                 aria-label="Next stored coefficient page"
                 disabled={sceneData.synapsePage >= sceneData.totalSynapsePages - 1}
                 onClick={() => setSynapsePage((p) => Math.min(sceneData.totalSynapsePages - 1, p + 1))}
-                className="p-1 rounded bg-[#07090E] border border-[#1E293B] text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+                className="p-1 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] disabled:opacity-30 cursor-pointer"
               >
                 <ChevronRight className="w-3 h-3" />
               </button>
@@ -1853,7 +1853,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
         label: 'Connection filter',
         measureKey: `filter:${connFilter}`,
         renderInline: () => (
-          <div className="flex items-center rounded bg-[#111827] border border-[#1E293B] p-0.5 shrink-0">
+          <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -1882,7 +1882,7 @@ const Scene3DNeuronsDock: React.FC<Scene3DNeuronsDockProps> = ({
           </div>
         ),
         renderOverflow: () => (
-          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
+          <div className="w-full px-2 py-1 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-text-muted">
             <span>Filter</span>
             <div className="flex items-center gap-1">
               {(

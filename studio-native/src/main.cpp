@@ -6,6 +6,7 @@
 #include "batch-plan.hpp"
 #include "route-field.hpp"
 #include "studio.hpp"
+#include "io-metrics.hpp"
 #include "atlas-scope-layout.hpp"
 #include "routed-solver.hpp"
 #include "causal-prefix.hpp"
@@ -38,7 +39,8 @@
 using namespace wl;
 namespace {
 void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
-void screenshot(MainWindow&w,const QString&dir,const QString&name){QApplication::processEvents();w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
+void settleSample(MainWindow&w,int timeoutMs=10000){QElapsedTimer t;t.start();while(w.samplePending()&&t.elapsed()<timeoutMs){QApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(1);}assertTest(!w.samplePending(),"async sample worker settled before timeout");QApplication::processEvents();}
+void screenshot(MainWindow&w,const QString&dir,const QString&name){settleSample(w);w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
 void putNew(const QString&p,const QByteArray&b){QFile f(p);assertTest(f.open(QIODevice::WriteOnly|QIODevice::NewOnly),"new fixture file");assertTest(f.write(b)==b.size(),"write fixture file");}
 QByteArray smallGguf(quint32 version=3){
@@ -147,11 +149,112 @@ void verifyRoleTaxonomy(){
 #include "kimi-residual-tests.inc"
 #include "kimi-budget-tests.inc"
 #include "qwen36-tests.inc"
+#include "kimi-local-fold-tests.inc"
 #include "kimi-wrapper-tests.inc"
 #include "kimi-mixture-tests.inc"
 #include "linked-atlas-tests.inc"
 #include "scope-deck-tests.inc"
 #include "router-bias-tests.inc"
+#include "streaming-tests.inc"
+void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath,const QString&srcPath){
+    // Build a synthetic sharded SafeTensors set whose index JSON is tiny (<< 16 MiB)
+    // while shard-01 has a 20 MiB JSON header (previously hashed synchronously on the GUI thread).
+    const QString shardDir=QDir(tmp).filePath("async-shard-set");
+    assertTest(QDir().mkpath(shardDir),"create async shard test dir");
+    QByteArray payload(16,'\0');
+    const float vals[4]={1.25f,-2.5f,3.75f,-4.5f};
+    for(int i=0;i<4;++i){quint32 bits;std::memcpy(&bits,&vals[i],4);qToLittleEndian<quint32>(bits,reinterpret_cast<uchar*>(payload.data()+i*4));}
+    QByteArray bigHeader="{\"model.layers.0.self_attn.q_proj.weight\":{\"dtype\":\"F32\",\"shape\":[4],\"data_offsets\":[0,16]}";
+    bigHeader.append(QByteArray(20*1024*1024,' '));
+    bigHeader.append('}');
+    QByteArray prefix(8,'\0');qToLittleEndian<quint64>(quint64(bigHeader.size()),reinterpret_cast<uchar*>(prefix.data()));
+    const QString shard1Name="model-00001-of-00002.safetensors",shard2Name="model-00002-of-00002.safetensors";
+    putNew(QDir(shardDir).filePath(shard1Name),prefix+bigHeader+payload);
+    QByteArray payload2(16,'\0');
+    const float vals2[4]={9.5f,-8.25f,7.0f,-6.5f};
+    for(int i=0;i<4;++i){quint32 bits;std::memcpy(&bits,&vals2[i],4);qToLittleEndian<quint32>(bits,reinterpret_cast<uchar*>(payload2.data()+i*4));}
+    QByteArray smallHeader="{\"model.layers.0.self_attn.k_proj.weight\":{\"dtype\":\"F32\",\"shape\":[4],\"data_offsets\":[0,16]}}";
+    QByteArray prefix2(8,'\0');qToLittleEndian<quint64>(quint64(smallHeader.size()),reinterpret_cast<uchar*>(prefix2.data()));
+    putNew(QDir(shardDir).filePath(shard2Name),prefix2+smallHeader+payload2);
+    const QString indexPath=QDir(shardDir).filePath("model.safetensors.index.json");
+    putNew(indexPath,QJsonDocument(QJsonObject{
+        {"metadata",QJsonObject{{"total_size",32}}},
+        {"weight_map",QJsonObject{
+            {"model.layers.0.self_attn.q_proj.weight",shard1Name},
+            {"model.layers.0.self_attn.k_proj.weight",shard2Name}
+        }}
+    }).toJson(QJsonDocument::Compact));
+
+    MainWindow w;w.resize(1280,760);w.show();a.processEvents();
+    assertTest(w.openModel(indexPath,false)&&w.model()->shards.size()==2,"open large-header sharded set");
+    int bigIdx=-1,smallIdx=-1;
+    for(int i=0;i<w.model()->tensors.size();++i){
+        if(w.model()->tensors[i].name.endsWith("q_proj.weight"))bigIdx=i;
+        if(w.model()->tensors[i].name.endsWith("k_proj.weight"))smallIdx=i;
+    }
+    assertTest(bigIdx>=0&&smallIdx>=0,"find synthetic sharded tensors");
+    QListWidget*rawValues=nullptr;
+    for(auto*lw:w.findChildren<QListWidget*>())if(lw->accessibleName()=="First selected tensor values")rawValues=lw;
+    assertTest(rawValues!=nullptr,"find rawValues widget");
+
+    // Non-blocking selection on 20 MiB shard header: must return promptly without synchronous hashing.
+    QElapsedTimer timer;timer.start();
+    w.selectTensor(bigIdx);
+    const qint64 selectMs=timer.elapsed();
+    qInfo()<<"Async selectTensor (20 MiB shard header) GUI wall time ms:"<<selectMs;
+    assertTest(selectMs<50,"selectTensor on 20 MiB shard header must not block GUI thread");
+    settleSample(w);
+    assertTest(rawValues->count()==4&&rawValues->item(0)->text().contains("1.25"),"settled async sharded sample renders verified values");
+
+    // Rapid selection cancellation: start 20 MiB shard header sample, immediately switch to second tensor.
+    w.selectTensor(bigIdx);
+    w.selectTensor(smallIdx);
+    settleSample(w);
+    assertTest(w.selectedTensor()==smallIdx&&rawValues->count()==4&&rawValues->item(0)->text().contains("9.5"),"rapid selectTensor drops stale worker result and renders final tensor");
+
+    // Layer selection cancels pending tensor sample without letting stale sample overwrite layer view.
+    w.selectTensor(bigIdx);
+    w.selectLayer(w.model()->layers.firstKey());
+    settleSample(w);
+    assertTest(w.selectedTensor()==-1&&rawValues->count()==0,"selectLayer cancels in-flight tensor sample");
+
+    // Rapid multi-tensor navigation across all 19 tensors of small.safetensors.
+    assertTest(w.openModel(srcPath,false),"open small.safetensors for rapid navigation");
+    const int lastIdx=w.model()->tensors.size()-1;
+    for(int i=0;i<=lastIdx;++i)w.selectTensor(i);
+    settleSample(w);
+    const auto expectedLast=sample(*w.model(),lastIdx,768);
+    assertTest(w.selectedTensor()==lastIdx&&rawValues->count()==qMin(32,expectedLast.values.size()),"rapid multi-tensor navigation settles on final tensor");
+
+    // Tamper fail-closed via async worker: same-size mutation with restored mtime must invalidate model.
+    const QString mutated=QDir(tmp).filePath("async-mutated.moex");
+    putNew(mutated,readBytes(moexPath));
+    assertTest(w.openModel(mutated,false)&&w.model()->verifiedArchive,"open MOEX v2 for async tamper check");
+    w.selectTensor(0);
+    settleSample(w);
+    assertTest(rawValues->count()>0&&!w.model()->stale,"valid MOEX v2 async sample succeeds");
+    bool hasReverifiedNote=false;
+    for(auto*lbl:w.findChildren<QLabel*>())if(lbl->text().contains("chunk digest reverified"))hasReverifiedNote=true;
+    assertTest(hasReverifiedNote,"MOEX archive sample shows chunk digest reverified note");
+    QFile mf(mutated);assertTest(mf.open(QIODevice::ReadWrite),"open MOEX copy for tamper");
+    const QDateTime oldTime=mf.fileTime(QFileDevice::FileModificationTime);
+    const U64 off=w.model()->tensors[0].offset;
+    assertTest(mf.seek(qint64(off)),"seek MOEX chunk");
+    QByteArray b=mf.read(1);b[0]=char(b[0]^1);
+    assertTest(mf.seek(qint64(off))&&mf.write(b)==1&&mf.flush(),"mutate MOEX chunk byte");
+    mf.setFileTime(oldTime,QFileDevice::FileModificationTime);mf.close();
+    w.selectTensor(0);
+    settleSample(w);
+    assertTest(w.model()->stale&&!w.model()->verifiedArchive&&rawValues->count()==0,"tampered MOEX fails closed through async sample worker");
+
+    // Teardown while a 20 MiB shard header sample is in flight must cancel and exit cleanly.
+    {
+        MainWindow ephemeral;
+        assertTest(ephemeral.openModel(indexPath,false),"open large shard set in ephemeral window");
+        ephemeral.selectTensor(bigIdx);
+        ephemeral.close();
+    }
+}
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
@@ -161,9 +264,9 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
     verifyRouterCore(fd,tmp.path(),proof);verifyRedirectCore(fd,tmp.path());
     verifyGraniteFused(fd,tmp.path());
-    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyKimiV4SyntheticGuards(tmp.path());verifyKimiCapsuleCompactReceipt(a,proof);verifyKimiResidualView(a,proof);verifyKimiBudgetView(a,proof);verifyQwen36Controls(a,fd,proof);verifyKimiWrapperSyntheticGuards(tmp.path());verifyKimiWrapperView(a,proof);verifyKimiMixtureSyntheticGuards(tmp.path());verifyKimiMixtureView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyKimiWrapperFactorialUI(a,fd,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyCanvasFocus(a,fd.filePath("small.safetensors"),proof);verifyForeignTokenTrial(a,fd,proof);verifyKimiWrapperReceiverControls(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
+    verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyKimiV4SyntheticGuards(tmp.path());verifyKimiCapsuleCompactReceipt(a,proof);verifyKimiResidualView(a,proof);verifyKimiBudgetView(a,proof);verifyQwen36Controls(a,fd,proof);verifyKimiLocalFold(a,tmp.path(),proof);verifyKimiWrapperSyntheticGuards(tmp.path());verifyKimiWrapperView(a,proof);verifyKimiMixtureSyntheticGuards(tmp.path());verifyKimiMixtureView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyKimiWrapperFactorialUI(a,fd,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyCanvasFocus(a,fd.filePath("small.safetensors"),proof);verifyForeignTokenTrial(a,fd,proof);verifyKimiWrapperReceiverControls(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
-    auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());
+    auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());verifySinglePassStreaming(tmp.path());
     verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);verifyScopeDeckLayout(a,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
@@ -253,6 +356,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     verifyHierarchyPages(a,w,tmp.path(),proof);
     verifyScopes(w,a,tmp.path(),proof);
+    verifyAsyncSampling(a,tmp.path(),expected,src);
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
     std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation.\n";
@@ -274,6 +378,8 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--inspect-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3){std::cerr<<"Usage: --inspect-qwen36-source EVIDENCE_DIRECTORY\n";return 2;}try{std::cout<<QJsonDocument(inspectQwen36Source(a[2])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--probe-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3&&a.size()!=4){std::cerr<<"Usage: --probe-qwen36-source EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(probeQwen36Source(a[2],a.value(3))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--study-kimi-qwen36-budget"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8&&a.size()!=9){std::cerr<<"Usage: --study-kimi-qwen36-budget CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{auto r=studyKimiQwen36Budget(a[2],a[3],a[4],a[5],a[6],a[7],a.value(8));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--capture-target-activations"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: --capture-target-activations TARGET.safetensors LAYER DATASET.json NEW_ACTIVATIONS.json\n";return 2;}try{bool ok=false;int layer=a[3].toInt(&ok);require(ok&&layer>=0,"Expected nonnegative integer layer");auto r=captureTargetActivations(a[2],layer,a[4],a[5]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--fold-kimi-local-swiglu"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=13&&a.size()!=14){std::cerr<<"Usage: --fold-kimi-local-swiglu CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin TARGET.safetensors LAYER SLOT ACTIVATIONS.json MAX_REL_L2 prefix|spread [NEW_STAGED.safetensors]\n";return 2;}try{bool okL=false,okS=false,okT=false;int layer=a[8].toInt(&okL),slot=a[9].toInt(&okS);double thresh=a[11].toDouble(&okT);require(okL&&okS&&okT&&(a[12]=="prefix"||a[12]=="spread"),"Expected integer layer/slot, numeric MAX_REL_L2, and prefix|spread");auto r=foldKimiLocalSwiGLU(a[2],a[3],a[4],a[5],a[6],a[7],layer,slot,a[10],thresh,a[12]=="spread",a.value(13));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return r["canStage"].toBool()?0:3;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-wrapper-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=12&&!(a.size()==13&&a[12]=="--full-logits")){std::cerr<<"Usage: --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto ids=parseReplayTokens(a[10]);auto r=studyKimiWrapperFactorial(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],ids,checkedRouterBias(a[11]),a.size()==13);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-wrapper-receiver"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=11&&!(a.size()==12&&a[11]=="--full-logits")){std::cerr<<"Usage: --kimi-wrapper-receiver GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... [--full-logits]\n";return 2;}try{auto ids=parseReplayTokens(a[10]);auto r=studyKimiWrapperReceiver(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],ids,a.size()==12);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--export-kimi-mixture"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=10){std::cerr<<"Usage: --export-kimi-mixture V5.moex V4.moex INDEX CONFIG HEADER ADAPTERS.bin E1.bin NEW.moex\n";return 2;}try{auto r=exportKimiMixture(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
