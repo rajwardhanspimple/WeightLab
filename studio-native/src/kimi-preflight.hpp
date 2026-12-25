@@ -44,6 +44,6 @@ QJsonObject inspectKimiCapsule(const QString&,const Progress&pg={});
 QJsonObject kimiStorageMap(const KimiStoredMatrix&,const Progress&pg={});
 QJsonObject kimiStorageBlock(const KimiRegion&,int matrix,int row,int group);
 Model readKimiReference(const QString&,const Progress&progress={});
-KimiMetadata readKimiMetadata(const CatalogData&,const QString&config,const QString&rawJsonHeader);
+KimiMetadata readKimiMetadata(const CatalogData&,const QString&config,const QString&rawJsonHeader,const Progress&progress={});
 QJsonObject kimiExpertPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,const Model* verifiedReference=nullptr);
 }

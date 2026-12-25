@@ -127,6 +127,7 @@ public:
     QTreeWidget* tree()const{return tree_;}
     QLineEdit* search()const{return search_;}
     QString lastError()const{return error_;}
+    bool samplePending()const{return !sampleThreads_.isEmpty();}
     void setFixtureBadge(bool value);
 protected:
     void closeEvent(QCloseEvent*)override;
@@ -161,9 +162,15 @@ private:
     void showSample(const Sample&);
     void invalidateSample(const QString&);
     void verifySelectedSample();
+    void cancelSample();
+    void startSampleWorker(int tensorIndex);
+    void waitForSampleWorkers();
     void runJob(const QString&,std::function<void(const Progress&)>,std::function<void(const QString&)>);
     QThread*jobThread_=nullptr;
     std::shared_ptr<std::atomic_bool> jobCancel_;
+    quint64 sampleGeneration_=0;
+    std::shared_ptr<std::atomic_bool> sampleCancel_;
+    QVector<QThread*> sampleThreads_;
     QWidget*inspectorContent_=nullptr;
     QPushButton*verifySampleButton_=nullptr;
     void treeRebuild();
