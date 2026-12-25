@@ -10378,8 +10378,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 4396,
-          "sha": "8f8bc52752fe087159e497fb7fe0a67a1af05a6e"
+          "size": 4521,
+          "sha": "e09935de11c9f0b055e213f3f48ae2d3cfe6c51f"
         }
       ]
     },
