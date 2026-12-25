@@ -127,6 +127,11 @@ import type { PatchRecord } from '../core/patchAlgebra';
 import type { ByotTelemetry } from '../core/byotTelemetry';
 import type { HopeSolveResult } from '../core/hopeSolver';
 import {
+  executePatchGuardedEdit,
+  registerPatchRecords,
+  type PatchAlgebraLike,
+} from '../core/patchEditGuard';
+import {
   getLoadedByotTelemetry,
   getLoadedHopeSolver,
   getLoadedMoeEngine,
@@ -196,6 +201,10 @@ export function useWeightLabStore() {
   // Copy-on-Write overlays (original model stays strictly immutable)
   const [floatOverlays, setFloatOverlays] = useState<Map<string, Float32Array>>(new Map());
   const [rawOverlays, setRawOverlays] = useState<Map<string, Uint8Array>>(new Map());
+  const rawOverlaysRef = useRef<Map<string, Uint8Array>>(rawOverlays);
+  useEffect(() => {
+    rawOverlaysRef.current = rawOverlays;
+  }, [rawOverlays]);
   const [promotedDtypes, setPromotedDtypes] = useState<Map<string, string>>(new Map());
   const [metadataState, setMetadataState] = useState<MetadataEntry[]>([]);
 
@@ -246,27 +255,16 @@ export function useWeightLabStore() {
   // Phase 5 (WP 5.2): rebuilt deterministically from the journal via rebuildPatchLedger() on
   // undo, redo, revertTensor, and activateModel so undone/reverted edits never cause stale aborts.
   const activationSeqRef = useRef(0);
+  const editEpochRef = useRef(0);
   const patchLedgerRef = useRef<PatchRecord[]>([]);
   const registerPatches = useCallback(
-    (records: PatchRecord[]): boolean => {
-      if (records.length === 0) return true;
-      const pa = getLoadedPatchAlgebra();
-      if (!pa) return true;
-      const { merged, conflicts } = pa.mergePatchSets(patchLedgerRef.current, records);
-      if (conflicts.length > 0) {
-        const [existing, incoming] = conflicts[0];
-        const conflictDetail = existing.afterBytes
-          ? `overlaps ledger patch ${existing.id}`
-          : `overlaps full-layer composite ${existing.id} (digest ${existing.afterSha256.slice(0, 12)})`;
-        showToast(
-          'warn',
-          `Patch conflict aborted: ${incoming.id} ${conflictDetail} on ${incoming.tensorName} [${incoming.byteStart}, ${incoming.byteEnd}) with different bytes. Undo the earlier edit or target a different range.`,
-        );
-        return false;
-      }
-      patchLedgerRef.current = merged;
-      return true;
-    },
+    (records: PatchRecord[], paOverride?: PatchAlgebraLike): boolean =>
+      registerPatchRecords({
+        records,
+        ledgerRef: patchLedgerRef,
+        patchAlgebra: paOverride ?? getLoadedPatchAlgebra(),
+        onToast: showToast,
+      }),
     [showToast],
   );
 
@@ -400,6 +398,8 @@ export function useWeightLabStore() {
       setMoeHydrationRequested(false);
       setFloatOverlays(new Map());
       setRawOverlays(new Map());
+      rawOverlaysRef.current = new Map();
+      editEpochRef.current += 1;
       setPromotedDtypes(new Map());
       setExpertSliceOverlays(new Map());
       setLayerBinaryOverrides(new Map());
@@ -1214,7 +1214,7 @@ export function useWeightLabStore() {
 
   // Helper: commit modified Float32Array with single-block or full-tensor re-encoding
   const commitFloatEdit = useCallback(
-    (
+    async (
       tensorName: string,
       nextFloats: Float32Array,
       editMode: JournalEntry['editMode'],
@@ -1222,115 +1222,101 @@ export function useWeightLabStore() {
       affectedCount: number,
       maxAbsDelta: number,
       hasNonFinite: boolean,
-    ) => {
-      if (!model || model.isReadOnly) return;
+    ): Promise<boolean> => {
+      if (!model || model.isReadOnly) return false;
       const rec = model.tensors.find((t) => t.name === tensorName);
-      if (!rec) return;
+      if (!rec) return false;
       const dtype = getResolvedDtype(tensorName);
-      const floatBefore = new Float32Array(getResolvedFloats(tensorName));
-      const rawBefore = new Uint8Array(getResolvedRawBytes(tensorName));
-
-      // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
-      const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype);
-      const rawAfter = encoded.bytes;
-      const certSummary = summarizeQuantCertificates(encoded.certificates);
-      const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount;
-      const reDecoded = decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
-
-      // Register bounding byte interval of changed elements (block-aligned over-approximation).
       const spec = getDtypeSpecForName(dtype);
-      const blockBytes = Math.max(1, spec.bytesPerBlock);
-      const minLen = Math.min(rawBefore.byteLength, rawAfter.byteLength);
-      let firstChanged = -1;
-      let lastChanged = -1;
-      for (let i = 0; i < minLen; i++) {
-        if (rawBefore[i] !== rawAfter[i]) {
-          if (firstChanged === -1) firstChanged = i;
-          lastChanged = i;
-        }
-      }
-      if (rawBefore.byteLength !== rawAfter.byteLength) {
-        if (firstChanged === -1) firstChanged = minLen;
-        lastChanged = Math.max(rawBefore.byteLength, rawAfter.byteLength) - 1;
-      }
-      const commitPatchRecords: PatchRecord[] = [];
-      let pendingPatchSpec:
-        | { id: string; tensorName: string; byteStart: number; afterSlice: Uint8Array; beforeSlice: Uint8Array }
-        | null = null;
-      if (firstChanged >= 0 && lastChanged >= firstChanged) {
-        const byteStart = Math.floor(firstChanged / blockBytes) * blockBytes;
-        const byteEnd = Math.min(rawAfter.byteLength, (Math.floor(lastChanged / blockBytes) + 1) * blockBytes);
-        if (byteEnd > byteStart) {
-          const patchId = `patch_${editMode}_${tensorName}_${seqRef.current}`;
-          const afterSlice = rawAfter.subarray(byteStart, byteEnd);
-          const beforeSlice = rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd));
-          const pa = getLoadedPatchAlgebra();
-          if (pa) {
-            commitPatchRecords.push(
-              pa.makePatchRecord(patchId, tensorName, byteStart, afterSlice, beforeSlice),
-            );
-          } else {
-            pendingPatchSpec = {
-              id: patchId,
-              tensorName,
-              byteStart,
-              afterSlice: new Uint8Array(afterSlice),
-              beforeSlice: new Uint8Array(beforeSlice),
-            };
+      const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount;
+
+      let floatBefore: Float32Array = new Float32Array(0);
+      let rawBefore: Uint8Array = new Uint8Array(0);
+      let rawAfter: Uint8Array = new Uint8Array(0);
+      let certSummary: ReturnType<typeof summarizeQuantCertificates>;
+      let encodedCertificates: ReturnType<typeof encodeFloat32ToTensorBytesWithCertificates>['certificates'] = [];
+      let reDecoded: Float32Array = new Float32Array(0);
+
+      return executePatchGuardedEdit({
+        getLoadedPatchAlgebra,
+        loadPatchAlgebra,
+        ledgerRef: patchLedgerRef,
+        getEpoch: () => editEpochRef.current,
+        onToast: showToast,
+        buildPatchRecords: (pa) => {
+          floatBefore = new Float32Array(getResolvedFloats(tensorName));
+          rawBefore = new Uint8Array(rawOverlaysRef.current.get(tensorName) ?? getResolvedRawBytes(tensorName));
+
+          // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
+          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype);
+          rawAfter = encoded.bytes;
+          encodedCertificates = encoded.certificates;
+          certSummary = summarizeQuantCertificates(encoded.certificates);
+          reDecoded = decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
+
+          // Register bounding byte interval of changed elements (block-aligned over-approximation).
+          const blockBytes = Math.max(1, spec.bytesPerBlock);
+          const minLen = Math.min(rawBefore.byteLength, rawAfter.byteLength);
+          let firstChanged = -1;
+          let lastChanged = -1;
+          for (let i = 0; i < minLen; i++) {
+            if (rawBefore[i] !== rawAfter[i]) {
+              if (firstChanged === -1) firstChanged = i;
+              lastChanged = i;
+            }
           }
-        }
-      }
-      if (!registerPatches(commitPatchRecords)) return;
+          if (rawBefore.byteLength !== rawAfter.byteLength) {
+            if (firstChanged === -1) firstChanged = minLen;
+            lastChanged = Math.max(rawBefore.byteLength, rawAfter.byteLength) - 1;
+          }
+          const commitPatchRecords: PatchRecord[] = [];
+          if (firstChanged >= 0 && lastChanged >= firstChanged) {
+            const byteStart = Math.floor(firstChanged / blockBytes) * blockBytes;
+            const byteEnd = Math.min(rawAfter.byteLength, (Math.floor(lastChanged / blockBytes) + 1) * blockBytes);
+            if (byteEnd > byteStart) {
+              const patchId = `patch_${editMode}_${tensorName}_${seqRef.current}`;
+              const afterSlice = rawAfter.subarray(byteStart, byteEnd);
+              const beforeSlice = rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd));
+              commitPatchRecords.push(
+                pa.makePatchRecord(patchId, tensorName, byteStart, afterSlice, beforeSlice),
+              );
+            }
+          }
+          return commitPatchRecords;
+        },
+        commit: (commitPatchRecords) => {
+          let quantErr = 0;
+          for (let i = 0; i < reDecoded.length; i++) {
+            const e = Math.abs(reDecoded[i] - nextFloats[i]);
+            if (Number.isFinite(e) && e > quantErr) quantErr = e;
+          }
 
-      let quantErr = 0;
-      for (let i = 0; i < reDecoded.length; i++) {
-        const e = Math.abs(reDecoded[i] - nextFloats[i]);
-        if (Number.isFinite(e) && e > quantErr) quantErr = e;
-      }
+          rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawAfter);
+          setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
+          setFloatOverlays((prev) => new Map(prev).set(tensorName, reDecoded));
 
-      setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
-      setFloatOverlays((prev) => new Map(prev).set(tensorName, reDecoded));
+          const quantNote =
+            spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
 
-      const quantNote =
-        spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
-
-      const entry = pushJournal({
-        tensorName,
-        editMode,
-        summary: `${summary}${quantNote}`,
-        affectedCount,
-        maxAbsDelta,
-        hasNonFinite,
-        beforeFloat: floatBefore,
-        afterFloat: reDecoded,
-        beforeRaw: rawBefore,
-        afterRaw: rawAfter,
-        quantCertificates: encoded.certificates.length > 0 ? encoded.certificates : undefined,
-        quantCertificateSummary: certSummary,
-        patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
+          pushJournal({
+            tensorName,
+            editMode,
+            summary: `${summary}${quantNote}`,
+            affectedCount,
+            maxAbsDelta,
+            hasNonFinite,
+            beforeFloat: floatBefore,
+            afterFloat: reDecoded,
+            beforeRaw: rawBefore,
+            afterRaw: rawAfter,
+            quantCertificates: encodedCertificates.length > 0 ? encodedCertificates : undefined,
+            quantCertificateSummary: certSummary,
+            patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
+          });
+        },
       });
-
-      if (pendingPatchSpec) {
-        const specCopy = pendingPatchSpec;
-        const actSeq = activationSeqRef.current;
-        void loadPatchAlgebra()
-          .then((pa) => {
-            if (activationSeqRef.current !== actSeq) return;
-            const recPatch = pa.makePatchRecord(
-              specCopy.id,
-              specCopy.tensorName,
-              specCopy.byteStart,
-              specCopy.afterSlice,
-              specCopy.beforeSlice,
-            );
-            entry.patchRecords = [recPatch];
-            const { merged } = pa.mergePatchSets(patchLedgerRef.current, [recPatch]);
-            patchLedgerRef.current = merged;
-          })
-          .catch(() => {});
-      }
     },
-    [model, windowedTensors, getResolvedDtype, getResolvedFloats, getResolvedRawBytes, registerPatches, pushJournal],
+    [model, windowedTensors, getResolvedDtype, getResolvedFloats, getResolvedRawBytes, pushJournal, showToast],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1413,7 +1399,7 @@ export function useWeightLabStore() {
 
   // ---- Mode 2B: Bulk Mathematical Transforms ----
   const runBulkTransform = useCallback(
-    (op: BulkOpSpec, scope: 'slice' | 'tensor') => {
+    async (op: BulkOpSpec, scope: 'slice' | 'tensor') => {
       if (!model || !activeTensor || model.isReadOnly) return;
       if(isWideSourceScalar(getResolvedDtype(activeTensor.name))){showToast("error","Wide scalar bulk conversion is unavailable; source words preserved");return;}
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
@@ -1438,7 +1424,7 @@ export function useWeightLabStore() {
         gaussian_noise: `Gaussian noise σ=${op.kind === 'gaussian_noise' ? op.sigma : ''}`,
       };
 
-      commitFloatEdit(
+      const committed = await commitFloatEdit(
         activeTensor.name,
         res.nextValues,
         'float_op',
@@ -1447,7 +1433,9 @@ export function useWeightLabStore() {
         res.maxAbsDelta,
         res.hasNonFinite,
       );
-      showToast('success', `${labelMap[op.kind]} applied to ${res.affectedCount.toLocaleString()} weights`);
+      if (committed) {
+        showToast('success', `${labelMap[op.kind]} applied to ${res.affectedCount.toLocaleString()} weights`);
+      }
     },
     [model, activeTensor, selectedRegion, getResolvedFloats, commitFloatEdit, showToast],
   );
@@ -1497,7 +1485,7 @@ export function useWeightLabStore() {
 
   // ---- Attention-Head & Layer Ablation ----
   const runAblation = useCallback(
-    (
+    async (
       tensorName: string,
       headCount: number,
       headIndices: number[],
@@ -1514,7 +1502,7 @@ export function useWeightLabStore() {
         return;
       }
       const actionLabel = retentionFactor === 0 ? 'Zero-ablated' : `Attenuated (${Math.round(retentionFactor * 100)}%)`;
-      commitFloatEdit(
+      const committed = await commitFloatEdit(
         tensorName,
         res.nextValues,
         'ablation',
@@ -1523,7 +1511,9 @@ export function useWeightLabStore() {
         res.maxAbsDelta,
         false,
       );
-      showToast('success', `${actionLabel} ${headIndices.length} head(s) on ${tensorName}`);
+      if (committed) {
+        showToast('success', `${actionLabel} ${headIndices.length} head(s) on ${tensorName}`);
+      }
     },
     [model, getResolvedFloats, commitFloatEdit, showToast],
   );
@@ -1587,7 +1577,7 @@ export function useWeightLabStore() {
   );
 
   const commitOfflineGradientStep = useCallback(
-    (tensorNames: string[], learningRate: number) => {
+    async (tensorNames: string[], learningRate: number) => {
       if (!model || !gradModel || model.isReadOnly) return;
       let applied = 0;
       for (const name of tensorNames) {
@@ -1597,7 +1587,7 @@ export function useWeightLabStore() {
         const w = getResolvedFloats(name);
         const step = applyOfflineGradientStep(w, g, learningRate);
         if (step.affectedCount > 0) {
-          commitFloatEdit(
+          const committed = await commitFloatEdit(
             name,
             step.nextWeights,
             'gradient_step',
@@ -1606,7 +1596,7 @@ export function useWeightLabStore() {
             step.maxAbsDelta,
             step.hasNonFinite,
           );
-          applied++;
+          if (committed) applied++;
         }
       }
       if (applied > 0) {
@@ -1670,7 +1660,7 @@ export function useWeightLabStore() {
   );
 
   const applyModelMerge = useCallback(
-    (tensorNames: string[], method: MergeMethod, alpha: number) => {
+    async (tensorNames: string[], method: MergeMethod, alpha: number) => {
       if (!model || !compareModel || model.isReadOnly) return;
       let mergedCount = 0;
       for (const name of tensorNames) {
@@ -1685,7 +1675,7 @@ export function useWeightLabStore() {
           const d = Math.abs(merged[i] - a[i]);
           if (d > maxD) maxD = d;
         }
-        commitFloatEdit(
+        const committed = await commitFloatEdit(
           name,
           merged,
           'merge',
@@ -1694,7 +1684,7 @@ export function useWeightLabStore() {
           maxD,
           false,
         );
-        mergedCount++;
+        if (committed) mergedCount++;
       }
       if (mergedCount > 0) {
         showToast('success', `Applied ${method.toUpperCase()} merge (α=${alpha.toFixed(2)}) to ${mergedCount} tensor(s)`);
@@ -3406,6 +3396,7 @@ export function useWeightLabStore() {
 
   // ---- Undo / Redo / Revert Tensor ----
   const undo = useCallback(() => {
+    editEpochRef.current += 1;
     if (journal.length === 0) return;
     const [top, ...rest] = journal;
     setJournal(rest);
@@ -3509,6 +3500,7 @@ export function useWeightLabStore() {
   }, [journal, showToast]);
 
   const redo = useCallback(() => {
+    editEpochRef.current += 1;
     if (redoStack.length === 0) return;
     const [top, ...rest] = redoStack;
     const nextJournal = [top, ...journal];
@@ -3753,6 +3745,7 @@ export function useWeightLabStore() {
         beforeExpertBinaryDiffs: beforeExpertBinaryDiffs.size > 0 ? beforeExpertBinaryDiffs : undefined,
         afterExpertBinaryDiffs: afterExpertBinaryDiffs.size > 0 ? afterExpertBinaryDiffs : undefined,
       });
+      editEpochRef.current += 1;
       const paRevert = getLoadedPatchAlgebra();
       patchLedgerRef.current = paRevert ? paRevert.rebuildPatchLedger([revertEntry, ...journal]) : [];
 

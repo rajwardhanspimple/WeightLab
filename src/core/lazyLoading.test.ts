@@ -103,6 +103,24 @@ test('useWeightLabStore.ts gates MoE architecture/health hydration on workspaceT
   assert.match(storeSource, /loadStructureVerifier\(\)/);
 });
 
+test('patchEditGuard.ts has zero eager static runtime imports of patchAlgebra and useWeightLabStore has no deferred bypass', () => {
+  const guardSource = fs.readFileSync(path.join(ROOT_DIR, 'src/core/patchEditGuard.ts'), 'utf8');
+  assert.equal(
+    hasStaticRuntimeImport(guardSource, 'patchAlgebra'),
+    false,
+    'patchEditGuard.ts must only use import type for patchAlgebra',
+  );
+
+  const storeSource = fs.readFileSync(path.join(ROOT_DIR, 'src/state/useWeightLabStore.ts'), 'utf8');
+  assert.equal(
+    storeSource.includes('pendingPatchSpec'),
+    false,
+    'useWeightLabStore.ts must not defer patch registration after writing overlays/journal',
+  );
+  assert.match(storeSource, /executePatchGuardedEdit\(/);
+  assert.match(storeSource, /registerPatchRecords\(/);
+});
+
 test('re-exports from hfLiveLoader, moeEngine, and wmapCodec remain backward-compatible', () => {
   assert.equal(presetsReexport, presetsDirect);
   assert.ok(presetsReexport.length >= 5);
