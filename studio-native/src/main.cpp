@@ -27,6 +27,7 @@
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QCheckBox>
 #include <QtGui/QClipboard>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QMessageBox>
@@ -484,9 +485,15 @@ int main(int argc,char**argv){
   }
   if(argc>=2&&(QByteArray(argv[1])=="--plan-router-redirect"||QByteArray(argv[1])=="--apply-router-redirect")){
     QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-router-redirect";
-    if(v.size()!=(apply?8:6)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors\n";return 2;}
-    bool yes=false,also=false;auto a=v[4].toInt(&yes),b=v[5].toInt(&also);if(!yes||!also)return 2;
-    try{auto o=reindexSlots(v[2],readBinding(v[3]),a,b,apply?v[7]:QString{},apply?v[6]:QString{}, {},true);std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+    bool copyUntouched=false;QStringList pos;
+    for(int i=2;i<v.size();++i){
+        if(v[i]=="--copy-untouched-shards")copyUntouched=true;
+        else if(v[i].startsWith("--")){std::cerr<<"Unknown option: "<<v[i].toStdString()<<"\nUsage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors [--copy-untouched-shards]\n";return 2;}
+        else pos<<v[i];
+    }
+    if(pos.size()!=(apply?6:4)){std::cerr<<"Usage: --plan-router-redirect MODEL BINDING A B, or --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors [--copy-untouched-shards]\n";return 2;}
+    bool yes=false,also=false;auto a=pos[2].toInt(&yes),b=pos[3].toInt(&also);if(!yes||!also)return 2;
+    try{auto o=reindexSlots(pos[0],readBinding(pos[1]),a,b,apply?pos[5]:QString{},apply?pos[4]:QString{},{},true,copyUntouched);std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   if(argc>=2&&QByteArray(argv[1])=="--plan-reindex"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-reindex TARGET BINDING SLOT_A SLOT_B\n";return 2;}
@@ -497,9 +504,16 @@ int main(int argc,char**argv){
   // Read-only pipeline entry point: no window system or writable output is required.
   if(argc>=2&&QByteArray(argv[1])=="--plan-transfer"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();
-    if(args.size()!=6){std::cerr<<"Usage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT\n";return 2;}
-    bool ok=false;int slot=args[5].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
-    try{auto p=transferExpert(args[2],args[3],readBinding(args[4]),slot);
+    bool allowCrossArch=false,copyUntouched=false;QStringList pos;
+    for(int i=2;i<args.size();++i){
+        if(args[i]=="--allow-cross-arch")allowCrossArch=true;
+        else if(args[i]=="--copy-untouched-shards")copyUntouched=true;
+        else if(args[i].startsWith("--")){std::cerr<<"Unknown option: "<<args[i].toStdString()<<"\nUsage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]\n";return 2;}
+        else pos<<args[i];
+    }
+    if(pos.size()!=4){std::cerr<<"Usage: weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]\n";return 2;}
+    bool ok=false;int slot=pos[3].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
+    try{auto p=transferExpert(pos[0],pos[1],readBinding(pos[2]),slot,{},{},{},allowCrossArch,copyUntouched);
         std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return p.allowed?0:3;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }

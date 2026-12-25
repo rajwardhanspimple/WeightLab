@@ -193,6 +193,9 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
         const QString archivePath = fd.filePath("small-e0.moex");
         const auto qPlan = transferExpert(archivePath, qwenDir, qb, 3);
         assertTest(qPlan.allowed && qPlan.sharded && qPlan.ranges.size() == 3, "Qwen fused cross-shard transfer planned");
+        assertTest(qPlan.reason.contains("Target index SHA-256 verified against binding")
+                   && qPlan.reason.contains("full target shards are not whole-file SHA-256 verified"),
+                   "non-cross-arch sharded transfer preview discloses index-only vs full-shard verification");
         const QString qwenTransferOut = root.filePath("qwen-fused-transfer-out");
         const auto qStaged = transferExpert(archivePath, qwenDir, qb, 3, qwenTransferOut, qPlan.manifest);
         assertTest(qStaged.allowed && qStaged.shardReceipts.size() == 3, "Qwen fused cross-shard transfer staged");
@@ -666,6 +669,77 @@ static void verifyShardedCoW(const QDir& fd, const QString& tmp) {
                        "stat reindex independent-copy untouched shard");
             assertTest(stSrc2.st_ino != stRIndep2.st_ino, "reindex independent-copy untouched shard has distinct inode");
 #endif
+        }
+
+        // =====================================================================
+        // Test 7: Untouched Shard Header-Hash Mismatch Detection on Copy Path
+        //         & GUI TransferReview Independent-Copy Checkbox
+        // =====================================================================
+        {
+            // Verify TransferReview exposes copyUntouchedShards checkbox for sharded allowed plans.
+            {
+                TransferReview shardedReview(nvPlan, "donor.moex", "model.safetensors.index.json");
+                auto* cb = shardedReview.findChild<QCheckBox*>("copyUntouchedShards");
+                assertTest(cb != nullptr, "TransferReview exposes copyUntouchedShards checkbox for sharded target");
+                assertTest(!shardedReview.copyUntouchedShards(), "copyUntouchedShards defaults to unchecked");
+                cb->setChecked(true);
+                assertTest(shardedReview.copyUntouchedShards(), "copyUntouchedShards reflects checked state");
+            }
+
+            // Prove header-hash mismatch detection on copied untouched shards via a
+            // deterministic mid-copy mutation of the untouched shard's SafeTensors header
+            // after the initial header check has read the original bytes.
+            const QString mismatchDir = root.filePath("sharded-header-mismatch");
+            assertTest(QDir().mkpath(mismatchDir), "mkpath sharded-header-mismatch");
+            const QString ms1 = "model-00001-of-00002.safetensors";
+            const QString ms2 = "model-00002-of-00002.safetensors";
+            assertTest(QFile::copy(QDir(nvDir).filePath(nv1), QDir(mismatchDir).filePath(ms1)), "copy shard 1 for mismatch test");
+            assertTest(QFile::copy(QDir(nvDir).filePath(nv2), QDir(mismatchDir).filePath(ms2)), "copy shard 2 for mismatch test");
+            const QString msIdx = QDir(mismatchDir).filePath("model.safetensors.index.json");
+            assertTest(QFile::copy(QDir(nvDir).filePath("model.safetensors.index.json"), msIdx), "copy index for mismatch test");
+
+            Binding msBind = nvBind;
+            msBind.sha = hashFile(msIdx);
+            msBind.source["sha256"] = msBind.sha;
+            const auto msPlan = transferExpert(donorMoex, mismatchDir, msBind, 1);
+            assertTest(msPlan.allowed && msPlan.sharded, "mismatch fixture transfer preview allowed");
+
+            bool mutatedHeader = false;
+            const QString untouchedPath = QDir(mismatchDir).filePath(ms1);
+            Progress tamperOnHeaderCheck = [&](const QString& stage, U64, U64) {
+                if (!mutatedHeader && stage.startsWith("Checking untouched shard header " + ms1)) {
+                    QFile f(untouchedPath);
+                    if (f.open(QIODevice::ReadWrite)) {
+                        // Flip a byte inside the SafeTensors JSON header (offset 9)
+                        // while preserving exact file size.
+                        char c = 0;
+                        if (f.seek(9) && f.read(&c, 1) == 1) {
+                            c = (c == ' ') ? '\t' : ' ';
+                            if (f.seek(9) && f.write(&c, 1) == 1 && f.flush()) {
+                                mutatedHeader = true;
+                            }
+                        }
+                        f.close();
+                    }
+                }
+                return true;
+            };
+
+            const QString mismatchOut = root.filePath("sharded-header-mismatch-out");
+            bool detectedMismatch = false;
+            QString mismatchErr;
+            try {
+                (void)transferExpert(donorMoex, mismatchDir, msBind, 1, mismatchOut, msPlan.manifest, tamperOnHeaderCheck, false, true);
+            } catch (const Error& err) {
+                mismatchErr = QString::fromUtf8(err.what());
+                detectedMismatch = mismatchErr.contains("Copied shard header mismatch", Qt::CaseInsensitive)
+                                   || mismatchErr.contains("header", Qt::CaseInsensitive);
+            }
+            assertTest(mutatedHeader, "mid-copy untouched shard header mutation hook fired");
+            assertTest(detectedMismatch, "copied untouched shard header-hash mismatch is detected and rejected: " + mismatchErr);
+            assertTest(!QFileInfo::exists(mismatchOut), "rejected header-hash mismatch leaves no output directory");
+
+            QDir(mismatchDir).removeRecursively();
         }
     }
 }

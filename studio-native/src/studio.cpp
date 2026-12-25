@@ -33,6 +33,7 @@
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QInputDialog>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QToolTip>
 #include <QtGui/QClipboard>
@@ -498,15 +499,26 @@ void MainWindow::chooseTransfer(){
         [=](const QString&error){if(!error.isEmpty()){fail(error,false);return;}
         TransferReview review(*plan,QFileInfo(src).fileName(),QFileInfo(target).fileName(),this);
         if(review.exec()!=QDialog::Accepted||!plan->allowed)return;
-        auto output=QFileDialog::getSaveFileName(this,"Save new verified checkpoint",QFileInfo(target).completeBaseName()+QString("-expert-%1.safetensors").arg(slot),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
+        const bool copyUntouched=review.copyUntouchedShards();
+        QString output;
+        if(plan->sharded){
+            const QFileInfo targetInfo(target);
+            const QString defaultDir=QDir(targetInfo.dir().absolutePath()).filePath(targetInfo.dir().dirName()+QString("-expert-%1").arg(slot));
+            output=QFileDialog::getSaveFileName(this,"Save new sharded checkpoint directory",defaultDir,"All files (*)",nullptr,QFileDialog::DontConfirmOverwrite);
+        }else{
+            output=QFileDialog::getSaveFileName(this,"Save new verified checkpoint",QFileInfo(target).completeBaseName()+QString("-expert-%1.safetensors").arg(slot),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
+        }
         if(output.isEmpty())return;
         auto result=std::make_shared<TransferPlan>();const QString manifest=plan->manifest;
-        runJob("Staging a new checkpoint copy…",[=](const Progress&progress){*result=transferExpert(src,target,binding,slot,output,manifest,progress);},
+        runJob("Staging a new checkpoint copy…",[=](const Progress&progress){*result=transferExpert(src,target,binding,slot,output,manifest,progress,false,copyUntouched);},
           [=](const QString&problem){if(!problem.isEmpty()){fail(problem,false);return;}
              footer_->setText("Verified new checkpoint · originals and router unchanged");
-             QMessageBox receipt(QMessageBox::Information,"Checkpoint copy verified","New file: "+result->output+"\nSHA-256: "+result->outputSha+"\nNo training or quality claim.",QMessageBox::Ok,this);
+             const QJsonObject receiptJson=result->json();
+             QString primaryText=QString(result->sharded?"New checkpoint directory: ":"New file: ")+result->output+"\nSHA-256: "+result->outputSha+"\nNo training or quality claim.";
+             if(receiptJson.contains("hardLinkNotice"))primaryText+="\n\nNotice: "+receiptJson["hardLinkNotice"].toString();
+             QMessageBox receipt(QMessageBox::Information,"Checkpoint copy verified",primaryText,QMessageBox::Ok,this);
              receipt.setInformativeText("The old binding identifies the original file. The updated binding pins this output; it does not verify model behavior.");
-             receipt.setDetailedText(QString::fromUtf8(QJsonDocument(result->json()).toJson()));
+             receipt.setDetailedText(QString::fromUtf8(QJsonDocument(receiptJson).toJson()));
              auto*copyBinding=receipt.addButton("Copy updated binding JSON",QMessageBox::ActionRole);
              receipt.exec();if(receipt.clickedButton()==copyBinding){auto outBinding=binding.source;outBinding["sha256"]=result->outputSha;QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(outBinding).toJson(QJsonDocument::Indented)));}});
     });

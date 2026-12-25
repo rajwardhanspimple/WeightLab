@@ -553,7 +553,7 @@ export interface MoEXExtractedExpertRecord {
 }
 
 export interface NativeMoEXMetadata {
-  version: 2 | 3 | 4 | 5 | 6;
+  version: 2 | 3 | 4 | 5 | 6 | 7;
   schema: string;
   profile: string;
   manifestSha256: string;
@@ -563,7 +563,7 @@ export interface NativeMoEXMetadata {
 
 export interface MoEXManifest {
   format: 'MOEX';
-  specVersion: '1.0' | '2.0' | '3.0' | '4.0' | '5.0' | '6.0';
+  specVersion: '1.0' | '2.0' | '3.0' | '4.0' | '5.0' | '6.0' | '7.0';
   expxSchemaProfile: typeof MOEX_EXPX_SCHEMA_PROFILE;
   fileExtension: '.moex';
   losslessGuarantee: 'bit_exact_raw_bytes';
@@ -1998,7 +1998,7 @@ function mapNativeChunkRole(chunk: Record<string, unknown>, chunkName: string): 
 async function parseNativeMoexV2Plus(
   bytes: Uint8Array,
   fileName: string,
-  majorVer: 2 | 3 | 4 | 5 | 6,
+  majorVer: 2 | 3 | 4 | 5 | 6 | 7,
 ): Promise<ParsedMoEXArchive> {
   if (bytes.byteLength < MOEX_HEADER_BYTES + 1) {
     throw new Error(`Invalid .moex file: truncated native MOEX v${majorVer} archive.`);
@@ -2305,7 +2305,7 @@ async function parseNativeMoexV2Plus(
 
 /**
  * Parses and cryptographically verifies any `.moex` archive, checking magic header,
- * 64-byte alignment (v1) or native 64-byte manifest SHA-256 (v2-v6), full payload SHA-256,
+ * 64-byte alignment (v1) or native 64-byte manifest SHA-256 (v2-v7), full payload SHA-256,
  * and every single extracted tensor's SHA-256 to guarantee 100% bit-exact lossless integrity.
  */
 export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'): Promise<ParsedMoEXArchive> {
@@ -2318,8 +2318,8 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
     }
   }
   const majorVer = bytes[4];
-  if (majorVer >= 2 && majorVer <= 6) {
-    return parseNativeMoexV2Plus(bytes, fileName, majorVer as 2 | 3 | 4 | 5 | 6);
+  if (majorVer >= 2 && majorVer <= 7) {
+    return parseNativeMoexV2Plus(bytes, fileName, majorVer as 2 | 3 | 4 | 5 | 6 | 7);
   }
   if (majorVer !== 1) {
     throw new Error(`Unsupported .moex specification version ${majorVer}.`);
@@ -2474,6 +2474,30 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
+  const targetLayerForGuard =
+    targetMoE && targetMoE.layers.length > 0
+      ? targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex) ?? targetMoE.layers[0]
+      : null;
+  const rawManifest = archive.nativeFormat?.rawManifest;
+  const isReadOnlyNative = Boolean(archive.nativeFormat?.readOnly);
+  const disallowsStaging = rawManifest?.canStage === false;
+  if (isReadOnlyNative || disallowsStaging) {
+    const versionLabel = archive.nativeFormat
+      ? `Native MOEX v${archive.nativeFormat.version} (${archive.nativeFormat.schema})`
+      : `MOEX v${archive.manifest.specVersion}`;
+    return {
+      mode: 'incompatible',
+      bitExactPossible: false,
+      reason: disallowsStaging
+        ? `${versionLabel} declares canStage=false and is read-only; writable browser staging and direct injection are blocked.`
+        : `${versionLabel} is read-only in the browser workbench; writable staging and direct injection are blocked (use native studio-native for verified MOEX v2 checkpoint staging).`,
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim: targetLayerForGuard?.expertGateShape[1] ?? 0,
+      sourceDtype,
+      targetDtype: targetLayerForGuard?.dtype ?? 'N/A',
+    };
+  }
   if (!targetMoE || targetMoE.layers.length === 0) {
     return {
       mode: 'incompatible',

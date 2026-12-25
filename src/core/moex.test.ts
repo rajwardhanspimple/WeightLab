@@ -12,6 +12,7 @@ import {
   MOEX_HEADER_BYTES,
   MOEX_MAGIC,
   alignUp64,
+  checkMoexInjectionCompatibility,
   extractExpertsToMoex,
   moexArchiveToUnifiedModel,
   parseMoex,
@@ -528,16 +529,17 @@ test('parseMoex reads and verifies real native MOEX v2 fixture as read-only', as
   assert.ok(unified.metadata.some((m) => m.key === 'moex.read_only' && m.value === true));
 });
 
-test('parseMoex validates native MOEX v3, v4, v5, and v6 archives and detects tampering', async () => {
+test('parseMoex validates native MOEX v3, v4, v5, v6, and v7 archives and detects tampering', async () => {
   const payloadA = makeDeterministicBytes(32, 303);
   const payloadB = makeDeterministicBytes(16, 404);
   const shaA = await sha256Hex(payloadA);
   const shaB = await sha256Hex(payloadB);
 
-  for (const version of [3, 4, 5, 6] as const) {
+  for (const version of [3, 4, 5, 6, 7] as const) {
     const manifest: Record<string, unknown> = {
       schema: `weightlab.moex/${version}`,
       profile: version === 3 ? 'translated-swiglu-v1' : `native-v${version}-profile`,
+      canStage: false,
       source: {
         file: `fixture-v${version}.safetensors`,
         sha256: shaA,
@@ -597,12 +599,102 @@ test('parseMoex validates native MOEX v3, v4, v5, and v6 archives and detects ta
     await assert.rejects(() => parseMoex(badFlags), /header flags/i);
   }
 
-  // Unsupported versions (0 and 7) are rejected
-  const badV7 = await buildSyntheticNativeMoex(
-    7,
-    { schema: 'weightlab.moex/7', chunks: [] },
+  // Unsupported versions (0 and 8+) are rejected
+  const badV8 = await buildSyntheticNativeMoex(
+    8,
+    { schema: 'weightlab.moex/8', chunks: [] },
     [],
   );
-  await assert.rejects(() => parseMoex(badV7), /Unsupported \.moex specification version/i);
+  await assert.rejects(() => parseMoex(badV8), /Unsupported \.moex specification version/i);
+  const badV0 = await buildSyntheticNativeMoex(
+    0,
+    { schema: 'weightlab.moex/0', chunks: [] },
+    [],
+  );
+  await assert.rejects(() => parseMoex(badV0), /Unsupported \.moex specification version/i);
+});
+
+test('read-only native MOEX v2 and derived v3-v7 (canStage=false) archives are rejected by compatibility and store injection guards', async () => {
+  const targetModel = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const targetArch = extractMoEArchitecture(targetModel);
+  assert.ok(targetArch);
+  const layer0 = targetArch.layers[0];
+  assert.ok(layer0);
+
+  // 1. Real native MOEX v2 fixture must be rejected by checkMoexInjectionCompatibility
+  const fixturePath = join(
+    process.cwd(),
+    'studio-native/tests/fixtures/checkpoint-format/small-e0.moex',
+  );
+  const v2Archive = await parseMoex(new Uint8Array(readFileSync(fixturePath)), 'small-e0.moex');
+  const v2Compat = checkMoexInjectionCompatibility(
+    v2Archive,
+    v2Archive.manifest.experts[0],
+    targetArch,
+    layer0.layerIndex,
+  );
+  assert.equal(v2Compat.mode, 'incompatible');
+  assert.equal(v2Compat.bitExactPossible, false);
+  assert.match(v2Compat.reason, /read-only/i);
+
+  // 2. Derived MOEX v3-v7 (canStage: false) archives with matching Gate/Up/Down chunks must also be rejected
+  const gateBytes = makeDeterministicBytes(32, 501);
+  const upBytes = makeDeterministicBytes(32, 502);
+  const downBytes = makeDeterministicBytes(32, 503);
+  const [gSha, uSha, dSha] = await Promise.all([
+    sha256Hex(gateBytes),
+    sha256Hex(upBytes),
+    sha256Hex(downBytes),
+  ]);
+
+  const { getMoexInjectionReadOnlyBlockReason } = await import('../state/useWeightLabStore.ts');
+
+  // Store guard rejects native MOEX v2
+  const v2StoreBlock = getMoexInjectionReadOnlyBlockReason(targetModel, v2Archive);
+  assert.ok(v2StoreBlock, 'store guard must block native MOEX v2 injection');
+  assert.match(v2StoreBlock.message, /read-only/i);
+
+  for (const version of [3, 4, 5, 6, 7] as const) {
+    const manifest: Record<string, unknown> = {
+      schema: `weightlab.moex/${version}`,
+      profile: `derived-v${version}`,
+      canStage: false,
+      chunks: [
+        { role: 'gate.weight', dtype: 'F32', shape: [2, 4], offset: 0, length: 32, sha256: gSha },
+        { role: 'up.weight', dtype: 'F32', shape: [2, 4], offset: 32, length: 32, sha256: uSha },
+        { role: 'down.weight', dtype: 'F32', shape: [4, 2], offset: 64, length: 32, sha256: dSha },
+      ],
+    };
+    const raw = await buildSyntheticNativeMoex(version, manifest, [gateBytes, upBytes, downBytes]);
+    const archive = await parseMoex(raw, `derived-v${version}.moex`);
+    const compat = checkMoexInjectionCompatibility(
+      archive,
+      archive.manifest.experts[0],
+      targetArch,
+      layer0.layerIndex,
+    );
+    assert.equal(compat.mode, 'incompatible', `v${version} must be incompatible`);
+    assert.equal(compat.bitExactPossible, false, `v${version} must set bitExactPossible=false`);
+    assert.match(compat.reason, /canStage=false/i);
+
+    const storeBlock = getMoexInjectionReadOnlyBlockReason(targetModel, archive);
+    assert.ok(storeBlock, `store guard must block derived MOEX v${version}`);
+    assert.match(storeBlock.message, /canStage=false/i);
+  }
+
+  // 3. Store guard also rejects injecting a valid MOEX v1 archive into a read-only model
+  const extractedV1 = await extractExpertsToMoex({
+    model: targetModel,
+    moeArch: targetArch,
+    options: { layerIndex: 0, expertIndices: [0] },
+  });
+  const parsedV1 = await parseMoex(extractedV1.bytes, extractedV1.fileName);
+  assert.equal(getMoexInjectionReadOnlyBlockReason(targetModel, parsedV1), null);
+  const readOnlyModelBlock = getMoexInjectionReadOnlyBlockReason(
+    { isReadOnly: true },
+    parsedV1,
+  );
+  assert.ok(readOnlyModelBlock, 'store guard must block injection into read-only model');
+  assert.match(readOnlyModelBlock.message, /read-only/i);
 });
 
