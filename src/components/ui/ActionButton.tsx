@@ -5,7 +5,7 @@ export interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButton
 }
 
 const VARIANT_CLASSES: Record<NonNullable<ActionButtonProps['variant']>, string> = {
-  default: 'bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] hover:text-[#F8FAFC]',
+  default: 'bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#CBD5E1] hover:text-[#F8FAFC]',
   primary: 'bg-[#06B6D4] hover:bg-[#22D3EE] border border-transparent text-[#07090E] font-semibold',
   ghost: 'bg-transparent hover:bg-[#141B29] border border-transparent text-[#06B6D4] hover:text-[#22D3EE]',
   warning: 'bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[#F59E0B]',

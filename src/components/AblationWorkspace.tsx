@@ -173,7 +173,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     setHeadCount(next);
                     setSelectedHeads([0]);
                   }}
-                  className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC]"
+                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                 >
                   {headCountOptions.map((n) => (
                     <option key={n} value={n}>
@@ -208,10 +208,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           onClick={() => setActiveTensorName(t.name)}
                           className={`px-2 py-1.5 rounded text-left font-mono text-[11px] border transition-colors ${
                             active
-                              ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
+                              ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
                               : modified
                                 ? 'bg-[#F59E0B]/10 border-[#F59E0B]/50 text-[#FDE68A]'
-                                : 'bg-[#0E131D] border-border-subtle text-[#CBD5E1] hover:border-[#334155]'
+                                : 'bg-[#0E131D] border-control-border text-[#CBD5E1] hover:border-control-border-hover'
                           }`}
                         >
                           <div className="truncate font-medium">{short}</div>
@@ -310,10 +310,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           onClick={() => toggleHead(h.head)}
                           className={`p-2 rounded border text-left font-mono transition-colors cursor-pointer ${
                             sel
-                              ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
+                              ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
                               : isZeroed
                                 ? 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FDE68A]'
-                                : 'bg-[#141B29] border-border-subtle text-[#CBD5E1] hover:border-[#334155]'
+                                : 'bg-[#141B29] border-control-border text-[#CBD5E1] hover:border-control-border-hover'
                           }`}
                         >
                           <div className="flex items-center justify-between text-[11px]">
@@ -335,7 +335,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           <div className="mt-1.5 h-1.5 bg-[#07090E] rounded overflow-hidden">
                             <div
                               className={`h-full ${
-                                isZeroed ? 'bg-[#F43F5E]' : h.health === 'low' ? 'bg-[#F59E0B]' : 'bg-[#06B6D4]'
+                                isZeroed ?'bg-[#F43F5E]' : h.health === 'low' ? 'bg-[#F59E0B]' : 'bg-[#06B6D4]'
                               }`}
                               style={{ width: `${Math.min(100, (h.l2 / maxHeadL2) * 100)}%` }}
                             />

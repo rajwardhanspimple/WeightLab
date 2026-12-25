@@ -465,7 +465,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
           <button
             type="button"
             onClick={handleExportAuditJson}
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-mono text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
             title="Download full MoE health & spectral audit as JSON"
           >
             <Download className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
@@ -650,9 +650,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             disabled={scanLoading}
             onClick={() => void runDeepScan()}
             aria-label="Re-run deep spectral scan on active expert"
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0 whitespace-nowrap"
+            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-mono text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0 whitespace-nowrap"
           >
-            <RefreshCw className={`w-3 h-3 ${scanLoading ? 'animate-spin text-[#22D3EE]' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`w-3 h-3 ${scanLoading ?'animate-spin text-[#22D3EE]' : ''}`} aria-hidden="true" />
             <span>{scanLoading ? 'Scanning' : 'Rescan'}</span>
           </button>
         </div>
@@ -692,7 +692,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">Effective Rank</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.effectiveRankRatio < 0.36 ? 'text-[#FDA4AF]' : 'text-[#22D3EE]'
+                    scan.effectiveRankRatio < 0.36 ?'text-[#FDA4AF]' : 'text-[#22D3EE]'
                   }`}
                 >
                   {(scan.effectiveRankRatio * 100).toFixed(0)}%
@@ -707,7 +707,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">NVFP4 Risk</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.quantRiskTier === 'high'
+                    scan.quantRiskTier ==='high'
                       ? 'text-[#FDA4AF]'
                       : scan.quantRiskTier === 'moderate'
                         ? 'text-[#FDE68A]'
@@ -725,7 +725,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">down_proj Crest</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.isSuperExpertCandidate ? 'text-[#FDE68A]' : 'text-[#F8FAFC]'
+                    scan.isSuperExpertCandidate ?'text-[#FDE68A]' : 'text-[#F8FAFC]'
                   }`}
                 >
                   {scan.downProjCrestFactor.toFixed(2)}×
@@ -739,7 +739,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">Kurtosis κ</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.excessKurtosis > 6.5 ? 'text-[#FDE68A]' : 'text-[#F8FAFC]'
+                    scan.excessKurtosis > 6.5 ?'text-[#FDE68A]' : 'text-[#F8FAFC]'
                   }`}
                 >
                   {scan.excessKurtosis.toFixed(2)}
@@ -753,7 +753,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">SwiGLU Dead</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.swigluDeadNeuronPct > 35 ? 'text-[#FDA4AF]' : 'text-[#34D399]'
+                    scan.swigluDeadNeuronPct > 35 ?'text-[#FDA4AF]' : 'text-[#34D399]'
                   }`}
                 >
                   {scan.swigluDeadNeuronPct.toFixed(0)}%
@@ -767,12 +767,12 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 type="button"
                 onClick={() => onSelectExpert(selectedLayer, scan.nearestTwinExpert)}
                 title={`Jump to closest sibling twin E${scan.nearestTwinExpert}`}
-                className="p-2 rounded bg-[#101521] hover:bg-[#141B29] border border-border-subtle text-left cursor-pointer"
+                className="p-2 rounded bg-[#101521] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover text-left cursor-pointer"
               >
                 <div className="text-[9px] text-[#94A3B8]">HOPE Twin</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    Math.abs(scan.nearestTwinCosine) > 0.72 ? 'text-[#FDE68A]' : 'text-[#34D399]'
+                    Math.abs(scan.nearestTwinCosine) > 0.72 ?'text-[#FDE68A]' : 'text-[#34D399]'
                   }`}
                 >
                   E{scan.nearestTwinExpert}
@@ -786,7 +786,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div className="text-[9px] text-[#94A3B8]">Harmony</div>
                 <div
                   className={`text-xs font-bold mt-0.5 ${
-                    scan.swigluEnergyHarmony < 0.35 ? 'text-[#FDA4AF]' : 'text-[#22D3EE]'
+                    scan.swigluEnergyHarmony < 0.35 ?'text-[#FDA4AF]' : 'text-[#22D3EE]'
                   }`}
                 >
                   {(scan.swigluEnergyHarmony * 100).toFixed(0)}%
@@ -818,7 +818,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                   <div key={idx} className="flex-1 h-full flex items-end">
                     <div
                       className={`w-full rounded-t-[1px] ${
-                        scan.spectralZone === 'rank_collapsed' || scan.spectralZone === 'dead_zero'
+                        scan.spectralZone ==='rank_collapsed' || scan.spectralZone === 'dead_zero'
                           ? 'bg-[#F43F5E]'
                           : idx === 0
                             ? 'bg-[#22D3EE]'
@@ -868,7 +868,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                       setAimerBusy(false);
                     }
                   }}
-                  className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#334155] text-[10px] font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+                  className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
                 >
                   {aimerBusy ? 'Scoring…' : 'Compute AIMER'}
                 </button>
@@ -894,7 +894,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                       setRouterBusy(false);
                     }
                   }}
-                  className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#334155] text-[10px] font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+                  className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
                 >
                   {routerBusy ? 'Analyzing…' : 'Router geometry'}
                 </button>
@@ -950,7 +950,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                       <span
                         title={`Evidence: ${f.evidence}`}
                         className={`ml-1.5 inline-block rounded px-1 py-px font-mono text-[9px] uppercase tracking-wide ${
-                          f.evidence === 'exact'
+                          f.evidence ==='exact'
                             ? 'bg-[#10B981]/15 text-[#6EE7B7] border border-[#10B981]/30'
                             : f.evidence === 'approximate'
                               ? 'bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/30'
@@ -1045,7 +1045,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             e.target.value = '';
             if (file) void handleByotFile(file);
           }}
-          className="block w-full text-[11px] font-mono text-[#CBD5E1] file:mr-2 file:px-2 file:py-1 file:rounded file:bg-[#141B29] file:hover:bg-[#1E293B] file:border file:border-[#334155] file:text-[10px] file:text-[#E2E8F0] file:cursor-pointer cursor-pointer"
+          className="block w-full text-[11px] font-mono text-[#CBD5E1] file:mr-2 file:px-2 file:py-1 file:rounded file:bg-[#141B29] file:hover:bg-[#1E293B] file:border file:border-control-border file:hover:border-control-border-hover file:text-[10px] file:text-[#E2E8F0] file:cursor-pointer cursor-pointer"
         />
         {byotError && (
           <InlineAlert severity="error" announceMode="none" className="px-2.5 py-1.5 text-[10.5px] font-mono leading-snug">
@@ -1087,12 +1087,12 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                   const v = e.target.valueAsNumber;
                   setByotPruneCount(Number.isFinite(v) ? v : 0);
                 }}
-                className="w-16 px-1.5 py-1 rounded bg-[#141B29] border border-[#334155] text-[11px] font-mono text-[#E2E8F0]"
+                className="w-16 px-1.5 py-1 rounded bg-[#141B29] border border-control-border hover:border-control-border-hover text-[11px] font-mono text-[#E2E8F0]"
               />
               <button
                 type="button"
                 onClick={handleSolveHope}
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#334155] text-[10px] font-medium text-[#E2E8F0] cursor-pointer"
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-medium text-[#E2E8F0] cursor-pointer"
               >
                 Solve HOPE
               </button>
@@ -1135,7 +1135,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             onClick={() => void runLayerBatchScan()}
             className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/45 text-[10.5px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0 whitespace-nowrap"
           >
-            <RefreshCw className={`w-3 h-3 ${layerScanProgress ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`w-3 h-3 ${layerScanProgress ?'animate-spin' : ''}`} aria-hidden="true" />
             <span>
               {layerScanProgress
                 ? `${layerScanProgress.done}/${layerScanProgress.total}`
@@ -1171,13 +1171,13 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               </div>
               <div>
                 <div className="text-[9px] text-[#94A3B8]">Super-Exp</div>
-                <div className={`font-bold ${layerDeepScan.superExpertIndices.length > 0 ? 'text-[#FDE68A]' : 'text-[#94A3B8]'}`}>
+                <div className={`font-bold ${layerDeepScan.superExpertIndices.length > 0 ?'text-[#FDE68A]' : 'text-[#94A3B8]'}`}>
                   {layerDeepScan.superExpertIndices.length}
                 </div>
               </div>
               <div>
                 <div className="text-[9px] text-[#94A3B8]">Quant Risk</div>
-                <div className={`font-bold ${layerDeepScan.meanQuantRiskScore >= 60 ? 'text-[#FDA4AF]' : 'text-[#34D399]'}`}>
+                <div className={`font-bold ${layerDeepScan.meanQuantRiskScore >= 60 ?'text-[#FDA4AF]' : 'text-[#34D399]'}`}>
                   {layerDeepScan.meanQuantRiskScore}/100
                 </div>
               </div>
@@ -1202,7 +1202,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                     pressed={isSel}
                     onClick={() => onSelectExpert(selectedLayer, r.expertIndex)}
                     className={`w-full px-2 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
-                      isSel ? 'bg-[#06B6D4]/15' : 'hover:bg-[#141B29]'
+                      isSel ?'bg-[#06B6D4]/15' : 'hover:bg-[#141B29]'
                     }`}
                   >
                     <span className="text-[#F8FAFC] font-semibold shrink-0">E{r.expertIndex}</span>
@@ -1241,7 +1241,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             <ToggleChip
               pressed={triageScope === 'layer'}
               onClick={() => setTriageScope('layer')}
-              className={`px-2 py-0.5 rounded border cursor-pointer ${
+              className={`px-2 py-0.5 rounded border cursor-pointer whitespace-nowrap ${
                 triageScope === 'layer'
                   ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
                   : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
@@ -1252,7 +1252,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             <ToggleChip
               pressed={triageScope === 'global'}
               onClick={() => setTriageScope('global')}
-              className={`px-2 py-0.5 rounded border cursor-pointer ${
+              className={`px-2 py-0.5 rounded border cursor-pointer whitespace-nowrap ${
                 triageScope === 'global'
                   ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
                   : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
@@ -1280,7 +1280,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               className={`py-1 px-1 rounded border cursor-pointer whitespace-nowrap truncate ${
                 triageCategory === cat.id
                   ? 'bg-[#141B29] border-[#06B6D4]/55 text-[#F8FAFC]'
-                  : 'bg-[#0B0F17] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                  : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat.label}
@@ -1308,7 +1308,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div
                   key={`${m.layerIndex}:${m.expertIndex}`}
                   className={`px-2.5 py-2 space-y-1 transition-colors ${
-                    isSel ? 'bg-[#06B6D4]/12' : 'hover:bg-[#141B29]'
+                    isSel ?'bg-[#06B6D4]/12' : 'hover:bg-[#141B29]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
@@ -1327,7 +1327,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => void onCopyExpert(m.layerIndex, m.expertIndex)}
-                          className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer"
                         >
                           <ClipboardCopy className="w-2.5 h-2.5" aria-hidden="true" />
                           <span>Copy</span>

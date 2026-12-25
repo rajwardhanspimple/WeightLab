@@ -92,13 +92,13 @@ export function TopBar({
           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
             isHighContrast
               ? 'bg-[#06B6D4]/20 border-[#22D3EE] text-[#F8FAFC] hover:bg-[#06B6D4]/30'
-              : 'bg-[#141B29] border-[#475569] text-[#E2E8F0] hover:border-[#06B6D4]'
+              : 'bg-[#141B29] border-control-border text-[#E2E8F0] hover:border-[#06B6D4]'
           }`}
         >
           <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
           <span>High Contrast</span>
         </button>
-        <button type="button" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-[#334155] text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <button type="button" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
         {readOnlyAtlas?<span data-testid="readonly-atlas-status" className="text-xs px-3 py-2 rounded-md border border-slate-600 text-slate-300 whitespace-nowrap">Read-only atlas</span>:<button
           type="button"
           data-testid="btn-open-export"

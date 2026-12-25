@@ -1386,7 +1386,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1400,7 +1400,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
@@ -1496,7 +1496,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="min-h-6 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>

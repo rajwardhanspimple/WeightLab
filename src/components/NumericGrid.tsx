@@ -473,7 +473,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     onKeyDown={(e) => handleCellKeyDown(e, r, c, val)}
                     className={`flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
                       isSelected
-                        ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
+                        ?'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                         : isBlast
                           ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
                           : isModified

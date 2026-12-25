@@ -83,7 +83,7 @@ export function MoexContractReference({ sourceId, receiverId }: { sourceId: stri
       </header>
       <label className="block max-w-md space-y-1 text-xs text-[#CBD5E1]">
         <span>Documented representation</span>
-        <select value={referenceId} onChange={event => setReferenceId(event.target.value)} className="block w-full min-w-0 rounded border border-[#334155] bg-[#080E18] px-3 py-2 text-xs text-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE]">
+        <select value={referenceId} onChange={event => setReferenceId(event.target.value)} className="block w-full min-w-0 rounded border border-control-border hover:border-control-border-hover bg-[#080E18] px-3 py-2 text-xs text-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#22D3EE]">
           <option value="">Unknown / choose archived reference</option>
           {MOEX_REPRESENTATION_REFERENCES.map(reference => <option key={reference.id} value={reference.id}>{reference.label}</option>)}
         </select>

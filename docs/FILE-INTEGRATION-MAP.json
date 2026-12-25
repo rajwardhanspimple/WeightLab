@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 41357,
-          "sha": "5a9909b78b761a80f66c3880004cfd9af79ec2db"
+          "size": 41477,
+          "sha": "fe6fb3daea11f28ae08d16c7cbdcb1b4ba2fd469"
         }
       ]
     },
@@ -10429,8 +10429,8 @@
         {
           "path": "src/components/AblationWorkspace.tsx",
           "mode": "100644",
-          "size": 18602,
-          "sha": "45124da16c4821075ec4b8ef89dbf2c845517031"
+          "size": 18658,
+          "sha": "8d3f55dd737b78b559021c34112fd7d3d7a7f70e"
         }
       ]
     },
@@ -10446,8 +10446,8 @@
         {
           "path": "src/components/ArchitectureGraph.tsx",
           "mode": "100644",
-          "size": 16541,
-          "sha": "6529776e95ea3542ed9798a1a9332fee859b01c8"
+          "size": 16576,
+          "sha": "ebb188aa0362faf2938f0c0d684b8bf971e74cce"
         }
       ]
     },
@@ -10463,8 +10463,8 @@
         {
           "path": "src/components/ComparativeExpertProfileView.tsx",
           "mode": "100644",
-          "size": 52854,
-          "sha": "52b775eb6253ab9f58e592a93b6604c3717801e9"
+          "size": 53077,
+          "sha": "b759425d940f78675d6af87097bb7c745ee0c26e"
         }
       ]
     },
@@ -10480,8 +10480,8 @@
         {
           "path": "src/components/DiffMergeWorkspace.tsx",
           "mode": "100644",
-          "size": 18852,
-          "sha": "19dfab44caf163abe554dc013a4adad2fcd9d67f"
+          "size": 19007,
+          "sha": "59ac7f40e1519c28d26234c845f4c85889f74831"
         }
       ]
     },
@@ -10497,8 +10497,8 @@
         {
           "path": "src/components/DistributionView.tsx",
           "mode": "100644",
-          "size": 15495,
-          "sha": "ea1345f9bce91a1c5fd593d9e204fb94b9f1e1bb"
+          "size": 15564,
+          "sha": "8fe97ab9eea9f130509d316ac3c32d5e6c42d1fd"
         }
       ]
     },
@@ -10514,8 +10514,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 31992,
-          "sha": "3fda1b1a09696799a545250ff6e8e8889b6ed677"
+          "size": 32163,
+          "sha": "e3c00d2fa63bd7b641a3106e63c9b6b1558a78ec"
         }
       ]
     },
@@ -10531,8 +10531,8 @@
         {
           "path": "src/components/GradientsWorkspace.tsx",
           "mode": "100644",
-          "size": 23862,
-          "sha": "ed282f420763ae9055f628019ac4ebc439178d01"
+          "size": 24295,
+          "sha": "80cfda219166f439c67687f89987b1ffe4cf42d2"
         }
       ]
     },
@@ -10548,8 +10548,8 @@
         {
           "path": "src/components/HeatmapCanvas.tsx",
           "mode": "100644",
-          "size": 33129,
-          "sha": "caf8a4158337368b265c38a5b6594c3086c19897"
+          "size": 33234,
+          "sha": "6938ab8dc85af84fddf8c022694fe08babc02f9f"
         }
       ]
     },
@@ -10582,8 +10582,8 @@
         {
           "path": "src/components/LayerAlignmentMapView.tsx",
           "mode": "100644",
-          "size": 50626,
-          "sha": "2b2d466f99f4b1314d41a1e42bb6223914dfccbe"
+          "size": 50850,
+          "sha": "61854c553477a10e04886aee410353bcdca09a56"
         }
       ]
     },
@@ -10599,8 +10599,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 21916,
-          "sha": "30472b7600dfd4bcdb81af7b8817b1575648f23a"
+          "size": 22050,
+          "sha": "6b21649a94b067cfea0a77217d61fac0cfe6b43e"
         }
       ]
     },
@@ -10616,8 +10616,8 @@
         {
           "path": "src/components/MetadataLedgerWorkspace.tsx",
           "mode": "100644",
-          "size": 29636,
-          "sha": "70169a62dff2580ab990a1c8b851ba84068305f2"
+          "size": 29947,
+          "sha": "36f377b00258eee6b196e22b9462894bfe60ac27"
         }
       ]
     },
@@ -10633,8 +10633,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 73102,
-          "sha": "8257dff8495e158a71b260f6f5f07992c8255d17"
+          "size": 73277,
+          "sha": "ea7cbfefcaf2dbbac20e00e7d5452f71088fe9de"
         }
       ]
     },
@@ -10650,8 +10650,8 @@
         {
           "path": "src/components/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 66338,
-          "sha": "b954846bec2daa229f37275cadbec81b6d5d1a9b"
+          "size": 66734,
+          "sha": "8bef71e47ebf913de1e318b356e5fdc01be2c6ab"
         }
       ]
     },
@@ -10667,8 +10667,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 38815,
-          "sha": "6ff13a5ef99a3d4a2eec49931086695edebbbd19"
+          "size": 39283,
+          "sha": "3ea3b52f4f38076f72680cdf487fedfe3ce56bc0"
         }
       ]
     },
@@ -10684,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 114879,
-          "sha": "ad335feb1fd343a725ef19c8d8a8b077267b05df"
+          "size": 115844,
+          "sha": "6f62a5d9be71d4cfaa870cdd1f67156f48c0094b"
         }
       ]
     },
@@ -10701,8 +10701,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 42212,
-          "sha": "ce09013b3fb2dd3e67e57d18cd0478c54a911552"
+          "size": 42718,
+          "sha": "8c6e642861a43ca349203cf3fda2a5fc46d168a3"
         }
       ]
     },
@@ -10718,8 +10718,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 22444,
-          "sha": "2acbd1b9cc32192cf165c0030523bfdaa3f0e3af"
+          "size": 22443,
+          "sha": "83b354e38d6c4ecf8921f65ba5114b82ee54d8d0"
         }
       ]
     },
@@ -10735,8 +10735,8 @@
         {
           "path": "src/components/ProjectDocsViewer.tsx",
           "mode": "100644",
-          "size": 10212,
-          "sha": "78cca0c5f0ac24ab5edf2353a9940849e8ad46a2"
+          "size": 10211,
+          "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a"
         }
       ]
     },
@@ -10752,8 +10752,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 44494,
-          "sha": "d0a852e64d05d390f6fa8d9ef1c78a2c6519a81c"
+          "size": 45161,
+          "sha": "437e1dbf4fd6c51fdd6fa7024ed1ca6c92dffbe4"
         }
       ]
     },
@@ -10769,8 +10769,8 @@
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 34375,
-          "sha": "86acaf2d08795faa46a43906e5802e489828c3b2"
+          "size": 34409,
+          "sha": "7d0f5c36f653cf5bb1b8bfc56eaa08d11e48252f"
         }
       ]
     },
@@ -10786,8 +10786,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 52117,
-          "sha": "14d9885b0b1d2a2733ca500449172e86a5a410c6"
+          "size": 52114,
+          "sha": "2fda3788f0810e9e5f3d4642823c28e531740a77"
         }
       ]
     },
@@ -10803,8 +10803,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 60514,
-          "sha": "cc39848b293f5e17c54f165154f3e2a069d006c3"
+          "size": 60562,
+          "sha": "1c1c7f5a35b2962e2a3f174213236ab258448832"
         }
       ]
     },
@@ -10820,8 +10820,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 73363,
-          "sha": "0bc637cb5cdd05f399990b6d1be3849c92982a8e"
+          "size": 73637,
+          "sha": "e77bacc0c4f7affb207679fb19d8de6e237c79b5"
         }
       ]
     },
@@ -10837,8 +10837,8 @@
         {
           "path": "src/components/Scene3DTensorEditor.tsx",
           "mode": "100644",
-          "size": 46418,
-          "sha": "25a9a3131dbfefcf24227bc57002763375903ea0"
+          "size": 46497,
+          "sha": "9d828ac4645d4569ea2628eb42a1271c67f28231"
         }
       ]
     },
@@ -10854,8 +10854,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 6965,
-          "sha": "8c6e5f8593494727a71d6a31494251e7115cd2e6"
+          "size": 6975,
+          "sha": "0deccba00557c659550e25e3d937f40510c5b49b"
         }
       ]
     },
@@ -12044,8 +12044,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 2288,
-          "sha": "ea4f8322c1ce2ad3518ec94d23493f8d0eee6d94"
+          "size": 3750,
+          "sha": "e9a72996eea1b148e71d8ff4feed34e1162e0289"
         }
       ]
     },
@@ -12378,20 +12378,20 @@
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 10831,
-      "sha": "844cd9f1922fd03da08fcff8d2a98546ab16db55"
+      "size": 10874,
+      "sha": "725a39e6e87c0d55b7a8bd463ac026a306865600"
     },
     {
       "path": "src/components/MoexContractReference.tsx",
       "mode": "100644",
-      "size": 6824,
-      "sha": "17867eaae9f5c411ba92330d34a72ac5d991c0ec"
+      "size": 6863,
+      "sha": "f3a5154f0f1997570ff8087d1f04b9eec2a778ea"
     },
     {
       "path": "src/components/PhysicalLayerGrid.tsx",
       "mode": "100644",
-      "size": 6970,
-      "sha": "e7d168409dba76d6f81429d692d04894b9173254"
+      "size": 7009,
+      "sha": "54a4bdf05384d00167f2dcd38b49b37d66440c6e"
     },
     {
       "path": "src/components/PhysicalMoEWorkspace.tsx",
@@ -12936,14 +12936,14 @@
     {
       "path": "src/components/ui/ActionButton.tsx",
       "mode": "100644",
-      "size": 1389,
-      "sha": "34136e001c6f3222e62a40a1fb34194093ab50c7"
+      "size": 1424,
+      "sha": "ce79090addc38390ce087fe443d7708d02d9e467"
     },
     {
       "path": "src/components/ui/ChipButton.tsx",
       "mode": "100644",
-      "size": 936,
-      "sha": "4528ee3d88637b07f825d4c32f7d06bf3bbb52cb"
+      "size": 971,
+      "sha": "c89fc9cc8e050227e61a945e8bf682f571df5998"
     },
     {
       "path": "src/components/ui/IconButton.tsx",

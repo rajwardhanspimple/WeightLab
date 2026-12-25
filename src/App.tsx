@@ -448,7 +448,7 @@ function AppShell() {
                   <button
                     type="button"
                     onClick={cancelActiveLoad}
-                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     Cancel
                   </button>
@@ -516,7 +516,7 @@ function AppShell() {
                         aria-label="Colormap palette"
                         value={colormap}
                         onChange={(e) => setColormap(e.target.value as ColormapName)}
-                        className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+                        className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
                       >
                         <option value="coolwarm">Coolwarm</option>
                         <option value="cyan_amber">Cyan-Amber</option>
@@ -528,7 +528,7 @@ function AppShell() {
                         disabled={journal.length === 0}
                         title="Undo (Ctrl+Z)"
                         aria-label="Undo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35"
+                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
                       >
                         <Undo2 className="w-3.5 h-3.5" />
                       </button>
@@ -538,7 +538,7 @@ function AppShell() {
                         disabled={redoStack.length === 0}
                         title="Redo (Ctrl+Y)"
                         aria-label="Redo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35"
+                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
                       >
                         <Redo2 className="w-3.5 h-3.5" />
                       </button>
@@ -882,7 +882,7 @@ function AppShell() {
         <div
           data-testid="app-toast"
           className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
-            toast.kind === 'error'
+            toast.kind ==='error'
               ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
               : toast.kind === 'warn'
                 ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'

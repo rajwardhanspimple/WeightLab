@@ -448,7 +448,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           setTargetFormat(e.target.value as 'gguf' | 'safetensors' | 'onnx' | 'npy');
                           setExportArtifact(null);
                         }}
-                        className="w-full bg-[#07090E] border border-border-subtle rounded px-2.5 py-2 text-[#F8FAFC]"
+                        className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2.5 py-2 text-[#F8FAFC]"
                       >
                         <option value="gguf">GGUF v3 (.gguf)</option>
                         <option value="safetensors">SafeTensors (.safetensors)</option>
@@ -490,7 +490,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     <div
                       className={`p-3 rounded border space-y-1 text-xs font-mono ${
                         structureBlocked
-                          ? 'bg-[#F43F5E]/15 border-[#F43F5E]/50 text-[#FDA4AF]'
+                          ?'bg-[#F43F5E]/15 border-[#F43F5E]/50 text-[#FDA4AF]'
                           : 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FDE68A]'
                       }`}
                     >
@@ -539,7 +539,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                       <div className="flex items-center justify-between">
                         <span className="font-semibold flex items-center gap-1.5 text-[#F8FAFC]">
                           <CheckCircle2
-                            className={`w-4 h-4 ${exportArtifact.report.passed ? 'text-[#10B981]' : 'text-[#F43F5E]'}`}
+                            className={`w-4 h-4 ${exportArtifact.report.passed ?'text-[#10B981]' : 'text-[#F43F5E]'}`}
                           />
                           {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed · Save blocked'}
                           {exportArtifact.report.isStreamingExport && (
@@ -609,7 +609,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     className={`px-3 py-1 rounded border ${
                       wmapRes === r
                         ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                        : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                        : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                     }`}
                   >
                     {r}×{r}
@@ -680,9 +680,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   pressed={meshTarget === 'tensor'}
                   onClick={() => setMeshTarget('tensor')}
                   className={`p-3 rounded border text-left ${
-                    meshTarget === 'tensor'
+                    meshTarget ==='tensor'
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                   }`}
                 >
                   <div className="font-semibold">Active Tensor Terrain</div>
@@ -692,9 +692,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   pressed={meshTarget === 'full_model'}
                   onClick={() => setMeshTarget('full_model')}
                   className={`p-3 rounded border text-left ${
-                    meshTarget === 'full_model'
+                    meshTarget ==='full_model'
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                   }`}
                 >
                   <div className="font-semibold">Full 3D Model Stack</div>
@@ -716,7 +716,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => handleExportMesh('ply')}
-                  className="px-4 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                  className="px-4 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export Vertex-Colored .ply

@@ -953,7 +953,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                   onClick={() => setViewMode(m.id)}
                   className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
                     viewMode === m.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -967,7 +967,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                 type="button"
                 onClick={() => setClickMode('inspect')}
                 className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer ${
-                  clickMode === 'inspect'
+                  clickMode ==='inspect'
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -981,7 +981,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                 disabled={isReadOnly}
                 onClick={() => setClickMode('flip')}
                 className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
-                  clickMode === 'flip'
+                  clickMode ==='flip'
                     ? 'bg-[#F59E0B]/25 text-[#FBBF24]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -1058,10 +1058,10 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                     }}
                     className={`w-6 h-6 rounded border text-[11px] font-bold flex flex-col items-center justify-center leading-none transition-colors cursor-pointer disabled:opacity-40 ${
                       isSel
-                        ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
+                        ?'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
                         : isOne
                           ? 'border-[#06B6D4]/60 bg-[#06B6D4]/15 text-[#22D3EE] hover:bg-[#06B6D4]/30'
-                          : 'border-border-subtle bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-[#334155]'
+                          : 'border-control-border bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-control-border-hover'
                     }`}
                     title={`Click to flip ${bitLabel} (${bitChar} → ${isOne ? '0' : '1'})`}
                   >
@@ -1085,12 +1085,12 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly}
               value={hexDraft}
               onChange={(e) => setHexDraft(e.target.value.toUpperCase())}
-              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-border-subtle text-[#34D399] text-center uppercase focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-control-border hover:border-control-border-hover text-[#34D399] text-center uppercase focus:border-[#06B6D4] disabled:opacity-40"
             />
             <button
               type="submit"
               disabled={isReadOnly}
-              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#334155] text-[#E2E8F0] cursor-pointer disabled:opacity-40"
+              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] cursor-pointer disabled:opacity-40"
             >
               Patch
             </button>
@@ -1108,7 +1108,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
               value={floatDraft}
               onChange={(e) => setFloatDraft(e.target.value)}
-              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-border-subtle text-[#E2E8F0] tabular-nums focus:outline-none focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-control-border hover:border-control-border-hover text-[#E2E8F0] tabular-nums focus:border-[#06B6D4] disabled:opacity-40"
             />
             <button
               type="submit"

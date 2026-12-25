@@ -575,7 +575,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer ${
               tool === 'inspect'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
             }`}
           >
             <MousePointerClick className="w-3.5 h-3.5" aria-hidden="true" />
@@ -592,7 +592,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               tool === 'slice'
                 ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
             }`}
           >
             <SquareDashedMousePointer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -628,7 +628,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                     outerIndex: Math.max(0, Math.min(outerSize - 1, Number(e.target.value) || 0)),
                   })
                 }
-                className="w-14 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[#F8FAFC]"
+                className="w-14 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[#F8FAFC]"
               />
             </label>
           )}

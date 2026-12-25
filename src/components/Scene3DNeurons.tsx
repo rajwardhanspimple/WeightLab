@@ -1379,7 +1379,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#F8FAFC] font-semibold tracking-tight">
             STORED MATRIX CONNECTIVITY · {activeShapeLabel.toUpperCase()}
           </span>
-          <span className={`whitespace-nowrap ${sceneData.hasExactWeightData ? 'text-[#22D3EE]' : 'text-[#F59E0B]'}`}>
+          <span className={`whitespace-nowrap ${sceneData.hasExactWeightData ?'text-[#22D3EE]' : 'text-[#F59E0B]'}`}>
             {sceneData.hasExactWeightData?'OWN DECODED COEFFICIENTS':'NO FINITE OWN COEFFICIENTS'}
           </span>
         </div>
@@ -1472,7 +1472,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(src.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {src.layerTag} {src.bank.toUpperCase()} #{src.neuronIndex}
@@ -1502,7 +1502,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(dst.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {dst.layerTag} {dst.bank.toUpperCase()} #{dst.neuronIndex}
@@ -1521,7 +1521,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               <button
                 type="button"
                 onClick={() => setCameraPreset('focus')}
-                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Crosshair className="w-3 h-3 text-[#22D3EE]" />
                 <span>Focus</span>
@@ -1562,7 +1562,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <button
             type="button"
             onClick={() => setDockExpanded(true)}
-            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-border-subtle hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-control-border hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
           >
             <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" />
             <span>Matrix controls</span>
@@ -1575,7 +1575,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 type="button"
                 onClick={() => setLayoutMode('stack')}
                 className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'stack'
+                  layoutMode ==='stack'
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -1587,7 +1587,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 type="button"
                 onClick={() => setLayoutMode('exploded')}
                 className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'exploded'
+                  layoutMode ==='exploded'
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -1602,7 +1602,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               title="Choose a visual shape; storage edges unchanged"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1617,7 +1617,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               title="Declared stored coefficient scopes and bounded pages"
               value={sceneData.effectiveSynapseScope}
               onChange={(e) => setSynapseScopeOverride(e.target.value as NeuronSynapseScope)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="exact-all">All matrix pages</option>
               <option value="exact-layer">Physical group</option>
@@ -1625,8 +1625,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               <option value="exact-neuron">Incident axis</option>
             </select>
 
-            {(()=>{const t=model.tensors.find(t=>t.name===selectedTensorName);const n=t?getMatrixDims(t.logicalShape).outerDims.reduce((a,b)=>a*b,1):1;return n>1?<label className="flex items-center gap-1 shrink-0">Outer <input aria-label="Stored matrix outer index" type="number" min={0} max={n-1} value={Math.min(n-1,selectedOuterIndex)} onChange={e=>{setSynapseScopeOverride("exact-matrix");setSynapsePage(0);onSelectCell(0,0,Math.max(0,Math.min(n-1,Number(e.target.value)||0)));}} className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"/></label>:null;})()}
-            {sceneData.effectiveSynapseScope==="exact-neuron"&&(()=>{const t=model.tensors.find(x=>x.name===selectedTensorName);if(!t)return null;const d=getMatrixDims(t.logicalShape),axis=selectedAxis?.axis??"row",index=selectedAxis?.index??0;const choose=(a:"row"|"column",n:number)=>{const max=a==="row"?d.rows:d.cols,idx=Math.max(0,Math.min(max-1,Math.floor(n)||0));setSelectedAxis({tensorName:t.name,outerIndex:selectedOuterIndex,axis:a,index:idx});onSelectCell(a==="row"?idx:0,a==="column"?idx:0,selectedOuterIndex);};return <div className="flex items-center gap-1 shrink-0"><select aria-label="Stored incident axis" value={axis} onChange={e=>choose(e.target.value as "row"|"column",0)} className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"><option value="row">Row</option><option value="column">Column</option></select><input aria-label="Stored incident index" type="number" min={0} max={(axis==="row"?d.rows:d.cols)-1} value={index} onChange={e=>choose(axis,Number(e.target.value))} className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"/></div>;})()}
+            {(()=>{const t=model.tensors.find(t=>t.name===selectedTensorName);const n=t?getMatrixDims(t.logicalShape).outerDims.reduce((a,b)=>a*b,1):1;return n>1?<label className="flex items-center gap-1 shrink-0">Outer <input aria-label="Stored matrix outer index" type="number" min={0} max={n-1} value={Math.min(n-1,selectedOuterIndex)} onChange={e=>{setSynapseScopeOverride("exact-matrix");setSynapsePage(0);onSelectCell(0,0,Math.max(0,Math.min(n-1,Number(e.target.value)||0)));}} className="w-16 bg-[#111827] border border-control-border hover:border-control-border-hover text-[#22D3EE] px-1 rounded"/></label>:null;})()}
+            {sceneData.effectiveSynapseScope==="exact-neuron"&&(()=>{const t=model.tensors.find(x=>x.name===selectedTensorName);if(!t)return null;const d=getMatrixDims(t.logicalShape),axis=selectedAxis?.axis??"row",index=selectedAxis?.index??0;const choose=(a:"row"|"column",n:number)=>{const max=a==="row"?d.rows:d.cols,idx=Math.max(0,Math.min(max-1,Math.floor(n)||0));setSelectedAxis({tensorName:t.name,outerIndex:selectedOuterIndex,axis:a,index:idx});onSelectCell(a==="row"?idx:0,a==="column"?idx:0,selectedOuterIndex);};return <div className="flex items-center gap-1 shrink-0"><select aria-label="Stored incident axis" value={axis} onChange={e=>choose(e.target.value as "row"|"column",0)} className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded text-[#22D3EE]"><option value="row">Row</option><option value="column">Column</option></select><input aria-label="Stored incident index" type="number" min={0} max={(axis==="row"?d.rows:d.cols)-1} value={index} onChange={e=>choose(axis,Number(e.target.value))} className="w-16 bg-[#111827] border border-control-border hover:border-control-border-hover rounded text-[#22D3EE]"/></div>;})()}
             {/* Exact Contiguous Synapse Page Stepper (only when scope exceeds single-pass 200K slice) */}
             {sceneData.totalSynapsePages > 1 && (
               <div className="flex items-center gap-0.5 bg-[#111827] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 tabular-nums">
@@ -1674,7 +1674,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                   }}
                   className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
                     connFilter === opt.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1705,7 +1705,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               className={`px-1 py-0.5 rounded border flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 pulseActive
                   ? 'bg-[#10B981]/20 border-[#10B981]/55 text-[#34D399]'
-                  : 'bg-[#111827] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                  : 'bg-[#111827] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
               title="Decorative highlight moving along stored coefficient links; not signal propagation"
             >
