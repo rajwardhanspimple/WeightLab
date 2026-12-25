@@ -106,11 +106,14 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       }`}
     >
       {/* Model Selector & File Loader */}
+      <h2 className="sr-only">Model Explorer</h2>
       <div className="p-3.5 border-b border-border-subtle space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
-            Active Checkpoint
-          </label>
+          <h3 className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
+              Active Checkpoint
+            </label>
+          </h3>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -224,15 +227,17 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {/* Read-only stored segment map */}
       {model && byteMapScope && model.byteMapSegments.length > 0 && (
         <div className="border-b border-border-subtle">
-          <button
-            type="button"
-            onClick={() => setShowByteMap((v) => !v)}
-            aria-expanded={showByteMap}
-            className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
-          >
-            <span>{byteMapScope.heading}</span>
-            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
-          </button>
+          <h3 className="m-0">
+            <button
+              type="button"
+              onClick={() => setShowByteMap((v) => !v)}
+              aria-expanded={showByteMap}
+              className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
+            >
+              <span>{byteMapScope.heading}</span>
+              {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
+            </button>
+          </h3>
           {showByteMap && (
             <div className="px-3.5 pb-3 space-y-1.5">
               <div className="text-[10px] text-[#94A3B8]" data-testid="byte-map-scope">Schematic widths, not to scale. {byteMapScope.detail}</div>

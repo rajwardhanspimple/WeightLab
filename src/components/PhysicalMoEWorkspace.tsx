@@ -13,7 +13,7 @@ function PhysicalMoEWorkspace({inventory,name,openOther}:{inventory:PhysicalMoEI
  const from=Math.floor(index/64)*64,to=Math.min(current.slots,from+64),allLayers=inventory.layers;
  async function copy(){const value={...inventory,sourceFile:name,selectedLayer:current.ordinal,selectedSlot:index};try{await navigator.clipboard.writeText(JSON.stringify(value,null,2));setCopyStatus("Descriptor receipt copied");}catch{setCopyStatus("Clipboard not available");}}
  const selectRow=(r:PhysicalMoERow)=>pick(r.role);
- return <main className="flex-1 min-w-0 overflow-y-auto bg-[#07090e] text-slate-200 p-4" data-testid="physical-moe-inventory">
+ return <div role="region" aria-label="Physical MoE Atlas" className="flex-1 min-w-0 overflow-y-auto bg-[#07090e] text-slate-200 p-4" data-testid="physical-moe-inventory">
   <div className="max-w-5xl mx-auto grid gap-4">
    <header className="border border-[#223745] rounded-xl bg-[#101823] p-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] uppercase tracking-[.2em] text-teal-300 font-semibold">Physical expert storage atlas</p><h1 className="text-xl font-semibold break-all mt-1">{name}</h1></div><button type="button" onClick={openOther} className="px-3 py-2 border rounded-md border-slate-600 text-xs">Open other file</button></div>
@@ -51,7 +51,7 @@ function PhysicalMoEWorkspace({inventory,name,openOther}:{inventory:PhysicalMoEI
    </section>
    <details className="text-xs text-slate-300 p-3 border border-slate-700 rounded-lg"><summary className="cursor-pointer">Evidence limits and supported workflows</summary><ul className="list-disc ml-4 mt-2 space-y-1">{inventory.limitations.map(v=><li key={v}>{v}</li>)}</ul></details>
   </div>
- </main>;
+ </div>;
 }
 
 /** Fresh read-only local entry. No model operation, patch, writer, legacy export or activation metric is invoked here. */

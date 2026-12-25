@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import { LeftExplorer } from './components/LeftExplorer';
 import { RightInspector } from './components/RightInspector';
+import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
+import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
@@ -224,8 +226,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [journal.length, redoStack.length, undo, redo,readOnlyLocalMoE]);
 
+  const skipTargets: SkipLinkTarget[] = [
+    { id: 'main-content', label: 'Skip to main content' },
+    ...(workspaceTab === 'studio' && !loadingMessage && model
+      ? [
+          { id: 'studio-canvas', label: 'Skip to visualization canvas' },
+          ...(visibleRight ? [{ id: 'studio-inspector', label: 'Skip to tensor inspector' }] : []),
+        ]
+      : []),
+  ];
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+      <SkipLinks targets={skipTargets} />
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
         activeTab={workspaceTab}
@@ -270,7 +283,7 @@ export default function App() {
       )}
 
       {/* Main Content Shell */}
-      <main className="flex-1 min-h-0 flex overflow-hidden">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -310,6 +323,7 @@ export default function App() {
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
             {workspaceTab === 'studio' && (
               <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden" data-testid="studio-pane-shell">
+                <WorkspaceHeader visuallyHidden title="Studio Tensor Workbench" />
                 <nav aria-label="Studio canvas and panels" className="h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 flex items-center gap-2 text-xs">
                   <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
                   <button type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
@@ -321,7 +335,13 @@ export default function App() {
                   <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>
                     <LeftExplorer store={store} />
                   </div>
-                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
+                <section
+                  id="studio-canvas"
+                  tabIndex={-1}
+                  aria-label="Studio visualization canvas"
+                  data-testid="studio-center-stage"
+                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden focus:outline-none"
+                >
                   {/* Studio Lens Bar */}
                   <div className="h-11 shrink-0 px-3 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">

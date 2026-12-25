@@ -3,6 +3,7 @@ import { BookOpen, Download, FileText, History, KeyRound, Plus, Redo2, RotateCcw
 import { JournalEntry, MetadataEntry, UnifiedModel } from '../core/types';
 import { ProjectDocsViewer } from './ProjectDocsViewer';
 import { ExpertEvidenceWorkspace } from './ExpertEvidenceWorkspace';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface MetadataLedgerWorkspaceProps {
   model: UnifiedModel;
@@ -176,66 +177,69 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="metadata-ledger-workspace">
       <div className="max-w-6xl mx-auto space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
-          <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-border-subtle rounded p-1">
-            <button
-              type="button"
-              onClick={() => setActiveView('ledger')}
-              data-testid="tab-metadata-ledger"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'ledger'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              Metadata & Ledger
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('progress')}
-              data-testid="tab-doc-progress"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'progress'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Progress.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('development')}
-              data-testid="tab-doc-development"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'development'
-                  ? 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Development.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('research')}
-              data-testid="tab-expert-evidence"
-              aria-pressed={activeView === 'research'}
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'research'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              Expert evidence
-            </button>
-          </div>
-          <span className="text-[11px] font-mono text-text-muted">
-            Local ledger, project documentation and read-only research evidence
-          </span>
-        </div>
+        <WorkspaceHeader
+          title="Metadata & Ledger"
+          icon={<KeyRound className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle="Local ledger, project documentation and read-only research evidence"
+          className="pb-3"
+          actions={
+            <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-border-subtle rounded p-1">
+              <button
+                type="button"
+                onClick={() => setActiveView('ledger')}
+                data-testid="tab-metadata-ledger"
+                className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
+                  activeView === 'ledger'
+                    ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                Metadata & Ledger
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('progress')}
+                data-testid="tab-doc-progress"
+                className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
+                  activeView === 'progress'
+                    ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                Progress.md
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('development')}
+                data-testid="tab-doc-development"
+                className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
+                  activeView === 'development'
+                    ? 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                Development.md
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('research')}
+                data-testid="tab-expert-evidence"
+                aria-pressed={activeView === 'research'}
+                className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
+                  activeView === 'research'
+                    ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                Expert evidence
+              </button>
+            </div>
+          }
+        />
 
         {activeView === 'progress' ? (
           <ProjectDocsViewer docKind="progress" />
