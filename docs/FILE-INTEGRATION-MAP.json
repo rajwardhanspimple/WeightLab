@@ -2063,8 +2063,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27267,
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
+        "size": 28458,
+        "sha": "3a093ac303f5be069b02ec5a710f1de4a1273a62"
       }
     },
     {
@@ -2865,8 +2865,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 43681,
+        "sha": "917957eecd228cd3aba7ab44a27472a6d7b6ab1a"
       }
     },
     {
@@ -2878,8 +2878,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8387,
+        "sha": "fe9b5f3a9e1b0bc77cb6bdd90fd24cf421c49c31"
       }
     },
     {
@@ -3080,7 +3080,13 @@
       "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
       "mode": "100644",
       "size": 2581,
-      "decision": "preserve-exact"
+      "decision": "updated-for-sharded-cow-and-moex-v2-reader",
+      "current": {
+        "path": "studio-native/src/granite-slot.inc",
+        "sha": "880adb182b48abc5a33e15a9767168482f84e883",
+        "mode": "100644",
+        "size": 6644
+      }
     },
     {
       "path": "studio-native/src/granite-tests.inc",
@@ -3239,8 +3245,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 69903,
-        "sha": "0c80da0ea3b760418dba5b11e058c62a9f3fb773"
+        "size": 71130,
+        "sha": "9e5d9afb1074567c2fe25965bd154f2bf15ef804"
       }
     },
     {
@@ -3467,8 +3473,8 @@
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
         "mode": "100644",
-        "size": 7859,
-        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+        "size": 11743,
+        "sha": "9ec03c4b269bf0be015bc19fd9590b7faa8783e0"
       }
     },
     {
@@ -3578,7 +3584,13 @@
       "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
       "mode": "100644",
       "size": 6491,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/router-dialog.inc",
+        "sha": "58571ffa4129f47f318e3be0dc77814801839c30",
+        "mode": "100644",
+        "size": 7616
+      }
     },
     {
       "path": "studio-native/src/router-factorial-core.inc",
@@ -3664,8 +3676,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 87441,
+        "sha": "f603b2625f6ab9e68ec14cce59ac7cd08527402a"
       }
     },
     {
@@ -3738,8 +3750,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 22056,
+        "sha": "9806f4a0bba8ced0ccd632a47980f4b86e7444ff"
       }
     },
     {
@@ -3747,14 +3759,26 @@
       "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b",
       "mode": "100644",
       "size": 6691,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/transfer-review.cpp",
+        "sha": "6a576085825fa7f54ba2a87841773dc7866e737f",
+        "mode": "100644",
+        "size": 7264
+      }
     },
     {
       "path": "studio-native/src/transfer-review.hpp",
       "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4",
       "mode": "100644",
       "size": 260,
-      "decision": "preserve-exact"
+      "decision": "preserve-updated",
+      "current": {
+        "path": "studio-native/src/transfer-review.hpp",
+        "sha": "fd6fcd6f0720340d6ea32bd634694a0a20e462d0",
+        "mode": "100644",
+        "size": 365
+      }
     },
     {
       "path": "studio-native/src/transfer-tests.inc",
@@ -3793,8 +3817,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32049,
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
+        "size": 33420,
+        "sha": "cae754867b70375d0661076a900fb4eb4d8f05e2"
       }
     },
     {
@@ -4562,8 +4586,8 @@
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
         "mode": "100644",
-        "size": 27267,
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2"
+        "size": 28458,
+        "sha": "3a093ac303f5be069b02ec5a710f1de4a1273a62"
       }
     },
     {
@@ -5558,8 +5582,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 43681,
+        "sha": "917957eecd228cd3aba7ab44a27472a6d7b6ab1a"
       }
     },
     {
@@ -5571,8 +5595,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8124,
-        "sha": "fe6aa030a13cecded3e7998b42f3aaf95dea9edb"
+        "size": 8387,
+        "sha": "fe9b5f3a9e1b0bc77cb6bdd90fd24cf421c49c31"
       }
     },
     {
@@ -5761,7 +5785,13 @@
       "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
       "mode": "100644",
       "size": 2581,
-      "decision": "exact-accepted-native"
+      "decision": "accepted-native-descendant; sharded CoW writer & quant staging",
+      "current": {
+        "path": "studio-native/src/granite-slot.inc",
+        "sha": "880adb182b48abc5a33e15a9767168482f84e883",
+        "mode": "100644",
+        "size": 6644
+      }
     },
     {
       "path": "studio-native/src/granite-tests.inc",
@@ -6068,8 +6098,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 69903,
-        "sha": "0c80da0ea3b760418dba5b11e058c62a9f3fb773"
+        "size": 71130,
+        "sha": "9e5d9afb1074567c2fe25965bd154f2bf15ef804"
       }
     },
     {
@@ -6317,8 +6347,8 @@
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
         "mode": "100644",
-        "size": 7859,
-        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+        "size": 11743,
+        "sha": "9ec03c4b269bf0be015bc19fd9590b7faa8783e0"
       }
     },
     {
@@ -6410,7 +6440,13 @@
       "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
       "mode": "100644",
       "size": 6491,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/router-dialog.inc",
+        "sha": "58571ffa4129f47f318e3be0dc77814801839c30",
+        "mode": "100644",
+        "size": 7616
+      }
     },
     {
       "path": "studio-native/src/router-factorial-core.inc",
@@ -6491,8 +6527,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 87441,
+        "sha": "f603b2625f6ab9e68ec14cce59ac7cd08527402a"
       }
     },
     {
@@ -6559,8 +6595,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 22056,
+        "sha": "9806f4a0bba8ced0ccd632a47980f4b86e7444ff"
       }
     },
     {
@@ -6568,14 +6604,26 @@
       "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b",
       "mode": "100644",
       "size": 6691,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/transfer-review.cpp",
+        "sha": "6a576085825fa7f54ba2a87841773dc7866e737f",
+        "mode": "100644",
+        "size": 7264
+      }
     },
     {
       "path": "studio-native/src/transfer-review.hpp",
       "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4",
       "mode": "100644",
       "size": 260,
-      "decision": "exact-accepted-native"
+      "decision": "updated-accepted-native",
+      "current": {
+        "path": "studio-native/src/transfer-review.hpp",
+        "sha": "fd6fcd6f0720340d6ea32bd634694a0a20e462d0",
+        "mode": "100644",
+        "size": 365
+      }
     },
     {
       "path": "studio-native/src/transfer-tests.inc",
@@ -6628,8 +6676,8 @@
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
         "mode": "100644",
-        "size": 32049,
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e"
+        "size": 33420,
+        "sha": "cae754867b70375d0661076a900fb4eb4d8f05e2"
       }
     },
     {
@@ -11347,8 +11395,8 @@
         {
           "path": "src/core/moex.test.ts",
           "mode": "100644",
-          "size": 21040,
-          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76"
+          "size": 31923,
+          "sha": "0637f89a90ba892b89f48392a99768241a4b5421"
         }
       ]
     },
@@ -11381,8 +11429,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 94802,
-          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
+          "size": 109376,
+          "sha": "af58c9bab299f4a48e11cf725f2ac71a1a971fdc"
         }
       ]
     },
@@ -12078,8 +12126,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 177927,
+          "sha": "a0aeb9948add25e827142af69cbc4c6d6f7cd090"
         }
       ]
     },
@@ -12354,8 +12402,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 5820,
+      "sha": "eefef51eebeb5583bdd251f966bc08257aa0e77c"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12824,6 +12872,27 @@
       "mode": "100644",
       "size": 13402,
       "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
+    },
+    {
+      "path": "studio-native/src/quant-transfer.inc",
+      "sha": "926d3255fbf4160f75ef2b89f18454aabf23bf32",
+      "mode": "100644",
+      "size": 12417,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
+    },
+    {
+      "path": "studio-native/src/sharded-cow.inc",
+      "sha": "72f7a5bdf6fa5a1b4d55b47b291796ecd1ca7094",
+      "mode": "100644",
+      "size": 13923,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
+    },
+    {
+      "path": "studio-native/src/sharded-cow-tests.inc",
+      "sha": "39b708c7c5883ab53b89794db159cdb95da481fe",
+      "mode": "100644",
+      "size": 54753,
+      "decision": "new-integration-file; sharded CoW SafeTensors writer & quant staging"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

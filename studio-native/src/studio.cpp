@@ -10,6 +10,7 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QDialogButtonBox>
 #include "exploded-layout.hpp"
 #include "atlas-scope-layout.hpp"
@@ -491,22 +492,49 @@ void MainWindow::chooseTransfer(){
     if(!model_||!binding_||model_->stale)return;
     const QString src=QFileDialog::getOpenFileName(this,"Select incoming expert archive",QString(),"WeightLab MOEX (*.moex)");
     if(src.isEmpty())return;
-    bool ok=false;const int slot=QInputDialog::getInt(this,"Target expert slot",QString("Replace the exact projections in a new copy of layer %1, expert:").arg(binding_->layer),0,0,binding_->count-1,1,&ok);
-    if(!ok)return;
-    auto plan=std::make_shared<TransferPlan>();const Binding binding=*binding_;const QString target=model_->path;
-    runJob("Comparing expert and target…",[=](const Progress&progress){*plan=transferExpert(src,target,binding,slot,{},{},progress);},
+    const Binding binding=*binding_;const QString target=model_->path;
+    const bool targetSharded=model_->format=="SafeTensors set";
+    QDialog options(this);options.setWindowTitle("Target expert slot");
+    auto*optLay=new QVBoxLayout(&options);
+    optLay->addWidget(label(QString("Replace the exact projections in a new copy of layer %1, expert:").arg(binding.layer)));
+    auto*slotBox=new QSpinBox(&options);slotBox->setRange(0,binding.count-1);slotBox->setValue(0);optLay->addWidget(slotBox);
+    auto*crossArchBox=new QCheckBox("Allow cross-architecture translated archive (skip same-lineage witness)",&options);
+    crossArchBox->setChecked(false);optLay->addWidget(crossArchBox);
+    QCheckBox*copyShardsBox=nullptr;
+    if(targetSharded){
+        copyShardsBox=new QCheckBox("Copy untouched shards independently (avoid hard links to source shards)",&options);
+        copyShardsBox->setChecked(false);optLay->addWidget(copyShardsBox);
+    }
+    auto*optButtons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&options);
+    connect(optButtons,&QDialogButtonBox::accepted,&options,&QDialog::accept);
+    connect(optButtons,&QDialogButtonBox::rejected,&options,&QDialog::reject);
+    optLay->addWidget(optButtons);
+    if(options.exec()!=QDialog::Accepted)return;
+    const int slot=slotBox->value();
+    const bool allowCrossArch=crossArchBox->isChecked();
+    const bool initialCopyUntouched=copyShardsBox&&copyShardsBox->isChecked();
+    auto plan=std::make_shared<TransferPlan>();
+    runJob("Comparing expert and target…",[=](const Progress&progress){*plan=transferExpert(src,target,binding,slot,{},{},progress,allowCrossArch,initialCopyUntouched);},
         [=](const QString&error){if(!error.isEmpty()){fail(error,false);return;}
         TransferReview review(*plan,QFileInfo(src).fileName(),QFileInfo(target).fileName(),this);
         if(review.exec()!=QDialog::Accepted||!plan->allowed)return;
-        auto output=QFileDialog::getSaveFileName(this,"Save new verified checkpoint",QFileInfo(target).completeBaseName()+QString("-expert-%1.safetensors").arg(slot),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
+        const bool copyUntouched=plan->sharded?review.copyUntouchedShards():false;
+        const QString defaultShardedDir=QDir::cleanPath(QFileInfo(QFileInfo(target).absolutePath()).absolutePath()+"/"+QFileInfo(QFileInfo(target).absolutePath()).fileName()+QString("-expert-%1").arg(slot));
+        auto output=plan->sharded
+            ?QFileDialog::getSaveFileName(this,"Choose new sharded output directory",defaultShardedDir,QString(),nullptr,QFileDialog::DontConfirmOverwrite)
+            :QFileDialog::getSaveFileName(this,"Save new verified checkpoint",QFileInfo(target).completeBaseName()+QString("-expert-%1.safetensors").arg(slot),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
         if(output.isEmpty())return;
         auto result=std::make_shared<TransferPlan>();const QString manifest=plan->manifest;
-        runJob("Staging a new checkpoint copy…",[=](const Progress&progress){*result=transferExpert(src,target,binding,slot,output,manifest,progress);},
+        runJob("Staging a new checkpoint copy…",[=](const Progress&progress){*result=transferExpert(src,target,binding,slot,output,manifest,progress,allowCrossArch,copyUntouched);},
           [=](const QString&problem){if(!problem.isEmpty()){fail(problem,false);return;}
              footer_->setText("Verified new checkpoint · originals and router unchanged");
-             QMessageBox receipt(QMessageBox::Information,"Checkpoint copy verified","New file: "+result->output+"\nSHA-256: "+result->outputSha+"\nNo training or quality claim.",QMessageBox::Ok,this);
+             const QJsonObject receiptJson=result->json();
+             const QString hardLinkNotice=receiptJson.value("hardLinkNotice").toString();
+             QString primaryText=(result->sharded?"New sharded directory: ":"New file: ")+result->output+"\nSHA-256: "+result->outputSha+"\nNo training or quality claim.";
+             if(!hardLinkNotice.isEmpty())primaryText+="\n\nWarning: "+hardLinkNotice;
+             QMessageBox receipt(QMessageBox::Information,"Checkpoint copy verified",primaryText,QMessageBox::Ok,this);
              receipt.setInformativeText("The old binding identifies the original file. The updated binding pins this output; it does not verify model behavior.");
-             receipt.setDetailedText(QString::fromUtf8(QJsonDocument(result->json()).toJson()));
+             receipt.setDetailedText(QString::fromUtf8(QJsonDocument(receiptJson).toJson()));
              auto*copyBinding=receipt.addButton("Copy updated binding JSON",QMessageBox::ActionRole);
              receipt.exec();if(receipt.clickedButton()==copyBinding){auto outBinding=binding.source;outBinding["sha256"]=result->outputSha;QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(outBinding).toJson(QJsonDocument::Indented)));}});
     });

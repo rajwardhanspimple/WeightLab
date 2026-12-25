@@ -16,6 +16,11 @@
 #include <algorithm>
 #include <limits>
 #include <cstring>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 namespace wl {
 namespace {
 constexpr U64 MiB=1024*1024, MaxHeader=64*MiB, MaxTensorCount=500000, MaxExactJson=9007199254740991ULL, MaxPortable=4ULL*1024*MiB;
@@ -149,19 +154,25 @@ Model ggufModel(QFile&f,Model m,const Progress&progress){
     U64 base=add(U64(f.pos()),align-1,"GGUF alignment")&~(align-1);require(base<=m.fileBytes&&base<=MaxHeader+MiB,"GGUF data start exceeds file or header budget");m.headerBytes=base;for(auto&t:m.tensors)t.offset=add(base,t.offset,t.name);
     validateRanges(m.tensors,base,m.fileBytes,false);return m;
 }
-struct Spec{QString role,dtype;QVector<U64>shape;U64 size=0,offset=0;QString hash;QString storedName={};};
+struct Spec{QString role,dtype;QVector<U64>shape;U64 size=0,offset=0;QString hash;QString storedName={};int shard=-1;QString shardName={};};
+constexpr auto TranslatedProfile="translated-swiglu-v1";
+bool isFp4Precision(const QString&p){return p=="NVFP4"||p=="FP4";}
+bool isQuantPrecision(const QString&p){return isFp4Precision(p)||p=="MXFP4";}
 QByteArray contract(const Binding&b){
-    return ordered({{"graph",serialize("bias-free-silu(gate)*up->down")},{"axes",serialize("out,in")},{"storage",serialize("row-major-le")},{"router",serialize(b.source["profile"]==ArchiveOnlyProfile?"source-description-only":"keep-target")},{"shared",serialize(b.source["profile"]==ArchiveOnlyProfile?"not-included":"keep-target")},{"quantization",serialize(b.precision=="NVFP4"?"e2m1-low-first+e4m3-block16+f32-weight-and-input-scales":"none")}});
+    const QString quant=isFp4Precision(b.precision)?"e2m1-low-first+e4m3-block16+f32-weight-and-input-scales":b.precision=="MXFP4"?"e2m1-low-first+e8m0-block32":"none";
+    return ordered({{"graph",serialize("bias-free-silu(gate)*up->down")},{"axes",serialize("out,in")},{"storage",serialize("row-major-le")},{"router",serialize(b.source["profile"]==ArchiveOnlyProfile?"source-description-only":"keep-target")},{"shared",serialize(b.source["profile"]==ArchiveOnlyProfile?"not-included":"keep-target")},{"quantization",serialize(quant)}});
 }
 Binding parseBinding(const QJsonObject&o){
     QStringList names{"schema","profile","checkpoint","revision","sha256","basisSha256","layer","expertIds","topK","hidden","intermediate","precision","layout","router"};fields(o,names);
-    require(o["schema"].toString()=="weightlab.binding/2"&&(o["profile"].toString()=="swiglu-v1"||o["profile"].toString()==ArchiveOnlyProfile),"Unsupported bound SwiGLU profile");
+    const QString prof=o["profile"].toString();
+    require(o["schema"].toString()=="weightlab.binding/2"&&(prof=="swiglu-v1"||prof==ArchiveOnlyProfile||prof==TranslatedProfile),"Unsupported bound SwiGLU profile");
     for(const auto&k:QStringList{"profile","checkpoint","revision","precision","layout","router"})require(QRegularExpression("^[a-zA-Z0-9_./:+@-]{1,180}$").match(o[k].toString()).hasMatch(),"Invalid binding field "+k);
     Binding b;b.source=o;b.sha=hexHash(o["sha256"]);hexHash(o["basisSha256"]);
     b.layer=int(integer(o["layer"],0,8191,"layer"));b.hidden=int(integer(o["hidden"],1,131072,"hidden"));b.intermediate=int(integer(o["intermediate"],1,131072,"intermediate"));
     auto e=o["expertIds"].toArray();b.count=e.size();require(b.count>=1&&b.count<=1024,"Invalid expert count");integer(o["topK"],1,b.count,"topK");for(int i=0;i<b.count;i++)require(integer(e[i],0,b.count-1,"expert id")==U64(i),"Noncanonical expert order");
-    b.precision=o["precision"].toString();b.layout=o["layout"].toString();require(QStringList{"F32","BF16","F16","NVFP4"}.contains(b.precision),"Unsupported portable precision");
-    require(QStringList{"split","stacked"}.contains(b.layout)&&(o["profile"]==ArchiveOnlyProfile?(o["router"]=="softmax-topk-no-renorm"&&b.precision!="NVFP4"):o["router"]=="softmax-topk-renorm"),"Unsupported graph/router layout");return b;
+    b.precision=o["precision"].toString();b.layout=o["layout"].toString();require(QStringList{"F32","BF16","F16","NVFP4","FP4","MXFP4"}.contains(b.precision),"Unsupported portable precision");
+    const bool routerOk=prof==ArchiveOnlyProfile?(o["router"]=="softmax-topk-no-renorm"&&!isQuantPrecision(b.precision)):(o["router"]=="softmax-topk-renorm"||o["router"]=="softmax-topk-no-renorm");
+    require(QStringList{"split","stacked","fused"}.contains(b.layout)&&routerOk,"Unsupported graph/router layout");return b;
 }
 QByteArray bindingBytes(const Binding &b){
     QVector<QPair<QString,QByteArray>> p;for(const auto&n:QStringList{"schema","profile","checkpoint","revision","sha256","basisSha256","layer","expertIds","topK","hidden","intermediate","precision","layout","router"})p.append({n,serialize(b.source[n])});return ordered(p);
@@ -170,7 +181,8 @@ QVector<Spec> specs(const Binding&b){
     QVector<Spec>out;auto put=[&](QString name,QString type,QVector<U64> dims){auto size=multiply(product(dims),safeType(type).unit,"portable projection");require(size&&size<=MaxPortable,"Portable chunk size exceeds limit");out<<Spec{name,type,dims,size,0,{}};};
     for(auto p:QStringList{"gate","up","down"}){
       U64 rows=p=="down"?b.hidden:b.intermediate, cols=p=="down"?b.intermediate:b.hidden;
-      if(b.precision=="NVFP4"){require(cols%16==0,"NVFP4 group alignment");put(p+".weight","U8",{rows,cols/2});put(p+".weight_scale","F8_E4M3",{rows,cols/16});put(p+".weight_scale_2","F32",{1});put(p+".input_scale","F32",{1});}
+      if(isFp4Precision(b.precision)){require(cols%16==0,"FP4/NVFP4 group alignment");put(p+".weight","U8",{rows,cols/2});put(p+".weight_scale","F8_E4M3",{rows,cols/16});put(p+".weight_scale_2","F32",{1});put(p+".input_scale","F32",{1});}
+      else if(b.precision=="MXFP4"){require(cols%32==0,"MXFP4 group alignment");put(p+".weight","U8",{rows,cols/2});put(p+".weight_scale","U8",{rows,cols/32});}
       else put(p+".weight",b.precision,{rows,cols});
     }return out;
 }
@@ -185,13 +197,95 @@ QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot,QVector<QVector<S
     auto first=map.lowerBound(prefix);if(first!=map.end()&&first.key().startsWith(prefix))return graniteSlot(m,b,slot,map,all);
     QString base="model.layers."+QString::number(b.layer)+".mlp.";QString routerName=base+"gate.weight";require(map.contains(routerName),"Missing exact router");auto router=map[routerName];
     require(router.shape==QVector<U64>{U64(b.count),U64(b.hidden)}&&QStringList{"F32","F16","BF16"}.contains(router.dtype),"Router axes/precision disagree with binding");
-    auto es=specs(b);QSet<QString> used{routerName};bool stacked=b.layout=="stacked";if(all)all->fill(es,b.count);
+    auto es=specs(b);QSet<QString> used{routerName};
+    auto shardBound=[&](const Tensor&t)->U64{return t.shard>=0?m.shards[t.shard].bytes:m.fileBytes;};
+    auto shardLabel=[&](const Tensor&t)->QString{return t.shard>=0?m.shards[t.shard].name:QString();};
+    auto findFirst=[&](const QStringList&candidates)->QString{for(const auto&c:candidates)if(map.contains(c))return c;return {};};
+    const QString fusedGateUp=findFirst({base+"experts.gate_up_proj.weight",base+"experts.gate_up_proj"});
+    const QString fusedDown=findFirst({base+"experts.down_proj.weight",base+"experts.down_proj"});
+    const bool isFused=(b.layout=="fused")||((b.layout=="stacked")&&!fusedGateUp.isEmpty()&&!fusedDown.isEmpty());
+    if(isFused){
+        require(!fusedGateUp.isEmpty()&&!fusedDown.isEmpty(),"Missing packed 3D fused gate_up_proj or down_proj tensor");
+        const QString guBase=fusedGateUp.endsWith(".weight")?fusedGateUp.left(fusedGateUp.size()-7):fusedGateUp;
+        const QString dnBase=fusedDown.endsWith(".weight")?fusedDown.left(fusedDown.size()-7):fusedDown;
+        used.insert(fusedGateUp);used.insert(fusedDown);
+        const bool isFp4=isFp4Precision(b.precision),isMx=b.precision=="MXFP4";
+        QString guScale,dnScale,guScale2,dnScale2,guInput,dnInput;
+        if(isFp4||isMx){
+            guScale=findFirst({guBase+".weight_scale",guBase+"_scale"});
+            dnScale=findFirst({dnBase+".weight_scale",dnBase+"_scale"});
+            require(!guScale.isEmpty()&&!dnScale.isEmpty(),"Missing fused quantized weight_scale sidecar");
+            used.insert(guScale);used.insert(dnScale);
+        }
+        if(isFp4){
+            guScale2=findFirst({guBase+".weight_scale_2",guBase+"_scale_2"});
+            dnScale2=findFirst({dnBase+".weight_scale_2",dnBase+"_scale_2"});
+            guInput=findFirst({guBase+".input_scale",guBase+"_input_scale"});
+            dnInput=findFirst({dnBase+".input_scale",dnBase+"_input_scale"});
+            require(!guScale2.isEmpty()&&!dnScale2.isEmpty()&&!guInput.isEmpty()&&!dnInput.isEmpty(),"Missing fused FP4 scale_2 or input_scale sidecar");
+            used.insert(guScale2);used.insert(dnScale2);used.insert(guInput);used.insert(dnInput);
+        }
+        const U64 e=b.count;
+        auto resolveFused=[&](int k){
+            auto parts=es;
+            for(auto&s:parts){
+                const bool isDown=s.role.startsWith("down.");
+                const bool isUp=s.role.startsWith("up.");
+                const QString suffix=s.role.mid(s.role.indexOf('.')+1);
+                const Tensor*t=nullptr;
+                if(suffix=="weight"){
+                    t=&map.constFind(isDown?fusedDown:fusedGateUp).value();
+                    const QVector<U64> expected=isDown?QVector<U64>{e,s.shape[0],s.shape[1]}:QVector<U64>{e,2*s.shape[0],s.shape[1]};
+                    require(t->dtype==s.dtype&&t->shape==expected&&t->bytes==multiply(isDown?e:2*e,s.size,"fused expert bytes"),"Fused weight tensor mismatch: "+t->name);
+                    s.offset=t->offset+(isDown?U64(k)*s.size:U64(k)*2*s.size+(isUp?s.size:0));
+                }else if(suffix=="weight_scale"){
+                    t=&map.constFind(isDown?dnScale:guScale).value();
+                    const QVector<U64> expected=isDown?QVector<U64>{e,s.shape[0],s.shape[1]}:QVector<U64>{e,2*s.shape[0],s.shape[1]};
+                    require(t->dtype==s.dtype&&t->shape==expected&&t->bytes==multiply(isDown?e:2*e,s.size,"fused scale bytes"),"Fused weight_scale mismatch: "+t->name);
+                    s.offset=t->offset+(isDown?U64(k)*s.size:U64(k)*2*s.size+(isUp?s.size:0));
+                }else if(suffix=="weight_scale_2"||suffix=="input_scale"){
+                    const QString&tName=suffix=="weight_scale_2"?(isDown?dnScale2:guScale2):(isDown?dnInput:guInput);
+                    t=&map.constFind(tName).value();
+                    require(t->dtype==s.dtype,"Fused scalar scale dtype mismatch: "+t->name);
+                    if(isDown){
+                        require((t->shape==QVector<U64>{e}||t->shape==QVector<U64>{e,1})&&t->bytes==multiply(e,s.size,"fused down scalar scale"),"Fused down scalar scale mismatch: "+t->name);
+                        s.offset=t->offset+U64(k)*s.size;
+                    }else{
+                        require((t->shape==QVector<U64>{e,2}||t->shape==QVector<U64>{e,2,1})&&t->bytes==multiply(2*e,s.size,"fused gate_up scalar scale"),"Fused gate_up scalar scale mismatch: "+t->name);
+                        s.offset=t->offset+U64(k)*2*s.size+(isUp?s.size:0);
+                    }
+                }else throw Error("Unexpected fused role: "+s.role);
+                s.storedName=t->name;s.shard=t->shard;s.shardName=shardLabel(*t);
+                const U64 bound=shardBound(*t);
+                require(s.offset<=bound&&s.size<=bound-s.offset,"Fused projection outside shard bounds: "+t->name);
+            }
+            return parts;
+        };
+        for(auto it=map.begin();it!=map.end();++it){
+            if(it.key().startsWith(base)&&!used.contains(it.key())){
+                const bool sharedOk=it.key().startsWith(base+"shared_expert");
+                require(sharedOk,"Unrecognized target MLP operator/sidecar: "+it.key());
+            }
+        }
+        if(all){all->reserve(b.count);for(int k=0;k<b.count;++k)all->append(resolveFused(k));return all->at(slot);}
+        return resolveFused(slot);
+    }
+    bool stacked=b.layout=="stacked";if(all)all->fill(es,b.count);
     for(int k=0;k<b.count;k++)for(int j=0;j<es.size();j++){
       auto s=es[j];QString role=s.role;role.replace(role.indexOf('.'),1,"_proj.");QString name=base+"experts."+(stacked?QString():QString::number(k)+".")+role;require(map.contains(name),"Missing bound tensor: "+name);
       auto t=map[name];auto expected=s.shape;if(stacked)expected.prepend(U64(b.count));require(t.dtype==s.dtype&&t.shape==expected&&t.bytes==multiply(s.size,stacked?b.count:1,"expert bytes"),"Bound tensor mismatch: "+name);used.insert(name);
-      if(k==slot||all){s.offset=t.offset+(stacked?U64(k)*s.size:0);s.storedName=t.name;if(k==slot)es[j]=s;if(all)(*all)[k][j]=s;}
+      if(k==slot||all){
+          s.offset=t.offset+(stacked?U64(k)*s.size:0);s.storedName=t.name;s.shard=t.shard;s.shardName=shardLabel(t);
+          const U64 bound=shardBound(t);require(s.offset<=bound&&s.size<=bound-s.offset,"Bound projection outside shard bounds: "+name);
+          if(k==slot)es[j]=s;if(all)(*all)[k][j]=s;
+      }
     }
-    for(auto it=map.begin();it!=map.end();++it)require(!it.key().startsWith(base)||used.contains(it.key()),"Unrecognized target MLP operator/sidecar: "+it.key());
+    for(auto it=map.begin();it!=map.end();++it){
+        if(it.key().startsWith(base)&&!used.contains(it.key())){
+            const bool sharedOk=it.key().startsWith(base+"shared_expert");
+            require(sharedOk,"Unrecognized target MLP operator/sidecar: "+it.key());
+        }
+    }
     return es;
 }
 double half(quint16 h){int s=h>>15,e=(h>>10)&31,f=h&1023;double v=e==0?std::ldexp(double(f),-24):e==31?(f?NAN:INFINITY):std::ldexp(1.+f/1024.,e-15);return s?-v:v;}
@@ -221,6 +315,7 @@ void streamSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevic
       const char*raw=buf.constData();
       if(spec){
         if(spec->dtype=="F8_E4M3"){for(qint64 i=0;i<got;++i)require(uchar(raw[i])>0&&uchar(raw[i])<127,"Invalid NVFP4 scale");}
+        else if(spec->dtype=="U8"&&spec->role.endsWith(".weight_scale")){for(qint64 i=0;i<got;++i)require(uchar(raw[i])!=255,"Invalid MXFP4 E8M0 scale");}
         else if(spec->dtype!="U8"){int unit=safeType(spec->dtype).unit;require(got%unit==0,"Unaligned scalar chunk");const bool scale=!spec->role.endsWith(".weight");
           for(qint64 i=0;i<got;i+=unit){double v=decode(reinterpret_cast<const uchar*>(raw+i),spec->dtype);require(std::isfinite(v)&&(!scale||v>0),"Nonfinite weight or invalid scalar scale");}}
       }
@@ -339,6 +434,7 @@ ExportResult exportExpertMoex(const Model&opened,const Binding&b,int slot,const 
     temp.setAutoRemove(false);
     return {destination,manifestHash,fileSha,archiveBytes,int(es.size())};
 }
+#include "sharded-cow.inc"
 #include "transfer-impl.inc"
 #include "reindex-impl.inc"
 #include "granite-preset.inc"

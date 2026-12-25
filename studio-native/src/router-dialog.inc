@@ -22,18 +22,32 @@ void MainWindow::chooseReindex(bool routerOnly){
         if(routerOnly){layout->addWidget(label("Fixed input diagnostics · not observed token traffic","section"));auto*rows=new QTableWidget(plan->audition.size(),3);rows->setAccessibleName("Router diagnostic selected slots");rows->setHorizontalHeaderLabels({"Probe","Current top-k slots","Projected top-k slots"});rows->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);rows->verticalHeader()->hide();rows->setEditTriggers(QAbstractItemView::NoEditTriggers);
           auto ids=[](const QJsonObject&o){QStringList v;for(const auto&it:o["topK"].toArray())v<<QString::number(it.toObject()["slot"].toInt());return v.join(", ")+(o["boundaryTie"].toBool()?" · tied":"");};int i=0;
           for(const auto&row:plan->audition){auto v=row.toObject();QStringList cells{v["probe"].toString(),ids(v["before"].toObject()),ids(v["projectedAfter"].toObject())};for(int j=0;j<3;j++){auto*item=new QTableWidgetItem(cells[j]);item->setToolTip(cells[j]);rows->setItem(i,j,item);}++i;}layout->addWidget(rows);}
+        QCheckBox*copyUntouchedBox=nullptr;
+        if(plan->sharded){
+            copyUntouchedBox=new QCheckBox("Copy untouched shards independently (avoid hard links to source shards)",&confirm);
+            copyUntouchedBox->setChecked(false);
+            layout->addWidget(copyUntouchedBox);
+        }
         auto*actions=new QDialogButtonBox(QDialogButtonBox::Cancel);actions->addButton("Stage new checkpoint…",QDialogButtonBox::AcceptRole);auto*copy=actions->addButton("Copy plan JSON",QDialogButtonBox::ActionRole);layout->addWidget(actions);
         connect(copy,&QPushButton::clicked,&confirm,[=]{QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(plan->json()).toJson(QJsonDocument::Indented)));});connect(actions,&QDialogButtonBox::accepted,&confirm,&QDialog::accept);connect(actions,&QDialogButtonBox::rejected,&confirm,&QDialog::reject);
-        confirm.resize(640,routerOnly?390:230);if(confirm.exec()!=QDialog::Accepted)return;
-        const auto out=QFileDialog::getSaveFileName(this,"Save reindexed checkpoint",QFileInfo(target).completeBaseName()+QString("-slots-%1-%2.safetensors").arg(first).arg(second),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
+        confirm.resize(640,routerOnly?410:260);if(confirm.exec()!=QDialog::Accepted)return;
+        const bool copyUntouched=copyUntouchedBox&&copyUntouchedBox->isChecked();
+        const QString defaultShardedDir=QDir::cleanPath(QFileInfo(QFileInfo(target).absolutePath()).absolutePath()+"/"+QFileInfo(QFileInfo(target).absolutePath()).fileName()+QString("-slots-%1-%2").arg(first).arg(second));
+        const auto out=plan->sharded
+            ?QFileDialog::getSaveFileName(this,"Choose new sharded output directory",defaultShardedDir,QString(),nullptr,QFileDialog::DontConfirmOverwrite)
+            :QFileDialog::getSaveFileName(this,"Save reindexed checkpoint",QFileInfo(target).completeBaseName()+QString("-slots-%1-%2.safetensors").arg(first).arg(second),"SafeTensors (*.safetensors)",nullptr,QFileDialog::DontConfirmOverwrite);
         if(out.isEmpty())return;
         auto result=std::make_shared<ReindexPlan>();
-        runJob("Staging routed coordinate exchange…",[=](const Progress&pg){*result=reindexSlots(target,binding,first,second,out,plan->review,pg,routerOnly);},[=](const QString&problem){
+        runJob("Staging routed coordinate exchange…",[=](const Progress&pg){*result=reindexSlots(target,binding,first,second,out,plan->review,pg,routerOnly,copyUntouched);},[=](const QString&problem){
             if(!problem.isEmpty()){fail(problem,false);return;}
             footer_->setText(routerOnly?"Verified new checkpoint · routing policy changed · expert weights unchanged":"Verified new checkpoint · router and experts exchanged · original unchanged");
-            QMessageBox done(QMessageBox::Information,routerOnly?"Router-only redirect verified":"Router exchange verified","New file: "+result->output+"\nSHA-256: "+result->outputSha,QMessageBox::Ok,this);
+            const QJsonObject resultJson=result->json();
+            const QString hardLinkNotice=resultJson.value("hardLinkNotice").toString();
+            QString primaryText=(result->sharded?"New sharded directory: ":"New file: ")+result->output+"\nSHA-256: "+result->outputSha;
+            if(!hardLinkNotice.isEmpty())primaryText+="\n\nWarning: "+hardLinkNotice;
+            QMessageBox done(QMessageBox::Information,routerOnly?"Router-only redirect verified":"Router exchange verified",primaryText,QMessageBox::Ok,this);
             done.setInformativeText("The original binding still identifies the original checkpoint. The updated binding identifies this output, not its quality.");
-            done.setDetailedText(QString::fromUtf8(QJsonDocument(result->json()).toJson()));auto*updated=done.addButton("Copy updated binding JSON",QMessageBox::ActionRole);
+            done.setDetailedText(QString::fromUtf8(QJsonDocument(resultJson).toJson()));auto*updated=done.addButton("Copy updated binding JSON",QMessageBox::ActionRole);
             done.exec();if(done.clickedButton()==updated){auto o=binding.source;o["sha256"]=result->outputSha;QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(o).toJson()));}
         });
     });

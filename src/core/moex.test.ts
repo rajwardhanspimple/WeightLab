@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   MOEX_ALIGNMENT,
   MOEX_EXPX_SCHEMA_PROFILE,
@@ -10,10 +12,13 @@ import {
   MOEX_HEADER_BYTES,
   MOEX_MAGIC,
   alignUp64,
+  checkMoexInjectionCompatibility,
   extractExpertsToMoex,
+  moexArchiveToUnifiedModel,
   parseMoex,
   validateMoexManifestAgainstExpxSchema,
 } from './moexCodec';
+import { checkMoexStagingAllowed } from '../state/useWeightLabStore';
 import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
@@ -466,3 +471,249 @@ test('BUG-016 & BUG-017: parseWmap, parseNpy v2, and parseONNX packed int64/unpa
   const decoded = decodeTensorBytesToFloat32(onnxModel.tensors[0].rawBytes, 'F64', 1);
   assert.equal(decoded[0], 2.5);
 });
+
+// ============================================================================
+// 3. Read-Only Native MOEX v2–v6 Reader Bridge
+// ============================================================================
+
+async function buildSyntheticNativeMoex(
+  version: number,
+  manifestObj: Record<string, unknown>,
+  payloadChunks: Uint8Array[],
+): Promise<Uint8Array> {
+  const manifestBytes = new TextEncoder().encode(JSON.stringify(manifestObj));
+  const manifestSha = await sha256Bytes(manifestBytes);
+  const totalPayload = payloadChunks.reduce((acc, c) => acc + c.byteLength, 0);
+  const out = new Uint8Array(64 + manifestBytes.byteLength + totalPayload);
+  out.set(MOEX_MAGIC, 0);
+  out[4] = version;
+  out[5] = 0;
+  out[6] = 0;
+  out[7] = 0;
+  new DataView(out.buffer).setUint32(8, manifestBytes.byteLength, true);
+  out.set(manifestSha, 12);
+  // bytes 44..63 remain zero reserved flags
+  out.set(manifestBytes, 64);
+  let cursor = 64 + manifestBytes.byteLength;
+  for (const chunk of payloadChunks) {
+    out.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
+  return out;
+}
+
+test('parseMoex reads and verifies real native MOEX v2 fixture as read-only', async () => {
+  const fixturePath = join(
+    process.cwd(),
+    'studio-native/tests/fixtures/checkpoint-format/small-e0.moex',
+  );
+  const raw = new Uint8Array(readFileSync(fixturePath));
+  const archive = await parseMoex(raw, 'small-e0.moex');
+
+  assert.equal(archive.verification.valid, true);
+  assert.equal(archive.verification.bitExactVerified, true);
+  assert.equal(archive.verification.payloadSha256Match, true);
+  assert.equal(archive.verification.corruptedTensors.length, 0);
+  assert.equal(archive.verification.checkedTensors, 3);
+  assert.ok(archive.nativeFormat);
+  assert.equal(archive.nativeFormat.version, 2);
+  assert.equal(archive.nativeFormat.schema, 'weightlab.moex/2');
+  assert.equal(archive.nativeFormat.readOnly, true);
+  assert.equal(archive.manifest.specVersion, '2.0');
+  assert.equal(archive.manifest.experts.length, 1);
+  assert.equal(archive.manifest.experts[0].tensors.length, 3);
+
+  const unified = moexArchiveToUnifiedModel(archive);
+  assert.equal(unified.isReadOnly, true);
+  assert.equal(unified.tensors.length, 3);
+  assert.ok(unified.metadata.some((m) => m.key === 'moex.native_schema' && m.value === 'weightlab.moex/2'));
+  assert.ok(unified.metadata.some((m) => m.key === 'moex.read_only' && m.value === true));
+});
+
+test('parseMoex validates native MOEX v3, v4, v5, v6, and v7 archives and detects tampering', async () => {
+  const payloadA = makeDeterministicBytes(32, 303);
+  const payloadB = makeDeterministicBytes(16, 404);
+  const shaA = await sha256Hex(payloadA);
+  const shaB = await sha256Hex(payloadB);
+
+  for (const version of [3, 4, 5, 6, 7] as const) {
+    const manifest: Record<string, unknown> = {
+      schema: `weightlab.moex/${version}`,
+      profile:
+        version === 7
+          ? 'basis-aligned-swiglu/1'
+          : version === 3
+            ? 'translated-swiglu-v1'
+            : `native-v${version}-profile`,
+      canStage: false,
+      source: {
+        file: `fixture-v${version}.safetensors`,
+        sha256: shaA,
+        layer: 0,
+        expert: 2,
+      },
+      chunks: [
+        {
+          role: 'gate',
+          name: 'gate.weight',
+          dtype: 'F32',
+          shape: [2, 4],
+          offset: 0,
+          length: payloadA.byteLength,
+          sha256: shaA,
+        },
+        {
+          role: 'down',
+          name: 'down.weight',
+          dtype: 'F32',
+          shape: [2, 2],
+          offset: payloadA.byteLength,
+          length: payloadB.byteLength,
+          sha256: shaB,
+        },
+      ],
+    };
+
+    const raw = await buildSyntheticNativeMoex(version, manifest, [payloadA, payloadB]);
+    const archive = await parseMoex(raw, `fixture-v${version}.moex`);
+    assert.equal(archive.verification.valid, true, `v${version} should verify`);
+    assert.equal(archive.verification.bitExactVerified, true);
+    assert.equal(archive.verification.checkedTensors, 2);
+    assert.equal(archive.nativeFormat?.version, version);
+    assert.equal(archive.nativeFormat?.readOnly, true);
+    assert.equal(archive.manifest.specVersion, `${version}.0`);
+    if (version === 7) {
+      assert.equal(archive.nativeFormat?.schema, 'weightlab.moex/7');
+      assert.equal(archive.nativeFormat?.profile, 'basis-aligned-swiglu/1');
+      assert.equal(archive.nativeFormat?.rawManifest.canStage, false);
+    }
+    assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[0]), payloadA);
+    assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[1]), payloadB);
+
+    const unified = moexArchiveToUnifiedModel(archive);
+    assert.equal(unified.isReadOnly, true, `v${version} UnifiedModel must be read-only`);
+
+    // Tamper 1 bit in chunk payload -> verification.valid becomes false
+    const chunkTampered = new Uint8Array(raw);
+    chunkTampered[chunkTampered.byteLength - 1] ^= 0x01;
+    const tamperedArchive = await parseMoex(chunkTampered, `tampered-v${version}.moex`);
+    assert.equal(tamperedArchive.verification.valid, false);
+    assert.equal(tamperedArchive.verification.corruptedTensors.length, 1);
+
+    // Tamper 1 bit in manifest SHA-256 (bytes 12..43) -> verification fails closed
+    const shaTampered = new Uint8Array(raw);
+    shaTampered[12] ^= 0x80;
+    const shaTamperedArchive = await parseMoex(shaTampered, `sha-tampered-v${version}.moex`);
+    assert.equal(shaTamperedArchive.verification.valid, false);
+    assert.equal(shaTamperedArchive.verification.payloadSha256Match, false);
+
+    // Non-zero reserved flags (bytes 44..63) -> rejected
+    const badFlags = new Uint8Array(raw);
+    badFlags[44] = 1;
+    await assert.rejects(() => parseMoex(badFlags), /header flags/i);
+  }
+
+  // Unsupported versions (0 and 8+) are rejected
+  const badV0 = await buildSyntheticNativeMoex(0, { schema: 'weightlab.moex/0', chunks: [] }, []);
+  await assert.rejects(() => parseMoex(badV0), /Unsupported \.moex specification version/i);
+  const badV8 = await buildSyntheticNativeMoex(8, { schema: 'weightlab.moex/8', chunks: [] }, []);
+  await assert.rejects(() => parseMoex(badV8), /Unsupported \.moex specification version/i);
+});
+
+test('read-only native MOEX v2, derived v3-v6, and v7 archives are blocked from writable browser staging even when shapes match', async () => {
+  const { parseSafetensors } = await import('./formatsCodec');
+  const fixtureDir = join(process.cwd(), 'studio-native/tests/fixtures/checkpoint-format');
+  const targetModel = parseSafetensors(
+    new Uint8Array(readFileSync(join(fixtureDir, 'small.safetensors'))),
+    'small.safetensors',
+  );
+  const targetMoE = extractMoEArchitecture(targetModel);
+  assert.ok(targetMoE && targetMoE.layers.length > 0, 'small.safetensors must expose MoE architecture');
+
+  // 1) Real native MOEX v2 archive whose shapes/dtypes match small.safetensors bit-for-bit
+  const v2Raw = new Uint8Array(readFileSync(join(fixtureDir, 'small-e0.moex')));
+  const v2Archive = await parseMoex(v2Raw, 'small-e0.moex');
+  assert.equal(v2Archive.verification.bitExactVerified, true);
+  assert.equal(v2Archive.nativeFormat?.readOnly, true);
+
+  const v2Compat = checkMoexInjectionCompatibility(
+    v2Archive,
+    v2Archive.manifest.experts[0],
+    targetMoE,
+    0,
+  );
+  assert.equal(v2Compat.mode, 'incompatible');
+  assert.equal(v2Compat.bitExactPossible, false);
+  assert.match(v2Compat.reason, /read-only|cannot be staged/i);
+
+  const v2StageGuard = checkMoexStagingAllowed(v2Archive, targetModel);
+  assert.equal(v2StageGuard.allowed, false);
+  if (!v2StageGuard.allowed) {
+    assert.match(v2StageGuard.reason, /read-only|cannot be staged/i);
+  }
+
+  // 2) Synthetic derived v3-v6 and v7 (basis-aligned-swiglu/1, canStage: false) matching exact gate/up/down byte lengths
+  const gateBytes = v2Archive.getTensorBytes(v2Archive.manifest.experts[0].tensors[0]);
+  const upBytes = v2Archive.getTensorBytes(v2Archive.manifest.experts[0].tensors[1]);
+  const downBytes = v2Archive.getTensorBytes(v2Archive.manifest.experts[0].tensors[2]);
+  const gateSha = await sha256Hex(gateBytes);
+  const upSha = await sha256Hex(upBytes);
+  const downSha = await sha256Hex(downBytes);
+
+  for (const version of [3, 4, 5, 6, 7] as const) {
+    const manifest: Record<string, unknown> = {
+      schema: `weightlab.moex/${version}`,
+      profile: version === 7 ? 'basis-aligned-swiglu/1' : `derived-v${version}`,
+      canStage: false,
+      source: { file: 'small.safetensors', layer: 0, slot: 0, precision: 'F32' },
+      chunks: [
+        {
+          role: 'gate_proj.weight',
+          dtype: 'F32',
+          shape: v2Archive.manifest.experts[0].tensors[0].logicalShape,
+          offset: 0,
+          length: gateBytes.byteLength,
+          sha256: gateSha,
+        },
+        {
+          role: 'up_proj.weight',
+          dtype: 'F32',
+          shape: v2Archive.manifest.experts[0].tensors[1].logicalShape,
+          offset: gateBytes.byteLength,
+          length: upBytes.byteLength,
+          sha256: upSha,
+        },
+        {
+          role: 'down_proj.weight',
+          dtype: 'F32',
+          shape: v2Archive.manifest.experts[0].tensors[2].logicalShape,
+          offset: gateBytes.byteLength + upBytes.byteLength,
+          length: downBytes.byteLength,
+          sha256: downSha,
+        },
+      ],
+    };
+    const raw = await buildSyntheticNativeMoex(version, manifest, [gateBytes, upBytes, downBytes]);
+    const archive = await parseMoex(raw, `matching-v${version}.moex`);
+    assert.equal(archive.verification.valid, true, `matching v${version} should verify`);
+
+    const compat = checkMoexInjectionCompatibility(archive, archive.manifest.experts[0], targetMoE, 0);
+    assert.equal(compat.mode, 'incompatible', `v${version} must be incompatible for browser staging`);
+    assert.equal(compat.bitExactPossible, false, `v${version} must never report bitExactPossible=true`);
+    assert.match(compat.reason, /read-only|canStage=false|cannot be staged/i);
+
+    const guard = checkMoexStagingAllowed(archive, targetModel);
+    assert.equal(guard.allowed, false, `v${version} must be rejected by injectMoexExpertIntoActiveModel guard`);
+  }
+
+  // 3) Read-only target model blocks staging even for writable MOEX v1
+  const v1 = await extractExpertsToMoex({
+    model: targetModel,
+    moeArch: targetMoE,
+    options: { layerIndex: 0, expertIndices: [0], includeRouterRow: false },
+  });
+  const v1Archive = await parseMoex(v1.bytes, 'v1.moex');
+  assert.equal(checkMoexStagingAllowed(v1Archive, targetModel).allowed, true);
+  assert.equal(checkMoexStagingAllowed(v1Archive, { isReadOnly: true }).allowed, false);
+});
+
