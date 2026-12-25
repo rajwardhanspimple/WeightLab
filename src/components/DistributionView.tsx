@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { TensorRecord, TensorStats } from '../core/types';
+import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface DistributionViewProps {
   tensor: TensorRecord;
@@ -11,6 +12,8 @@ interface DistributionViewProps {
 
 export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stats, onJumpToCell }) => {
   const [logScale, setLogScale] = useState(false);
+  const histTitleId = useId();
+  const histDescId = useId();
 
   const bins = stats.histBins;
   const baseBins = stats.baselineBins;
@@ -149,11 +152,12 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
               {baseBins && <span className="text-[#F59E0B]"> · Ghosted baseline overlay active</span>}
             </p>
           </div>
-          <div className="flex items-center gap-1 text-[11px] font-mono">
+          <div className="flex items-center gap-1 text-[11px] font-mono" role="group" aria-label="Histogram vertical scale">
             <button
               type="button"
+              aria-pressed={!logScale}
               onClick={() => setLogScale(false)}
-              className={`px-2 py-1 rounded border ${
+              className={`px-2 py-1 rounded border cursor-pointer ${
                 !logScale
                   ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
                   : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
@@ -163,8 +167,9 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             </button>
             <button
               type="button"
+              aria-pressed={logScale}
               onClick={() => setLogScale(true)}
-              className={`px-2 py-1 rounded border ${
+              className={`px-2 py-1 rounded border cursor-pointer ${
                 logScale
                   ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
                   : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
@@ -175,7 +180,19 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
           </div>
         </div>
 
-        <svg viewBox="0 0 600 220" className="w-full h-56 block">
+        <svg
+          viewBox="0 0 600 220"
+          className="w-full h-56 block"
+          role="img"
+          aria-labelledby={histTitleId}
+          aria-describedby={histDescId}
+        >
+          <title id={histTitleId}>
+            {`Weight value histogram for ${tensor.name} (${logScale ? 'Log10' : 'Linear'} scale)`}
+          </title>
+          <desc id={histDescId}>
+            {`${stats.count.toLocaleString()} finite samples across ${nBins} bins from ${formatNumber(stats.histMin, 3)} to ${formatNumber(stats.histMax, 3)}. Mean ${formatNumber(stats.mean)}, standard deviation ${formatNumber(stats.std)}, median P50 ${formatNumber(stats.quantiles.p50)}, P1 ${formatNumber(stats.quantiles.p1)}, P99 ${formatNumber(stats.quantiles.p99)}, excess kurtosis ${kurtosis.toFixed(2)}, ${outlierPct.toFixed(2)}% above 4 sigma.${baseBins ? ' Ghosted baseline overlay active.' : ''}`}
+          </desc>
           {/* Horizontal gridlines */}
           {[0.25, 0.5, 0.75, 1].map((frac) => {
             const y = 188 - frac * 158;
@@ -276,20 +293,25 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             </thead>
             <tbody className="divide-y divide-[#1E293B]">
               {stats.topOutliers.slice(0, 10).map(([row, col, val], idx) => (
-                <tr
+                <SelectableTableRow
                   key={`${row}-${col}-${idx}`}
-                  onClick={() => onJumpToCell(row, col)}
+                  onSelect={() => onJumpToCell(row, col)}
                   className="hover:bg-[#141B29] cursor-pointer text-[#E2E8F0]"
                 >
                   <td className="px-3 py-1.5 text-text-muted">#{idx + 1}</td>
                   <td className="px-3 py-1.5 text-[#22D3EE]">
-                    [{row}, {col}]
+                    <SelectableRowTrigger
+                      onSelect={() => onJumpToCell(row, col)}
+                      aria-label={`Inspect outlier #${idx + 1} at row ${row}, column ${col}, value ${formatNumber(val)}`}
+                    >
+                      [{row}, {col}]
+                    </SelectableRowTrigger>
                   </td>
                   <td className="px-3 py-1.5">{formatNumber(val)}</td>
                   <td className="px-3 py-1.5 text-[#F59E0B]">
                     {stats.std > 1e-8 ? `${(Math.abs(val) / stats.std).toFixed(2)}σ` : '—'}
                   </td>
-                </tr>
+                </SelectableTableRow>
               ))}
               {stats.topOutliers.length === 0 && (
                 <tr>

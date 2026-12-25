@@ -43,6 +43,8 @@ import {
   type ByotTelemetry,
 } from '../core/byotTelemetry';
 import { solveHopePruning, type HopeSolveResult } from '../core/hopeSolver';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 function byotDefaultPruneCount(arch: MoEArchitectureInfo, layerIndex: number): number {
   const experts =
@@ -157,6 +159,37 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   );
 
   const activeExpertStatus = modifiedExperts.get(makeExpertIdKey(selectedLayer, selectedExpert));
+  const [focusedBarIdx, setFocusedBarIdx] = useState<number | null>(null);
+  const [barAnnouncement, setBarAnnouncement] = useState('');
+
+  const selectedBarIdx = useMemo(() => {
+    const idx = overview.layerSummaries.findIndex((ls) => ls.layerIndex === selectedLayer);
+    return idx >= 0 ? idx : 0;
+  }, [overview.layerSummaries, selectedLayer]);
+
+  const activeRovingBarIdx = focusedBarIdx ?? selectedBarIdx;
+
+  const formatLayerBarLabel = useCallback((ls: (typeof overview.layerSummaries)[number]) => {
+    return `Layer blk.${ls.layerIndex}, average quality ${ls.meanQuality !== null ? `${ls.meanQuality} of 100` : 'not available'}, entropy ${ls.normalizedEntropy !== null ? ls.normalizedEntropy.toFixed(3) : 'not available'}, Gini ${ls.giniImbalance !== null ? ls.giniImbalance.toFixed(3) : 'not available'}, ${ls.degradingCount} degrading`;
+  }, []);
+
+  const { setItemRef: setLayerBarRef, handleKeyDown: handleLayerBarKeyDown } = useChartKeyboardNav({
+    count: overview.layerSummaries.length,
+    activeIndex: activeRovingBarIdx,
+    orientation: 'horizontal',
+    onIndexChange: (nextIdx) => {
+      setFocusedBarIdx(nextIdx);
+      const ls = overview.layerSummaries[nextIdx];
+      if (ls) setBarAnnouncement(formatLayerBarLabel(ls));
+    },
+    onActivate: (idx) => {
+      const ls = overview.layerSummaries[idx];
+      if (ls) {
+        onSelectExpert(ls.layerIndex, selectedExpert);
+        setBarAnnouncement(`Selected ${formatLayerBarLabel(ls)}`);
+      }
+    },
+  });
 
   const runDeepScan = useCallback(async () => {
     setScanLoading(true);
@@ -459,16 +492,18 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
         </div>
 
         <div className="p-2 rounded bg-[#0B0F17] border border-border-subtle space-y-2">
+          <AccessibleChartFrame announcement={barAnnouncement}>
           <svg
             viewBox={`0 0 ${Math.max(1, overview.layerSummaries.length) * 6} 44`}
             preserveAspectRatio="none"
             className="w-full h-12 block"
-            role="img"
-            aria-label="Per-layer MoE health and router regime bar chart"
+            role="group"
+            aria-label="Per-layer MoE health and router regime bar chart. Use Left and Right arrow keys to step across layers and Enter or Space to select."
           >
             {overview.layerSummaries.map((ls, i) => {
               const barH = ls.meanQuality !== null ? Math.max(4, (ls.meanQuality / 100) * 34) : 4;
               const isSel = ls.layerIndex === selectedLayer;
+              const isFocused = focusedBarIdx === i;
               const fill =
                 ls.meanQuality === null
                   ? '#475569'
@@ -480,8 +515,22 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               return (
                 <g
                   key={ls.layerIndex}
-                  onClick={() => onSelectExpert(ls.layerIndex, selectedExpert)}
-                  className="cursor-pointer"
+                  ref={setLayerBarRef(i)}
+                  role="button"
+                  tabIndex={i === activeRovingBarIdx ? 0 : -1}
+                  aria-label={formatLayerBarLabel(ls)}
+                  aria-pressed={isSel}
+                  onFocus={() => {
+                    setFocusedBarIdx(i);
+                    setBarAnnouncement(formatLayerBarLabel(ls));
+                  }}
+                  onBlur={() => setFocusedBarIdx((cur) => (cur === i ? null : cur))}
+                  onKeyDown={(e) => handleLayerBarKeyDown(e, i, true)}
+                  onClick={() => {
+                    onSelectExpert(ls.layerIndex, selectedExpert);
+                    setBarAnnouncement(`Selected ${formatLayerBarLabel(ls)}`);
+                  }}
+                  className="cursor-pointer focus:outline-none"
                 >
                   <title>
                     {`blk.${ls.layerIndex} · Avg Q ${ls.meanQuality !== null ? `${ls.meanQuality}/100` : 'n-a'} · H=${ls.normalizedEntropy !== null ? ls.normalizedEntropy.toFixed(3) : 'n-a'} · Gini=${ls.giniImbalance !== null ? ls.giniImbalance.toFixed(3) : 'n-a'} · ${ls.degradingCount} degrading`}
@@ -493,23 +542,24 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                     height={barH}
                     rx={0.8}
                     fill={fill}
-                    opacity={isSel ? 1 : 0.62}
+                    opacity={isSel || isFocused ? 1 : 0.62}
                   />
-                  {isSel && (
+                  {(isSel || isFocused) && (
                     <rect
                       x={i * 6 + 0.2}
                       y={1}
                       width={5.4}
                       height={42}
                       fill="none"
-                      stroke="#22D3EE"
-                      strokeWidth={0.9}
+                      stroke={isFocused ? '#F8FAFC' : '#22D3EE'}
+                      strokeWidth={isFocused ? 1.3 : 0.9}
                     />
                   )}
                 </g>
               );
             })}
           </svg>
+          </AccessibleChartFrame>
 
           {activeLayerHealth && (
             <div className="pt-1.5 border-t border-border-subtle space-y-1 text-[10.5px] font-mono tabular-nums">

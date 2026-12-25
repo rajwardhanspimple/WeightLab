@@ -32,6 +32,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
+import { SelectableRosterRow } from './a11y/SelectableRosterRow';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import {
   CrossArchAlignmentMethod,
@@ -2151,6 +2152,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   <button
                     key={f.id}
                     type="button"
+                    aria-pressed={rosterFilter === f.id}
                     onClick={() => setRosterFilter(f.id)}
                     className={`py-1 rounded border cursor-pointer ${
                       rosterFilter === f.id
@@ -2163,25 +2165,55 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 ))}
               </div>
 
-              <div className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]">
+              <div
+                role="list"
+                aria-label="All experts roster"
+                className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]"
+              >
                 {rosterEntries.length === 0 ? (
                   <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
                 ) : (
                   rosterEntries.map((item) => {
                     const isSel = item.e === selectedExpert;
+                    const statusText = item.status
+                      ? item.byteDiffPct !== undefined
+                        ? `delta ${item.byteDiffPct.toFixed(0)} percent`
+                        : item.status
+                      : item.isTopK
+                        ? 'Top-K'
+                        : '';
+                    const selectLabel = `Select layer ${activeLayerRec.layerIndex} expert E${item.e}${item.qualityScore != null ? `, quality ${item.qualityScore}` : ''}${statusText ? `, ${statusText}` : ''}`;
                     return (
-                      <div
+                      <SelectableRosterRow
                         key={item.e}
-                        onClick={() => handleSelectExpert(activeLayerRec.layerIndex, item.e)}
-                        className={`px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs font-mono cursor-pointer transition-colors ${
+                        selected={isSel}
+                        onSelect={() => handleSelectExpert(activeLayerRec.layerIndex, item.e)}
+                        selectAriaLabel={selectLabel}
+                        className={`px-2 py-1 text-xs font-mono ${
                           isSel ? 'bg-[#06B6D4]/15 text-[#F8FAFC]' : 'hover:bg-[#141B29] text-[#CBD5E1]'
                         }`}
+                        selectButtonClassName="px-0.5 py-0.5"
+                        actions={
+                          <button
+                            type="button"
+                            aria-label={`Copy layer ${activeLayerRec.layerIndex} expert E${item.e} binary`}
+                            title={`Copy L${activeLayerRec.layerIndex}·E${item.e} binary`}
+                            onClick={() => {
+                              void runAsyncAction('Copying expert binary…', () =>
+                                copyMoeExpertBinary(activeLayerRec.layerIndex, item.e),
+                              );
+                            }}
+                            className="p-1 rounded hover:bg-[#1E293B] text-text-muted hover:text-[#22D3EE] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                          >
+                            <ClipboardCopy className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        }
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className={`tabular-nums w-9 ${isSel ? 'text-[#22D3EE] font-bold' : ''}`}>
                             E{item.e}
                           </span>
-                          <div className="w-12 h-1.5 rounded-full bg-[#1E293B] overflow-hidden shrink-0">
+                          <div className="w-12 h-1.5 rounded-full bg-[#1E293B] overflow-hidden shrink-0" aria-hidden="true">
                             <div
                               className={`h-full ${
                                 item.status === 'cross_arch_mixed'
@@ -2224,21 +2256,8 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                           ) : item.isTopK ? (
                             <span className="text-[10px] text-[#34D399]">Top-K</span>
                           ) : null}
-                          <button
-                            type="button"
-                            title={`Copy L${activeLayerRec.layerIndex}·E${item.e} binary`}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              void runAsyncAction('Copying expert binary…', () =>
-                                copyMoeExpertBinary(activeLayerRec.layerIndex, item.e),
-                              );
-                            }}
-                            className="p-1 rounded hover:bg-[#1E293B] text-text-muted hover:text-[#22D3EE] cursor-pointer"
-                          >
-                            <ClipboardCopy className="w-3 h-3" />
-                          </button>
                         </div>
-                      </div>
+                      </SelectableRosterRow>
                     );
                   })
                 )}
