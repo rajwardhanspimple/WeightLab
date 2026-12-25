@@ -183,6 +183,14 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     executeMoeExpertStrategy,
     compareMoeExpertProfiles,
     findBestProfileDonorSlot,
+    byotTelemetry,
+    byotReport,
+    loadByotBundleFiles,
+    clearByotTelemetry,
+    evalReceipt,
+    evalReceiptFileName,
+    loadEvalReceiptFile,
+    clearEvalReceipt,
     moexSessionVault,
     extractMoeExpertsToMoex,
     importLocalMoexFile,
@@ -2004,6 +2012,15 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               selectedExpert={selectedExpert}
               editRevision={journal.length + hydrationRevision}
               isReadOnly={Boolean(model?.isReadOnly)}
+              modelFileName={model?.fileName}
+              byotTelemetry={byotTelemetry}
+              byotReport={byotReport}
+              evalReceipt={evalReceipt}
+              evalReceiptFileName={evalReceiptFileName}
+              onImportByotBundle={loadByotBundleFiles}
+              onClearByotTelemetry={clearByotTelemetry}
+              onImportEvalReceipt={loadEvalReceiptFile}
+              onClearEvalReceipt={clearEvalReceipt}
               onSelectExpert={handleSelectExpert}
               evaluateMoeLayerKL={evaluateMoeLayerKL}
               evaluateMoeCrossLayerKLTrend={evaluateMoeCrossLayerKLTrend}

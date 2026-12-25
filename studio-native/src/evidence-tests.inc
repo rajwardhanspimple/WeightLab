@@ -32,4 +32,19 @@ void verifyEvidence(QApplication&app,const QString&tmp,const QString&proof){
     auto broken=report;broken["identityControl"]=QJsonObject{{"passed",true},{"groups",24},{"mismatchingGroups",1}};auto b=QDir(tmp).filePath("inconsistent-report.json");putNew(b,QJsonDocument(broken).toJson());bool denied=false;try{readEvidence(b);}catch(...){denied=true;}assertTest(denied,"inconsistent control is not endorsed");
     auto reversed=contrast;reversed["confidenceInterval"]=QJsonArray{.5,-.2};auto invalid=slice;invalid["contrasts"]=QJsonArray{reversed};auto badQ=q;badQ["overall"]=invalid;auto bad=report;bad["quality"]=badQ;
     auto invalidPath=QDir(tmp).filePath("bad-bounds.json");putNew(invalidPath,QJsonDocument(bad).toJson());denied=false;try{readEvidence(invalidPath);}catch(...){denied=true;}assertTest(denied,"reversed interval refused");
+    auto withProv=report;QJsonObject cpEntry{{"configSha256",QString(64,'a')},{"shardHashes",QJsonObject{{"model.safetensors",QString(64,'b')}}}};
+    withProv["checkpointProvenance"]=QJsonObject{{"baseline",cpEntry},{"candidate",cpEntry},{"datasetSha256",QString(64,'1')}};
+    withProv["layerTelemetry"]=QJsonArray{QJsonObject{{"layerIndex",0},{"expertCount",4},{"topK",2},{"routedTokens",16},{"routingFrequencies",QJsonArray{0.25,0.25,0.25,0.25}},{"activationSummary",QJsonObject{{"meanOutputRms",1.0},{"baseOutputRms",1.0},{"meanCosineSimilarity",0.99},{"meanKlDivergence",0.01}}}}};
+    auto provPath=QDir(tmp).filePath("sidecar-prov.json");putNew(provPath,QJsonDocument(withProv).toJson());auto rProv=readEvidence(provPath);
+    assertTest(!rProv.checkpointProvenance.isEmpty()&&rProv.layerTelemetry.size()==1,"extended sidecar receipt provenance and layerTelemetry accepted");
+    auto badProv=withProv;badProv["checkpointProvenance"]=QJsonObject{{"baseline",cpEntry},{"candidate",cpEntry},{"datasetSha256",QString(64,'f')}};
+    assertTest(rejects(badProv,"tampered-dataset-hash"),"mismatched checkpointProvenance.datasetSha256 refused");
+    auto noIdSlice=slice;noIdSlice["arms"]=QJsonObject{{"baseline",baseline},{"candidate",treatment}};
+    auto noIdDom=dom;noIdDom["arms"]=QJsonObject{{"baseline",baseline},{"candidate",treatment}};
+    auto noIdQ=q;noIdQ["overall"]=noIdSlice;noIdQ["domains"]=QJsonArray{noIdDom};
+    auto noIdReport=report;noIdReport["quality"]=noIdQ;noIdReport["identityControl"]=QJsonObject{{"available",false},{"passed",false},{"groups",24},{"mismatchingGroups",24}};
+    auto noIdPath=QDir(tmp).filePath("identity-unavailable.json");putNew(noIdPath,QJsonDocument(noIdReport).toJson());
+    assertTest(!readEvidence(noIdPath).identity,"unavailable identity control disclosed as not passed");
+    auto fakePass=noIdReport;fakePass["identityControl"]=QJsonObject{{"available",false},{"passed",true},{"groups",24},{"mismatchingGroups",0}};
+    assertTest(rejects(fakePass,"unavailable-identity-pass"),"unavailable identity control cannot pass");
 }

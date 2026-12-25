@@ -13,6 +13,8 @@ EvidenceReport readEvidence(const QString&path){
     r.provenance=txt(exp["provenance"],420);r.inputHash=hexHash(exp["inputSha256"]);r.method=txt(unc["method"],300);r.confidence=num(unc["confidence"]);
     require(r.confidence>0&&r.confidence<1&&id["passed"].isBool()&&unc["multiplicityAdjusted"].isBool(),"Missing uncertainty or control status");
     r.adjusted=unc["multiplicityAdjusted"].toBool();r.identity=id["passed"].toBool();
+    bool identityAvailable=true;
+    if(id.contains("available")){require(id["available"].isBool(),"Invalid identity control availability");identityAvailable=id["available"].toBool();require(identityAvailable||!r.identity,"Identity control cannot pass when marked unavailable");}
     const auto controlGroups=integer(id["groups"],1,10000000,"identity groups"),mismatches=integer(id["mismatchingGroups"],0,controlGroups,"identity mismatches");
     require(!r.identity||mismatches==0,"Inconsistent passed identity control with mismatching groups");
     auto summary=[&](const QString&name,const QJsonObject&o){
@@ -21,7 +23,7 @@ EvidenceReport readEvidence(const QString&path){
         for(auto it=arms.begin();it!=arms.end();++it){require(it.key().size()<=120,"Arm label too long");auto ob=it.value().toObject();double nll=num(ob["meanNll"]),pp=num(ob["perplexity"]);require(nll>=0&&pp>=1,"Invalid NLL/perplexity range");
             require(std::abs(std::log(pp)-nll)<=1e-11*qMax(1.0,nll),"Perplexity conflicts with reported mean NLL in "+name+": "+it.key());
             v.arms[it.key()]={nll,pp};}
-        require(v.arms.contains("baseline")&&v.arms.contains("identity"),"Missing baseline or identity arm");
+        require(v.arms.contains("baseline")&&(!identityAvailable||v.arms.contains("identity")),"Missing baseline or identity arm");
         const auto items=o["contrasts"].toArray();require(!items.isEmpty()&&items.size()<=20,"Unsupported contrast count");
         for(const auto&item:items){auto c=item.toObject();EvidenceContrast k;k.treatment=txt(c["treatment"],120);k.reference=txt(c["reference"],120);
             require(v.arms.contains(k.treatment)&&v.arms.contains(k.reference)&&k.treatment!=k.reference,"Contrast references absent or duplicate arm");
@@ -39,5 +41,37 @@ EvidenceReport readEvidence(const QString&path){
     for(const auto&item:domains){auto d=item.toObject();auto n=txt(d["domain"],160);require(!names.contains(n),"Duplicate evidence domain");names.insert(n);r.slices<<summary(n,d);}
     if(root["internalDiagnostics"].isObject()){try{r.routes=observedRoutes(root,r);}catch(const Error&e){r.routeError=QString::fromUtf8(e.what());}}
     else if(root.contains("internalDiagnostics")&&!root["internalDiagnostics"].isNull())r.routeError="Malformed routing diagnostics; expected an object.";
+    if(root.contains("checkpointProvenance")&&!root["checkpointProvenance"].isNull()){
+        require(root["checkpointProvenance"].isObject(),"Malformed checkpointProvenance; expected an object");
+        auto cp=root["checkpointProvenance"].toObject();
+        require(hexHash(cp["datasetSha256"])==r.inputHash,"checkpointProvenance.datasetSha256 conflicts with experiment.inputSha256");
+        auto checkCp=[&](const QJsonValue&v,const QString&who){
+            require(v.isObject(),"Missing "+who+" checkpoint provenance");auto o=v.toObject();hexHash(o["configSha256"]);
+            if(o.contains("shardIndexSha256")&&!o["shardIndexSha256"].isNull())hexHash(o["shardIndexSha256"]);
+            require(o["shardHashes"].isObject()&&!o["shardHashes"].toObject().isEmpty(),"Missing "+who+" shardHashes");
+            auto sh=o["shardHashes"].toObject();for(auto it=sh.begin();it!=sh.end();++it){require(!it.key().isEmpty()&&!it.key().contains(".."),"Invalid shard filename");hexHash(it.value());}
+        };
+        checkCp(cp["baseline"],"baseline");checkCp(cp["candidate"],"candidate");r.checkpointProvenance=cp;
+    }
+    if(root.contains("layerTelemetry")&&!root["layerTelemetry"].isNull()){
+        require(root["layerTelemetry"].isArray(),"Malformed layerTelemetry; expected an array");
+        auto arr=root["layerTelemetry"].toArray();QSet<int> seenLayers;
+        for(const auto&item:arr){
+            require(item.isObject(),"Malformed layerTelemetry entry");auto lt=item.toObject();
+            int layerIdx=int(integer(lt["layerIndex"],0,100000,"layerTelemetry layerIndex"));
+            require(!seenLayers.contains(layerIdx),"Duplicate layerIndex in layerTelemetry");seenLayers.insert(layerIdx);
+            int ec=int(integer(lt["expertCount"],1,4096,"layerTelemetry expertCount"));
+            integer(lt["topK"],1,ec,"layerTelemetry topK");
+            if(lt.contains("routingFrequencies")&&!lt["routingFrequencies"].isNull()){
+                require(lt["routingFrequencies"].isArray()&&lt["routingFrequencies"].toArray().size()==ec,"layerTelemetry routingFrequencies length mismatch");
+                for(const auto&fv:lt["routingFrequencies"].toArray()){double f=num(fv);require(f>=0&&f<=1.000001,"Invalid routing frequency");}
+            }
+            require(lt["activationSummary"].isObject(),"Missing layerTelemetry activationSummary");
+            auto act=lt["activationSummary"].toObject();
+            require(num(act["meanOutputRms"])>=0&&num(act["baseOutputRms"])>=0&&num(act["meanKlDivergence"])>=0,"Invalid layerTelemetry activationSummary");
+            num(act["meanCosineSimilarity"]);
+        }
+        r.layerTelemetry=arr;
+    }
     return r;
 }

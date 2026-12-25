@@ -36,7 +36,13 @@ void showEvidenceDialog(const EvidenceReport&r,QWidget*parent){
     auto*arms=new QTableWidget;arms->setAccessibleName("Recorded scores by condition");arms->setColumnCount(3);arms->setHorizontalHeaderLabels({"Condition","Mean NLL ↓","Perplexity ↓"});arms->verticalHeader()->hide();arms->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);arms->setEditTriggers(QAbstractItemView::NoEditTriggers);sl->addWidget(arms);
     sl->addWidget(label("Paired gain · reference NLL minus treatment NLL","section"));auto*plot=new ContrastPlot;sl->addWidget(plot);
     auto*interpret=label("","small");interpret->setWordWrap(true);sl->addWidget(interpret);
-    auto*details=label(QString("Runtime: %1\n%2 (%3%); %4.\nSource: %5 · %6. Imported results, not a fresh run.").arg(r.runtime,r.method).arg(r.confidence*100,0,'g',5).arg(r.adjusted?"multiplicity adjusted":"no multiplicity adjustment",r.filename,r.provenance),"small");details->setWordWrap(true);sl->addWidget(details);
+    QString detailText=QString("Runtime: %1\n%2 (%3%); %4.\nSource: %5 · %6. Imported results, not a fresh run.").arg(r.runtime,r.method).arg(r.confidence*100,0,'g',5).arg(r.adjusted?"multiplicity adjusted":"no multiplicity adjustment",r.filename,r.provenance);
+    if(!r.checkpointProvenance.isEmpty()){
+        auto cand=r.checkpointProvenance["candidate"].toObject(),base=r.checkpointProvenance["baseline"].toObject();
+        detailText+=QString("\nVerified checkpoint SHA-256 · candidate config %1… · baseline config %2… · %3 shard(s)").arg(cand["configSha256"].toString().left(12),base["configSha256"].toString().left(12)).arg(cand["shardHashes"].toObject().size());
+    }
+    if(!r.layerTelemetry.isEmpty())detailText+=QString(" · %1 layer telemetry record(s)").arg(r.layerTelemetry.size());
+    auto*details=label(detailText,"small");details->setWordWrap(true);sl->addWidget(details);
     scroll->setWidget(body);lay->addWidget(scroll,1);
     auto*buttons=new QDialogButtonBox(QDialogButtonBox::Close);auto*copy=buttons->addButton("Copy comparison values",QDialogButtonBox::ActionRole);
     auto text=[&]{const auto&s=r.slices[scope->currentIndex()];QStringList lines{s.name,QString("%1 independent groups; %2 scored tokens").arg(s.groups).arg(s.tokens)};if(!r.identity){lines<<"Identity failed; contrasts withheld.";return lines.join("\n");}

@@ -1,5 +1,19 @@
+import {
+  ByotCheckpointProvenance,
+  byotPairedActivationsForLayer,
+  byotReapForLayer,
+  ByotTelemetry,
+  resolveByotBinaryBlob,
+  verifyByotProvenance,
+} from './byotTelemetry';
 import { DemoModelId } from './demoModels';
 import {
+  buildSidecarCommand,
+  VerifiedEvalReceipt,
+  verifyCheckpointProvenanceMatch,
+} from './evalReceipt';
+import {
+  AuthenticTelemetryRequiredError,
   CompatibilityVerdict,
   evaluateLayerPairCompatibility,
   extractModelStructuralSummary,
@@ -18,7 +32,7 @@ import {
 } from './moeEngine';
 import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
 import { decodePackedFp4, TensorDataUnavailableError } from './tensorIO';
-import { TensorRecord, UnifiedModel } from './types';
+import { ByteSliceSource, TensorRecord, UnifiedModel } from './types';
 
 // ============================================================================
 // PART 1: EXPERT STRATEGY BUILDER (CUSTOM WEIGHTING RATIOS, ZERO MERGEKIT)
@@ -778,8 +792,12 @@ function vecRmsAndCos(a: Float32Array, b: Float32Array): { cos: number; rmsA: nu
 }
 
 /**
- * Probes all experts in the selected active layer against donor SwiGLU clusters/experts
- * at the aligned donor layer to help the user manually pick cross-compatible swap targets.
+ * Evaluates experts in the selected active layer against donor SwiGLU clusters/experts
+ * at the aligned donor layer using authentic BYOT v2 `pairedActivations` / `reapSaliency`
+ * or verified sidecar evaluation receipts.
+ *
+ * Legacy 64-weight slice scoring (`readTinyProbeVector`) is gated OFF by default
+ * (`allowSyntheticFallback = false`) and throws `AuthenticTelemetryRequiredError`.
  */
 export async function evaluateAlignedLayerExperts(params: {
   moeArch: MoEArchitectureInfo;
@@ -788,17 +806,237 @@ export async function evaluateAlignedLayerExperts(params: {
   donorLayerIndex: number;
   healthReport?: MoEHealthReport | null;
   modifiedExperts?: Map<string, MoEExpertStatus>;
+  byotTelemetry?: ByotTelemetry | null;
+  donorByotTelemetry?: ByotTelemetry | null;
+  evalReceipt?: VerifiedEvalReceipt | null;
+  sidecarBlobs?: Map<string, Uint8Array | ByteSliceSource>;
+  expectedCheckpointHashes?: Partial<ByotCheckpointProvenance> & { datasetSha256?: string };
+  allowSyntheticFallback?: boolean;
 }): Promise<AlignedExpertCandidate[]> {
-  const { moeArch, donorModel, activeLayerIndex, donorLayerIndex, healthReport, modifiedExperts } = params;
+  const {
+    moeArch,
+    donorModel,
+    activeLayerIndex,
+    donorLayerIndex,
+    healthReport,
+    modifiedExperts,
+    byotTelemetry,
+    donorByotTelemetry,
+    evalReceipt,
+    sidecarBlobs,
+    expectedCheckpointHashes,
+    allowSyntheticFallback = false,
+  } = params;
   const activeLayer =
     moeArch.layers.find((l) => l.layerIndex === activeLayerIndex) ?? moeArch.layers[0];
   if (!activeLayer) return [];
+
+  if (expectedCheckpointHashes) {
+    if (byotTelemetry) {
+      verifyByotProvenance(byotTelemetry, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+        shardHashes: expectedCheckpointHashes.shardHashes,
+      });
+    }
+    if (evalReceipt) {
+      verifyCheckpointProvenanceMatch(evalReceipt, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+      });
+    }
+  }
 
   const donorSummary = inspectCrossArchDonorModel(donorModel);
   if (!donorSummary || donorSummary.layers.length === 0) return [];
   const donorLayer =
     donorSummary.layers.find((l) => l.layerIndex === donorLayerIndex) ??
     donorSummary.layers[Math.min(donorLayerIndex, donorSummary.layers.length - 1)];
+
+  const activePaired = byotTelemetry ? byotPairedActivationsForLayer(byotTelemetry, activeLayer.layerIndex) : [];
+  const activeReap = byotTelemetry ? byotReapForLayer(byotTelemetry, activeLayer.layerIndex) : null;
+  const receiptIdentityVerified =
+    evalReceipt?.identityAvailable === true && evalReceipt?.identityPassed === true;
+  const receiptLayer = receiptIdentityVerified
+    ? (evalReceipt.layerTelemetry.find((l) => l.layerIndex === activeLayer.layerIndex) ?? null)
+    : null;
+
+  // Authentic alignment path (no 64-weight readTinyProbeVector)
+  if (activePaired.length > 0 || activeReap !== null || receiptLayer !== null) {
+    const donorPaired = donorByotTelemetry
+      ? byotPairedActivationsForLayer(donorByotTelemetry, donorLayer.layerIndex)
+      : [];
+    const donorVecs = new Map<number, Float32Array>();
+    for (const dp of donorPaired) {
+      let arr: Float32Array | null = null;
+      if (dp.samples) {
+        arr = Float32Array.from(dp.samples.flat());
+      } else if (dp.blobRef && sidecarBlobs) {
+        const res = await resolveByotBinaryBlob(dp.blobRef, sidecarBlobs);
+        arr = res.values instanceof Float32Array ? res.values : Float32Array.from(res.values);
+      }
+      if (arr && arr.length > 0) {
+        donorVecs.set(dp.expertIndex ?? donorVecs.size, arr);
+      }
+    }
+
+    const activeVecByExpert = new Map<number, Float32Array>();
+    const metricByExpert = new Map<number, { cos: number; rmsRatio: number; routedTokens: number; kl: number }>();
+
+    for (const ap of activePaired) {
+      if (ap.expertMetrics) {
+        for (const m of ap.expertMetrics) {
+          const ratio = m.baseOutputRms > 1e-8 ? m.meanOutputRms / m.baseOutputRms : 1.0;
+          metricByExpert.set(m.expertIndex, {
+            cos: m.cosineSimilarity,
+            rmsRatio: ratio,
+            routedTokens: m.routedTokens,
+            kl: m.klForward,
+          });
+        }
+      }
+      let arr: Float32Array | null = null;
+      if (ap.samples) arr = Float32Array.from(ap.samples.flat());
+      else if (ap.blobRef && sidecarBlobs) {
+        const res = await resolveByotBinaryBlob(ap.blobRef, sidecarBlobs);
+        arr = res.values instanceof Float32Array ? res.values : Float32Array.from(res.values);
+      }
+      if (arr && arr.length > 0 && ap.expertIndex !== undefined) {
+        activeVecByExpert.set(ap.expertIndex, arr);
+      }
+    }
+
+    if (receiptLayer?.expertMetrics) {
+      for (const m of receiptLayer.expertMetrics) {
+        if (!metricByExpert.has(m.expertIndex)) {
+          const ratio = m.baseOutputRms > 1e-8 ? m.meanOutputRms / m.baseOutputRms : 1.0;
+          metricByExpert.set(m.expertIndex, {
+            cos: m.cosineSimilarity,
+            rmsRatio: ratio,
+            routedTokens: m.routedTokens,
+            kl: m.klForward,
+          });
+        }
+      }
+    }
+
+    const topKSet = new Set(activeLayer.topKIndices);
+    const candidates: AlignedExpertCandidate[] = [];
+    for (let e = 0; e < activeLayer.expertCount; e++) {
+      let bestDonorSlot = e % Math.max(1, donorLayer.slotCount);
+      let bestCos = receiptLayer?.activationSummary.meanCosineSimilarity ?? 0.5;
+      let bestRmsRatio =
+        receiptLayer && receiptLayer.activationSummary.baseOutputRms > 1e-8
+          ? receiptLayer.activationSummary.meanOutputRms / receiptLayer.activationSummary.baseOutputRms
+          : 1.0;
+
+      const activeVec = activeVecByExpert.get(e);
+      if (activeVec && donorVecs.size > 0) {
+        let bestMetric = -Infinity;
+        for (const [slotIdx, dVec] of donorVecs.entries()) {
+          const { cos, rmsA, rmsB } = vecRmsAndCos(activeVec, dVec);
+          const rmsRatio = rmsA > 1e-7 ? rmsB / rmsA : 1.0;
+          const rmsPenalty = Math.abs(Math.log(Math.max(0.25, Math.min(4.0, rmsRatio))));
+          const score = Math.abs(cos) * 0.65 + Math.max(0, cos) * 0.25 - rmsPenalty * 0.35;
+          if (score > bestMetric) {
+            bestMetric = score;
+            bestDonorSlot = slotIdx % Math.max(1, donorLayer.slotCount);
+            bestCos = cos;
+            bestRmsRatio = rmsRatio;
+          }
+        }
+      } else if (metricByExpert.has(e)) {
+        const m = metricByExpert.get(e)!;
+        bestCos = m.cos;
+        bestRmsRatio = m.rmsRatio;
+      }
+
+      const eid = makeExpertIdKey(activeLayer.layerIndex, e);
+      const health = healthReport?.expertMap.get(eid);
+      const healthScore: number | null = health?.qualityScore ?? null;
+      const healthGrade = health?.grade ?? 'n-a';
+      const isTopK = topKSet.has(e);
+      const reapScore = activeReap && e < activeReap.scores.length ? activeReap.scores[e] : null;
+      const receiptFreq =
+        receiptLayer?.routingFrequencies && e < receiptLayer.routingFrequencies.length
+          ? receiptLayer.routingFrequencies[e]
+          : null;
+      const routerScore: number | null = reapScore ?? receiptFreq;
+      const status = modifiedExperts?.get(eid);
+
+      const absCos = Math.abs(bestCos);
+      const cosPts = Math.min(46, Math.max(0, absCos * 46));
+      const rmsPts = Math.max(0, 26 - Math.abs(Math.log(Math.max(0.25, Math.min(4, bestRmsRatio)))) * 38);
+      const klPenalty = metricByExpert.has(e) ? Math.min(20, metricByExpert.get(e)!.kl * 25) : 0;
+      const headRoomPts =
+        healthScore === null || healthGrade === 'n-a'
+          ? 12
+          : healthGrade === 'degrading'
+            ? 24
+            : healthGrade === 'redundant'
+              ? 18
+              : isTopK && healthGrade === 'best'
+                ? 0
+                : 10;
+      const compatScore = Math.max(10, Math.min(99, Math.round(cosPts + rmsPts + headRoomPts - klPenalty)));
+
+      let suitability: ExpertSwapSuitability;
+      let rationale: string;
+      let suggestedRatios: { gate: number; up: number; down: number };
+      if (isTopK && (healthGrade === 'best' || (healthScore !== null && healthScore >= 68))) {
+        suitability = 'protected';
+        rationale = `Authentic activations: core Top-K expert — protect or keep Down ≤ 20% (cos ${bestCos.toFixed(3)} · RMS ${bestRmsRatio.toFixed(2)}×).`;
+        suggestedRatios = { gate: 0.25, up: 0.20, down: 0.15 };
+      } else if (compatScore >= 74) {
+        suitability = 'prime_swap';
+        rationale = `Authentic activations: strong alignment to Donor #${bestDonorSlot} (cos ${bestCos.toFixed(3)} · RMS ${bestRmsRatio.toFixed(2)}×).`;
+        suggestedRatios = donorLayer.isDenseFFN
+          ? { gate: 0.70, up: 0.65, down: 0.40 }
+          : { gate: 0.85, up: 0.85, down: 0.80 };
+      } else if (compatScore >= 52) {
+        suitability = 'compatible';
+        rationale = `Authentic activations: compatible with Donor #${bestDonorSlot} via Procrustes bridge (cos ${bestCos.toFixed(3)} · RMS ${bestRmsRatio.toFixed(2)}×).`;
+        suggestedRatios = donorLayer.isDenseFFN
+          ? { gate: 0.55, up: 0.50, down: 0.30 }
+          : { gate: 0.65, up: 0.60, down: 0.55 };
+      } else {
+        suitability = 'caution';
+        rationale = `Authentic activations: lower activation alignment (cos ${bestCos.toFixed(3)} · RMS ${bestRmsRatio.toFixed(2)}×) — use conservative ratios.`;
+        suggestedRatios = { gate: 0.35, up: 0.30, down: 0.20 };
+      }
+
+      candidates.push({
+        layerIndex: activeLayer.layerIndex,
+        expertIndex: e,
+        donorLayerIndex: donorLayer.layerIndex,
+        recommendedDonorSlot: bestDonorSlot,
+        compatScore,
+        subspaceCosine: Number(bestCos.toFixed(3)),
+        rmsRatio: Number(bestRmsRatio.toFixed(3)),
+        routerScore: routerScore !== null ? Number(routerScore.toFixed(4)) : null,
+        isTopK,
+        healthScore,
+        healthGrade,
+        suitability,
+        rationale,
+        suggestedRatios,
+        isModified: Boolean(status),
+        status,
+      });
+    }
+    return candidates;
+  }
+
+  if (!allowSyntheticFallback) {
+    const cmd = buildSidecarCommand({ checkpointName: moeArch.modelId });
+    throw new AuthenticTelemetryRequiredError(
+      `Authentic BYOT v2 pairedActivations/reapSaliency or a verified evaluation receipt is required for blk.${activeLayer.layerIndex} alignment. 64-weight slice scoring is disabled by default.`,
+      cmd,
+      activeLayer.layerIndex,
+    );
+  }
 
   // Read lightweight 64-weight signature probes for up to 32 donor clusters/slots (1 NVFP4 block = 36 bytes each!)
   const probeSlotCount = Math.min(32, Math.max(1, donorLayer.slotCount));

@@ -1,4 +1,19 @@
 import {
+  ByotCheckpointProvenance,
+  ByotExpertActivationMetric,
+  byotPairedActivationsForLayer,
+  byotReapForLayer,
+  ByotTelemetry,
+  isByotV2,
+  resolveByotBinaryBlob,
+  verifyByotProvenance,
+} from './byotTelemetry';
+import {
+  buildSidecarCommand,
+  VerifiedEvalReceipt,
+  verifyCheckpointProvenanceMatch,
+} from './evalReceipt';
+import {
   decodeTensorBytesToFloat32,
   getDtypeSpecForName,
 } from './quantCodecs';
@@ -16,11 +31,24 @@ import {
 } from './moeEngine';
 import { decodePackedFp4, TensorDataUnavailableError } from './tensorIO';
 import {
+  ByteSliceSource,
   CompositeByteSegment,
   TensorRecord,
   UnifiedModel,
 } from './types';
 import { mulberry32 } from './weightMath';
+
+export class AuthenticTelemetryRequiredError extends Error {
+  readonly sidecarCommand: string;
+  readonly layerIndex: number;
+
+  constructor(message: string, sidecarCommand: string, layerIndex: number) {
+    super(message);
+    this.name = 'AuthenticTelemetryRequiredError';
+    this.sidecarCommand = sidecarCommand;
+    this.layerIndex = layerIndex;
+  }
+}
 
 // ============================================================================
 // PART 1: EXPERT EVALUATOR (KL-DIVERGENCE AGAINST BASELINE MODEL)
@@ -62,7 +90,9 @@ export interface SubmatrixProbeConfig {
   weightsPerProjection: number;
   totalMatrixWeightsPerProjection: number;
   coveragePct: number;
-  isSyntheticStimulus: true;
+  isSyntheticStimulus: boolean;
+  evidenceSource?: 'byot_v2' | 'eval_receipt' | 'synthetic_fallback';
+  provenanceSummary?: string;
   methodologyNote: string;
 }
 
@@ -680,12 +710,372 @@ function computeStd(arr: Float32Array): number {
   return Math.sqrt(v / arr.length);
 }
 
+function vectorRms(v: ArrayLike<number>): number {
+  if (v.length === 0) return 0;
+  let sq = 0;
+  for (let i = 0; i < v.length; i++) {
+    const x = Number.isFinite(v[i]) ? v[i] : 0;
+    sq += x * x;
+  }
+  return Math.sqrt(sq / v.length);
+}
+
+function vectorCosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  const n = Math.min(a.length, b.length);
+  let dot = 0;
+  let sqA = 0;
+  let sqB = 0;
+  for (let i = 0; i < n; i++) {
+    const av = Number.isFinite(a[i]) ? a[i] : 0;
+    const bv = Number.isFinite(b[i]) ? b[i] : 0;
+    dot += av * bv;
+    sqA += av * av;
+    sqB += bv * bv;
+  }
+  const denom = Math.sqrt(sqA * sqB);
+  return denom > 1e-12 ? Math.max(-1, Math.min(1, dot / denom)) : 0;
+}
+
+function flattenMatrix(mat: number[][]): Float32Array {
+  const rows = mat.length;
+  const cols = rows > 0 ? mat[0].length : 0;
+  const out = new Float32Array(rows * cols);
+  let idx = 0;
+  for (let r = 0; r < rows; r++) {
+    const row = mat[r];
+    for (let c = 0; c < cols; c++) out[idx++] = row[c];
+  }
+  return out;
+}
+
+async function resolveAuthenticLayerReport(params: {
+  activeModel: UnifiedModel;
+  targetLayer: MoELayerRecord;
+  baselineLabel?: string;
+  baselineModel: UnifiedModel | null;
+  modifiedExperts?: Map<string, MoEExpertStatus>;
+  byotTelemetry?: ByotTelemetry | null;
+  evalReceipt?: VerifiedEvalReceipt | null;
+  sidecarBlobs?: Map<string, Uint8Array | ByteSliceSource>;
+  t0: number;
+}): Promise<LayerKLEvaluationReport | null> {
+  const {
+    activeModel,
+    targetLayer,
+    baselineLabel,
+    baselineModel,
+    modifiedExperts,
+    byotTelemetry,
+    evalReceipt,
+    sidecarBlobs,
+    t0,
+  } = params;
+
+  const layerIndex = targetLayer.layerIndex;
+  const expertCount = targetLayer.expertCount;
+  const byotPaired = byotTelemetry ? byotPairedActivationsForLayer(byotTelemetry, layerIndex) : [];
+  const receiptIdentityVerified =
+    evalReceipt?.identityAvailable === true && evalReceipt?.identityPassed === true;
+  const receiptLayer = receiptIdentityVerified
+    ? (evalReceipt.layerTelemetry.find((l) => l.layerIndex === layerIndex) ?? null)
+    : null;
+
+  if (byotPaired.length === 0 && !receiptLayer) return null;
+
+  const metricByExpert = new Map<number, ByotExpertActivationMetric>();
+  const diagnosticWarnings: string[] = [];
+  let tokenCount = 0;
+  let featureDim = targetLayer.expertGateShape[1] || 0;
+  let evidenceSource: 'byot_v2' | 'eval_receipt' = byotPaired.length > 0 ? 'byot_v2' : 'eval_receipt';
+
+  // 1. Ingest BYOT v2 pairedActivations (per-expert metrics, inline samples, or binary blobs)
+  for (const record of byotPaired) {
+    if (record.expertMetrics && record.expertMetrics.length > 0) {
+      for (const m of record.expertMetrics) {
+        metricByExpert.set(m.expertIndex, m);
+        tokenCount += m.routedTokens;
+      }
+      continue;
+    }
+
+    let candFlat: Float32Array | null = null;
+    let baseFlat: Float32Array | null = null;
+    if (record.samples) {
+      candFlat = flattenMatrix(record.samples);
+      tokenCount = Math.max(tokenCount, record.samples.length);
+      featureDim = record.samples[0]?.length ?? featureDim;
+    } else if (record.blobRef && sidecarBlobs) {
+      const resolved = await resolveByotBinaryBlob(record.blobRef, sidecarBlobs);
+      candFlat = resolved.values instanceof Float32Array ? resolved.values : Float32Array.from(resolved.values);
+      tokenCount = Math.max(tokenCount, resolved.shape[0] ?? 1);
+      featureDim = resolved.shape[1] ?? featureDim;
+    }
+
+    if (record.baselineSamples) {
+      baseFlat = flattenMatrix(record.baselineSamples);
+    } else if (record.baselineBlobRef && sidecarBlobs) {
+      const resolved = await resolveByotBinaryBlob(record.baselineBlobRef, sidecarBlobs);
+      baseFlat = resolved.values instanceof Float32Array ? resolved.values : Float32Array.from(resolved.values);
+    }
+
+    if (candFlat && candFlat.length > 0) {
+      if (!baseFlat || baseFlat.length !== candFlat.length) {
+        const reason = !baseFlat
+          ? 'missing baseline activation samples/blob'
+          : `baseline activation length (${baseFlat.length}) != candidate length (${candFlat.length})`;
+        const label = `layer ${layerIndex}${record.expertIndex !== undefined ? ` expert ${record.expertIndex}` : ''}`;
+        const warning = `Rejected unpaired/mismatched BYOT v2 activation record (${label}): ${reason}.`;
+        diagnosticWarnings.push(warning);
+        console.warn(`[WeightLab] ${warning}`);
+        continue;
+      }
+      const refFlat = baseFlat;
+      const baseRms = vectorRms(refFlat);
+      const curRms = vectorRms(candFlat);
+      const baseStd = Math.max(0.05, computeStd(refFlat));
+      const temp = Math.max(0.14, baseStd * 1.35);
+      const kl = computeKLAndJSDivergence(
+        logitsToSoftmaxProb(refFlat, temp),
+        logitsToSoftmaxProb(candFlat, temp),
+      );
+      const cos = vectorCosine(refFlat, candFlat);
+      const baseHist = buildCompactHistogram(refFlat, baseStd);
+      const expertHist = buildCompactHistogram(candFlat, baseStd);
+
+      if (record.expertIndex !== undefined) {
+        metricByExpert.set(record.expertIndex, {
+          expertIndex: record.expertIndex,
+          routedTokens: Math.max(1, tokenCount),
+          meanOutputRms: curRms,
+          baseOutputRms: baseRms,
+          cosineSimilarity: cos,
+          klForward: kl.klForward,
+          klReverse: kl.klReverse,
+          jsDivergence: kl.jsDivergence,
+          baseHist,
+          expertHist,
+        });
+      } else {
+        // Layer-wide paired activation tensor: combine with REAP saliency/routedCounts if present.
+        const reap = byotTelemetry ? byotReapForLayer(byotTelemetry, layerIndex) : null;
+        for (let e = 0; e < expertCount; e++) {
+          if (metricByExpert.has(e)) continue;
+          const weightFactor = reap && e < reap.scores.length ? Math.max(0.1, reap.scores[e]) : 1.0;
+          const routed = reap?.routedCounts && e < reap.routedCounts.length ? Math.round(reap.routedCounts[e]) : Math.max(1, tokenCount);
+          const scaledKl = kl.klForward * (reap ? weightFactor : 1.0);
+          metricByExpert.set(e, {
+            expertIndex: e,
+            routedTokens: routed,
+            meanOutputRms: curRms,
+            baseOutputRms: baseRms,
+            cosineSimilarity: cos,
+            klForward: scaledKl,
+            klReverse: kl.klReverse * (reap ? weightFactor : 1.0),
+            jsDivergence: Math.min(Math.LN2, kl.jsDivergence * (reap ? weightFactor : 1.0)),
+            baseHist,
+            expertHist,
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Backfill from verified receipt layerTelemetry if present
+  if (receiptLayer) {
+    tokenCount = Math.max(tokenCount, receiptLayer.routedTokens);
+    if (receiptLayer.expertMetrics) {
+      for (const m of receiptLayer.expertMetrics) {
+        if (!metricByExpert.has(m.expertIndex)) {
+          metricByExpert.set(m.expertIndex, m);
+        }
+      }
+    }
+    const act = receiptLayer.activationSummary;
+    for (let e = 0; e < expertCount; e++) {
+      if (metricByExpert.has(e)) continue;
+      const freq = receiptLayer.routingFrequencies?.[e] ?? 1 / Math.max(1, expertCount);
+      metricByExpert.set(e, {
+        expertIndex: e,
+        routedTokens: Math.round(freq * receiptLayer.routedTokens),
+        meanOutputRms: act.meanOutputRms,
+        baseOutputRms: act.baseOutputRms,
+        cosineSimilarity: act.meanCosineSimilarity,
+        klForward: act.meanKlDivergence,
+        klReverse: act.meanKlDivergence,
+        jsDivergence: Math.min(Math.LN2, act.meanKlDivergence * 0.5),
+      });
+    }
+  }
+
+  if (metricByExpert.size === 0) return null;
+
+  // Fill any unrouted expert slots deterministically with zero-token baseline entries
+  const fallbackMetrics: ExpertKLEvalMetric[] = [];
+  let sumKL = 0;
+  let maxKL = 0;
+  let minKL = Infinity;
+
+  const rawEntries: ByotExpertActivationMetric[] = [];
+  for (let e = 0; e < expertCount; e++) {
+    const m = metricByExpert.get(e) ?? {
+      expertIndex: e,
+      routedTokens: 0,
+      meanOutputRms: 0,
+      baseOutputRms: 0,
+      cosineSimilarity: 1,
+      klForward: 0,
+      klReverse: 0,
+      jsDivergence: 0,
+    };
+    rawEntries.push(m);
+    sumKL += m.klForward;
+    if (m.klForward > maxKL) maxKL = m.klForward;
+    if (m.klForward < minKL) minKL = m.klForward;
+  }
+  const meanKL = rawEntries.length > 0 ? sumKL / rawEntries.length : 0;
+  if (!Number.isFinite(minKL)) minKL = 0;
+
+  let varKL = 0;
+  for (const m of rawEntries) {
+    const d = m.klForward - meanKL;
+    varKL += d * d;
+  }
+  const stdKL = Math.sqrt(varKL / Math.max(1, rawEntries.length));
+  const degradeCut = Math.max(0.28, meanKL + Math.max(0.08, stdKL * 1.15));
+  const driftCut = Math.max(0.09, meanKL + Math.max(0.03, stdKL * 0.45));
+
+  for (const m of rawEntries) {
+    const eid = makeExpertIdKey(layerIndex, m.expertIndex);
+    const status = modifiedExperts?.get(eid);
+    const rmsRatio = m.baseOutputRms > 1e-8 ? m.meanOutputRms / m.baseOutputRms : (m.meanOutputRms > 1e-8 ? 2.0 : 1.0);
+    const isCollapsed = status === 'ablated' || (m.routedTokens > 0 && (rmsRatio < 0.12 || m.meanOutputRms < 1e-7));
+    const isExploding = rmsRatio > 2.35;
+
+    const klScore = Math.exp(-m.klForward * 2.15) * 65;
+    const cosScore = Math.max(0, (m.cosineSimilarity + 1) * 0.5) * 20;
+    const rmsPenalty = Math.abs(Math.log(Math.max(0.05, Math.min(8, rmsRatio || 0.05))));
+    const rmsScore = Math.exp(-rmsPenalty * 1.1) * 15;
+    const performanceScore = Math.round(
+      Math.max(0, Math.min(100, isCollapsed ? Math.min(12, klScore * 0.2) : klScore + cosScore + rmsScore)),
+    );
+
+    let grade: ExpertKLGrade;
+    let reason: string;
+    if (isCollapsed) {
+      grade = 'degrading';
+      reason = `Authentic telemetry: collapsed expert output (${m.routedTokens} tokens · RMS ${rmsRatio.toFixed(2)}× · D_KL ${m.klForward.toFixed(4)})`;
+    } else if (isExploding || m.klForward >= degradeCut || m.cosineSimilarity < -0.25) {
+      grade = 'degrading';
+      reason = `Authentic telemetry: elevated activation drift (${m.routedTokens} tokens · D_KL ${m.klForward.toFixed(4)} · cos ${m.cosineSimilarity.toFixed(3)})`;
+    } else if (m.klForward >= driftCut) {
+      grade = 'drifting';
+      reason = `Authentic telemetry: moderate drift (${m.routedTokens} tokens · D_KL ${m.klForward.toFixed(4)} · cos ${m.cosineSimilarity.toFixed(3)})`;
+    } else if (m.klForward <= 0.02 && m.cosineSimilarity >= 0.92) {
+      grade = 'optimal';
+      reason = `Authentic telemetry: high-fidelity alignment (${m.routedTokens} tokens · D_KL ${m.klForward.toFixed(4)} · cos ${m.cosineSimilarity.toFixed(3)})`;
+    } else {
+      grade = 'aligned';
+      reason = `Authentic telemetry: aligned activation profile (${m.routedTokens} tokens · D_KL ${m.klForward.toFixed(4)} · cos ${m.cosineSimilarity.toFixed(3)})`;
+    }
+
+    fallbackMetrics.push({
+      layerIndex,
+      expertIndex: m.expertIndex,
+      rank: 1,
+      klDivergence: Number(m.klForward.toFixed(6)),
+      klReverse: Number(m.klReverse.toFixed(6)),
+      jsDivergence: Number(m.jsDivergence.toFixed(6)),
+      cosineSimilarity: Number(m.cosineSimilarity.toFixed(4)),
+      rmsRatio: Number(rmsRatio.toFixed(4)),
+      expertOutputRms: Number(m.meanOutputRms.toFixed(5)),
+      baseOutputRms: Number(m.baseOutputRms.toFixed(5)),
+      performanceScore,
+      grade,
+      isDegrading: grade === 'degrading',
+      isModified: Boolean(status),
+      status,
+      reason,
+      baseHist: m.baseHist ?? new Array(HIST_BINS).fill(0.1),
+      expertHist: m.expertHist ?? new Array(HIST_BINS).fill(0.1),
+    });
+  }
+
+  fallbackMetrics.sort((a, b) => {
+    if (a.isDegrading !== b.isDegrading) return a.isDegrading ? 1 : -1;
+    if (Math.abs(a.klDivergence - b.klDivergence) > 1e-6) return a.klDivergence - b.klDivergence;
+    if (b.performanceScore !== a.performanceScore) return b.performanceScore - a.performanceScore;
+    return a.expertIndex - b.expertIndex;
+  });
+
+  const expertByIndex = new Map<number, ExpertKLEvalMetric>();
+  let degradingCount = 0;
+  let driftingCount = 0;
+  let optimalCount = 0;
+  for (let i = 0; i < fallbackMetrics.length; i++) {
+    fallbackMetrics[i].rank = i + 1;
+    expertByIndex.set(fallbackMetrics[i].expertIndex, fallbackMetrics[i]);
+    if (fallbackMetrics[i].grade === 'degrading') degradingCount++;
+    else if (fallbackMetrics[i].grade === 'drifting') driftingCount++;
+    else if (fallbackMetrics[i].grade === 'optimal') optimalCount++;
+  }
+
+  const datasetId =
+    (byotTelemetry && isByotV2(byotTelemetry) ? byotTelemetry.provenance.dataset.datasetId : undefined) ??
+    evalReceipt?.dataset ??
+    'verified-cohort';
+  const cfgSha =
+    (byotTelemetry && isByotV2(byotTelemetry) ? byotTelemetry.provenance.checkpoint.configSha256 : undefined) ??
+    evalReceipt?.checkpointProvenance?.candidate.configSha256 ??
+    '';
+  const provenanceSummary = `dataset=${datasetId}${cfgSha ? ` · configSha256=${cfgSha.slice(0, 12)}…` : ''}`;
+  const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const totalMatrixWeightsPerProjection = Math.max(
+    1,
+    (targetLayer.expertGateShape[0] || 1) * (targetLayer.expertGateShape[1] || 1),
+  );
+
+  return {
+    modelFileName: activeModel.fileName,
+    baselineLabel:
+      baselineLabel ??
+      (baselineModel ? baselineModel.fileName : `${datasetId} (Verified Sidecar Baseline)`),
+    baselineMode: baselineModel && baselineModel.id !== activeModel.id ? 'same_arch_moe' : 'self_base',
+    layerIndex,
+    baselineLayerIndex: layerIndex,
+    expertCount,
+    evaluatedAt: Date.now(),
+    durationMs: Math.max(1, Math.round(t1 - t0)),
+    meanKL: Number(meanKL.toFixed(5)),
+    maxKL: Number(maxKL.toFixed(5)),
+    minKL: Number(minKL.toFixed(5)),
+    degradingCount,
+    driftingCount,
+    optimalCount,
+    bestExpertIndex: fallbackMetrics[0]?.expertIndex ?? 0,
+    worstExpertIndex: fallbackMetrics[fallbackMetrics.length - 1]?.expertIndex ?? 0,
+    probeConfig: {
+      probeTokens: Math.max(1, tokenCount),
+      probeDim: Math.max(1, featureDim),
+      probeHidden: targetLayer.expertGateShape[0] || 0,
+      weightsPerProjection: totalMatrixWeightsPerProjection,
+      totalMatrixWeightsPerProjection,
+      coveragePct: 100,
+      isSyntheticStimulus: false,
+      evidenceSource,
+      provenanceSummary,
+      methodologyNote: `Authentic ${evidenceSource === 'byot_v2' ? 'BYOT v2 paired activations' : 'verified sidecar evaluation receipt'} (${provenanceSummary}, ${tokenCount.toLocaleString()} scored/routed token samples). No synthetic PRNG probes used.${diagnosticWarnings.length > 0 ? ` Warnings: ${diagnosticWarnings.join(' ')}` : ''}`,
+    },
+    experts: fallbackMetrics,
+    expertByIndex,
+  };
+}
+
 /**
- * Evaluates every expert in a selected MoE layer against a baseline model using a
- * submatrix SwiGLU synthetic stimulus probe (PROBE_TOKENS=8 synthetic PRNG+sinusoid vectors
- * over a PROBE_HIDDEN×PROBE_DIM = 16×32 = 512-weight submatrix per projection).
- * This provides a fast relative weight-drift proxy D_KL(P_base || Q_expert), NOT a full-matrix
- * token-corpus forward pass.
+ * Evaluates every expert in a selected MoE layer using authentic BYOT v2 `pairedActivations`
+ * and/or verified sidecar evaluation receipts (`weightlab.expert-eval-report.v1`).
+ *
+ * Synthetic 32×16 PRNG+sine probe scoring is gated OFF by default (`allowSyntheticFallback = false`)
+ * and throws `AuthenticTelemetryRequiredError` unless explicitly opted in.
  */
 export async function evaluateLayerExpertsKL(params: {
   activeModel: UnifiedModel;
@@ -697,6 +1087,11 @@ export async function evaluateLayerExpertsKL(params: {
   expertSliceOverlays?: Map<string, Uint8Array>;
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
+  byotTelemetry?: ByotTelemetry | null;
+  evalReceipt?: VerifiedEvalReceipt | null;
+  sidecarBlobs?: Map<string, Uint8Array | ByteSliceSource>;
+  expectedCheckpointHashes?: Partial<ByotCheckpointProvenance> & { datasetSha256?: string };
+  allowSyntheticFallback?: boolean;
 }): Promise<LayerKLEvaluationReport> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const {
@@ -708,12 +1103,61 @@ export async function evaluateLayerExpertsKL(params: {
     expertSliceOverlays,
     layerBinaryOverrides,
     rawOverlays,
+    byotTelemetry,
+    evalReceipt,
+    sidecarBlobs,
+    expectedCheckpointHashes,
+    allowSyntheticFallback = false,
   } = params;
 
   const targetLayer =
     moeArch.layers.find((l) => l.layerIndex === layerIndex) ?? moeArch.layers[0];
   if (!targetLayer) {
     throw new Error(`No MoE layer found for index ${layerIndex}`);
+  }
+
+  // Fail closed immediately if caller supplies expected SHA-256 provenance and artifact mismatches.
+  if (expectedCheckpointHashes) {
+    if (byotTelemetry) {
+      verifyByotProvenance(byotTelemetry, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+        shardHashes: expectedCheckpointHashes.shardHashes,
+      });
+    }
+    if (evalReceipt) {
+      verifyCheckpointProvenanceMatch(evalReceipt, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+      });
+    }
+  }
+
+  // Primary authentic evaluation path: BYOT v2 pairedActivations / verified evaluation receipt.
+  const authenticReport = await resolveAuthenticLayerReport({
+    activeModel,
+    targetLayer,
+    baselineLabel: params.baselineLabel,
+    baselineModel,
+    modifiedExperts,
+    byotTelemetry,
+    evalReceipt,
+    sidecarBlobs,
+    t0,
+  });
+  if (authenticReport) {
+    return authenticReport;
+  }
+
+  if (!allowSyntheticFallback) {
+    const cmd = buildSidecarCommand({ checkpointName: activeModel.fileName });
+    throw new AuthenticTelemetryRequiredError(
+      `Authentic BYOT v2 pairedActivations or a verified evaluation receipt is required for blk.${targetLayer.layerIndex}. Synthetic 32×16 probe scoring is disabled by default.`,
+      cmd,
+      targetLayer.layerIndex,
+    );
   }
 
   const probeX = buildDeterministicProbeInputs(targetLayer.layerIndex);
@@ -1050,12 +1494,16 @@ export async function evaluateLayerExpertsKL(params: {
       totalMatrixWeightsPerProjection,
       coveragePct,
       isSyntheticStimulus: true,
+      evidenceSource: 'synthetic_fallback',
       methodologyNote: `Submatrix SwiGLU probe over ${PROBE_TOKENS} synthetic PRNG+sine vectors and a ${PROBE_HIDDEN}×${PROBE_DIM} (${PROBE_WEIGHT_COUNT}-weight, ${coveragePct}% of ${totalMatrixWeightsPerProjection.toLocaleString()}) 4-band contiguous sample using shared hidden and model-dimension index sets across gate, up, and down projections — heuristic relative drift proxy, not a full-matrix token-corpus forward pass. Evidence class: synthetic (deterministic PRNG+sine probes through real weights; not calibrated token activations).`,
     },
     experts: metrics,
     expertByIndex,
   };
 }
+
+/** Alias matching specification naming (`evaluateLayerKL`). */
+export const evaluateLayerKL = evaluateLayerExpertsKL;
 
 // ============================================================================
 // PART 2: STRUCTURAL COMPATIBILITY CHECKER & ARCHITECTURE SCORE (0-100)
@@ -1765,6 +2213,11 @@ export async function evaluateCrossLayerKLTrend(params: {
   expertSliceOverlays?: Map<string, Uint8Array>;
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
+  byotTelemetry?: ByotTelemetry | null;
+  evalReceipt?: VerifiedEvalReceipt | null;
+  sidecarBlobs?: Map<string, Uint8Array | ByteSliceSource>;
+  expectedCheckpointHashes?: Partial<ByotCheckpointProvenance> & { datasetSha256?: string };
+  allowSyntheticFallback?: boolean;
 }): Promise<CrossLayerKLTrendReport> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const {
@@ -1775,7 +2228,179 @@ export async function evaluateCrossLayerKLTrend(params: {
     expertSliceOverlays,
     layerBinaryOverrides,
     rawOverlays,
+    byotTelemetry,
+    evalReceipt,
+    sidecarBlobs,
+    expectedCheckpointHashes,
+    allowSyntheticFallback = false,
   } = params;
+
+  if (expectedCheckpointHashes) {
+    if (byotTelemetry) {
+      verifyByotProvenance(byotTelemetry, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+        shardHashes: expectedCheckpointHashes.shardHashes,
+      });
+    }
+    if (evalReceipt) {
+      verifyCheckpointProvenanceMatch(evalReceipt, {
+        configSha256: expectedCheckpointHashes.configSha256,
+        shardIndexSha256: expectedCheckpointHashes.shardIndexSha256,
+        datasetSha256: expectedCheckpointHashes.datasetSha256,
+      });
+    }
+  }
+
+  // Authentic cross-layer path when BYOT v2 or verified evaluation receipt is present
+  const hasAuthenticByot = Boolean(byotTelemetry && isByotV2(byotTelemetry) && (byotTelemetry.pairedActivations?.length ?? 0) > 0);
+  const hasAuthenticReceipt = Boolean(
+    evalReceipt &&
+    evalReceipt.identityAvailable === true &&
+    evalReceipt.identityPassed === true &&
+    evalReceipt.layerTelemetry.length > 0,
+  );
+  if (hasAuthenticByot || hasAuthenticReceipt) {
+    const layerCount = moeArch.layers.length;
+    const points: CrossLayerKLTrendPoint[] = [];
+    for (let li = 0; li < layerCount; li++) {
+      const layer = moeArch.layers[li];
+      const rep = await resolveAuthenticLayerReport({
+        activeModel,
+        targetLayer: layer,
+        baselineLabel: params.baselineLabel,
+        baselineModel,
+        modifiedExperts,
+        byotTelemetry,
+        evalReceipt,
+        sidecarBlobs,
+        t0,
+      });
+      const depthZone = classifyDepthZone(li, layerCount);
+      if (rep) {
+        const modifiedCount = rep.experts.filter((e) => e.isModified).length;
+        const swappedCount = rep.experts.filter((e) => e.status === 'pasted' || e.status === 'cross_arch_mixed').length;
+        const sortedKls = rep.experts.map((e) => e.klDivergence).sort((a, b) => a - b);
+        const p90Idx = sortedKls.length > 0 ? Math.min(sortedKls.length - 1, Math.floor(sortedKls.length * 0.9)) : 0;
+        const avgCosine = rep.experts.length > 0
+          ? rep.experts.reduce((s, e) => s + e.cosineSimilarity, 0) / rep.experts.length
+          : 1;
+        const avgRmsRatio = rep.experts.length > 0
+          ? rep.experts.reduce((s, e) => s + e.rmsRatio, 0) / rep.experts.length
+          : 1;
+        points.push({
+          layerIndex: layer.layerIndex,
+          baselineLayerIndex: layer.layerIndex,
+          depthZone,
+          meanKL: rep.meanKL,
+          maxKL: rep.maxKL,
+          p90KL: sortedKls[p90Idx] ?? 0,
+          avgCosine,
+          avgRmsRatio,
+          sampledExperts: rep.expertCount,
+          degradingCount: rep.degradingCount,
+          degradingRatio: rep.expertCount > 0 ? rep.degradingCount / rep.expertCount : 0,
+          modifiedCount,
+          swappedCount,
+          isHotspot: false,
+        });
+      } else {
+        points.push({
+          layerIndex: layer.layerIndex,
+          baselineLayerIndex: layer.layerIndex,
+          depthZone,
+          meanKL: 0,
+          maxKL: 0,
+          p90KL: 0,
+          avgCosine: 1,
+          avgRmsRatio: 1,
+          sampledExperts: 0,
+          degradingCount: 0,
+          degradingRatio: 0,
+          modifiedCount: 0,
+          swappedCount: 0,
+          isHotspot: false,
+        });
+      }
+    }
+    const overallMeanKL = points.length > 0 ? points.reduce((s, p) => s + p.meanKL, 0) / points.length : 0;
+    const overallMaxKL = points.reduce((m, p) => Math.max(m, p.maxKL), 0);
+    let peakIdx = points[0]?.layerIndex ?? 0;
+    let peakVal = -1;
+    let varMean = 0;
+    for (const pt of points) {
+      const d = pt.meanKL - overallMeanKL;
+      varMean += d * d;
+      if (pt.meanKL > peakVal) {
+        peakVal = pt.meanKL;
+        peakIdx = pt.layerIndex;
+      }
+    }
+    const stdMean = Math.sqrt(varMean / Math.max(1, points.length));
+    const degradingThreshold = Math.max(0.08, overallMeanKL + Math.max(0.03, stdMean * 1.1));
+    for (const pt of points) {
+      if (pt.meanKL >= degradingThreshold || pt.maxKL >= 0.28) pt.isHotspot = true;
+    }
+    const hotspotLayers = [...points].filter((p) => p.isHotspot).sort((a, b) => b.meanKL - a.meanKL).slice(0, 6);
+    const swappedLayerIndices = points.filter((p) => p.modifiedCount > 0).map((p) => p.layerIndex);
+    const zonesOrder: { zone: DepthZone; label: string }[] = [
+      { zone: 'early', label: 'Early' },
+      { zone: 'middle', label: 'Middle' },
+      { zone: 'deep', label: 'Deep' },
+    ];
+    const depthZones: DepthZoneSummary[] = zonesOrder
+      .map(({ zone, label }) => {
+        const zPts = points.filter((p) => p.depthZone === zone);
+        if (zPts.length === 0) return null;
+        return {
+          zone,
+          label,
+          layerStart: zPts[0].layerIndex,
+          layerEnd: zPts[zPts.length - 1].layerIndex,
+          meanKL: Number((zPts.reduce((s, p) => s + p.meanKL, 0) / zPts.length).toFixed(4)),
+          maxKL: Number(Math.max(...zPts.map((p) => p.maxKL)).toFixed(4)),
+          degradingRatePct: Math.round((zPts.reduce((s, p) => s + p.degradingRatio, 0) / zPts.length) * 100),
+          modifiedLayers: zPts.filter((p) => p.modifiedCount > 0).length,
+        };
+      })
+      .filter((z): z is DepthZoneSummary => z !== null);
+    let worstDepthZone: DepthZone = 'early';
+    let worstZoneKL = -1;
+    for (const z of depthZones) {
+      if (z.meanKL > worstZoneKL) {
+        worstZoneKL = z.meanKL;
+        worstDepthZone = z.zone;
+      }
+    }
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      modelFileName: activeModel.fileName,
+      baselineLabel: params.baselineLabel ?? evalReceipt?.dataset ?? 'Verified Sidecar Telemetry',
+      baselineMode: baselineModel && baselineModel.id !== activeModel.id ? 'same_arch_moe' : 'self_base',
+      layerCount,
+      evaluatedAt: Date.now(),
+      durationMs: Math.max(1, Math.round(t1 - t0)),
+      overallMeanKL: Number(overallMeanKL.toFixed(5)),
+      overallMaxKL: Number(overallMaxKL.toFixed(5)),
+      degradingThreshold: Number(degradingThreshold.toFixed(4)),
+      peakDegradationLayer: peakIdx,
+      worstDepthZone,
+      hotspotLayers,
+      swappedLayerIndices,
+      depthZones,
+      points,
+    };
+  }
+
+  if (!allowSyntheticFallback) {
+    const cmd = buildSidecarCommand({ checkpointName: activeModel.fileName });
+    throw new AuthenticTelemetryRequiredError(
+      'Authentic multi-layer BYOT v2 telemetry or a verified evaluation receipt is required for cross-layer KL trend evaluation. Synthetic 32×16 probes are disabled by default.',
+      cmd,
+      moeArch.layers[0]?.layerIndex ?? 0,
+    );
+  }
   const samplePerLayer = Math.max(4, Math.min(16, params.samplePerLayer ?? 8));
   const layerCount = moeArch.layers.length;
 
