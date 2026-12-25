@@ -18,6 +18,7 @@ import {
   ComparativeProfileVerdict,
 } from '../core/expertProfile';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
+import { ChipButton } from './ui';
 
 interface ComparativeExpertProfileViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -538,44 +539,44 @@ export function ComparativeExpertProfileView({
                     { id: 'up', label: 'Up Proj' },
                   ] as const
                 ).map((ch) => (
-                  <button
+                  <ChipButton
                     key={ch.id}
-                    type="button"
+                    active={channelMode === ch.id}
                     onClick={() => setChannelMode(ch.id)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                    className={
                       channelMode === ch.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] font-semibold'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                    }`}
+                        ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE] font-semibold'
+                        : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }
                   >
                     {ch.label}
-                  </button>
+                  </ChipButton>
                 ))}
               </div>
 
               <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                <button
-                  type="button"
+                <ChipButton
+                  active={showGapBands}
                   onClick={() => setShowGapBands((v) => !v)}
-                  className={`px-1.5 py-0.5 rounded border cursor-pointer ${
+                  className={`px-1.5 ${
                     showGapBands
                       ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
                       : 'border-border-subtle bg-[#141B29] text-text-muted'
                   }`}
                 >
                   Gaps
-                </button>
-                <button
-                  type="button"
+                </ChipButton>
+                <ChipButton
+                  active={showThresholdLines}
                   onClick={() => setShowThresholdLines((v) => !v)}
-                  className={`px-1.5 py-0.5 rounded border cursor-pointer ${
+                  className={`px-1.5 ${
                     showThresholdLines
                       ? 'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
                       : 'border-border-subtle bg-[#141B29] text-text-muted'
                   }`}
                 >
                   τ Lines
-                </button>
+                </ChipButton>
               </div>
             </div>
 

@@ -18,6 +18,7 @@ import { LeftExplorer } from './components/LeftExplorer';
 import { NumericGrid } from './components/NumericGrid';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
+import { ActionButton, IconButton } from './components/ui';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
@@ -243,22 +244,21 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasRetryableLoad && (
-              <button
-                type="button"
+              <ActionButton
+                variant="danger"
                 onClick={retryLastFailedLoad}
-                className="px-2.5 py-0.5 rounded bg-[#F43F5E]/25 hover:bg-[#F43F5E]/40 border border-[#F43F5E]/50 text-[11px] font-medium text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                className="px-2.5 text-[11px]"
               >
                 Retry
-              </button>
+              </ActionButton>
             )}
-            <button
-              type="button"
+            <IconButton
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
-              className="text-[#FDA4AF] hover:text-[#F8FAFC] cursor-pointer"
+              className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </IconButton>
           </div>
         </div>
       )}

@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { parseExpertIndexList } from '../core/expertStrategy';
+import { ActionButton } from './ui';
 import { MoEArchitectureInfo } from '../core/moeEngine';
 import {
   CANONICAL_MOE_LAYOUT_STANDARDS,
@@ -777,16 +778,15 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#F8FAFC]">{fam.name}</span>
-                    <button
-                      type="button"
+                    <ActionButton
                       onClick={() => {
                         setSelectedFamily(fam.id);
                         setSubTab('extract');
                       }}
-                      className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#22D3EE] cursor-pointer shrink-0"
+                      className="text-[10px] font-mono text-[#22D3EE] hover:text-[#67E8F9] shrink-0"
                     >
                       Use Family
-                    </button>
+                    </ActionButton>
                   </div>
                   <p className="text-[11px] text-[#CBD5E1] leading-snug">{fam.definingCombination}</p>
                   <div className="text-[10px] font-mono text-[#94A3B8]">
