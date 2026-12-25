@@ -3229,6 +3229,10 @@ export function useWeightLabStore() {
         showToast('error', 'Load a routed MoE model first to inject a .moex expert.');
         return false;
       }
+      if (model.isReadOnly) {
+        showToast('warn', 'Active model is read-only; MOEX expert staging is disabled.');
+        return false;
+      }
       const [
         { checkMoexInjectionCompatibility },
         {
@@ -3240,7 +3244,7 @@ export function useWeightLabStore() {
         { makePatchRecord },
       ] = await Promise.all([loadMoexCodec(), loadMoeEngine(), loadPatchAlgebra()]);
       const compat = checkMoexInjectionCompatibility(archive, expertRecord, moeArchitecture, targetLayerIndex);
-      if (!compat.bitExactPossible) {
+      if (!compat.bitExactPossible || !compat.preflight.verified) {
         showToast('warn', compat.reason);
         return false;
       }

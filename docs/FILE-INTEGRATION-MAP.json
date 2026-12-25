@@ -10701,8 +10701,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 41135,
-          "sha": "d25d22369155285f2f1154c31ed7138a5f5b2fa6"
+          "size": 45073,
+          "sha": "e36889aee674d0357d52b2ed081176a46e620aed"
         }
       ]
     },
@@ -11347,8 +11347,8 @@
         {
           "path": "src/core/moex.test.ts",
           "mode": "100644",
-          "size": 21040,
-          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76"
+          "size": 28572,
+          "sha": "e6e162c41f4ce9e7a1b33dc0102017e8670f2692"
         }
       ]
     },
@@ -11381,8 +11381,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 94802,
-          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
+          "size": 106185,
+          "sha": "6d8405db22b4becbdfe28f6cf4fecacc7cbea07a"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 176960,
+          "sha": "137ee2edd620f248889f3bc974d67ba86706a68f"
         }
       ]
     },
