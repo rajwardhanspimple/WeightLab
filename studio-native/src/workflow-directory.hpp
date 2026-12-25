@@ -268,7 +268,7 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
     },
     {
       "command": "--plan-transfer",
-      "arguments": "ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT",
+      "arguments": "ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]",
       "category": "plan",
       "title": "Review witnessed expert transfer",
       "receipt": "weightlab.native-transfer/1 with allowed, planned and protected ranges.",
@@ -298,7 +298,7 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
     },
     {
       "command": "--apply-router-redirect",
-      "arguments": "MODEL BINDING A B REVIEW_SHA NEW.safetensors",
+      "arguments": "MODEL BINDING A B REVIEW_SHA NEW.safetensors [--copy-untouched-shards]",
       "category": "write",
       "title": "Stage a reviewed router redirect",
       "receipt": "New checkpoint plus weightlab.router-redirect/1 output receipt.",

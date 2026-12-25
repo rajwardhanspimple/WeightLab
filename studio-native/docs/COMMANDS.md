@@ -548,7 +548,7 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ### Review witnessed expert transfer
 
-    weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT
+    weightlab-studio --plan-transfer ARCHIVE.moex TARGET.safetensors TARGET.binding.json SLOT [--allow-cross-arch] [--copy-untouched-shards]
 
 **Result:** weightlab.native-transfer/1 with allowed, planned and protected ranges.
 
@@ -580,7 +580,7 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 ### Stage a reviewed router redirect
 
-    weightlab-studio --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors
+    weightlab-studio --apply-router-redirect MODEL BINDING A B REVIEW_SHA NEW.safetensors [--copy-untouched-shards]
 
 **Result:** New checkpoint plus weightlab.router-redirect/1 output receipt.
 

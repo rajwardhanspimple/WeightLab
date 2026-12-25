@@ -171,6 +171,32 @@ export interface ExportArtifactResult {
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
 export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
+export function getMoexInjectionReadOnlyBlockReason(
+  model: Pick<UnifiedModel, 'isReadOnly'> | null,
+  archive: ParsedMoEXArchive,
+): { level: 'error' | 'warn'; message: string } | null {
+  if (model?.isReadOnly) {
+    return {
+      level: 'error',
+      message: 'Active model is read-only; writable expert injection is disabled.',
+    };
+  }
+  const rawManifest = archive.nativeFormat?.rawManifest;
+  if (archive.nativeFormat?.readOnly || rawManifest?.canStage === false) {
+    const versionLabel = archive.nativeFormat
+      ? `Native MOEX v${archive.nativeFormat.version} (${archive.nativeFormat.schema})`
+      : `MOEX v${archive.manifest.specVersion}`;
+    return {
+      level: 'warn',
+      message:
+        rawManifest?.canStage === false
+          ? `${versionLabel} declares canStage=false and is read-only; browser injection is blocked.`
+          : `${versionLabel} is read-only in the browser workbench; writable injection is blocked.`,
+    };
+  }
+  return null;
+}
+
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>('inkling_26b_nvfp4');
@@ -3227,6 +3253,11 @@ export function useWeightLabStore() {
     ): Promise<boolean> => {
       if (!model || !moeArchitecture) {
         showToast('error', 'Load a routed MoE model first to inject a .moex expert.');
+        return false;
+      }
+      const readOnlyBlock = getMoexInjectionReadOnlyBlockReason(model, archive);
+      if (readOnlyBlock) {
+        showToast(readOnlyBlock.level, readOnlyBlock.message);
         return false;
       }
       const [

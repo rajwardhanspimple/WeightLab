@@ -9,6 +9,7 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QCheckBox>
 #include <QtGui/QClipboard>
 #include <QtGui/QScreen>
 #include <QtGui/QWindow>
@@ -41,6 +42,13 @@ TransferReview::TransferReview(const TransferPlan&p,const QString&archiveName,co
     for(int i=0;i<p.ranges.size();i++){auto r=p.ranges[i];QStringList values{r.role,r.dtype,QString::number(r.length),r.before==r.after?"No · same bytes":"Yes"};for(int col=0;col<values.size();col++){auto*item=new QTableWidgetItem(values[col]);item->setToolTip(QString("Offset %1\nBefore: %2\nAfter: %3").arg(r.offset).arg(r.before,r.after));table->setItem(i,col,item);}}
     if(!p.ranges.empty()){table->setMinimumHeight(120);details->addWidget(table,1);}else{table->setParent(panel);table->hide();details->addStretch();}
     auto*note=new QLabel("Only a source slot already witnessed in this target can be cloned. No foreign expert or router adaptation. Neither input is modified.");note->setWordWrap(true);note->setObjectName("small");details->addWidget(note);
+    if(p.sharded&&p.allowed){
+        copyUntouched_=new QCheckBox("Copy untouched shards independently (avoid hard links to source files)");
+        copyUntouched_->setObjectName("copyUntouchedShards");
+        copyUntouched_->setChecked(p.copyUntouchedShards);
+        copyUntouched_->setToolTip("When unchecked, untouched shards are hard-linked to the source checkpoint; external in-place edits to linked output shards will also mutate the source files.");
+        details->addWidget(copyUntouched_);
+    }
     auto*actions=new QGridLayout;actions->setContentsMargins(0,0,0,0);actions->setHorizontalSpacing(5);actions->setVerticalSpacing(3);
     auto*report=new QPushButton("Copy plan JSON");auto*close=new QPushButton("Close");auto*stage=new QPushButton("Stage new checkpoint…");stage->setObjectName("stageTransfer");stage->setEnabled(p.allowed);stage->setToolTip("Revalidate both inputs, then write a new file only.");stage->setAutoDefault(false);report->setAutoDefault(false);close->setAutoDefault(false);
     connect(report,&QPushButton::clicked,this,[p]{QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(p.json()).toJson(QJsonDocument::Indented)));});connect(close,&QPushButton::clicked,this,&QDialog::reject);connect(stage,&QPushButton::clicked,this,&QDialog::accept);
@@ -51,4 +59,5 @@ TransferReview::TransferReview(const TransferPlan&p,const QString&archiveName,co
     if(wantedH<300){title->hide();scroll->setMinimumHeight(45);}
     lay->addLayout(actions);resize(wantedW,wantedH);
 }
+bool TransferReview::copyUntouchedShards()const{return copyUntouched_&&copyUntouched_->isChecked();}
 }
