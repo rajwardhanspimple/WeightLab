@@ -6,9 +6,12 @@ import {
   quantizeBlockWithCertificate,
   encodeFloat32ToTensorBytes,
   encodeFloat32ToTensorBytesWithCertificates,
+  decodeTensorBytesToFloat32,
   f16ToF32,
   type BlockQuantCertificate,
+  type Fp4ScaleSearchOptions,
 } from './quantCodecs';
+import { transformExpertBinarySlice, adaptOrSpliceExpertBytes } from './moeEngine';
 import { mulberry32 } from './weightMath';
 
 // ---------- helpers ----------
@@ -318,4 +321,114 @@ test('scale fields: FP4 scaleCode/scaleValue decode from the encoded bytes; Q8_0
   assert.equal(q8.certificate.scaleValue, f16ToF32(dv.getUint16(0, true)), 'Q8_0 scaleValue must be the f16 block d');
   assert.equal(q8.certificate.scaleCode, undefined, 'Q8_0 must not report an FP4 scaleCode');
   assert.equal(q8.certificate.scaleEnergy, 0, 'non-FP4 scaleEnergy must be 0');
+});
+
+// ---------- single-pass includeDecoded parity ----------
+
+test('single-pass includeDecoded: exact byte, certificate, and decoded float parity across full, partial, empty, and exhaustive blocks', () => {
+  const cases: Array<{ dtype: string; length: number; options?: Fp4ScaleSearchOptions }> = [
+    { dtype: 'NVFP4', length: 0 },
+    { dtype: 'NVFP4', length: 64 },
+    { dtype: 'NVFP4', length: 64 * 3 + 13 },
+    { dtype: 'NVFP4', length: 64 * 2 + 5, options: { scaleSearch: 'exhaustive' } },
+    { dtype: 'MXFP4', length: 0 },
+    { dtype: 'MXFP4', length: 32 },
+    { dtype: 'MXFP4', length: 32 * 4 + 7 },
+    { dtype: 'MXFP4', length: 32 * 2 + 1, options: { scaleSearch: 'exhaustive' } },
+    { dtype: 'Q4_K', length: 256 },
+    { dtype: 'Q4_K', length: 256 + 100 },
+    { dtype: 'Q8_0', length: 32 * 3 + 5 },
+    { dtype: 'Q4_0', length: 32 * 2 + 11 },
+  ];
+
+  for (const { dtype, length, options } of cases) {
+    const rng = mulberry32(0x771122 + length * 17 + dtype.length);
+    const values = gaussianBlock(rng, length, 1.5);
+    if (length > 0) values[0] = values[0] * 25; // outlier to exercise clipping path
+
+    const rawBytes = encodeFloat32ToTensorBytes(values, dtype, options);
+    const withoutDecoded = encodeFloat32ToTensorBytesWithCertificates(values, dtype, options);
+    const withDecoded = encodeFloat32ToTensorBytesWithCertificates(values, dtype, {
+      ...options,
+      includeDecoded: true,
+    });
+
+    assert.equal(withoutDecoded.decoded, undefined, `${dtype} len=${length}: omitted includeDecoded must not attach decoded`);
+    assert.deepEqual(withoutDecoded.bytes, rawBytes, `${dtype} len=${length}: cert bytes must match raw bytes`);
+    assert.deepEqual(withDecoded.bytes, rawBytes, `${dtype} len=${length}: includeDecoded bytes must match raw bytes`);
+    assert.deepEqual(
+      withDecoded.certificates,
+      withoutDecoded.certificates,
+      `${dtype} len=${length}: certificates must be identical regardless of includeDecoded`,
+    );
+
+    assert.ok(withDecoded.decoded instanceof Float32Array, `${dtype} len=${length}: decoded must be a Float32Array`);
+    assert.equal(withDecoded.decoded.length, length, `${dtype} len=${length}: decoded length must equal values.length`);
+
+    const referenceDecoded = decodeTensorBytesToFloat32(withDecoded.bytes, dtype, length);
+    assert.equal(referenceDecoded.length, length);
+    for (let i = 0; i < length; i++) {
+      assert.ok(
+        Object.is(withDecoded.decoded[i], referenceDecoded[i]),
+        `${dtype} len=${length} idx=${i}: decoded=${withDecoded.decoded[i]} != reference=${referenceDecoded[i]}`,
+      );
+    }
+  }
+});
+
+test('single-pass includeDecoded: scalar dtypes omit decoded and preserve legacy bytes', () => {
+  for (const dtype of ['F32', 'F16', 'BF16', 'F8_E4M3', 'I8']) {
+    const values = new Float32Array([0.5, -1.25, 3, 0]);
+    const res = encodeFloat32ToTensorBytesWithCertificates(values, dtype, { includeDecoded: true });
+    assert.deepEqual(res.bytes, encodeFloat32ToTensorBytes(values, dtype), `${dtype}: scalar bytes differ`);
+    assert.equal(res.certificates.length, 0, `${dtype}: scalar certificates must be empty`);
+    assert.equal(res.decoded, undefined, `${dtype}: scalar dtype must omit decoded`);
+  }
+});
+
+test('MoE transformExpertBinarySlice and adaptOrSpliceExpertBytes preserve exact decoded float and certificate parity', () => {
+  for (const dtype of ['NVFP4', 'MXFP4', 'F16']) {
+    const shape = [3, 45]; // 135 elements — exercises partial final block for NVFP4 (64) and MXFP4 (32)
+    const elemCount = shape[0] * shape[1];
+    const rng = mulberry32(0x998877 + dtype.length);
+    const initFloats = gaussianBlock(rng, elemCount, 0.8);
+    const initBytes = encodeFloat32ToTensorBytes(initFloats, dtype);
+
+    const transformed = transformExpertBinarySlice(initBytes, dtype, shape, { kind: 'scale', factor: 1.25 });
+    const expectedFloats = decodeTensorBytesToFloat32(transformed.nextBytes, dtype, elemCount);
+    assert.equal(transformed.nextFloats.length, elemCount, `${dtype}: transform nextFloats length`);
+    for (let i = 0; i < elemCount; i++) {
+      assert.ok(
+        Object.is(transformed.nextFloats[i], expectedFloats[i]),
+        `${dtype} transform idx=${i}: nextFloats=${transformed.nextFloats[i]} != decoded=${expectedFloats[i]}`,
+      );
+    }
+    if (dtype === 'F16') {
+      assert.equal(transformed.certificates, undefined);
+    } else {
+      assert.ok(transformed.certificates && transformed.certificates.length > 0);
+      assert.ok(transformed.certificateSummary);
+    }
+
+    const spliced = adaptOrSpliceExpertBytes(
+      {
+        projection: 'down',
+        sourceTensorName: 'test.expert',
+        dtype,
+        shape,
+        rawBytes: transformed.nextBytes,
+        sha256: '0'.repeat(64),
+      },
+      dtype,
+      shape,
+      initBytes,
+      0.5,
+    );
+    assert.equal(spliced.mode, 'blended');
+    assert.ok(spliced.affectedCount > 0, `${dtype}: blended splice must report affectedCount > 0`);
+    if (dtype !== 'F16') {
+      assert.ok(spliced.certificates && spliced.certificates.length > 0);
+      assert.ok(spliced.certificateSummary);
+    }
+  }
 });

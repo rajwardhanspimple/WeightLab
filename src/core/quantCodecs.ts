@@ -433,11 +433,14 @@ export function setScaleMinK4(j: number, sc: number, m: number, scales: Uint8Arr
 }
 
 export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array {
-  const upper = dtype.toUpperCase();
+  return dequantizeBlockInternal(block, dtype.toUpperCase());
+}
+
+function dequantizeBlockInternal(block: Uint8Array, upper: string, reusableOut?: Float32Array): Float32Array {
   const dv = new DataView(block.buffer, block.byteOffset, block.byteLength);
 
   if (upper === 'Q8_0') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     for (let i = 0; i < 32; i++) {
       out[i] = dv.getInt8(2 + i) * d;
@@ -447,7 +450,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
 
   if (upper === 'Q8_1') {
     // 32 elems, 36 bytes: f16 d@0, f16 s@2, i8 qs[32]@4
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     for (let i = 0; i < 32; i++) {
       out[i] = dv.getInt8(4 + i) * d;
@@ -457,7 +460,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
 
   if (upper === 'Q8_K') {
     // 256 elems, 292 bytes: f32 d@0, i8 qs[256]@4, i16 bsums[16]@260
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const d = dv.getFloat32(0, true);
     for (let i = 0; i < 256; i++) {
       out[i] = dv.getInt8(4 + i) * d;
@@ -466,7 +469,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q4_0') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     for (let i = 0; i < 16; i++) {
       const b = block[2 + i];
@@ -479,7 +482,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q4_1') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     const m = f16ToF32(dv.getUint16(2, true));
     for (let i = 0; i < 16; i++) {
@@ -491,7 +494,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q5_0') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     const qh = dv.getUint32(2, true);
     for (let i = 0; i < 16; i++) {
@@ -505,7 +508,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q5_1') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const d = f16ToF32(dv.getUint16(0, true));
     const m = f16ToF32(dv.getUint16(2, true));
     const qh = dv.getUint32(4, true);
@@ -520,7 +523,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q4_K') {
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const d = f16ToF32(dv.getUint16(0, true));
     const dmin = f16ToF32(dv.getUint16(2, true));
     const scales = block.subarray(4, 16);
@@ -547,7 +550,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q5_K') {
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const d = f16ToF32(dv.getUint16(0, true));
     const dmin = f16ToF32(dv.getUint16(2, true));
     const scales = block.subarray(4, 16);
@@ -582,7 +585,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
 
   if (upper === 'Q6_K') {
     // 16 sub-blocks x 16 weights: ql[128]@0, qh[64]@128, i8 scales[16]@192, f16 d@208
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const ql = block.subarray(0, 128);
     const qh = block.subarray(128, 192);
     const d = f16ToF32(dv.getUint16(208, true));
@@ -610,7 +613,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
 
   if (upper === 'Q3_K') {
     // 256 elems, 110 bytes: hmask[32]@0, qs[64]@32, scales[12]@96, f16 d@108
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const hmask = block.subarray(0, 32);
     const qs = block.subarray(32, 96);
     const dAll = f16ToF32(dv.getUint16(108, true));
@@ -652,7 +655,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'Q2_K') {
-    const out = new Float32Array(256);
+    const out = reusableOut && reusableOut.length >= 256 ? reusableOut : new Float32Array(256);
     const scales = block.subarray(0, 16);
     const qs = block.subarray(16, 80);
     const d = f16ToF32(dv.getUint16(80, true));
@@ -682,7 +685,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
   }
 
   if (upper === 'MXFP4') {
-    const out = new Float32Array(32);
+    const out = reusableOut && reusableOut.length >= 32 ? reusableOut : new Float32Array(32);
     const scale = e8m0ToF32(block[0]);
     for (let i = 0; i < 16; i++) {
       const b = block[1 + i];
@@ -694,7 +697,7 @@ export function dequantizeBlock(block: Uint8Array, dtype: string): Float32Array 
 
   if (upper === 'NVFP4') {
     // 64 elems, 36 bytes: u8 d[4]@0 (4 x UE4M3 scales, 1 per 16 elems), u8 qs[32]@4
-    const out = new Float32Array(64);
+    const out = reusableOut && reusableOut.length >= 64 ? reusableOut : new Float32Array(64);
     for (let sb = 0; sb < 4; sb++) {
       const scale = ue4m3ToF32(block[sb]);
       for (let i = 0; i < 8; i++) {
@@ -770,6 +773,23 @@ export interface Fp4ScaleSearchOptions {
 
 /** Alias kept for call-site ergonomics; identical to `Fp4ScaleSearchOptions`. */
 export type ScaleSearchOptions = Fp4ScaleSearchOptions;
+
+/**
+ * Options for `encodeFloat32ToTensorBytesWithCertificates`.
+ * Extends `Fp4ScaleSearchOptions` with an opt-in `includeDecoded` flag that
+ * returns the exact `values.length` round-tripped floats for block dtypes
+ * without a trailing `decodeTensorBytesToFloat32` pass.
+ */
+export interface EncodeWithCertificatesOptions extends Fp4ScaleSearchOptions {
+  includeDecoded?: boolean;
+}
+
+type Fp4BlockSearchResult =
+  | { kind: 'MXFP4'; result: Fp4ScaleSearchResult }
+  | {
+      kind: 'NVFP4';
+      results: [Fp4ScaleSearchResult, Fp4ScaleSearchResult, Fp4ScaleSearchResult, Fp4ScaleSearchResult];
+    };
 
 /**
  * MSE-optimal MXFP4 scale search shared by quantizeBlock and the certificate
@@ -865,6 +885,110 @@ function searchNVFP4SubblockScale(
     }
   }
   return { scaleCode: bestCode, scaleValue: ue4m3ToF32(bestCode), bestSse };
+}
+
+/**
+ * Single-pass FP4 block quantization helper shared by `quantizeBlock` and
+ * `quantizeBlockWithCertificateAt`. Runs `searchMXFP4Scale` once for MXFP4 or
+ * `searchNVFP4SubblockScale` four times for NVFP4, returning both the encoded
+ * bytes and the captured `Fp4ScaleSearchResult` metadata. When `deqOut` is
+ * supplied, writes the exact round-tripped float32 values in the same loop.
+ */
+function quantizeFp4BlockInto(
+  values: Float32Array,
+  upper: 'MXFP4' | 'NVFP4',
+  options: Fp4ScaleSearchOptions | undefined,
+  out: Uint8Array,
+  byteOffset: number,
+  deqOut?: Float32Array,
+  deqOffset = 0,
+  fp4Scratch?: Fp4BlockSearchResult,
+): Fp4BlockSearchResult {
+  if (upper === 'MXFP4') {
+    const chosen = searchMXFP4Scale(values, options);
+    out[byteOffset] = chosen.scaleCode;
+    const scale = chosen.scaleValue || 1;
+    if (deqOut) {
+      const decScale = chosen.scaleValue;
+      if (values.length >= 32) {
+        for (let i = 0; i < 16; i++) {
+          const q0 = nearestE2M1Code(values[i], scale);
+          const q1 = nearestE2M1Code(values[i + 16], scale);
+          out[byteOffset + 1 + i] = q0 | (q1 << 4);
+          deqOut[deqOffset + i] = E2M1_TABLE[q0] * decScale;
+          deqOut[deqOffset + i + 16] = E2M1_TABLE[q1] * decScale;
+        }
+      } else {
+        for (let i = 0; i < 16; i++) {
+          const q0 = nearestE2M1Code(values[i] ?? 0, scale);
+          const q1 = nearestE2M1Code(values[i + 16] ?? 0, scale);
+          out[byteOffset + 1 + i] = q0 | (q1 << 4);
+          deqOut[deqOffset + i] = E2M1_TABLE[q0] * decScale;
+          deqOut[deqOffset + i + 16] = E2M1_TABLE[q1] * decScale;
+        }
+      }
+    } else {
+      for (let i = 0; i < 16; i++) {
+        out[byteOffset + 1 + i] =
+          nearestE2M1Code(values[i] ?? 0, scale) | (nearestE2M1Code(values[i + 16] ?? 0, scale) << 4);
+      }
+    }
+    if (fp4Scratch?.kind === 'MXFP4') {
+      fp4Scratch.result = chosen;
+      return fp4Scratch;
+    }
+    return { kind: 'MXFP4', result: chosen };
+  }
+
+  const results =
+    fp4Scratch?.kind === 'NVFP4'
+      ? fp4Scratch.results
+      : (new Array<Fp4ScaleSearchResult>(4) as [
+          Fp4ScaleSearchResult,
+          Fp4ScaleSearchResult,
+          Fp4ScaleSearchResult,
+          Fp4ScaleSearchResult,
+        ]);
+  for (let sb = 0; sb < 4; sb++) {
+    const off = sb * 16;
+    const chosen = searchNVFP4SubblockScale(values, off, options);
+    results[sb] = chosen;
+    out[byteOffset + sb] = chosen.scaleCode;
+    const scale = chosen.scaleValue || 1;
+    if (deqOut) {
+      const decScale = chosen.scaleValue;
+      for (let i = 0; i < 8; i++) {
+        const q0 = nearestE2M1Code(values[off + i] ?? 0, scale);
+        const q1 = nearestE2M1Code(values[off + i + 8] ?? 0, scale);
+        out[byteOffset + 4 + sb * 8 + i] = q0 | (q1 << 4);
+        deqOut[deqOffset + off + i] = E2M1_TABLE[q0] * decScale;
+        deqOut[deqOffset + off + i + 8] = E2M1_TABLE[q1] * decScale;
+      }
+    } else {
+      for (let i = 0; i < 8; i++) {
+        out[byteOffset + 4 + sb * 8 + i] =
+          nearestE2M1Code(values[off + i] ?? 0, scale) | (nearestE2M1Code(values[off + i + 8] ?? 0, scale) << 4);
+      }
+    }
+  }
+  return fp4Scratch?.kind === 'NVFP4' ? fp4Scratch : { kind: 'NVFP4', results };
+}
+
+function quantizeFp4BlockWithSearch(
+  values: Float32Array,
+  upper: 'MXFP4' | 'NVFP4',
+  options?: Fp4ScaleSearchOptions,
+  bytesOut?: Uint8Array,
+  byteOffset = 0,
+  deqOut?: Float32Array,
+  deqOffset = 0,
+  fp4Scratch?: Fp4BlockSearchResult,
+): { bytes: Uint8Array; fp4Search: Fp4BlockSearchResult } {
+  const blockBytes = upper === 'MXFP4' ? 17 : 36;
+  const out = bytesOut && bytesOut.byteLength >= byteOffset + blockBytes ? bytesOut : new Uint8Array(blockBytes);
+  const bOff = out === bytesOut ? byteOffset : 0;
+  const fp4Search = quantizeFp4BlockInto(values, upper, options, out, bOff, deqOut, deqOffset, fp4Scratch);
+  return { bytes: out, fp4Search };
 }
 
 /**
@@ -1221,32 +1345,10 @@ export function quantizeBlock(
   // amax/6 rounded to nearest representable scale is NOT SSE-optimal — a neighbouring
   // scale (incl. the max->4 "four-over-six" candidate) often truncates the outlier and
   // fits the remaining values better. Search nearby scale codes, keep the SSE winner.
-  // The search lives in searchMXFP4Scale/searchNVFP4SubblockScale above so the
-  // certificate APIs reuse the exact same candidate sets and tie-breaking.
-  if (upper === 'MXFP4') {
-    const out = new Uint8Array(17);
-    const chosen = searchMXFP4Scale(values, options);
-    out[0] = chosen.scaleCode;
-    const scale = chosen.scaleValue || 1;
-    for (let i = 0; i < 16; i++) {
-      out[1 + i] = nearestE2M1Code(values[i] ?? 0, scale) | (nearestE2M1Code(values[i + 16] ?? 0, scale) << 4);
-    }
-    return out;
-  }
-
-  if (upper === 'NVFP4') {
-    const out = new Uint8Array(36);
-    for (let sb = 0; sb < 4; sb++) {
-      const off = sb * 16;
-      const chosen = searchNVFP4SubblockScale(values, off, options);
-      out[sb] = chosen.scaleCode;
-      const scale = chosen.scaleValue || 1;
-      for (let i = 0; i < 8; i++) {
-        out[4 + sb * 8 + i] =
-          nearestE2M1Code(values[off + i] ?? 0, scale) | (nearestE2M1Code(values[off + i + 8] ?? 0, scale) << 4);
-      }
-    }
-    return out;
+  // Delegated to quantizeFp4BlockWithSearch so the certificate path reuses the exact
+  // same single-pass search results without rerunning scale search.
+  if (upper === 'MXFP4' || upper === 'NVFP4') {
+    return quantizeFp4BlockWithSearch(values, upper, options).bytes;
   }
 
   if (upper === 'Q3_K') {
@@ -1741,78 +1843,132 @@ function buildBlockCertificate(
   blockIndex: number,
   blockElements: number,
   options?: Fp4ScaleSearchOptions,
+  fp4Search?: Fp4BlockSearchResult,
+  deqOffset = 0,
 ): BlockQuantCertificate {
   const n = blockElements;
   let totalSse = 0;
   let maxAbsError = 0;
-  for (let i = 0; i < n; i++) {
-    const err = (orig[i] ?? 0) - (deq[i] ?? 0);
-    totalSse += err * err;
-    const a = Math.abs(err);
-    if (a > maxAbsError) maxAbsError = a;
-  }
+  let clipCount = 0;
+  let clipEnergy = 0;
 
-  // FP4 scale-search info (rerun of the shared deterministic search).
+  // FP4 scale-search info captured during single-pass quantization (no rerun).
   let fp4ScaleCode: number | undefined;
   let fp4ScaleValue = 0;
   let bestCandidateSse: number | null = null;
-  let mxScale: number | null = null;
-  let nvScales: number[] | null = null;
-  if (upper === 'MXFP4') {
-    const chosen = searchMXFP4Scale(orig, options);
+
+  if (fp4Search?.kind === 'MXFP4') {
+    const chosen = fp4Search.result;
     fp4ScaleCode = chosen.scaleCode;
     fp4ScaleValue = chosen.scaleValue;
-    mxScale = chosen.scaleValue;
     bestCandidateSse = chosen.bestSse;
-  } else if (upper === 'NVFP4') {
-    nvScales = [];
-    let sum = 0;
+    const scale = chosen.scaleValue;
+    const extremal = scale > 0 ? 6 * scale : 0;
+    const eps = extremal * 1e-6;
+    const origLen = orig.length;
+    if (origLen >= n && extremal > 0) {
+      for (let i = 0; i < n; i++) {
+        const o = orig[i];
+        const d = deq[deqOffset + i];
+        const err = o - d;
+        const err2 = err * err;
+        totalSse += err2;
+        const a = err < 0 ? -err : err;
+        if (a > maxAbsError) maxAbsError = a;
+        const absO = o < 0 ? -o : o;
+        if (absO > extremal) {
+          const absD = d < 0 ? -d : d;
+          const diff = absD - extremal;
+          if ((diff < 0 ? -diff : diff) <= eps) {
+            clipCount++;
+            clipEnergy += err2;
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const o = i < origLen ? orig[i] : 0;
+        const d = deq[deqOffset + i];
+        const err = o - d;
+        const err2 = err * err;
+        totalSse += err2;
+        const a = err < 0 ? -err : err;
+        if (a > maxAbsError) maxAbsError = a;
+        if (extremal > 0) {
+          const absO = o < 0 ? -o : o;
+          if (absO > extremal) {
+            const absD = d < 0 ? -d : d;
+            const diff = absD - extremal;
+            if ((diff < 0 ? -diff : diff) <= eps) {
+              clipCount++;
+              clipEnergy += err2;
+            }
+          }
+        }
+      }
+    }
+  } else if (fp4Search?.kind === 'NVFP4') {
+    const nvResults = fp4Search.results;
+    fp4ScaleCode = nvResults[0].scaleCode;
+    fp4ScaleValue = nvResults[0].scaleValue;
+    bestCandidateSse =
+      nvResults[0].bestSse + nvResults[1].bestSse + nvResults[2].bestSse + nvResults[3].bestSse;
     for (let sb = 0; sb < 4; sb++) {
-      const chosen = searchNVFP4SubblockScale(orig, sb * 16, options);
-      nvScales.push(chosen.scaleValue);
-      sum += chosen.bestSse;
-      if (sb === 0) {
-        fp4ScaleCode = chosen.scaleCode;
-        fp4ScaleValue = chosen.scaleValue;
+      const sbStart = sb * 16;
+      const sbEnd = Math.min(n, sbStart + 16);
+      const scale = nvResults[sb].scaleValue;
+      const extremal = scale > 0 ? 6 * scale : 0;
+      const eps = extremal * 1e-6;
+      for (let i = sbStart; i < sbEnd; i++) {
+        const o = i < orig.length ? orig[i] : 0;
+        const d = deq[deqOffset + i];
+        const err = o - d;
+        const err2 = err * err;
+        totalSse += err2;
+        const a = err < 0 ? -err : err;
+        if (a > maxAbsError) maxAbsError = a;
+        if (extremal > 0) {
+          const absO = o < 0 ? -o : o;
+          if (absO > extremal) {
+            const absD = d < 0 ? -d : d;
+            const diff = absD - extremal;
+            if ((diff < 0 ? -diff : diff) <= eps) {
+              clipCount++;
+              clipEnergy += err2;
+            }
+          }
+        }
       }
     }
-    bestCandidateSse = sum;
-  }
-
-  const isFp4Clipped = (origV: number, deqV: number, scale: number): boolean => {
-    if (!(scale > 0)) return false;
-    const extremal = 6 * scale;
-    return Math.abs(origV) > extremal && Math.abs(Math.abs(deqV) - extremal) <= extremal * 1e-6;
-  };
-
-  const groupSize = certificateClipGroupSize(upper, n);
-  let clipCount = 0;
-  let clipEnergy = 0;
-  for (let gStart = 0; gStart < n; gStart += groupSize) {
-    const gEnd = Math.min(n, gStart + groupSize);
-    let gMin = Infinity;
-    let gMax = -Infinity;
-    for (let i = gStart; i < gEnd; i++) {
-      const d = deq[i] ?? 0;
-      if (d < gMin) gMin = d;
-      if (d > gMax) gMax = d;
+  } else {
+    for (let i = 0; i < n; i++) {
+      const err = (orig[i] ?? 0) - (deq[deqOffset + i] ?? 0);
+      totalSse += err * err;
+      const a = Math.abs(err);
+      if (a > maxAbsError) maxAbsError = a;
     }
-    const degenerate = !(gMax > gMin);
-    for (let i = gStart; i < gEnd; i++) {
-      const o = orig[i] ?? 0;
-      const d = deq[i] ?? 0;
-      let clipped = false;
-      if (mxScale !== null) {
-        clipped = isFp4Clipped(o, d, mxScale);
-      } else if (nvScales !== null) {
-        clipped = isFp4Clipped(o, d, nvScales[Math.floor(i / 16)] ?? 0);
-      } else if (!degenerate) {
-        clipped = (d === gMax && o > d) || (d === gMin && o < d);
+
+    const groupSize = certificateClipGroupSize(upper, n);
+    for (let gStart = 0; gStart < n; gStart += groupSize) {
+      const gEnd = Math.min(n, gStart + groupSize);
+      let gMin = Infinity;
+      let gMax = -Infinity;
+      for (let i = gStart; i < gEnd; i++) {
+        const d = deq[deqOffset + i] ?? 0;
+        if (d < gMin) gMin = d;
+        if (d > gMax) gMax = d;
       }
-      if (clipped) {
-        clipCount++;
-        const err = d - o;
-        clipEnergy += err * err;
+      const degenerate = !(gMax > gMin);
+      if (!degenerate) {
+        for (let i = gStart; i < gEnd; i++) {
+          const o = orig[i] ?? 0;
+          const d = deq[deqOffset + i] ?? 0;
+          if ((d === gMax && o > d) || (d === gMin && o < d)) {
+            clipCount++;
+            const err = d - o;
+            clipEnergy += err * err;
+          }
+        }
       }
     }
   }
@@ -1824,35 +1980,122 @@ function buildBlockCertificate(
   if (scaleEnergy <= 1e-12 * Math.max(1, totalSse)) scaleEnergy = 0;
   const roundEnergy = Math.max(0, totalSse - clipEnergy - scaleEnergy);
 
-  const cert: BlockQuantCertificate = {
-    dtype: upper,
-    blockIndex,
-    blockElements: n,
-    scaleValue: fp4ScaleCode !== undefined ? fp4ScaleValue : trivialBlockScaleValue(bytes, upper),
-    mse: n > 0 ? totalSse / n : 0,
-    maxAbsError,
-    clipCount,
-    roundEnergy,
-    clipEnergy,
-    scaleEnergy,
-  };
-  if (fp4ScaleCode !== undefined) cert.scaleCode = fp4ScaleCode;
-  if (options?.scaleSearch === 'exhaustive') cert.searchTier = 'exhaustive';
-  return cert;
+  const scaleValue = fp4ScaleCode !== undefined ? fp4ScaleValue : trivialBlockScaleValue(bytes, upper);
+  const mse = n > 0 ? totalSse / n : 0;
+  const isExhaustive = options?.scaleSearch === 'exhaustive';
+  if (fp4ScaleCode !== undefined) {
+    return isExhaustive
+      ? {
+          dtype: upper,
+          blockIndex,
+          blockElements: n,
+          scaleValue,
+          mse,
+          maxAbsError,
+          clipCount,
+          roundEnergy,
+          clipEnergy,
+          scaleEnergy,
+          scaleCode: fp4ScaleCode,
+          searchTier: 'exhaustive',
+        }
+      : {
+          dtype: upper,
+          blockIndex,
+          blockElements: n,
+          scaleValue,
+          mse,
+          maxAbsError,
+          clipCount,
+          roundEnergy,
+          clipEnergy,
+          scaleEnergy,
+          scaleCode: fp4ScaleCode,
+        };
+  }
+  return isExhaustive
+    ? {
+        dtype: upper,
+        blockIndex,
+        blockElements: n,
+        scaleValue,
+        mse,
+        maxAbsError,
+        clipCount,
+        roundEnergy,
+        clipEnergy,
+        scaleEnergy,
+        searchTier: 'exhaustive',
+      }
+    : {
+        dtype: upper,
+        blockIndex,
+        blockElements: n,
+        scaleValue,
+        mse,
+        maxAbsError,
+        clipCount,
+        roundEnergy,
+        clipEnergy,
+        scaleEnergy,
+      };
 }
 
 function quantizeBlockWithCertificateAt(
   values: Float32Array,
-  dtype: string,
+  upper: string,
   blockIndex: number,
   blockElements?: number,
   options?: Fp4ScaleSearchOptions,
+  bytesOut?: Uint8Array,
+  byteOffset = 0,
+  deqOut?: Float32Array,
+  deqOffset = 0,
+  fp4Scratch?: Fp4BlockSearchResult,
 ): { bytes: Uint8Array; certificate: BlockQuantCertificate } {
-  const upper = dtype.toUpperCase();
-  const bytes = quantizeBlock(values, dtype, options);
-  const deq = bytes.byteLength > 0 ? dequantizeBlock(bytes, upper) : new Float32Array(0);
+  let bytes: Uint8Array;
+  let deq: Float32Array;
+  let effectiveDeqOffset = 0;
+  let fp4Search: Fp4BlockSearchResult | undefined;
+  if (upper === 'MXFP4' || upper === 'NVFP4') {
+    const expectedElems = upper === 'MXFP4' ? 32 : 64;
+    if (deqOut && deqOut.length >= deqOffset + expectedElems) {
+      deq = deqOut;
+      effectiveDeqOffset = deqOffset;
+    } else {
+      deq = new Float32Array(expectedElems);
+    }
+    const res = quantizeFp4BlockWithSearch(
+      values,
+      upper,
+      options,
+      bytesOut,
+      byteOffset,
+      deq,
+      effectiveDeqOffset,
+      fp4Scratch,
+    );
+    bytes = res.bytes;
+    fp4Search = res.fp4Search;
+  } else {
+    bytes = quantizeBlock(values, upper, options);
+    deq = bytes.byteLength > 0 ? dequantizeBlockInternal(bytes, upper, deqOut) : new Float32Array(0);
+  }
   const n = blockElements ?? (deq.length > 0 ? deq.length : values.length);
-  return { bytes, certificate: buildBlockCertificate(values, upper, bytes, deq, blockIndex, n, options) };
+  return {
+    bytes,
+    certificate: buildBlockCertificate(
+      values,
+      upper,
+      bytes,
+      deq,
+      blockIndex,
+      n,
+      options,
+      fp4Search,
+      effectiveDeqOffset,
+    ),
+  };
 }
 
 /**
@@ -1872,7 +2115,7 @@ export function quantizeBlockWithCertificate(
   dtype: string,
   options?: Fp4ScaleSearchOptions,
 ): { bytes: Uint8Array; certificate: BlockQuantCertificate } {
-  return quantizeBlockWithCertificateAt(values, dtype, 0, undefined, options);
+  return quantizeBlockWithCertificateAt(values, dtype.toUpperCase(), 0, undefined, options);
 }
 
 export const MAX_SAFE_DECODED_FLOATS = 4_194_304; // Recommended explicit preview window for giant multi-GB tensors
@@ -2293,8 +2536,8 @@ export function encodeFloat32ToTensorBytes(
 export function encodeFloat32ToTensorBytesWithCertificates(
   values: Float32Array,
   dtype: string,
-  options?: Fp4ScaleSearchOptions,
-): { bytes: Uint8Array; certificates: BlockQuantCertificate[] } {
+  options?: EncodeWithCertificatesOptions,
+): { bytes: Uint8Array; certificates: BlockQuantCertificate[]; decoded?: Float32Array } {
   const upper = dtype.toUpperCase();
   const info = getSpecByName(upper).spec;
   if (!info) {
@@ -2303,18 +2546,70 @@ export function encodeFloat32ToTensorBytesWithCertificates(
   const n = values.length;
   const nBlocks = Math.ceil(n / info.blockElements);
   const out = new Uint8Array(nBlocks * info.bytesPerBlock);
-  const certificates: BlockQuantCertificate[] = [];
+  const certificates: BlockQuantCertificate[] = new Array(nBlocks);
   const chunk = new Float32Array(info.blockElements);
+  const deqBuf = new Float32Array(info.blockElements);
+  const decoded = options?.includeDecoded ? new Float32Array(n) : undefined;
+  const emptySearch: Fp4ScaleSearchResult = { scaleCode: 0, scaleValue: 0, bestSse: 0 };
+  const fp4Scratch: Fp4BlockSearchResult | undefined =
+    upper === 'MXFP4'
+      ? { kind: 'MXFP4', result: emptySearch }
+      : upper === 'NVFP4'
+        ? { kind: 'NVFP4', results: [emptySearch, emptySearch, emptySearch, emptySearch] }
+        : undefined;
   for (let b = 0; b < nBlocks; b++) {
-    chunk.fill(0);
     const start = b * info.blockElements;
     const len = Math.min(info.blockElements, n - start);
+    if (len < info.blockElements) chunk.fill(0, len);
     for (let i = 0; i < len; i++) chunk[i] = values[start + i];
-    const { bytes: encoded, certificate } = quantizeBlockWithCertificateAt(chunk, upper, b, info.blockElements, options);
-    out.set(encoded, b * info.bytesPerBlock);
-    certificates.push(certificate);
+    const directDecode = decoded !== undefined && len === info.blockElements;
+    if (upper === 'MXFP4' || upper === 'NVFP4') {
+      const targetDeq = directDecode ? decoded : deqBuf;
+      const targetDeqOffset = directDecode ? start : 0;
+      const fp4Search = quantizeFp4BlockInto(
+        chunk,
+        upper,
+        options,
+        out,
+        b * info.bytesPerBlock,
+        targetDeq,
+        targetDeqOffset,
+        fp4Scratch,
+      );
+      certificates[b] = buildBlockCertificate(
+        chunk,
+        upper,
+        out,
+        targetDeq,
+        b,
+        info.blockElements,
+        options,
+        fp4Search,
+        targetDeqOffset,
+      );
+      if (decoded !== undefined && !directDecode) {
+        for (let i = 0; i < len; i++) decoded[start + i] = deqBuf[i];
+      }
+    } else {
+      const { bytes: encoded, certificate } = quantizeBlockWithCertificateAt(
+        chunk,
+        upper,
+        b,
+        info.blockElements,
+        options,
+        undefined,
+        0,
+        deqBuf,
+        0,
+      );
+      out.set(encoded, b * info.bytesPerBlock);
+      if (decoded !== undefined) {
+        for (let i = 0; i < len; i++) decoded[start + i] = deqBuf[i];
+      }
+      certificates[b] = certificate;
+    }
   }
-  return { bytes: out, certificates };
+  return decoded !== undefined ? { bytes: out, certificates, decoded } : { bytes: out, certificates };
 }
 
 export function getDtypeSpecForName(dtype: string) {
