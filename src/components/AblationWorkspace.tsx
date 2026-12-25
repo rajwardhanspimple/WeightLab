@@ -133,7 +133,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="ablation-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1E293B]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
           <div>
             <h2 className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
               <Scissors className="w-4 h-4 text-[#06B6D4]" />
@@ -144,7 +144,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
+            <div className="flex items-center rounded border border-border-subtle bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
               <button
                 type="button"
                 data-testid="ablation-axis-rows"
@@ -189,11 +189,11 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Layer × Tensor Selector Matrix */}
-          <div className="lg:col-span-2 bg-[#0E131D] border border-[#1E293B] rounded-md p-4 space-y-3">
+          <div className="lg:col-span-2 bg-[#0E131D] border border-border-subtle rounded-md p-4 space-y-3">
             <div className="text-xs font-mono text-[#94A3B8]">Select Target Layer Projection</div>
             <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
               {layerGroups.map(([layerIdx, tensors]) => (
-                <div key={layerIdx} className="bg-[#141B29] border border-[#1E293B] rounded p-2.5 space-y-2">
+                <div key={layerIdx} className="bg-[#141B29] border border-border-subtle rounded p-2.5 space-y-2">
                   <div className="text-[11px] font-mono text-[#94A3B8] font-semibold">
                     {layerIdx < 0 ? 'Global / Non-Block Matrices' : `Block blk.${layerIdx}`}
                   </div>
@@ -216,7 +216,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           }`}
                         >
                           <div className="truncate font-medium">{short}</div>
-                          <div className="text-[10px] text-[#64748B] tabular-nums">
+                          <div className={`text-[10px] tabular-nums ${active ? 'text-text-on-tint' : 'text-text-muted'}`}>
                             [{t.logicalShape.join('×')}]
                           </div>
                         </button>
@@ -229,7 +229,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
           </div>
 
           {/* Head Energy & Ablation Controls */}
-          <div className="bg-[#0E131D] border border-[#1E293B] rounded-md p-4 space-y-4">
+          <div className="bg-[#0E131D] border border-border-subtle rounded-md p-4 space-y-4">
             {activeTensor ? (
               <>
                 <div className="flex items-start justify-between gap-2">
@@ -344,7 +344,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 </div>
 
                 {/* Retention Slider */}
-                <div className="space-y-1.5 pt-2 border-t border-[#1E293B]">
+                <div className="space-y-1.5 pt-2 border-t border-border-subtle">
                   <div className="flex justify-between text-[11px] font-mono">
                     <span className="text-[#94A3B8]">Retention Factor</span>
                     <span className="text-[#22D3EE] tabular-nums">
@@ -401,7 +401,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 </div>
               </>
             ) : (
-              <div className="text-xs text-[#64748B] font-mono">No 2D tensors available for head ablation.</div>
+              <div className="text-xs text-text-muted font-mono">No 2D tensors available for head ablation.</div>
             )}
           </div>
         </div>

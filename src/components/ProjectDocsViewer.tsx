@@ -165,10 +165,10 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
 
   return (
     <article
-      className="bg-[#0E131D] border border-[#1E293B] rounded-md overflow-hidden"
+      className="bg-[#0E131D] border border-border-subtle rounded-md overflow-hidden"
       data-testid={`project-doc-${docKind}`}
     >
-      <header className="px-5 py-3.5 border-b border-[#1E293B] bg-[#141B29]/60 flex flex-wrap items-center justify-between gap-3">
+      <header className="px-5 py-3.5 border-b border-border-subtle bg-[#141B29]/60 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
             {docKind === 'progress' ? (
@@ -192,7 +192,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
             return (
               <h1
                 key={idx}
-                className="text-xl font-bold text-[#F8FAFC] font-display tracking-tight pb-2 border-b border-[#1E293B]"
+                className="text-xl font-bold text-[#F8FAFC] font-display tracking-tight pb-2 border-b border-border-subtle"
               >
                 {block.text}
               </h1>
@@ -202,7 +202,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
             return (
               <h2
                 key={idx}
-                className="text-[15px] font-semibold text-[#22D3EE] font-display pt-3 pb-1 border-b border-[#1E293B]/70"
+                className="text-[15px] font-semibold text-[#22D3EE] font-display pt-3 pb-1 border-b border-border-subtle/70"
               >
                 {block.text}
               </h2>
@@ -216,7 +216,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
             );
           }
           if (block.type === 'hr') {
-            return <hr key={idx} className="border-[#1E293B] my-2" />;
+            return <hr key={idx} className="border-border-subtle my-2" />;
           }
           if (block.type === 'p') {
             return <p key={idx}>{renderInlineBold(block.text)}</p>;
@@ -251,12 +251,12 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
           }
           if (block.type === 'table') {
             return (
-              <div key={idx} className="overflow-x-auto border border-[#1E293B] rounded">
+              <div key={idx} className="overflow-x-auto border border-border-subtle rounded">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#141B29] text-[#94A3B8] font-mono uppercase text-[10px]">
                     <tr>
                       {block.headers.map((h, hi) => (
-                        <th key={hi} className="px-3 py-2 border-b border-[#1E293B] font-medium">
+                        <th key={hi} className="px-3 py-2 border-b border-border-subtle font-medium">
                           {h}
                         </th>
                       ))}

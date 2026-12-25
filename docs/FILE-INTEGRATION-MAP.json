@@ -2771,7 +2771,13 @@
       "sha": "1640259750dd6d77cb7b7e8c7a8651eb89c96ecf",
       "mode": "100644",
       "size": 11291,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/catalog-view.inc",
+        "mode": "100644",
+        "size": 12139,
+        "sha": "5a430cfa1f64334c4e1a30c9d044bbddab962cc7"
+      }
     },
     {
       "path": "studio-native/src/catalog.hpp",
@@ -3163,14 +3169,26 @@
       "sha": "c68cc6f4992067a381cbf7bde1a4a5bb00eef1ab",
       "mode": "100644",
       "size": 8453,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-core.inc",
+        "mode": "100644",
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-tests.inc",
       "sha": "787444b866fa111b895021b18b480350b76fe6b2",
       "mode": "100644",
       "size": 1104,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-tests.inc",
+        "mode": "100644",
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-view.inc",
@@ -3188,8 +3206,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 4714,
+        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
       }
     },
     {
@@ -3215,8 +3233,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 68270,
+        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
       }
     },
     {
@@ -3622,8 +3640,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 85337,
+        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
       }
     },
     {
@@ -3635,8 +3653,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11598,
+        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
       }
     },
     {
@@ -5416,7 +5434,13 @@
       "sha": "1640259750dd6d77cb7b7e8c7a8651eb89c96ecf",
       "mode": "100644",
       "size": 11291,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/catalog-view.inc",
+        "mode": "100644",
+        "size": 12139,
+        "sha": "5a430cfa1f64334c4e1a30c9d044bbddab962cc7"
+      }
     },
     {
       "path": "studio-native/src/catalog.hpp",
@@ -5868,14 +5892,26 @@
       "sha": "c68cc6f4992067a381cbf7bde1a4a5bb00eef1ab",
       "mode": "100644",
       "size": 8453,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-core.inc",
+        "mode": "100644",
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-tests.inc",
       "sha": "787444b866fa111b895021b18b480350b76fe6b2",
       "mode": "100644",
       "size": 1104,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
+      "current": {
+        "path": "studio-native/src/kimi-preflight-tests.inc",
+        "mode": "100644",
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
+      }
     },
     {
       "path": "studio-native/src/kimi-preflight-view.inc",
@@ -5893,8 +5929,8 @@
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
         "mode": "100644",
-        "size": 4687,
-        "sha": "2e501742e0959b6f41665238717ed11cac9953f9"
+        "size": 4714,
+        "sha": "338a52c9fe9ab9d80f9382da9018fb045b64e729"
       }
     },
     {
@@ -5996,8 +6032,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 61641,
-        "sha": "41a869146a31199685f8ff8cb1bddef5524522b5"
+        "size": 68270,
+        "sha": "73505cfe72292801f59af7cd755c288ed017f1e1"
       }
     },
     {
@@ -6401,8 +6437,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 83696,
-        "sha": "46008c94f466f5ae442253dfd54267a3145723b6"
+        "size": 85337,
+        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e"
       }
     },
     {
@@ -6414,8 +6450,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11306,
-        "sha": "5eda54692eeb77458bd1694b1ce1ac47084cb729"
+        "size": 11598,
+        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19"
       }
     },
     {
@@ -7161,7 +7197,9 @@
       "decision": "Credential template changed from older AI setup to HF optional placeholder; canonical minimal no-token default, never copy .env/credentials. Preserve both exact archived examples.",
       "activeTargets": [
         ".env.example"
-      ]
+      ],
+      "sha": "ac1539423f32e27bc33f38e8e69e39bb6b8bad59",
+      "size": 194
     },
     {
       "path": ".gitignore",
@@ -7179,7 +7217,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         ".gitignore"
-      ]
+      ],
+      "sha": "62da1111dd2b8921f854ea74e8b2cb2399e86ef3",
+      "size": 234
     },
     {
       "path": "Development.md",
@@ -7251,7 +7291,9 @@
       "decision": "Uploaded resolved dependency changes but root workspace stale old removed genai/motion/name; regenerate canonical frozen exact lock, preserve both original lock files.",
       "activeTargets": [
         "bun.lock"
-      ]
+      ],
+      "sha": "a03c34a93b6d79c41489074f06138ee4721aed3b",
+      "size": 60817
     },
     {
       "path": "index.html",
@@ -7269,7 +7311,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "index.html"
-      ]
+      ],
+      "sha": "aa92f857dd5b2a8cae2385360272f473e7e9923a",
+      "size": 1044
     },
     {
       "path": "metadata.json",
@@ -7305,7 +7349,9 @@
       "decision": "Newer Express server/API, Node >=22, unit scripts and bundle checks; retain canonical dependencies with correct root shared entry scripts and no unneeded AI key dependency.",
       "activeTargets": [
         "package.json"
-      ]
+      ],
+      "sha": "37f248a5b575ad26d83d2466f86ea77f874538de",
+      "size": 1579
     },
     {
       "path": "public/assets/aistudio/weightlab_master_plan_6569df18.md",
@@ -7342,7 +7388,9 @@
       "decision": "Expanded strict browser-v1 MoEX validator/fingerprint/roles and constraints; preserve this exact newer schema and explicit native contract separation.",
       "activeTargets": [
         "schemas/moex.schema.json"
-      ]
+      ],
+      "sha": "fad5b9823755ffe9662f8b226c27d285a3a8aafd",
+      "size": 14807
     },
     {
       "path": "src/App.tsx",
@@ -7364,7 +7412,9 @@
       "decision": "Newer lazy workspace imports, actual new live loading/progress/cancel/retry and retained six tabs; canonical newer shell and root safe opt-in proxy.",
       "activeTargets": [
         "src/App.tsx"
-      ]
+      ],
+      "sha": "e019339f72e722a8870a9be5a290424240aedd63",
+      "size": 34628
     },
     {
       "path": "src/components/AblationWorkspace.tsx",
@@ -7386,7 +7436,9 @@
       "decision": "Added row/column axis selection, per-head energy and diagnostic classes; retain old ablation actions through new UI and existing tests.",
       "activeTargets": [
         "src/components/AblationWorkspace.tsx"
-      ]
+      ],
+      "sha": "1bb498c24058be5cf4c5c6478d09e23ba73ec2ee",
+      "size": 18845
     },
     {
       "path": "src/components/ArchitectureGraph.tsx",
@@ -7408,7 +7460,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/components/ArchitectureGraph.tsx"
-      ]
+      ],
+      "sha": "8a905e3d76a6f5d055c00ae737cfe4ce5367f98d",
+      "size": 10879
     },
     {
       "path": "src/components/ComparativeExpertProfileView.tsx",
@@ -7430,7 +7484,9 @@
       "decision": "Custom/new live donors, updated profile labels and measured/approximate distinctions; use newer source, no synthetic threshold-gain expectation.",
       "activeTargets": [
         "src/components/ComparativeExpertProfileView.tsx"
-      ]
+      ],
+      "sha": "e8884e549f3ad9ae8f60a5123c3d45345b15fe4e",
+      "size": 48343
     },
     {
       "path": "src/components/DiffMergeWorkspace.tsx",
@@ -7452,7 +7508,9 @@
       "decision": "New tensor filter/sort, clearer element comparisons/merge; retained edit and merge handlers.",
       "activeTargets": [
         "src/components/DiffMergeWorkspace.tsx"
-      ]
+      ],
+      "sha": "2bfa6f584fe670e63aa8cfd7a9ad0ba39918d266",
+      "size": 18017
     },
     {
       "path": "src/components/DistributionView.tsx",
@@ -7474,7 +7532,9 @@
       "decision": "Added tensor health/NaN/Inf/outlier/kurtosis/crest diagnostic display; not actual model accuracy.",
       "activeTargets": [
         "src/components/DistributionView.tsx"
-      ]
+      ],
+      "sha": "8e8099ef5ccd7a829709ef1264d814c63d02fd81",
+      "size": 12656
     },
     {
       "path": "src/components/ExportVerifyModal.tsx",
@@ -7496,7 +7556,9 @@
       "decision": "Chunked Blob fallback bounded, async real full-model GLB/PLY and full-group PLY, clearer verification receipts; preserve all three export tabs.",
       "activeTargets": [
         "src/components/ExportVerifyModal.tsx"
-      ]
+      ],
+      "sha": "c3bb44b1632862f991a141b8bc55859a588cbfc9",
+      "size": 30696
     },
     {
       "path": "src/components/GradientsWorkspace.tsx",
@@ -7518,7 +7580,9 @@
       "decision": "New search/sort and L2/update-ratio diagnostics; preserve original manual saved-gradient/offline step feature but no new training execution.",
       "activeTargets": [
         "src/components/GradientsWorkspace.tsx"
-      ]
+      ],
+      "sha": "76a52779b6efd630c360fc6249a0db72f905b853",
+      "size": 23620
     },
     {
       "path": "src/components/HeatmapCanvas.tsx",
@@ -7540,7 +7604,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/components/HeatmapCanvas.tsx"
-      ]
+      ],
+      "sha": "de1c3c140cac07ea268b5fcbaa89a696edaa088a",
+      "size": 15101
     },
     {
       "path": "src/components/KLLayerTrendChart.tsx",
@@ -7562,7 +7628,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/components/KLLayerTrendChart.tsx"
-      ]
+      ],
+      "sha": "76e99663a6a4f35a29150255c3f6fcb011ec88e9",
+      "size": 10032
     },
     {
       "path": "src/components/LayerAlignmentMapView.tsx",
@@ -7584,7 +7652,9 @@
       "decision": "Newer visualization/selection layout and donor candidates; historical alignment metrics not verified learned basis.",
       "activeTargets": [
         "src/components/LayerAlignmentMapView.tsx"
-      ]
+      ],
+      "sha": "08cf2dd108cb75346157891a932d5653aa962e8b",
+      "size": 41104
     },
     {
       "path": "src/components/LeftExplorer.tsx",
@@ -7606,7 +7676,9 @@
       "decision": "New live repo input and role category filters; default remote off and original local file/demo paths remain.",
       "activeTargets": [
         "src/components/LeftExplorer.tsx"
-      ]
+      ],
+      "sha": "aac300b5de8d771fb412eabe7d0ebb55bd6dce49",
+      "size": 18257
     },
     {
       "path": "src/components/MetadataLedgerWorkspace.tsx",
@@ -7628,7 +7700,9 @@
       "decision": "New metadata categories/journal filters, validation and quant certificate JSON export; preserve old key/transaction actions.",
       "activeTargets": [
         "src/components/MetadataLedgerWorkspace.tsx"
-      ]
+      ],
+      "sha": "2783cd9706e7bc001224f114498aa409f0d6c6be",
+      "size": 26292
     },
     {
       "path": "src/components/MoEExpertEvaluatorPanel.tsx",
@@ -7650,7 +7724,9 @@
       "decision": "Broader custom/live donor choices and revised evaluator evidence display; retain original comparison workflows and limitations.",
       "activeTargets": [
         "src/components/MoEExpertEvaluatorPanel.tsx"
-      ]
+      ],
+      "sha": "d7422d8cd1f47fae9062e3738a5abece79542a0e",
+      "size": 71691
     },
     {
       "path": "src/components/MoEStrategyPanel.tsx",
@@ -7672,7 +7748,9 @@
       "decision": "New donor options/strategy mappings, declared sign alignment and current source selection, preserve old strategy and weight ratio controls.",
       "activeTargets": [
         "src/components/MoEStrategyPanel.tsx"
-      ]
+      ],
+      "sha": "8ee941c720a6c9a985ef9cf171d742b7e2f88819",
+      "size": 37249
     },
     {
       "path": "src/components/MoEWorkspace.tsx",
@@ -7694,7 +7772,9 @@
       "decision": "Expanded actual custom/live repo choices, roster sort/filter, MoEHealthPanel and deeper diagnostics; explicit static/synthetic/measured distinction and local-only opt-in.",
       "activeTargets": [
         "src/components/MoEWorkspace.tsx"
-      ]
+      ],
+      "sha": "6a1a05869e78d049bb0f58dc5fc953d56b52e857",
+      "size": 113379
     },
     {
       "path": "src/components/MoEXExtractorPanel.tsx",
@@ -7716,7 +7796,9 @@
       "decision": "Refresh family selector on model change, correct download URL lifetime and all-layer expert selection; browser v1 scope preserved.",
       "activeTargets": [
         "src/components/MoEXExtractorPanel.tsx"
-      ]
+      ],
+      "sha": "ee5dc840dae370bac519ef4c5680b3b492eb362e",
+      "size": 41670
     },
     {
       "path": "src/components/NumericGrid.tsx",
@@ -7738,7 +7820,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/components/NumericGrid.tsx"
-      ]
+      ],
+      "sha": "6eb04acab364c9d1781d853f167e2d5f11add2fb",
+      "size": 11797
     },
     {
       "path": "src/components/ProjectDocsViewer.tsx",
@@ -7760,7 +7844,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/components/ProjectDocsViewer.tsx"
-      ]
+      ],
+      "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a",
+      "size": 10211
     },
     {
       "path": "src/components/RightInspector.tsx",
@@ -7782,7 +7868,9 @@
       "decision": "Tensor health strips and exact selected metadata/diagnostics; retain raw/numeric/block edit controls.",
       "activeTargets": [
         "src/components/RightInspector.tsx"
-      ]
+      ],
+      "sha": "2d752a01cf0d47c00e9224076fb5db89136698d4",
+      "size": 43756
     },
     {
       "path": "src/components/Scene3DHeightmap.tsx",
@@ -7804,7 +7892,9 @@
       "decision": "Correct actual offline step delta -eta*gradient, visible pooled LOD marker; retain weights/gradients modes.",
       "activeTargets": [
         "src/components/Scene3DHeightmap.tsx"
-      ]
+      ],
+      "sha": "92e4c430cc8012ddc042e6191e7affba7f96ece4",
+      "size": 23531
     },
     {
       "path": "src/components/Scene3DMoE.tsx",
@@ -7826,7 +7916,9 @@
       "decision": "Geometry fit now accounts for vertical/horizontal extent, nullable health/no fabricated grade and real mode labels.",
       "activeTargets": [
         "src/components/Scene3DMoE.tsx"
-      ]
+      ],
+      "sha": "a9ae9de9bce67cef1c17edc556bb9a197a5361d3",
+      "size": 38121
     },
     {
       "path": "src/components/Scene3DModel.tsx",
@@ -7848,7 +7940,9 @@
       "decision": "Responsive tall-model camera and exact-page vs full-model labels, live/stream source evidence; preserve six shape and binary modes.",
       "activeTargets": [
         "src/components/Scene3DModel.tsx"
-      ]
+      ],
+      "sha": "397356d3b8eb08746227e7e2d55675ff8a6cc9b5",
+      "size": 49228
     },
     {
       "path": "src/components/Scene3DNeurons.tsx",
@@ -7870,7 +7964,9 @@
       "decision": "Explicit hydrated exact-weight vs structural topology labels, no fabricated PRNG matrix edges when bytes absent; retain all node positions/real hydrated connections.",
       "activeTargets": [
         "src/components/Scene3DNeurons.tsx"
-      ]
+      ],
+      "sha": "31ea26690402aa28f7a60b963c3fbcc72e64dafa",
+      "size": 68275
     },
     {
       "path": "src/components/Scene3DTensorEditor.tsx",
@@ -7892,7 +7988,9 @@
       "decision": "Correct selected raw byte sync with tensor/dtype/cell changes; actual byte and bit edit feature retained.",
       "activeTargets": [
         "src/components/Scene3DTensorEditor.tsx"
-      ]
+      ],
+      "sha": "88a6db6ddb29b4aa1eb924eb85f6b6ea359e38c9",
+      "size": 42734
     },
     {
       "path": "src/components/TopBar.tsx",
@@ -7914,7 +8012,9 @@
       "decision": "Added discoverable test hook and retained six navigation tabs and Export & Verify.",
       "activeTargets": [
         "src/components/TopBar.tsx"
-      ]
+      ],
+      "sha": "751f5ecc550dd3a23b49c6f13c6e287950f40da4",
+      "size": 6265
     },
     {
       "path": "src/core/binary3DLayout.ts",
@@ -7948,7 +8048,9 @@
       "decision": "Exact-data versus provisional/raw paging, role color/header layout refinements; preserve architecture/exploded/bytestream/tensor cube and exact sample limits.",
       "activeTargets": [
         "src/core/binary3DLayout.ts"
-      ]
+      ],
+      "sha": "0d8c06c68e070b5d35fe5dc513521b7154fc2303",
+      "size": 58762
     },
     {
       "path": "src/core/codecs.test.ts",
@@ -8014,7 +8116,9 @@
       "decision": "Existing named tests retained; corrected unhydrated synapse assertion (no invented matrix edges), stronger sampling honesty and large decode, verified all new suite.",
       "activeTargets": [
         "src/core/codecs.test.ts"
-      ]
+      ],
+      "sha": "87517c74028664045c24649289b5b463e53e3d4e",
+      "size": 53926
     },
     {
       "path": "src/core/colormaps.ts",
@@ -8044,7 +8148,9 @@
       "decision": "Zero numeric formatting precision correction, existing colormap exports retained.",
       "activeTargets": [
         "src/core/colormaps.ts"
-      ]
+      ],
+      "sha": "925bf26fe916460bc423ff0714b089f3e41125e8",
+      "size": 2846
     },
     {
       "path": "src/core/demoModels.ts",
@@ -8091,7 +8197,9 @@
       "decision": "Expanded explicitly virtual synthetic demo mechanisms and live preset metadata; existing ten original fixtures retained; no claim demo names are publisher weights.",
       "activeTargets": [
         "src/core/demoModels.ts"
-      ]
+      ],
+      "sha": "324ac2dc2dd11366e1b8106f69cb27eb1d2f9b87",
+      "size": 46047
     },
     {
       "path": "src/core/expertEvaluator.test.ts",
@@ -8123,7 +8231,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/core/expertEvaluator.test.ts"
-      ]
+      ],
+      "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73",
+      "size": 14128
     },
     {
       "path": "src/core/expertEvaluator.ts",
@@ -8157,7 +8267,9 @@
       "decision": "Updated matrix read/orientation and strided sampled evidence, corrected KL/JS and compatibility reports with honest approximate semantics; old exports/tests retained.",
       "activeTargets": [
         "src/core/expertEvaluator.ts"
-      ]
+      ],
+      "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300",
+      "size": 94611
     },
     {
       "path": "src/core/expertProfile.test.ts",
@@ -8185,7 +8297,9 @@
       "decision": "Old fabricated width-derived threshold-ratio assertion replaced by finite actual diagnostic outputs; old test source preserved and known semantic difference explicit.",
       "activeTargets": [
         "src/core/expertProfile.test.ts"
-      ]
+      ],
+      "sha": "b380a09ed49ccfafe425f4e3885c42943f5fe160",
+      "size": 5719
     },
     {
       "path": "src/core/expertProfile.ts",
@@ -8209,7 +8323,9 @@
       "decision": "Removed arbitrary hidden-width archGain×3.2 factor and false semantic probe regime names, added actual harmonic RMS probes, bounded matrices/health/candidate results; no learned feature claim.",
       "activeTargets": [
         "src/core/expertProfile.ts"
-      ]
+      ],
+      "sha": "1f0278d8ec81987455d76d608de358ace953092e",
+      "size": 35299
     },
     {
       "path": "src/core/expertStrategy.test.ts",
@@ -8239,7 +8355,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/core/expertStrategy.test.ts"
-      ]
+      ],
+      "sha": "d3b605b76718ae3a784068716795dd1b3c12639b",
+      "size": 7090
     },
     {
       "path": "src/core/expertStrategy.ts",
@@ -8271,7 +8389,9 @@
       "decision": "Expanded typed donor options/custom, aligned candidates and probes, preserve prior strategy plan parser/compilation/rule resolution.",
       "activeTargets": [
         "src/core/expertStrategy.ts"
-      ]
+      ],
+      "sha": "b9a5568cb630054f08304a66b2c527dcbce94149",
+      "size": 37664
     },
     {
       "path": "src/core/formatsCodec.ts",
@@ -8325,7 +8445,9 @@
       "decision": "Strict dtype/length/shard validation, streaming serialization, exact ONNX F64/NPY unsigned/endian/Fortran behavior; unsupported quantized SafeTensors writes refused rather than fake data.",
       "activeTargets": [
         "src/core/formatsCodec.ts"
-      ]
+      ],
+      "sha": "3dd3d3373ed5dd0a66001a123cd858a417cd8c78",
+      "size": 45897
     },
     {
       "path": "src/core/ggufCodec.ts",
@@ -8361,7 +8483,9 @@
       "decision": "Expanded endianness/read-only, exact metadata/header safety and large offsets; previous formats still supported under explicit flags.",
       "activeTargets": [
         "src/core/ggufCodec.ts"
-      ]
+      ],
+      "sha": "79e2a13af0107f6fb331f85b1a18587747978ee8",
+      "size": 29276
     },
     {
       "path": "src/core/meshExport.ts",
@@ -8391,7 +8515,9 @@
       "decision": "Added full streaming async geometry and all-mesh PLY, preserved existing GLB/PLY exports and raw source evidence.",
       "activeTargets": [
         "src/core/meshExport.ts"
-      ]
+      ],
+      "sha": "5be2c2d30d93a04c7bb79bb55b61b83602e9a16a",
+      "size": 9399
     },
     {
       "path": "src/core/moeEngine.test.ts",
@@ -8429,7 +8555,9 @@
       "decision": "Original names preserved with nullable health guards plus newer live presets, packed and router tests; synthetic source is not publisher evidence.",
       "activeTargets": [
         "src/core/moeEngine.test.ts"
-      ]
+      ],
+      "sha": "8a29095f162962ca1e7684fdf1f27450085962bb",
+      "size": 33812
     },
     {
       "path": "src/core/moeEngine.ts",
@@ -8485,7 +8613,9 @@
       "decision": "Correct orientation/transposed router, raw packed/quantized sidecars, health evidence, exact per-expert ranges and deterministic cross-arch/patch/quant certificate behavior; old exported operations retained.",
       "activeTargets": [
         "src/core/moeEngine.ts"
-      ]
+      ],
+      "sha": "d9bdd126a084136229b42ee1a40ea9a9094795ee",
+      "size": 107017
     },
     {
       "path": "src/core/moexCodec.test.ts",
@@ -8515,7 +8645,9 @@
       "decision": "Original test names preserved, additional dense down-column orientation and strict negative manifest schema tests.",
       "activeTargets": [
         "src/core/moexCodec.test.ts"
-      ]
+      ],
+      "sha": "bf82ade4dce1c302c80b201102267696d6848879",
+      "size": 14654
     },
     {
       "path": "src/core/moexCodec.ts",
@@ -8578,7 +8710,9 @@
       "decision": "Strict manifest schema/no extra roles, physical tensor fingerprints and checks, 64-byte alignment, dense down-column slicing, transposed router, packed raw bit-exact extraction; browser v1 not native v2–v5.",
       "activeTargets": [
         "src/core/moexCodec.ts"
-      ]
+      ],
+      "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89",
+      "size": 93080
     },
     {
       "path": "src/core/neuron3DLayout.ts",
@@ -8614,7 +8748,9 @@
       "decision": "Actual weight hydration/edge evidence and no fabricated PRNG edges, exact topology/camera/page structure preserved; old false incoming-count test intentionally fails new truthful behavior.",
       "activeTargets": [
         "src/core/neuron3DLayout.ts"
-      ]
+      ],
+      "sha": "ba1331a0615285b63ffbbdec462fe905d8164879",
+      "size": 23469
     },
     {
       "path": "src/core/quantCodecs.ts",
@@ -8685,7 +8821,9 @@
       "decision": "Expanded float8/E8M0/UE4M3/FP4 and per-cell no neighbor corruption, explicit adaround/scale certificate and exact decode sizing; preserve scope-specific previous format/edit support.",
       "activeTargets": [
         "src/core/quantCodecs.ts"
-      ]
+      ],
+      "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3",
+      "size": 124284
     },
     {
       "path": "src/core/shape3D.ts",
@@ -8709,7 +8847,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/core/shape3D.ts"
-      ]
+      ],
+      "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6",
+      "size": 5081
     },
     {
       "path": "src/core/tensorEditor3DLayout.ts",
@@ -8737,7 +8877,9 @@
       "decision": "Correct physical byte descriptors and selection/quant offsets; retained all binary/hex/code views.",
       "activeTargets": [
         "src/core/tensorEditor3DLayout.ts"
-      ]
+      ],
+      "sha": "8e04ca57d681a35ba07295e2c0f69cb88a8d1879",
+      "size": 27061
     },
     {
       "path": "src/core/types.ts",
@@ -8786,7 +8928,9 @@
       "decision": "New evidence labels/certificate/patch types, quant sidecar vs actual weight role/scope and expert/source metadata; previous public runtime exports preserved.",
       "activeTargets": [
         "src/core/types.ts"
-      ]
+      ],
+      "sha": "ffc9ee4bfb1c55ac3d5b484b46d6870d36fa0563",
+      "size": 28810
     },
     {
       "path": "src/core/weightMath.ts",
@@ -8834,7 +8978,9 @@
       "decision": "Improved statistics/diff/merge/finite checks, cross-format integrity and truthful streaming sample vs untouched counts; maintain original math/edit features.",
       "activeTargets": [
         "src/core/weightMath.ts"
-      ]
+      ],
+      "sha": "aa6f43d3c0ceba79d1fe7cafecaa1aede33aba37",
+      "size": 42923
     },
     {
       "path": "src/core/wmapCodec.ts",
@@ -8864,7 +9010,9 @@
       "decision": "Strict missing tensor hydration refusal, runnable_weights=false for snapshots, patch validation/source metadata, no invented weights.",
       "activeTargets": [
         "src/core/wmapCodec.ts"
-      ]
+      ],
+      "sha": "eeca8c62bec614da36732d934197fce50e58ee9b",
+      "size": 34942
     },
     {
       "path": "src/index.css",
@@ -8882,7 +9030,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/index.css"
-      ]
+      ],
+      "sha": "443b2e35b77b978e0b5c80688b2d1db8d1716938",
+      "size": 3229
     },
     {
       "path": "src/main.tsx",
@@ -8900,7 +9050,9 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/main.tsx"
-      ]
+      ],
+      "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c",
+      "size": 159
     },
     {
       "path": "src/state/useWeightLabStore.ts",
@@ -8922,7 +9074,9 @@
       "decision": "New cancel/retry/live loader, patch ledger conflict/rebuild, certificate recording, deep health/BYOT/HOPE, while all 108 original public returned operation/state properties remain.",
       "activeTargets": [
         "src/state/useWeightLabStore.ts"
-      ]
+      ],
+      "sha": "47188c373eea9aba3ab19b2fa8fdf960d6e5971c",
+      "size": 165371
     },
     {
       "path": "tsconfig.json",
@@ -8940,7 +9094,9 @@
       "decision": "Newer compile options reconcile source, tests and actual server; canonical root excludes archives/native/duplicate old projects instead of mixing incompatible sources.",
       "activeTargets": [
         "tsconfig.json"
-      ]
+      ],
+      "sha": "751b10423927f9b64967cad1cbe97a593dcdc6ec",
+      "size": 1001
     },
     {
       "path": "vite.config.ts",
@@ -8962,7 +9118,9 @@
       "decision": "Newer bundle splitting and sourcemap/assets handling, canonical loopback/deny archived paths and root source scope; retain actual app build.",
       "activeTargets": [
         "vite.config.ts"
-      ]
+      ],
+      "sha": "e2ea3b66bef7fce8bfe123aa44d0523fb7ec03e1",
+      "size": 2201
     }
   ],
   "uploadedMappings": [
@@ -10316,8 +10474,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34398,
-          "sha": "41e7547a0aac029700403acbe4ac743d14c5be34"
+          "size": 34628,
+          "sha": "e019339f72e722a8870a9be5a290424240aedd63"
         }
       ]
     },
@@ -10333,8 +10491,8 @@
         {
           "path": "src/components/AblationWorkspace.tsx",
           "mode": "100644",
-          "size": 18781,
-          "sha": "ae4fb26e3d87fd0711a555b4d22eea689af449c3"
+          "size": 18845,
+          "sha": "1bb498c24058be5cf4c5c6478d09e23ba73ec2ee"
         }
       ]
     },
@@ -10350,8 +10508,8 @@
         {
           "path": "src/components/ArchitectureGraph.tsx",
           "mode": "100644",
-          "size": 10868,
-          "sha": "36fd61106d63437182d12a9f1d89446b36907edb"
+          "size": 10879,
+          "sha": "8a905e3d76a6f5d055c00ae737cfe4ce5367f98d"
         }
       ]
     },
@@ -10367,8 +10525,8 @@
         {
           "path": "src/components/ComparativeExpertProfileView.tsx",
           "mode": "100644",
-          "size": 48274,
-          "sha": "ef5308533c7dbd786c8f9d1e981ee2a3f8d530d8"
+          "size": 48343,
+          "sha": "e8884e549f3ad9ae8f60a5123c3d45345b15fe4e"
         }
       ]
     },
@@ -10384,8 +10542,8 @@
         {
           "path": "src/components/DiffMergeWorkspace.tsx",
           "mode": "100644",
-          "size": 17979,
-          "sha": "c3d9f90bb5bda4cee75913ffefd16c5848bacc33"
+          "size": 18017,
+          "sha": "2bfa6f584fe670e63aa8cfd7a9ad0ba39918d266"
         }
       ]
     },
@@ -10401,8 +10559,8 @@
         {
           "path": "src/components/DistributionView.tsx",
           "mode": "100644",
-          "size": 12633,
-          "sha": "df15956378c09039cf99604acf0f5423b268b8fb"
+          "size": 12656,
+          "sha": "8e8099ef5ccd7a829709ef1264d814c63d02fd81"
         }
       ]
     },
@@ -10418,8 +10576,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30667,
-          "sha": "d6456a440cc8d85164cad552292af9ad77b95c25"
+          "size": 30696,
+          "sha": "c3bb44b1632862f991a141b8bc55859a588cbfc9"
         }
       ]
     },
@@ -10435,8 +10593,8 @@
         {
           "path": "src/components/GradientsWorkspace.tsx",
           "mode": "100644",
-          "size": 23581,
-          "sha": "d153ca392a1dcef034cf33d000fd188a2ba23861"
+          "size": 23620,
+          "sha": "76a52779b6efd630c360fc6249a0db72f905b853"
         }
       ]
     },
@@ -10452,8 +10610,8 @@
         {
           "path": "src/components/HeatmapCanvas.tsx",
           "mode": "100644",
-          "size": 15089,
-          "sha": "5662339f98c8e5bd8b043ed2658e826f0251caaa"
+          "size": 15101,
+          "sha": "de1c3c140cac07ea268b5fcbaa89a696edaa088a"
         }
       ]
     },
@@ -10469,8 +10627,8 @@
         {
           "path": "src/components/KLLayerTrendChart.tsx",
           "mode": "100644",
-          "size": 9655,
-          "sha": "9c1fa18fe605cf958cb67abb9690f3b22140f1ea"
+          "size": 10032,
+          "sha": "76e99663a6a4f35a29150255c3f6fcb011ec88e9"
         }
       ]
     },
@@ -10486,8 +10644,8 @@
         {
           "path": "src/components/LayerAlignmentMapView.tsx",
           "mode": "100644",
-          "size": 41070,
-          "sha": "9f155cf4dce9664024ee7ab140635435a19effaf"
+          "size": 41104,
+          "sha": "08cf2dd108cb75346157891a932d5653aa962e8b"
         }
       ]
     },
@@ -10503,8 +10661,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 18227,
-          "sha": "27e998b47421adaa58b9a9eba26b4b081c220f04"
+          "size": 18257,
+          "sha": "aac300b5de8d771fb412eabe7d0ebb55bd6dce49"
         }
       ]
     },
@@ -10520,8 +10678,8 @@
         {
           "path": "src/components/MetadataLedgerWorkspace.tsx",
           "mode": "100644",
-          "size": 26248,
-          "sha": "e46fba113fa6ba971d3f8a116fff28fe5de5cfc7"
+          "size": 26292,
+          "sha": "2783cd9706e7bc001224f114498aa409f0d6c6be"
         }
       ]
     },
@@ -10537,8 +10695,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 71563,
-          "sha": "66f799a6ff33595e0a671266b7a9724379afa72c"
+          "size": 71691,
+          "sha": "d7422d8cd1f47fae9062e3738a5abece79542a0e"
         }
       ]
     },
@@ -10554,8 +10712,8 @@
         {
           "path": "src/components/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 60475,
-          "sha": "6fd1d488190cac4ca94bc714e2c4e248203d5783"
+          "size": 60586,
+          "sha": "f11d4db818487da1d68e2b51d8a11f16a0b5caf1"
         }
       ]
     },
@@ -10571,8 +10729,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 37193,
-          "sha": "4ecfce104be4951c8630305cf0ed3828e5ba8ba3"
+          "size": 37249,
+          "sha": "8ee941c720a6c9a985ef9cf171d742b7e2f88819"
         }
       ]
     },
@@ -10588,8 +10746,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 113251,
-          "sha": "2c36ae23b88edaafc12464308a21e9a22a3deca3"
+          "size": 113379,
+          "sha": "6a1a05869e78d049bb0f58dc5fc953d56b52e857"
         }
       ]
     },
@@ -10605,8 +10763,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 41573,
-          "sha": "0018c73d4926dce5657578621e7b98c9e94d3989"
+          "size": 41670,
+          "sha": "ee5dc840dae370bac519ef4c5680b3b492eb362e"
         }
       ]
     },
@@ -10622,8 +10780,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 11760,
-          "sha": "d96f13af4953549c6270e0626d7c76381bbdbdbd"
+          "size": 11797,
+          "sha": "6eb04acab364c9d1781d853f167e2d5f11add2fb"
         }
       ]
     },
@@ -10639,8 +10797,8 @@
         {
           "path": "src/components/ProjectDocsViewer.tsx",
           "mode": "100644",
-          "size": 10183,
-          "sha": "6165dfd4c8469defab7ed3f3e3dcf4efb12278ac"
+          "size": 10211,
+          "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a"
         }
       ]
     },
@@ -10656,8 +10814,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 43654,
-          "sha": "8e1597f0ed65c2c00ce0173071da98be854dbdc1"
+          "size": 43756,
+          "sha": "2d752a01cf0d47c00e9224076fb5db89136698d4"
         }
       ]
     },
@@ -10673,8 +10831,8 @@
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 23517,
-          "sha": "08e0d5e8b363936e3d4aa51ccaaf030a06c8ffa7"
+          "size": 23531,
+          "sha": "92e4c430cc8012ddc042e6191e7affba7f96ece4"
         }
       ]
     },
@@ -10690,8 +10848,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 38091,
-          "sha": "3d15a3c18d3ce61d21fbe6dc2394ed0c4ef8659d"
+          "size": 38121,
+          "sha": "a9ae9de9bce67cef1c17edc556bb9a197a5361d3"
         }
       ]
     },
@@ -10707,8 +10865,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 48489,
-          "sha": "96c18430be70dbdda00598ffa8b2c41d980e1899"
+          "size": 49228,
+          "sha": "397356d3b8eb08746227e7e2d55675ff8a6cc9b5"
         }
       ]
     },
@@ -10724,8 +10882,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 68220,
-          "sha": "0ce78644d2eac73911d6bef28b8d9ac8e91edb43"
+          "size": 68275,
+          "sha": "31ea26690402aa28f7a60b963c3fbcc72e64dafa"
         }
       ]
     },
@@ -10741,8 +10899,8 @@
         {
           "path": "src/components/Scene3DTensorEditor.tsx",
           "mode": "100644",
-          "size": 42702,
-          "sha": "4146b996ae5ac725fcad372712729fcdedf89682"
+          "size": 42734,
+          "sha": "88a6db6ddb29b4aa1eb924eb85f6b6ea359e38c9"
         }
       ]
     },
@@ -10758,8 +10916,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 5210,
-          "sha": "169e38ff17213a90ac3b284549b5a8c72539e542"
+          "size": 6265,
+          "sha": "751f5ecc550dd3a23b49c6f13c6e287950f40da4"
         }
       ]
     },
@@ -11081,8 +11239,8 @@
         {
           "path": "src/core/hfProxyCore.test.ts",
           "mode": "100644",
-          "size": 19520,
-          "sha": "ae8ac4435934658a6de4bb56597c6f31c9bf793f"
+          "size": 26796,
+          "sha": "1814d53aa398e74817987ec3b94b986b87920fef"
         }
       ]
     },
@@ -11098,8 +11256,8 @@
         {
           "path": "src/core/hfProxyCore.ts",
           "mode": "100644",
-          "size": 59726,
-          "sha": "fd07322ff1ccfacc364b0114d72f9beb70104ab0"
+          "size": 61104,
+          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
         }
       ]
     },
@@ -11149,8 +11307,8 @@
         {
           "path": "src/core/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17841,
-          "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be"
+          "size": 17758,
+          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93"
         }
       ]
     },
@@ -11183,8 +11341,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 24146,
-          "sha": "8fb8e57225763e77dfcde5b5477361e8566a9369"
+          "size": 33812,
+          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
         }
       ]
     },
@@ -11200,8 +11358,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 107069,
-          "sha": "4640651a22a264db33469fbecf4b71747ff46608"
+          "size": 107017,
+          "sha": "d9bdd126a084136229b42ee1a40ea9a9094795ee"
         }
       ]
     },
@@ -11370,8 +11528,8 @@
         {
           "path": "src/core/phase0-moeEngine.test.ts",
           "mode": "100644",
-          "size": 20443,
-          "sha": "b57c250d93d5dd33f6578f291d6a9b56304d1c77"
+          "size": 20360,
+          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004"
         }
       ]
     },
@@ -11693,8 +11851,8 @@
         {
           "path": "src/core/phase4-quant.test.ts",
           "mode": "100644",
-          "size": 19864,
-          "sha": "9cd953d5355d3d2c02d3aa1e9cf8b005a292e193"
+          "size": 24302,
+          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09"
         }
       ]
     },
@@ -11761,8 +11919,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 113850,
-          "sha": "1041d5a3a994b82b1894d80789adea2cb070a4c5"
+          "size": 124284,
+          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
         }
       ]
     },
@@ -11931,8 +12089,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 31545,
-          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
+          "size": 34942,
+          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
         }
       ]
     },
@@ -11948,8 +12106,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 2662,
-          "sha": "60a81e82ce77fe9bd3f809d6b33e81358c62363c"
+          "size": 3229,
+          "sha": "443b2e35b77b978e0b5c80688b2d1db8d1716938"
         }
       ]
     },
@@ -12282,8 +12440,8 @@
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 10870,
-      "sha": "1ac442c30bda3d4faa8725ad4db03796d991b1b4"
+      "size": 10874,
+      "sha": "725a39e6e87c0d55b7a8bd463ac026a306865600"
     },
     {
       "path": "src/components/MoexContractReference.tsx",
@@ -12294,14 +12452,14 @@
     {
       "path": "src/components/PhysicalLayerGrid.tsx",
       "mode": "100644",
-      "size": 6817,
-      "sha": "0bd9a3abdc363cddd9032b8f9e2a88180ee2ce06"
+      "size": 6821,
+      "sha": "e6eba44d22664d2ba3e4dc187ee523979b7c26c3"
     },
     {
       "path": "src/components/PhysicalMoEWorkspace.tsx",
       "mode": "100644",
-      "size": 11155,
-      "sha": "4be90c9a7f4b4d936a5ddabf0f125013e8c89754"
+      "size": 11156,
+      "sha": "116f7fde881c507e21d42f14a893e5bd81efcfff"
     },
     {
       "path": "src/components/byteMapPresentation.ts",
@@ -12354,14 +12512,14 @@
     {
       "path": "src/core/hfTransport.test.ts",
       "mode": "100644",
-      "size": 3274,
-      "sha": "967ac375fb7692d718fd25d54c202e28b3648824"
+      "size": 4500,
+      "sha": "e6cae8985a025b0e86c277c9d3773d567e65b64b"
     },
     {
       "path": "src/core/hfTransport.ts",
       "mode": "100644",
-      "size": 4022,
-      "sha": "55432f0f13bef9c0e92bf5159559f9e06808fb49"
+      "size": 5150,
+      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
     },
     {
       "path": "src/core/matrixEvidence.test.ts",
@@ -12626,6 +12784,30 @@
       "mode": "100644",
       "size": 3241,
       "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
+    },
+    {
+      "path": "src/core/contrastMode.ts",
+      "mode": "100644",
+      "size": 1785,
+      "sha": "75b0ec70651386886949f38610647f43eef7d1f7"
+    },
+    {
+      "path": "src/core/contrastMode.test.ts",
+      "mode": "100644",
+      "size": 2321,
+      "sha": "76a8a0c218b4c76612b49ee4987f03360f351e2e"
+    },
+    {
+      "path": "src/state/useContrastMode.ts",
+      "mode": "100644",
+      "size": 3322,
+      "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

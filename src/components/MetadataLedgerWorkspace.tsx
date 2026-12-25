@@ -176,8 +176,8 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="metadata-ledger-workspace">
       <div className="max-w-6xl mx-auto space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-3">
-          <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded p-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+          <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-border-subtle rounded p-1">
             <button
               type="button"
               onClick={() => setActiveView('ledger')}
@@ -232,7 +232,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               Expert evidence
             </button>
           </div>
-          <span className="text-[11px] font-mono text-[#64748B]">
+          <span className="text-[11px] font-mono text-text-muted">
             Local ledger, project documentation and read-only research evidence
           </span>
         </div>
@@ -246,8 +246,8 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Typed Metadata KV Editor */}
-        <section className="lg:col-span-7 bg-[#0E131D] border border-[#1E293B] rounded-md flex flex-col overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
+        <section className="lg:col-span-7 bg-[#0E131D] border border-border-subtle rounded-md flex flex-col overflow-hidden">
+          <div className="px-4 py-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[#06B6D4]" />
@@ -258,7 +258,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               </p>
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
@@ -270,7 +270,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
           </div>
 
           {/* Metadata Category Filter Bar */}
-          <div className="px-4 py-2 border-b border-[#1E293B] bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <div className="px-4 py-2 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -287,7 +287,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onClick={() => setMetaCategory(cat.id)}
                 className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                   metaCategory === cat.id
-                    ?'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
+                    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
                     : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -304,7 +304,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
 
           {/* Add new metadata key form */}
           {!model.isReadOnly && (
-            <form onSubmit={handleAddKey} className="p-3 border-b border-[#1E293B] bg-[#141B29]/60 flex flex-wrap gap-2">
+            <form onSubmit={handleAddKey} className="p-3 border-b border-border-subtle bg-[#141B29]/60 flex flex-wrap gap-2">
               <input
                 type="text"
                 value={newKey}
@@ -360,7 +360,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-[#F8FAFC] truncate font-medium">{entry.key}</span>
-                      <span className="text-[10px] text-[#64748B]">{entry.valueType}</span>
+                      <span className="text-[10px] text-text-muted">{entry.valueType}</span>
                       {entry.isModified && <span className="text-[10px] text-[#F59E0B]">modified</span>}
                     </div>
                     {isEditing ? (
@@ -421,8 +421,8 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
         </section>
 
         {/* Right: Copy-on-Write Overlay Journal Ledger */}
-        <section className="lg:col-span-5 bg-[#0E131D] border border-[#1E293B] rounded-md flex flex-col overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#1E293B] flex items-center justify-between">
+        <section className="lg:col-span-5 bg-[#0E131D] border border-border-subtle rounded-md flex flex-col overflow-hidden">
+          <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
                 <History className="w-4 h-4 text-[#F59E0B]" />
@@ -466,23 +466,23 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
           </div>
 
           {/* Journal Search */}
-          <div className="px-3.5 py-2 border-b border-[#1E293B] bg-[#0B0F17]">
+          <div className="px-3.5 py-2 border-b border-border-subtle bg-[#0B0F17]">
             <div className="relative">
-              <Search className="w-3 h-3 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search className="w-3 h-3 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
                 value={journalSearch}
                 onChange={(e) => setJournalSearch(e.target.value)}
                 placeholder="Search edit journal by tensor or action..."
                 aria-label="Search overlay edit journal"
-                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#06B6D4]"
+                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-text-muted focus:border-[#06B6D4]"
               />
             </div>
           </div>
 
           <div className="flex-1 max-h-[500px] overflow-y-auto divide-y divide-[#1E293B]">
             {visibleJournal.length === 0 ? (
-              <div className="p-6 text-center text-xs font-mono text-[#64748B]">
+              <div className="p-6 text-center text-xs font-mono text-text-muted">
                 {journal.length === 0
                   ? 'No edits recorded yet. Original checkpoint buffer remains 100% untouched.'
                   : 'No journal entries match the active search query.'}
@@ -530,7 +530,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                       )}
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B] tabular-nums">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-text-muted tabular-nums">
                     <span>
                       {item.affectedCount.toLocaleString()} affected · max |Δ|{' '}
                       {Number.isFinite(item.maxAbsDelta) ? item.maxAbsDelta.toExponential(2) : 'Non-finite'}

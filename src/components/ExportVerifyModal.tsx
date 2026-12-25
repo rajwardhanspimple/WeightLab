@@ -322,9 +322,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
       aria-labelledby="export-modal-title"
       data-testid="export-verify-modal"
     >
-      <div className="w-full max-w-2xl bg-[#0E131D] border border-[#1E293B] rounded-lg overflow-hidden shadow-2xl">
+      <div className="w-full max-w-2xl bg-[#0E131D] border border-border-subtle rounded-lg overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[#1E293B] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between">
           <div>
             <h2 id="export-modal-title" className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#06B6D4]" />
@@ -345,14 +345,14 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-[#1E293B] bg-[#0B0F17] text-xs font-mono">
+        <div className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-xs font-mono">
           <button
             type="button"
             onClick={() => setTab('checkpoint')}
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab ==='checkpoint'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5" />
@@ -364,7 +364,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab ==='wmap'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -376,7 +376,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               tab ==='mesh3d'
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-[#64748B] hover:text-[#CBD5E1]'
+                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
             }`}
           >
             <Box className="w-3.5 h-3.5" />
@@ -418,8 +418,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <option value="npy">NumPy Active Tensor (.npy)</option>
                       </select>
                     </label>
-                    <div className="bg-[#141B29] border border-[#1E293B] rounded px-3 py-2 flex flex-col justify-center">
-                      <span className="text-[10px] text-[#64748B]">
+                    <div className="bg-[#141B29] border border-border-subtle rounded px-3 py-2 flex flex-col justify-center">
+                      <span className="text-[10px] text-text-muted">
                         {model.isDiskBacked ? 'Zero-RAM Streaming Guarantee' : 'Integrity Guarantee'}
                       </span>
                       <span className="text-[#10B981] text-[11px] mt-0.5">
@@ -538,7 +538,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           </div>
                         </div>
                       </div>
-                      <ul className="text-[11px] text-[#94A3B8] space-y-0.5 pt-1 border-t border-[#1E293B]">
+                      <ul className="text-[11px] text-[#94A3B8] space-y-0.5 pt-1 border-t border-border-subtle">
                         {exportArtifact.report.invariantChecks.map((chk, i) => (
                           <li key={i} className={chk.passed ? 'text-[#CBD5E1]' : 'text-[#FDA4AF]'}>
                             · [{chk.passed ? 'OK' : 'FAIL'}] {chk.name}: {chk.detail}
@@ -572,7 +572,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     }}
                     className={`px-3 py-1 rounded border ${
                       wmapRes === r
-                        ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                        ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
                         : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
                     }`}
                   >
@@ -615,7 +615,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
               </div>
 
               {wmapArtifact && (
-                <div className="p-3 rounded bg-[#141B29] border border-[#1E293B] text-[11px] font-mono text-[#CBD5E1] space-y-1">
+                <div className="p-3 rounded bg-[#141B29] border border-border-subtle text-[11px] font-mono text-[#CBD5E1] space-y-1">
                   <div>
                     File: {wmapArtifact.fileName} · Size: {formatBytes(wmapArtifact.bytes.byteLength)} ·{' '}
                     {wmapArtifact.tensorCount} tensors

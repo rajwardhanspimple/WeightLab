@@ -350,7 +350,7 @@ export function ComparativeExpertProfileView({
   return (
     <div className="space-y-3" data-testid="comparative-expert-profile">
       {/* Dual Expert Selector Card */}
-      <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+      <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
             <Activity className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
@@ -440,7 +440,7 @@ export function ComparativeExpertProfileView({
                 title={syncLayer ? 'Donor block locked to active layer' : 'Donor block unlocked'}
                 className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   syncLayer
-                    ?'bg-[#06B6D4]/15 border-[#06B6D4]/45 text-[#22D3EE]'
+                    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/45 text-[#22D3EE]'
                     : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -463,7 +463,7 @@ export function ComparativeExpertProfileView({
 
       {/* Empty / Loading State */}
       {!report && (
-        <div className="p-4 rounded border border-[#1E293B] bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2">
+        <div className="p-4 rounded border border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2">
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#22D3EE]" aria-hidden="true" />
           <span>Decoding NVFP4 SwiGLU projections & running 48-probe sweep…</span>
         </div>
@@ -472,7 +472,7 @@ export function ComparativeExpertProfileView({
       {report && chartData && verdict && (
         <>
           {/* Verdict Banner + 4-Column Telemetry Strip */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
             <div className={`px-2.5 py-1.5 rounded border flex items-center justify-between text-[11px] font-mono ${verdict.borderClass} ${verdict.bgClass}`}>
               <span className={`font-semibold ${verdict.textClass}`}>
                 {verdict.glyph} {verdict.label}
@@ -484,14 +484,14 @@ export function ComparativeExpertProfileView({
             </div>
 
             <div className="grid grid-cols-4 gap-2 text-center font-mono">
-              <div className="p-1.5 rounded border border-[#1E293B] bg-[#0E131D]">
-                <div className="text-[10px] text-[#64748B]">Pattern Cos</div>
+              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+                <div className="text-[10px] text-text-muted">Pattern Cos</div>
                 <div className="text-xs font-semibold text-[#F8FAFC] tabular-nums mt-0.5">
                   {report.profileCosine.toFixed(3)}
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-[#1E293B] bg-[#0E131D]">
-                <div className="text-[10px] text-[#64748B]">Latent Gaps</div>
+              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+                <div className="text-[10px] text-text-muted">Latent Gaps</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.latentGapPercent >= 25
@@ -504,8 +504,8 @@ export function ComparativeExpertProfileView({
                   {report.latentGapPercent.toFixed(0)}%
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-[#1E293B] bg-[#0E131D]">
-                <div className="text-[10px] text-[#64748B]">Thresh Ratio</div>
+              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+                <div className="text-[10px] text-text-muted">Thresh Ratio</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.thresholdDiagnostic.status ==='severe_mismatch'
@@ -518,8 +518,8 @@ export function ComparativeExpertProfileView({
                   {report.thresholdDiagnostic.thresholdRatio.toFixed(2)}×
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-[#1E293B] bg-[#0E131D]">
-                <div className="text-[10px] text-[#64748B]">Peak Ratio</div>
+              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+                <div className="text-[10px] text-text-muted">Peak Ratio</div>
                 <div className="text-xs font-semibold text-[#E2E8F0] tabular-nums mt-0.5">
                   {report.thresholdDiagnostic.peakEnergyRatio.toFixed(2)}×
                 </div>
@@ -528,9 +528,9 @@ export function ComparativeExpertProfileView({
           </div>
 
           {/* CHART 1: Overlaid Activation Pattern SVG (with Latent Gap Bands & Thresholds) */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-[#1E293B]">
+              <div className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-border-subtle">
                 {(
                   [
                     { id: 'swiglu', label: 'SwiGLU' },
@@ -559,8 +559,8 @@ export function ComparativeExpertProfileView({
                   onClick={() => setShowGapBands((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showGapBands
-                      ?'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
-                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-[#64748B]'
+                      ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   Gaps
@@ -570,8 +570,8 @@ export function ComparativeExpertProfileView({
                   onClick={() => setShowThresholdLines((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showThresholdLines
-                      ?'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
-                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-[#64748B]'
+                      ? 'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
+                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
                   }`}
                 >
                   τ Lines
@@ -587,7 +587,7 @@ export function ComparativeExpertProfileView({
               Probes #0–#47 are deterministic sinusoidal vectors sweeping input RMS norm ∥x∥ from 0.45 to 2.35 to test SiLU gate knee response—not tokenized NLP task regimes.
             </div>
 
-            <div className="rounded border border-[#1E293B] bg-[#070A11] p-1">
+            <div className="rounded border border-border-subtle bg-[#070A11] p-1">
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="w-full h-auto block cursor-crosshair"
@@ -819,9 +819,9 @@ export function ComparativeExpertProfileView({
                   </span>
                   <span className="shrink-0">
                     <span className="text-[#22D3EE]">A {activeHoverProbe.aVal.toFixed(3)}</span>
-                    <span className="mx-1 text-[#475569]">·</span>
+                    <span className="mx-1 text-text-muted">·</span>
                     <span className="text-[#D8B4FE]">B {activeHoverProbe.bVal.toFixed(3)}</span>
-                    <span className="mx-1 text-[#475569]">·</span>
+                    <span className="mx-1 text-text-muted">·</span>
                     <span className={activeHoverProbe.isLatentGap ? 'text-[#F59E0B]' : 'text-[#34D399]'}>
                       Δ {activeHoverProbe.delta >= 0 ? '+' : ''}
                       {activeHoverProbe.delta.toFixed(3)}
@@ -832,7 +832,7 @@ export function ComparativeExpertProfileView({
                 <>
                   <span>
                     <span className="text-[#22D3EE]">━ Expert A (Active)</span>
-                    <span className="mx-1.5 text-[#475569]">·</span>
+                    <span className="mx-1.5 text-text-muted">·</span>
                     <span className="text-[#C084FC]">━ Expert B (Donor)</span>
                   </span>
                   <span className="text-[#F59E0B]">■ Shaded = Latent Gap</span>
@@ -842,7 +842,7 @@ export function ComparativeExpertProfileView({
           </div>
 
           {/* CHART 2: Activation Threshold Survival Curve (Firing Knee Mismatch) */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#E2E8F0] font-semibold">Activation Threshold & Sparsity Profile</span>
               <span className="text-[10px] text-[#94A3B8] tabular-nums">
@@ -851,7 +851,7 @@ export function ComparativeExpertProfileView({
               </span>
             </div>
 
-            <div className="rounded border border-[#1E293B] bg-[#070A11] p-1">
+            <div className="rounded border border-border-subtle bg-[#070A11] p-1">
               <svg
                 viewBox={`0 0 ${TW} ${TH}`}
                 className="w-full h-auto block"
@@ -991,7 +991,7 @@ export function ComparativeExpertProfileView({
           </div>
 
           {/* 64 Coupled SwiGLU Channel Blind-Spot Strip */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#E2E8F0] font-semibold">64-Channel Latent Blind-Spot Map</span>
               <span className="text-[10px] text-[#94A3B8] tabular-nums">
@@ -1057,12 +1057,12 @@ export function ComparativeExpertProfileView({
               <span className="text-[#34D399]">{channelSummary.aligned} aligned</span>
               <span className="text-[#22D3EE]">{channelSummary.activeOnly} A-only</span>
               <span className="text-[#D8B4FE]">{channelSummary.donorOnly} B-only</span>
-              <span className="text-[#64748B]">{channelSummary.dormant} dormant</span>
+              <span className="text-text-muted">{channelSummary.dormant} dormant</span>
             </div>
           </div>
 
           {/* Detected Latent Space Gap Regions + Direct Remediation CTA */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#E2E8F0] font-semibold">
                 Detected Latent Gaps ({report.gapRegions.length})

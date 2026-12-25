@@ -68,21 +68,21 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
 
   return (
     <div className="w-full h-full flex flex-col bg-[#07090E]" data-testid="numeric-grid">
-      <div className="px-3 py-2 border-b border-[#1E293B] bg-[#0E131D] flex items-center justify-between text-[11px] font-mono">
+      <div className="px-3 py-2 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between text-[11px] font-mono">
         <div className="text-[#94A3B8]">
           <span className="text-[#F8FAFC] font-semibold">{derived?"Derived WMAP tile grid":isReadOnly?"Read-only Matrix Inspector":"Virtualized Matrix Editor"}</span>
-          <span className="mx-1.5 text-[#475569]">·</span>
+          <span className="mx-1.5 text-text-muted">·</span>
           <span>
             {rows} rows × {cols} cols
           </span>
         </div>
-        <div className="text-[#64748B]">
+        <div className="text-text-muted">
           {derived?patternScopeLabel(tensor.wmapTile!):isReadOnly?`Read-only source · ${available}/${declared} own positions`:`${available}/${declared} own positions · loaded cells only`}
         </div>
       </div>
 
       {(isReadOnly || derived) && (
-        <div className="px-3 py-1.5 border-b border-[#1E293B] text-[10px] font-mono text-[#94A3B8] flex flex-wrap gap-x-3 gap-y-1" data-testid="readonly-grid-selection">
+        <div className="px-3 py-1.5 border-b border-border-subtle text-[10px] font-mono text-[#94A3B8] flex flex-wrap gap-x-3 gap-y-1" data-testid="readonly-grid-selection">
           <span>{derived ? `Selected derived tile row ${selectedCell.row}, column ${selectedCell.col}` : `Selected outer ${outerIndex}, row ${selectedCell.row}, column ${selectedCell.col}`}</span>
           <span>Tab to rendered cells · Enter/Space selects only</span>
         </div>
@@ -125,7 +125,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                 height: ROW_H,
                 zIndex: 30,
               }}
-              className="inline-flex items-center justify-center bg-[#0E131D] border-r border-[#1E293B] text-[#64748B] text-[10px]"
+              className="inline-flex items-center justify-center bg-[#0E131D] border-r border-border-subtle text-text-muted text-[10px]"
             >
               r\c
             </div>
@@ -139,8 +139,8 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                   width: COL_W,
                   height: ROW_H,
                 }}
-                className={`flex items-center justify-end pr-2 border-r border-[#1E293B] text-[10px] ${
-                  selectedCell.col === c ?'text-[#22D3EE] bg-[#141B29]' : 'text-[#64748B]'
+                className={`flex items-center justify-end pr-2 border-r border-border-subtle text-[10px] ${
+                  selectedCell.col === c ? 'text-[#22D3EE] bg-[#141B29]' : 'text-text-muted'
                 }`}
               >
                 c{c}
@@ -159,7 +159,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                 height: ROW_H,
                 width: HEADER_W + cols * COL_W,
               }}
-              className="border-b border-[#1E293B]/60"
+              className="border-b border-border-subtle/60"
             >
               {/* Sticky Row Header */}
               <div
@@ -170,8 +170,8 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                   height: ROW_H,
                   zIndex: 10,
                 }}
-                className={`inline-flex items-center justify-center bg-[#0E131D] border-r border-[#1E293B] text-[10px] ${
-                  selectedCell.row === r ?'text-[#22D3EE]' : 'text-[#64748B]'
+                className={`inline-flex items-center justify-center bg-[#0E131D] border-r border-border-subtle text-[10px] ${
+                  selectedCell.row === r ? 'text-[#22D3EE]' : 'text-text-muted'
                 }`}
               >
                 r{r}
@@ -224,7 +224,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                               : 'hover:bg-[#141B29] text-[#CBD5E1]'
                       }`}
                     >
-                      <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+                      <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
                         {display}
                       </span>
                     </button>
@@ -248,7 +248,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                       setEditingCell({ row: r, col: c });
                       setDraft(String(val));
                     }}
-                    className={`flex items-center justify-end px-2 border-r border-[#1E293B]/50 cursor-pointer select-none ${
+                    className={`flex items-center justify-end px-2 border-r border-border-subtle/50 cursor-pointer select-none ${
                       isSelected
                         ?'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
                         : isBlast
@@ -272,7 +272,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right px-1 border border-[#06B6D4]"
                       />
                     ) : (
-                      <span className={val===undefined?'text-[#64748B]':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+                      <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
                         {matrixEvidenceText(val,v=>formatNumber(v,4))}
                       </span>
                     )}
