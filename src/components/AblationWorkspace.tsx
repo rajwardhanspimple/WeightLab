@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Scissors } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { getMatrixDims, TensorRecord, UnifiedModel } from '../core/types';
+import { ActionButton, ChipButton } from './ui';
 
 interface AblationWorkspaceProps {
   model: UnifiedModel;
@@ -144,27 +145,31 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
             </p>
           </div>
           <div className="flex items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
-              <button
-                type="button"
+            <div className="flex items-center gap-0.5 rounded border border-[#1E293B] bg-[#141B29] p-0.5" role="group" aria-label="Ablation slice axis">
+              <ChipButton
+                active={axis === 'rows'}
                 data-testid="ablation-axis-rows"
                 onClick={() => setAxis('rows')}
-                className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                  axis === 'rows' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                className={`text-[11px] ${
+                  axis === 'rows'
+                    ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                    : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 Rows (Out)
-              </button>
-              <button
-                type="button"
+              </ChipButton>
+              <ChipButton
+                active={axis === 'cols'}
                 data-testid="ablation-axis-cols"
                 onClick={() => setAxis('cols')}
-                className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                  axis === 'cols' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                className={`text-[11px] ${
+                  axis === 'cols'
+                    ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                    : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 Cols (In)
-              </button>
+              </ChipButton>
             </div>
             <label className="flex items-center gap-1.5 text-[#94A3B8]">
               Slices
@@ -240,14 +245,14 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     </div>
                   </div>
                   {modifiedTensorNames.has(activeTensor.name) && (
-                    <button
-                      type="button"
+                    <ActionButton
+                      variant="warning"
                       onClick={() => onRevertTensor(activeTensor.name)}
-                      className="px-2 py-1 rounded bg-[#141B29] border border-[#F59E0B]/40 text-[#F59E0B] text-[10px] font-mono flex items-center gap-1"
+                      className="text-[10px] font-mono gap-1"
                     >
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       Revert
-                    </button>
+                    </ActionButton>
                   )}
                 </div>
 
@@ -258,8 +263,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                       {axis === 'rows' ? 'Output Heads' : 'Input Channels'} ({selectedHeads.length} sel)
                     </span>
                     <div className="flex items-center gap-1 text-[10px]">
-                      <button
-                        type="button"
+                      <ChipButton
                         onClick={() => {
                           const low = headEnergies.filter((h) => h.health === 'low').map((h) => h.head);
                           if (low.length > 0) setSelectedHeads(low);
@@ -268,24 +272,22 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                             setSelectedHeads([lowest.head]);
                           }
                         }}
-                        className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#FDE68A] cursor-pointer"
+                        className="px-1.5 text-[#FDE68A]"
                       >
                         Lowest
-                      </button>
-                      <button
-                        type="button"
+                      </ChipButton>
+                      <ChipButton
                         onClick={() => setSelectedHeads(headEnergies.map((h) => h.head))}
-                        className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] cursor-pointer"
+                        className="px-1.5 text-[#CBD5E1]"
                       >
                         All
-                      </button>
-                      <button
-                        type="button"
+                      </ChipButton>
+                      <ChipButton
                         onClick={() => setSelectedHeads([])}
-                        className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#94A3B8] cursor-pointer"
+                        className="px-1.5 text-[#94A3B8]"
                       >
                         Clear
-                      </button>
+                      </ChipButton>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -358,7 +360,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     step={5}
                     value={retentionPct}
                     onChange={(e) => setRetentionPct(Number(e.target.value))}
-                    className="w-full accent-[#06B6D4]"
+                    className="w-full min-h-6 accent-[#06B6D4]"
                     aria-label="Head ablation retention percentage"
                   />
                 </div>

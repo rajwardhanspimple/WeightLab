@@ -43,6 +43,23 @@
   textarea {
     outline-color: #06B6D4;
   }
+
+  input[type="range"] {
+    min-height: 24px;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+  }
 }
 
 .tabular-nums {

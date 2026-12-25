@@ -15,6 +15,7 @@ import {
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
+import { ActionButton, ChipButton, IconButton } from './ui';
 
 interface Scene3DModelProps {
   model: UnifiedModel;
@@ -1042,15 +1043,14 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
       {/* Unified collapsible compact bottom dock */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
-        <button
-          type="button"
+        <IconButton
           onClick={() => setDockExpanded((v) => !v)}
-          className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center shrink-0 cursor-pointer"
+          className="text-[#94A3B8] hover:text-[#F8FAFC]"
           aria-label="Toggle 3D controls"
           title="Toggle 3D controls"
         >
-          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
-        </button>
+          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
+        </IconButton>
 
         {dockExpanded && (
           <>
@@ -1064,19 +1064,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   { id: 'tensor-cube', label: 'Cube' },
                 ] as { id: BinaryLayoutMode; label: string }[]
               ).map((item) => (
-                <button
+                <ChipButton
                   key={item.id}
-                  type="button"
+                  active={layoutMode === item.id}
                   onClick={() => setLayoutMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors flex items-center gap-0.5 cursor-pointer ${
+                  className={`px-1.5 gap-0.5 ${
                     layoutMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                      : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
-                  {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" />}
+                  {item.id === 'exploded' && <Layers className="w-2.5 h-2.5" aria-hidden="true" />}
                   {item.label}
-                </button>
+                </ChipButton>
               ))}
             </div>
 
@@ -1085,7 +1085,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1099,7 +1099,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
@@ -1108,27 +1108,25 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
             {sceneData.totalExactPages > 1 && (
               <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
-                <button
-                  type="button"
+                <IconButton
                   aria-label="Previous exact page"
                   disabled={exactPage <= 0}
                   onClick={() => setExactPage((p) => Math.max(0, p - 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#F8FAFC]"
                 >
-                  <ChevronLeft className="w-2.5 h-2.5" />
-                </button>
+                  <ChevronLeft className="w-3 h-3" aria-hidden="true" />
+                </IconButton>
                 <span className="text-[#22D3EE] px-0.5">
                   {sceneData.exactPage + 1}/{sceneData.totalExactPages}
                 </span>
-                <button
-                  type="button"
+                <IconButton
                   aria-label="Next exact page"
                   disabled={exactPage >= sceneData.totalExactPages - 1}
                   onClick={() => setExactPage((p) => Math.min(sceneData.totalExactPages - 1, p + 1))}
-                  className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#F8FAFC]"
                 >
-                  <ChevronRight className="w-2.5 h-2.5" />
-                </button>
+                  <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                </IconButton>
               </div>
             )}
 
@@ -1140,18 +1138,18 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                   { id: 'float', label: 'Flt' },
                 ] as { id: BinaryGlyphMode; label: string }[]
               ).map((item) => (
-                <button
+                <ChipButton
                   key={item.id}
-                  type="button"
+                  active={glyphMode === item.id}
                   onClick={() => setGlyphMode(item.id)}
-                  className={`px-1 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                  className={`px-1.5 ${
                     glyphMode === item.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE]'
+                      : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {item.label}
-                </button>
+                </ChipButton>
               ))}
             </div>
 
@@ -1163,43 +1161,41 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
                 step={0.05}
                 value={spread}
                 onChange={(e) => setSpread(Number(e.target.value))}
-                className="w-6 accent-[#06B6D4]"
+                className="w-12 min-h-6 accent-[#06B6D4]"
                 aria-label="3D layer spread"
               />
             </label>
 
-            <button
-              type="button"
+            <ActionButton
               onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 shrink-0 cursor-pointer"
+              className="px-1.5 gap-0.5 text-[10px] font-mono text-[#E2E8F0] border-transparent shrink-0"
               title="Reset isometric overview"
             >
-              <RotateCcw className="w-2.5 h-2.5" />
+              <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
               Iso
-            </button>
+            </ActionButton>
             {activeVolume && (
-              <button
-                type="button"
+              <IconButton
                 onClick={() => sceneApiRef.current?.focusVolume(activeVolume)}
-                className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
+                className="bg-[#141B29] hover:bg-[#1E293B] text-[#22D3EE]"
+                aria-label="Zoom close to selected tensor"
                 title="Zoom close to selected tensor"
               >
-                <Crosshair className="w-2.5 h-2.5" />
-              </button>
+                <Crosshair className="w-3 h-3" aria-hidden="true" />
+              </IconButton>
             )}
-            <button
-              type="button"
+            <ActionButton
               onClick={() => sceneApiRef.current?.setCameraPreset('top')}
-              className="px-1 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] shrink-0 cursor-pointer"
+              className="px-1.5 text-[10px] font-mono text-[#E2E8F0] border-transparent shrink-0"
             >
               Top
-            </button>
+            </ActionButton>
 
             <select
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="bg-[#141B29] border border-[#1E293B] rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>
@@ -1207,15 +1203,14 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
             </select>
 
             {selectedTensorName && (
-              <button
-                type="button"
+              <ActionButton
                 onClick={() => onOpenTensor3DEditor(selectedTensorName)}
-                className="px-1.5 py-0.5 rounded bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/60 text-[#FBBF24] flex items-center gap-0.5 font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                className="px-2 gap-1 bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border-[#F59E0B]/60 text-[#FBBF24] hover:text-[#FDE68A] text-[10px] font-mono font-semibold shrink-0"
                 title="Open dedicated 3D Binary & Bytecode Editor for the selected tensor"
               >
-                <Code2 className="w-2.5 h-2.5" />
+                <Code2 className="w-3 h-3" aria-hidden="true" />
                 Edit 3D
-              </button>
+              </ActionButton>
             )}
           </>
         )}

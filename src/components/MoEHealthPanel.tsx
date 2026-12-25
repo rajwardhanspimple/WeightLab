@@ -17,6 +17,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { ExpertStrategyRule } from '../core/expertStrategy';
+import { ChipButton } from './ui';
 import {
   CrossArchAlignmentMethod,
   MoEArchitectureInfo,
@@ -1121,24 +1122,28 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[#E2E8F0]">Expert Triage</span>
           <div className="flex items-center gap-1 bg-[#0B0F17] border border-[#1E293B] rounded p-0.5 text-[10px] font-mono">
-            <button
-              type="button"
+            <ChipButton
+              active={triageScope === 'layer'}
               onClick={() => setTriageScope('layer')}
-              className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                triageScope === 'layer' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
-              }`}
+              className={
+                triageScope === 'layer'
+                  ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
+                  : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
+              }
             >
               blk.{selectedLayer}
-            </button>
-            <button
-              type="button"
+            </ChipButton>
+            <ChipButton
+              active={triageScope === 'global'}
               onClick={() => setTriageScope('global')}
-              className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                triageScope === 'global' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
-              }`}
+              className={
+                triageScope === 'global'
+                  ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
+                  : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
+              }
             >
               All {moeArchitecture.layerCount}L
-            </button>
+            </ChipButton>
           </div>
         </div>
 

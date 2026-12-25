@@ -3,6 +3,7 @@ import { BookOpen, Download, FileText, History, KeyRound, Plus, Redo2, RotateCcw
 import { JournalEntry, MetadataEntry, UnifiedModel } from '../core/types';
 import { ProjectDocsViewer } from './ProjectDocsViewer';
 import { ExpertEvidenceWorkspace } from './ExpertEvidenceWorkspace';
+import { ActionButton, ChipButton, IconButton } from './ui';
 
 interface MetadataLedgerWorkspaceProps {
   model: UnifiedModel;
@@ -280,19 +281,14 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 { id: 'modified', label: 'Modified' },
               ] as const
             ).map((cat) => (
-              <button
+              <ChipButton
                 key={cat.id}
-                type="button"
+                active={metaCategory === cat.id}
                 data-testid={`meta-cat-${cat.id}`}
                 onClick={() => setMetaCategory(cat.id)}
-                className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
-                  metaCategory === cat.id
-                    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
               >
                 {cat.label}
-              </button>
+              </ChipButton>
             ))}
           </div>
 
@@ -376,13 +372,13 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                           autoFocus
                           className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
                         />
-                        <button
-                          type="button"
+                        <ActionButton
+                          variant="primary"
                           onClick={() => handleSaveEdit(entry)}
-                          className="px-2 py-1 rounded bg-[#06B6D4] text-[#07090E] text-[11px] font-semibold"
+                          className="text-[11px]"
                         >
                           Save
-                        </button>
+                        </ActionButton>
                       </div>
                     ) : (
                       <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">{displayVal}</div>
@@ -392,26 +388,24 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   {!model.isReadOnly && !isEditing && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isArray && (
-                        <button
-                          type="button"
+                        <ActionButton
                           onClick={() => {
                             setEditingKey(entry.key);
                             setEditDraft(String(entry.value));
                             setMetaError(null);
                           }}
-                          className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[10px] text-[#CBD5E1]"
+                          className="text-[10px] font-mono"
                         >
                           Edit
-                        </button>
+                        </ActionButton>
                       )}
-                      <button
-                        type="button"
+                      <IconButton
                         onClick={() => onDeleteMetadata(entry.key)}
-                        className="p-1 rounded bg-[#141B29] hover:bg-[#F43F5E]/20 border border-[#1E293B] text-[#94A3B8] hover:text-[#FDA4AF]"
+                        className="bg-[#141B29] hover:bg-[#F43F5E]/20 border border-[#1E293B] text-[#94A3B8] hover:text-[#FDA4AF]"
                         aria-label={`Delete metadata key ${entry.key}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </IconButton>
                     </div>
                   )}
                 </div>
@@ -536,14 +530,14 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                       {Number.isFinite(item.maxAbsDelta) ? item.maxAbsDelta.toExponential(2) : 'Non-finite'}
                     </span>
                     {item.tensorName !== '(metadata)' && modifiedTensorNames.has(item.tensorName) && (
-                      <button
-                        type="button"
+                      <ActionButton
+                        variant="ghost"
                         onClick={() => onRevertTensor(item.tensorName)}
-                        className="text-[#F59E0B] hover:underline flex items-center gap-1"
+                        className="px-1.5 text-[10px] font-mono text-[#F59E0B] hover:text-[#FBBF24] hover:underline gap-1"
                       >
-                        <RotateCcw className="w-3 h-3" />
+                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
                         Revert
-                      </button>
+                      </ActionButton>
                     )}
                   </div>
                 </div>

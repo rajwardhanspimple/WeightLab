@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
+import { ChipButton } from './ui';
 import {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
@@ -1150,32 +1151,29 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
                 {/* Quick Surgical Presets */}
                 <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
-                  <button
-                    type="button"
+                  <ChipButton
                     disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
                     onClick={() =>
                       void runAsyncAction('Dampening expert ×0.75…', () =>
                         editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 0.75 }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    className="px-1 text-[#CBD5E1] hover:text-[#F8FAFC]"
                   >
                     ×0.75
-                  </button>
-                  <button
-                    type="button"
+                  </ChipButton>
+                  <ChipButton
                     disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
                     onClick={() =>
                       void runAsyncAction('Boosting expert ×1.25…', () =>
                         editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 1.25 }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#22D3EE] disabled:opacity-40 cursor-pointer"
+                    className="px-1 text-[#22D3EE]"
                   >
                     ×1.25
-                  </button>
-                  <button
-                    type="button"
+                  </ChipButton>
+                  <ChipButton
                     disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
                     onClick={() =>
                       void runAsyncAction('Pruning bottom 20% weights…', () =>
@@ -1185,12 +1183,11 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#FDE68A] disabled:opacity-40 cursor-pointer"
+                    className="px-1 text-[#FDE68A]"
                   >
                     Prune 20%
-                  </button>
-                  <button
-                    type="button"
+                  </ChipButton>
+                  <ChipButton
                     disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
                     onClick={() =>
                       void runAsyncAction('Clamping outliers ±0.5…', () =>
@@ -1201,10 +1198,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         }),
                       )
                     }
-                    className="py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#CBD5E1] hover:text-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                    className="px-1 text-[#CBD5E1] hover:text-[#F8FAFC]"
                   >
                     Clamp ±0.5
-                  </button>
+                  </ChipButton>
                 </div>
 
                 <div className="flex items-center gap-2">
