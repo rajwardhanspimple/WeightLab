@@ -1,0 +1,1 @@
+{"datasetSha256":"d93343298b55a16a487c72902fb6940f5de14c36f5f9edb2282582415f4cc510","collector":"stdlib-swiglu/1","seed":42,"sample":"nonpadding-routed","gates":"effective-post-router","norms":"expert-output-l2-pre-gate"}

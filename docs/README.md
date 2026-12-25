@@ -18,7 +18,7 @@ This index is the navigation entry for the integrated WeightLab source. Start at
 | [scripts/](../scripts/), [.github/workflows/](../.github/workflows/) | Actual root build/check helpers, source/history verification, local hand-off checks and hosted native/web jobs. |
 | [weightsmith/](../weightsmith/) | Exact older browser snapshot with its separate frozen build/test entry and source ancestry. Not the canonical working tree. |
 | Historical W8SMITH2- upload | [Pinned historic source identity](ARCHIVE-PROVENANCE.md#uploaded-source); redundant current-tree folder retired after functional integration. Agent configurations, logs and generated output remain historical, never active tooling. |
-| [archives/](../archives/), [docs/research/](research/), [scripts/research/](../scripts/research/) | Preserved earlier Basalt archive, exact historical notebook in ZIP and research protocol. Separate from current runtime; no new Python implementation. |
+| [studio-native/tests/fixtures/](../studio-native/tests/fixtures/) | Checked-in synthetic native test fixtures; no archived application dependency. |
 
 Root package/lock/toolchain configuration deliberately stays at root for both entry points. Existing native compile paths, schemas and unrelated archived source bytes stay unchanged; exactly 220 requested current historical paths are retired under pinned proof. The relocated historical notes have their original bodies, with only the modern provenance-link preface rebased. See [history index](history/weightsmith-browser/README.md) for exact relocation and use.
 
@@ -38,16 +38,16 @@ Root package/lock/toolchain configuration deliberately stays at root for both en
 | Read-only local physical expert descriptors | [Physical MoE](BROWSER-PHYSICAL-MOE.md), [MoE QA](QA-BROWSER-PHYSICAL-MOE.json), [source oracle](QA-BROWSER-MOE-STORAGE-ORACLE.json) |
 | Responsive panes | [Studio panes](BROWSER-STUDIO-PANES.md): actual #98 responsive canvas, panel controls and camera/source selection. Separate compact-navigation #99 is unmerged and not included here; its new live GUI behavior remains unverified. |
 
-## Native and historical research
+## Native verification
 
 - [Native overview](../studio-native/README.md), [installation](../studio-native/docs/INSTALLING.md), [design](../studio-native/docs/DESIGN.md), [architecture coverage](../studio-native/docs/ARCHITECTURE-COVERAGE.md), [all commands](../studio-native/docs/COMMANDS.md).
 - [Native acceptance matrix](../studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md), [run ledger](../studio-native/docs/RUN-LEDGER.md), [historical verified runs](../studio-native/docs/HISTORICAL-VERIFIED-RUNS.md) and [recent verified runs](../studio-native/docs/RECENT-VERIFIED-RUNS.md). Retain actual tested source identity, no-training scope and known limitations.
-- [Preserved Basalt research](research/BASALT.md), [runbook](research/BASALT_RUNBOOK.md), [historical notebook provenance](ARCHIVE-PROVENANCE.md#notebook) and [archive inventory/checksums](../archives/SHA256SUMS.txt).
+- [Historical source retirement and publication boundary](ARCHIVE-PROVENANCE.md).
 
 ## Release-readiness boundaries
 
 See the [release-readiness checklist](RELEASE-READINESS.md) and [exact archive provenance](ARCHIVE-PROVENANCE.md) before any maintainer-authorized publication.
 
-The repository is not cleared for public release by reorganizing files. The exact older and uploaded source trees are intentionally retained rather than deduplicated. The uploaded archive includes historical `.aistudio`, `.agents`, `.opencode`, `dist` and `graphify-out`; review their original contents, the compressed archive, media, notebook, full Git history and any upstream licensing before changing visibility. The two inherited unused root `public/assets/aistudio/` files are retired only from the current tree, with exact original/promoted historical identities preserved. No new public asset is introduced. Retirement does not clear Git history or historical workflow logs. There is no root project license selected; the existing [Basalt MIT notice](../scripts/research/basalt/LICENSE.basalt) applies to its identified upstream material, not automatically to WeightLab. Do not claim GPL/MIT/Apache or open-source licensing for the whole repository without the maintainer's decision and rights review.
+The repository is not cleared for public release by reorganizing files. The exact older and uploaded source trees are intentionally retained rather than deduplicated. The uploaded archive includes historical `.aistudio`, `.agents`, `.opencode`, `dist` and `graphify-out`; review their original contents, historical media, notebook, archived application ZIP in Git history, full Git history and any upstream licensing before changing visibility. The two inherited unused root `public/assets/aistudio/` files and the separate Basalt research are retired only from the current tree, with original historical identities preserved. Only the required synthetic native fixtures were copied from that archive for current tests. Retirement does not clear Git history or historical workflow logs. There is no root project license selected; the earlier Basalt MIT notice remains historical and does not license WeightLab. Do not claim GPL/MIT/Apache or open-source licensing for the whole repository without the maintainer's decision and rights review.
 
 This organizational review does not alter model operations, source writer/validator, staging authority, existing denied paths, original snapshots, or release settings. Use the normal existing hosted checks and independently review the exact candidate before a future merge.

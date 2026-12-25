@@ -4,7 +4,7 @@ WeightLab is the destination. The source repository is not a submodule or an ext
 
 ## Immutable inputs
 
-- Original WeightLab default branch: `b108ac47e05e2a01934203a237169ca3432c6684`. Its Basalt source ZIP, research, scripts and notebook remain in place.
+- Original WeightLab default branch: `b108ac47e05e2a01934203a237169ca3432c6684`. The Basalt source ZIP, research, scripts and notebook were present in that historical tree, then retired from the current tree.
 - Original private `rajwardhanspimple/Weightsmith`: signed root `6ea0e478c96adc56ce2a9131d2684032d5ea46f2`, source tip `dc61aca461f2e727113e69ced4e399df7cca5cdf`, source tree `305ac5706e51e06622272097333a03b86366b27d`. All 66 original files, modes and blob IDs appear unchanged under [weightsmith/](../weightsmith/); the original signed commit and source tip are Git ancestors, not a snapshot-only copy. The original repository has no tags or releases at the recorded snapshot.
 - Prior integration draft `fbab605ba737e6f6d7f73b5accbf3141de80c1e0` retained the reviewed native snapshot through #43. [Original review ledger](../studio-native/docs/INTEGRATION-CANDIDATE.md).
 - New Studio baseline includes #66 `12fb1429522e71cffd63a1937b922bd86575de49`, the outcome-free protocol `4498543dc5bc3e11f2fa6779f76ebf98bf91d07b`, and completed cohort source `476c5aadfc6bba587850ebcab3abc4b265948012`. The protocol tip includes all the other contemporary native feature-branch tips; the draft's separate ancestry is retained too.

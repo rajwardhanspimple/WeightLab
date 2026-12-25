@@ -1,0 +1,19 @@
+{
+  "schema": "weightlab.logical-header/1",
+  "profile": "deepseek",
+  "layer": 8,
+  "slot": 1,
+  "axes": "out,in",
+  "gate": [
+    2304,
+    5120
+  ],
+  "up": [
+    2304,
+    5120
+  ],
+  "down": [
+    5120,
+    2304
+  ]
+}

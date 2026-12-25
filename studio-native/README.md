@@ -59,9 +59,9 @@ Exit 0 means the described byte operation is supported; 3 means the verified inp
 
 ## Verification
 
-The executable's integrated smoke and native tests use the original source archive's tests/fixtures/checkpoint-format folder. Tests intentionally use bundled **synthetic controls**, not trained model data.
+The executable's integrated smoke and native tests use the checked-in `studio-native/tests/fixtures/checkpoint-format` folder. Tests intentionally use bundled **synthetic controls**, not trained model data.
 
-    QT_QPA_PLATFORM=offscreen build/weightlab-studio --self-test /path/to/WeightLab/tests/fixtures/checkpoint-format --proof-dir /path/to/new-proof
+    QT_QPA_PLATFORM=offscreen build/weightlab-studio --self-test studio-native/tests/fixtures/checkpoint-format --proof-dir /path/to/new-proof
 
 The suite checks known SafeTensors and MOEX bytes, exact cross-implementation v2 fixture parity, stacked projection parity, simple GGUF axes/values, invalid-file refusal, non-overwrite, source integrity, and actual Qt widget rendering and interactions. It produces screenshots of the real application. Clean package consumption has been exercised by separate Ubuntu stock-container and Windows PATH-isolated jobs, with native X11/Win32 launches; [exact recorded run](docs/INSTALLING.md#verified-example). This is not a test of the user’s physical PC, GPU, monitor or every software configuration. Whole-model inference and a universal model-accuracy rate were not tested by this suite. Compact geometry down to 1092×550 logical at 125%, late-layer paging and cancellable work are exercised by native controls.
 

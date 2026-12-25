@@ -1,0 +1,19 @@
+{
+  "schema": "weightlab.logical-header/1",
+  "profile": "kimi",
+  "layer": 8,
+  "slot": 1,
+  "axes": "out,in",
+  "gate": [
+    3072,
+    3584
+  ],
+  "up": [
+    3072,
+    3584
+  ],
+  "down": [
+    3584,
+    3072
+  ]
+}
