@@ -19,6 +19,7 @@ import {
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip } from './ui/ToggleChip';
 
@@ -188,15 +189,15 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </div>
           {isModified && (
-            <button
-              type="button"
+            <ActionButton
+              variant="warning"
               onClick={() => onRevertTensor(tensor.name)}
-              className="shrink-0 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[#F59E0B] text-[10px] font-mono flex items-center gap-1"
+              className="shrink-0 text-[10px] font-mono gap-1"
               title="Revert all changes on this tensor"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
               Revert
-            </button>
+            </ActionButton>
           )}
         </div>
 
@@ -219,7 +220,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       outerIndex: Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)),
                     })
                   }
-                  className="w-14 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#10B981] text-center"
+                  className="w-14 min-h-6 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#10B981] text-center"
                 />
                 <span className="text-text-muted">/ {outerCount}</span>
               </div>
@@ -240,7 +241,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)), selectedCell.col)
               }
-              className="w-12 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 min-h-6 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
             <span className="text-text-muted">,</span>
             <input
@@ -252,7 +253,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(selectedCell.row, Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)))
               }
-              className="w-12 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 min-h-6 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
           </div>
           <div className="text-right">
@@ -602,8 +603,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] font-mono">
                 <h3 className="text-[#94A3B8] font-mono">Slice Bounds</h3>
-                <button
-                  type="button"
+                <ActionButton
+                  variant="ghost"
                   onClick={() =>
                     onSelectRegion({
                       rowStart: 0,
@@ -613,10 +614,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       outerIndex: selectedRegion.outerIndex,
                     })
                   }
-                  className="text-[10px] text-[#22D3EE] hover:underline"
+                  className="px-1.5 text-[10px] font-mono text-[#22D3EE] hover:underline"
                 >
                   Full Matrix
-                </button>
+                </ActionButton>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <label className="space-y-1">

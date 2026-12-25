@@ -32,6 +32,7 @@ import {
   MoEHealthReport,
 } from '../core/moeEngine';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
+import { ActionButton } from './ui';
 import { FormField } from './ui/FormField';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip } from './ui/ToggleChip';
@@ -282,14 +283,13 @@ export function MoEStrategyPanel({
               <span className="text-xs font-semibold text-[#F8FAFC]">Expert Strategy Builder</span>
               <div className="flex items-center gap-2 text-[10px] font-mono">
                 <span className="text-[#94A3B8]">Native · Bypasses MergeKit</span>
-                <button
-                  type="button"
+                <ActionButton
                   onClick={handleCopyStrategyJson}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#CBD5E1] cursor-pointer"
+                  className="gap-1 text-[10px] font-mono"
                 >
-                  {copiedJson ? <Check className="w-3 h-3 text-[#34D399]" /> : <ClipboardCopy className="w-3 h-3" />}
+                  {copiedJson ? <Check className="w-3 h-3 text-[#34D399]" aria-hidden="true" /> : <ClipboardCopy className="w-3 h-3" aria-hidden="true" />}
                   <span>{copiedJson ? 'Copied' : 'JSON'}</span>
-                </button>
+                </ActionButton>
               </div>
             </div>
 

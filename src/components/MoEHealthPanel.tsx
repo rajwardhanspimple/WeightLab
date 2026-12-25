@@ -1178,8 +1178,10 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             <ToggleChip
               pressed={triageScope === 'layer'}
               onClick={() => setTriageScope('layer')}
-              className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                triageScope === 'layer' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+              className={`px-2 py-0.5 rounded border cursor-pointer ${
+                triageScope === 'layer'
+                  ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
+                  : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               blk.{selectedLayer}
@@ -1187,8 +1189,10 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             <ToggleChip
               pressed={triageScope === 'global'}
               onClick={() => setTriageScope('global')}
-              className={`px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                triageScope === 'global' ? 'bg-[#141B29] text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+              className={`px-2 py-0.5 rounded border cursor-pointer ${
+                triageScope === 'global'
+                  ? 'bg-[#141B29] border-transparent text-[#22D3EE]'
+                  : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               All {moeArchitecture.layerCount}L

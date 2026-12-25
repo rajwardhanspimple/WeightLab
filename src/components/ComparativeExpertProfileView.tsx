@@ -593,10 +593,10 @@ export function ComparativeExpertProfileView({
                     key={ch.id}
                     pressed={channelMode === ch.id}
                     onClick={() => setChannelMode(ch.id)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                       channelMode === ch.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] font-semibold'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                        ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE] font-semibold'
+                        : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
                     {ch.label}

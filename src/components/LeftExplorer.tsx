@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import { ByteMapSegment } from '../core/types';
@@ -8,6 +8,7 @@ import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './by
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
 import { AccessibleListbox } from './ui/AccessibleListbox';
+import { ActionButton, IconButton } from './ui';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface LeftExplorerProps {
@@ -52,9 +53,11 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [roleCategory, setRoleCategory] = useState<'all' | 'attn' | 'ffn' | 'norm'>('all');
   const [modifiedOnly, setModifiedOnly] = useState(false);
   const [showByteMap, setShowByteMap] = useState(true);
-  const [hoveredSeg, setHoveredSeg] = useState<ByteMapSegment | null>(null);
+  const [activeSegIndex, setActiveSegIndex] = useState(0);
   const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
-  const currentHoveredSeg=hoveredSeg&&model?.byteMapSegments.includes(hoveredSeg)?hoveredSeg:null;
+  const byteMapSegments = model?.byteMapSegments ?? [];
+  const safeSegIndex = byteMapSegments.length > 0 ? Math.max(0, Math.min(activeSegIndex, byteMapSegments.length - 1)) : 0;
+  const activeSeg = byteMapSegments[safeSegIndex] ?? null;
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -62,6 +65,16 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   useEffect(() => {
     setDtypeFilter('ALL');
   }, [model?.id]);
+
+  // Sync byte-map scrubber to the selected tensor when model or selection changes
+  useEffect(() => {
+    if (!model || model.byteMapSegments.length === 0) {
+      setActiveSegIndex(0);
+      return;
+    }
+    const idx = model.byteMapSegments.findIndex((seg) => seg.tensorName === selectedTensorName);
+    setActiveSegIndex(idx >= 0 ? idx : 0);
+  }, [model?.id, selectedTensorName]);
 
   const dtypes = useMemo(() => {
     if (!model) return [];
@@ -116,15 +129,15 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               Active Checkpoint
             </label>
           </h3>
-          <button
-            type="button"
+          <ActionButton
+            variant="ghost"
             onClick={() => fileInputRef.current?.click()}
             title="Open single .gguf/.safetensors/.onnx/.npy/.wmap or select multiple SafeTensors shards + .index.json"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#06B6D4] hover:text-[#22D3EE] cursor-pointer whitespace-nowrap"
+            className="px-1.5"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Open File(s)</span>
-          </button>
+          </ActionButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -183,13 +196,13 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               className="w-full bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
             />
           </div>
-          <button
+          <ActionButton
             type="submit"
             disabled={!hfRepoInput.trim()}
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
+            className="text-[11px] font-mono text-[#34D399] hover:text-[#34D399] shrink-0"
           >
             Stream
-          </button>
+          </ActionButton>
         </form>
 
         {model && (
@@ -240,43 +253,94 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
             </button>
           </h3>
-          {showByteMap && (
-            <div className="px-3.5 pb-3 space-y-1.5">
+          {showByteMap && activeSeg && (
+            <div className="px-3.5 pb-3 space-y-2">
               <div className="text-[10px] text-[#94A3B8]" data-testid="byte-map-scope">Schematic widths, not to scale. {byteMapScope.detail}</div>
+              {/* Non-interactive visual schematic bar (out of Tab order; pointer click jumps slider) */}
               <div
-                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden"
-                role="group"
-                aria-label={`${byteMapScope.heading}; schematic widths, not to scale`}
+                aria-hidden="true"
+                data-testid="byte-map-schematic-bar"
+                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden cursor-pointer"
               >
-                {model.byteMapSegments.map((seg) => {
+                {byteMapSegments.map((seg, idx) => {
                   const pct = Math.max(0.6, (seg.byteLength / Math.max(1, model.byteSize)) * 100);
                   const isSel = seg.tensorName === selectedTensorName;
                   const isMod = seg.tensorName ? modifiedTensorNames.has(seg.tensorName) : false;
-                  const segmentDetail=byteMapSegmentLabel(byteMapScope,seg);
+                  const isActive = idx === safeSegIndex;
                   return (
-                    <button
+                    <div
                       key={seg.id}
-                      type="button"
-                      title={segmentDetail}
-                      aria-label={seg.tensorName?`Select tensor ${seg.tensorName}. ${segmentDetail}`:`${segmentDetail}. No tensor selection.`}
-                      onMouseEnter={() => setHoveredSeg(seg)}
-                      onMouseLeave={() => setHoveredSeg(null)}
-                      onClick={() => {
-                        if (seg.tensorName) selectTensor(seg.tensorName);
-                      }}
+                      onClick={() => setActiveSegIndex(idx)}
                       style={{
                         width: `${pct}%`,
                         backgroundColor: segmentColor(seg, isSel, isMod),
                       }}
-                      className="h-full border-r border-[#07090E]/50 hover:brightness-125 transition-all cursor-pointer"
+                      className={`h-full border-r border-[#07090E]/50 transition-all ${
+                        isActive ? 'ring-1 ring-inset ring-[#F8FAFC] brightness-125' : 'hover:brightness-125'
+                      }`}
                     />
                   );
                 })}
               </div>
-              <div className="min-h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] break-words" data-testid="byte-map-coordinate-detail">
-                {currentHoveredSeg
-                  ? byteMapSegmentLabel(byteMapScope,currentHoveredSeg)
-                  : byteMapOverviewLabel(byteMapScope,model.byteMapSegments.length,model.byteSize)}
+
+              {/* Accessible slider scrubber + Previous/Next steppers (<= 4 Tab stops total) */}
+              <div className="flex items-center gap-1.5">
+                <IconButton
+                  aria-label="Previous segment"
+                  title="Previous segment"
+                  disabled={safeSegIndex <= 0}
+                  onClick={() => setActiveSegIndex((i) => Math.max(0, i - 1))}
+                  className="bg-[#141B29] border border-[#1E293B] text-[#CBD5E1]"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </IconButton>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, byteMapSegments.length - 1)}
+                  step={1}
+                  value={safeSegIndex}
+                  onChange={(e) => setActiveSegIndex(Number(e.target.value))}
+                  aria-label={byteMapScope.heading}
+                  aria-valuetext={byteMapSegmentLabel(byteMapScope, activeSeg)}
+                  data-testid="byte-map-scrubber"
+                  className="flex-1 min-w-0 min-h-6 accent-[#06B6D4]"
+                />
+                <IconButton
+                  aria-label="Next segment"
+                  title="Next segment"
+                  disabled={safeSegIndex >= byteMapSegments.length - 1}
+                  onClick={() => setActiveSegIndex((i) => Math.min(byteMapSegments.length - 1, i + 1))}
+                  className="bg-[#141B29] border border-[#1E293B] text-[#CBD5E1]"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </IconButton>
+              </div>
+
+              <div
+                aria-live="polite"
+                className="min-h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] break-words"
+                data-testid="byte-map-coordinate-detail"
+              >
+                {byteMapSegmentLabel(byteMapScope, activeSeg)}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono tabular-nums text-text-muted truncate" title={byteMapOverviewLabel(byteMapScope, byteMapSegments.length, model.byteSize)}>
+                  {safeSegIndex + 1} / {byteMapSegments.length} · {byteMapOverviewLabel(byteMapScope, byteMapSegments.length, model.byteSize)}
+                </span>
+                <ActionButton
+                  variant={activeSeg.tensorName ? 'primary' : 'default'}
+                  disabled={!activeSeg.tensorName}
+                  onClick={() => {
+                    if (activeSeg.tensorName) selectTensor(activeSeg.tensorName);
+                  }}
+                  aria-label={activeSeg.tensorName ? `Select tensor ${activeSeg.tensorName}` : 'No tensor mapped to this segment'}
+                  data-testid="byte-map-select-tensor"
+                  className="text-[10px] font-mono px-2 shrink-0"
+                >
+                  Select Tensor
+                </ActionButton>
               </div>
             </div>
           )}
@@ -315,7 +379,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
           <ToggleChip
             pressed={modifiedOnly}
             onClick={() => setModifiedOnly((v) => !v)}
-            className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-2 py-1 rounded border text-[11px] font-sans font-medium cursor-pointer transition-colors ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
                 : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
@@ -341,7 +405,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               pressed={roleCategory === cat.id}
               data-testid={`explorer-role-${cat.id}`}
               onClick={() => setRoleCategory(cat.id)}
-              className={`py-1 rounded border transition-colors cursor-pointer ${
+              className={`px-1 py-1 rounded border cursor-pointer transition-colors ${
                 roleCategory === cat.id
                   ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
                   : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'

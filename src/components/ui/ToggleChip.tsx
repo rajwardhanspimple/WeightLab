@@ -7,11 +7,17 @@ export interface ToggleChipProps
 
 export const ToggleChip: React.FC<ToggleChipProps> = ({
   pressed,
+  className = '',
   children,
   ...rest
 }) => {
   return (
-    <button type="button" aria-pressed={pressed} {...rest}>
+    <button
+      type="button"
+      aria-pressed={pressed}
+      className={`inline-flex items-center justify-center min-h-6 min-w-6 ${className}`.trim()}
+      {...rest}
+    >
       {children}
     </button>
   );

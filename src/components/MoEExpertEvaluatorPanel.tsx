@@ -31,6 +31,7 @@ import {
 } from '../core/expertEvaluator';
 import { CrossArchAlignmentMethod, MoEArchitectureInfo } from '../core/moeEngine';
 import { KLLayerTrendChart } from './KLLayerTrendChart';
+import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
@@ -536,15 +537,14 @@ export function MoEExpertEvaluatorPanel({
               <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#22D3EE]">
                 Submatrix SwiGLU KL Probe · blk.{selectedLayer}
               </div>
-              <button
-                type="button"
+              <ActionButton
                 onClick={() => setEvalNonce((n) => n + 1)}
                 disabled={klLoading}
-                className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="gap-1 text-[10px] font-mono disabled:opacity-50"
               >
-                <RefreshCw className={`w-3 h-3 ${klLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${klLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>{klLoading ? 'Running…' : 'Re-Eval'}</span>
-              </button>
+              </ActionButton>
             </div>
 
             <div>
