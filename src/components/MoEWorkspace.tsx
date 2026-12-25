@@ -119,9 +119,14 @@ const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: strin
 
 const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: string }[] = [
   {
+    id: 'calibrated_procrustes_hungarian',
+    label: 'Calibrated Procrustes + Hungarian (BYOT)',
+    note: 'Scalable activation-calibrated Procrustes basis transport + coupled SwiGLU Hungarian neuron alignment. Requires authentic paired BYOT activations (fails closed if missing).',
+  },
+  {
     id: 'coupled_svd_procrustes',
-    label: 'Coupled SwiGLU + Tap-Fold Sign Align',
-    note: 'Deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
+    label: 'Legacy: Coupled SwiGLU + 4-Tap Stride Fold',
+    note: 'Legacy deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. Retained for saved strategies — not an SVD/Procrustes solve.',
   },
   {
     id: 'ties_sign_consensus',
@@ -1584,6 +1589,13 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   <span className="block text-[10px] text-[#94A3B8] font-sans leading-snug">
                     {activeBridgeMeta.note}
                   </span>
+                  {alignmentMethod === 'calibrated_procrustes_hungarian' &&
+                    (!store.byotTelemetry?.pairedActivations?.sourceSamples ||
+                      !store.byotTelemetry?.pairedActivations?.targetSamples) && (
+                      <span className="block text-[10px] text-[#F59E0B] font-sans leading-snug mt-1">
+                        Paired BYOT activations (sourceSamples &amp; targetSamples) are required. Load real calibration telemetry before mixing — silent fallback to stride folding is blocked.
+                      </span>
+                    )}
                 </label>
 
                 <div className="space-y-1">
@@ -1901,6 +1913,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               busyLabel={busyLabel}
               hasCustomDonor={Boolean(store.compareModel)}
               customDonorLabel={store.compareModel?.fileName}
+              hasPairedByot={Boolean(
+                store.byotTelemetry?.pairedActivations?.sourceSamples?.length &&
+                  store.byotTelemetry?.pairedActivations?.targetSamples?.length,
+              )}
               onSelectExpert={handleSelectExpert}
               buildMoeLayerAlignmentMap={buildMoeLayerAlignmentMap}
               evaluateMoeAlignedLayerExperts={evaluateMoeAlignedLayerExperts}

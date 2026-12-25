@@ -45,6 +45,7 @@ interface MoEStrategyPanelProps {
   busyLabel: string | null;
   hasCustomDonor?: boolean;
   customDonorLabel?: string;
+  hasPairedByot?: boolean;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
   buildMoeLayerAlignmentMap: (donorDemoId: StrategyDonorId) => Promise<ModelLayerAlignmentMap | null>;
   evaluateMoeAlignedLayerExperts: (
@@ -71,7 +72,8 @@ const STRATEGY_DONOR_OPTIONS: { id: StrategyDonorId; label: string }[] = [
 ];
 
 const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
-  { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Tap-Fold Sign Align' },
+  { id: 'calibrated_procrustes_hungarian', label: 'Calibrated Procrustes + SwiGLU Hungarian (BYOT)' },
+  { id: 'coupled_svd_procrustes', label: 'Legacy Coupled SwiGLU + 4-Tap Stride Fold' },
   { id: 'ties_sign_consensus', label: 'TIES Sign-Consensus Trim' },
   { id: 'salience_subspace_fold', label: 'Salience Subspace Fold' },
 ];
@@ -86,6 +88,7 @@ export function MoEStrategyPanel({
   busyLabel,
   hasCustomDonor = false,
   customDonorLabel,
+  hasPairedByot = false,
   onSelectExpert,
   buildMoeLayerAlignmentMap,
   evaluateMoeAlignedLayerExperts,
@@ -591,6 +594,11 @@ export function MoEStrategyPanel({
                         <span>RMS Match</span>
                       </label>
                     </div>
+                    {rule.alignmentMethod === 'calibrated_procrustes_hungarian' && !hasPairedByot && (
+                      <div className="text-[10px] font-mono text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/30 rounded px-2 py-1">
+                        Requires paired BYOT activations (sourceSamples &amp; targetSamples); unverified or degenerate calibration is blocked atomically.
+                      </div>
+                    )}
 
                     {/* Custom Per-Projection Weighting Ratios (Qwen vs Donor) */}
                     <div className="pt-2 border-t border-border-subtle space-y-2">

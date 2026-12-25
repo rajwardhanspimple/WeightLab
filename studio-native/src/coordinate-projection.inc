@@ -46,18 +46,103 @@ QJsonObject coordinateDistance(const QVector<double>&a,const QVector<double>&b){
     double ss=0,ref=0,peak=0;for(int j=0;j<a.size();j++){double d=a[j]-b[j];ss+=d*d;ref+=b[j]*b[j];peak=qMax(peak,std::abs(d));}
     return {{"rms",std::sqrt(ss/a.size())},{"maxAbs",peak},{"relativeL2",ref>0?QJsonValue(std::sqrt(ss/ref)):QJsonValue(QJsonValue::Null)}};
 }
+std::vector<double> decodeCoordinateBuffer(const QByteArray& raw, int count, int unit, const QString& dtype) {
+    std::vector<double> out(size_t(count), 0.0);
+    for (int i = 0; i < count; ++i) {
+        out[size_t(i)] = decode(reinterpret_cast<const uchar*>(raw.constData() + i * unit), dtype);
+    }
+    return out;
 }
-QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors,const QString&expected,const Progress&pg){
+}
+QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors,const QString&expected,const Progress&pg,const QString&calibration,const QString&exportOut){
+    if(calibration.isEmpty())require(exportOut.isEmpty(),"Native calibrated target export requires paired --calibration activations");
     const auto s=captureCoordinateExpert(source,expected,pg),r=captureCoordinateExpert(receiver,{},pg);
     require(s.h==2*r.h&&s.f==2*r.f,"Expected a source exactly twice the receiver's hidden and intermediate widths; no automatic fitting or padding");
     QVector<CoordinateExpert> banks;QJsonArray maps;
     for(int parity:{0,1})for(int f:{s.f,r.f}){auto b=coordinateBank(s,r.h,f,parity,pg);maps<<coordinateContract(b,parity);banks<<std::move(b);}
+
+    bool hasCalibrated=!calibration.isEmpty();
+    calibrated::AlignedExpertWeights aligned;
+    QJsonValue basisCorrespondence("unknown; not estimated");
+    QJsonObject nativeExportJson;
+    if(hasCalibrated){
+        report(pg,"Loading paired calibration activations",0,4);
+        const auto cal=calibrated::loadPairedCalibrationJson(calibration,s.h,r.h);
+        report(pg,"Solving calibrated Procrustes basis transport",1,4);
+        const auto fit=calibrated::solveRectangularProcrustes(cal.srcAct,cal.tgtAct,cal.tokens,s.h,r.h,"whitened");
+        const auto sGate=decodeCoordinateBuffer(s.gate,s.f*s.h,s.unit,s.dtype);
+        const auto sUp=decodeCoordinateBuffer(s.up,s.f*s.h,s.unit,s.dtype);
+        const auto sDown=decodeCoordinateBuffer(s.down,s.h*s.f,s.unit,s.dtype);
+        const auto rGate=decodeCoordinateBuffer(r.gate,r.f*r.h,r.unit,r.dtype);
+        const auto rUp=decodeCoordinateBuffer(r.up,r.f*r.h,r.unit,r.dtype);
+        const auto rDown=decodeCoordinateBuffer(r.down,r.h*r.f,r.unit,r.dtype);
+        report(pg,"Transporting expert weights and aligning SwiGLU neurons",2,4);
+        const auto projGate=calibrated::mulDense(sGate,s.f,s.h,fit.T,r.h);
+        const auto projUp=calibrated::mulDense(sUp,s.f,s.h,fit.T,r.h);
+        const auto Tt=calibrated::transposeDense(fit.T,s.h,r.h);
+        const auto projDown=calibrated::mulDense(Tt,r.h,s.h,sDown,s.f);
+        aligned=calibrated::alignCoupledSwiGLUNeurons(projGate,projUp,projDown,s.f,rGate,rUp,rDown,r.f,r.h);
+        const auto gEnc=calibrated::encodeFloatBuffer(aligned.gate,r.dtype);
+        const auto uEnc=calibrated::encodeFloatBuffer(aligned.up,r.dtype);
+        const auto dEnc=calibrated::encodeFloatBuffer(aligned.down,r.dtype);
+        const bool calVerified=calibrated::isCalibrationVerified(fit,cal.srcAct,cal.tgtAct);
+        basisCorrespondence=QJsonObject{
+            {"status",calVerified?"calibrated":"unverified_degenerate_calibration"},
+            {"verified",calVerified},
+            {"method","calibrated_procrustes_hungarian"},
+            {"procrustesMode",fit.mode},
+            {"tokens",cal.tokens},
+            {"sourceDim",s.h},
+            {"targetDim",r.h},
+            {"rankUsed",fit.rankUsed},
+            {"alignmentResidual",fit.residual},
+            {"orthogonalityError",fit.orthogonalityError},
+            {"hungarianTotalCost",aligned.hungarianTotalCost},
+            {"matchedNeurons",aligned.matchedNeurons},
+            {"coupledSwiGLUPermutation",true},
+            {"calibrationFileSHA256",cal.fileSha256},
+            {"calibrationDataset",cal.calibrationDataset.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(cal.calibrationDataset)},
+            {"sourceCheckpoint",cal.sourceCheckpoint.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(cal.sourceCheckpoint)},
+            {"targetCheckpoint",cal.targetCheckpoint.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(cal.targetCheckpoint)},
+            {"gateSHA256",calibrated::sha256Hex(gEnc)},
+            {"upSHA256",calibrated::sha256Hex(uEnc)},
+            {"downSHA256",calibrated::sha256Hex(dEnc)},
+            {"targetDtype",r.dtype},
+            {"targetHidden",r.h},
+            {"targetIntermediate",r.f}
+        };
+        if(!exportOut.isEmpty()){
+            require(calVerified,QString("Refusing --export-target '%1': calibration is unverified_degenerate_calibration (rankUsed=%2, residual=%3); zero output files written.").arg(exportOut).arg(fit.rankUsed).arg(fit.residual));
+            report(pg,"Writing native target SafeTensors expert",3,4);
+            const auto exp=calibrated::exportNativeExpertSafeTensors(exportOut,aligned.gate,aligned.up,aligned.down,r.f,r.h,r.dtype);
+            nativeExportJson=QJsonObject{
+                {"path",exp.path},
+                {"fileSHA256",exp.fileSha256},
+                {"dtype",exp.dtype},
+                {"hidden",exp.hidden},
+                {"intermediate",exp.intermediate},
+                {"bytes",double(exp.totalBytes)},
+                {"gateSHA256",exp.gateSha256},
+                {"upSHA256",exp.upSha256},
+                {"downSHA256",exp.downSha256},
+                {"customInferenceWrapper",false}
+            };
+        }
+    }
+
     QStringList labels;QVector<QVector<double>> xs;QString inputHash;readProbeInputs(r.h,vectors,labels,xs,inputHash);QJsonArray rows;
     QStringList ids{"evenFull","evenCrop","oddFull","oddCrop"};auto arr=[](const QVector<double>&v){QJsonArray a;for(double x:v)a<<x;return a;};
     for(int i=0;i<xs.size();i++){auto target=coordinateForward(r,xs[i],pg);QVector<QVector<double>> ys;QJsonObject out{{"receiver",arr(target)}},errors;
         for(int k=0;k<4;k++){ys<<coordinateForward(banks[k],xs[i],pg);out[ids[k]]=arr(ys[k]);}
         for(int k=0;k<4;k++)errors[ids[k]+"VsReceiver"]=coordinateDistance(ys[k],target);
+        if(hasCalibrated){
+            auto calY=calibrated::evalSwiGLU(aligned.gate,aligned.up,aligned.down,r.f,r.h,xs[i]);
+            out["calibrated"]=arr(calY);
+            errors["calibratedVsReceiver"]=calibrated::vectorMetrics(calY,target);
+        }
         errors["evenCropVsFull"]=coordinateDistance(ys[1],ys[0]);errors["oddCropVsFull"]=coordinateDistance(ys[3],ys[2]);
         errors["evenCropVsOddCrop"]=coordinateDistance(ys[1],ys[3]);rows<<QJsonObject{{"label",labels[i]},{"coordinates",out},{"deltas",errors}};}
-    return {{"schema","weightlab.coordinate-projection/1"},{"source",s.origin},{"receiver",r.origin},{"maps",maps},{"mapOrder",QJsonArray::fromStringList(ids)},{"mapping","For parity p: inject receiver j into source 2j+p; read output 2j+p. Keep all or first K source intermediate channels. Matrix orientation [out,in]."},{"basisCorrespondence","unknown; not estimated"},{"training",false},{"canStage",false},{"modifiedCheckpoint",false},{"inputSHA256",inputHash.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(inputHash)},{"vectors",rows},{"scope","Isolated declared coordinate operators only. Receiver is a numerical comparator, not a gold label. No target-router, token, language-quality or useful-transfer evidence."}};
+    QJsonObject result{{"schema","weightlab.coordinate-projection/1"},{"source",s.origin},{"receiver",r.origin},{"maps",maps},{"mapOrder",QJsonArray::fromStringList(ids)},{"mapping","For parity p: inject receiver j into source 2j+p; read output 2j+p. Keep all or first K source intermediate channels. Matrix orientation [out,in]."},{"basisCorrespondence",basisCorrespondence},{"training",false},{"canStage",false},{"modifiedCheckpoint",false},{"inputSHA256",inputHash.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(inputHash)},{"vectors",rows},{"scope",hasCalibrated?"Calibrated Procrustes basis transport + coupled SwiGLU Hungarian neuron alignment alongside isolated declared coordinate operators.":"Isolated declared coordinate operators only. Receiver is a numerical comparator, not a gold label. No target-router, token, language-quality or useful-transfer evidence."}};
+    if(!nativeExportJson.isEmpty())result["nativeExport"]=nativeExportJson;
+    return result;
 }

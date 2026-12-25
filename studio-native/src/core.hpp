@@ -107,7 +107,7 @@ QJsonObject studyRouterFactorial(const QString&index,const QString&source,const 
 QJsonObject studyKimiWrapperFactorial(const QString&index,const QString&prefix,const QString&spread,const QString&capsule,const QString&sourceIndex,const QString&config,const QString&header,const QString&adapters,const QVector<int>&ids,double offset,bool full=false,const Progress&pg={});
 QJsonObject studyKimiWrapperReceiver(const QString&index,const QString&prefix,const QString&spread,const QString&capsule,const QString&sourceIndex,const QString&config,const QString&header,const QString&adapters,const QVector<int>&ids,bool include=false,const Progress&pg={});
 QJsonObject studyForeignTokens(const QString&index,const QString&source,const QVector<int>&ids,bool include=false,const Progress&pg={});
-QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={});
+QJsonObject compareCoordinateProjection(const QString&source,const QString&receiver,const QString&vectors={},const QString&expected={},const Progress&pg={},const QString&calibration={},const QString&exportOut={});
 QJsonObject exportProjectedExpert(const QString&source,const QString&receiver,int parity,const QString&destination,const QString&expectedSource={},const QString&expectedReceiver={},const Progress&pg={});
 QJsonObject verifyProjectedExpert(const QString&derived,const QString&source,const QString&receiver,const Progress&pg={});
 QJsonObject probeProjectedExpert(const QString&derived,const QString&inputs={},const Progress&pg={});
