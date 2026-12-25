@@ -60,7 +60,7 @@ export interface CrossArchRouterCalibrationInput {
 
 export interface CrossArchRouterCalibrationReceipt {
   schema: 'weightlab.router-calibration-receipt/1';
-  status: 'calibrated' | 'skipped' | 'failed_closed';
+  status: 'calibrated' | 'skipped' | 'failed_closed' | 'rejected';
   routerUpdated: boolean;
   sourceSHA256: string | null;
   reason: string;
@@ -118,6 +118,8 @@ export interface CalibrateRouterRowResult {
 
 const DEFAULT_RIDGE_LAMBDA = 1e-2;
 const STD_EPS = 1e-9;
+const MIN_ACTIVATION_ENERGY = 1e-24;
+const CAP_EPS = 1e-9;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 function normalizeSha256Hex(
@@ -138,7 +140,7 @@ function normalizeSha256Hex(
 
 function makeNoOpReceipt(
   params: CalibrateRouterRowParams,
-  status: 'skipped' | 'failed_closed',
+  status: 'skipped' | 'failed_closed' | 'rejected',
   reason: string,
   provenance = 'none',
   sampleCount = 0,
@@ -296,6 +298,21 @@ export function solveAnchoredRidge(
   wInit: Float64Array,
   lambda: number,
 ): Float64Array | null {
+  if (N <= 0 || H <= 0 || !Number.isFinite(lambda) || lambda <= 0) {
+    return null;
+  }
+  // Reject non-finite or zero-energy (rank-0) activations before forming X^T X + lambda * I.
+  let totalEnergy = 0;
+  const totalElems = N * H;
+  for (let i = 0; i < totalElems; i++) {
+    const v = X[i]!;
+    if (!Number.isFinite(v)) return null;
+    totalEnergy += v * v;
+  }
+  if (!Number.isFinite(totalEnergy) || totalEnergy <= MIN_ACTIVATION_ENERGY) {
+    return null;
+  }
+
   // r = y - X @ wInit
   const r = new Float64Array(N);
   for (let n = 0; n < N; n++) {
@@ -599,6 +616,26 @@ export async function calibrateTransplantedRouterRow(
   const N = tgtCheck.tokens;
   const X = tgtCheck.flat64;
 
+  // Reject zero-energy (rank-0) target activations before forming X^T X + lambda * I.
+  let targetEnergy = 0;
+  for (let i = 0; i < X.length; i++) {
+    const v = X[i]!;
+    targetEnergy += v * v;
+  }
+  if (!Number.isFinite(targetEnergy) || targetEnergy <= MIN_ACTIVATION_ENERGY) {
+    return {
+      receipt: makeNoOpReceipt(
+        params,
+        'rejected',
+        `Target activations have zero/near-zero energy (sum(x^2)=${targetEnergy.toExponential(3)} <= ${MIN_ACTIVATION_ENERGY.toExponential(0)}); router left unchanged.`,
+        provenance,
+        N,
+        beforeRowSha256,
+        boundSourceSHA256,
+      ),
+    };
+  }
+
   // Validate decoded target router rows are finite and match targetHiddenDim.
   for (let e = 0; e < expertCount; e++) {
     const row = targetRouterRows[e];
@@ -690,6 +727,24 @@ export async function calibrateTransplantedRouterRow(
             provenance,
             N,
             beforeRowSha256,
+          ),
+        };
+      }
+      let donorEnergy = 0;
+      for (let i = 0; i < srcCheck.flat64.length; i++) {
+        const v = srcCheck.flat64[i]!;
+        donorEnergy += v * v;
+      }
+      if (!Number.isFinite(donorEnergy) || donorEnergy <= MIN_ACTIVATION_ENERGY) {
+        return {
+          receipt: makeNoOpReceipt(
+            params,
+            'rejected',
+            `Donor activations have zero/near-zero energy (sum(x^2)=${donorEnergy.toExponential(3)} <= ${MIN_ACTIVATION_ENERGY.toExponential(0)}); router left unchanged.`,
+            provenance,
+            N,
+            beforeRowSha256,
+            boundSourceSHA256,
           ),
         };
       }
@@ -913,6 +968,53 @@ export async function calibrateTransplantedRouterRow(
     zPost[n] = dot;
   }
   const postStats = evaluateSlotRouting(baseLogits, zPost, N, expertCount, safeK, targetExpertIndex);
+
+  // Re-verify occupancy and softmax-mass caps after quantizing and dequantizing to target dtype.
+  const occBreached = postStats.topKOccupancy > maxOcc + CAP_EPS;
+  const massBreached = postStats.meanSoftmaxMass > maxMass + CAP_EPS;
+  if (occBreached || massBreached) {
+    const violations: string[] = [];
+    if (occBreached) {
+      violations.push(
+        `post-quantization topKOccupancy ${(postStats.topKOccupancy * 100).toFixed(2)}% > maxTopKOccupancy ${(maxOcc * 100).toFixed(2)}%`,
+      );
+    }
+    if (massBreached) {
+      violations.push(
+        `post-quantization meanSoftmaxMass ${(postStats.meanSoftmaxMass * 100).toFixed(2)}% > maxSoftmaxMass ${(maxMass * 100).toFixed(2)}%`,
+      );
+    }
+    return {
+      receipt: {
+        schema: 'weightlab.router-calibration-receipt/1',
+        status: 'rejected',
+        routerUpdated: false,
+        sourceSHA256: boundSourceSHA256,
+        reason: `Rejected after ${routerDtype} quantization: ${violations.join('; ')}; router left unchanged.`,
+        layerIndex: params.layerIndex,
+        targetExpertIndex,
+        routerTensorName: params.routerTensorName,
+        routerDtype,
+        routerOrientation,
+        initSource,
+        activationProvenance: provenance,
+        sampleCount: N,
+        hiddenDim: targetHiddenDim,
+        ridgeLambda,
+        procrustesResidual,
+        procrustesOrthogonalityError,
+        preTopKOccupancy: preStats.topKOccupancy,
+        postTopKOccupancy: postStats.topKOccupancy,
+        preMeanSoftmaxMass: preStats.meanSoftmaxMass,
+        postMeanSoftmaxMass: postStats.meanSoftmaxMass,
+        beforeRowSha256,
+        afterRowSha256: beforeRowSha256,
+        targetTopK: safeK,
+        expertCount,
+      },
+    };
+  }
+
   const afterRowSha256 = await sha256Hex(nextRouterBytes);
 
   return {

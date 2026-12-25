@@ -2425,8 +2425,11 @@ export function useWeightLabStore() {
         }
       }
 
-      const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
-        await loadMoeEngine();
+      const {
+        transplantCrossArchExpert,
+        stageCrossArchTransplantOverlays,
+        computeExpertBinaryDiff,
+      } = await loadMoeEngine();
 
       const result = await transplantCrossArchExpert({
         donorModel,
@@ -2444,26 +2447,30 @@ export function useWeightLabStore() {
         targetSourceSHA256,
       });
 
-      const beforeSlices = new Map<string, Uint8Array | undefined>();
-      const afterSlices = new Map<string, Uint8Array | undefined>();
-      const nextSlices = new Map(expertSliceOverlays);
-      const projections: MoEProjectionKey[] = result.nextProjectionBytes.router
-        ? ['gate', 'up', 'down', 'router']
-        : ['gate', 'up', 'down'];
-      let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
+      const staged = stageCrossArchTransplantOverlays({
+        targetLayer,
+        targetExpertIndex: options.targetExpertIndex,
+        calibrationRequested: Boolean(options.routerCalibration),
+        result,
+        expertSliceOverlays,
+      });
 
-      for (const proj of projections) {
-        const bytes = result.nextProjectionBytes[proj];
-        const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
-        if (!bytes || !res) continue;
-        if (proj !== 'router') {
-          primaryTensorName = res.tensor.name;
-        }
-        const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
-        beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
-        afterSlices.set(sliceKey, bytes);
-        nextSlices.set(sliceKey, bytes);
+      if (!staged.committed) {
+        showToast(
+          staged.toastType,
+          staged.toastMessage ??
+            `Router calibration failed closed — transplant aborted atomically: ${result.routerCalibration.reason}`,
+        );
+        return {
+          aborted: true as const,
+          diff: null,
+          transfer: null,
+          bridgeLabel: result.bridgeLabel,
+          routerCalibration: result.routerCalibration,
+        };
       }
+
+      const { beforeSlices, afterSlices, nextSlices, projections, primaryTensorName } = staged;
 
       const eid = makeExpertIdKey(options.targetLayerIndex, options.targetExpertIndex);
       const beforeMod = new Map<string, MoEExpertStatus | undefined>([[eid, modifiedExperts.get(eid)]]);
@@ -2527,10 +2534,18 @@ export function useWeightLabStore() {
 
       showToast(
         'success',
-        `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
+        result.routerCalibration.routerUpdated
+          ? `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · router calibrated)`
+          : `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
       );
 
-      return { diff, transfer: transferRecord, bridgeLabel: result.bridgeLabel };
+      return {
+        aborted: false as const,
+        diff,
+        transfer: transferRecord,
+        bridgeLabel: result.bridgeLabel,
+        routerCalibration: result.routerCalibration,
+      };
     },
     [
       model,
@@ -3986,16 +4001,24 @@ export function useWeightLabStore() {
           const overRaw = rawOverlays.get(orig.name);
           const layerOverride = layerBinaryOverrides.get(orig.name);
           const expertPatches: PriorityBytePatch[] = [];
-          const expertCount = orig.logicalShape.length >= 3 ? Math.max(1, orig.logicalShape[0]) : 1;
+          const routerLayerExpertCount =
+            orig.logicalShape.length === 2 && orig.role === 'ffn_router'
+              ? moeArchitecture?.layers.find((l) => l.routerTensor?.name === orig.name)?.expertCount
+              : undefined;
+          const expertCountOverride =
+            orig.logicalShape.length >= 3
+              ? Math.max(1, orig.logicalShape[0])
+              : routerLayerExpertCount;
 
           if (moeExportEngine) {
-            for (const [key, sliceBytes] of expertSliceOverlays.entries()) {
-              const parsed = parseExpertSliceKey(key);
-              if (!parsed || parsed.tensorName !== orig.name) continue;
-              const range = moeExportEngine.getExpertSliceByteRange(orig, parsed.expertIndex, expertCount);
+            for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
+              orig,
+              expertSliceOverlays,
+              expertCountOverride,
+            )) {
               expertPatches.push({
-                offset: range.relativeByteOffset,
-                bytes: sliceBytes,
+                offset: patch.offset,
+                bytes: patch.bytes,
                 priority: 20,
               });
             }

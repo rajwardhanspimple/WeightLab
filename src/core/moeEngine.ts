@@ -1388,44 +1388,85 @@ export function adaptOrSpliceExpertBytes(
  * Build zero-copy CompositeByteSegment[] for a packed 3D tensor with sparse expert overlays
  * or a transplanted layer binary override so streaming GGUF/SafeTensors export stays zero-RAM!
  */
-export function buildCompositeSegmentsWithExpertPatches(
+export interface ExpertOverlayBytePatch {
+  offset: number;
+  bytes: Uint8Array;
+}
+
+/**
+ * Expand sparse per-expert overlays for a tensor into exact tensor-relative byte patches.
+ * - For 2D `[E, H]` row-expert routers, computes exact slot byte offset `slot * sliceBytes`
+ *   without clamping `expertIndex` to 0.
+ * - For transposed 2D `[H, E]` routers (e.g. ERGO `gate_kernel [H, E]`), expands each
+ *   gathered column overlay into strided per-row element patches at `(h * E + slot) * elemBytes`.
+ * - For packed 3D `[E, rows, cols]` and per-expert 2D tensors, emits the contiguous slice patch.
+ */
+export function buildExpertOverlayBytePatches(
   tensor: TensorRecord,
   expertSliceOverlays: Map<string, Uint8Array>,
-  layerBinaryOverrides?: Map<string, CompositeByteSegment[]>,
-): CompositeByteSegment[] | null {
-  const layerOver = layerBinaryOverrides?.get(tensor.name);
-
-  // Collect any sparse per-expert edits targeting this tensor (deduplicated by byte start offset)
+  expertCountOverride?: number,
+): ExpertOverlayBytePatch[] {
   const patchByStart = new Map<number, Uint8Array>();
-  // Transposed router [H, E]: sparse overlays store the GATHERED column for expert e
-  // (length H * elemBytes), which is strided in the packed matrix — scattering it to a
-  // single contiguous offset (as getExpertSliceByteRange implies) corrupts other rows.
-  // Detect that case by length (normal row patches are E * elemBytes) and emit one
-  // single-element patch per row at its true strided offset.
-  const routerSpec = getDtypeSpecForName(tensor.dtype);
-  const isTransposedRouterOverlay = (
-    bytes: Uint8Array,
-    expertIndex: number,
-  ): boolean =>
-    tensor.logicalShape.length === 2 &&
-    tensor.role === 'ffn_router' &&
-    routerSpec.blockElements === 1 &&
-    tensor.logicalShape[0] !== tensor.logicalShape[1] &&
-    expertIndex < tensor.logicalShape[1] &&
-    bytes.byteLength === tensor.logicalShape[0] * Math.max(1, routerSpec.bytesPerBlock);
+  const shape = tensor.logicalShape;
+  const isRouter2D = shape.length === 2 && tensor.role === 'ffn_router';
+  const routerSpec = isRouter2D ? getDtypeSpecForName(tensor.dtype) : null;
+  const elemBytes = routerSpec ? Math.max(1, routerSpec.bytesPerBlock) : 1;
+
   for (const [key, bytes] of expertSliceOverlays.entries()) {
     const parsed = parseExpertSliceKey(key);
     if (!parsed || parsed.tensorName !== tensor.name) continue;
-    if (isTransposedRouterOverlay(bytes, parsed.expertIndex)) {
-      const H = tensor.logicalShape[0];
-      const E = tensor.logicalShape[1];
-      const elemBytes = Math.max(1, routerSpec.bytesPerBlock);
-      for (let h = 0; h < H; h++) {
-        patchByStart.set(h * E * elemBytes + parsed.expertIndex * elemBytes, bytes.subarray(h * elemBytes, (h + 1) * elemBytes));
+
+    if (isRouter2D && routerSpec) {
+      const [d0, d1] = shape;
+      const isExplicitTransposed =
+        expertCountOverride !== undefined &&
+        expertCountOverride > 0 &&
+        d1 === expertCountOverride &&
+        d0 !== expertCountOverride;
+      const isInferredTransposed =
+        expertCountOverride === undefined &&
+        d0 !== d1 &&
+        parsed.expertIndex >= 0 &&
+        parsed.expertIndex < d1 &&
+        routerSpec.blockElements === 1 &&
+        bytes.byteLength === d0 * elemBytes;
+
+      if ((isExplicitTransposed || isInferredTransposed) && routerSpec.blockElements === 1) {
+        const H = d0;
+        const E = d1;
+        if (
+          parsed.expertIndex >= 0 &&
+          parsed.expertIndex < E &&
+          bytes.byteLength === H * elemBytes
+        ) {
+          for (let h = 0; h < H; h++) {
+            const off = (h * E + parsed.expertIndex) * elemBytes;
+            if (off >= 0 && off + elemBytes <= tensor.byteLength) {
+              patchByStart.set(off, bytes.subarray(h * elemBytes, (h + 1) * elemBytes));
+            }
+          }
+        }
+        continue;
+      }
+
+      // Row-expert 2D [E, H] router: never clamp expertIndex to 0 via an incorrect expertCountOverride=1.
+      const resolvedRouterExperts =
+        expertCountOverride !== undefined && expertCountOverride === d0 ? expertCountOverride : d0;
+      if (parsed.expertIndex < 0 || parsed.expertIndex >= resolvedRouterExperts) {
+        continue;
+      }
+      const range = getExpertSliceByteRange(tensor, parsed.expertIndex, resolvedRouterExperts);
+      if (
+        bytes.byteLength === range.byteLength &&
+        range.relativeByteOffset >= 0 &&
+        range.relativeByteOffset + bytes.byteLength <= tensor.byteLength
+      ) {
+        patchByStart.set(range.relativeByteOffset, bytes);
       }
       continue;
     }
-    const range = getExpertSliceByteRange(tensor, parsed.expertIndex);
+
+    const range = getExpertSliceByteRange(tensor, parsed.expertIndex, expertCountOverride);
     if (
       bytes.byteLength === range.byteLength &&
       range.relativeByteOffset >= 0 &&
@@ -1434,14 +1475,26 @@ export function buildCompositeSegmentsWithExpertPatches(
       patchByStart.set(range.relativeByteOffset, bytes);
     }
   }
-  const patches: { start: number; bytes: Uint8Array }[] = Array.from(patchByStart.entries()).map(
-    ([start, bytes]) => ({ start, bytes }),
+
+  return Array.from(patchByStart.entries())
+    .map(([offset, bytes]) => ({ offset, bytes }))
+    .sort((a, b) => a.offset - b.offset);
+}
+
+export function buildCompositeSegmentsWithExpertPatches(
+  tensor: TensorRecord,
+  expertSliceOverlays: Map<string, Uint8Array>,
+  layerBinaryOverrides?: Map<string, CompositeByteSegment[]>,
+  expertCountOverride?: number,
+): CompositeByteSegment[] | null {
+  const layerOver = layerBinaryOverrides?.get(tensor.name);
+
+  const patches = buildExpertOverlayBytePatches(tensor, expertSliceOverlays, expertCountOverride).map(
+    ({ offset, bytes }) => ({ start: offset, bytes }),
   );
 
   if (patches.length === 0 && !layerOver) return null;
   if (patches.length === 0 && layerOver) return layerOver;
-
-  patches.sort((a, b) => a.start - b.start);
 
   // Base source is either the tensor's disk slice or rawBytes
   const baseSegments: CompositeByteSegment[] = layerOver
@@ -2953,6 +3006,86 @@ export async function transplantCrossArchExpert(options: {
     combinedSha256,
     bridgeLabel,
     routerCalibration: routerCalResult.receipt,
+  };
+}
+
+export interface StageCrossArchOverlaysResult {
+  committed: boolean;
+  nextSlices: Map<string, Uint8Array>;
+  beforeSlices: Map<string, Uint8Array | undefined>;
+  afterSlices: Map<string, Uint8Array | undefined>;
+  projections: MoEProjectionKey[];
+  primaryTensorName: string;
+  toastType: 'success' | 'error';
+  toastMessage?: string;
+}
+
+/**
+ * Atomically stage cross-architecture transplant projection bytes into `expertSliceOverlays`.
+ * When `calibrationRequested` is true and router calibration failed closed or was rejected,
+ * leaves gate/up/down/router overlays completely untouched and signals an `'error'` toast.
+ */
+export function stageCrossArchTransplantOverlays(params: {
+  targetLayer: MoELayerRecord;
+  targetExpertIndex: number;
+  calibrationRequested: boolean;
+  result: {
+    nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
+    routerCalibration: CrossArchRouterCalibrationReceipt;
+  };
+  expertSliceOverlays: Map<string, Uint8Array>;
+}): StageCrossArchOverlaysResult {
+  const { targetLayer, targetExpertIndex, calibrationRequested, result, expertSliceOverlays } = params;
+  const defaultPrimaryTensorName = `blk.${targetLayer.layerIndex}.ffn_gate_exps.weight`;
+
+  if (
+    calibrationRequested &&
+    (result.routerCalibration.status === 'failed_closed' ||
+      result.routerCalibration.status === 'rejected' ||
+      !result.routerCalibration.routerUpdated ||
+      !result.nextProjectionBytes.router)
+  ) {
+    return {
+      committed: false,
+      nextSlices: expertSliceOverlays,
+      beforeSlices: new Map(),
+      afterSlices: new Map(),
+      projections: [],
+      primaryTensorName: defaultPrimaryTensorName,
+      toastType: 'error',
+      toastMessage: `Router calibration ${result.routerCalibration.status} — transplant aborted atomically: ${result.routerCalibration.reason}`,
+    };
+  }
+
+  const beforeSlices = new Map<string, Uint8Array | undefined>();
+  const afterSlices = new Map<string, Uint8Array | undefined>();
+  const nextSlices = new Map(expertSliceOverlays);
+  const projections: MoEProjectionKey[] = result.nextProjectionBytes.router
+    ? ['gate', 'up', 'down', 'router']
+    : ['gate', 'up', 'down'];
+  let primaryTensorName = defaultPrimaryTensorName;
+
+  for (const proj of projections) {
+    const bytes = result.nextProjectionBytes[proj];
+    const res = resolveMoEProjectionTensor(targetLayer, proj, targetExpertIndex);
+    if (!bytes || !res) continue;
+    if (proj !== 'router') {
+      primaryTensorName = res.tensor.name;
+    }
+    const sliceKey = makeExpertSliceKey(res.tensor.name, targetExpertIndex);
+    beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
+    afterSlices.set(sliceKey, bytes);
+    nextSlices.set(sliceKey, bytes);
+  }
+
+  return {
+    committed: true,
+    nextSlices,
+    beforeSlices,
+    afterSlices,
+    projections,
+    primaryTensorName,
+    toastType: 'success',
   };
 }
 

@@ -36,6 +36,8 @@ import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
+  CrossArchRouterCalibrationInput,
+  CrossArchRouterCalibrationReceipt,
   evaluateClipboardCompatibility,
   getExpertSliceByteRange,
   makeExpertIdKey,
@@ -44,6 +46,8 @@ import {
   MoEProjectionKey,
   resolveMoEProjectionTensor,
 } from '../core/moeEngine';
+import type { ByotPairedActivations } from '../core/byotTelemetry';
+import { loadByotTelemetry } from '../core/lazyEngines';
 import { ExpertStrategyRule } from '../core/expertStrategy';
 import { MoEWmapValidationReport } from '../core/wmapCodec';
 import { WeightLabStore } from '../state/useWeightLabStore';
@@ -246,6 +250,70 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   const [donorSlotIdx, setDonorSlotIdx] = useState<number>(0);
   const [alignmentMethod, setAlignmentMethod] = useState<CrossArchAlignmentMethod>('coupled_svd_procrustes');
   const [crossArchAlpha, setCrossArchAlpha] = useState<number>(0.65);
+
+  // Activation-Calibrated Router Staging controls (Cross-Arch Mixer)
+  const [routerCalEnabled, setRouterCalEnabled] = useState<boolean>(false);
+  const [routerCalTargetAct, setRouterCalTargetAct] = useState<{
+    activations: ByotPairedActivations;
+    provenance: string;
+    fileName: string;
+  } | null>(null);
+  const [routerCalDonorAct, setRouterCalDonorAct] = useState<{
+    activations: ByotPairedActivations;
+    fileName: string;
+  } | null>(null);
+  const [routerCalError, setRouterCalError] = useState<string | null>(null);
+  const [routerCalRidgeLambda, setRouterCalRidgeLambda] = useState<string>('0.01');
+  const [routerCalMaxOcc, setRouterCalMaxOcc] = useState<string>('');
+  const [routerCalMaxMass, setRouterCalMaxMass] = useState<string>('');
+  const [lastRouterCalReceipt, setLastRouterCalReceipt] = useState<CrossArchRouterCalibrationReceipt | null>(null);
+
+  const effectiveTargetActivations = useMemo(() => {
+    if (routerCalTargetAct) return routerCalTargetAct;
+    const storePaired = store.byotTelemetry?.pairedActivations;
+    if (storePaired) {
+      return {
+        activations: storePaired,
+        provenance: store.byotTelemetry?.source?.trim() || storePaired.tensorName,
+        fileName: 'loaded store BYOT telemetry',
+      };
+    }
+    return null;
+  }, [routerCalTargetAct, store.byotTelemetry]);
+
+  const handleLoadRouterCalByotFile = async (
+    e: ChangeEvent<HTMLInputElement>,
+    role: 'target' | 'donor',
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRouterCalError(null);
+    try {
+      const [text, byotMod] = await Promise.all([file.text(), loadByotTelemetry()]);
+      const parsed = byotMod.parseByotTelemetry(JSON.parse(text));
+      if (!parsed.pairedActivations) {
+        setRouterCalError(
+          `${file.name} does not contain a pairedActivations payload (needed for authentic router calibration).`,
+        );
+        return;
+      }
+      if (role === 'target') {
+        setRouterCalTargetAct({
+          activations: parsed.pairedActivations,
+          provenance: parsed.source?.trim() || parsed.pairedActivations.tensorName,
+          fileName: file.name,
+        });
+      } else {
+        setRouterCalDonorAct({
+          activations: parsed.pairedActivations,
+          fileName: file.name,
+        });
+      }
+    } catch (err) {
+      setRouterCalError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   // Validated .wmap v2 Export Modal state
   const [wmapModalOpen, setWmapModalOpen] = useState<boolean>(false);
@@ -1603,12 +1671,158 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   />
                 </div>
 
+                {/* Activation-Calibrated Router Staging controls */}
+                <div
+                  className="p-2.5 rounded bg-[#0B0F17] border border-[#2D2545] space-y-2"
+                  data-testid="router-calibration-controls"
+                >
+                  <label className="flex items-center justify-between gap-2 text-[11px] font-mono cursor-pointer">
+                    <span className="text-[#E9D5FF]">Activation-Calibrated Router Row</span>
+                    <input
+                      type="checkbox"
+                      checked={routerCalEnabled}
+                      onChange={(e) => {
+                        setRouterCalEnabled(e.target.checked);
+                        setRouterCalError(null);
+                      }}
+                      aria-label="Enable activation-calibrated router staging"
+                      data-testid="router-cal-toggle"
+                      className="accent-[#A855F7]"
+                    />
+                  </label>
+
+                  {routerCalEnabled && (
+                    <div className="space-y-2 text-[10px] font-mono">
+                      <label className="block space-y-1">
+                        <span className="text-[#94A3B8]">
+                          Target Activations BYOT JSON (required · fail-closed)
+                        </span>
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          aria-label="Target activations BYOT JSON"
+                          data-testid="router-cal-target-byot-input"
+                          onChange={(e) => void handleLoadRouterCalByotFile(e, 'target')}
+                          className="block w-full text-[10px] text-[#CBD5E1] file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-[#1E293B] file:text-[#E9D5FF] file:cursor-pointer"
+                        />
+                        {effectiveTargetActivations ? (
+                          <span className="block text-[#22D3EE] truncate">
+                            Loaded: {effectiveTargetActivations.fileName} (
+                            {effectiveTargetActivations.activations.samples.length}×
+                            {effectiveTargetActivations.activations.samples[0]?.length ?? 0})
+                          </span>
+                        ) : (
+                          <span className="block text-[#F59E0B]">
+                            No target pairedActivations loaded — transplant will fail closed until supplied.
+                          </span>
+                        )}
+                      </label>
+
+                      {!donorSummary?.isDenseFFN && (
+                        <label className="block space-y-1">
+                          <span className="text-[#94A3B8]">
+                            Donor Activations BYOT JSON (optional · Procrustes)
+                          </span>
+                          <input
+                            type="file"
+                            accept=".json,application/json"
+                            aria-label="Donor activations BYOT JSON"
+                            data-testid="router-cal-donor-byot-input"
+                            onChange={(e) => void handleLoadRouterCalByotFile(e, 'donor')}
+                            className="block w-full text-[10px] text-[#CBD5E1] file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-[#1E293B] file:text-[#E9D5FF] file:cursor-pointer"
+                          />
+                          {routerCalDonorAct && (
+                            <span className="block text-[#22D3EE] truncate">
+                              Donor: {routerCalDonorAct.fileName} (
+                              {routerCalDonorAct.activations.samples.length}×
+                              {routerCalDonorAct.activations.samples[0]?.length ?? 0})
+                            </span>
+                          )}
+                        </label>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <label className="space-y-0.5">
+                          <span className="text-[#94A3B8]">Ridge λ</span>
+                          <input
+                            type="number"
+                            step="any"
+                            min={1e-6}
+                            aria-label="Router calibration ridge lambda"
+                            data-testid="router-cal-lambda-input"
+                            value={routerCalRidgeLambda}
+                            onChange={(e) => setRouterCalRidgeLambda(e.target.value)}
+                            className="w-full bg-[#120F1C] border border-[#2D2545] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[#94A3B8]">Max Occ</span>
+                          <input
+                            type="number"
+                            step="0.05"
+                            min={0}
+                            max={1}
+                            placeholder="auto"
+                            aria-label="Router calibration max top-k occupancy"
+                            data-testid="router-cal-max-occ-input"
+                            value={routerCalMaxOcc}
+                            onChange={(e) => setRouterCalMaxOcc(e.target.value)}
+                            className="w-full bg-[#120F1C] border border-[#2D2545] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[#94A3B8]">Max Mass</span>
+                          <input
+                            type="number"
+                            step="0.05"
+                            min={0.01}
+                            max={0.99}
+                            placeholder="auto"
+                            aria-label="Router calibration max softmax mass"
+                            data-testid="router-cal-max-mass-input"
+                            value={routerCalMaxMass}
+                            onChange={(e) => setRouterCalMaxMass(e.target.value)}
+                            className="w-full bg-[#120F1C] border border-[#2D2545] rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                        </label>
+                      </div>
+
+                      {routerCalError && (
+                        <div className="text-[#F87171] leading-snug" role="alert">
+                          {routerCalError}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   disabled={Boolean(busyLabel)}
                   onClick={() =>
                     void runAsyncAction('Projecting & mixing cross-arch expert…', async () => {
-                      await mixCrossArchExpert({
+                      let routerCalibration: CrossArchRouterCalibrationInput | undefined;
+                      if (routerCalEnabled) {
+                        const parsedLambda = Number.parseFloat(routerCalRidgeLambda);
+                        const parsedMaxOcc =
+                          routerCalMaxOcc.trim().length > 0 ? Number.parseFloat(routerCalMaxOcc) : undefined;
+                        const parsedMaxMass =
+                          routerCalMaxMass.trim().length > 0 ? Number.parseFloat(routerCalMaxMass) : undefined;
+                        routerCalibration = {
+                          targetActivations: effectiveTargetActivations?.activations ?? {
+                            tensorName: activeLayerRec.routerTensor?.name ?? `blk.${selectedLayer}.ffn_gate_inp.weight`,
+                            samples: [],
+                          },
+                          donorActivations: routerCalDonorAct?.activations,
+                          activationProvenance: effectiveTargetActivations?.provenance,
+                          ridgeLambda: Number.isFinite(parsedLambda) ? parsedLambda : undefined,
+                          maxTopKOccupancy:
+                            parsedMaxOcc !== undefined && Number.isFinite(parsedMaxOcc) ? parsedMaxOcc : undefined,
+                          maxSoftmaxMass:
+                            parsedMaxMass !== undefined && Number.isFinite(parsedMaxMass) ? parsedMaxMass : undefined,
+                        };
+                      }
+                      const res = await mixCrossArchExpert({
                         donorDemoId,
                         donorLayerIndex: donorLayerIdx,
                         donorSlotIndex: donorSlotIdx,
@@ -1616,7 +1830,11 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         targetExpertIndex: selectedExpert,
                         alignmentMethod,
                         blendAlpha: crossArchAlpha,
+                        routerCalibration,
                       });
+                      if (res?.routerCalibration) {
+                        setLastRouterCalReceipt(res.routerCalibration);
+                      }
                     })
                   }
                   className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#A855F7] hover:bg-[#C084FC] text-[#07090E] text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
@@ -1624,8 +1842,39 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     Mix Donor L{donorLayerIdx}·#{donorSlotIdx} → L{selectedLayer}·E{selectedExpert}
+                    {routerCalEnabled ? ' (+ Calibrated Router)' : ''}
                   </span>
                 </button>
+
+                {lastRouterCalReceipt && routerCalEnabled && (
+                  <div
+                    className={`p-2 rounded border font-mono text-[10px] space-y-1 ${
+                      lastRouterCalReceipt.status === 'calibrated'
+                        ? 'bg-[#071A15] border-[#10B981]/50 text-[#A7F3D0]'
+                        : 'bg-[#1F0B10] border-[#EF4444]/50 text-[#FECACA]'
+                    }`}
+                    data-testid="router-cal-receipt"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="uppercase font-semibold">
+                        Router: {lastRouterCalReceipt.status}
+                      </span>
+                      <span className="tabular-nums">
+                        {lastRouterCalReceipt.routerUpdated ? 'staged' : 'unchanged'}
+                      </span>
+                    </div>
+                    {lastRouterCalReceipt.postTopKOccupancy !== null &&
+                      lastRouterCalReceipt.postMeanSoftmaxMass !== null && (
+                        <div className="tabular-nums">
+                          Occ: {((lastRouterCalReceipt.preTopKOccupancy ?? 0) * 100).toFixed(1)}% →{' '}
+                          {(lastRouterCalReceipt.postTopKOccupancy * 100).toFixed(1)}% · Mass:{' '}
+                          {((lastRouterCalReceipt.preMeanSoftmaxMass ?? 0) * 100).toFixed(1)}% →{' '}
+                          {(lastRouterCalReceipt.postMeanSoftmaxMass * 100).toFixed(1)}%
+                        </div>
+                      )}
+                    <div className="leading-snug opacity-90">{lastRouterCalReceipt.reason}</div>
+                  </div>
+                )}
               </div>
 
               {/* Same-Model / Same-Arch Binary Copy & Paste */}
