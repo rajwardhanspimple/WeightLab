@@ -26,5 +26,29 @@ void verifyGraniteFused(const QDir&fd,const QString&tmp){
     for(const auto&t:second.tensors)assertTest(raw2.mid(int(t.offset),int(t.bytes))==raw.mid(int(plain[t.name].offset)+4*stride,stride),"fused reindex moved entire donor role");
     const auto bad=dest.filePath("granite-unknown.safetensors");make(bad,true);auto invalid=b;invalid.sha=hashFile(bad);invalid.source["sha256"]=invalid.sha;bool refused=false;
     try{exportExpertMoex(loadModel(bad),invalid,0,dest.filePath("never-granite.moex"));}catch(...){refused=true;}assertTest(refused,"unknown Granite sidecars fail closed");
+    // Verify calibrated router-row staging directly into block_sparse_moe.router.layer.weight
+    QByteArray graniteCalRow(24,Qt::Uninitialized);
+    for(int j=0;j<6;++j){const float v=float(0.05*(j+1)-0.12);quint32 bits;std::memcpy(&bits,&v,4);qToLittleEndian<quint32>(bits,reinterpret_cast<uchar*>(graniteCalRow.data()+j*4));}
+    const QString gBeforeSha=QString::fromLatin1(QCryptographicHash::hash(raw.mid(int(router.offset)+3*24,24),QCryptographicHash::Sha256).toHex());
+    const QString gAfterSha=QString::fromLatin1(QCryptographicHash::hash(graniteCalRow,QCryptographicHash::Sha256).toHex());
+    const QJsonObject gReceipt{
+        {"schema","weightlab.router-calibration-receipt/1"},
+        {"status","calibrated"},
+        {"routerUpdated",true},
+        {"sourceSHA256",b.sha},
+        {"layerIndex",b.layer},
+        {"targetExpertIndex",3},
+        {"routerTensorName",p+"router.layer.weight"},
+        {"routerDtype","F32"},
+        {"activationProvenance","granite-authentic-fixture/v1"},
+        {"ridgeLambda",0.01},
+        {"beforeRowSha256",gBeforeSha},
+        {"afterRowSha256",gAfterSha}
+    };
+    const auto gPlan=stageCalibratedRouterRow(packed,b,3,graniteCalRow,gReceipt);
+    assertTest(gPlan.tensorName=="model.layers.0.block_sparse_moe.router.layer.weight"&&gPlan.rowBytes==24,"Granite fused router row plan");
+    const auto gOut=dest.filePath("granite-router-calibrated.safetensors");
+    const auto gStaged=stageCalibratedRouterRow(packed,b,3,graniteCalRow,gReceipt,gOut,gPlan.review);
+    assertTest(gStaged.outputSha==hashFile(gOut)&&loadModel(gOut).headerHash==m.headerHash,"Granite fused router row staged with exact header hash");
     refused=false;try{knownGraniteBinding(packed,0);}catch(...){refused=true;}assertTest(refused,"synthetic shapes cannot impersonate known publisher file");
 }

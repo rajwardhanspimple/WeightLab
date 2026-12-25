@@ -79,6 +79,15 @@ struct ReindexPlan {
     QJsonObject json()const;
 };
 ReindexPlan reindexSlots(const QString&,const Binding&,int a,int b,const QString&destination={},const QString&expectedPlan={},const Progress&progress={},bool routerOnly=false);
+struct RouterRowStagePlan {
+    QString sourceSha,review,outputSha,output,tensorName,dtype,beforeRowSha,afterRowSha,activationProvenance;
+    int layer=-1,slot=-1,hidden=0;
+    U64 targetOffset=0,rowBytes=0,protectedBytes=0;
+    double ridgeLambda=0,preTopKOccupancy=-1,postTopKOccupancy=-1,preMeanSoftmaxMass=-1,postMeanSoftmaxMass=-1;
+    QJsonObject json()const;
+};
+RouterRowStagePlan stageCalibratedRouterRow(const QString&,const Binding&,int slot,const QByteArray&calibratedRowBytes,
+    const QJsonObject&calibrationReceipt,const QString&destination={},const QString&expectedPlan={},const Progress&progress={});
 struct EvidenceContrast {QString treatment,reference,reason;double gain=0,low=0,high=0;bool hasInterval=false;};
 struct EvidenceSlice {QString name;int groups=0;U64 tokens=0;QMap<QString,QPair<double,double>> arms;QVector<EvidenceContrast> contrasts;};
 struct EvidenceReport {QJsonObject routes;QString routeError,reportFileHash;QString filename,dataset,runtime,provenance,inputHash,method;double confidence=0;bool identity=false,adjusted=false;QVector<EvidenceSlice> slices;};

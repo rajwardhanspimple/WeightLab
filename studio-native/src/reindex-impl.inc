@@ -75,3 +75,166 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
     report(pg,"Committing reindexed checkpoint",1,1);require(!QFileInfo::exists(destination)&&stage.rename(destination),"Cannot commit a new router output without overwriting");
     stage.setAutoRemove(false);p.output=destination;return p;
 }
+QJsonObject RouterRowStagePlan::json()const{
+    QJsonObject receipt{
+        {"schema","weightlab.router-calibration-receipt/1"},
+        {"status","calibrated"},
+        {"routerUpdated",true},
+        {"sourceSHA256",sourceSha},
+        {"layerIndex",layer},
+        {"targetExpertIndex",slot},
+        {"activationProvenance",activationProvenance},
+        {"ridgeLambda",ridgeLambda},
+        {"preTopKOccupancy",preTopKOccupancy>=0?QJsonValue(preTopKOccupancy):QJsonValue(QJsonValue::Null)},
+        {"postTopKOccupancy",postTopKOccupancy>=0?QJsonValue(postTopKOccupancy):QJsonValue(QJsonValue::Null)},
+        {"preMeanSoftmaxMass",preMeanSoftmaxMass>=0?QJsonValue(preMeanSoftmaxMass):QJsonValue(QJsonValue::Null)},
+        {"postMeanSoftmaxMass",postMeanSoftmaxMass>=0?QJsonValue(postMeanSoftmaxMass):QJsonValue(QJsonValue::Null)},
+        {"beforeRowSHA256",beforeRowSha},
+        {"afterRowSHA256",afterRowSha}
+    };
+    return {{"schema","weightlab.router-row-stage/1"},{"sourceSHA256",sourceSha},{"layer",layer},{"slot",slot},
+        {"tensor",tensorName},{"dtype",dtype},{"hidden",hidden},{"targetOffset",double(targetOffset)},
+        {"rowBytes",double(rowBytes)},{"protectedBytes",double(protectedBytes)},
+        {"beforeRowSHA256",beforeRowSha},{"afterRowSHA256",afterRowSha},{"reviewSHA256",review},
+        {"calibrationReceipt",receipt},{"router","write calibrated row directly into native router weight tensor"},
+        {"expertWeights","all expert weights and sidecars stay byte-identical"},{"training",false},
+        {"outputSHA256",outputSha}};
+}
+RouterRowStagePlan stageCalibratedRouterRow(const QString&path,const Binding&binding,int slot,const QByteArray&calibratedRowBytes,
+                                            const QJsonObject&calibrationReceipt,const QString&destination,
+                                            const QString&expected,const Progress&pg){
+    if(!destination.isEmpty()){QFileInfo d(destination);require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!d.exists()&&!d.isSymLink(),"Choose a new SafeTensors output; no overwrite");}
+    require(slot>=0&&slot<binding.count,"Select a valid expert slot");
+    require(!calibrationReceipt.isEmpty(),"Calibrated router staging requires a bound calibration receipt");
+    require(calibrationReceipt.value("schema").toString()=="weightlab.router-calibration-receipt/1",
+            "Calibration receipt schema must be weightlab.router-calibration-receipt/1");
+    require(calibrationReceipt.value("status").toString()=="calibrated",
+            "Calibration receipt status must be calibrated");
+    require(calibrationReceipt.value("routerUpdated").isBool()&&calibrationReceipt.value("routerUpdated").toBool(),
+            "Calibration receipt must confirm routerUpdated=true");
+    QFile src(path);require(src.open(QIODevice::ReadOnly),readError(path));auto m=readModelOpen(src,path,pg);
+    require(!m.readOnlySourceShard&&binding.source["profile"]!=ArchiveOnlyProfile,"Router editing is disabled for export-only sources and partial checkpoints");
+    require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Router staging requires a single bound SafeTensors file up to 4 GiB");
+    require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router staging identity")==binding.sha,"Target bytes do not match trusted binding");
+    // Validate bound slot topology against checkpoint before locating router.
+    (void)boundSlot(m,binding,slot);
+    const QString gate=QString("model.layers.%1.mlp.gate.weight").arg(binding.layer);
+    const QString packedGate=QString("model.layers.%1.block_sparse_moe.router.layer.weight").arg(binding.layer);
+    const Tensor*rt=nullptr;
+    for(const auto&t:m.tensors)if(t.name==gate||t.name==packedGate){require(!rt,"Multiple candidate router matrices; refusing ambiguity");rt=&t;}
+    require(rt&&rt->shape==QVector<U64>{U64(binding.count),U64(binding.hidden)},"Router has unexpected slot/hidden axes");
+    require(QStringList{"F32","F16","BF16"}.contains(rt->dtype),"Unsupported native router dtype: "+rt->dtype);
+    const int unit=safeType(rt->dtype).unit;
+    const U64 rowBytes=U64(binding.hidden)*U64(unit);
+    require(rowBytes*U64(binding.count)==rt->bytes,"Router row bytes disagree with shape");
+    require(U64(calibratedRowBytes.size())==rowBytes,"Calibrated router row byte length disagrees with target router geometry/dtype");
+    for(int j=0;j<binding.hidden;++j){
+        const double v=decode(reinterpret_cast<const uchar*>(calibratedRowBytes.constData()+j*unit),rt->dtype);
+        require(std::isfinite(v),"Calibrated router row contains non-finite value");
+    }
+    const U64 targetOffset=rt->offset+U64(slot)*rowBytes;
+    require(targetOffset<=m.fileBytes&&rowBytes<=m.fileBytes-targetOffset,"Calibrated router row offset outside file");
+    const Spec rowSpec{"router.weight",rt->dtype,{U64(binding.hidden)},rowBytes,targetOffset,{}};
+    const QString beforeSha=hashSegment(src,targetOffset,rowBytes,&rowSpec,nullptr,pg,"Reading target router row");
+    const QString afterSha=digest(calibratedRowBytes);
+
+    auto readBoundString=[&](const QString&primary,const QString&alias,const QString&err)->QString{
+        const bool hasPrimary=calibrationReceipt.contains(primary);
+        const bool hasAlias=!alias.isEmpty()&&calibrationReceipt.contains(alias);
+        require(hasPrimary||hasAlias,err);
+        QString val;
+        if(hasPrimary){require(calibrationReceipt.value(primary).isString(),err);val=calibrationReceipt.value(primary).toString();}
+        if(hasAlias){
+            require(calibrationReceipt.value(alias).isString(),err);
+            const QString aliasVal=calibrationReceipt.value(alias).toString();
+            if(hasPrimary)require(val==aliasVal,err);
+            else val=aliasVal;
+        }
+        require(!val.isEmpty(),err);
+        return val;
+    };
+    auto requireExactInt=[&](const QString&key,int expectedVal,const QString&err){
+        require(calibrationReceipt.contains(key)&&calibrationReceipt.value(key).isDouble(),err);
+        const double rawVal=calibrationReceipt.value(key).toDouble(-1);
+        require(std::isfinite(rawVal)&&std::floor(rawVal)==rawVal&&rawVal==double(expectedVal),err);
+    };
+    require(readBoundString("sourceSHA256","sourceSha256","Calibration receipt must bind sourceSHA256")==binding.sha,
+            "Calibration receipt sourceSHA256 does not match target checkpoint");
+    requireExactInt("layerIndex",binding.layer,"Calibration receipt layerIndex does not match target layer");
+    requireExactInt("targetExpertIndex",slot,"Calibration receipt targetExpertIndex does not match target slot");
+    require(readBoundString("beforeRowSha256","beforeRowSHA256","Calibration receipt must bind beforeRowSha256")==beforeSha,
+            "Calibration receipt beforeRowSha256 does not match target router row");
+    require(readBoundString("afterRowSha256","afterRowSHA256","Calibration receipt must bind afterRowSha256")==afterSha,
+            "Calibration receipt afterRowSha256 does not match calibrated router row bytes");
+    require(calibrationReceipt.value("activationProvenance").isString(),"Calibration receipt must record activationProvenance");
+    const QString provenance=calibrationReceipt.value("activationProvenance").toString().trimmed();
+    require(!provenance.isEmpty()&&provenance!="none"&&provenance!="unrecorded",
+            "Calibration receipt must record authentic activationProvenance");
+    require(calibrationReceipt.value("ridgeLambda").isDouble(),"Calibration receipt must record positive ridgeLambda");
+    const double lam=calibrationReceipt.value("ridgeLambda").toDouble(0);
+    require(std::isfinite(lam)&&lam>0,"Calibration receipt ridgeLambda must be finite and positive");
+    if(calibrationReceipt.contains("routerTensorName")&&!calibrationReceipt.value("routerTensorName").isNull()){
+        require(calibrationReceipt.value("routerTensorName").isString()&&calibrationReceipt.value("routerTensorName").toString()==rt->name,
+                "Calibration receipt routerTensorName does not match target router tensor");
+    }
+    if(calibrationReceipt.contains("routerDtype")&&!calibrationReceipt.value("routerDtype").isNull()){
+        require(calibrationReceipt.value("routerDtype").isString()&&calibrationReceipt.value("routerDtype").toString()==rt->dtype,
+                "Calibration receipt routerDtype does not match target router dtype");
+    }
+    if(calibrationReceipt.contains("hiddenDim")&&!calibrationReceipt.value("hiddenDim").isNull()){
+        requireExactInt("hiddenDim",binding.hidden,"Calibration receipt hiddenDim does not match target router hidden dimension");
+    }
+    if(calibrationReceipt.contains("sampleCount")&&!calibrationReceipt.value("sampleCount").isNull()){
+        require(calibrationReceipt.value("sampleCount").isDouble(),"Calibration receipt sampleCount must be a positive integer");
+        const double sc=calibrationReceipt.value("sampleCount").toDouble(0);
+        require(std::isfinite(sc)&&std::floor(sc)==sc&&sc>=1,"Calibration receipt sampleCount must be a positive integer");
+    }
+
+    RouterRowStagePlan p;
+    p.sourceSha=binding.sha;p.layer=binding.layer;p.slot=slot;p.hidden=binding.hidden;
+    p.tensorName=rt->name;p.dtype=rt->dtype;p.targetOffset=targetOffset;p.rowBytes=rowBytes;
+    p.protectedBytes=m.fileBytes-rowBytes;p.beforeRowSha=beforeSha;p.afterRowSha=afterSha;
+    p.activationProvenance=provenance;p.ridgeLambda=lam;
+    const auto optRate=[&](const QString&k,double&dst){
+        if(calibrationReceipt.contains(k)&&!calibrationReceipt.value(k).isNull()){
+            require(calibrationReceipt.value(k).isDouble(),"Calibration receipt metric "+k+" must be a finite rate in [0,1]");
+            const double v=calibrationReceipt.value(k).toDouble(-1);
+            require(std::isfinite(v)&&v>=0&&v<=1,"Calibration receipt metric "+k+" must be a finite rate in [0,1]");
+            dst=v;
+        }
+    };
+    optRate("preTopKOccupancy",p.preTopKOccupancy);
+    optRate("postTopKOccupancy",p.postTopKOccupancy);
+    optRate("preMeanSoftmaxMass",p.preMeanSoftmaxMass);
+    optRate("postMeanSoftmaxMass",p.postMeanSoftmaxMass);
+    p.review=QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(p.json()).toJson(QJsonDocument::Compact),QCryptographicHash::Sha256).toHex());
+    if(destination.isEmpty())return p;
+    require(!expected.isEmpty()&&p.review==expected,"Router calibration plan changed; review again before staging");
+    require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new SafeTensors output, never an existing file");
+    QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-router-row-XXXXXX");
+    require(stage.open(),"Cannot create private router row stage");
+    struct Gap{U64 pos,len;QString digest;};QVector<Gap> gaps;
+    auto keep=[&](U64 start,U64 length){if(length)gaps<<Gap{start,length,hashSegment(src,start,length,nullptr,&stage,pg,"Copying unmodified tensor bytes")};};
+    keep(0,targetOffset);
+    require(stage.write(calibratedRowBytes)==calibratedRowBytes.size(),"Cannot write calibrated router row bytes");
+    keep(targetOffset+rowBytes,m.fileBytes-(targetOffset+rowBytes));
+    require(U64(src.size())==m.fileBytes&&hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Rechecking original checkpoint")==binding.sha,"Checkpoint changed during router row staging");
+    require(stage.flush()&&U64(stage.size())==m.fileBytes,"Incomplete router row stage output");
+    const auto stagedPath=stage.fileName();stage.close();
+    {
+        QFile verify(stagedPath);require(verify.open(QIODevice::ReadOnly),"Cannot reopen calibrated router stage");
+        auto parsed=readModelOpen(verify,stagedPath,pg);
+        require(parsed.headerHash==m.headerHash&&parsed.format==m.format,"Staged router file header changed");
+        for(const auto&g:gaps){
+            require(hashSegment(verify,g.pos,g.len,nullptr,nullptr,pg,"Verifying untouched bytes")==g.digest&&
+                    hashSegment(src,g.pos,g.len,nullptr,nullptr,pg,"Comparing original untouched bytes")==g.digest,
+                    "Unrelated tensor or header changed");
+        }
+        require(hashSegment(verify,targetOffset,rowBytes,&rowSpec,nullptr,pg,"Verifying calibrated router row readback")==afterSha,
+                "Incorrect calibrated router row bytes");
+        p.outputSha=hashSegment(verify,0,m.fileBytes,nullptr,nullptr,pg,"Hashing staged router checkpoint");
+    }
+    report(pg,"Committing calibrated router checkpoint",1,1);
+    require(!QFileInfo::exists(destination)&&stage.rename(destination),"Cannot commit a new router output without overwriting");
+    stage.setAutoRemove(false);p.output=destination;return p;
+}
