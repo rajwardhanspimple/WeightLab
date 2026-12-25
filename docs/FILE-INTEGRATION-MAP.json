@@ -10894,8 +10894,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 18885,
-          "sha": "8e259f101254c2e913ffb2fb6f20707aba42cff4"
+          "size": 27947,
+          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba"
         }
       ]
     },
@@ -10911,8 +10911,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 100276,
-          "sha": "45fe5b174541d651d99b8908b372c3dc3ee21111"
+          "size": 100754,
+          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa"
         }
       ]
     },

@@ -297,7 +297,48 @@ function decodeProbeRowSlice(
   return decodeTensorBytesToFloat32(bytes, dtype, wantCols, wantCols);
 }
 
-async function readRowStridedMatrixHead(params: {
+/**
+ * Selects up to 4 evenly spaced contiguous index bands across `[0..total)` that always
+ * include index `0` and index `total - 1` (when `origin === 0`). Used for both row and
+ * column axes in `readRowStridedMatrixHead` so `gate`/`up` rows match `down` columns
+ * (hidden axis) and `gate`/`up` columns match `down` rows (model-dimension axis).
+ */
+export function selectBandIndices(total: number, count: number, origin = 0): number[] {
+  if (total <= 0 || count <= 0) return [];
+  if (count >= total) return Array.from({ length: total }, (_, i) => i);
+  if (count <= 1) {
+    const normalized = ((origin % total) + total) % total;
+    return [normalized];
+  }
+  const numBands = Math.min(4, count);
+  const baseSize = Math.floor(count / numBands);
+  const rem = count % numBands;
+  const idx: number[] = [];
+  let nextMin = 0;
+  let remaining = count;
+  for (let b = 0; b < numBands; b++) {
+    const bandSize = baseSize + (b < rem ? 1 : 0);
+    const maxStart = total - bandSize;
+    const targetStart =
+      b === 0
+        ? 0
+        : b === numBands - 1
+          ? maxStart
+          : Math.round((b * maxStart) / (numBands - 1));
+    const start = Math.max(nextMin, Math.min(total - remaining, targetStart));
+    for (let r = 0; r < bandSize; r++) {
+      idx.push(start + r);
+    }
+    nextMin = start + bandSize;
+    remaining -= bandSize;
+  }
+  const normalizedOrigin = ((origin % total) + total) % total;
+  return normalizedOrigin > 0
+    ? idx.map((v) => (v + normalizedOrigin) % total).sort((a, b) => a - b)
+    : idx;
+}
+
+export async function readRowStridedMatrixHead(params: {
   tensor: TensorRecord;
   baseRelByteOffset: number;
   sliceByteLength: number;
@@ -307,6 +348,8 @@ async function readRowStridedMatrixHead(params: {
   wantCols: number;
   startRow?: number;
   startCol?: number;
+  rowIndices?: number[];
+  colIndices?: number[];
   readRange: (relStart: number, byteLen: number) => Promise<Uint8Array>;
 }): Promise<Float32Array> {
   const {
@@ -340,48 +383,19 @@ async function readRowStridedMatrixHead(params: {
   const actualCols = Math.min(wantCols, elemsPerRow);
   if (actualRows <= 0 || actualCols <= 0) return out;
 
-  // Evenly-spaced (linspace) column indices over the FULL row width, and 4 evenly-spaced
-  // contiguous row bands over [0..totalRows) that always cover row 0 and row totalRows - 1
-  // (4x4 = 16 rows for gate/up, 4x8 = 32 rows for down). Contiguous bands coalesce into
+  // Share the same 4-band contiguous index selection across both row and column axes so
+  // gate/up rows align 1:1 with down columns (hidden neuron axis) and gate/up columns
+  // align 1:1 with down rows (model-dimension axis). Contiguous row bands coalesce into
   // ~4-4.5 KiB reads without pulling wasted inter-row gaps.
-  const linspaceIdx = (total: number, count: number, origin: number): number[] => {
-    if (count >= total) return Array.from({ length: total }, (_, i) => i);
-    if (count <= 1) return [Math.max(0, Math.min(total - 1, origin))];
-    const idx: number[] = [];
-    for (let i = 0; i < count; i++) {
-      idx.push(Math.round((i * (total - 1)) / (count - 1)));
-    }
-    return origin > 0 ? idx.map((v) => (v + origin) % total).sort((a, b) => a - b) : idx;
-  };
-  const selectBandRowIndices = (total: number, count: number, origin: number): number[] => {
-    if (count >= total) return Array.from({ length: total }, (_, i) => i);
-    if (count <= 1) return [Math.max(0, Math.min(total - 1, origin))];
-    const numBands = Math.min(4, count);
-    const baseSize = Math.floor(count / numBands);
-    const rem = count % numBands;
-    const idx: number[] = [];
-    let nextMinRow = 0;
-    let remainingRows = count;
-    for (let b = 0; b < numBands; b++) {
-      const bandSize = baseSize + (b < rem ? 1 : 0);
-      const maxStart = total - bandSize;
-      const targetStart =
-        b === 0
-          ? 0
-          : b === numBands - 1
-            ? maxStart
-            : Math.round((b * maxStart) / (numBands - 1));
-      const start = Math.max(nextMinRow, Math.min(total - remainingRows, targetStart));
-      for (let r = 0; r < bandSize; r++) {
-        idx.push(start + r);
-      }
-      nextMinRow = start + bandSize;
-      remainingRows -= bandSize;
-    }
-    return origin > 0 ? idx.map((v) => (v + origin) % total).sort((a, b) => a - b) : idx;
-  };
-  const rowIndices = selectBandRowIndices(totalRows, actualRows, Math.max(0, params.startRow ?? 0) % totalRows);
-  const colIndices = linspaceIdx(elemsPerRow, actualCols, Math.max(0, params.startCol ?? 0) % elemsPerRow);
+  const rowIndices =
+    params.rowIndices && params.rowIndices.length > 0
+      ? params.rowIndices.filter((r) => r >= 0 && r < totalRows).slice(0, actualRows)
+      : selectBandIndices(totalRows, actualRows, Math.max(0, params.startRow ?? 0) % totalRows);
+  const colIndices =
+    params.colIndices && params.colIndices.length > 0
+      ? params.colIndices.filter((c) => c >= 0 && c < elemsPerRow).slice(0, actualCols)
+      : selectBandIndices(elemsPerRow, actualCols, Math.max(0, params.startCol ?? 0) % elemsPerRow);
+  if (rowIndices.length === 0 || colIndices.length === 0) return out;
   const firstCol = colIndices[0];
   const lastCol = colIndices[colIndices.length - 1];
 
@@ -1036,7 +1050,7 @@ export async function evaluateLayerExpertsKL(params: {
       totalMatrixWeightsPerProjection,
       coveragePct,
       isSyntheticStimulus: true,
-      methodologyNote: `Submatrix SwiGLU probe over ${PROBE_TOKENS} synthetic PRNG+sine vectors and an evenly-spaced ${PROBE_HIDDEN}×${PROBE_DIM} (${PROBE_WEIGHT_COUNT}-weight, ${coveragePct}% of ${totalMatrixWeightsPerProjection.toLocaleString()}) linspace sample per projection — heuristic relative drift proxy, not a full-matrix token-corpus forward pass. Evidence class: synthetic (deterministic PRNG+sine probes through real weights; not calibrated token activations).`,
+      methodologyNote: `Submatrix SwiGLU probe over ${PROBE_TOKENS} synthetic PRNG+sine vectors and a ${PROBE_HIDDEN}×${PROBE_DIM} (${PROBE_WEIGHT_COUNT}-weight, ${coveragePct}% of ${totalMatrixWeightsPerProjection.toLocaleString()}) 4-band contiguous sample using shared hidden and model-dimension index sets across gate, up, and down projections — heuristic relative drift proxy, not a full-matrix token-corpus forward pass. Evidence class: synthetic (deterministic PRNG+sine probes through real weights; not calibrated token activations).`,
     },
     experts: metrics,
     expertByIndex,
