@@ -23,7 +23,7 @@ static_assert(halfWord(0x387fc000)==0x03ff&&halfWord(0x38800000)==0x0400);
 static_assert(halfWord(0x477fe000)==0x7bff&&halfWord(0x477ff000)==0x7c00);
 struct NumericCopy{QString hash;double maxError=0;U64 rounded=0;bool overflow=false;};
 NumericCopy convertProjection(QFile&input,const Tensor&t,const Spec&dst,const QString&sourceDigest,
-        QIODevice*out,const Progress&progress){
+        QIODevice*out,const Progress&progress,QCryptographicHash*secondary=nullptr){
     constexpr U64 limit=32*MiB;
     require(t.bytes<=limit&&dst.size<=limit,"Canonical conversion limit: 32 MiB per projection");
     const int from=safeType(t.dtype).unit,to=safeType(dst.dtype).unit;
@@ -34,7 +34,7 @@ NumericCopy convertProjection(QFile&input,const Tensor&t,const Spec&dst,const QS
     report(progress,phase,0,total);
     for(U64 pos=0;pos<total;){
         const int count=int(qMin<U64>(total-pos,32768));
-        const QByteArray in=input.read(count*from);require(in.size()==count*from,"Truncated source projection");oldHash.addData(in);
+        const QByteArray in=input.read(count*from);require(in.size()==count*from,"Truncated source projection");noteRead(input,U64(in.size()));oldHash.addData(in);noteSha(U64(in.size()));
         QByteArray converted(count*to,Qt::Uninitialized);auto*w=reinterpret_cast<uchar*>(converted.data());
         const auto*r=reinterpret_cast<const uchar*>(in.constData());
         for(int i=0;i<count;++i){
@@ -47,7 +47,7 @@ NumericCopy convertProjection(QFile&input,const Tensor&t,const Spec&dst,const QS
             const double err=std::abs(y-x);result.maxError=qMax(result.maxError,err);
             if(err!=0)++result.rounded;
         }
-        newHash.addData(converted);if(out)require(out->write(converted)==converted.size(),"Cannot stage numeric projection");
+        newHash.addData(converted);noteSha(U64(converted.size()));if(secondary){secondary->addData(converted);noteSha(U64(converted.size()));}if(out){require(out->write(converted)==converted.size(),"Cannot stage numeric projection");noteWrite(U64(converted.size()));}
         pos+=count;report(progress,phase,pos,total);
     }
     require(QString::fromLatin1(oldHash.result().toHex())==sourceDigest,"Archive projection changed since verification");

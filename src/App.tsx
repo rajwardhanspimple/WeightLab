@@ -12,10 +12,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { DistributionView } from './components/DistributionView';
-import { HeatmapCanvas } from './components/HeatmapCanvas';
 import { LeftExplorer } from './components/LeftExplorer';
-import { NumericGrid } from './components/NumericGrid';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
@@ -23,7 +20,16 @@ import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
-// Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, and export modal.
+// Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
+const DistributionView = lazy(() =>
+  import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
+);
+const HeatmapCanvas = lazy(() =>
+  import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
+);
+const NumericGrid = lazy(() =>
+  import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })),
+);
 const LocalPhysicalMoEEntry=lazy(()=>import('./components/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
 const MoEWorkspace = lazy(() =>
   import('./components/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
