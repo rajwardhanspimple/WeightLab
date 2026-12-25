@@ -13,8 +13,10 @@ import {
   TensorVolumeBox,
 } from '../core/binary3DLayout';
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
+import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
+import { useContrastRevision } from '../state/useContrastMode';
 import { ActionButton, ChipButton, IconButton } from './ui';
 
 interface Scene3DModelProps {
@@ -90,6 +92,8 @@ function createTextLabelSprite(
   isHighlight: boolean,
   maxAnisotropy: number,
   centered = false,
+  mutedColor = '#94A3B8',
+  onTintColor = '#CBD5E1',
 ): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
@@ -102,11 +106,11 @@ function createTextLabelSprite(
     const x = centered ? canvas.width * 0.5 : 14;
     const titleSize = title.length > 34 ? 26 : 32;
     ctx.font = `700 ${titleSize}px ui-monospace, "JetBrains Mono", Consolas, monospace`;
-    ctx.fillStyle = isHighlight ? '#22D3EE' : '#94A3B8';
+    ctx.fillStyle = isHighlight ? '#22D3EE' : mutedColor;
     ctx.fillText(title, x, 36, canvas.width - 28);
 
     ctx.font = '500 22px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#CBD5E1' : '#64748B';
+    ctx.fillStyle = isHighlight ? onTintColor : mutedColor;
     ctx.fillText(subtitle, x, 76, canvas.width - 28);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -701,6 +705,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     };
   }, []);
 
+  const contrastRevision = useContrastRevision();
+
   // Reframe camera cleanly when switching layout mode, 3D shape, exact LOD scope, or checkpoint model
   useEffect(() => {
     sceneApiRef.current?.setCameraPreset('iso', layoutMode);
@@ -710,7 +716,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, atlasTex, conduitGroup, tickGroup, plateGroup, labelGroup, grid, requestRender, maxAnisotropy } = api;
+    const { scene, atlasTex, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
 
     if (api.glyphMesh) {
       scene.remove(api.glyphMesh);
@@ -744,12 +750,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
       child.geometry?.dispose();
       (child.material as THREE.Material)?.dispose();
-    }
-    while (labelGroup.children.length > 0) {
-      const child = labelGroup.children.pop() as THREE.Sprite;
-      const mat = child.material as THREE.SpriteMaterial;
-      mat.map?.dispose();
-      mat.dispose();
     }
 
     const bnd = sceneData.sceneBounds;
@@ -947,10 +947,36 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       }
     }
 
-    // 5. Floating text-only margin & section headers
+    requestRender();
+  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, spread]);
+
+  // 5. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api) return;
+    const { labelGroup, maxAnisotropy, requestRender } = api;
+
+    while (labelGroup.children.length > 0) {
+      const child = labelGroup.children.pop() as THREE.Sprite;
+      const mat = child.material as THREE.SpriteMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    }
+
+    const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
+    const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
+
     for (const lbl of sceneData.labels) {
       const isCentered = layoutMode === 'tensor-cube' || Boolean(lbl.scale);
-      const sprite = createTextLabelSprite(lbl.text, lbl.subtext, Boolean(lbl.isHighlight), maxAnisotropy, isCentered);
+      const sprite = createTextLabelSprite(
+        lbl.text,
+        lbl.subtext,
+        Boolean(lbl.isHighlight),
+        maxAnisotropy,
+        isCentered,
+        mutedColor,
+        onTintColor,
+      );
       sprite.position.set(lbl.position[0], lbl.position[1], lbl.position[2]);
       if (layoutMode === 'tensor-cube') {
         sprite.scale.set(9.4, 1.38, 1);
@@ -961,7 +987,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     }
 
     requestRender();
-  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, spread]);
+  }, [sceneData.labels, layoutMode, contrastRevision]);
 
   const activeVolume = useMemo(
     () => sceneData.volumes.find((v) => v.tensor.name === selectedTensorName) ?? null,
@@ -995,16 +1021,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Minimal top-left HUD readout (no blur over WebGL) */}
-      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono text-[#94A3B8]">
+      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono text-text-muted">
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
-          <span className="text-[#475569]">·</span>
+          <span className="text-text-muted">·</span>
           <span className="text-[#22D3EE] tabular-nums">
             {sceneData.isWmapDerived?`${sceneData.glyphCount.toLocaleString()} derived glyphs`:`${sceneData.glyphCount.toLocaleString()} / ${sceneData.glyphDenominator.toLocaleString()} (${pctLabel})` }
           </span>
         </div>
-        <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
+        <div className="text-[10px] text-text-muted mt-0.5 tabular-nums">
           {layoutLabel} · {activeShapeLabel} · {glyphLabel} · {sceneData.isWmapDerived?'derived tiles':sceneData.glyphUnit}
           {sceneData.totalExactPages>1?` · positions [${sceneData.exactWindowStart.toLocaleString()}..${sceneData.exactWindowEnd.toLocaleString()})`:''}
         </div>
@@ -1016,7 +1042,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
       {/* Hover / Active tensor volumetric readout */}
       {(hovered || activeVolume) && (
-        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-[#1E293B] rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
           {(() => {
             const target = hovered ?? activeVolume!;
             const t = target.tensor;
@@ -1042,7 +1068,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       )}
 
       {/* Unified collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-[#1E293B] rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
         <IconButton
           onClick={() => setDockExpanded((v) => !v)}
           className="text-[#94A3B8] hover:text-[#F8FAFC]"
@@ -1055,7 +1081,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         {dockExpanded && (
           <>
             <span className="w-px h-3.5 bg-[#1E293B] shrink-0" />
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0" role="group" aria-label="Binary 3D placement layout">
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5 shrink-0" role="group" aria-label="Binary 3D placement layout">
               {(
                 [
                   { id: 'architecture', label: 'Stack' },
@@ -1085,7 +1111,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Choose 3D model geometry shape"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1099,7 +1125,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               title="Exact LOD scope (zero averaging)"
               value={lodScope}
               onChange={(e) => setLodScope(e.target.value as BinaryLodScope)}
-              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="all">Full</option>
               <option value="exact-layer">Physical group</option>
@@ -1107,7 +1133,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
             </select>
 
             {sceneData.totalExactPages > 1 && (
-              <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
+              <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 font-mono text-[10px] tabular-nums">
                 <IconButton
                   aria-label="Previous exact page"
                   disabled={exactPage <= 0}
@@ -1130,7 +1156,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               </div>
             )}
 
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-[#1E293B] rounded p-0.5 shrink-0" role="group" aria-label="3D text weight representation">
+            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5 shrink-0" role="group" aria-label="3D text weight representation">
               {(
                 [
                   { id: 'bits', label: '0/1' },
@@ -1195,7 +1221,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
               aria-label="3D text color encoding"
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value as BinaryColorMode)}
-              className="min-h-6 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
+              className="min-h-6 bg-[#141B29] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0"
             >
               <option value="role">Role</option>
               <option value="magnitude">RMS</option>

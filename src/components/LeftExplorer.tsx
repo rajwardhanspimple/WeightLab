@@ -114,12 +114,12 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`w-[292px] shrink-0 bg-[#0E131D] border-r border-[#1E293B] flex flex-col min-h-0 select-none ${
+      className={`w-[292px] shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
         isDragging ? 'ring-1 ring-inset ring-[#06B6D4]' : ''
       }`}
     >
       {/* Model Selector & File Loader */}
-      <div className="p-3.5 border-b border-[#1E293B] space-y-2.5">
+      <div className="p-3.5 border-b border-border-subtle space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
             Active Checkpoint
@@ -155,7 +155,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             const val = e.target.value;
             if (val !== 'custom') switchDemo(val as DemoModelId);
           }}
-          className="w-full bg-[#07090E] border border-[#1E293B] rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
+          className="w-full bg-[#07090E] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
         >
           {DEMO_FIXTURES.map((f) => (
             <option key={f.id} value={f.id}>
@@ -188,7 +188,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               placeholder="HF repo: owner/model"
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-[#475569] focus:border-[#06B6D4] focus:outline-none"
+              className="w-full bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
             />
           </div>
           <ActionButton
@@ -236,7 +236,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
 
       {/* Read-only stored segment map */}
       {model && byteMapScope && model.byteMapSegments.length > 0 && (
-        <div className="border-b border-[#1E293B]">
+        <div className="border-b border-border-subtle">
           <button
             type="button"
             onClick={() => setShowByteMap((v) => !v)}
@@ -244,7 +244,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
           >
             <span>{byteMapScope.heading}</span>
-            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" /> : <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />}
+            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
           </button>
           {showByteMap && activeSeg && (
             <div className="px-3.5 pb-3 space-y-2">
@@ -253,7 +253,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               <div
                 aria-hidden="true"
                 data-testid="byte-map-schematic-bar"
-                className="h-5 w-full bg-[#07090E] border border-[#1E293B] rounded-sm flex overflow-hidden cursor-pointer"
+                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden cursor-pointer"
               >
                 {byteMapSegments.map((seg, idx) => {
                   const pct = Math.max(0.6, (seg.byteLength / Math.max(1, model.byteSize)) * 100);
@@ -343,16 +343,16 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {model&&<PhysicalLayerGrid modelId={model.id} tensors={model.tensors} selectedTensorName={selectedTensorName} selectTensor={selectTensor} modifiedTensorNames={modifiedTensorNames}/>}
 
       {/* Tensor Search & Filter Controls */}
-      <div className="p-3 border-b border-[#1E293B] space-y-2">
+      <div className="p-3 border-b border-border-subtle space-y-2">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
-            className="w-full bg-[#07090E] border border-[#1E293B] rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-[#64748B] focus:border-[#06B6D4] focus:outline-none"
+            className="w-full bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -360,7 +360,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             aria-label="Filter by data type"
             value={dtypeFilter}
             onChange={(e) => setDtypeFilter(e.target.value)}
-            className="flex-1 bg-[#07090E] border border-[#1E293B] rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
+            className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
           >
             <option value="ALL">All Types ({model?.tensors.length ?? 0})</option>
             {dtypes.map((d) => (
@@ -375,7 +375,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             className={`text-[11px] font-sans font-medium ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                : 'bg-[#07090E] border-[#1E293B] text-[#94A3B8] hover:text-[#E2E8F0]'
+                : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
             }`}
           >
             Edited ({modifiedTensorNames.size})
@@ -398,7 +398,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               className={`px-1 ${
                 roleCategory === cat.id
                   ? ''
-                  : 'bg-[#07090E] border-[#1E293B] text-[#94A3B8] hover:text-[#E2E8F0]'
+                  : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat.label}
@@ -411,7 +411,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       <div className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60" role="listbox" aria-label="Model tensors">
         {filteredTensors.length === 0 ? (
           <div className="p-6 text-center space-y-2">
-            <FolderOpen className="w-5 h-5 text-[#475569] mx-auto" aria-hidden="true" />
+            <FolderOpen className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
           </div>
         ) : (
@@ -447,7 +447,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#64748B]">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
                   <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
                   <span aria-hidden="true">·</span>
                   <span>[{t.logicalShape.join('×')}]</span>

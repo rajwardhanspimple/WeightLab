@@ -229,7 +229,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
   return (
     <div className="space-y-3" data-testid="moex-extractor-panel">
       {/* Compact Sub-View Switcher */}
-      <div className="grid grid-cols-4 gap-1 p-1 rounded bg-[#07090E] border border-[#1E293B]">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded bg-[#07090E] border border-border-subtle">
         <button
           type="button"
           onClick={() => setSubTab('extract')}
@@ -303,7 +303,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
 
           {/* Auto-Detected + Universal 8-Family MoE Selector */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#E2E8F0] font-semibold">MoE Architecture Family</span>
               <span className="text-[10px] text-[#22D3EE]">
@@ -315,7 +315,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
               aria-label="Target MoE family taxonomy for .moex archive"
               value={selectedFamily}
               onChange={(e) => setSelectedFamily(e.target.value as MoEFamilyId)}
-              className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+              className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
             >
               {MOE_FAMILY_TAXONOMY.map((fam) => (
                 <option key={fam.id} value={fam.id}>
@@ -327,7 +327,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
             <p className="text-[11px] text-[#94A3B8] leading-snug">{familySpec.definingCombination}</p>
 
             {/* Family-Specific Routing Parameter Controls */}
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#1E293B]/80">
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle/80">
               {(selectedFamily === 'topk_token_choice' || selectedFamily === 'expert_choice') && (
                 <label className="space-y-1">
                   <span className="text-[10px] font-mono text-[#94A3B8]">Capacity Factor</span>
@@ -338,7 +338,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     max="4.0"
                     value={capacityFactor}
                     onChange={(e) => setCapacityFactor(Number(e.target.value) || 1.25)}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                 </label>
               )}
@@ -352,7 +352,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     max="32"
                     value={slotsPerExpert}
                     onChange={(e) => setSlotsPerExpert(Number(e.target.value) || 4)}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                 </label>
               )}
@@ -366,7 +366,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     max="8"
                     value={sharedExpertCount}
                     onChange={(e) => setSharedExpertCount(Number(e.target.value) || 2)}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                 </label>
               )}
@@ -381,7 +381,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     max="1.0"
                     value={depthCapacityRatio}
                     onChange={(e) => setDepthCapacityRatio(Number(e.target.value) || 0.5)}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                 </label>
               )}
@@ -396,7 +396,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     step="4"
                     value={loraRank}
                     onChange={(e) => setLoraRank(Number(e.target.value) || 16)}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
                   />
                 </label>
               )}
@@ -407,7 +407,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   <select
                     value={modalityTag}
                     onChange={(e) => setModalityTag(e.target.value as 'text' | 'vision' | 'audio' | 'cross_modal')}
-                    className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                    className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
                   >
                     <option value="cross_modal">Cross-Modal</option>
                     <option value="vision">Vision</option>
@@ -419,7 +419,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
 
               <div className="space-y-1">
                 <span className="text-[10px] font-mono text-[#94A3B8]">Routing Mode</span>
-                <div className="px-2 py-1 rounded bg-[#141B29]/70 border border-[#1E293B] text-[11px] font-mono text-[#CBD5E1] truncate">
+                <div className="px-2 py-1 rounded bg-[#141B29]/70 border border-border-subtle text-[11px] font-mono text-[#CBD5E1] truncate">
                   {familySpec.defaultRouting}
                 </div>
               </div>
@@ -427,7 +427,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
 
           {/* Extraction Scope & Payload Options */}
-          <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span className="text-[#E2E8F0] font-semibold">Extraction Scope · blk.{selectedLayer}</span>
               <span className="text-[10px] text-[#94A3B8] tabular-nums">
@@ -450,7 +450,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   className={`px-2 py-1.5 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
                     scope === id
                       ? 'bg-[#06B6D4]/20 border-[#06B6D4]/50 text-[#22D3EE]'
-                      : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {label}
@@ -467,7 +467,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   type="text"
                   value={rangeText}
                   onChange={(e) => setRangeText(e.target.value)}
-                  className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2.5 py-1 text-xs font-mono text-[#F8FAFC]"
+                  className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1 text-xs font-mono text-[#F8FAFC]"
                 />
               </label>
             )}
@@ -518,18 +518,18 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
 
           {/* Binary Wire Structure Summary */}
-          <div className="p-2.5 rounded border border-[#1E293B] bg-[#0B0F17] text-[10px] font-mono text-[#94A3B8] space-y-1">
+          <div className="p-2.5 rounded border border-border-subtle bg-[#0B0F17] text-[10px] font-mono text-[#94A3B8] space-y-1">
             <div className="text-[#CBD5E1] font-semibold">MOEX v1 Binary Wire Layout</div>
             <div className="grid grid-cols-3 gap-1 text-center">
-              <div className="p-1.5 rounded bg-[#141B29] border border-[#1E293B]">
+              <div className="p-1.5 rounded bg-[#141B29] border border-border-subtle">
                 <div className="text-[#22D3EE]">64B Header</div>
                 <div className="text-[9px]">Magic + SHA-256</div>
               </div>
-              <div className="p-1.5 rounded bg-[#141B29] border border-[#1E293B]">
+              <div className="p-1.5 rounded bg-[#141B29] border border-border-subtle">
                 <div className="text-[#D8B4FE]">JSON Manifest</div>
                 <div className="text-[9px]">8-Family Routing</div>
               </div>
-              <div className="p-1.5 rounded bg-[#141B29] border border-[#1E293B]">
+              <div className="p-1.5 rounded bg-[#141B29] border border-border-subtle">
                 <div className="text-[#34D399]">64B Raw Payload</div>
                 <div className="text-[9px]">0-Bit-Loss Bytes</div>
               </div>
@@ -548,7 +548,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
             >
               <Upload className="w-3 h-3" />
               <span>Open .moex File</span>
@@ -563,7 +563,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
 
           {vaultEntries.length === 0 ? (
-            <div className="p-4 rounded border border-dashed border-[#1E293B] bg-[#0B0F17] text-center space-y-2">
+            <div className="p-4 rounded border border-dashed border-border-subtle bg-[#0B0F17] text-center space-y-2">
               <div className="text-xs font-mono text-[#94A3B8]">
                 No .moex expert archives in vault yet.
               </div>
@@ -593,7 +593,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                       className={`w-full text-left px-2.5 py-1.5 rounded border text-[11px] font-mono flex items-center justify-between gap-2 cursor-pointer ${
                         isSel
                           ? 'bg-[#141B29] border-[#10B981]/55 text-[#F8FAFC]'
-                          : 'bg-[#0B0F17] border-[#1E293B] text-[#94A3B8] hover:text-[#E2E8F0]'
+                          : 'bg-[#0B0F17] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
                       }`}
                     >
                       <span className="truncate">{entry.fileName}</span>
@@ -607,7 +607,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
 
               {/* Active .moex Cryptographic Verification & Details */}
               {activeVaultEntry && activeArchiveExpert && (
-                <div className="p-3 rounded border border-[#1E293B] bg-[#0B0F17] space-y-2.5">
+                <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
                   <div
                     className={`px-2.5 py-1.5 rounded border flex items-center justify-between text-[11px] font-mono ${
                       activeVaultEntry.archive.verification.bitExactVerified
@@ -634,26 +634,26 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
 
                   {/* Metadata Summary */}
                   <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
-                    <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">MoE Family</div>
+                    <div className="p-1.5 rounded bg-[#0E131D] border border-border-subtle">
+                      <div className="text-text-muted">MoE Family</div>
                       <div className="text-[#E2E8F0] truncate">
                         {getMoEFamilySpec(activeVaultEntry.archive.manifest.moeFamily).name}
                       </div>
                     </div>
-                    <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">Payload SHA-256</div>
+                    <div className="p-1.5 rounded bg-[#0E131D] border border-border-subtle">
+                      <div className="text-text-muted">Payload SHA-256</div>
                       <div className="text-[#22D3EE] tabular-nums truncate">
                         {activeVaultEntry.archive.manifest.integrity.payloadSha256.slice(0, 16)}…
                       </div>
                     </div>
-                    <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">Source Layout</div>
+                    <div className="p-1.5 rounded bg-[#0E131D] border border-border-subtle">
+                      <div className="text-text-muted">Source Layout</div>
                       <div className="text-[#FDE68A] truncate">
                         {activeVaultEntry.archive.manifest.sourceModel.sourceLayoutStandard}
                       </div>
                     </div>
-                    <div className="p-1.5 rounded bg-[#0E131D] border border-[#1E293B]">
-                      <div className="text-[#64748B]">EXPX→MOEX Schema</div>
+                    <div className="p-1.5 rounded bg-[#0E131D] border border-border-subtle">
+                      <div className="text-text-muted">EXPX→MOEX Schema</div>
                       <div
                         className={
                           activeVaultEntry.archive.verification.schemaValid
@@ -673,7 +673,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     <select
                       value={selectedArchiveExpertIdx}
                       onChange={(e) => setSelectedArchiveExpertIdx(Number(e.target.value))}
-                      className="w-full bg-[#141B29] border border-[#1E293B] rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                      className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
                     >
                       {activeVaultEntry.archive.manifest.experts.map((ex, idx) => (
                         <option key={`${ex.layerIndex}_${ex.expertIndex}_${idx}`} value={idx}>
@@ -688,11 +688,11 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     {activeArchiveExpert.tensors.map((t) => (
                       <div
                         key={t.id}
-                        className="px-2 py-1 rounded bg-[#0E131D] border border-[#1E293B]/80 flex items-center justify-between text-[10px] font-mono"
+                        className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle/80 flex items-center justify-between text-[10px] font-mono"
                       >
                         <div className="min-w-0">
                           <span className="text-[#22D3EE]">{t.role}</span>
-                          <span className="text-[#64748B] ml-1.5">
+                          <span className="text-text-muted ml-1.5">
                             [{t.logicalShape.join('×')}] · {t.dtype}
                           </span>
                         </div>
@@ -734,7 +734,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => triggerBinaryDownload(activeVaultEntry.bytes, activeVaultEntry.fileName)}
-                      className="px-2.5 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Download className="w-3 h-3" />
                       <span>Download .moex</span>
@@ -742,7 +742,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenArchiveInStudio(activeVaultEntry.archive)}
-                      className="px-2.5 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-mono text-[#22D3EE] flex items-center justify-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#22D3EE] flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ExternalLink className="w-3 h-3" />
                       <span>Inspect in Studio</span>
@@ -758,7 +758,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
       {/* SUB-TAB 3: 8-FAMILY UNIVERSAL MOE TAXONOMY & RESEARCH SOURCES */}
       {subTab === 'taxonomy' && (
         <div className="space-y-2" data-testid="moex-taxonomy-list">
-          <div className="px-2.5 py-2 rounded border border-[#1E293B] bg-[#0B0F17] text-[11px] text-[#CBD5E1]">
+          <div className="px-2.5 py-2 rounded border border-border-subtle bg-[#0B0F17] text-[11px] text-[#CBD5E1]">
             <span className="font-semibold text-[#E9D5FF]">Universal 8-Family MoE Support</span> —{' '}
             <span className="font-mono text-[#6EE7B7]">.moex</span> v1 preserves {MOEX_ALIGNMENT}-byte aligned raw
             quantized blocks and family-specific routing descriptors across all eight MoE architectures.
@@ -773,7 +773,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   className={`p-2.5 rounded border space-y-1.5 ${
                     isSelected
                       ? 'border-[#06B6D4]/55 bg-[#0E1624]'
-                      : 'border-[#1E293B] bg-[#0B0F17]'
+                      : 'border-border-subtle bg-[#0B0F17]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -796,7 +796,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     <CheckCircle2 className="w-3 h-3 shrink-0" />
                     <span>{fam.losslessNotes}</span>
                   </div>
-                  <div className="pt-1 border-t border-[#1E293B]/70 space-y-0.5">
+                  <div className="pt-1 border-t border-border-subtle/70 space-y-0.5">
                     {fam.citations.map((c) => (
                       <div key={c.title} className="text-[10px] text-[#94A3B8]">
                         <span className="text-[#A78BFA] font-mono">[{c.venue}]</span> {c.title} — {c.authors} (
@@ -842,7 +842,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     className={`p-2 rounded border space-y-1 text-[10px] font-mono ${
                       isActive
                         ? 'border-[#06B6D4]/55 bg-[#0E1624]'
-                        : 'border-[#1E293B] bg-[#0B0F17]'
+                        : 'border-border-subtle bg-[#0B0F17]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -866,7 +866,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
 
           {/* Formal EXPX -> MOEX JSON Schema Viewer */}
-          <div className="p-2.5 rounded border border-[#1E293B] bg-[#0B0F17] space-y-1.5">
+          <div className="p-2.5 rounded border border-border-subtle bg-[#0B0F17] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono font-semibold text-[#E2E8F0]">
                 schemas/moex.schema.json (Draft 2020-12)
@@ -879,13 +879,13 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   setSchemaCopied(true);
                   setTimeout(() => setSchemaCopied(false), 1800);
                 }}
-                className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[10px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer"
+                className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer"
               >
                 {schemaCopied ? <Check className="w-3 h-3 text-[#34D399]" /> : <Copy className="w-3 h-3" />}
                 <span>{schemaCopied ? 'Copied' : 'Copy JSON'}</span>
               </button>
             </div>
-            <pre className="p-2 rounded bg-[#07090E] border border-[#1E293B] text-[9.5px] font-mono text-[#94A3B8] max-h-[195px] overflow-auto leading-relaxed">
+            <pre className="p-2 rounded bg-[#07090E] border border-border-subtle text-[9.5px] font-mono text-[#94A3B8] max-h-[195px] overflow-auto leading-relaxed">
               {JSON.stringify(MOEX_EXPX_JSON_SCHEMA, null, 2)}
             </pre>
           </div>

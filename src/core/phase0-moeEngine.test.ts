@@ -20,7 +20,7 @@ import { sha256Hex } from './weightMath';
  *  2. adaptOrSpliceExpertBytes crop/zero-pad (no toroidal tiling)
  *  3. transposed [H,E] router overlay scatter to strided column offsets
  *  4. dense-donor down extraction reads true columns for ALL hidden rows
- *  5. coupled sign alignment (one sign per neuron, gate+up+down together)
+ *  5. SwiGLU-preserving sign alignment (up-only dot decision applied to up+down, gate unnegated)
  *  6. transplant combinedSha256 hashes FULL projection bytes
  *  7. honest comments (code fix in moeEngine.ts; no source-grep test by design)
  */
@@ -293,12 +293,11 @@ function buildFabricatedFixture(mode: 'aligned' | 'coupled'): FabricatedFixture 
     }
   }
 
-  // Per-neuron expected coupled signs.
-  // 'aligned': target gate/up == donor gate/up for every neuron -> dot > 0 -> no flip.
-  // 'coupled': k<6 target = -donor (dot < 0 -> flip); k>=6 target gate = -donor gate
-  //   but target up = +100x donor up dominates the COMBINED dot (> 0 -> no flip).
-  //   The k>=6 case distinguishes one combined gate+up sign from independent
-  //   per-projection flips (which would flip gate alone).
+  // Per-neuron expected up/down sign alignment.
+  // 'aligned': target gate/up == donor gate/up for every neuron -> up dot > 0 -> no flip.
+  // 'coupled': k<6 target = -donor (up dot < 0 -> flip up & down, keep gate unnegated);
+  //   k>=6 target gate = -donor gate and target up = +100x donor up (up dot > 0 -> no flip).
+  //   Gate is never negated because SiLU(-z) !== -SiLU(z).
   const expectedSigns: number[] = [];
   for (let k = 0; k < FAB_FFN; k++) {
     expectedSigns.push(mode === 'aligned' ? 1 : k < 6 ? -1 : 1);
@@ -398,7 +397,7 @@ test('Phase 0 fix 4: dense donor down extraction reads true columns for every hi
   );
 });
 
-test('Phase 0 fix 5: coupled sign is one combined gate+up decision per neuron, applied to gate+up+down together', async () => {
+test('Phase 0 fix 5: SwiGLU sign alignment uses up-only dot to flip (up, down) while keeping gate unnegated', async () => {
   const fx = buildFabricatedFixture('coupled');
   const result = await transplantCrossArchExpert({
     donorModel: fx.donorModel,
@@ -417,7 +416,7 @@ test('Phase 0 fix 5: coupled sign is one combined gate+up decision per neuron, a
   for (let k = 0; k < FAB_FFN; k++) {
     const sign = fx.expectedSigns[k];
     for (let h = 0; h < FAB_HIDDEN; h++) {
-      expectedGate[k * FAB_HIDDEN + h] = sign * fx.donorGate[k * FAB_HIDDEN + h];
+      expectedGate[k * FAB_HIDDEN + h] = fx.donorGate[k * FAB_HIDDEN + h];
       expectedUp[k * FAB_HIDDEN + h] = sign * fx.donorUp[k * FAB_HIDDEN + h];
       expectedDown[h * FAB_FFN + k] = sign * fx.donorDown[h * FAB_FFN + k];
     }
@@ -434,9 +433,8 @@ test('Phase 0 fix 5: coupled sign is one combined gate+up decision per neuron, a
   assertAllFinite(up, 'coupled-sign up');
   assertAllFinite(down, 'coupled-sign down');
 
-  // k<6: combined dot < 0 -> gate, up AND down all flipped.
-  // k>=6: up dominates the combined dot -> nothing flipped (independent flips
-  // would have flipped gate alone; down was previously never flipped at all).
+  // k<6: up dot < 0 -> up AND down flipped together, gate stays unnegated to preserve SiLU(g·x).
+  // k>=6: up dot > 0 -> neither up nor down flipped, gate stays unnegated.
   assertFloat32Exact(gate, expectedGate, 'coupled-sign gate');
   assertFloat32Exact(up, expectedUp, 'coupled-sign up');
   assertFloat32Exact(down, expectedDown, 'coupled-sign down');
