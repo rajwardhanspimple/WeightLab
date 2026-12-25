@@ -11081,8 +11081,8 @@
         {
           "path": "src/core/hfProxyCore.test.ts",
           "mode": "100644",
-          "size": 19520,
-          "sha": "ae8ac4435934658a6de4bb56597c6f31c9bf793f"
+          "size": 26796,
+          "sha": "1814d53aa398e74817987ec3b94b986b87920fef"
         }
       ]
     },
@@ -11098,8 +11098,8 @@
         {
           "path": "src/core/hfProxyCore.ts",
           "mode": "100644",
-          "size": 59726,
-          "sha": "fd07322ff1ccfacc364b0114d72f9beb70104ab0"
+          "size": 61104,
+          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
         }
       ]
     },
@@ -12354,14 +12354,14 @@
     {
       "path": "src/core/hfTransport.test.ts",
       "mode": "100644",
-      "size": 3274,
-      "sha": "967ac375fb7692d718fd25d54c202e28b3648824"
+      "size": 4500,
+      "sha": "e6cae8985a025b0e86c277c9d3773d567e65b64b"
     },
     {
       "path": "src/core/hfTransport.ts",
       "mode": "100644",
-      "size": 4022,
-      "sha": "55432f0f13bef9c0e92bf5159559f9e06808fb49"
+      "size": 5150,
+      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
     },
     {
       "path": "src/core/matrixEvidence.test.ts",
