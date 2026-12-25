@@ -182,9 +182,9 @@ test('NumericGrid exposes visible glyphs and aria-label state strings for modifi
     ...editMarkup.matchAll(/<div\b[^>]*data-testid="editable-grid-cell"[^>]*>[\s\S]*?<\/div>/g),
   ].map((m) => m[0]);
   assert.equal(editCells.length, 4);
-  assert.ok(editCells[0].includes('aria-label="Row 0, column 0; 0.9000; modified"'));
+  assert.ok(editCells[0].includes('aria-label="Outer 0, row 0, column 0; Value 0.9000; modified"'));
   assert.ok(editCells[0].includes(VISUAL_ENCODING_TOKENS.modified.glyph));
-  assert.ok(editCells[2].includes('aria-label="Row 1, column 0; 0.3000; blast radius"'));
+  assert.ok(editCells[2].includes('aria-label="Outer 0, row 1, column 0; Value 0.3000; blast radius"'));
   assert.ok(editCells[2].includes(VISUAL_ENCODING_TOKENS.blast_radius.glyph));
 });
 
