@@ -13,6 +13,7 @@
 #include "score-math.hpp"
 #include "quant-lens.hpp"
 #include "transfer-review.hpp"
+#include "basis-alignment.hpp"
 #include <QtCore>
 #include <QtGui/QPixmap>
 #include <QtGui/QScreen>
@@ -155,6 +156,7 @@ void verifyRoleTaxonomy(){
 #include "linked-atlas-tests.inc"
 #include "scope-deck-tests.inc"
 #include "router-bias-tests.inc"
+#include "alignment-tests.inc"
 #include "streaming-tests.inc"
 void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath,const QString&srcPath){
     // Build a synthetic sharded SafeTensors set whose index JSON is tiny (<< 16 MiB)
@@ -259,6 +261,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRoleTaxonomy();
     QDir fd(fixtures);assertTest(fd.exists(),"fixture directory missing");assertTest(QDir().mkpath(proof),"proof directory");
     QTemporaryDir tmp(QDir(proof).filePath(".test-XXXXXX"));assertTest(tmp.isValid(),"temporary tests");
+    verifyBasisAlignment(tmp.path());
     verifyCoordinateProjection(a,fd,tmp.path(),proof);verifyShardCutaway(a,fd,proof);verifyExportOnlyProfile(fd,tmp.path());verifyTransfer(fd,tmp.path(),proof);
     verifyNumericMatrix(fd,tmp.path());
     verifyNeutralWidth(fd,tmp.path(),proof);verifyExactFolds(fd,tmp.path(),proof);
@@ -378,6 +381,43 @@ int main(int argc,char**argv){
   if(argc>=2&&QByteArray(argv[1])=="--inspect-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3){std::cerr<<"Usage: --inspect-qwen36-source EVIDENCE_DIRECTORY\n";return 2;}try{std::cout<<QJsonDocument(inspectQwen36Source(a[2])).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--probe-qwen36-source"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=3&&a.size()!=4){std::cerr<<"Usage: --probe-qwen36-source EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{std::cout<<QJsonDocument(probeQwen36Source(a[2],a.value(3))).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--study-kimi-qwen36-budget"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=8&&a.size()!=9){std::cerr<<"Usage: --study-kimi-qwen36-budget CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIRECTORY [VECTORS.json]\n";return 2;}try{auto r=studyKimiQwen36Budget(a[2],a[3],a[4],a[5],a[6],a[7],a.value(8));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
+  if(argc>=2&&QByteArray(argv[1])=="--align-expert"){
+    QCoreApplication c(argc,argv);auto a=c.arguments();
+    if(a.size()<6){std::cerr<<"Usage: weightlab-studio --align-expert SOURCE TARGET OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--dtype BF16|F16|F32] [--probes VECTORS.json]\n";return 2;}
+    try{
+      QString mode="whitened-ridge",activations,dtype,probes;double lambda=1e-2;int maxRank=0;
+      for(int i=6;i<a.size();i+=2){
+        require(i+1<a.size(),"Missing value for option "+a[i]);
+        if(a[i]=="--mode")mode=a[i+1];
+        else if(a[i]=="--activations")activations=a[i+1];
+        else if(a[i]=="--lambda"){bool ok=false;lambda=a[i+1].toDouble(&ok);require(ok,"Invalid --lambda value");}
+        else if(a[i]=="--max-rank"){bool ok=false;maxRank=a[i+1].toInt(&ok);require(ok&&maxRank>=0,"Invalid --max-rank value");}
+        else if(a[i]=="--dtype")dtype=a[i+1];
+        else if(a[i]=="--probes")probes=a[i+1];
+        else throw Error("Unknown option for --align-expert: "+a[i]);
+      }
+      auto r=alignExpertOffline(a[2],a[3],a[4],a[5],mode,activations,lambda,maxRank,dtype,probes);
+      std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
+  if(argc>=2&&QByteArray(argv[1])=="--align-kimi-qwen36"){
+    QCoreApplication c(argc,argv);auto a=c.arguments();
+    if(a.size()<10){std::cerr<<"Usage: weightlab-studio --align-kimi-qwen36 CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIR OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--probes VECTORS.json]\n";return 2;}
+    try{
+      QString mode="whitened-ridge",activations,probes;double lambda=1e-2;int maxRank=0;
+      for(int i=10;i<a.size();i+=2){
+        require(i+1<a.size(),"Missing value for option "+a[i]);
+        if(a[i]=="--mode")mode=a[i+1];
+        else if(a[i]=="--activations")activations=a[i+1];
+        else if(a[i]=="--lambda"){bool ok=false;lambda=a[i+1].toDouble(&ok);require(ok,"Invalid --lambda value");}
+        else if(a[i]=="--max-rank"){bool ok=false;maxRank=a[i+1].toInt(&ok);require(ok&&maxRank>=0,"Invalid --max-rank value");}
+        else if(a[i]=="--probes")probes=a[i+1];
+        else throw Error("Unknown option for --align-kimi-qwen36: "+a[i]);
+      }
+      auto r=alignKimiQwen36Offline(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],mode,activations,lambda,maxRank,probes);
+      std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&QByteArray(argv[1])=="--capture-target-activations"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=6){std::cerr<<"Usage: --capture-target-activations TARGET.safetensors LAYER DATASET.json NEW_ACTIVATIONS.json\n";return 2;}try{bool ok=false;int layer=a[3].toInt(&ok);require(ok&&layer>=0,"Expected nonnegative integer layer");auto r=captureTargetActivations(a[2],layer,a[4],a[5]);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--fold-kimi-local-swiglu"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=13&&a.size()!=14){std::cerr<<"Usage: --fold-kimi-local-swiglu CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin TARGET.safetensors LAYER SLOT ACTIVATIONS.json MAX_REL_L2 prefix|spread [NEW_STAGED.safetensors]\n";return 2;}try{bool okL=false,okS=false,okT=false;int layer=a[8].toInt(&okL),slot=a[9].toInt(&okS);double thresh=a[11].toDouble(&okT);require(okL&&okS&&okT&&(a[12]=="prefix"||a[12]=="spread"),"Expected integer layer/slot, numeric MAX_REL_L2, and prefix|spread");auto r=foldKimiLocalSwiGLU(a[2],a[3],a[4],a[5],a[6],a[7],layer,slot,a[10],thresh,a[12]=="spread",a.value(13));std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return r["canStage"].toBool()?0:3;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
   if(argc>=2&&QByteArray(argv[1])=="--kimi-wrapper-factorial"){QCoreApplication c(argc,argv);auto a=c.arguments();if(a.size()!=12&&!(a.size()==13&&a[12]=="--full-logits")){std::cerr<<"Usage: --kimi-wrapper-factorial GRANITE_BASE_INDEX PREFIX.moex SPREAD.moex CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin ID,ID,... OFFSET [--full-logits]\n";return 2;}try{auto ids=parseReplayTokens(a[10]);auto r=studyKimiWrapperFactorial(a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],ids,checkedRouterBias(a[11]),a.size()==13);std::cout<<QJsonDocument(r).toJson(QJsonDocument::Compact).toStdString()<<"\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

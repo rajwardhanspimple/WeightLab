@@ -41,7 +41,7 @@ jobs:
       - name: Install Qt 5 native toolchain
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=25 update
-          sudo apt-get install -y qtbase5-dev cmake ninja-build g++ dpkg-dev
+          sudo apt-get install -y qtbase5-dev libeigen3-dev cmake ninja-build g++ dpkg-dev
       - name: Build native executable with checked-in synthetic fixtures
         shell: bash
         run: |
@@ -109,6 +109,7 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-eigen3
       - name: Compile Windows native executable with checked-in synthetic fixtures
         shell: msys2 {0}
         run: |

@@ -119,9 +119,14 @@ const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: strin
 
 const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: string }[] = [
   {
+    id: 'native_basis_alignment',
+    label: 'Native Basis Alignment (weightlab.basis-alignment/1)',
+    note: 'Applies a precomputed native C++ whitened Ridge or weight-space SVD projection artifact + coupled SwiGLU neuron map with zero browser SVD/inversion.',
+  },
+  {
     id: 'coupled_svd_procrustes',
-    label: 'Coupled SwiGLU + Tap-Fold Sign Align',
-    note: 'Deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
+    label: 'Coupled SwiGLU + Tap-Fold Sign Align (Unaligned Stride Fold)',
+    note: 'Legacy unaligned 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
   },
   {
     id: 'ties_sign_consensus',
@@ -184,6 +189,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     compareMoeExpertProfiles,
     findBestProfileDonorSlot,
     moexSessionVault,
+    nativeAlignmentArtifact,
+    importNativeAlignmentArtifactFile,
+    clearNativeAlignmentArtifact,
     extractMoeExpertsToMoex,
     importLocalMoexFile,
     openMoexArchiveInStudio,
@@ -1586,6 +1594,97 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   </span>
                 </label>
 
+                {alignmentMethod === 'native_basis_alignment' && (
+                  <div
+                    className="rounded border border-[#06B6D4]/40 bg-[#0B0F17] p-2.5 space-y-2 text-[11px] font-mono"
+                    data-testid="native-alignment-artifact-panel"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#22D3EE] font-semibold">
+                        weightlab.basis-alignment/1 Artifact
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/50 text-[10px] text-[#F8FAFC] cursor-pointer">
+                        <FolderOpen className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
+                        <span>{nativeAlignmentArtifact ? 'Replace JSON' : 'Upload JSON'}</span>
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          aria-label="Import native basis alignment artifact JSON"
+                          className="sr-only"
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            const f = e.target.files?.[0];
+                            if (f) {
+                              void importNativeAlignmentArtifactFile(f);
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {nativeAlignmentArtifact ? (
+                      <div className="space-y-1 text-[10px] text-[#CBD5E1]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[#F8FAFC]" title={nativeAlignmentArtifact.fileName}>
+                            {nativeAlignmentArtifact.fileName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={clearNativeAlignmentArtifact}
+                            className="text-[#94A3B8] hover:text-[#F87171] cursor-pointer shrink-0"
+                            aria-label="Clear native alignment artifact"
+                          >
+                            <X className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-[#141B29] border border-border-subtle text-[#22D3EE]">
+                            {nativeAlignmentArtifact.parsed.artifact.mode}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded border ${
+                              nativeAlignmentArtifact.parsed.artifact.calibrated
+                                ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#34D399]'
+                                : 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#FBBF24]'
+                            }`}
+                          >
+                            {nativeAlignmentArtifact.parsed.artifact.basisCorrespondence}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 text-[#94A3B8] tabular-nums">
+                          <span>
+                            Hidden: {nativeAlignmentArtifact.parsed.srcHidden} → {nativeAlignmentArtifact.parsed.tgtHidden}
+                          </span>
+                          <span>
+                            FFN: {nativeAlignmentArtifact.parsed.srcIntermediate} → {nativeAlignmentArtifact.parsed.tgtIntermediate}
+                          </span>
+                          <span>
+                            outputRank: <strong className="text-[#F8FAFC]">{nativeAlignmentArtifact.parsed.outputRank}</strong>
+                          </span>
+                          <span>
+                            inputRank: <strong className="text-[#F8FAFC]">{nativeAlignmentArtifact.parsed.inputRank}</strong>
+                          </span>
+                          <span>
+                            Rep: {nativeAlignmentArtifact.parsed.representation} ({nativeAlignmentArtifact.parsed.artifact.matrixDtype})
+                          </span>
+                          <span>
+                            minRank: {nativeAlignmentArtifact.parsed.rank}
+                            {nativeAlignmentArtifact.parsed.artifact.rankIsLowerBound
+                              ? ` (≥ cap ${nativeAlignmentArtifact.parsed.artifact.rankProbeCap ?? 64})`
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-[#94A3B8] font-sans leading-snug">
+                        Upload a <code className="text-[#E2E8F0]">weightlab.basis-alignment/1</code> JSON generated by{' '}
+                        <code className="text-[#E2E8F0]">weightlab-studio --align-expert</code> to inspect{' '}
+                        <code className="text-[#E2E8F0]">outputRank</code>/<code className="text-[#E2E8F0]">inputRank</code> and correspondence before transplanting.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-mono">
                     <span className="text-[#94A3B8]">Mix Strength α (RMS-Matched)</span>
@@ -1605,7 +1704,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
                 <button
                   type="button"
-                  disabled={Boolean(busyLabel)}
+                  disabled={
+                    Boolean(busyLabel) ||
+                    (alignmentMethod === 'native_basis_alignment' && !nativeAlignmentArtifact)
+                  }
                   onClick={() =>
                     void runAsyncAction('Projecting & mixing cross-arch expert…', async () => {
                       await mixCrossArchExpert({
@@ -1616,6 +1718,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         targetExpertIndex: selectedExpert,
                         alignmentMethod,
                         blendAlpha: crossArchAlpha,
+                        nativeAlignmentArtifact:
+                          alignmentMethod === 'native_basis_alignment'
+                            ? nativeAlignmentArtifact?.parsed
+                            : undefined,
                       });
                     })
                   }
@@ -1901,6 +2007,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               busyLabel={busyLabel}
               hasCustomDonor={Boolean(store.compareModel)}
               customDonorLabel={store.compareModel?.fileName}
+              nativeAlignmentArtifact={nativeAlignmentArtifact}
+              onImportNativeAlignmentArtifact={importNativeAlignmentArtifactFile}
+              onClearNativeAlignmentArtifact={clearNativeAlignmentArtifact}
               onSelectExpert={handleSelectExpert}
               buildMoeLayerAlignmentMap={buildMoeLayerAlignmentMap}
               evaluateMoeAlignedLayerExperts={evaluateMoeAlignedLayerExperts}

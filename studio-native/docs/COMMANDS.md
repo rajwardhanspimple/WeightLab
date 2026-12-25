@@ -628,6 +628,26 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Combine local shards. [Offline guide](COMBINE-SHARDS.md).
 
+### Align an expert across architectures offline
+
+    weightlab-studio --align-expert SOURCE TARGET OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--dtype BF16|F16|F32] [--probes VECTORS.json]
+
+**Result:** Native target SafeTensors/MOEX expert plus weightlab.basis-alignment/1 compact artifact and weightlab.align-expert-receipt/1.
+
+**Limit:** Whitened Ridge requires real calibration activations (no synthetic generation). Weight-space SVD leaves basis rotation ambiguity uncalibrated.
+
+**In Studio:** Console-only QA. [Offline guide](BASIS-ALIGNMENT.md).
+
+### Align authenticated Kimi K3.1 Pro to Qwen3.6-35B-A3B
+
+    weightlab-studio --align-kimi-qwen36 CAPSULE.moex KIMI_INDEX CONFIG HEADER ADAPTERS.bin QWEN_EVIDENCE_DIR OUT_EXPERT OUT_ARTIFACT [--mode whitened-ridge|weight-svd] [--activations ACTIVATIONS.json] [--lambda FLOAT] [--max-rank INT] [--probes VECTORS.json]
+
+**Result:** Native BF16 Qwen3.6 target expert plus weightlab.basis-alignment/1 artifact and weightlab.kimi-qwen36-alignment/1 receipt.
+
+**Limit:** Requires authenticated Kimi and Qwen3.6 ranges; whitened Ridge requires real paired calibration activations with no synthetic probes.
+
+**In Studio:** Console-only QA. [Offline guide](BASIS-ALIGNMENT.md).
+
 ## Run a UI check
 
 ### Exercise synthetic acceptance checks

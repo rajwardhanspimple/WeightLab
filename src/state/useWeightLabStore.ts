@@ -126,6 +126,10 @@ import type { MoEWmapValidationReport } from '../core/wmapCodec';
 import type { PatchRecord } from '../core/patchAlgebra';
 import type { ByotTelemetry } from '../core/byotTelemetry';
 import type { HopeSolveResult } from '../core/hopeSolver';
+import type {
+  NativeBasisAlignmentArtifact,
+  ParsedNativeBasisAlignment,
+} from '../core/nativeAlignmentArtifact';
 import {
   createTensorRevisionTracker,
   executePatchGuardedEdit,
@@ -224,6 +228,10 @@ export function useWeightLabStore() {
   const [moexSessionVault, setMoexSessionVault] = useState<
     { id: string; fileName: string; bytes: Uint8Array; archive: ParsedMoEXArchive }[]
   >([]);
+  const [nativeAlignmentArtifact, setNativeAlignmentArtifact] = useState<{
+    fileName: string;
+    parsed: ParsedNativeBasisAlignment;
+  } | null>(null);
   // Phase-3 BYOT offline telemetry (HOPE F matrices + REAP scores imported from a
   // runtime-calibrated sidecar JSON). Per-model: cleared on model switch in activateModel.
   const [byotTelemetry, setByotTelemetry] = useState<ByotTelemetry | null>(null);
@@ -2378,6 +2386,47 @@ export function useWeightLabStore() {
     [getOrLoadDonorModel],
   );
 
+  const importNativeAlignmentArtifactJson = useCallback(
+    async (
+      jsonText: string,
+      fileName = 'basis-alignment.json',
+    ): Promise<ParsedNativeBasisAlignment | null> => {
+      try {
+        const { parseNativeBasisAlignmentArtifact } = await import('../core/nativeAlignmentArtifact');
+        const parsed = await parseNativeBasisAlignmentArtifact(jsonText);
+        setNativeAlignmentArtifact({ fileName, parsed });
+        showToast(
+          'success',
+          `Loaded ${fileName} (${parsed.artifact.basisCorrespondence} · outRank=${parsed.outputRank}, inRank=${parsed.inputRank})`,
+        );
+        return parsed;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Invalid native basis alignment artifact: ${msg}`);
+        return null;
+      }
+    },
+    [showToast],
+  );
+
+  const importNativeAlignmentArtifactFile = useCallback(
+    async (file: File): Promise<ParsedNativeBasisAlignment | null> => {
+      try {
+        const text = await file.text();
+        return await importNativeAlignmentArtifactJson(text, file.name);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Failed to read alignment artifact ${file.name}: ${msg}`);
+        return null;
+      }
+    },
+    [importNativeAlignmentArtifactJson, showToast],
+  );
+
+  const clearNativeAlignmentArtifact = useCallback(() => {
+    setNativeAlignmentArtifact(null);
+  }, []);
+
   const mixCrossArchExpert = useCallback(
     async (options: {
       donorDemoId?: StrategyDonorId;
@@ -2389,11 +2438,25 @@ export function useWeightLabStore() {
       alignmentMethod: CrossArchAlignmentMethod;
       blendAlpha: number;
       tiesTrimPercent?: number;
+      nativeAlignmentArtifact?: string | NativeBasisAlignmentArtifact | ParsedNativeBasisAlignment;
     }) => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
       const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === options.targetLayerIndex);
       if (!targetLayer) {
         showToast('error', `Target MoE layer blk.${options.targetLayerIndex} does not exist.`);
+        return null;
+      }
+
+      const resolvedNativeArtifact =
+        options.nativeAlignmentArtifact ??
+        (options.alignmentMethod === 'native_basis_alignment'
+          ? nativeAlignmentArtifact?.parsed
+          : undefined);
+      if (options.alignmentMethod === 'native_basis_alignment' && !resolvedNativeArtifact) {
+        showToast(
+          'error',
+          'Import a weightlab.basis-alignment/1 JSON artifact before running Native Basis Alignment.',
+        );
         return null;
       }
 
@@ -2417,6 +2480,7 @@ export function useWeightLabStore() {
         alignmentMethod: options.alignmentMethod,
         blendAlpha: options.blendAlpha,
         tiesTrimPercent: options.tiesTrimPercent,
+        nativeAlignmentArtifact: resolvedNativeArtifact,
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
@@ -2516,6 +2580,7 @@ export function useWeightLabStore() {
       modifiedExperts,
       expertBinaryDiffs,
       moeTransfers,
+      nativeAlignmentArtifact,
       pushJournal,
       showToast,
     ],
@@ -2827,6 +2892,13 @@ export function useWeightLabStore() {
       for (const op of plan.operations) {
         const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
         if (!targetLayer) continue;
+        if (op.alignmentMethod === 'native_basis_alignment' && !nativeAlignmentArtifact?.parsed) {
+          showToast(
+            'error',
+            'Import a weightlab.basis-alignment/1 JSON artifact before executing a Native Basis Alignment strategy rule.',
+          );
+          return null;
+        }
 
         const donorModel = await getOrLoadDonorModel(op.donorDemoId);
         const result = await transplantCrossArchExpert({
@@ -2844,6 +2916,10 @@ export function useWeightLabStore() {
           },
           rmsEnergyMatch: op.rmsEnergyMatch,
           tiesTrimPercent: op.tiesTrimPercent,
+          nativeAlignmentArtifact:
+            op.alignmentMethod === 'native_basis_alignment'
+              ? nativeAlignmentArtifact?.parsed
+              : undefined,
           expertSliceOverlays: nextSlices,
           layerBinaryOverrides,
           rawOverlays,
@@ -2957,6 +3033,7 @@ export function useWeightLabStore() {
       moeTransfers,
       layerBinaryOverrides,
       rawOverlays,
+      nativeAlignmentArtifact,
       getOrLoadDonorModel,
       pushJournal,
       showToast,
@@ -4371,6 +4448,10 @@ export function useWeightLabStore() {
     compareMoeExpertProfiles,
     findBestProfileDonorSlot,
     moexSessionVault,
+    nativeAlignmentArtifact,
+    importNativeAlignmentArtifactFile,
+    importNativeAlignmentArtifactJson,
+    clearNativeAlignmentArtifact,
     extractMoeExpertsToMoex,
     importLocalMoexFile,
     openMoexArchiveInStudio,
