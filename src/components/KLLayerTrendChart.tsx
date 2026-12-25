@@ -1,5 +1,7 @@
 import { MouseEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { getCssColorToken } from '../core/contrastMode';
 import { CrossLayerKLTrendPoint, CrossLayerKLTrendReport } from '../core/expertEvaluator';
+import { useContrastRevision } from '../state/useContrastMode';
 import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
 import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
@@ -27,6 +29,7 @@ export function KLLayerTrendChart({
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const instructionsId = useId();
+  const contrastRevision = useContrastRevision();
 
   const selectedIdx = useMemo(() => {
     const idx = report.points.findIndex((p) => p.layerIndex === selectedLayer);
@@ -126,9 +129,11 @@ export function KLLayerTrendChart({
     }
 
     // 2. Horizontal gridlines & Y labels
-    ctx.strokeStyle = '#1E293B';
+    const mutedLabelColor = getCssColorToken('--color-text-muted', '#94A3B8');
+    const subtleBorderColor = getCssColorToken('--color-border-subtle', '#1E293B');
+    ctx.strokeStyle = subtleBorderColor;
     ctx.lineWidth = 1;
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedLabelColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -249,7 +254,7 @@ export function KLLayerTrendChart({
     }
 
     // 8. X-axis block ticks (Early / Mid / Deep)
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = mutedLabelColor;
     ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -264,7 +269,7 @@ export function KLLayerTrendChart({
     }
 
     ctx.restore();
-  }, [report, canvasWidth, selectedLayer, hoverLayer]);
+  }, [report, canvasWidth, selectedLayer, hoverLayer, contrastRevision]);
 
   const resolveLayerFromEvent = (e: MouseEvent<HTMLCanvasElement>): number | null => {
     if (report.points.length === 0) return null;
@@ -292,7 +297,7 @@ export function KLLayerTrendChart({
       instructions="Use Left and Right arrow keys, Home, or End to step through layers. Press Enter or Space to select the focused layer."
     >
     <div ref={containerRef} className="space-y-1.5">
-      <div className="relative rounded border border-[#1E293B] overflow-hidden bg-[#090D15]">
+      <div className="relative rounded border border-border-subtle overflow-hidden bg-[#090D15]">
         <canvas
           ref={canvasRef}
           tabIndex={0}
@@ -344,7 +349,7 @@ export function KLLayerTrendChart({
                 {activePoint.modifiedCount} mod
               </span>
             )}
-            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-[#64748B]'}>
+            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-text-muted'}>
               {activePoint.degradingCount}/{activePoint.sampledExperts} deg
             </span>
           </span>
