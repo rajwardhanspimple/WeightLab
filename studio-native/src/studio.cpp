@@ -394,8 +394,8 @@ void MainWindow::setShortScreen(bool compact){
     viewport_->setMinimumHeight(compact?210:280);
 }
 void MainWindow::fail(const QString&e,bool dialog){error_=e;footer_->setText("Error · "+e);footer_->setToolTip(e);if(dialog)QMessageBox::warning(this,"WeightLab · cannot continue",e);}
-MainWindow::~MainWindow(){if(jobThread_){jobCancel_->store(true);jobThread_->wait();delete jobThread_;jobThread_=nullptr;}}
-void MainWindow::closeEvent(QCloseEvent*e){if(jobThread_){jobCancel_->store(true);footer_->setText("Cancelling current operation…");e->ignore();return;}QMainWindow::closeEvent(e);}
+MainWindow::~MainWindow(){waitForSampleWorkers();if(jobThread_){jobCancel_->store(true);jobThread_->wait();delete jobThread_;jobThread_=nullptr;}}
+void MainWindow::closeEvent(QCloseEvent*e){cancelSample();if(jobThread_){jobCancel_->store(true);footer_->setText("Cancelling current operation…");e->ignore();return;}QMainWindow::closeEvent(e);}
 bool MainWindow::inspectorNoOverlap()const {if(!inspectorContent_||!inspectorContent_->layout())return false;int bottom=-1;auto*l=inspectorContent_->layout();for(int i=0;i<l->count();i++){auto*w=l->itemAt(i)->widget();if(!w||!w->isVisible())continue;auto g=w->geometry();if(g.height()<=0||g.top()<=bottom)return false;bottom=g.bottom();}return true;}
 void MainWindow::runJob(const QString&title,std::function<void(const Progress&)> work,std::function<void(const QString&)> finish){
     if(jobThread_){fail("Another file operation is active.",false);return;}
@@ -414,7 +414,7 @@ void MainWindow::runJob(const QString&title,std::function<void(const Progress&)>
     connect(thread,&QThread::finished,this,[this,thread,dialog,failure,finish=std::move(finish)](){jobThread_=nullptr;jobCancel_.reset();dialog->close();dialog->deleteLater();thread->deleteLater();finish(*failure);});
     thread->start();
 }
-void MainWindow::installModel(std::unique_ptr<Model> next){model_=std::move(next);workspacePages_->setCurrentIndex(1);workspaceHeading_->setText("Inspect architecture");bindButton_->show();exportButton_->show();paneSwitch_->setVisible(narrow_&&!canvasFocus_);regularHero_->setVisible(!narrow_);binding_.reset();fixture_=false;selectedLayer_=model_->layers.firstKey();for(int l:model_->layers.keys())if(l>=0){selectedLayer_=l;break;}selectedTensor_=-1;error_.clear();viewport_->setModel(model_.get());viewport_->setMode(ViewMode::Stack);stack_->setChecked(true);treeRebuild();renderDetails();updateStatus();annotateSelection();footer_->setText(QString("Opened %1 · %2 tensors · original unchanged").arg(model_->filename).arg(model_->tensors.size()));}
+void MainWindow::installModel(std::unique_ptr<Model> next){cancelSample();model_=std::move(next);workspacePages_->setCurrentIndex(1);workspaceHeading_->setText("Inspect architecture");bindButton_->show();exportButton_->show();paneSwitch_->setVisible(narrow_&&!canvasFocus_);regularHero_->setVisible(!narrow_);binding_.reset();fixture_=false;selectedLayer_=model_->layers.firstKey();for(int l:model_->layers.keys())if(l>=0){selectedLayer_=l;break;}selectedTensor_=-1;error_.clear();viewport_->setModel(model_.get());viewport_->setMode(ViewMode::Stack);stack_->setChecked(true);treeRebuild();renderDetails();updateStatus();annotateSelection();footer_->setText(QString("Opened %1 · %2 tensors · original unchanged").arg(model_->filename).arg(model_->tensors.size()));}
 bool MainWindow::openModel(const QString&path,bool dialog){
     try{installModel(std::make_unique<Model>(loadModel(path)));return true;}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),dialog);return false;}}
 void MainWindow::openModelAsync(const QString&path,std::function<void(bool)>done){
@@ -451,6 +451,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){try{requir
 #include "kimi-capsule-view.inc"
 #include "kimi-budget-view.inc"
 #include "qwen36-view.inc"
+#include "kimi-local-fold-view.inc"
 #include "kimi-wrapper-view.inc"
 #include "kimi-mixture-view.inc"
 #include "kimi-wrapper-receiver-view.inc"
@@ -515,18 +516,55 @@ void MainWindow::setMode(ViewMode mode){if(mode==ViewMode::Stack)stack_->setChec
     if(model_&&mode==ViewMode::Layer&&!model_->layers.contains(selectedLayer_)){selectLayer(model_->layers.firstKey());}updatePageControls();}
 void MainWindow::selectPage(int delta){if(!model_||!model_->layers.contains(selectedLayer_))return;const auto&ids=model_->layers[selectedLayer_];int current=ids.indexOf(selectedTensor_);int page=current<0?0:current/96;int target=qBound(0,page+delta,(ids.size()-1)/96);selectTensor(ids[target*96]);}
 void MainWindow::updatePageControls(){if(!pageIndicator_)return;if(spreadControls_)spreadControls_->setVisible(model_&&viewport_&&viewport_->viewMode()==ViewMode::Exploded);bool show=model_&&viewport_&&viewport_->viewMode()==ViewMode::Layer&&model_->layers.contains(selectedLayer_)&&model_->layers[selectedLayer_].size()>96;pageIndicator_->setVisible(show);prevPage_->setVisible(show);nextPage_->setVisible(show);if(show){const auto&ids=model_->layers[selectedLayer_];int i=ids.indexOf(selectedTensor_),page=i<0?0:i/96;int total=(ids.size()+95)/96;pageIndicator_->setText(QString("Page %1/%2 · tensors %3–%4 of %5").arg(page+1).arg(total).arg(page*96+1).arg(qMin((page+1)*96,ids.size())).arg(ids.size()));prevPage_->setEnabled(page>0);nextPage_->setEnabled(page+1<total);}}
-void MainWindow::selectLayer(int l){if(!model_||!model_->layers.contains(l))return;selectedLayer_=l;selectedTensor_=-1;renderDetails();annotateSelection();}
+void MainWindow::selectLayer(int l){if(!model_||!model_->layers.contains(l))return;cancelSample();selectedLayer_=l;selectedTensor_=-1;renderDetails();annotateSelection();}
 void MainWindow::selectTensor(int i){if(!model_||i<0||i>=model_->tensors.size())return;selectedTensor_=i;selectedLayer_=model_->tensors[i].group;renderDetails();annotateSelection();}
 #include "hierarchy.inc"
-void MainWindow::renderDetails(){focusSample_.clear();properties_->setRowCount(0);rawValues_->clear();heatmap_->clear();verifySampleButton_->setVisible(false);auto put=[this](QString name,QString value){int r=properties_->rowCount();properties_->insertRow(r);auto*a=new QTableWidgetItem(name),*b=new QTableWidgetItem(value);a->setForeground(QBrush(Muted));b->setToolTip(value);properties_->setItem(r,0,a);properties_->setItem(r,1,b);properties_->setRowHeight(r,24);};
+void MainWindow::cancelSample(){++sampleGeneration_;if(sampleCancel_){sampleCancel_->store(true);sampleCancel_.reset();}}
+void MainWindow::waitForSampleWorkers(){
+    cancelSample();
+    auto threads=sampleThreads_;
+    sampleThreads_.clear();
+    for(auto*thread:threads){thread->disconnect(this);thread->wait();delete thread;}
+}
+void MainWindow::startSampleWorker(int ti){
+    cancelSample();
+    if(!model_||ti<0||ti>=model_->tensors.size()||model_->stale)return;
+    const quint64 gen=sampleGeneration_;
+    auto cancel=std::make_shared<std::atomic_bool>(false);
+    sampleCancel_=cancel;
+    auto snapshot=std::make_shared<Model>(*model_);
+    snapshot->tensors.detach();
+    snapshot->shards.detach();
+    snapshot->layers.clear();
+    snapshot->layerStats.clear();
+    snapshot->roleCounts.clear();
+    snapshot->scopedLabels.clear();
+    sampleText_->setText("Verifying and sampling bytes…");
+    auto*thread=QThread::create([this,snapshot,ti,gen,cancel](){
+        Sample result;
+        QString error;
+        Progress progress=[cancel](const QString&,U64,U64){return !cancel->load();};
+        try{result=sample(*snapshot,ti,768,progress);}catch(const std::exception&e){error=QString::fromUtf8(e.what());}
+        QMetaObject::invokeMethod(this,[this,gen,result=std::move(result),error=std::move(error)](){
+            if(gen!=sampleGeneration_)return;
+            if(error=="Cancelled")return;
+            if(error.isEmpty())showSample(result);
+            else invalidateSample(error);
+        },Qt::QueuedConnection);
+    });
+    sampleThreads_.append(thread);
+    connect(thread,&QThread::finished,this,[this,thread](){sampleThreads_.removeOne(thread);thread->deleteLater();});
+    thread->start();
+}
+void MainWindow::renderDetails(){cancelSample();focusSample_.clear();properties_->setRowCount(0);rawValues_->clear();heatmap_->clear();verifySampleButton_->setVisible(false);auto put=[this](QString name,QString value){int r=properties_->rowCount();properties_->insertRow(r);auto*a=new QTableWidgetItem(name),*b=new QTableWidgetItem(value);a->setForeground(QBrush(Muted));b->setToolTip(value);properties_->setItem(r,0,a);properties_->setItem(r,1,b);properties_->setRowHeight(r,24);};
     if(!model_){inspectorTitle_->setText("Selection inspector");selectionTag_->setText("NO SELECTION");inspectorInfo_->setText("Select a layer or tensor after opening a checkpoint.");sampleText_->setText("Read-only bytes, no fabricated values.");return;}
     if(selectedTensor_>=0){const auto&t=model_->tensors[selectedTensor_];inspectorTitle_->setText(trimmed(t.name,88));inspectorTitle_->setToolTip(t.name);selectionTag_->setText(t.role.toUpper()+"  /  "+t.dtype);inspectorInfo_->setText(((t.scope=="Language layer"||t.scope=="Encoder block"||t.scope=="Decoder block")?model_->groupLabel(t.group):t.scope)+(t.expert>=0?QString(" · Expert %1").arg(t.expert):"")+"\n"+t.roleEvidence);
       put("Shape",shapeString(t.shape));put("Elements",QString::number(t.elements));put("Precision",t.dtype);put("Stored bytes",humanBytes(t.bytes));put("File offset",QString::number(t.offset));if(t.shard>=0&&t.shard<model_->shards.size())put("Shard",model_->shards[t.shard].name);put("Storage unit",QString("%1 B / %2 elems").arg(t.unitBytes).arg(t.blockElements));put("Scope",t.scope);
-      if(model_->stale)sampleText_->setText("Source changed. Reopen before sampling.");else if((model_->format=="MOEX v2"&&t.bytes>16ULL*1024*1024)||model_->headerBytes>16ULL*1024*1024){sampleText_->setText("Large chunk/header: verify asynchronously before reading values.");verifySampleButton_->setVisible(true);}else try{showSample(sample(*model_,selectedTensor_,768));}catch(const std::exception&e){invalidateSample(QString::fromUtf8(e.what()));}
+      if(model_->stale)sampleText_->setText("Source changed. Reopen before sampling.");else startSampleWorker(selectedTensor_);
     }else{inspectorTitle_->setText(model_->groupLabel(selectedLayer_));inspectorTitle_->setToolTip("");selectionTag_->setText("LAYER · STORED TENSORS");const auto&ids=model_->layers[selectedLayer_];const auto&summary=model_->layerStats[selectedLayer_];U64 n=summary.elements,bytes=summary.bytes;const auto&roles=summary.roleCounts;inspectorInfo_->setText("Select an individual tensor in the hierarchy or isolated Layer view.");put("Tensor count",QString::number(ids.size()));put("Stored elements",QString::number(n));put("Storage",humanBytes(bytes));for(auto it=roles.begin();it!=roles.end();it++)put(it.key(),QString::number(it.value()));sampleText_->setText("Choose a tensor to see its actual, bounded prefix.");}
 }
-void MainWindow::showSample(const Sample&s){focusSample_.clear();if(!s.values.isEmpty()){const auto z=s.values.first();focusSample_=s.rawBytes?QString("raw byte[0] = 0x%1").arg(int(z),2,16,QChar('0')).toUpper():QString("prefix[0] = %1").arg(std::isfinite(z)?QString::number(z,'g',12):QString("non-finite"));}refreshCanvasDetail();heatmap_->setSample(s);rawValues_->clear();sampleText_->setText(s.description+(s.nonFinite?QString(" · %1 non-finite").arg(s.nonFinite):"")+(model_->format=="MOEX v2"?" · chunk digest reverified":""));for(int i=0;i<qMin(32,s.values.size());i++)rawValues_->addItem(QString("%1   %2").arg(i,4,10,QChar('0')).arg(s.rawBytes?QString("0x%1").arg(int(s.values[i]),2,16,QChar('0')).toUpper():QString::number(s.values[i],'g',9)));}
-void MainWindow::invalidateSample(const QString&e){focusSample_.clear();heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->stale=true;model_->verifiedArchive=false;binding_.reset();updateStatus();refreshCanvasDetail();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
+void MainWindow::showSample(const Sample&s){focusSample_.clear();if(!s.values.isEmpty()){const auto z=s.values.first();focusSample_=s.rawBytes?QString("raw byte[0] = 0x%1").arg(int(z),2,16,QChar('0')).toUpper():QString("prefix[0] = %1").arg(std::isfinite(z)?QString::number(z,'g',12):QString("non-finite"));}refreshCanvasDetail();heatmap_->setSample(s);rawValues_->clear();const bool verifiedMoex=model_&&(model_->verifiedArchive||model_->derivedOperator||model_->kimiLatentCapsule||model_->kimiResidualWrapper||model_->kimiMixture);sampleText_->setText(s.description+(s.nonFinite?QString(" · %1 non-finite").arg(s.nonFinite):"")+(verifiedMoex?" · chunk digest reverified":""));for(int i=0;i<qMin(32,s.values.size());i++)rawValues_->addItem(QString("%1   %2").arg(i,4,10,QChar('0')).arg(s.rawBytes?QString("0x%1").arg(int(s.values[i]),2,16,QChar('0')).toUpper():QString::number(s.values[i],'g',9)));}
+void MainWindow::invalidateSample(const QString&e){cancelSample();focusSample_.clear();heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->stale=true;model_->verifiedArchive=false;binding_.reset();updateStatus();refreshCanvasDetail();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
 void MainWindow::verifySelectedSample(){if(!model_||selectedTensor_<0||model_->stale)return;auto snapshot=std::make_shared<Model>(*model_);int ti=selectedTensor_;auto result=std::make_shared<Sample>();
     runJob("Rechecking local sample…",[snapshot,ti,result](const Progress&p){*result=sample(*snapshot,ti,768,p);},[this,result](const QString&e){if(e.isEmpty())showSample(*result);else if(e=="Cancelled")footer_->setText("Sample canceled");else invalidateSample(e);});}
 void MainWindow::updateStatus(){const auto scope=workspaceScope(model_.get(),binding_.get(),model_&&knownRoutedBase(*model_),model_&&knownGraniteCandidate(*model_));scopeButton_->setAccessibleDescription(scope.title+". "+scope.present+" "+scope.missing);scopeButton_->setToolTip(scope.title+" · File scope and available actions (Alt+F)");const bool writable=binding_&&binding_->source["profile"]!=ArchiveOnlyProfile;if(olmoeCoverage_)olmoeCoverage_->setVisible(model_&&!model_->stale&&model_->readOnlySourceShard);if(olmoeExport_)olmoeExport_->setVisible(model_&&!model_->stale&&model_->readOnlySourceShard);if(tokenScore_)tokenScore_->setVisible(model_&&knownRoutedBase(*model_));if(causalReplay_)causalReplay_->setVisible(model_&&knownRoutedBase(*model_));if(expertOrbit_)expertOrbit_->setVisible(model_&&model_->editableCheckpoint()&&bool(binding_));if(widthStudy_)widthStudy_->setVisible(model_&&model_->canProbe());if(quantLens_)quantLens_->setVisible(model_&&canQuantLens(*model_));if(routedStudy_)routedStudy_->setVisible(model_&&knownRoutedBase(*model_));if(focusTensor_)focusTensor_->setEnabled(model_&&!model_->stale&&selectedTensor_>=0);if(redirect_)redirect_->setVisible(model_&&model_->editableCheckpoint()&&writable&&binding_->count>1);if(probe_)probe_->setVisible(model_&&model_->canProbe());if(interchange_){interchange_->setVisible(model_&&!model_->stale&&(model_->verifiedArchive||model_->expertInterchange));interchange_->setText(model_&&model_->expertInterchange?"Restore original .moex…":"Save standalone expert tensors…");}if(materialize_)materialize_->setVisible(model_&&!model_->stale&&!model_->shards.isEmpty());if(granitePreset_)granitePreset_->setVisible(model_&&!model_->stale&&knownGraniteCandidate(*model_));if(routerButton_)routerButton_->setEnabled(model_&&model_->editableCheckpoint()&&writable&&binding_->count>1);if(transferButton_)transferButton_->setEnabled(model_&&model_->editableCheckpoint()&&writable);if(!model_){bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}

@@ -24,24 +24,33 @@ QJsonObject materializeSet(const Model&set,const QString&dest,const Progress&pg)
     QByteArray pre(8,'\0');qToLittleEndian<quint64>(header.size(),reinterpret_cast<uchar*>(pre.data()));
     QTemporaryFile out(QFileInfo(dest).absolutePath()+"/.weightlab-materialize-XXXXXX");require(out.open(),"Cannot create a private temporary file beside the destination");
     require(out.write(pre)==8&&out.write(header)==header.size()&&out.resize(qint64(base+total)),"Cannot initialize output; check available disk space");
+    noteWrite(8+U64(header.size()));
     QVector<QString> partHashes;QJsonArray provenance;U64 copied=0;
+    QByteArray copyBuf(int(qMin<U64>(total?total:1,4*MiB)),Qt::Uninitialized);
     for(int si=0;si<members.size();++si){const auto&s=set.shards[si];QFile f(localShardPath(set.path,s.name));
         require(f.open(QIODevice::ReadOnly)&&U64(f.size())==s.bytes,"Cannot read full shard: "+s.name);
-        auto h=exact(f,0,s.headerBytes);require(digest(h)==s.headerHash,"Shard header changed before copy");QCryptographicHash part(QCryptographicHash::Sha256);part.addData(h);
+        auto h=exact(f,0,s.headerBytes);require(digest(h)==s.headerHash,"Shard header changed before copy");QCryptographicHash part(QCryptographicHash::Sha256);part.addData(h);noteSha(U64(h.size()));
         for(int i:members[si]){const auto&t=set.tensors[i];require(U64(f.pos())==t.offset&&out.seek(qint64(base+offsets[i])),"Noncontiguous input or output seek failure");
             U64 rem=t.bytes;QCryptographicHash th(QCryptographicHash::Sha256);
-            while(rem){report(pg,"Copying shard "+s.name,copied,total);auto b=f.read(qMin(rem,MiB));require(!b.isEmpty()&&out.write(b)==b.size(),"Cannot copy all tensor bytes");part.addData(b);th.addData(b);rem-=U64(b.size());copied+=U64(b.size());}
+            while(rem){report(pg,"Copying shard "+s.name,copied,total);const qint64 got=f.read(copyBuf.data(),qint64(qMin<U64>(rem,U64(copyBuf.size()))));require(got>0&&out.write(copyBuf.constData(),got)==got,"Cannot copy all tensor bytes");noteRead(f,U64(got));noteWrite(U64(got));part.addData(copyBuf.constData(),int(got));th.addData(copyBuf.constData(),int(got));noteSha(2*U64(got));rem-=U64(got);copied+=U64(got);}
             hashes[i]=QString::fromLatin1(th.result().toHex());}
         require(U64(f.pos())==s.bytes&&U64(f.size())==s.bytes,"Shard size changed during copy");partHashes<<QString::fromLatin1(part.result().toHex());
         provenance.append(QJsonObject{{"name",s.name},{"bytes",QString::number(s.bytes)},{"sha256",partHashes.last()}});}
     require(copied==total&&out.flush(),"Output flush or length mismatch");auto stage=out.fileName();out.close();auto single=loadModel(stage,pg);
-    require(single.format=="SafeTensors"&&single.shards.isEmpty()&&single.tensors.size()==set.tensors.size()&&single.storageBytes==total&&single.fileBytes==base+total,"Single-file readback failed");
+    require(single.format=="SafeTensors"&&single.shards.isEmpty()&&single.tensors.size()==set.tensors.size()&&single.storageBytes==total&&single.fileBytes==base+total&&single.headerBytes==base,"Single-file readback failed");
+    QVector<int> readOrder(single.tensors.size());for(int k=0;k<single.tensors.size();++k)readOrder[k]=k;
+    std::sort(readOrder.begin(),readOrder.end(),[&](int a,int b){return single.tensors[a].offset<single.tensors[b].offset;});
     QFile checked(stage);require(checked.open(QIODevice::ReadOnly),"Cannot verify new file");U64 done=0;
-    for(const auto&t:single.tensors){auto it=names.constFind(t.name);require(it!=names.cend(),"Unexpected output name");int i=it.value();auto&src=set.tensors[i];
-        require(t.shape==src.shape&&t.dtype==src.dtype&&t.offset==base+offsets[i]&&t.bytes==src.bytes,"Readback shape, dtype or offset mismatch");
+    QCryptographicHash finalShaHash(QCryptographicHash::Sha256);
+    require(hashSegment(checked,0,base,nullptr,nullptr,pg,"Checking output header",nullptr,0,&finalShaHash)==single.headerHash,"Readback header changed");
+    U64 cursor=base;
+    for(int ti:readOrder){const auto&t=single.tensors[ti];auto it=names.constFind(t.name);require(it!=names.cend(),"Unexpected output name");int i=it.value();auto&src=set.tensors[i];
+        require(t.shape==src.shape&&t.dtype==src.dtype&&t.offset==base+offsets[i]&&t.offset==cursor&&t.bytes==src.bytes,"Readback shape, dtype or offset mismatch");
         auto progress=[&](const QString&,U64 n,U64){return !pg||pg("Checking all output payloads",done+n,total);};
-        require(hashSegment(checked,t.offset,t.bytes,nullptr,nullptr,progress)==hashes[i],"Readback tensor payload differs: "+t.name);done+=t.bytes;}
-    checked.close();auto finalSha=hashFile(stage,pg);
+        require(hashSegment(checked,t.offset,t.bytes,nullptr,nullptr,progress,"Hashing local data",nullptr,0,&finalShaHash)==hashes[i],"Readback tensor payload differs: "+t.name);
+        cursor+=t.bytes;done+=t.bytes;}
+    require(cursor==base+total&&U64(checked.size())==base+total,"Single-file readback length mismatch");
+    checked.close();auto finalSha=QString::fromLatin1(finalShaHash.result().toHex());
     for(int i=0;i<set.shards.size();++i){const auto&p=set.shards[i];report(pg,"Rechecking source shards",i,set.shards.size());
         require(localShardPath(set.path,p.name)==p.path&&hashFile(p.path,pg)==partHashes[i],"Source shard changed; no output committed: "+p.name);}
     checkIndex();report(pg,"Committing new single file",1,1);checkDest();require(out.rename(dest),"Cannot commit safely: "+out.errorString());out.setAutoRemove(false);
