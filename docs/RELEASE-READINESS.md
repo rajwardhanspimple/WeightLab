@@ -12,12 +12,12 @@ WeightLab is private. This guide defines conditions to check before the maintain
 ## License and third-party obligations
 
 - The project-wide license is not selected. Only the maintainer can approve a license after establishing authority for all applicable original contributor rights and source/assets. Apache-2.0 is a possible permissive choice for rights-cleared owned code because it includes explicit copyright and patent grants ([official license](https://www.apache.org/licenses/LICENSE-2.0.html)); it does not relicense separate upstream material.
-- Retain [Basalt's MIT notice](../scripts/research/basalt/LICENSE.basalt) and the original terms/notices for all dependencies and retained material. Audit the exact frozen dependency graph on target platforms and actual distributed output; package metadata alone is not a completed redistribution review.
+- Retain the original terms/notices for all dependencies and retained material; the retired upstream Basalt patch and notice remain only in private history. Audit the exact frozen dependency graph on target platforms and actual distributed output; package metadata alone is not a completed redistribution review.
 - Native uses dynamically linked Qt 5.15 components. Windows private previews include bundled DLLs and vendor license/package notices; before public binary distribution, verify corresponding source arrangements, replaceability, license and notice obligations for the exact Qt and other library versions under applicable [Qt open-source LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations). Linux package runtime dependencies have their own terms. Do not distribute until these obligations and all other rights are satisfied.
 
 ## Privacy and current-tree organization
 
-The [archive provenance guide](ARCHIVE-PROVENANCE.md) records the exact previous/current distinction. Retired paths remain in the original private history. Complete appropriate historical content, workflow logs, archived binaries, media, generated materials and privacy review before changing visibility. Do not publish original research artifacts, private data, credentials, or unreviewed generated content. A current-tree cleanup and limited heuristic token scan do not establish that history is safe to disclose.
+The [archive provenance guide](ARCHIVE-PROVENANCE.md) records the exact previous/current distinction. Retired paths remain in the original private history. Complete appropriate historical content, workflow logs, archived application ZIP, binaries, media, generated materials and privacy review before changing visibility. Do not publish original research artifacts, private data, credentials, or unreviewed generated content. A current-tree cleanup and limited heuristic token scan do not establish that history is safe to disclose.
 
 ## Release preparation and usage
 

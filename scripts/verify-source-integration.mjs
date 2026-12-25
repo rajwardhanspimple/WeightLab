@@ -43,7 +43,7 @@ const validPath=path=>typeof path==='string'&&path.length>0&&!path.startsWith('/
 const identity=row=>({path:row.path,sha:row.sha,mode:row.mode,size:row.size});
 const currentOf=r=>r.current??identity(r);
 const retired=new Map();
-assert.equal(map.retiredCurrentPaths.length,220);
+assert.equal(map.retiredCurrentPaths.length,238);
 for(const row of map.retiredCurrentPaths){
   assert.ok(validPath(row.path),row.path);
   assert.ok(!retired.has(row.path),'Duplicate retired path '+row.path);
@@ -57,10 +57,15 @@ const assets=[
 ];
 const uploaded=map.baseline.filter(r=>r.path.startsWith('imports/W8SMITH2-/'));
 const notebook=map.baseline.find(r=>r.path==='notebooks/WeightLab-Basalt.ipynb');
+const retiredResearch=map.baseline.filter(r=>r.path.startsWith('archives/')||r.path.startsWith('docs/research/')||r.path.startsWith('scripts/research/basalt/'));
+assert.equal(retiredResearch.length,18);
 assert.equal(uploaded.length,217);assert.ok(notebook);
-const expectedRetired=new Set([...uploaded.map(x=>x.path),notebook.path,...assets]);
+const expectedRetired=new Set([...uploaded.map(x=>x.path),notebook.path,...assets,...retiredResearch.map(x=>x.path)]);
 assert.deepEqual([...retired.keys()].sort(),[...expectedRetired].sort(),'Retirement scope must be exactly the individually reviewed files');
-const retiredTSV=[...retired.values()].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(r=>[r.path,r.sha,r.mode,r.size].join('\t')).join('\n')+'\n';
+const ledger=rows=>rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(r=>[r.path,r.sha,r.mode,r.size].join('\t')).join('\n')+'\n';
+const retiredTSV=ledger([...retired.values()].filter(r=>!retiredResearch.some(x=>x.path===r.path)));
+const researchTSV=ledger([...retiredResearch]);
+assert.equal(createHash('sha256').update(researchTSV).digest('hex'),'d8ce3b6a02e659595716ae9ccfa8e5ba19470d596a196e4f4afe13f2015357e3','Retired research identity ledger');
 assert.equal(createHash('sha256').update(retiredTSV).digest('hex'),'5d082e756820efe7ccebbb59b00f22bb377e81c369b615c519c965e0a3af7e8a','Retired identity ledger');
 
 function treeEntries(ref,paths){
@@ -74,10 +79,10 @@ function treeEntries(ref,paths){
   return entries;
 }
 const historicalTrees=new Map([
-  [before,treeEntries(before,['imports/W8SMITH2-','notebooks/WeightLab-Basalt.ipynb'])],
+  [before,treeEntries(before,['imports/W8SMITH2-','notebooks/WeightLab-Basalt.ipynb',...retiredResearch.map(r=>r.path)])],
   [promoted,treeEntries(promoted,assets)]
 ]);
-assert.equal(historicalTrees.get(before).size,218);
+assert.equal(historicalTrees.get(before).size,236);
 assert.equal(historicalTrees.get(promoted).size,2);
 for(const row of retired.values()){
   const expectedRef=assets.includes(row.path)?promoted:before;
@@ -105,22 +110,10 @@ function verify(row){
 }
 
 assert.equal(map.baseline.length,594);
-const linkRebasePaths=['docs/research/BASALT.md','docs/research/BASALT_RUNBOOK.md'];
-const originalResearchTree=treeEntries(before,linkRebasePaths);
-assert.equal(originalResearchTree.size,2);
 for(const r of map.baseline){
   const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);
-  if(linkRebasePaths.includes(r.path)){
-    assert.equal(r.decision,'historical-notebook-link-rebase-only');
-    assert.deepEqual(originalResearchTree.get(r.path),{mode:r.mode,sha:r.sha},'Original research doc identity');
-    const original=pinnedBlob(r);
-    assert.equal(original.length,r.size);assert.equal(digest(original),r.sha);
-    const previous='(../../notebooks/WeightLab-Basalt.ipynb)';
-    const revised='(../ARCHIVE-PROVENANCE.md#notebook)';
-    const text=original.toString('utf8');assert.equal(text.split(previous).length-1,1);
-    const expected=Buffer.from(text.replace(previous,revised),'utf8');
-    assert.ok(readFileSync(resolve(root,cur.path)).equals(expected),'Only historical notebook link may change in '+cur.path);
-  } else if(r.decision==='preserve-exact')assert.equal(r.sha,cur.sha,'Historical blob changed '+r.path);
+  if(retiredResearch.some(x=>x.path===r.path))assert.equal(r.sha,cur.sha,'Retired research original identity '+r.path);
+  else if(r.decision==='preserve-exact')assert.equal(r.sha,cur.sha,'Historical blob changed '+r.path);
 }
 const old=map.baseline.filter(r=>r.path.startsWith('weightsmith/'));
 assert.equal(old.length,66);
@@ -157,5 +150,5 @@ for(const r of map.olderOverlaps){
   for(const path of r.activeTargets)assert.ok(checked.has(path),'Missing current overlap target '+path);
   for(const path of r.retiredTargets??[])assert.ok(assets.includes(path)&&historicalChecked.has(path),'Missing explicit historical overlap target '+path);
 }
-assert.equal(historicalChecked.size,220);
+assert.equal(historicalChecked.size,238);
 console.log(JSON.stringify({schema:'weightlab.full-source-integration-verification/2',baselineFiles:594,originalWeightSmith:66,uploadedSnapshot:217,acceptedNative:367,olderIdentical:14,olderCollisions:52,uploadedRuntimeActiveTargets:99,retiredHistoricalFiles:historicalChecked.size,retiredHistoricalBytes:[...retired.values()].reduce((n,r)=>n+r.size,0),uniqueMappedCurrentFiles:checked.size,fileModesChecked:true,ancestryChecked:true},null,2));
