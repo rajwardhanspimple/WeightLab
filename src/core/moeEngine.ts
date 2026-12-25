@@ -234,6 +234,14 @@ export interface MoE3DSceneData {
   routerHubLayers: Int32Array;
   routeLinePositions: Float32Array;
   routeLineColors: Float32Array;
+  /** Maps makeExpertIdKey(layerIndex, expertIndex) -> instanced mesh index */
+  expertInstanceLookup: Map<string, number>;
+  /** Maps layerIndex -> router hub index */
+  layerHubLookup: Map<number, number>;
+  /** Maps layerIndex -> base Y coordinate of the layer */
+  layerBaseY: Map<number, number>;
+  /** Per rendered layer, instanced indices of active Top-K experts */
+  layerTopKInstances: Int32Array[];
   bounds: {
     min: [number, number, number];
     max: [number, number, number];
@@ -1504,6 +1512,127 @@ export function buildCompositeSegmentsWithExpertPatches(
 }
 
 /**
+ * Computes the selected X/Z monolith scale for an expert instance from its base unselected scale.
+ */
+export function getMoESelectedScaleXZ(
+  layoutMode: MoELayoutMode,
+  baseScaleX: number,
+  isActiveTopK: boolean,
+): number {
+  if (layoutMode === 'stack') {
+    return baseScaleX * (0.92 / (isActiveTopK ? 0.82 : 0.68));
+  }
+  if (layoutMode === 'cylinder') {
+    return baseScaleX * (0.95 / (isActiveTopK ? 0.76 : 0.58));
+  }
+  return 1.32;
+}
+
+/**
+ * Builds active Top-K routing pathway line arrays for the current selection in O(activeTopK).
+ */
+export function buildMoERoutingLines(
+  sceneData: Pick<
+    MoE3DSceneData,
+    'layoutMode' | 'positions' | 'scales' | 'expertIndices' | 'routerHubPositions' | 'routerHubLayers' | 'layerTopKInstances'
+  >,
+  selectedLayer: number,
+  selectedExpert: number,
+  showRoutingArcs: boolean,
+): { positions: Float32Array; colors: Float32Array } {
+  if (!showRoutingArcs) {
+    return { positions: new Float32Array(0), colors: new Float32Array(0) };
+  }
+  const { layoutMode, positions, scales, expertIndices, routerHubPositions, routerHubLayers, layerTopKInstances } =
+    sceneData;
+  const totalL = routerHubLayers.length;
+  const arcLift = layoutMode === 'layer-focus' ? 0.7 : 0.48;
+
+  let arcCount = 0;
+  for (let li = 0; li < totalL; li++) {
+    const layerIdx = routerHubLayers[li];
+    if (
+      layoutMode === 'layer-focus' ||
+      layerIdx === selectedLayer ||
+      (totalL <= 12 ? true : li % 4 === 0)
+    ) {
+      arcCount += layerTopKInstances[li]?.length ?? 0;
+    }
+  }
+
+  const routePositions = new Float32Array(arcCount * 12);
+  const routeColors = new Float32Array(arcCount * 12);
+  let out = 0;
+
+  for (let li = 0; li < totalL; li++) {
+    const layerIdx = routerHubLayers[li];
+    if (
+      !(
+        layoutMode === 'layer-focus' ||
+        layerIdx === selectedLayer ||
+        (totalL <= 12 ? true : li % 4 === 0)
+      )
+    ) {
+      continue;
+    }
+    const topKInstances = layerTopKInstances[li];
+    if (!topKInstances || topKInstances.length === 0) continue;
+
+    const isSelLayer = layerIdx === selectedLayer;
+    const hubX = routerHubPositions[li * 3];
+    const hubY = routerHubPositions[li * 3 + 1];
+    const hubZ = routerHubPositions[li * 3 + 2];
+
+    for (let k = 0; k < topKInstances.length; k++) {
+      const instIdx = topKInstances[k];
+      const x = positions[instIdx * 3];
+      const ey = positions[instIdx * 3 + 1];
+      const z = positions[instIdx * 3 + 2];
+      const sy = scales[instIdx * 3 + 1];
+      const isSelected = isSelLayer && expertIndices[instIdx] === selectedExpert;
+
+      const topY = ey + sy * 0.5;
+      const midX = (hubX + x) * 0.5;
+      const midY = Math.max(hubY, topY) + arcLift;
+      const midZ = (hubZ + z) * 0.5;
+      const cr = isSelected ? 0.18 : isSelLayer ? 0.96 : 0.12;
+      const cg = isSelected ? 0.94 : isSelLayer ? 0.72 : 0.68;
+      const cb = isSelected ? 1.0 : isSelLayer ? 0.22 : 0.74;
+
+      routePositions[out] = hubX;
+      routePositions[out + 1] = hubY;
+      routePositions[out + 2] = hubZ;
+      routePositions[out + 3] = midX;
+      routePositions[out + 4] = midY;
+      routePositions[out + 5] = midZ;
+      routePositions[out + 6] = midX;
+      routePositions[out + 7] = midY;
+      routePositions[out + 8] = midZ;
+      routePositions[out + 9] = x;
+      routePositions[out + 10] = topY;
+      routePositions[out + 11] = z;
+
+      routeColors[out] = cr;
+      routeColors[out + 1] = cg;
+      routeColors[out + 2] = cb;
+      routeColors[out + 3] = cr;
+      routeColors[out + 4] = cg;
+      routeColors[out + 5] = cb;
+      routeColors[out + 6] = cr;
+      routeColors[out + 7] = cg;
+      routeColors[out + 8] = cb;
+      routeColors[out + 9] = cr;
+      routeColors[out + 10] = cg;
+      routeColors[out + 11] = cb;
+
+      out += 12;
+    }
+  }
+
+  return { positions: routePositions, colors: routeColors };
+}
+
+/**
  * Deterministic 3D All-Experts spatial layout builder.
  * Places 100% of all experts (e.g. 48 layers x 128 experts = 6,144 experts) in 3D space
  * alongside per-layer Router Gate hubs and active Top-K routing pathways.
@@ -1513,9 +1642,9 @@ export function buildMoE3DSceneData(
   options: {
     layoutMode: MoELayoutMode;
     colorMode: MoEColorMode;
-    selectedLayer: number;
-    selectedExpert: number;
-    showRoutingArcs: boolean;
+    selectedLayer?: number;
+    selectedExpert?: number;
+    showRoutingArcs?: boolean;
     modifiedExperts: Map<string, MoEExpertStatus>;
     healthReport?: MoEHealthReport | null;
   },
@@ -1523,9 +1652,9 @@ export function buildMoE3DSceneData(
   const {
     layoutMode,
     colorMode,
-    selectedLayer,
-    selectedExpert,
-    showRoutingArcs,
+    selectedLayer = -1,
+    selectedExpert = -1,
+    showRoutingArcs = true,
     modifiedExperts,
     healthReport,
   } = options;
@@ -1548,9 +1677,11 @@ export function buildMoE3DSceneData(
   const hubCount = layersToRender.length;
   const routerHubPositions = new Float32Array(hubCount * 3);
   const routerHubLayers = new Int32Array(hubCount);
+  const expertInstanceLookup = new Map<string, number>();
+  const layerHubLookup = new Map<number, number>();
+  const layerBaseY = new Map<number, number>();
+  const layerTopKInstances: Int32Array[] = new Array(hubCount);
 
-  const routePosList: number[] = [];
-  const routeColList: number[] = [];
   const beaconPosList: number[] = [];
   const beaconColList: number[] = [];
 
@@ -1616,7 +1747,11 @@ export function buildMoE3DSceneData(
     routerHubPositions[li * 3 + 1] = hubY;
     routerHubPositions[li * 3 + 2] = hubZ;
     routerHubLayers[li] = layer.layerIndex;
+    layerHubLookup.set(layer.layerIndex, li);
+    layerBaseY.set(layer.layerIndex, y);
     expandBounds(hubX, hubY, hubZ);
+
+    const layerActiveInstances: number[] = [];
 
     for (let e = 0; e < E; e++) {
       const score = layer.routerScores[e] ?? 0;
@@ -1783,35 +1918,15 @@ export function buildMoE3DSceneData(
       layerIndices[cursor] = layer.layerIndex;
       expertIndices[cursor] = e;
       isActiveTopK[cursor] = active ? 1 : 0;
+      expertInstanceLookup.set(makeExpertIdKey(layer.layerIndex, e), cursor);
+      if (active) layerActiveInstances.push(cursor);
 
       expandBounds(x, ey, z);
 
-      // Routing pathway segments: show Top-K arcs for selected layer (or every 4th layer in overview for clarity)
-      const includeArc =
-        showRoutingArcs &&
-        active &&
-        (layoutMode === 'layer-focus' ||
-          layer.layerIndex === selectedLayer ||
-          (totalL <= 12 ? true : li % 4 === 0));
-
-      if (includeArc) {
-        const isSelLayer = layer.layerIndex === selectedLayer;
-        const arcLift = layoutMode === 'layer-focus' ? 0.7 : 0.48;
-        const midX = (hubX + x) * 0.5;
-        const midY = Math.max(hubY, ey + sy * 0.5) + arcLift;
-        const midZ = (hubZ + z) * 0.5;
-        const cr = isSelected ? 0.18 : isSelLayer ? 0.96 : 0.12;
-        const cg = isSelected ? 0.94 : isSelLayer ? 0.72 : 0.68;
-        const cb = isSelected ? 1.0 : isSelLayer ? 0.22 : 0.74;
-
-        // Two-segment bent arc for crisp visual flow from router hub to active expert top
-        routePosList.push(hubX, hubY, hubZ, midX, midY, midZ);
-        routePosList.push(midX, midY, midZ, x, ey + sy * 0.5, z);
-        routeColList.push(cr, cg, cb, cr, cg, cb, cr, cg, cb, cr, cg, cb);
-      }
-
       cursor++;
     }
+
+    layerTopKInstances[li] = Int32Array.from(layerActiveInstances);
   }
 
   if (!Number.isFinite(minX)) {
@@ -1831,6 +1946,21 @@ export function buildMoE3DSceneData(
   const dz = maxZ - minZ;
   const radius = Math.max(8, Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5);
 
+  const routing = buildMoERoutingLines(
+    {
+      layoutMode,
+      positions,
+      scales,
+      expertIndices,
+      routerHubPositions,
+      routerHubLayers,
+      layerTopKInstances,
+    },
+    selectedLayer,
+    selectedExpert,
+    showRoutingArcs,
+  );
+
   return {
     totalExperts: arch.totalExperts,
     visibleExperts,
@@ -1849,8 +1979,12 @@ export function buildMoE3DSceneData(
     changedExpertCount: beaconPosList.length / 3,
     routerHubPositions,
     routerHubLayers,
-    routeLinePositions: new Float32Array(routePosList),
-    routeLineColors: new Float32Array(routeColList),
+    routeLinePositions: routing.positions,
+    routeLineColors: routing.colors,
+    expertInstanceLookup,
+    layerHubLookup,
+    layerBaseY,
+    layerTopKInstances,
     bounds: {
       min: [minX, minY, minZ],
       max: [maxX, maxY, maxZ],

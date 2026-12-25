@@ -188,6 +188,8 @@ export function useWeightLabStore() {
   const [studioLens, setStudioLens] = useState<StudioLens>('3d-model');
   const [colormap, setColormap] = useState<ColormapName>('cyan_amber');
   const [selectedTensorName, setSelectedTensorName] = useState<string>('');
+  const selectedTensorNameRef = useRef<string>(selectedTensorName);
+  selectedTensorNameRef.current = selectedTensorName;
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [selectedRegion, setSelectedRegion] = useState<SliceRegion>({
     rowStart: 0,
@@ -839,10 +841,10 @@ export function useWeightLabStore() {
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
       if (!raw || raw.byteLength === 0) return new Float32Array(0);
       const decoded = decodeTensorBytesToFloat32(raw, rec.dtype, rec.elementCount);
-      putBaseFloatLru(tensorName, decoded, selectedTensorName);
+      putBaseFloatLru(tensorName, decoded, selectedTensorNameRef.current);
       return decoded;
     },
-    [model, modelTensorByName, hydrationRevision, putBaseFloatLru, selectedTensorName],
+    [model, modelTensorByName, hydrationRevision, putBaseFloatLru],
   );
 
   const getResolvedFloats = useCallback(
