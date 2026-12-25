@@ -544,7 +544,7 @@ test('live split-expert DIRECT U8 (GLM-5.3 style): per-expert SafeTensors keys +
   });
 });
 
-test('live ERGO transposed [H,E] router: gathered column row, bit-exact .moex, injection bitExactPossible into matching target', async () => {
+test('live ERGO transposed [H,E] router: gathered column row and matching layout do not authorize a target edit', async () => {
   const repo = 'Tesseract3D/ERGO-NVFP4';
   const preset = HF_LIVE_PRESETS.find((p) => p.repoId === repo);
   assert.ok(preset && preset.demoId === 'ergo_1_nvfp4', 'ERGO preset registered');
@@ -600,13 +600,13 @@ test('live ERGO transposed [H,E] router: gathered column row, bit-exact .moex, i
   assert.ok(routerEntry, 'ERGO: router_row entry present');
   assert.deepEqual(parsed.getTensorBytes(routerEntry), columnBytes(e), 'ERGO: router_row payload == gathered column');
 
-  // §4c: injection into a matching target (fresh, identically-shaped ERGO instance).
+  // §4c: inspect a matching synthetic target without authorizing injection.
   const targetFixture = buildErgo();
   const targetArch = extractMoEArchitecture(targetFixture.model);
   assert.ok(targetArch, 'ERGO target: arch detected');
   const compat = checkMoexInjectionCompatibility(parsed, parsed.manifest.experts[0], targetArch, 1);
-  assert.equal(compat.bitExactPossible, true, `ERGO injection must be bit-exact possible: ${compat.reason}`);
-  assert.equal(compat.mode, 'lossless_direct_splice');
+  assert.equal(compat.bitExactPossible, false, `ERGO metadata is not a target witness: ${compat.reason}`);
+  assert.equal(compat.mode, 'layout_match_unverified');
   assert.equal(compat.matchedTensorCount, 3);
 
   // Gate sanity: no target MoE -> incompatible (never silently bit-exact).

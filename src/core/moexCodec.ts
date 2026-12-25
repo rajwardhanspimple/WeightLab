@@ -644,7 +644,7 @@ export interface ParsedMoEXArchive {
 }
 
 export interface MoEXInjectionCompatibility {
-  mode: 'lossless_direct_splice' | 'cross_arch_subspace_required' | 'incompatible';
+  mode: 'layout_match_unverified' | 'cross_arch_subspace_required' | 'incompatible';
   bitExactPossible: boolean;
   reason: string;
   matchedTensorCount: number;
@@ -2089,8 +2089,8 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
 }
 
 /**
- * Checks whether an extracted `.moex` expert can be spliced directly bit-for-bit (0 bits lost)
- * into a target MoE layer slot or requires non-MergeKit cross-architecture subspace alignment.
+ * Reports byte-layout observations only. A v1 archive has no authenticated target
+ * binding, hidden-basis witness or router-policy proof, so this cannot authorize a write.
  */
 export function checkMoexInjectionCompatibility(
   archive: ParsedMoEXArchive,
@@ -2100,6 +2100,13 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
+  if (!archive.verification.valid || !archive.manifest.experts.includes(expertRecord)) {
+    return {
+      mode: 'incompatible', bitExactPossible: false, matchedTensorCount: 0,
+      reason: 'Archive verification failed or the selected expert is not in its verified manifest.',
+      sourceHiddenDim, targetHiddenDim: 0, sourceDtype, targetDtype: 'N/A',
+    };
+  }
   if (!targetMoE || targetMoE.layers.length === 0) {
     return {
       mode: 'incompatible',
@@ -2113,8 +2120,14 @@ export function checkMoexInjectionCompatibility(
     };
   }
 
-  const targetLayer =
-    targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex) ?? targetMoE.layers[0];
+  const targetLayer = targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex);
+  if (!targetLayer) {
+    return {
+      mode: 'incompatible', bitExactPossible: false, matchedTensorCount: 0,
+      reason: `Target layer ${targetLayerIndex} is not present; no fallback layer is selected.`,
+      sourceHiddenDim, targetHiddenDim: 0, sourceDtype, targetDtype: 'N/A',
+    };
+  }
   const targetHiddenDim = targetLayer.expertGateShape[1] ?? 0;
   const targetDtype = targetLayer.dtype;
 
@@ -2153,11 +2166,11 @@ export function checkMoexInjectionCompatibility(
     matched++;
   }
 
-  if (matched === 3 && archive.verification.bitExactVerified) {
+  if (matched === 3 && sourceHiddenDim === targetHiddenDim) {
     return {
-      mode: 'lossless_direct_splice',
-      bitExactPossible: true,
-      reason: `Exact ${targetDtype} byte-length & shape parity across Gate, Up, and Down projections — ready for 0-bit-loss binary splice.`,
+      mode: 'layout_match_unverified',
+      bitExactPossible: false,
+      reason: `Gate/Up/Down byte-length and dtype match (${targetDtype}), but source identity, tensor axes, hidden basis, target witness and router policy are unverified. MOEX v1 cannot authorize an expert or router edit.`,
       matchedTensorCount: 3,
       sourceHiddenDim,
       targetHiddenDim,
@@ -2170,7 +2183,7 @@ export function checkMoexInjectionCompatibility(
     return {
       mode: 'cross_arch_subspace_required',
       bitExactPossible: false,
-      reason: `Shape/dtype differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); direct raw splice blocked to preserve binary safety — use Cross-Arch Subspace Mixer or Strategy Builder.`,
+      reason: `Width or byte-layout differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); no no-training map or router acceptance is established. Padding, cropping and raw splicing are blocked.`,
       matchedTensorCount: matched,
       sourceHiddenDim,
       targetHiddenDim,
