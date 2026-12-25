@@ -60,7 +60,16 @@ void showCatalog(const CatalogData&c,QWidget*parent){
         QObject::connect(preflight,&QPushButton::clicked,&d,[&]{
             auto cfg=QFileDialog::getOpenFileName(&d,"Choose pinned Kimi config.json",{},"Kimi config (*.json)");if(cfg.isEmpty())return;
             auto raw=QFileDialog::getOpenFileName(&d,"Choose Kimi shard 02 or its raw header JSON (header only)",QFileInfo(cfg).absolutePath(),"Shard or header (*.safetensors *.json *.bin);;All files (*)");if(raw.isEmpty())return;
-            try{auto m=readKimiMetadata(c,cfg,raw);int layer=1,expert=0;if(currentIndex>=0){const auto&e=c.entries[currentIndex];const auto&g=c.groups[e.group];if(g.scope=="Language layer"&&g.ordinal>=1&&g.ordinal<=92)layer=g.ordinal;if(e.expert>=0&&e.expert<896)expert=e.expert;}showKimiPreflight(c,m,layer,expert,&d);}catch(const std::exception&e){QMessageBox::warning(&d,"Kimi preflight unavailable",QString::fromUtf8(e.what()));}
+            QProgressDialog progress("Verifying pinned Kimi metadata…","Cancel",0,0,&d);progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setAutoClose(false);progress.show();
+            QEventLoop loop;std::atomic_bool canceled{false};KimiMetadata m;QString failure;
+            QObject::connect(&progress,&QProgressDialog::canceled,&d,[&]{canceled.store(true);});
+            std::unique_ptr<QThread> worker(QThread::create([&]{try{m=readKimiMetadata(c,cfg,raw,[&](const QString&,U64,U64){return !canceled.load();});}catch(const std::exception&e){failure=QString::fromUtf8(e.what());}}));
+            QObject::connect(worker.get(),&QThread::finished,&loop,&QEventLoop::quit);worker->start();loop.exec();worker->wait();
+            {QSignalBlocker quiet(&progress);progress.close();}
+            if(canceled.load()||failure=="Cancelled")return;
+            if(!failure.isEmpty()){QMessageBox::warning(&d,"Kimi preflight unavailable",failure);return;}
+            int layer=1,expert=0;if(currentIndex>=0){const auto&e=c.entries[currentIndex];const auto&g=c.groups[e.group];if(g.scope=="Language layer"&&g.ordinal>=1&&g.ordinal<=92)layer=g.ordinal;if(e.expert>=0&&e.expert<896)expert=e.expert;}
+            showKimiPreflight(c,m,layer,expert,&d);
         });
     }
     QObject::connect(copy,&QPushButton::clicked,&d,[&]{if(currentIndex<0)return;auto&e=c.entries[currentIndex];QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(QJsonObject{{"source","index only; weights not read"},{"tensor",e.name},{"shard",c.shards[e.shard]},{"scope",c.groups[e.group].label},{"nameDerivedRole",e.role},{"indexSHA256",c.indexHash}}).toJson(QJsonDocument::Indented)));});

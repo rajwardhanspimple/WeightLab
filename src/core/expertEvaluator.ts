@@ -297,7 +297,48 @@ function decodeProbeRowSlice(
   return decodeTensorBytesToFloat32(bytes, dtype, wantCols, wantCols);
 }
 
-async function readRowStridedMatrixHead(params: {
+/**
+ * Selects up to 4 evenly spaced contiguous index bands across `[0..total)` that always
+ * include index `0` and index `total - 1` (when `origin === 0`). Used for both row and
+ * column axes in `readRowStridedMatrixHead` so `gate`/`up` rows match `down` columns
+ * (hidden axis) and `gate`/`up` columns match `down` rows (model-dimension axis).
+ */
+export function selectBandIndices(total: number, count: number, origin = 0): number[] {
+  if (total <= 0 || count <= 0) return [];
+  if (count >= total) return Array.from({ length: total }, (_, i) => i);
+  if (count <= 1) {
+    const normalized = ((origin % total) + total) % total;
+    return [normalized];
+  }
+  const numBands = Math.min(4, count);
+  const baseSize = Math.floor(count / numBands);
+  const rem = count % numBands;
+  const idx: number[] = [];
+  let nextMin = 0;
+  let remaining = count;
+  for (let b = 0; b < numBands; b++) {
+    const bandSize = baseSize + (b < rem ? 1 : 0);
+    const maxStart = total - bandSize;
+    const targetStart =
+      b === 0
+        ? 0
+        : b === numBands - 1
+          ? maxStart
+          : Math.round((b * maxStart) / (numBands - 1));
+    const start = Math.max(nextMin, Math.min(total - remaining, targetStart));
+    for (let r = 0; r < bandSize; r++) {
+      idx.push(start + r);
+    }
+    nextMin = start + bandSize;
+    remaining -= bandSize;
+  }
+  const normalizedOrigin = ((origin % total) + total) % total;
+  return normalizedOrigin > 0
+    ? idx.map((v) => (v + normalizedOrigin) % total).sort((a, b) => a - b)
+    : idx;
+}
+
+export async function readRowStridedMatrixHead(params: {
   tensor: TensorRecord;
   baseRelByteOffset: number;
   sliceByteLength: number;
@@ -307,6 +348,8 @@ async function readRowStridedMatrixHead(params: {
   wantCols: number;
   startRow?: number;
   startCol?: number;
+  rowIndices?: number[];
+  colIndices?: number[];
   readRange: (relStart: number, byteLen: number) => Promise<Uint8Array>;
 }): Promise<Float32Array> {
   const {
@@ -340,21 +383,19 @@ async function readRowStridedMatrixHead(params: {
   const actualCols = Math.min(wantCols, elemsPerRow);
   if (actualRows <= 0 || actualCols <= 0) return out;
 
-  // Evenly-spaced (linspace) row/column indices over the FULL matrix, rotated by the
-  // caller's start offset. (Previously this read only the contiguous top-left corner —
-  // rows [0..wantRows) x cols [0..wantCols) — so any edit outside the corner was
-  // invisible to KL drift, despite the "row-strided" name.)
-  const linspaceIdx = (total: number, count: number, origin: number): number[] => {
-    if (count >= total) return Array.from({ length: total }, (_, i) => (origin + i) % total);
-    if (count <= 1) return [Math.max(0, Math.min(total - 1, origin))];
-    const idx: number[] = [];
-    for (let i = 0; i < count; i++) {
-      idx.push(Math.round((i * (total - 1)) / (count - 1)));
-    }
-    return origin > 0 ? idx.map((v) => (v + origin) % total).sort((a, b) => a - b) : idx;
-  };
-  const rowIndices = linspaceIdx(totalRows, actualRows, Math.max(0, params.startRow ?? 0) % totalRows);
-  const colIndices = linspaceIdx(elemsPerRow, actualCols, Math.max(0, params.startCol ?? 0) % elemsPerRow);
+  // Share the same 4-band contiguous index selection across both row and column axes so
+  // gate/up rows align 1:1 with down columns (hidden neuron axis) and gate/up columns
+  // align 1:1 with down rows (model-dimension axis). Contiguous row bands coalesce into
+  // ~4-4.5 KiB reads without pulling wasted inter-row gaps.
+  const rowIndices =
+    params.rowIndices && params.rowIndices.length > 0
+      ? params.rowIndices.filter((r) => r >= 0 && r < totalRows).slice(0, actualRows)
+      : selectBandIndices(totalRows, actualRows, Math.max(0, params.startRow ?? 0) % totalRows);
+  const colIndices =
+    params.colIndices && params.colIndices.length > 0
+      ? params.colIndices.filter((c) => c >= 0 && c < elemsPerRow).slice(0, actualCols)
+      : selectBandIndices(elemsPerRow, actualCols, Math.max(0, params.startCol ?? 0) % elemsPerRow);
+  if (rowIndices.length === 0 || colIndices.length === 0) return out;
   const firstCol = colIndices[0];
   const lastCol = colIndices[colIndices.length - 1];
 
@@ -378,20 +419,36 @@ async function readRowStridedMatrixHead(params: {
   const rowSlot = new Map<number, number>();
   rowIndices.forEach((r, i) => rowSlot.set(r, i));
 
+  // Decode only the quantization blocks touched by colIndices instead of decoding
+  // every element across the full row span.
   const decodeRowFromSpan = (buf: Uint8Array, spanByteStart: number, rowIdx: number): void => {
-    const span = rowSpan(rowIdx);
-    const byteOff = span.byteStart - spanByteStart;
-    const slice = buf.subarray(Math.max(0, byteOff), Math.min(buf.byteLength, Math.max(0, byteOff) + (span.byteEnd - span.byteStart)));
-    const decoded = decodeProbeRowSlice(slice, tensor.dtype, span.decodeElems);
     const slot = rowSlot.get(rowIdx) ?? 0;
+    const rowElemStart = rowIdx * elemsPerRow;
+    let lastBlkIdx = -1;
+    let lastDecoded: Float32Array | null = null;
     for (let ci = 0; ci < colIndices.length; ci++) {
-      const v = decoded[colIndices[ci] - span.alignedCol];
-      if (v !== undefined) out[slot * wantCols + ci] = v;
+      const absElem = rowElemStart + colIndices[ci];
+      const blkIdx = Math.floor(absElem / blockElems);
+      if (blkIdx !== lastBlkIdx) {
+        lastBlkIdx = blkIdx;
+        const bufOff = blkIdx * blockBytes - spanByteStart;
+        if (bufOff >= 0 && bufOff + blockBytes <= buf.byteLength) {
+          const blkSlice = buf.subarray(bufOff, bufOff + blockBytes);
+          lastDecoded = decodeProbeRowSlice(blkSlice, tensor.dtype, blockElems);
+        } else {
+          lastDecoded = null;
+        }
+      }
+      if (lastDecoded) {
+        const v = lastDecoded[absElem - blkIdx * blockElems];
+        if (v !== undefined) out[slot * wantCols + ci] = v;
+      }
     }
   };
 
-  // Group sampled rows whose spans lie within 256 KiB into single coalesced reads;
-  // distant rows are fetched individually (bandwidth over whole rows is wasted).
+  // Coalesce sampled rows only when the inter-row gap is <= 4 KiB so contiguous rows
+  // within each band merge into a single compact read while inter-band gaps are skipped.
+  const MAX_COALESCE_GAP_BYTES = 4 * 1024;
   const rowByteStart = (r: number): number => baseRelByteOffset + rowSpan(r).byteStart;
   const rowByteEnd = (r: number): number => baseRelByteOffset + rowSpan(r).byteEnd;
 
@@ -399,7 +456,12 @@ async function readRowStridedMatrixHead(params: {
   while (gi < rowIndices.length) {
     const groupStart = rowByteStart(rowIndices[gi]);
     let gj = gi;
-    while (gj + 1 < rowIndices.length && rowByteEnd(rowIndices[gj + 1]) - groupStart <= 256 * 1024) gj++;
+    while (
+      gj + 1 < rowIndices.length &&
+      rowByteStart(rowIndices[gj + 1]) - rowByteEnd(rowIndices[gj]) <= MAX_COALESCE_GAP_BYTES
+    ) {
+      gj++;
+    }
     const groupEnd = rowByteEnd(rowIndices[gj]);
     const byteLen = Math.max(0, Math.min(groupEnd, baseRelByteOffset + sliceByteLength) - groupStart);
     if (byteLen > 0) {
@@ -410,6 +472,36 @@ async function readRowStridedMatrixHead(params: {
   }
 
   return out;
+}
+
+function hasExpertProjectionOverlay(
+  layer: MoELayerRecord,
+  projection: MoEProjectionKey,
+  expertIndex: number,
+  options?: {
+    expertSliceOverlays?: Map<string, Uint8Array>;
+    layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
+    rawOverlays?: Map<string, Uint8Array>;
+  },
+): boolean {
+  if (!options) return false;
+  const { expertSliceOverlays, layerBinaryOverrides, rawOverlays } = options;
+  if (
+    (!expertSliceOverlays || expertSliceOverlays.size === 0) &&
+    (!layerBinaryOverrides || layerBinaryOverrides.size === 0) &&
+    (!rawOverlays || rawOverlays.size === 0)
+  ) {
+    return false;
+  }
+  const resolved = resolveMoEProjectionTensor(layer, projection, expertIndex);
+  if (!resolved) return false;
+  const { tensor } = resolved;
+  const sliceKey = makeExpertSliceKey(tensor.name, expertIndex);
+  return Boolean(
+    expertSliceOverlays?.get(sliceKey) ||
+      layerBinaryOverrides?.get(tensor.name) ||
+      rawOverlays?.get(tensor.name),
+  );
 }
 
 async function readFastExpertHeadFloats(
@@ -723,6 +815,33 @@ export async function evaluateLayerExpertsKL(params: {
             baseStd = denseBaselineOutput.std;
             baseProb = denseBaselineOutput.prob;
             baseHist = denseBaselineOutput.hist;
+          } else if (baselineMode === 'self_base') {
+            const overlayOpts = { expertSliceOverlays, layerBinaryOverrides, rawOverlays };
+            const hasGateOverlay = hasExpertProjectionOverlay(targetLayer, 'gate', e, overlayOpts);
+            const hasUpOverlay = hasExpertProjectionOverlay(targetLayer, 'up', e, overlayOpts);
+            const hasDownOverlay = hasExpertProjectionOverlay(targetLayer, 'down', e, overlayOpts);
+
+            let bRes = curRes;
+            if (hasGateOverlay || hasUpOverlay || hasDownOverlay) {
+              const [bG, bU, bD] = await Promise.all([
+                hasGateOverlay
+                  ? readFastExpertHeadFloats(targetLayer, 'gate', e, { ignoreOverlays: true })
+                  : Promise.resolve(curG),
+                hasUpOverlay
+                  ? readFastExpertHeadFloats(targetLayer, 'up', e, { ignoreOverlays: true })
+                  : Promise.resolve(curU),
+                hasDownOverlay
+                  ? readFastExpertHeadFloats(targetLayer, 'down', e, { ignoreOverlays: true })
+                  : Promise.resolve(curD),
+              ]);
+              bRes = runProbeSwiGLU(probeX, bG, bU, bD);
+            }
+            baseOutputs = bRes.outputs;
+            baseRms = bRes.rms;
+            baseStd = Math.max(0.05, computeStd(baseOutputs));
+            const temp = Math.max(0.14, baseStd * 1.35);
+            baseProb = logitsToSoftmaxProb(baseOutputs, temp);
+            baseHist = buildCompactHistogram(baseOutputs, baseStd);
           } else {
             const baseLayer = baselineMode === 'same_arch_moe' && baselineMoELayer ? baselineMoELayer : targetLayer;
             const baseSlot = e % Math.max(1, baseLayer.expertCount);
@@ -931,7 +1050,7 @@ export async function evaluateLayerExpertsKL(params: {
       totalMatrixWeightsPerProjection,
       coveragePct,
       isSyntheticStimulus: true,
-      methodologyNote: `Submatrix SwiGLU probe over ${PROBE_TOKENS} synthetic PRNG+sine vectors and an evenly-spaced ${PROBE_HIDDEN}×${PROBE_DIM} (${PROBE_WEIGHT_COUNT}-weight, ${coveragePct}% of ${totalMatrixWeightsPerProjection.toLocaleString()}) linspace sample per projection — heuristic relative drift proxy, not a full-matrix token-corpus forward pass. Evidence class: synthetic (deterministic PRNG+sine probes through real weights; not calibrated token activations).`,
+      methodologyNote: `Submatrix SwiGLU probe over ${PROBE_TOKENS} synthetic PRNG+sine vectors and a ${PROBE_HIDDEN}×${PROBE_DIM} (${PROBE_WEIGHT_COUNT}-weight, ${coveragePct}% of ${totalMatrixWeightsPerProjection.toLocaleString()}) 4-band contiguous sample using shared hidden and model-dimension index sets across gate, up, and down projections — heuristic relative drift proxy, not a full-matrix token-corpus forward pass. Evidence class: synthetic (deterministic PRNG+sine probes through real weights; not calibrated token activations).`,
     },
     experts: metrics,
     expertByIndex,
@@ -1779,6 +1898,31 @@ export async function evaluateCrossLayerKLTrend(params: {
                 baseRms = denseBase.rms;
                 baseStd = denseBase.std;
                 baseProb = denseBase.prob;
+              } else if (baselineMode === 'self_base') {
+                const overlayOpts = { expertSliceOverlays, layerBinaryOverrides, rawOverlays };
+                const hasGateOverlay = hasExpertProjectionOverlay(layer, 'gate', e, overlayOpts);
+                const hasUpOverlay = hasExpertProjectionOverlay(layer, 'up', e, overlayOpts);
+                const hasDownOverlay = hasExpertProjectionOverlay(layer, 'down', e, overlayOpts);
+
+                let bRes = curRes;
+                if (hasGateOverlay || hasUpOverlay || hasDownOverlay) {
+                  const [bG, bU, bD] = await Promise.all([
+                    hasGateOverlay
+                      ? readFastExpertHeadFloats(layer, 'gate', e, { ignoreOverlays: true })
+                      : Promise.resolve(curG),
+                    hasUpOverlay
+                      ? readFastExpertHeadFloats(layer, 'up', e, { ignoreOverlays: true })
+                      : Promise.resolve(curU),
+                    hasDownOverlay
+                      ? readFastExpertHeadFloats(layer, 'down', e, { ignoreOverlays: true })
+                      : Promise.resolve(curD),
+                  ]);
+                  bRes = runProbeSwiGLU(probeX, bG, bU, bD);
+                }
+                baseOut = bRes.outputs;
+                baseRms = bRes.rms;
+                baseStd = Math.max(0.05, computeStd(baseOut));
+                baseProb = logitsToSoftmaxProb(baseOut, Math.max(0.14, baseStd * 1.35));
               } else {
                 const bLayer = baselineMode === 'same_arch_moe' && baseMoELayer ? baseMoELayer : layer;
                 const bSlot = e % Math.max(1, bLayer.expertCount);

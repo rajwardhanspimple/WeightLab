@@ -33,6 +33,9 @@ QJsonObject qwen36ProbeEnvelope(const QJsonObject&source,const QJsonArray&probes
 QJsonObject inspectQwen36Source(const QString&,const Progress&pg={});
 QJsonObject probeQwen36Source(const QString&directory,const QString&inputs={},const Progress&pg={});
 QJsonObject studyKimiQwen36Budget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&qwenDirectory,const QString&inputs={},const QString&expectedManifest={},const Progress&pg={});
+QJsonObject captureTargetActivations(const QString&targetPath,int layer,const QString&datasetPath,const QString&destination,const Progress&pg={});
+QJsonObject foldKimiLocalSwiGLU(const QString&capsulePath,const QString&indexPath,const QString&configPath,const QString&headerPath,const QString&adapterPath,const QString&targetPath,int layer,int slot,const QString&activationsPath,double maxRelL2Threshold,bool spread,const QString&destination={},const QString&expectedManifest={},const Progress&pg={});
+QJsonObject verifyKimiLocalFoldCore(const QString&tmpDir);
 void verifyKimiRayDyadicControls();
 QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs={},const QString&expectedManifest={},const QString&expectedReceiver={},const Progress&pg={});
 QJsonObject verifyKimiBudgetSyntheticMath();
@@ -41,6 +44,6 @@ QJsonObject inspectKimiCapsule(const QString&,const Progress&pg={});
 QJsonObject kimiStorageMap(const KimiStoredMatrix&,const Progress&pg={});
 QJsonObject kimiStorageBlock(const KimiRegion&,int matrix,int row,int group);
 Model readKimiReference(const QString&,const Progress&progress={});
-KimiMetadata readKimiMetadata(const CatalogData&,const QString&config,const QString&rawJsonHeader);
+KimiMetadata readKimiMetadata(const CatalogData&,const QString&config,const QString&rawJsonHeader,const Progress&progress={});
 QJsonObject kimiExpertPreflight(const CatalogData&,const KimiMetadata&,int layer,int expert,const Model* verifiedReference=nullptr);
 }
