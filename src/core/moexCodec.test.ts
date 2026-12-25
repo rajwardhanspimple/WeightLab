@@ -5,9 +5,18 @@ import test from 'node:test';
 import { loadDemoModel } from './demoModels';
 import {
   extractMoEArchitecture,
+  inspectCrossArchDonorModel,
   makeExpertSliceKey,
   readExpertProjectionBytes,
 } from './moeEngine';
+import { MAX_HF_SLICE_BYTES } from './hfProxyCore';
+import { getDtypeSpecForName } from './quantCodecs';
+import {
+  MAX_COLUMN_SLAB_BYTES,
+  readTensorColumnBands,
+  TensorDataUnavailableError,
+} from './tensorIO';
+import type { ByteSliceSource, TensorRecord } from './types';
 import {
   CANONICAL_MOE_LAYOUT_STANDARDS,
   checkMoexInjectionCompatibility,
@@ -352,5 +361,258 @@ test('EXPX-to-MOEX Draft 2020-12 JSON Schema & GGUF/SafeTensors layout standards
     ],
   };
   assert.equal(validateMoexManifestAgainstExpxSchema(badScaleRefManifest).valid, false);
+});
+
+test('readTensorColumnBands matches legacy per-row extraction bit-for-bit across NVFP4, Q4_K, BF16, and F16 for aligned and unaligned windows', async () => {
+  const cases: Array<{
+    dtype: string;
+    rows: number;
+    cols: number;
+    windows: Array<{ colStart: number; colCount: number }>;
+  }> = [
+    {
+      dtype: 'NVFP4',
+      rows: 24,
+      cols: 256,
+      windows: [
+        { colStart: 0, colCount: 64 }, // aligned
+        { colStart: 128, colCount: 64 }, // aligned
+        { colStart: 19, colCount: 73 }, // unaligned start + count
+      ],
+    },
+    {
+      dtype: 'Q4_K',
+      rows: 16,
+      cols: 512,
+      windows: [
+        { colStart: 0, colCount: 256 }, // aligned
+        { colStart: 37, colCount: 270 }, // unaligned spanning 2 blocks
+      ],
+    },
+    {
+      dtype: 'BF16',
+      rows: 20,
+      cols: 96,
+      windows: [
+        { colStart: 0, colCount: 32 },
+        { colStart: 17, colCount: 29 },
+      ],
+    },
+    {
+      dtype: 'F16',
+      rows: 20,
+      cols: 96,
+      windows: [
+        { colStart: 8, colCount: 24 },
+        { colStart: 51, colCount: 31 },
+      ],
+    },
+  ];
+
+  for (const tc of cases) {
+    const spec = getDtypeSpecForName(tc.dtype);
+    const blockElems = Math.max(1, spec.blockElements);
+    const blockBytes = Math.max(1, spec.bytesPerBlock);
+    const fullRowBytes = Math.ceil(tc.cols / blockElems) * blockBytes;
+    const totalBytes = tc.rows * fullRowBytes;
+    const byteOffset = 128;
+    const backing = new Uint8Array(byteOffset + totalBytes);
+    for (let i = 0; i < backing.byteLength; i++) {
+      backing[i] = (i * 131 + 17) & 0xff;
+    }
+
+    let sliceCalls = 0;
+    let maxSliceBytes = 0;
+    const source: ByteSliceSource = {
+      name: `synthetic_${tc.dtype}`,
+      size: backing.byteLength,
+      async readSlice(start: number, end: number) {
+        sliceCalls++;
+        maxSliceBytes = Math.max(maxSliceBytes, Math.max(0, end - start));
+        return backing.slice(start, end);
+      },
+    };
+
+    const tensor: TensorRecord = {
+      name: `blk.0.ffn_down.${tc.dtype}`,
+      dtype: tc.dtype,
+      logicalShape: [tc.rows, tc.cols],
+      physicalShape: [tc.cols, tc.rows],
+      elementCount: tc.rows * tc.cols,
+      byteOffset,
+      relativeOffset: byteOffset,
+      byteLength: totalBytes,
+      isRawOnly: false,
+      layerIndex: 0,
+      role: 'ffn_down',
+      group: 'blk.0',
+      source,
+    };
+
+    // Force multiple slabs with a small slab budget to test multi-slab assembly
+    const slabBudgetBytes = Math.max(fullRowBytes * 3, 1);
+    const bands = await readTensorColumnBands(tensor, tc.windows, { slabBudgetBytes });
+    assert.equal(bands.length, tc.windows.length);
+    assert.ok(sliceCalls <= Math.ceil(tc.rows / 3), `${tc.dtype}: expected bounded slab calls`);
+    assert.ok(maxSliceBytes <= slabBudgetBytes, `${tc.dtype}: slab exceeded budget`);
+
+    // Compare bit-for-bit against legacy per-row byte extraction
+    for (let wIdx = 0; wIdx < tc.windows.length; wIdx++) {
+      const w = tc.windows[wIdx];
+      const colBlockStart = Math.floor(w.colStart / blockElems);
+      const colBlockEnd = Math.ceil((w.colStart + w.colCount) / blockElems);
+      const colByteOffset = colBlockStart * blockBytes;
+      const colByteLen = (colBlockEnd - colBlockStart) * blockBytes;
+      const expected = new Uint8Array(tc.rows * colByteLen);
+      for (let r = 0; r < tc.rows; r++) {
+        const absStart = byteOffset + r * fullRowBytes + colByteOffset;
+        expected.set(backing.subarray(absStart, absStart + colByteLen), r * colByteLen);
+      }
+      assert.equal(bands[wIdx].colByteOffset, colByteOffset, `${tc.dtype} window ${wIdx} colByteOffset`);
+      assert.equal(bands[wIdx].rowByteStride, colByteLen, `${tc.dtype} window ${wIdx} rowByteStride`);
+      assert.deepEqual(bands[wIdx].rawBytes, expected, `${tc.dtype} window ${wIdx} must be bit-exact`);
+    }
+
+    // Fast path: rawOverlay avoids any readSlice calls
+    const callsBeforeOverlay = sliceCalls;
+    const overlayBands = await readTensorColumnBands(tensor, tc.windows, {
+      rawOverlay: backing.subarray(byteOffset, byteOffset + totalBytes),
+    });
+    assert.equal(sliceCalls, callsBeforeOverlay, `${tc.dtype}: rawOverlay fast path must issue 0 readSlice calls`);
+    for (let wIdx = 0; wIdx < tc.windows.length; wIdx++) {
+      assert.deepEqual(overlayBands[wIdx].rawBytes, bands[wIdx].rawBytes);
+    }
+  }
+
+  // Error handling: missing source throws TensorDataUnavailableError
+  const noSourceTensor: TensorRecord = {
+    name: 'blk.0.ffn_down.missing',
+    dtype: 'BF16',
+    logicalShape: [4, 16],
+    physicalShape: [16, 4],
+    elementCount: 64,
+    byteOffset: 0,
+    relativeOffset: 0,
+    byteLength: 128,
+    isRawOnly: false,
+    layerIndex: 0,
+    role: 'ffn_down',
+    group: 'blk.0',
+  };
+  await assert.rejects(
+    () => readTensorColumnBands(noSourceTensor, [{ colStart: 0, colCount: 8 }]),
+    (err: unknown) => err instanceof TensorDataUnavailableError,
+  );
+
+  // Error handling: short read throws TensorDataUnavailableError
+  const shortReadTensor: TensorRecord = {
+    ...noSourceTensor,
+    name: 'blk.0.ffn_down.short',
+    source: {
+      name: 'short_src',
+      size: 128,
+      async readSlice() {
+        return new Uint8Array(4);
+      },
+    },
+  };
+  await assert.rejects(
+    () => readTensorColumnBands(shortReadTensor, [{ colStart: 0, colCount: 8 }]),
+    (err: unknown) => err instanceof TensorDataUnavailableError && /Short read/.test(err.message),
+  );
+});
+
+test('extractExpertsToMoex dense down_proj uses bounded slab reads (<= 25 calls, <= MAX_HF_SLICE_BYTES) and stays bit-exact on inkling_26b_nvfp4', async () => {
+  const inkling = await loadDemoModel('inkling_26b_nvfp4');
+  const donor = inspectCrossArchDonorModel(inkling);
+  assert.ok(donor && donor.layers.length > 0);
+  const dLayer = donor.layers[0];
+  const downTensor = dLayer.downTensor;
+  assert.deepEqual(downTensor.logicalShape, [5120, 29440]);
+  assert.equal(downTensor.dtype, 'NVFP4');
+  assert.ok(downTensor.source);
+
+  const origSource = downTensor.source;
+  let readCalls = 0;
+  let maxSliceLen = 0;
+  downTensor.source = {
+    name: origSource.name,
+    size: origSource.size,
+    async readSlice(start: number, end: number) {
+      readCalls++;
+      const len = Math.max(0, end - start);
+      if (len > maxSliceLen) maxSliceLen = len;
+      return origSource.readSlice(start, end);
+    },
+  };
+
+  try {
+    // 1-cluster dense extraction
+    const singleRes = await extractExpertsToMoex({
+      model: inkling,
+      moeArch: null,
+      options: {
+        layerIndex: 0,
+        expertIndices: [0],
+        moeFamily: 'soft_differentiable',
+        isDenseClusterFallback: true,
+      },
+    });
+    assert.ok(readCalls <= 25, `1-cluster extraction issued ${readCalls} readSlice calls (limit 25)`);
+    assert.ok(readCalls <= 21, `1-cluster extraction issued ${readCalls} readSlice calls (target <= 21)`);
+    assert.ok(maxSliceLen <= MAX_COLUMN_SLAB_BYTES, `max readSlice ${maxSliceLen} exceeded 8 MiB slab cap`);
+    assert.ok(maxSliceLen <= MAX_HF_SLICE_BYTES, `max readSlice ${maxSliceLen} exceeded MAX_HF_SLICE_BYTES`);
+
+    const singleParsed = await parseMoex(singleRes.bytes, singleRes.fileName);
+    assert.equal(singleParsed.verification.bitExactVerified, true);
+
+    // 4-cluster dense extraction in ONE shared slab pass
+    readCalls = 0;
+    maxSliceLen = 0;
+    const multiRes = await extractExpertsToMoex({
+      model: inkling,
+      moeArch: null,
+      options: {
+        layerIndex: 0,
+        expertIndices: [0, 1, 2, 3],
+        moeFamily: 'soft_differentiable',
+        isDenseClusterFallback: true,
+      },
+    });
+    assert.ok(readCalls <= 25, `4-cluster extraction issued ${readCalls} readSlice calls (limit 25)`);
+    assert.ok(readCalls <= 21, `4-cluster extraction issued ${readCalls} readSlice calls (target <= 21)`);
+    assert.ok(maxSliceLen <= MAX_COLUMN_SLAB_BYTES, `max readSlice ${maxSliceLen} exceeded 8 MiB slab cap`);
+    assert.ok(maxSliceLen <= MAX_HF_SLICE_BYTES, `max readSlice ${maxSliceLen} exceeded MAX_HF_SLICE_BYTES`);
+
+    const multiParsed = await parseMoex(multiRes.bytes, multiRes.fileName);
+    assert.equal(multiParsed.verification.bitExactVerified, true);
+    assert.equal(multiParsed.manifest.experts.length, 4);
+
+    // Spot-check bit-exactness of extracted down_proj rows against direct legacy per-row reads
+    const spec = getDtypeSpecForName(downTensor.dtype);
+    const downCols = downTensor.logicalShape[1];
+    const fullRowBytes = Math.ceil(downCols / spec.blockElements) * spec.bytesPerBlock;
+    const sampleRows = [0, 1, 255, 1024, 2559, 5119];
+    for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
+      const entry = multiParsed.manifest.experts[slotIdx].tensors.find((t) => t.role === 'ffn_down')!;
+      const extractedBytes = multiParsed.getTensorBytes(entry);
+      const clusterFfnRows = entry.logicalShape[1];
+      const colStart = Math.min(Math.max(0, downCols - clusterFfnRows), slotIdx * clusterFfnRows);
+      const colByteOffset = Math.floor(colStart / spec.blockElements) * spec.bytesPerBlock;
+      const colByteLen = Math.ceil(clusterFfnRows / spec.blockElements) * spec.bytesPerBlock;
+
+      for (const r of sampleRows) {
+        const absStart = downTensor.byteOffset + r * fullRowBytes + colByteOffset;
+        const legacyRow = await origSource.readSlice(absStart, absStart + colByteLen);
+        assert.deepEqual(
+          extractedBytes.subarray(r * colByteLen, (r + 1) * colByteLen),
+          legacyRow.subarray(0, colByteLen),
+          `Cluster C${slotIdx} row ${r} must be bit-exact against legacy per-row read`,
+        );
+      }
+    }
+  } finally {
+    downTensor.source = origSource;
+  }
 });
 

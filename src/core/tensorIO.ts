@@ -1,5 +1,5 @@
 import { CompositeByteSliceSource, streamByteSource } from './byteSource';
-import { decodeTensorBytesToFloat32, f8E4M3ToF32 } from './quantCodecs';
+import { decodeTensorBytesToFloat32, f8E4M3ToF32, getDtypeSpecForName } from './quantCodecs';
 import {
   CompositeByteSegment,
   dtypeNameToGGMLType,
@@ -487,4 +487,358 @@ export async function decodeTensorRange(
 ): Promise<Float32Array> {
   const name = typeof tensorOrName === 'string' ? tensorOrName : tensorOrName.name;
   return io.readFloatsRange(name, startElement, count);
+}
+
+/** Default 8 MiB row-slab budget (within 4–8 MiB and strictly below MAX_HF_SLICE_BYTES = 16 MiB). */
+export const DEFAULT_COLUMN_SLAB_BYTES = 8 * 1024 * 1024;
+/** Hard 8 MiB cap per readSlice call so requests stay strictly below MAX_HF_SLICE_BYTES (16 MiB). */
+export const MAX_COLUMN_SLAB_BYTES = 8 * 1024 * 1024;
+
+export interface TensorColumnWindow {
+  colStart: number;
+  colCount: number;
+}
+
+export interface TensorColumnBandResult {
+  /** Compact packed row-major bytes for the requested column band across all rows. */
+  rawBytes: Uint8Array;
+  /** Number of rows read (tensor.logicalShape[0]). */
+  rows: number;
+  /** Total columns in the source 2D tensor (tensor.logicalShape[1]). */
+  cols: number;
+  /** Clamped starting column index. */
+  colStart: number;
+  /** Clamped column count. */
+  colCount: number;
+  /** Byte offset within row 0 where this window's first block starts (relative to tensor.byteOffset). */
+  colByteOffset: number;
+  /** Fixed byte stride per row in rawBytes. */
+  rowByteStride: number;
+  /** Element offset inside the first decoded block of row 0 (constant across rows when rowAligned is true). */
+  localElementOffset: number;
+  /** Number of decoded elements per row's block span (constant across rows when rowAligned is true). */
+  decodeElementsPerRow: number;
+  /** True when cols % blockElements === 0 (every row starts on an exact block boundary). */
+  rowAligned: boolean;
+  /** Present only when rowAligned is false (a quantization block straddles a row boundary). */
+  rowMeta?: {
+    byteLengths: Uint32Array;
+    localElementOffsets: Uint16Array;
+    decodeElements: Uint32Array;
+  };
+}
+
+export interface ReadTensorColumnBandsOptions {
+  /** Optional full-tensor byte overlay (e.g. rawOverlays.get(tensor.name)). */
+  rawOverlay?: Uint8Array;
+  /** Optional explicit row count fallback when tensor.logicalShape[0] is absent. */
+  rows?: number;
+  /** Optional explicit column count fallback when tensor.logicalShape[1] is absent. */
+  cols?: number;
+  /** Slab budget in bytes (clamped to [1, MAX_COLUMN_SLAB_BYTES], default 8 MiB). */
+  slabBudgetBytes?: number;
+}
+
+async function readBoundedTensorSlice(
+  tensor: TensorRecord,
+  relStart: number,
+  relEnd: number,
+  maxChunkBytes: number,
+): Promise<Uint8Array> {
+  const source = tensor.source;
+  if (!source) {
+    throw new TensorDataUnavailableError(
+      tensor.name,
+      'No hydrated rawBytes, overlay, or streaming ByteSliceSource available',
+    );
+  }
+  const expectedBytes = Math.max(0, relEnd - relStart);
+  if (expectedBytes === 0) return new Uint8Array(0);
+
+  if (expectedBytes <= maxChunkBytes) {
+    const chunk = await source.readSlice(tensor.byteOffset + relStart, tensor.byteOffset + relEnd);
+    if (chunk.byteLength < expectedBytes) {
+      throw new TensorDataUnavailableError(
+        tensor.name,
+        `Short read from byte source: requested ${expectedBytes} bytes at [${relStart}, ${relEnd}), received ${chunk.byteLength}`,
+      );
+    }
+    return chunk;
+  }
+
+  const out = new Uint8Array(expectedBytes);
+  for (let off = 0; off < expectedBytes; off += maxChunkBytes) {
+    const chunkLen = Math.min(maxChunkBytes, expectedBytes - off);
+    const s = relStart + off;
+    const e = s + chunkLen;
+    const chunk = await source.readSlice(tensor.byteOffset + s, tensor.byteOffset + e);
+    if (chunk.byteLength < chunkLen) {
+      throw new TensorDataUnavailableError(
+        tensor.name,
+        `Short read from byte source: requested ${chunkLen} bytes at [${s}, ${e}), received ${chunk.byteLength}`,
+      );
+    }
+    out.set(chunk.subarray(0, chunkLen), off);
+  }
+  return out;
+}
+
+/**
+ * Reads one or more column windows [colStart .. colStart + colCount) across all rows of a
+ * 2D tensor using bounded contiguous row-slab reads (4–8 MiB, strictly below MAX_HF_SLICE_BYTES).
+ *
+ * - Preserves the zero-I/O in-memory fast path when `rawOverlay` or `tensor.rawBytes` holds
+ *   the required tensor bytes.
+ * - Reads multiple column windows in a single shared slab pass over `tensor.source`.
+ * - Preserves exact block-aligned byte offsets and lengths for all quantized and float dtypes.
+ */
+export async function readTensorColumnBands(
+  tensor: TensorRecord,
+  windows: readonly TensorColumnWindow[],
+  options?: ReadTensorColumnBandsOptions,
+): Promise<TensorColumnBandResult[]> {
+  if (windows.length === 0) return [];
+
+  const rows = Math.max(0, Math.floor(tensor.logicalShape[0] ?? options?.rows ?? 0));
+  const cols = Math.max(0, Math.floor(tensor.logicalShape[1] ?? options?.cols ?? 0));
+  const spec = getDtypeSpecForName(tensor.dtype);
+  const blockElems = Math.max(1, spec.blockElements);
+  const blockBytes = Math.max(1, spec.bytesPerBlock);
+  const rowAligned = cols % blockElems === 0;
+
+  const results: TensorColumnBandResult[] = windows.map((w) => {
+    if (rows <= 0 || cols <= 0) {
+      return {
+        rawBytes: new Uint8Array(0),
+        rows,
+        cols,
+        colStart: 0,
+        colCount: 0,
+        colByteOffset: 0,
+        rowByteStride: 0,
+        localElementOffset: 0,
+        decodeElementsPerRow: 0,
+        rowAligned,
+      };
+    }
+
+    const safeColStart = Math.max(0, Math.min(cols - 1, Math.floor(w.colStart)));
+    const safeColCount = Math.max(0, Math.min(Math.floor(w.colCount), cols - safeColStart));
+    if (safeColCount <= 0) {
+      return {
+        rawBytes: new Uint8Array(0),
+        rows,
+        cols,
+        colStart: safeColStart,
+        colCount: 0,
+        colByteOffset: Math.floor(safeColStart / blockElems) * blockBytes,
+        rowByteStride: 0,
+        localElementOffset: safeColStart % blockElems,
+        decodeElementsPerRow: 0,
+        rowAligned,
+      };
+    }
+
+    const colBlockStart = Math.floor(safeColStart / blockElems);
+    const colBlockEnd = Math.ceil((safeColStart + safeColCount) / blockElems);
+    const colByteOffset = colBlockStart * blockBytes;
+
+    if (rowAligned) {
+      const blocksPerRow = colBlockEnd - colBlockStart;
+      const rowByteStride = blocksPerRow * blockBytes;
+      return {
+        rawBytes: new Uint8Array(rows * rowByteStride),
+        rows,
+        cols,
+        colStart: safeColStart,
+        colCount: safeColCount,
+        colByteOffset,
+        rowByteStride,
+        localElementOffset: safeColStart - colBlockStart * blockElems,
+        decodeElementsPerRow: blocksPerRow * blockElems,
+        rowAligned: true,
+      };
+    }
+
+    const maxBlocksPerRow = Math.ceil((safeColCount + blockElems - 1) / blockElems);
+    const rowByteStride = maxBlocksPerRow * blockBytes;
+    return {
+      rawBytes: new Uint8Array(rows * rowByteStride),
+      rows,
+      cols,
+      colStart: safeColStart,
+      colCount: safeColCount,
+      colByteOffset,
+      rowByteStride,
+      localElementOffset: safeColStart - colBlockStart * blockElems,
+      decodeElementsPerRow: (colBlockEnd - colBlockStart) * blockElems,
+      rowAligned: false,
+      rowMeta: {
+        byteLengths: new Uint32Array(rows),
+        localElementOffsets: new Uint16Array(rows),
+        decodeElements: new Uint32Array(rows),
+      },
+    };
+  });
+
+  const active = results.filter((r) => r.rows > 0 && r.colCount > 0 && r.rowByteStride > 0);
+  if (active.length === 0) return results;
+
+  const effectiveBudget = Math.max(
+    1,
+    Math.min(MAX_COLUMN_SLAB_BYTES, Math.floor(options?.slabBudgetBytes ?? DEFAULT_COLUMN_SLAB_BYTES)),
+  );
+  const srcBuf = options?.rawOverlay ?? tensor.rawBytes;
+
+  if (rowAligned) {
+    const fullRowBytes = (cols / blockElems) * blockBytes;
+    let minColByteOffset = Infinity;
+    let maxColByteEnd = 0;
+    for (const w of active) {
+      if (w.colByteOffset < minColByteOffset) minColByteOffset = w.colByteOffset;
+      const end = w.colByteOffset + w.rowByteStride;
+      if (end > maxColByteEnd) maxColByteEnd = end;
+    }
+
+    const requiredMaxEndByte = Math.min(tensor.byteLength, (rows - 1) * fullRowBytes + maxColByteEnd);
+    if (srcBuf && srcBuf.byteLength >= requiredMaxEndByte) {
+      for (const w of active) {
+        for (let r = 0; r < rows; r++) {
+          const off = r * fullRowBytes + w.colByteOffset;
+          const end = Math.min(srcBuf.byteLength, off + w.rowByteStride);
+          if (end > off) {
+            w.rawBytes.set(srcBuf.subarray(off, end), r * w.rowByteStride);
+          }
+        }
+      }
+      return results;
+    }
+
+    if (!tensor.source) {
+      throw new TensorDataUnavailableError(
+        tensor.name,
+        'No hydrated rawBytes, overlay, or streaming ByteSliceSource available',
+      );
+    }
+
+    const rowsPerSlab = Math.max(1, Math.floor(effectiveBudget / Math.max(1, fullRowBytes)));
+    for (let r0 = 0; r0 < rows; r0 += rowsPerSlab) {
+      const rEnd = Math.min(rows, r0 + rowsPerSlab);
+      const slabRelStart = r0 * fullRowBytes + minColByteOffset;
+      const slabRelEnd = Math.min(tensor.byteLength, (rEnd - 1) * fullRowBytes + maxColByteEnd);
+      if (slabRelEnd <= slabRelStart) continue;
+
+      if (rEnd - r0 === 1 && slabRelEnd - slabRelStart > effectiveBudget) {
+        // Defensive fallback for an extreme single row spanning > effectiveBudget bytes.
+        for (const w of active) {
+          const wStart = r0 * fullRowBytes + w.colByteOffset;
+          const wEnd = Math.min(tensor.byteLength, wStart + w.rowByteStride);
+          if (wEnd <= wStart) continue;
+          const chunk = await readBoundedTensorSlice(tensor, wStart, wEnd, effectiveBudget);
+          w.rawBytes.set(chunk.subarray(0, wEnd - wStart), r0 * w.rowByteStride);
+        }
+        continue;
+      }
+
+      const slab = await readBoundedTensorSlice(tensor, slabRelStart, slabRelEnd, effectiveBudget);
+      for (const w of active) {
+        const relWinOffset = w.colByteOffset - minColByteOffset;
+        for (let r = r0; r < rEnd; r++) {
+          const srcOff = (r - r0) * fullRowBytes + relWinOffset;
+          const copyLen = Math.min(w.rowByteStride, slab.byteLength - srcOff);
+          if (copyLen > 0) {
+            w.rawBytes.set(slab.subarray(srcOff, srcOff + copyLen), r * w.rowByteStride);
+          }
+        }
+      }
+    }
+
+    return results;
+  }
+
+  // Unaligned row stride path (cols % blockElems !== 0): quantization blocks straddle row boundaries.
+  let minColStart = Infinity;
+  let maxColEnd = 0;
+  for (const w of active) {
+    if (w.colStart < minColStart) minColStart = w.colStart;
+    const end = w.colStart + w.colCount;
+    if (end > maxColEnd) maxColEnd = end;
+  }
+
+  const requiredMaxEndByte = Math.min(
+    tensor.byteLength,
+    Math.ceil(((rows - 1) * cols + maxColEnd) / blockElems) * blockBytes,
+  );
+  if (srcBuf && srcBuf.byteLength >= requiredMaxEndByte) {
+    for (const w of active) {
+      const meta = w.rowMeta!;
+      for (let r = 0; r < rows; r++) {
+        const elemStart = r * cols + w.colStart;
+        const firstBlock = Math.floor(elemStart / blockElems);
+        const lastBlock = Math.ceil((elemStart + w.colCount) / blockElems);
+        const byteStart = firstBlock * blockBytes;
+        const byteEnd = Math.min(tensor.byteLength, lastBlock * blockBytes);
+        const byteLen = Math.max(0, byteEnd - byteStart);
+        meta.byteLengths[r] = byteLen;
+        meta.localElementOffsets[r] = elemStart - firstBlock * blockElems;
+        meta.decodeElements[r] = (lastBlock - firstBlock) * blockElems;
+        if (byteLen > 0) {
+          w.rawBytes.set(srcBuf.subarray(byteStart, byteStart + byteLen), r * w.rowByteStride);
+        }
+      }
+    }
+    return results;
+  }
+
+  if (!tensor.source) {
+    throw new TensorDataUnavailableError(
+      tensor.name,
+      'No hydrated rawBytes, overlay, or streaming ByteSliceSource available',
+    );
+  }
+
+  const approxRowBytes = Math.ceil((cols * blockBytes) / blockElems) + blockBytes;
+  const rowsPerSlab = Math.max(1, Math.floor(effectiveBudget / Math.max(1, approxRowBytes)));
+
+  let r0 = 0;
+  while (r0 < rows) {
+    let rEnd = Math.min(rows, r0 + rowsPerSlab);
+    let slabRelStart = Math.floor((r0 * cols + minColStart) / blockElems) * blockBytes;
+    let slabRelEnd = Math.min(
+      tensor.byteLength,
+      Math.ceil(((rEnd - 1) * cols + maxColEnd) / blockElems) * blockBytes,
+    );
+    while (rEnd - r0 > 1 && slabRelEnd - slabRelStart > effectiveBudget) {
+      rEnd -= 1;
+      slabRelEnd = Math.min(
+        tensor.byteLength,
+        Math.ceil(((rEnd - 1) * cols + maxColEnd) / blockElems) * blockBytes,
+      );
+    }
+
+    if (slabRelEnd > slabRelStart) {
+      const slab = await readBoundedTensorSlice(tensor, slabRelStart, slabRelEnd, effectiveBudget);
+      for (const w of active) {
+        const meta = w.rowMeta!;
+        for (let r = r0; r < rEnd; r++) {
+          const elemStart = r * cols + w.colStart;
+          const firstBlock = Math.floor(elemStart / blockElems);
+          const lastBlock = Math.ceil((elemStart + w.colCount) / blockElems);
+          const byteStart = firstBlock * blockBytes;
+          const byteEnd = Math.min(tensor.byteLength, lastBlock * blockBytes);
+          const byteLen = Math.max(0, byteEnd - byteStart);
+          meta.byteLengths[r] = byteLen;
+          meta.localElementOffsets[r] = elemStart - firstBlock * blockElems;
+          meta.decodeElements[r] = (lastBlock - firstBlock) * blockElems;
+          if (byteLen > 0) {
+            const srcOff = byteStart - slabRelStart;
+            w.rawBytes.set(slab.subarray(srcOff, srcOff + byteLen), r * w.rowByteStride);
+          }
+        }
+      }
+    }
+    r0 = rEnd;
+  }
+
+  return results;
 }
