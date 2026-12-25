@@ -30,11 +30,21 @@ struct RidgeDiagnostics {
     double outputMaxSingularValue = 0.0;
     int sampleCount = 0;
     int effectiveRank = 0;
+    int outputEffectiveRank = 0;
+    int inputEffectiveRank = 0;
+    bool rankIsLowerBound = false;
+    int rankProbeCap = 0;
     bool usedDualSolver = false;
     bool whitened = false;
     QString whiteningMethod;
     QString srcActivationsSHA256;
     QString tgtActivationsSHA256;
+};
+
+struct DenseRankMeasurement {
+    int effectiveRank = 0;
+    bool isLowerBound = false;
+    int probeCap = 0;
 };
 
 struct SwiGLUWeights {
@@ -51,6 +61,8 @@ struct BasisAlignmentOperator {
     int srcHidden = 0;
     int tgtHidden = 0;
     int rank = 0;
+    int outputRank = 0;
+    int inputRank = 0;
     bool calibrated = false;
     bool lowRankStored = false;
     QString basisCorrespondence;
@@ -63,8 +75,8 @@ struct BasisAlignmentOperator {
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> outputMap;
 
     // Optional low-rank factors when lowRankStored == true:
-    //   inputMap  = inputLeft  * inputRight.transpose()   ([srcHidden x rank] * [rank x tgtHidden])
-    //   outputMap = outputLeft * outputRight.transpose()  ([srcHidden x rank] * [rank x tgtHidden])
+    //   inputMap  = inputLeft  * inputRight.transpose()   ([srcHidden x inputRank] * [inputRank x tgtHidden])
+    //   outputMap = outputLeft * outputRight.transpose()  ([srcHidden x outputRank] * [outputRank x tgtHidden])
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> inputLeft;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> inputRight;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> outputLeft;
@@ -132,6 +144,10 @@ ProbeComparisonMetrics evaluateAlignmentProbes(
     const SwiGLUWeights& baseline,
     const SwiGLUWeights& target,
     const QVector<Eigen::VectorXd>& probes);
+
+// Measure numerical rank of a dense matrix M, disclosing lower-bound probe cap when min(m,n) > 1024.
+DenseRankMeasurement measureDenseNumericalRank(
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& M);
 
 // Serialize versioned compact projection artifact (schema "weightlab.basis-alignment/1").
 QJsonObject buildBasisAlignmentArtifact(

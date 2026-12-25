@@ -481,6 +481,8 @@ QJsonObject alignExpertOffline(const QString& sourcePath,
         {"tgtHidden", tgt.weights.hidden},
         {"tgtIntermediate", tgt.weights.intermediate},
         {"rank", op.rank},
+        {"outputRank", op.outputRank > 0 ? op.outputRank : op.rank},
+        {"inputRank", op.inputRank > 0 ? op.inputRank : op.rank},
         {"neuronMatching", artifact["neuronMatching"]},
         {"exportedTarget", exported},
         {"artifactPath", QFileInfo(outArtifactPath).fileName()},
@@ -488,6 +490,10 @@ QJsonObject alignExpertOffline(const QString& sourcePath,
         {"runtimeWrapperRequired", false},
         {"training", false}
     };
+    if (artifact.contains("rankIsLowerBound")) {
+        receipt["rankIsLowerBound"] = artifact["rankIsLowerBound"];
+        receipt["rankProbeCap"] = artifact["rankProbeCap"];
+    }
     if (artifact.contains("ridge")) receipt["ridge"] = artifact["ridge"];
     if (artifact.contains("verification")) receipt["verification"] = artifact["verification"];
     return receipt;
@@ -612,6 +618,8 @@ QJsonObject alignKimiQwen36Offline(const QString& capsulePath,
         {"tgtHidden", 2048},
         {"tgtIntermediate", 512},
         {"rank", op.rank},
+        {"outputRank", op.outputRank > 0 ? op.outputRank : op.rank},
+        {"inputRank", op.inputRank > 0 ? op.inputRank : op.rank},
         {"neuronMatching", artifact["neuronMatching"]},
         {"exportedTarget", exported},
         {"artifactPath", QFileInfo(outArtifactPath).fileName()},
@@ -619,6 +627,10 @@ QJsonObject alignKimiQwen36Offline(const QString& capsulePath,
         {"runtimeWrapperRequired", false},
         {"training", false}
     };
+    if (artifact.contains("rankIsLowerBound")) {
+        receipt["rankIsLowerBound"] = artifact["rankIsLowerBound"];
+        receipt["rankProbeCap"] = artifact["rankProbeCap"];
+    }
     if (artifact.contains("ridge")) receipt["ridge"] = artifact["ridge"];
     if (artifact.contains("verification")) receipt["verification"] = artifact["verification"];
     return receipt;

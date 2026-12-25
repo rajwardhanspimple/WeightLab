@@ -174,38 +174,41 @@ int measureFactoredNumericalRank(const Eigen::MatrixXd& A, const Eigen::MatrixXd
 }
 
 // Measure numerical rank of dense matrix M from actual singular values / eigenvalues.
-int measureDenseNumericalRank(const RowMatrixXd& M) {
+DenseRankMeasurement measureDenseNumericalRankImpl(const RowMatrixXd& M) {
+    DenseRankMeasurement res;
     const Eigen::Index m = M.rows();
     const Eigen::Index n = M.cols();
-    if (m <= 0 || n <= 0 || !M.allFinite() || M.squaredNorm() <= 0.0) return 0;
+    if (m <= 0 || n <= 0 || !M.allFinite() || M.squaredNorm() <= 0.0) return res;
 
     const Eigen::Index minDim = std::min(m, n);
     if (minDim <= 384) {
         Eigen::MatrixXd Md = M;
         Eigen::BDCSVD<Eigen::MatrixXd> svd(Md);
         const Eigen::VectorXd& sv = svd.singularValues();
-        if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return 0;
+        if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return res;
         const double tol = sv(0) * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
         int effRank = 0;
         for (Eigen::Index i = 0; i < sv.size(); ++i) {
             if (sv(i) > tol) ++effRank;
         }
-        return effRank;
+        res.effectiveRank = effRank;
+        return res;
     }
 
     if (minDim <= 1024) {
         Eigen::MatrixXd G = (m <= n) ? Eigen::MatrixXd(M * M.transpose()) : Eigen::MatrixXd(M.transpose() * M);
         Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(G, Eigen::EigenvaluesOnly);
-        if (es.info() != Eigen::Success) return 0;
+        if (es.info() != Eigen::Success) return res;
         const double maxEig = std::max(0.0, es.eigenvalues()(minDim - 1));
-        if (!std::isfinite(maxEig) || maxEig <= 0.0) return 0;
+        if (!std::isfinite(maxEig) || maxEig <= 0.0) return res;
         const double svMax = std::sqrt(maxEig);
         const double tol = svMax * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
         int effRank = 0;
         for (Eigen::Index i = 0; i < minDim; ++i) {
             if (std::sqrt(std::max(0.0, es.eigenvalues()(i))) > tol) ++effRank;
         }
-        return effRank;
+        res.effectiveRank = effRank;
+        return res;
     }
 
     // Deterministic subspace probe for very large dense matrices.
@@ -220,13 +223,18 @@ int measureDenseNumericalRank(const RowMatrixXd& M) {
     Eigen::MatrixXd B = M * Q;
     Eigen::BDCSVD<Eigen::MatrixXd> svd(B);
     const Eigen::VectorXd& sv = svd.singularValues();
-    if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return 0;
+    if (sv.size() == 0 || !std::isfinite(sv(0)) || sv(0) <= 0.0) return res;
     const double tol = sv(0) * std::sqrt(double(std::max(m, n)) * std::numeric_limits<double>::epsilon());
     int effRank = 0;
     for (Eigen::Index i = 0; i < sv.size(); ++i) {
         if (sv(i) > tol) ++effRank;
     }
-    return effRank;
+    res.effectiveRank = effRank;
+    if (effRank >= int(probeCols)) {
+        res.isLowerBound = true;
+        res.probeCap = int(probeCols);
+    }
+    return res;
 }
 
 // Compute truncated rank-k SVD of a dense matrix T [m x n] (using exact BDCSVD when
@@ -295,18 +303,32 @@ LowRankFactor truncateDenseMatrix(const RowMatrixXd& T, int maxRank) {
     return out;
 }
 
-// Compute top-k right singular vectors V [d x k] of M [m x d].
+// Compute top-k right singular vectors V [d x kept] of M [m x d], failing closed on zero/zero-rank matrices.
 Eigen::MatrixXd principalRightSubspace(const RowMatrixXd& M, int k) {
     const Eigen::Index m = M.rows();
     const Eigen::Index d = M.cols();
     require(m > 0 && d > 0 && k > 0 && k <= d, "Invalid SVD subspace geometry");
+    require(M.allFinite(), "Weight matrix contains non-finite values");
+    const double normSq = M.squaredNorm();
+    require(std::isfinite(normSq) && normSq > 1e-24,
+            "Weight matrix has zero or degenerate Frobenius norm");
     const int actualK = std::min<int>(k, int(std::min(m, d)));
 
     Eigen::MatrixXd V;
     if (std::min(m, d) <= 384) {
         Eigen::MatrixXd Md = M;
         Eigen::BDCSVD<Eigen::MatrixXd> svd(Md, Eigen::ComputeThinV);
-        V = svd.matrixV().leftCols(actualK);
+        const Eigen::VectorXd& sv = svd.singularValues();
+        require(sv.size() > 0 && std::isfinite(sv(0)) && sv(0) > 1e-12,
+                "Weight matrix has zero leading singular value");
+        const double tol = 1e-12 * sv(0);
+        int effectiveRank = 0;
+        for (Eigen::Index i = 0; i < sv.size(); ++i) {
+            if (std::isfinite(sv(i)) && sv(i) > tol) ++effectiveRank;
+        }
+        require(effectiveRank > 0, "Weight matrix has zero numerical rank");
+        const int kept = std::min(actualK, effectiveRank);
+        V = svd.matrixV().leftCols(kept);
     } else {
         const Eigen::Index oversample = std::min<Eigen::Index>(d, Eigen::Index(actualK) + 16);
         Eigen::MatrixXd Q = deterministicDctBasis(d, oversample);
@@ -318,7 +340,17 @@ Eigen::MatrixXd principalRightSubspace(const RowMatrixXd& M, int k) {
         }
         Eigen::MatrixXd B = M * Q;
         Eigen::BDCSVD<Eigen::MatrixXd> svd(B, Eigen::ComputeThinV);
-        V = Q * svd.matrixV().leftCols(actualK);
+        const Eigen::VectorXd& sv = svd.singularValues();
+        require(sv.size() > 0 && std::isfinite(sv(0)) && sv(0) > 1e-12,
+                "Weight matrix has zero leading singular value");
+        const double tol = 1e-12 * sv(0);
+        int effectiveRank = 0;
+        for (Eigen::Index i = 0; i < sv.size(); ++i) {
+            if (std::isfinite(sv(i)) && sv(i) > tol) ++effectiveRank;
+        }
+        require(effectiveRank > 0, "Weight matrix has zero numerical rank");
+        const int kept = std::min(actualK, effectiveRank);
+        V = Q * svd.matrixV().leftCols(kept);
     }
     canonicalizeColumns(V);
     return V;
@@ -330,6 +362,8 @@ struct RidgeDirectionResult {
     RowMatrixXd right;   // [dOut x rank] when lowRank
     bool lowRank = false;
     int effectiveRank = 0;
+    bool rankIsLowerBound = false;
+    int rankProbeCap = 0;
     double conditionNumber = 0.0;
     double maxSingularValue = 0.0;
     bool usedDual = false;
@@ -493,7 +527,10 @@ RidgeDirectionResult solveRidgeDirection(const RowMatrixXd& X,
             out.right = std::move(fac.right);
             out.map = out.left * out.right.transpose();
         } else {
-            out.effectiveRank = measureDenseNumericalRank(out.map);
+            const DenseRankMeasurement rm = measureDenseNumericalRankImpl(out.map);
+            out.effectiveRank = rm.effectiveRank;
+            out.rankIsLowerBound = rm.isLowerBound;
+            out.rankProbeCap = rm.probeCap;
             require(out.effectiveRank > 0,
                     "Fitted primal Ridge transport operator has zero measured numerical rank");
         }
@@ -609,9 +646,12 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
     op.outputMap = std::move(outSol.map);
     op.inputMap = inSol.map.transpose();
 
+    op.outputRank = outSol.effectiveRank;
+    op.inputRank = inSol.effectiveRank;
+    op.rank = std::min(op.outputRank, op.inputRank);
+
     if (outSol.lowRank && inSol.lowRank) {
         op.lowRankStored = true;
-        op.rank = std::min(outSol.effectiveRank, inSol.effectiveRank);
         op.outputLeft = std::move(outSol.left);
         op.outputRight = std::move(outSol.right);
         // Since inputMap = T_in^T = (inLeft * inRight^T)^T = inRight * inLeft^T:
@@ -619,7 +659,6 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
         op.inputRight = std::move(inSol.left);
     } else {
         op.lowRankStored = false;
-        op.rank = std::min(outSol.effectiveRank, inSol.effectiveRank);
     }
 
     op.ridge.lambda = opts.lambda;
@@ -629,12 +668,20 @@ BasisAlignmentOperator fitWhitenedRidgeAlignment(
     op.ridge.inputMaxSingularValue = inSol.maxSingularValue;
     op.ridge.sampleCount = int(N);
     op.ridge.effectiveRank = op.rank;
+    op.ridge.outputEffectiveRank = op.outputRank;
+    op.ridge.inputEffectiveRank = op.inputRank;
+    op.ridge.rankIsLowerBound = outSol.rankIsLowerBound || inSol.rankIsLowerBound;
+    op.ridge.rankProbeCap = std::max(outSol.rankProbeCap, inSol.rankProbeCap);
     op.ridge.usedDualSolver = outSol.usedDual || inSol.usedDual;
     op.ridge.whitened = opts.whiten;
     op.ridge.whiteningMethod = opts.whiten ? QStringLiteral("diagonal_rms") : QStringLiteral("none");
     op.ridge.srcActivationsSHA256 = srcActSha;
     op.ridge.tgtActivationsSHA256 = tgtActSha;
     return op;
+}
+
+DenseRankMeasurement measureDenseNumericalRank(const RowMatrixXd& M) {
+    return measureDenseNumericalRankImpl(M);
 }
 
 BasisAlignmentOperator fitWeightSpaceSvdAlignment(
@@ -661,6 +708,8 @@ BasisAlignmentOperator fitWeightSpaceSvdAlignment(
     op.srcHidden = src.hidden;
     op.tgtHidden = tgt.hidden;
     op.rank = k;
+    op.outputRank = k;
+    op.inputRank = k;
     op.calibrated = false;
     op.basisCorrespondence = QStringLiteral("weight-space-only (uncalibrated basis rotation ambiguity)");
 
@@ -854,6 +903,9 @@ QJsonObject buildBasisAlignmentArtifact(
         };
     }
 
+    const int outRank = (op.outputRank > 0) ? op.outputRank : op.rank;
+    const int inRank = (op.inputRank > 0) ? op.inputRank : op.rank;
+
     QJsonObject artifact{
         {QStringLiteral("schema"), QStringLiteral("weightlab.basis-alignment/1")},
         {QStringLiteral("mode"), op.mode == AlignmentMode::WhitenedRidge
@@ -867,6 +919,8 @@ QJsonObject buildBasisAlignmentArtifact(
         {QStringLiteral("tgtIntermediate"), aligned.aligned.intermediate},
         {QStringLiteral("representation"), representation},
         {QStringLiteral("rank"), op.rank},
+        {QStringLiteral("outputRank"), outRank},
+        {QStringLiteral("inputRank"), inRank},
         {QStringLiteral("matrixDtype"), dtype},
         {QStringLiteral("neuronMap"), neuronMapArr},
         {QStringLiteral("neuronMatching"), QJsonObject{
@@ -879,8 +933,13 @@ QJsonObject buildBasisAlignmentArtifact(
         {QStringLiteral("runtimeWrapperRequired"), false}
     };
 
+    if (op.ridge.rankIsLowerBound) {
+        artifact[QStringLiteral("rankIsLowerBound")] = true;
+        artifact[QStringLiteral("rankProbeCap")] = op.ridge.rankProbeCap;
+    }
+
     if (op.mode == AlignmentMode::WhitenedRidge) {
-        artifact[QStringLiteral("ridge")] = QJsonObject{
+        QJsonObject ridgeObj{
             {QStringLiteral("lambda"), op.ridge.lambda},
             {QStringLiteral("inputConditionNumber"), op.ridge.inputConditionNumber},
             {QStringLiteral("outputConditionNumber"), op.ridge.outputConditionNumber},
@@ -888,12 +947,19 @@ QJsonObject buildBasisAlignmentArtifact(
             {QStringLiteral("outputMaxSingularValue"), op.ridge.outputMaxSingularValue},
             {QStringLiteral("sampleCount"), op.ridge.sampleCount},
             {QStringLiteral("effectiveRank"), op.ridge.effectiveRank},
+            {QStringLiteral("outputEffectiveRank"), outRank},
+            {QStringLiteral("inputEffectiveRank"), inRank},
             {QStringLiteral("usedDualSolver"), op.ridge.usedDualSolver},
             {QStringLiteral("whitened"), op.ridge.whitened},
             {QStringLiteral("whiteningMethod"), op.ridge.whiteningMethod},
             {QStringLiteral("srcActivationsSHA256"), op.ridge.srcActivationsSHA256},
             {QStringLiteral("tgtActivationsSHA256"), op.ridge.tgtActivationsSHA256}
         };
+        if (op.ridge.rankIsLowerBound) {
+            ridgeObj[QStringLiteral("rankIsLowerBound")] = true;
+            ridgeObj[QStringLiteral("rankProbeCap")] = op.ridge.rankProbeCap;
+        }
+        artifact[QStringLiteral("ridge")] = ridgeObj;
     }
 
     if (metrics && metrics->probeCount > 0) {

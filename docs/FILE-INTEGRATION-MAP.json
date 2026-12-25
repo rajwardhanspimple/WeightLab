@@ -10703,8 +10703,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36737,
-          "sha": "c728b566d3529f3c18e478cdc58f558b90927d5c"
+          "size": 40277,
+          "sha": "a72a3640a2c2f21354f192a511c039a4d4795f98"
         }
       ]
     },
@@ -10720,8 +10720,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112303,
-          "sha": "090228a429138b84b2f4c41e686651001cae1bbc"
+          "size": 118776,
+          "sha": "c58fe9a31864a7b03b3395900547e3bbcbd34ac4"
         }
       ]
     },
@@ -11417,8 +11417,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 94802,
-          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
+          "size": 104881,
+          "sha": "01141e77c15dd7526c263bf99bed4dbcbb6c05ff"
         }
       ]
     },
@@ -12114,8 +12114,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 179886,
+          "sha": "40d24f6fc75747712af0ed83536271b9b0b9191b"
         }
       ]
     },
@@ -12390,8 +12390,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 5955,
+      "sha": "c10cd3b6b0749d7bc4f318798ae9b26b60e81412"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12852,14 +12852,14 @@
     {
       "path": "src/core/nativeAlignmentArtifact.test.ts",
       "mode": "100644",
-      "size": 16268,
-      "sha": "6c5093614d75eb2ee3b30e64ce541481af55c24b"
+      "size": 25179,
+      "sha": "a62bda0a71bca152690a19edf65967df05b53172"
     },
     {
       "path": "src/core/nativeAlignmentArtifact.ts",
       "mode": "100644",
-      "size": 13274,
-      "sha": "e788f1fe0c196a4dc2803fb1a5ecf7d529aa64fc"
+      "size": 14365,
+      "sha": "29715338b17c7e64f4d8ee867180efc46dc7f612"
     },
     {
       "path": "studio-native/docs/BASIS-ALIGNMENT.md",
@@ -12870,26 +12870,26 @@
     {
       "path": "studio-native/src/alignment-core.inc",
       "mode": "100644",
-      "size": 29586,
-      "sha": "1a41b00e4ed5e245b360a9fc68b8e9373cce8f18"
+      "size": 30222,
+      "sha": "0be7142d6e1ddce63027037e5b7f475a7caf4b6c"
     },
     {
       "path": "studio-native/src/alignment-tests.inc",
       "mode": "100644",
-      "size": 29781,
-      "sha": "40ece43290208fb385575e42f9034df5398df618"
+      "size": 37563,
+      "sha": "6874fc2de45ac6b99141eeadc44ff6b938d57955"
     },
     {
       "path": "studio-native/src/basis-alignment.cpp",
       "mode": "100644",
-      "size": 40517,
-      "sha": "571c1042b8004ba0beb073bb169dd6ec2f39c985"
+      "size": 43543,
+      "sha": "dc001fa6d510ca13e252ac13f5226fb8bfd75ea8"
     },
     {
       "path": "studio-native/src/basis-alignment.hpp",
       "mode": "100644",
-      "size": 5594,
-      "sha": "ccd2f57b007de2e993b78a5a6024b7b9bb859a84"
+      "size": 6140,
+      "sha": "2b81151c2685f3bede6d8878aa512485135a61b0"
     },
     {
       "path": "studio-native/src/expert-matching.hpp",

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   ClipboardCopy,
+  FolderOpen,
   GitBranch,
   Link2,
   Play,
@@ -10,6 +11,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Unlink2,
+  X,
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
 import { DEMO_FIXTURES } from '../core/demoModels';
@@ -31,6 +33,7 @@ import {
   MoEArchitectureInfo,
   MoEHealthReport,
 } from '../core/moeEngine';
+import type { ParsedNativeBasisAlignment } from '../core/nativeAlignmentArtifact';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
 
 type StrategySubTab = 'builder' | 'alignment';
@@ -45,6 +48,9 @@ interface MoEStrategyPanelProps {
   busyLabel: string | null;
   hasCustomDonor?: boolean;
   customDonorLabel?: string;
+  nativeAlignmentArtifact?: { fileName: string; parsed: ParsedNativeBasisAlignment } | null;
+  onImportNativeAlignmentArtifact?: (file: File) => Promise<ParsedNativeBasisAlignment | null>;
+  onClearNativeAlignmentArtifact?: () => void;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
   buildMoeLayerAlignmentMap: (donorDemoId: StrategyDonorId) => Promise<ModelLayerAlignmentMap | null>;
   evaluateMoeAlignedLayerExperts: (
@@ -71,6 +77,7 @@ const STRATEGY_DONOR_OPTIONS: { id: StrategyDonorId; label: string }[] = [
 ];
 
 const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
+  { id: 'native_basis_alignment', label: 'Native Basis Alignment (weightlab.basis-alignment/1)' },
   { id: 'coupled_svd_procrustes', label: 'Coupled SwiGLU + Tap-Fold Sign Align (Unaligned Stride Fold)' },
   { id: 'ties_sign_consensus', label: 'TIES Sign-Consensus Trim' },
   { id: 'salience_subspace_fold', label: 'Salience Subspace Fold' },
@@ -86,6 +93,9 @@ export function MoEStrategyPanel({
   busyLabel,
   hasCustomDonor = false,
   customDonorLabel,
+  nativeAlignmentArtifact = null,
+  onImportNativeAlignmentArtifact,
+  onClearNativeAlignmentArtifact,
   onSelectExpert,
   buildMoeLayerAlignmentMap,
   evaluateMoeAlignedLayerExperts,
@@ -591,6 +601,52 @@ export function MoEStrategyPanel({
                         <span>RMS Match</span>
                       </label>
                     </div>
+
+                    {rule.alignmentMethod === 'native_basis_alignment' && (
+                      <div className="rounded border border-[#06B6D4]/35 bg-[#0B0F17] p-2 space-y-1 text-[10px] font-mono">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#22D3EE]">
+                            {nativeAlignmentArtifact
+                              ? `${nativeAlignmentArtifact.fileName} · outRank=${nativeAlignmentArtifact.parsed.outputRank}, inRank=${nativeAlignmentArtifact.parsed.inputRank}`
+                              : 'Native alignment artifact required'}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {onImportNativeAlignmentArtifact && (
+                              <label className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/50 text-[#F8FAFC] cursor-pointer">
+                                <FolderOpen className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
+                                <span>{nativeAlignmentArtifact ? 'Replace' : 'Upload JSON'}</span>
+                                <input
+                                  type="file"
+                                  accept=".json,application/json"
+                                  aria-label={`Rule ${rIdx + 1} native basis alignment artifact JSON`}
+                                  className="sr-only"
+                                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) void onImportNativeAlignmentArtifact(f);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            )}
+                            {nativeAlignmentArtifact && onClearNativeAlignmentArtifact && (
+                              <button
+                                type="button"
+                                onClick={onClearNativeAlignmentArtifact}
+                                className="text-[#94A3B8] hover:text-[#F87171] cursor-pointer"
+                                aria-label="Clear native alignment artifact"
+                              >
+                                <X className="w-3 h-3" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        {nativeAlignmentArtifact && (
+                          <div className="text-[#94A3B8]">
+                            {nativeAlignmentArtifact.parsed.artifact.basisCorrespondence} ({nativeAlignmentArtifact.parsed.representation})
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Custom Per-Projection Weighting Ratios (Qwen vs Donor) */}
                     <div className="pt-2 border-t border-border-subtle space-y-2">

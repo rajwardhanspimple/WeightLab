@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseSafetensors, serializeSafetensors } from '../src/core/formatsCodec.js';
-import { extractExpertsToMoex, parseMoex } from '../src/core/moexCodec.js';
+import { checkMoexInjectionCompatibility, extractExpertsToMoex, parseMoex } from '../src/core/moexCodec.js';
 import { extractMoEArchitecture } from '../src/core/moeEngine.js';
 import type { SerializableTensor } from '../src/core/ggufCodec.js';
 const [binaryArg,fixturesArg]=process.argv.slice(2);
@@ -56,6 +56,6 @@ try{
   assert.ok((await parseMoex(v1.bytes)).verification.bitExactVerified);
   const nativeV1=spawnSync(binary,['--inspect',v1file],{encoding:'utf8',env:{...process.env,QT_QPA_PLATFORM:'offscreen'}});
   assert.notEqual(nativeV1.status,0);assert.ok(nativeV1.stderr?.trim());
-  const v2=join(fixtures,'small-e0.moex');await assert.rejects(()=>parseMoex(new Uint8Array(readFileSync(v2)),v2));
+  const v2=join(fixtures,'small-e0.moex');const v2Bytes=new Uint8Array(readFileSync(v2));const parsedV2=await parseMoex(v2Bytes,v2);assert.equal(parsedV2.majorVersion,2);assert.equal(parsedV2.readOnly,true);assert.equal(parsedV2.canStage,false);const v2Compat=checkMoexInjectionCompatibility(parsedV2,parsedV2.manifest.experts[0]!,arch,0);assert.equal(v2Compat.bitExactPossible,false);assert.equal(v2Compat.mode,'incompatible');const v8Bytes=new Uint8Array(v2Bytes);v8Bytes[4]=8;await assert.rejects(()=>parseMoex(v8Bytes,'unsupported-v8.moex'),/Unsupported \.moex specification version 8/);
   console.log(JSON.stringify({schema:'weightlab.cross-entry-exchange/1',browserToNative:{descriptors:2,exactF32Values:9,changedCoordinates:1,originalUnchanged:true},nativeToBrowser:{descriptors:2,exactPayloadBytes:36,originalShardsUnchanged:true},differentMoexContractsRefused:true,training:false},null,2));
 }finally{rmSync(temp,{recursive:true,force:true});}

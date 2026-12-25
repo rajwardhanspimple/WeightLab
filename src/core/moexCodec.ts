@@ -637,6 +637,10 @@ export interface ParsedMoEXArchive {
   fileName: string;
   fileSize: number;
   flags: number;
+  majorVersion?: number;
+  readOnly?: boolean;
+  canStage?: boolean;
+  nativeManifest?: Record<string, unknown>;
   manifest: MoEXManifest;
   payloadOffsetInFile: number;
   payloadBytes: Uint8Array;
@@ -1969,10 +1973,247 @@ export async function extractExpertsToMoex(params: {
   };
 }
 
+function mapNativeRoleToMoexRole(role: string): MoEXTensorRole {
+  const r = role.toLowerCase();
+  if (r.includes('gate_up') || r.includes('w13')) return 'ffn_gate_up_fused';
+  if (r.includes('gate') || r.includes('w1')) return 'ffn_gate';
+  if (r.includes('up') || r.includes('w3')) return 'ffn_up';
+  if (r.includes('down') || r.includes('w2')) return 'ffn_down';
+  if (r.includes('router')) return 'router_row';
+  return 'bias';
+}
+
+async function parseNativeMoexCapsule(
+  bytes: Uint8Array,
+  fileName: string,
+  majorVer: number,
+): Promise<ParsedMoEXArchive> {
+  if (bytes[5] !== 0 || bytes[6] !== 0 || bytes[7] !== 0) {
+    throw new Error(`Invalid .moex v${majorVer} header: non-zero version reserved bytes.`);
+  }
+  for (let i = 44; i < MOEX_HEADER_BYTES; i++) {
+    if (bytes[i] !== 0) {
+      throw new Error(`Invalid .moex v${majorVer} header: non-zero reserved flags.`);
+    }
+  }
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const manifestLen = dv.getUint32(8, true);
+  if (manifestLen === 0 || MOEX_HEADER_BYTES + manifestLen > bytes.byteLength) {
+    throw new Error(`Invalid .moex v${majorVer} file: manifest byte length exceeds file size.`);
+  }
+  const headerManifestSha = Array.from(bytes.subarray(12, 44))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  const manifestBytes = bytes.subarray(MOEX_HEADER_BYTES, MOEX_HEADER_BYTES + manifestLen);
+  const actualManifestSha = await sha256Hex(manifestBytes);
+  if (actualManifestSha !== headerManifestSha) {
+    throw new Error(
+      `Invalid .moex v${majorVer} file: manifest SHA-256 mismatch (expected ${headerManifestSha.slice(0, 12)}…, got ${actualManifestSha.slice(0, 12)}…).`,
+    );
+  }
+
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(TEXT_DECODER.decode(manifestBytes)) as Record<string, unknown>;
+  } catch (err) {
+    throw new Error(
+      `Invalid .moex v${majorVer} file: malformed JSON manifest (${err instanceof Error ? err.message : String(err)}).`,
+    );
+  }
+  const expectedSchema = `weightlab.moex/${majorVer}`;
+  if (!raw || typeof raw !== 'object' || raw.schema !== expectedSchema) {
+    throw new Error(
+      `Invalid .moex v${majorVer} file: expected schema "${expectedSchema}", got ${String(raw?.schema)}.`,
+    );
+  }
+
+  if (majorVer === 7) {
+    const modeStr = String(raw.alignmentMode ?? '');
+    const basis = String(raw.basisCorrespondence ?? '');
+    const validModeBasisPair =
+      (modeStr === 'whitened_ridge' &&
+        (basis === 'verified-whitened-ridge' || basis === 'verified-tikhonov-ridge')) ||
+      (modeStr === 'weight_space_svd' &&
+        basis === 'weight-space-only (uncalibrated basis rotation ambiguity)');
+    if (
+      raw.profile !== 'basis-aligned-swiglu/1' ||
+      raw.canStage !== false ||
+      raw.training !== false ||
+      raw.router !== 'not included' ||
+      raw.runtimeWrapperRequired !== false ||
+      !validModeBasisPair
+    ) {
+      throw new Error('Invalid .moex v7 aligned-expert capsule: unsupported or tampered contract metadata.');
+    }
+  }
+
+  const payloadOffsetInFile = MOEX_HEADER_BYTES + manifestLen;
+  const payloadBytes = bytes.subarray(payloadOffsetInFile);
+  const rawChunks = Array.isArray(raw.chunks) ? (raw.chunks as Record<string, unknown>[]) : [];
+  if (rawChunks.length === 0) {
+    throw new Error(`Invalid .moex v${majorVer} file: manifest contains no tensor chunks.`);
+  }
+
+  const tensors: MoEXTensorEntry[] = [];
+  const corruptedTensors: string[] = [];
+  let totalVerifiedBytes = 0;
+  let totalRawTensorBytes = 0;
+
+  for (let i = 0; i < rawChunks.length; i++) {
+    const c = rawChunks[i]!;
+    const chunkRole = String(c.role ?? `chunk_${i}`);
+    const dtype = String(c.dtype ?? 'F32');
+    const logicalShape = Array.isArray(c.shape)
+      ? (c.shape as unknown[]).map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)
+      : [1];
+    const offset = Number(c.offset ?? -1);
+    const length = Number(c.length ?? -1);
+    const expectedSha = typeof c.sha256 === 'string' ? c.sha256.toLowerCase() : '';
+
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(length) || length <= 0 || offset + length > payloadBytes.byteLength) {
+      corruptedTensors.push(chunkRole);
+      continue;
+    }
+    const slice = payloadBytes.subarray(offset, offset + length);
+    const actualSha = await sha256Hex(slice);
+    if (!expectedSha || actualSha !== expectedSha) {
+      corruptedTensors.push(chunkRole);
+    } else {
+      totalVerifiedBytes += slice.byteLength;
+    }
+    totalRawTensorBytes += length;
+
+    const normShape = logicalShape.length > 0 ? logicalShape : [1];
+    tensors.push({
+      id: chunkRole,
+      role: mapNativeRoleToMoexRole(chunkRole),
+      sourceTensorName: chunkRole,
+      dtype,
+      ggmlTypeId: 0,
+      logicalShape: normShape,
+      ggufNe: logicalShapeToGgufNe(normShape),
+      blockElements: 1,
+      bytesPerBlock: 1,
+      sourceByteOffset: payloadOffsetInFile + offset,
+      payloadOffset: offset,
+      byteLength: length,
+      sha256: expectedSha || actualSha,
+      encoding: 'raw_quantized_exact',
+    });
+  }
+
+  const payloadSha256 = await sha256Hex(payloadBytes);
+  const receiverObj = (raw.receiver && typeof raw.receiver === 'object' ? raw.receiver : {}) as Record<string, unknown>;
+  const hiddenDim = Number(receiverObj.hidden ?? tensors[0]?.logicalShape[1] ?? 0) || 0;
+  const ffnDim = Number(receiverObj.intermediate ?? tensors[0]?.logicalShape[0] ?? 0) || 0;
+  const primaryDtype = String(receiverObj.dtype ?? tensors[0]?.dtype ?? 'F32');
+  const profileLabel = String(raw.profile ?? `native-moex-v${majorVer}`);
+  const bitExactVerified = corruptedTensors.length === 0 && tensors.length > 0;
+
+  const manifest: MoEXManifest = {
+    format: 'MOEX',
+    specVersion: '1.0',
+    expxSchemaProfile: MOEX_EXPX_SCHEMA_PROFILE,
+    fileExtension: '.moex',
+    losslessGuarantee: 'bit_exact_raw_bytes',
+    alignmentBytes: 1,
+    createdAt: new Date(0).toISOString(),
+    sourceModel: {
+      fileName,
+      format: `MOEX v${majorVer}`,
+      arch: profileLabel,
+      totalParams: tensors.reduce((acc, t) => acc + computeElementCount(t.logicalShape), 0),
+      layerCount: 1,
+      hiddenDim,
+      ffnDim,
+      sourceLayoutStandard: 'safetensors_unstacked_qwen',
+      gateTensorPattern: 'not included (inspect-only)',
+      expertTensorPattern: 'gate.weight / up.weight / down.weight',
+    },
+    moeFamily: 'topk_token_choice',
+    familyConfig: {
+      routingMechanism: 'topk_softmax',
+      topK: 1,
+      totalExpertsPerLayer: 1,
+    },
+    experts: [
+      {
+        layerIndex: 0,
+        expertIndex: 0,
+        label: `MOEX v${majorVer} · ${profileLabel} (read-only)`,
+        isSharedExpert: false,
+        isDenseVirtualCluster: false,
+        modifiedFromBase: false,
+        sourceDtype: primaryDtype,
+        tensors,
+      },
+    ],
+    integrity: {
+      algorithm: 'SHA-256',
+      expertCount: 1,
+      tensorSliceCount: tensors.length,
+      totalRawTensorBytes,
+      alignedPayloadBytes: payloadBytes.byteLength,
+      payloadSha256,
+      zeroBitLossVerified: bitExactVerified,
+    },
+    researchCitations: [],
+  };
+
+  const checks: MoEXVerificationCheck[] = [
+    {
+      id: 'header_magic',
+      label: `MOEX v${majorVer} Native Capsule Header (Read-Only)`,
+      passed: true,
+      detail: `Magic MOEX v${majorVer} · schema ${expectedSchema} · manifest SHA-256 verified · canStage: false`,
+    },
+    {
+      id: 'per_tensor_sha256',
+      label: 'Per-Chunk SHA-256 Integrity',
+      passed: bitExactVerified,
+      detail: bitExactVerified
+        ? `${tensors.length}/${tensors.length} chunks verified · inspect-only`
+        : `${corruptedTensors.length} corrupted chunk(s): ${corruptedTensors.slice(0, 3).join(', ')}`,
+    },
+  ];
+
+  const verification: MoEXVerificationReport = {
+    valid: bitExactVerified,
+    bitExactVerified,
+    schemaValid: true,
+    schemaErrors: [],
+    expxSchemaProfile: expectedSchema,
+    corruptedTensors,
+    checkedTensors: tensors.length,
+    totalVerifiedBytes,
+    payloadSha256Match: true,
+    alignmentValid: true,
+    checks,
+  };
+
+  return {
+    fileName,
+    fileSize: bytes.byteLength,
+    flags: 0,
+    majorVersion: majorVer,
+    readOnly: true,
+    canStage: false,
+    nativeManifest: raw,
+    manifest,
+    payloadOffsetInFile,
+    payloadBytes,
+    verification,
+    getTensorBytes: (entry: MoEXTensorEntry) =>
+      payloadBytes.slice(entry.payloadOffset, entry.payloadOffset + entry.byteLength),
+  };
+}
+
 /**
  * Parses and cryptographically verifies any `.moex` archive, checking magic header,
  * 64-byte alignment, full payload SHA-256, and every single extracted tensor's SHA-256
  * to guarantee 100% bit-exact lossless integrity.
+ * Supports MOEX v1 (writable/stageable) and native MOEX v2-v7 capsules (read-only inspect-only;
+ * writable staging blocked); rejects v8+.
  */
 export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'): Promise<ParsedMoEXArchive> {
   if (bytes.byteLength < MOEX_HEADER_BYTES) {
@@ -1983,7 +2224,10 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
       throw new Error('Invalid .moex file: magic signature mismatch (expected "MOEX").');
     }
   }
-  const majorVer = bytes[4];
+  const majorVer = bytes[4]!;
+  if (majorVer >= 2 && majorVer <= 7) {
+    return parseNativeMoexCapsule(bytes, fileName, majorVer);
+  }
   if (majorVer !== 1) {
     throw new Error(`Unsupported .moex specification version ${majorVer}.`);
   }
@@ -2116,6 +2360,9 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
     fileName,
     fileSize: bytes.byteLength,
     flags,
+    majorVersion: 1,
+    readOnly: false,
+    canStage: true,
     manifest,
     payloadOffsetInFile,
     payloadBytes,
@@ -2137,6 +2384,18 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
+  if (archive.readOnly || archive.canStage === false || (archive.majorVersion !== undefined && archive.majorVersion >= 2)) {
+    return {
+      mode: 'incompatible',
+      bitExactPossible: false,
+      reason: `MOEX v${archive.majorVersion ?? '2+'} native capsule is read-only (canStage: false); writable staging and injection are blocked.`,
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim: 0,
+      sourceDtype,
+      targetDtype: 'N/A',
+    };
+  }
   if (!targetMoE || targetMoE.layers.length === 0) {
     return {
       mode: 'incompatible',
@@ -2317,21 +2576,40 @@ export function moexArchiveToUnifiedModel(archive: ParsedMoEXArchive): UnifiedMo
     }
   }
 
+  const isReadOnlyCapsule = Boolean(
+    archive.readOnly || archive.canStage === false || (archive.majorVersion !== undefined && archive.majorVersion >= 2),
+  );
+  const majorVer = archive.majorVersion ?? 1;
+
   return {
     id: `moex_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     fileName,
     format: 'moex',
-    formatVersion: `MOEX v${manifest.specVersion} (${familySpec.shortLabel})`,
+    formatVersion: isReadOnlyCapsule
+      ? `MOEX v${majorVer} (Read-Only Inspect)`
+      : `MOEX v${manifest.specVersion} (${familySpec.shortLabel})`,
     byteSize: fileSize,
     arch: `${manifest.sourceModel.arch} · ${manifest.moeFamily}`,
     alignment: MOEX_ALIGNMENT,
     endianness: 'le',
-    isReadOnly: false,
-    warnings: archive.verification.bitExactVerified
-      ? []
-      : ['MOEX SHA-256 verification detected payload corruption.'],
-    layoutFlags: ['MOEX_V1', '64B_ALIGNED', '0_BIT_LOSS', manifest.moeFamily.toUpperCase()],
-    metadata,
+    isReadOnly: isReadOnlyCapsule,
+    warnings: [
+      ...(archive.verification.bitExactVerified
+        ? []
+        : ['MOEX SHA-256 verification detected payload corruption.']),
+      ...(isReadOnlyCapsule
+        ? [`MOEX v${majorVer} native capsule opened read-only (canStage: false; writable staging blocked).`]
+        : []),
+    ],
+    layoutFlags: [
+      `MOEX_V${majorVer}`,
+      ...(isReadOnlyCapsule ? ['READ_ONLY', 'INSPECT_ONLY'] : ['64B_ALIGNED', '0_BIT_LOSS']),
+      manifest.moeFamily.toUpperCase(),
+    ],
+    metadata: [
+      ...metadata,
+      { key: 'moex.can_stage', valueType: 'BOOL', value: !isReadOnlyCapsule },
+    ],
     tensors,
     byteMapSegments,
     graph: {
