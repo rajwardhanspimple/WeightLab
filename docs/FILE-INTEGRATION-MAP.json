@@ -10769,8 +10769,8 @@
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 23497,
-          "sha": "b533c098acf639f27057432c30d4c84fb0bb929a"
+          "size": 27077,
+          "sha": "d949f1865409dcf84abe1d6ad353819a316aa7df"
         }
       ]
     },
@@ -10786,8 +10786,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 38124,
-          "sha": "61872130617197c7279ba0d9d6d156dd0d9db80c"
+          "size": 41432,
+          "sha": "a28f3e6c6acc9552c76c2770622cefcad41bbf19"
         }
       ]
     },
@@ -10803,8 +10803,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 49182,
-          "sha": "8af7a7fb41c883d3329e3210319e67e9ee39148b"
+          "size": 52306,
+          "sha": "61e0e597c1edc0bf5a99b4f0c014015198a9ee25"
         }
       ]
     },
@@ -10820,8 +10820,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 68001,
-          "sha": "595ed13bea6febdb1514005199b111ff3cd3d292"
+          "size": 71407,
+          "sha": "f8769ce5546f5d044019ced02c40bfbb48b96e4e"
         }
       ]
     },
@@ -10837,8 +10837,8 @@
         {
           "path": "src/components/Scene3DTensorEditor.tsx",
           "mode": "100644",
-          "size": 42655,
-          "sha": "badb90c3187c8f30c17613423f20dba2d11fb092"
+          "size": 46201,
+          "sha": "a63d258f36743e299c9def41a9e8186e4b8fa4d8"
         }
       ]
     },
@@ -12044,8 +12044,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 1847,
-          "sha": "7b4ebc9e33a8972628c100013abe25a0d4b84728"
+          "size": 1955,
+          "sha": "2bbe0c67c1ceea20bef657ae5cc45d24ba2ae0cd"
         }
       ]
     },
@@ -12824,6 +12824,24 @@
       "mode": "100644",
       "size": 13402,
       "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
+    },
+    {
+      "path": "src/components/Accessible3DViewport.tsx",
+      "mode": "100644",
+      "size": 10832,
+      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
+    },
+    {
+      "path": "src/components/useAccessibleOrbitControls.ts",
+      "mode": "100644",
+      "size": 12667,
+      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
+    },
+    {
+      "path": "src/core/accessibleOrbitControls.test.ts",
+      "mode": "100644",
+      "size": 4086,
+      "sha": "7419db121cbb6e240ddd9ed3df35c793b8dbca67"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

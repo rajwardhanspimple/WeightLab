@@ -23,6 +23,8 @@ import {
   MoEHealthReport,
   MoELayoutMode,
 } from '../core/moeEngine';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -108,6 +110,7 @@ export function Scene3DMoE({
     healthGrade?: string;
   } | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const onSelectExpertRef = useRef(onSelectExpert);
@@ -182,6 +185,7 @@ export function Scene3DMoE({
     renderer.domElement.style.cursor = 'grab';
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#07090E');
@@ -430,6 +434,7 @@ export function Scene3DMoE({
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
+      setCanvasElement(null);
       handlesRef.current = null;
     };
   }, []);
@@ -659,8 +664,74 @@ export function Scene3DMoE({
   const selectedDiff = expertBinaryDiffs.get(selectedIdKey);
   const selectedHealth = healthReport?.expertMap.get(selectedIdKey);
 
+  const accessibleSummary = useMemo(() => {
+    const score = activeLayerRec?.routerScores[selectedExpert];
+    const scoreText = score !== undefined ? `, router score ${score.toFixed(3)}` : '';
+    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
+  }, [
+    architecture.modelId,
+    architecture.totalExperts,
+    architecture.layerCount,
+    layoutMode,
+    colorMode,
+    showRoutingArcs,
+    sceneData.visibleExperts,
+    selectedLayer,
+    selectedExpert,
+    activeLayerRec,
+  ]);
+
+  const liveExpertAnnouncement = useMemo(() => {
+    return `${layoutMode} layout, ${colorMode} coloring. Selected Layer ${selectedLayer}, Expert ${selectedExpert}.`;
+  }, [layoutMode, colorMode, selectedLayer, selectedExpert]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const h = handlesRef.current;
+      return h ? { camera: h.camera, controls: h.controls, requestRender: h.requestRender } : null;
+    },
+    label: `3D Mixture-of-Experts viewport for ${architecture.modelId}`,
+    liveAnnouncement: liveExpertAnnouncement,
+    onResetView: () => handlesRef.current?.fitCamera('iso'),
+    onStepItem: (delta) => {
+      const sd = sceneDataRef.current;
+      if (sd.visibleExperts <= 0) return 'No experts available';
+      let curIdx = -1;
+      for (let i = 0; i < sd.visibleExperts; i++) {
+        if (sd.layerIndices[i] === selectedLayer && sd.expertIndices[i] === selectedExpert) {
+          curIdx = i;
+          break;
+        }
+      }
+      const nextIdx =
+        curIdx < 0
+          ? delta > 0
+            ? 0
+            : sd.visibleExperts - 1
+          : (curIdx + delta + sd.visibleExperts) % sd.visibleExperts;
+      const nextLayer = sd.layerIndices[nextIdx];
+      const nextExpert = sd.expertIndices[nextIdx];
+      onSelectExpertRef.current(nextLayer, nextExpert);
+      return `Selected Layer ${nextLayer}, Expert ${nextExpert} (${nextIdx + 1} of ${sd.visibleExperts})`;
+    },
+    onActivateItem: () => {
+      handlesRef.current?.fitCamera('focus');
+      return `Focused camera on Layer ${selectedLayer}, Expert ${selectedExpert}`;
+    },
+  });
+
   return (
-    <div className="relative flex-1 min-h-0 w-full h-full bg-[#07090E] overflow-hidden select-none">
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      className="relative flex-1 min-h-0 w-full h-full bg-[#07090E] overflow-hidden select-none"
+      dataTestId="scene-3d-moe"
+      canStepItems={sceneData.visibleExperts > 0}
+      canActivateItem={sceneData.visibleExperts > 0}
+      activateLabel="Focus"
+      itemNoun="expert"
+    >
       {/* Isolated WebGL canvas mount — zero React children inside */}
       <div ref={canvasMountRef} className="absolute inset-0" />
 
@@ -952,6 +1023,6 @@ export function Scene3DMoE({
           </button>
         </div>
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 }
