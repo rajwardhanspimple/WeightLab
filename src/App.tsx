@@ -15,6 +15,7 @@ import {
 import { LeftExplorer } from './components/LeftExplorer';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
+import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
@@ -77,6 +78,7 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
 
 export default function App() {
   const store = useWeightLabStore();
+  const lensTabs = useTabGroup();
   const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
@@ -324,29 +326,32 @@ export default function App() {
                 <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden">
                   {/* Studio Lens Bar */}
                   <div className="h-11 shrink-0 px-3 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Studio visualization lenses">
-                      {LENSES.map((lens) => {
+                    <TabList
+                      idPrefix={lensTabs.idPrefix}
+                      ariaLabel="Studio visualization lenses"
+                      activeId={studioLens}
+                      onChange={setStudioLens}
+                      className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+                      items={LENSES.map((lens) => {
                         const Icon = lens.icon;
-                        const active = studioLens === lens.id;
-                        return (
-                          <button
-                            key={lens.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setStudioLens(lens.id)}
-                            className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
-                                : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
-                            }`}
-                          >
-                            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{lens.label}</span>
-                          </button>
-                        );
+                        return {
+                          id: lens.id,
+                          label: (
+                            <>
+                              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{lens.label}</span>
+                            </>
+                          ),
+                        };
                       })}
-                    </div>
+                      tabClassName={(_item, active) =>
+                        `px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
+                            : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
+                        }`
+                      }
+                    />
 
                     {/* Right-side compact Undo / Redo / Colormap */}
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -422,7 +427,11 @@ export default function App() {
                   </div>
 
                   {/* Active Central Visualization */}
-                  <div className="flex-1 min-h-0 relative">
+                  <TabPanel
+                    idPrefix={lensTabs.idPrefix}
+                    tabId={studioLens}
+                    className="flex-1 min-h-0 relative"
+                  >
                     <Suspense
                       fallback={
                         <div
@@ -560,7 +569,7 @@ export default function App() {
                         />
                       )}
                     </Suspense>
-                  </div>
+                  </TabPanel>
                 </section>
 
                 <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0`}>

@@ -32,6 +32,9 @@ import {
   MoEHealthReport,
 } from '../core/moeEngine';
 import { LayerAlignmentMapView } from './LayerAlignmentMapView';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip } from './ui/ToggleChip';
 
 type StrategySubTab = 'builder' | 'alignment';
 
@@ -94,6 +97,7 @@ export function MoEStrategyPanel({
   onConsumeQueuedRule,
 }: MoEStrategyPanelProps) {
   const [subTab, setSubTab] = useState<StrategySubTab>('builder');
+  const strategyTabs = useTabGroup();
   const [alignmentDonorId, setAlignmentDonorId] = useState<StrategyDonorId>('inkling_26b_nvfp4');
 
   const donorOptions = useMemo(() => {
@@ -233,33 +237,40 @@ export function MoEStrategyPanel({
   return (
     <div className="space-y-3" data-testid="moe-strategy-panel">
       {/* Segmented Sub-Tab Bar: Strategy Builder vs Layer Alignment Map */}
-      <div className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-border-subtle">
-        <button
-          type="button"
-          onClick={() => setSubTab('builder')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'builder'
-              ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Strategy Builder ({rules.filter((r) => r.enabled).length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('alignment')}
-          className={`py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'alignment'
-              ? 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45'
-              : 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent'
-          }`}
-        >
-          <GitBranch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Alignment Map</span>
-        </button>
-      </div>
+      <TabList
+        idPrefix={strategyTabs.idPrefix}
+        ariaLabel="Strategy panel views"
+        activeId={subTab}
+        onChange={setSubTab}
+        className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-border-subtle"
+        tabClassName="py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+        items={[
+          {
+            id: 'builder',
+            activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Strategy Builder ({rules.filter((r) => r.enabled).length})</span>
+              </>
+            ),
+          },
+          {
+            id: 'alignment',
+            activeClassName: 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            label: (
+              <>
+                <GitBranch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Alignment Map</span>
+              </>
+            ),
+          },
+        ]}
+      />
 
+      <TabPanel idPrefix={strategyTabs.idPrefix} tabId={subTab}>
       {/* ================================================================ */}
       {/* SUB-TAB 1: EXPERT STRATEGY BUILDER                               */}
       {/* ================================================================ */}
@@ -457,9 +468,12 @@ export function MoEStrategyPanel({
                           className="w-full bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
                         />
                       </label>
-                      <label className="col-span-6 space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="text-[#94A3B8]">Target Experts</span>
+                      <FormField
+                        label="Target Experts"
+                        className="col-span-6 space-y-0.5"
+                        labelHeaderClassName="flex items-center justify-between text-[10px]"
+                        labelClassName="text-[#94A3B8]"
+                        labelAction={
                           <button
                             type="button"
                             onClick={() => {
@@ -473,20 +487,24 @@ export function MoEStrategyPanel({
                           >
                             +E{selectedExpert}
                           </button>
-                        </div>
-                        <input
-                          type="text"
-                          aria-label={`Rule ${rIdx + 1} target experts`}
-                          value={draftText}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: raw }));
-                            updateRule(rule.id, { targetExperts: parseExpertIndexList(raw, maxExpert) });
-                          }}
-                          placeholder="e.g. 3, 11, 24-26"
-                          className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
-                        />
-                      </label>
+                        }
+                      >
+                        {(id) => (
+                          <input
+                            id={id}
+                            type="text"
+                            aria-label={`Rule ${rIdx + 1} target experts`}
+                            value={draftText}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setExpertInputDrafts((prev) => ({ ...prev, [rule.id]: raw }));
+                              updateRule(rule.id, { targetExperts: parseExpertIndexList(raw, maxExpert) });
+                            }}
+                            placeholder="e.g. 3, 11, 24-26"
+                            className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+                          />
+                        )}
+                      </FormField>
                     </div>
 
                     {/* Donor Layer & Cluster Mapping + Alignment Bridge */}
@@ -507,40 +525,54 @@ export function MoEStrategyPanel({
                         </select>
                       </label>
 
-                      <label className="space-y-0.5">
-                        <span className="text-[10px] text-[#94A3B8]">
+                      <fieldset className="space-y-0.5 min-w-0 border-0 p-0 m-0">
+                        <legend className="text-[10px] text-[#94A3B8] mb-0.5">
                           Donor Cluster Start (0–{maxDonorSlots - 1})
-                        </span>
+                        </legend>
                         <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            aria-label={`Rule ${rIdx + 1} donor cluster start`}
-                            min={0}
-                            max={maxDonorSlots - 1}
-                            value={rule.donorSlotStart}
-                            onChange={(e) => {
-                              const v = Number.parseInt(e.target.value, 10);
-                              if (Number.isFinite(v)) {
-                                updateRule(rule.id, {
-                                  donorSlotStart: Math.max(0, Math.min(maxDonorSlots - 1, v)),
-                                });
-                              }
-                            }}
-                            className="w-16 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
-                          />
-                          <select
-                            aria-label={`Rule ${rIdx + 1} donor slot stride`}
-                            value={rule.donorSlotMapping}
-                            onChange={(e) =>
-                              updateRule(rule.id, { donorSlotMapping: e.target.value as DonorSlotMappingMode })
-                            }
-                            className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[10px] text-[#CBD5E1]"
+                          <FormField label={`Rule ${rIdx + 1} donor cluster start`} srOnlyLabel>
+                            {(id) => (
+                              <input
+                                id={id}
+                                type="number"
+                                aria-label={`Rule ${rIdx + 1} donor cluster start`}
+                                min={0}
+                                max={maxDonorSlots - 1}
+                                value={rule.donorSlotStart}
+                                onChange={(e) => {
+                                  const v = Number.parseInt(e.target.value, 10);
+                                  if (Number.isFinite(v)) {
+                                    updateRule(rule.id, {
+                                      donorSlotStart: Math.max(0, Math.min(maxDonorSlots - 1, v)),
+                                    });
+                                  }
+                                }}
+                                className="w-16 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[#F8FAFC] tabular-nums"
+                              />
+                            )}
+                          </FormField>
+                          <FormField
+                            label={`Rule ${rIdx + 1} donor slot stride`}
+                            srOnlyLabel
+                            className="flex-1 min-w-0 flex"
                           >
-                            <option value="matched_stride">Stride +1</option>
-                            <option value="fixed_cluster">Fixed #</option>
-                          </select>
+                            {(id) => (
+                              <select
+                                id={id}
+                                aria-label={`Rule ${rIdx + 1} donor slot stride`}
+                                value={rule.donorSlotMapping}
+                                onChange={(e) =>
+                                  updateRule(rule.id, { donorSlotMapping: e.target.value as DonorSlotMappingMode })
+                                }
+                                className="flex-1 min-w-0 bg-[#141B29] border border-border-subtle rounded px-1.5 py-1 text-[10px] text-[#CBD5E1]"
+                              >
+                                <option value="matched_stride">Stride +1</option>
+                                <option value="fixed_cluster">Fixed #</option>
+                              </select>
+                            )}
+                          </FormField>
                         </div>
-                      </label>
+                      </fieldset>
                     </div>
 
                     {rule.donorLayerMapping === 'fixed_layer' && (
@@ -598,8 +630,8 @@ export function MoEStrategyPanel({
                         <span className="text-[#CBD5E1] font-semibold">
                           Custom SwiGLU Weighting Ratios (Qwen : Donor)
                         </span>
-                        <button
-                          type="button"
+                        <ToggleChip
+                          pressed={isLinked}
                           onClick={() =>
                             setLinkedRatioRules((prev) => ({ ...prev, [rule.id]: !prev[rule.id] }))
                           }
@@ -609,9 +641,9 @@ export function MoEStrategyPanel({
                               : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
                           }`}
                         >
-                          {isLinked ? <Link2 className="w-3 h-3" /> : <Unlink2 className="w-3 h-3" />}
+                          {isLinked ? <Link2 className="w-3 h-3" aria-hidden="true" /> : <Unlink2 className="w-3 h-3" aria-hidden="true" />}
                           <span>{isLinked ? 'Linked' : 'Per-Proj'}</span>
-                        </button>
+                        </ToggleChip>
                       </div>
 
                       {(
@@ -765,6 +797,7 @@ export function MoEStrategyPanel({
           onAddSelectionToStrategy={handleAddFromAlignmentMap}
         />
       )}
+      </TabPanel>
     </div>
   );
 }

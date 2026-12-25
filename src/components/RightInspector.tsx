@@ -19,6 +19,8 @@ import {
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip } from './ui/ToggleChip';
 
 interface RightInspectorProps {
   tensor: TensorRecord | null;
@@ -71,6 +73,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onRevertTensor,
 }) => {
   const [tab, setTab] = useState<InspectorTab>('binary');
+  const inspectorTabs = useTabGroup();
   const [cellDraft, setCellDraft] = useState('0');
   const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
 
@@ -287,47 +290,56 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       </div>
 
       {/* Mode Tabs */}
-      <div className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-[11px] font-mono">
-        <button
-          type="button"
-          onClick={() => setTab('binary')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'binary'
+      <TabList
+        idPrefix={inspectorTabs.idPrefix}
+        ariaLabel="Tensor inspector modes"
+        activeId={tab}
+        onChange={setTab}
+        className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-[11px] font-mono"
+        items={[
+          {
+            id: 'binary',
+            label: (
+              <>
+                <Binary className="w-3.5 h-3.5" aria-hidden="true" />
+                Bit/Block
+              </>
+            ),
+          },
+          {
+            id: 'float',
+            label: (
+              <>
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                Float/Bulk
+              </>
+            ),
+          },
+          {
+            id: 'precision',
+            label: (
+              <>
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                Precision
+              </>
+            ),
+          },
+        ]}
+        tabClassName={(_item, active) =>
+          `py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
+            active
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
               : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <Binary className="w-3.5 h-3.5" />
-          Bit/Block
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('float')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'float'
-              ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          Float/Bulk
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('precision')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'precision'
-              ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          Precision
-        </button>
-      </div>
+          }`
+        }
+      />
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <TabPanel
+        idPrefix={inspectorTabs.idPrefix}
+        tabId={tab}
+        className="flex-1 overflow-y-auto p-3.5 space-y-4"
+      >
         {isReadOnly && (
           <div className="p-2.5 rounded bg-[#141B29] border border-[#F59E0B]/40 text-[11px] text-[#FDE68A] font-mono">
             {tensor?.wmapTile?'Read-only .wmap topography snapshot (contains zero runnable weights). Editing controls are disabled.':'Read-only source. Editing controls are disabled.'}
@@ -464,8 +476,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
 
                 {/* Blast Radius Highlight Toggle */}
-                <button
-                  type="button"
+                <ToggleChip
+                  pressed={blastRadiusCoords.length > 0}
                   onClick={() =>
                     onSetBlastRadius(
                       blastRadiusCoords.length > 0 ? [] : blockInspection.blastRadiusCoords,
@@ -477,11 +489,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       : 'bg-[#141B29] border-border-subtle text-[#CBD5E1] hover:border-[#F59E0B]/60'
                   }`}
                 >
-                  <Flame className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <Flame className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
                   {blastRadiusCoords.length > 0
                     ? `Clear Blast Radius (${blastRadiusCoords.length} weights)`
                     : `Highlight Block Blast Radius (${blockInspection.blastRadiusCoords.length} weights)`}
-                </button>
+                </ToggleChip>
 
                 {/* Editable Quantized Block Fields */}
                 <div className="space-y-2">
@@ -876,7 +888,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             )}
           </div>
         )}
-      </div>
+      </TabPanel>
     </aside>
   );
 };

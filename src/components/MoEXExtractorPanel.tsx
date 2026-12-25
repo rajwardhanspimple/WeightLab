@@ -34,6 +34,9 @@ import {
   ParsedMoEXArchive,
 } from '../core/moexCodec';
 import { UnifiedModel } from '../core/types';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 export interface MoEXVaultEntry {
   id: string;
@@ -103,6 +106,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
   );
 
   const [subTab, setSubTab] = useState<'extract' | 'vault' | 'taxonomy' | 'spec'>('extract');
+  const moexTabs = useTabGroup();
   const [schemaCopied, setSchemaCopied] = useState(false);
   const [selectedFamily, setSelectedFamily] = useState<MoEFamilyId>(detected.family);
   useEffect(() => {
@@ -228,61 +232,66 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
   return (
     <div className="space-y-3" data-testid="moex-extractor-panel">
       {/* Compact Sub-View Switcher */}
-      <div className="grid grid-cols-4 gap-1 p-1 rounded bg-[#07090E] border border-border-subtle">
-        <button
-          type="button"
-          onClick={() => setSubTab('extract')}
-          data-testid="moex-subtab-extract"
-          className={`px-1.5 py-1.5 rounded text-[10.5px] font-mono flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'extract'
-              ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/45'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-          }`}
-        >
-          <Archive className="w-3 h-3 shrink-0" />
-          <span>Extract</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('vault')}
-          data-testid="moex-subtab-vault"
-          className={`px-1.5 py-1.5 rounded text-[10.5px] font-mono flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'vault'
-              ? 'bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/45'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-          }`}
-        >
-          <FileCheck2 className="w-3 h-3 shrink-0" />
-          <span>Vault ({vaultEntries.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('taxonomy')}
-          data-testid="moex-subtab-taxonomy"
-          className={`px-1.5 py-1.5 rounded text-[10.5px] font-mono flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'taxonomy'
-              ? 'bg-[#A855F7]/20 text-[#E9D5FF] border border-[#A855F7]/45'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-          }`}
-        >
-          <BookOpen className="w-3 h-3 shrink-0" />
-          <span>8 Families</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('spec')}
-          data-testid="moex-subtab-spec"
-          className={`px-1.5 py-1.5 rounded text-[10.5px] font-mono flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-            subTab === 'spec'
-              ? 'bg-[#F59E0B]/20 text-[#FDE68A] border border-[#F59E0B]/45'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-          }`}
-        >
-          <FileCode2 className="w-3 h-3 shrink-0" />
-          <span>Spec</span>
-        </button>
-      </div>
+      <TabList
+        idPrefix={moexTabs.idPrefix}
+        ariaLabel="MOEX extractor views"
+        activeId={subTab}
+        onChange={setSubTab}
+        className="grid grid-cols-4 gap-1 p-1 rounded bg-[#07090E] border border-border-subtle"
+        tabClassName="px-1.5 py-1.5 rounded text-[10.5px] font-mono flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+        items={[
+          {
+            id: 'extract',
+            testId: 'moex-subtab-extract',
+            activeClassName: 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+            label: (
+              <>
+                <Archive className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Extract</span>
+              </>
+            ),
+          },
+          {
+            id: 'vault',
+            testId: 'moex-subtab-vault',
+            activeClassName: 'bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+            label: (
+              <>
+                <FileCheck2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Vault ({vaultEntries.length})</span>
+              </>
+            ),
+          },
+          {
+            id: 'taxonomy',
+            testId: 'moex-subtab-taxonomy',
+            activeClassName: 'bg-[#A855F7]/20 text-[#E9D5FF] border border-[#A855F7]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+            label: (
+              <>
+                <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>8 Families</span>
+              </>
+            ),
+          },
+          {
+            id: 'spec',
+            testId: 'moex-subtab-spec',
+            activeClassName: 'bg-[#F59E0B]/20 text-[#FDE68A] border border-[#F59E0B]/45',
+            inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+            label: (
+              <>
+                <FileCode2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Spec</span>
+              </>
+            ),
+          },
+        ]}
+      />
 
+      <TabPanel idPrefix={moexTabs.idPrefix} tabId={subTab}>
       {/* SUB-TAB 1: LOSSLESS .MOEX EXTRACTOR */}
       {subTab === 'extract' && (
         <div className="space-y-3">
@@ -434,7 +443,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <ToggleGroup ariaLabel="Extraction scope" className="grid grid-cols-3 gap-1.5">
               {(
                 [
                   ['single', `Selected E${selectedExpert}`],
@@ -442,9 +451,9 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   ['layer', `All Layer (${maxExperts}E)`],
                 ] as const
               ).map(([id, label]) => (
-                <button
+                <ToggleChip
                   key={id}
-                  type="button"
+                  pressed={scope === id}
                   onClick={() => setScope(id)}
                   className={`px-2 py-1.5 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
                     scope === id
@@ -453,9 +462,9 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                   }`}
                 >
                   {label}
-                </button>
+                </ToggleChip>
               ))}
-            </div>
+            </ToggleGroup>
 
             {scope === 'range' && (
               <label className="block space-y-1">
@@ -577,14 +586,14 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           ) : (
             <>
               {/* Vault Archive Selector */}
-              <div className="space-y-1 max-h-28 overflow-y-auto">
+              <ToggleGroup ariaLabel="Vault archives" className="space-y-1 max-h-28 overflow-y-auto">
                 {vaultEntries.map((entry) => {
                   const isSel = activeVaultEntry?.id === entry.id;
                   const fam = getMoEFamilySpec(entry.archive.manifest.moeFamily);
                   return (
-                    <button
+                    <ToggleChip
                       key={entry.id}
-                      type="button"
+                      pressed={isSel}
                       onClick={() => {
                         setActiveVaultId(entry.id);
                         setSelectedArchiveExpertIdx(0);
@@ -599,10 +608,10 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                       <span className="shrink-0 text-[10px] text-[#34D399] tabular-nums">
                         {fam.shortLabel} · {formatByteSize(entry.bytes.byteLength)}
                       </span>
-                    </button>
+                    </ToggleChip>
                   );
                 })}
-              </div>
+              </ToggleGroup>
 
               {/* Active .moex Cryptographic Verification & Details */}
               {activeVaultEntry && activeArchiveExpert && (
@@ -669,17 +678,22 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
 
                   {/* Expert selector inside multi-expert archive */}
                   {activeVaultEntry.archive.manifest.experts.length > 1 && (
-                    <select
-                      value={selectedArchiveExpertIdx}
-                      onChange={(e) => setSelectedArchiveExpertIdx(Number(e.target.value))}
-                      className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
-                    >
-                      {activeVaultEntry.archive.manifest.experts.map((ex, idx) => (
-                        <option key={`${ex.layerIndex}_${ex.expertIndex}_${idx}`} value={idx}>
-                          {ex.label} ({ex.sourceDtype} · {ex.tensors.length} tensors)
-                        </option>
-                      ))}
-                    </select>
+                    <FormField label="Select expert inside .moex archive" srOnlyLabel>
+                      {(id) => (
+                        <select
+                          id={id}
+                          value={selectedArchiveExpertIdx}
+                          onChange={(e) => setSelectedArchiveExpertIdx(Number(e.target.value))}
+                          className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                        >
+                          {activeVaultEntry.archive.manifest.experts.map((ex, idx) => (
+                            <option key={`${ex.layerIndex}_${ex.expertIndex}_${idx}`} value={idx}>
+                              {ex.label} ({ex.sourceDtype} · {ex.tensors.length} tensors)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </FormField>
                   )}
 
                   {/* Tensor Payload Table */}
@@ -891,6 +905,7 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
           </div>
         </div>
       )}
+      </TabPanel>
     </div>
   );
 };
