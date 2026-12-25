@@ -31,6 +31,8 @@ import {
 } from '../core/neuron3DLayout';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -246,6 +248,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   const [hoveredNeuron, setHoveredNeuron] = useState<NeuronNode | null>(null);
   const [dockExpanded, setDockExpanded] = useState<boolean>(true);
   const [contextLost, setContextLost] = useState<boolean>(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectTensorRef = useRef(onSelectTensor);
   const onSelectCellRef = useRef(onSelectCell);
@@ -393,6 +396,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     canvas.style.height = '100%';
     container.innerHTML = '';
     container.appendChild(canvas);
+    setCanvasElement(canvas);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x07090e);
@@ -666,6 +670,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       envTarget.dispose();
       scene.environment = null;
       renderer.dispose();
+      setCanvasElement(null);
       threeRef.current = null;
     };
   }, []);
@@ -1232,10 +1237,78 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         ? `Physical ${sceneData.activeLayerTag}`
         : sceneData.effectiveSynapseScope==="exact-matrix"?"Selected matrix slice":"Selected axis incident";
 
+  const accessibleSummary = useMemo(() => {
+    const selDesc = selectedNode
+      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}`
+      : 'none';
+    return `3D Stored Matrix Connectivity for ${model.fileName}. Layout: ${layoutMode}, shape: ${activeShapeLabel}, scope: ${scopeBadge}, filter: ${connFilter}. Showing ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes and ${sceneData.renderedSynapseCount.toLocaleString()} stored coefficients. Selected axis: ${selDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step neurons, Enter or Space to focus selected neuron, and Escape to move focus to the camera toolbar.`;
+  }, [
+    model.fileName,
+    layoutMode,
+    activeShapeLabel,
+    scopeBadge,
+    connFilter,
+    sceneData.renderedNeuronCount,
+    sceneData.renderedSynapseCount,
+    selectedNode,
+  ]);
+
+  const liveNeuronAnnouncement = useMemo(() => {
+    const selText = selectedNode
+      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`
+      : 'no neuron selected';
+    return `${layoutMode} layout, ${activeShapeLabel} shape, ${scopeBadge}, filter ${connFilter}. ${selText}.`;
+  }, [layoutMode, activeShapeLabel, scopeBadge, connFilter, selectedNode]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const state = threeRef.current;
+      return state
+        ? { camera: state.camera, controls: state.controls, requestRender: state.requestRender }
+        : null;
+    },
+    label: `3D Stored Matrix Connectivity viewport for ${model.fileName}`,
+    liveAnnouncement: liveNeuronAnnouncement,
+    onResetView: () => setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const data = sceneDataRef.current;
+      if (data.neuronCount === 0) return 'No neurons in current view';
+      const cur = effectiveTraceId ?? -1;
+      const nextId =
+        cur < 0
+          ? delta > 0
+            ? 0
+            : data.neuronCount - 1
+          : (cur + delta + data.neuronCount) % data.neuronCount;
+      selectNeuronAndSync(nextId);
+      const meta = getNeuronMeta(data, nextId);
+      return meta
+        ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
+        : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
+    },
+    onActivateItem: () => {
+      if (selectedNode) {
+        setCameraPreset('focus');
+        return `Focused camera on ${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`;
+      }
+      if (sceneDataRef.current.neuronCount > 0) {
+        pickPeakNeuron();
+        return 'Selected peak activation neuron';
+      }
+      return 'No neuron available to focus';
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-neurons"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-neurons"
+      canStepItems={sceneData.neuronCount > 0}
+      canActivateItem={sceneData.neuronCount > 0}
+      activateLabel="Focus"
+      itemNoun="neuron"
     >
       {/* Isolated WebGL mount container */}
       <div ref={containerRef} className="w-full h-full" />
@@ -1618,10 +1691,11 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                   setWeightCutoff(0);
                   setCameraPreset('iso');
                 }}
+                aria-label="Reset view"
                 title="Reset View"
                 className="p-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
               >
-                <RotateCcw className="w-2.5 h-2.5" />
+                <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
               </button>
               {activeTensorName && (
                 <button
@@ -1647,6 +1721,6 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };
