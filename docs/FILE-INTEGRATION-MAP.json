@@ -11149,8 +11149,8 @@
         {
           "path": "src/core/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17841,
-          "sha": "66f94fe99bbc9bdce7421afa1bd069b5a58e60be"
+          "size": 17758,
+          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93"
         }
       ]
     },
@@ -11693,8 +11693,8 @@
         {
           "path": "src/core/phase4-quant.test.ts",
           "mode": "100644",
-          "size": 19864,
-          "sha": "9cd953d5355d3d2c02d3aa1e9cf8b005a292e193"
+          "size": 24302,
+          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09"
         }
       ]
     },
@@ -11761,8 +11761,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 113850,
-          "sha": "1041d5a3a994b82b1894d80789adea2cb070a4c5"
+          "size": 124284,
+          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
         }
       ]
     },
