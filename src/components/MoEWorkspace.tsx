@@ -53,6 +53,9 @@ import { MoEHealthPanel } from './MoEHealthPanel';
 import { MoEXExtractorPanel } from './MoEXExtractorPanel';
 import { MoEStrategyPanel } from './MoEStrategyPanel';
 import { Scene3DMoE } from './Scene3DMoE';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface MoEWorkspaceProps {
   store: WeightLabStore;
@@ -199,6 +202,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   } = store;
 
   const [panelTab, setPanelTab] = useState<MoEPanelTab>(() => (moeClipboard ? 'transfer' : 'edit'));
+  const moeTabs = useTabGroup();
   const [queuedStrategyRule, setQueuedStrategyRule] = useState<ExpertStrategyRule | null>(null);
   const [colorMode, setColorMode] = useState<MoEColorMode>('router');
   const [selectedLayer, setSelectedLayer] = useState<number>(0);
@@ -1042,8 +1046,16 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         </div>
 
         {/* 8-Tab Proportional Single-Line Switcher */}
-        <div className="flex items-stretch justify-between border-b border-border-subtle bg-[#0E131D] text-[10.5px] font-medium">
-          {(
+        <TabList
+          idPrefix={moeTabs.idPrefix}
+          ariaLabel="MoE inspector panels"
+          activeId={panelTab}
+          onChange={(nextTab) => {
+            setPanelTab(nextTab);
+            if (nextTab === 'health') setColorMode('health');
+          }}
+          className="flex items-stretch justify-between border-b border-border-subtle bg-[#0E131D] text-[10.5px] font-medium"
+          items={(
             [
               { id: 'edit', label: 'Edit', title: 'Direct Binary Expert Editor', icon: Sliders },
               { id: 'transfer', label: 'Mix', title: 'Copy/Paste & Cross-Arch Mixer', icon: ArrowRightLeft },
@@ -1056,29 +1068,26 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
             ] as const
           ).map((t) => {
             const Icon = t.icon;
-            const active = panelTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                title={t.title}
-                data-testid={`moe-tab-${t.id}`}
-                onClick={() => {
-                  setPanelTab(t.id);
-                  if (t.id === 'health') setColorMode('health');
-                }}
-                className={`flex-auto py-2.5 px-1 flex items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#141B29]/60'
-                    : 'border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
-                }`}
-              >
-                <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>{t.label}</span>
-              </button>
-            );
+            return {
+              id: t.id,
+              title: t.title,
+              testId: `moe-tab-${t.id}`,
+              label: (
+                <>
+                  <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{t.label}</span>
+                </>
+              ),
+            };
           })}
-        </div>
+          tabClassName={(_item, active) =>
+            `flex-auto py-2.5 px-1 flex items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              active
+                ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#141B29]/60'
+                : 'border-transparent text-[#94A3B8] hover:text-[#E2E8F0]'
+            }`
+          }
+        />
 
         {busyLabel && (
           <div className="px-4 py-1.5 bg-[#06B6D4]/15 border-b border-[#06B6D4]/40 text-[11px] font-mono text-[#22D3EE]">
@@ -1087,7 +1096,11 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         )}
 
         {/* Tab Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+        <TabPanel
+          idPrefix={moeTabs.idPrefix}
+          tabId={panelTab}
+          className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+        >
           {/* TAB 1: EDIT EXPERT */}
           {panelTab === 'edit' && activeLayerRec && (
             <>
@@ -1380,14 +1393,17 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 </div>
 
                 {hexPreview ? (
-                  <div className="grid grid-cols-8 gap-1 p-2 rounded bg-[#07090E] border border-border-subtle font-mono text-[10px] tabular-nums">
+                  <ToggleGroup
+                    ariaLabel="First 32 bytes of expert slice"
+                    className="grid grid-cols-8 gap-1 p-2 rounded bg-[#07090E] border border-border-subtle font-mono text-[10px] tabular-nums"
+                  >
                     {Array.from(hexPreview.subarray(0, 32)).map((b, idx) => {
                       const selectedByte = Number.parseInt(hexPatchByteIdx, 10) === idx;
                       const hex = b.toString(16).toUpperCase().padStart(2, '0');
                       return (
-                        <button
+                        <ToggleChip
                           key={idx}
-                          type="button"
+                          pressed={selectedByte}
                           onClick={() => {
                             setHexPatchByteIdx(String(idx));
                             setHexPatchValue(hex);
@@ -1399,10 +1415,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                           }`}
                         >
                           {hex}
-                        </button>
+                        </ToggleChip>
                       );
                     })}
-                  </div>
+                  </ToggleGroup>
                 ) : (
                   <div className="p-2 rounded bg-[#07090E] border border-border-subtle text-[11px] font-mono text-text-muted">
                     {hexLoading
@@ -1769,13 +1785,13 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                       </div>
                     )}
 
-                    <div className="grid grid-cols-4 gap-1">
+                    <ToggleGroup ariaLabel="Paste target projections" className="grid grid-cols-4 gap-1">
                       {ALL_PROJECTIONS.map((p) => {
                         const on = pasteProjections[p.id];
                         return (
-                          <button
+                          <ToggleChip
                             key={p.id}
-                            type="button"
+                            pressed={on}
                             onClick={() => setPasteProjections((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}
                             className={`py-0.5 rounded border text-[10px] cursor-pointer ${
                               on
@@ -1784,10 +1800,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                             }`}
                           >
                             {p.label}
-                          </button>
+                          </ToggleChip>
                         );
                       })}
-                    </div>
+                    </ToggleGroup>
 
                     {moeClipboard.kind !== 'full_layer' && (
                       <div className="space-y-0.5">
@@ -2114,16 +2130,25 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           {panelTab === 'roster' && activeLayerRec && (
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 flex items-center gap-1.5 bg-[#141B29] border border-border-subtle rounded px-2 py-1">
-                  <Search className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  <input
-                    type="text"
-                    value={rosterSearch}
-                    onChange={(e) => setRosterSearch(e.target.value)}
-                    placeholder={`Search ${activeLayerRec.expertCount} experts in L${selectedLayer}…`}
-                    className="w-full bg-transparent text-xs font-mono text-[#F8FAFC] placeholder:text-text-muted focus:outline-none"
-                  />
-                </div>
+                <FormField
+                  label={`Search experts in layer ${selectedLayer}`}
+                  srOnlyLabel
+                  className="flex-1 flex items-center gap-1.5 bg-[#141B29] border border-border-subtle rounded px-2 py-1"
+                >
+                  {(id) => (
+                    <>
+                      <Search className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                      <input
+                        id={id}
+                        type="text"
+                        value={rosterSearch}
+                        onChange={(e) => setRosterSearch(e.target.value)}
+                        placeholder={`Search ${activeLayerRec.expertCount} experts in L${selectedLayer}…`}
+                        className="w-full bg-transparent text-xs font-mono text-[#F8FAFC] placeholder:text-text-muted focus:outline-none"
+                      />
+                    </>
+                  )}
+                </FormField>
                 <select
                   aria-label="Sort experts roster"
                   value={rosterSort}
@@ -2139,7 +2164,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 </select>
               </div>
 
-              <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
+              <ToggleGroup ariaLabel="Filter layer experts" className="grid grid-cols-4 gap-1 text-[10px] font-mono">
                 {(
                   [
                     { id: 'all', label: `All (${activeLayerRec.expertCount})` },
@@ -2148,9 +2173,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     { id: 'bad', label: 'Bad' },
                   ] as const
                 ).map((f) => (
-                  <button
+                  <ToggleChip
                     key={f.id}
-                    type="button"
+                    pressed={rosterFilter === f.id}
                     onClick={() => setRosterFilter(f.id)}
                     className={`py-1 rounded border cursor-pointer ${
                       rosterFilter === f.id
@@ -2159,9 +2184,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     }`}
                   >
                     {f.label}
-                  </button>
+                  </ToggleChip>
                 ))}
-              </div>
+              </ToggleGroup>
 
               <div className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]">
                 {rosterEntries.length === 0 ? (
@@ -2245,7 +2270,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               </div>
             </div>
           )}
-        </div>
+        </TabPanel>
       </aside>
 
       {/* Validated MoE .wmap v2 Export Modal */}

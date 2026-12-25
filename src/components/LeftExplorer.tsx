@@ -7,6 +7,8 @@ import { PhysicalLayerGrid } from './PhysicalLayerGrid';
 import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './byteMapPresentation';
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
+import { AccessibleListbox } from './ui/AccessibleListbox';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
@@ -305,8 +307,8 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               </option>
             ))}
           </select>
-          <button
-            type="button"
+          <ToggleChip
+            pressed={modifiedOnly}
             onClick={() => setModifiedOnly((v) => !v)}
             className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
               modifiedOnly
@@ -315,9 +317,12 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             }`}
           >
             Edited ({modifiedTensorNames.size})
-          </button>
+          </ToggleChip>
         </div>
-        <div className="grid grid-cols-4 gap-1 text-[10px] font-mono" role="group" aria-label="Filter tensors by layer role">
+        <ToggleGroup
+          ariaLabel="Filter tensors by layer role"
+          className="grid grid-cols-4 gap-1 text-[10px] font-mono"
+        >
           {(
             [
               { id: 'all', label: 'All' },
@@ -326,9 +331,9 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               { id: 'norm', label: 'Norm/IO' },
             ] as const
           ).map((cat) => (
-            <button
+            <ToggleChip
               key={cat.id}
-              type="button"
+              pressed={roleCategory === cat.id}
               data-testid={`explorer-role-${cat.id}`}
               onClick={() => setRoleCategory(cat.id)}
               className={`py-1 rounded border transition-colors cursor-pointer ${
@@ -338,63 +343,65 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               }`}
             >
               {cat.label}
-            </button>
+            </ToggleChip>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
 
       {/* Tensor List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60" role="listbox" aria-label="Model tensors">
-        {filteredTensors.length === 0 ? (
+      <AccessibleListbox
+        items={filteredTensors}
+        getItemId={(t) => t.name}
+        selectedId={selectedTensorName}
+        onSelect={(t) => selectTensor(t.name)}
+        ariaLabel="Model tensors"
+        className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60"
+        emptyState={
           <div className="p-6 text-center space-y-2">
             <FolderOpen className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
           </div>
-        ) : (
-          filteredTensors.map((t) => {
-            const isSel = t.name === selectedTensorName;
-            const isMod = modifiedTensorNames.has(t.name);
-            const effDtype = getResolvedDtype(t.name);
-            const isPromoted = promotedDtypes.has(t.name);
-            return (
-              <button
-                key={t.name}
-                type="button"
-                role="option"
-                data-testid="tensor-row"
-                data-tensor-name={t.name}
-                aria-selected={isSel}
-                onClick={() => selectTensor(t.name)}
-                className={`w-full text-left px-3.5 py-2 transition-colors cursor-pointer ${
-                  isSel ? 'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs font-mono truncate ${
-                      isSel ? 'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
-                    }`}
-                  >
-                    {t.name}
+        }
+        getOptionProps={(t) => ({
+          'data-testid': 'tensor-row',
+          'data-tensor-name': t.name,
+        })}
+        getOptionClassName={(_t, { selected }) =>
+          `w-full text-left px-3.5 py-2 transition-colors cursor-pointer ${
+            selected ? 'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
+          }`
+        }
+        renderOption={(t, { selected: isSel }) => {
+          const isMod = modifiedTensorNames.has(t.name);
+          const effDtype = getResolvedDtype(t.name);
+          const isPromoted = promotedDtypes.has(t.name);
+          return (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-mono truncate ${
+                    isSel ? 'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
+                  }`}
+                >
+                  {t.name}
+                </span>
+                {isMod && (
+                  <span className="text-[10px] font-mono text-[#F59E0B] shrink-0">
+                    {isPromoted ? 'Promoted' : 'Modified'}
                   </span>
-                  {isMod && (
-                    <span className="text-[10px] font-mono text-[#F59E0B] shrink-0">
-                      {isPromoted ? 'Promoted' : 'Modified'}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
-                  <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>[{t.logicalShape.join('×')}]</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatParams(t.elementCount)}</span>
-                </div>
-              </button>
-            );
-          })
-        )}
-      </div>
+                )}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
+                <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
+                <span aria-hidden="true">·</span>
+                <span>[{t.logicalShape.join('×')}]</span>
+                <span aria-hidden="true">·</span>
+                <span>{formatParams(t.elementCount)}</span>
+              </div>
+            </>
+          );
+        }}
+      />
     </aside>
   );
 }

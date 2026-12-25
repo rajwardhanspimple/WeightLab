@@ -21,6 +21,8 @@ import {
 import { TensorRecord, UnifiedModel } from '../core/types';
 import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
 import { ExportArtifactResult } from '../state/useWeightLabStore';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface ExportVerifyModalProps {
   isOpen: boolean;
@@ -150,6 +152,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   onLoadWmapStandalone,
 }) => {
   const [tab, setTab] = useState<ExportTab>(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
+  const exportTabs = useTabGroup();
   const [targetFormat, setTargetFormat] = useState<'gguf' | 'safetensors' | 'onnx' | 'npy'>(
     model.format === 'wmap' || model.format === 'moex' ? 'safetensors' : model.format,
   );
@@ -345,47 +348,52 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-xs font-mono">
-          <button
-            type="button"
-            onClick={() => setTab('checkpoint')}
-            className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
-              tab === 'checkpoint'
+        <TabList
+          idPrefix={exportTabs.idPrefix}
+          ariaLabel="Export and verification modes"
+          activeId={tab}
+          onChange={setTab}
+          className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-xs font-mono"
+          items={[
+            {
+              id: 'checkpoint',
+              label: (
+                <>
+                  <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Verified Binary
+                </>
+              ),
+            },
+            {
+              id: 'wmap',
+              label: (
+                <>
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                  .wmap Recorder
+                </>
+              ),
+            },
+            {
+              id: 'mesh3d',
+              label: (
+                <>
+                  <Box className="w-3.5 h-3.5" aria-hidden="true" />
+                  3D Mesh (.glb/.ply)
+                </>
+              ),
+            },
+          ]}
+          tabClassName={(_item, active) =>
+            `py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
+              active
                 ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
                 : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-            }`}
-          >
-            <FileCheck2 className="w-3.5 h-3.5" />
-            Verified Binary
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('wmap')}
-            className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
-              tab === 'wmap'
-                ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-            }`}
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            .wmap Recorder
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('mesh3d')}
-            className={`py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
-              tab === 'mesh3d'
-                ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            3D Mesh (.glb/.ply)
-          </button>
-        </div>
+            }`
+          }
+        />
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <TabPanel idPrefix={exportTabs.idPrefix} tabId={tab} className="p-5 space-y-4">
           {error && (
             <div className="p-3 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-xs font-mono text-[#FDA4AF]">
               {error}
@@ -559,12 +567,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 Records a compact, portable <span className="font-mono text-[#E2E8F0]">.wmap</span> v1 binary snapshot (32B header + SHA-256 prefix + JSON skeleton + pooled 3-channel <span className="font-mono">[abs_max, signed_mean, std_dev]</span> LOD grids). For a new complete source pattern, all outer slices are pooled, using a complete own scalar buffer or a verified bounded original read. Partial edited or unsupported inputs are refused; old snapshots keep their recorded provenance. Contains <strong className="text-[#F8FAFC]">zero runnable weights</strong> and reconstructs standalone in WeightLab 3D.
               </p>
 
-              <div className="flex items-center gap-3 text-xs font-mono">
+              <ToggleGroup ariaLabel="LOD Grid Resolution" className="flex items-center gap-3 text-xs font-mono">
                 <span className="text-[#94A3B8]">LOD Grid Resolution:</span>
                 {([32, 64, 128] as const).map((r) => (
-                  <button
+                  <ToggleChip
                     key={r}
-                    type="button"
+                    pressed={wmapRes === r}
                     disabled={busy}
                     onClick={() => {
                       setWmapRes(r);
@@ -577,9 +585,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     }`}
                   >
                     {r}×{r}
-                  </button>
+                  </ToggleChip>
                 ))}
-              </div>
+              </ToggleGroup>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -635,9 +643,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 Export vertex-colored 3D weight topography directly to Blender, Unreal, or MeshLab as binary glTF 2.0 (<span className="font-mono text-[#E2E8F0]">.glb</span>) or Stanford <span className="font-mono text-[#E2E8F0]">.ply</span>.
               </p>
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                <button
-                  type="button"
+              <ToggleGroup ariaLabel="3D mesh export target" className="grid grid-cols-2 gap-2 text-xs font-mono">
+                <ToggleChip
+                  pressed={meshTarget === 'tensor'}
                   onClick={() => setMeshTarget('tensor')}
                   className={`p-3 rounded border text-left ${
                     meshTarget === 'tensor'
@@ -647,9 +655,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 >
                   <div className="font-semibold">Active Tensor Terrain</div>
                   <div className="text-[10px] text-[#94A3B8] truncate mt-0.5">{activeTensor?.name ?? 'None'}</div>
-                </button>
-                <button
-                  type="button"
+                </ToggleChip>
+                <ToggleChip
+                  pressed={meshTarget === 'full_model'}
                   onClick={() => setMeshTarget('full_model')}
                   className={`p-3 rounded border text-left ${
                     meshTarget === 'full_model'
@@ -659,8 +667,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 >
                   <div className="font-semibold">Full 3D Model Stack</div>
                   <div className="text-[10px] text-[#94A3B8] mt-0.5">{model.tensors.length} layered meshes</div>
-                </button>
-              </div>
+                </ToggleChip>
+              </ToggleGroup>
 
               <div className="flex items-center gap-2">
                 <button
@@ -690,7 +698,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
               )}
             </div>
           )}
-        </div>
+        </TabPanel>
       </div>
     </div>
   );
