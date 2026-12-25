@@ -21,6 +21,7 @@ import {
   type QuantCertificateSummary,
   type ScaleSearchTier,
 } from './quantCodecs';
+import { readTensorColumnBands } from './tensorIO';
 import {
   ByteSliceSource,
   CompositeByteSegment,
@@ -2462,7 +2463,7 @@ async function readTensorRowWindowFloats(
  * extraction, where only a coupled neuron-column cluster is needed — reading whole row
  * windows and wrapping hidden rows modulo the window size fabricates repeated weights.
  */
-async function readTensorColumnWindowFloats(
+export async function readTensorColumnWindowFloats(
   tensor: TensorRecord,
   colStart: number,
   colCount: number,
@@ -2472,33 +2473,23 @@ async function readTensorColumnWindowFloats(
   const safeColStart = Math.max(0, Math.min(cols - 1, colStart));
   const safeColCount = Math.max(0, Math.min(colCount, cols - safeColStart));
   const out = new Float32Array(rows * safeColCount);
-  const spec = getDtypeSpecForName(tensor.dtype);
-  const blockElems = Math.max(1, spec.blockElements);
-  const blockBytes = Math.max(1, spec.bytesPerBlock);
+  if (rows <= 0 || safeColCount <= 0) return out;
+  if (!tensor.source && !(tensor.rawBytes && tensor.rawBytes.byteLength > 0)) {
+    return out;
+  }
 
-  const readRow = async (r: number): Promise<void> => {
-    const elemStart = r * cols + safeColStart;
-    const firstBlock = Math.floor(elemStart / blockElems);
-    const lastBlock = Math.ceil((elemStart + safeColCount) / blockElems);
-    const byteStart = firstBlock * blockBytes;
-    const byteEnd = Math.min(tensor.byteLength, lastBlock * blockBytes);
-    if (byteEnd <= byteStart) return;
-    let rawSlice: Uint8Array;
-    if (tensor.rawBytes && tensor.rawBytes.byteLength >= byteEnd) {
-      rawSlice = tensor.rawBytes.subarray(byteStart, byteEnd);
-    } else if (tensor.source) {
-      rawSlice = await tensor.source.readSlice(tensor.byteOffset + byteStart, tensor.byteOffset + byteEnd);
-    } else {
-      return;
-    }
-    const decoded = decodeTensorBytesToFloat32(rawSlice, tensor.dtype, (lastBlock - firstBlock) * blockElems);
-    const localOffset = elemStart - firstBlock * blockElems;
+  const [band] = await readTensorColumnBands(tensor, [{ colStart: safeColStart, colCount: safeColCount }]);
+  if (band.rowByteStride === 0) return out;
+
+  for (let r = 0; r < rows; r++) {
+    const rowOff = r * band.rowByteStride;
+    const rowByteLen = band.rowMeta ? band.rowMeta.byteLengths[r] : band.rowByteStride;
+    if (rowByteLen <= 0) continue;
+    const decodeElems = band.rowMeta ? band.rowMeta.decodeElements[r] : band.decodeElementsPerRow;
+    const localOffset = band.rowMeta ? band.rowMeta.localElementOffsets[r] : band.localElementOffset;
+    const rawSlice = band.rawBytes.subarray(rowOff, rowOff + rowByteLen);
+    const decoded = decodeTensorBytesToFloat32(rawSlice, tensor.dtype, decodeElems);
     out.set(decoded.subarray(localOffset, localOffset + safeColCount), r * safeColCount);
-  };
-
-  const BATCH = 32;
-  for (let r0 = 0; r0 < rows; r0 += BATCH) {
-    await Promise.all(Array.from({ length: Math.min(BATCH, rows - r0) }, (_, i) => readRow(r0 + i)));
   }
   return out;
 }

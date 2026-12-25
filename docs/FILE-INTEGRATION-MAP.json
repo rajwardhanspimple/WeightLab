@@ -2062,9 +2062,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e",
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2",
         "mode": "100644",
-        "size": 25849
+        "size": 27267
       }
     },
     {
@@ -2613,9 +2613,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c",
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953",
         "mode": "100644",
-        "size": 2346
+        "size": 2372
       }
     },
     {
@@ -2680,9 +2680,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/action-picker.inc",
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c",
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae",
         "mode": "100644",
-        "size": 18355
+        "size": 18676
       }
     },
     {
@@ -2870,9 +2870,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
-        "sha": "f14eccf08ea053d0934ac08d291897b1da2cdf0b",
+        "sha": "dbd10b4a8f43bca8e0848518e22487580608264e",
         "mode": "100644",
-        "size": 34538
+        "size": 34574
       }
     },
     {
@@ -3211,9 +3211,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
-        "sha": "724647a05cba5f7bf09acfd3189d3b3088831272",
+        "sha": "4ca36d4d334525e8abc1c95a94ff2b526d5e1241",
         "mode": "100644",
-        "size": 4826
+        "size": 5387
       }
     },
     {
@@ -3238,9 +3238,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "d3f9ce9eaafaee58a533fad792cf294ccbd80580",
+        "sha": "5de43b76ca2c5664ecfcfc10be3763c3865dba85",
         "mode": "100644",
-        "size": 69228
+        "size": 70766
       }
     },
     {
@@ -3645,9 +3645,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e",
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b",
         "mode": "100644",
-        "size": 85337
+        "size": 85373
       }
     },
     {
@@ -3658,9 +3658,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.hpp",
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19",
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b",
         "mode": "100644",
-        "size": 11598
+        "size": 11704
       }
     },
     {
@@ -3768,9 +3768,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0",
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e",
         "mode": "100644",
-        "size": 30653
+        "size": 32049
       }
     },
     {
@@ -4537,9 +4537,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "42f3013faa537ecafe56e5b35b4fa3587fde6f1e",
+        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2",
         "mode": "100644",
-        "size": 25849
+        "size": 27267
       }
     },
     {
@@ -5279,9 +5279,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
-        "sha": "0e945c2d51051bdcc07541b69a43ac2436750e6c",
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953",
         "mode": "100644",
-        "size": 2346
+        "size": 2372
       }
     },
     {
@@ -5346,9 +5346,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/action-picker.inc",
-        "sha": "11da95b3a24135252fff550a9daa8982ec474d4c",
+        "sha": "c6d8a02725869407e0bf2baec42a2c50729cfaae",
         "mode": "100644",
-        "size": 18355
+        "size": 18676
       }
     },
     {
@@ -5539,9 +5539,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
-        "sha": "f14eccf08ea053d0934ac08d291897b1da2cdf0b",
+        "sha": "dbd10b4a8f43bca8e0848518e22487580608264e",
         "mode": "100644",
-        "size": 34538
+        "size": 34574
       }
     },
     {
@@ -5946,9 +5946,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/kimi-preflight.hpp",
-        "sha": "724647a05cba5f7bf09acfd3189d3b3088831272",
+        "sha": "4ca36d4d334525e8abc1c95a94ff2b526d5e1241",
         "mode": "100644",
-        "size": 4826
+        "size": 5387
       }
     },
     {
@@ -6049,9 +6049,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "d3f9ce9eaafaee58a533fad792cf294ccbd80580",
+        "sha": "5de43b76ca2c5664ecfcfc10be3763c3865dba85",
         "mode": "100644",
-        "size": 69228
+        "size": 70766
       }
     },
     {
@@ -6460,9 +6460,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "a220d00876c9919e55099bff09b75e7e20e8871e",
+        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b",
         "mode": "100644",
-        "size": 85337
+        "size": 85373
       }
     },
     {
@@ -6473,9 +6473,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.hpp",
-        "sha": "69f2d8c84b0344aaa28c153605f774e87e027d19",
+        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b",
         "mode": "100644",
-        "size": 11598
+        "size": 11704
       }
     },
     {
@@ -6591,9 +6591,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
-        "sha": "c0e3865570888f0f07d408119ad98d4e1d0dfba0",
+        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e",
         "mode": "100644",
-        "size": 30653
+        "size": 32049
       }
     },
     {
@@ -10954,8 +10954,8 @@
         {
           "path": "src/core/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 14128,
-          "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73"
+          "size": 27947,
+          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba"
         }
       ]
     },
@@ -10971,8 +10971,8 @@
         {
           "path": "src/core/expertEvaluator.ts",
           "mode": "100644",
-          "size": 94611,
-          "sha": "77cf6d5a82c2207d4035990d87772bd091fcf300"
+          "size": 100754,
+          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa"
         }
       ]
     },
@@ -11243,8 +11243,8 @@
         {
           "path": "src/core/moeEngine.test.ts",
           "mode": "100644",
-          "size": 33812,
-          "sha": "8a29095f162962ca1e7684fdf1f27450085962bb"
+          "size": 39856,
+          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae"
         }
       ]
     },
@@ -11260,8 +11260,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 124324,
-          "sha": "fb53aacec0f7d3fd715fe729499c0f4e1a182726"
+          "size": 124016,
+          "sha": "6bdf8406edc1ee3ef2159141fb3e68500ff262d1"
         }
       ]
     },
@@ -11328,8 +11328,8 @@
         {
           "path": "src/core/moexCodec.test.ts",
           "mode": "100644",
-          "size": 14654,
-          "sha": "bf82ade4dce1c302c80b201102267696d6848879"
+          "size": 32383,
+          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf"
         }
       ]
     },
@@ -11345,8 +11345,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 93080,
-          "sha": "776c2ee7a3b4742c47a918b5bb17cd2098a53c89"
+          "size": 94802,
+          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
         }
       ]
     },
@@ -11940,8 +11940,8 @@
         {
           "path": "src/core/tensorIO.ts",
           "mode": "100644",
-          "size": 17709,
-          "sha": "f3a101fd743653b3e9c3425cb6fa36b6f2119229"
+          "size": 34465,
+          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b"
         }
       ]
     },
@@ -12042,8 +12042,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 165726,
-          "sha": "aa61c6f6388fb9ad8750901b2cf1756d75445950"
+          "size": 168407,
+          "sha": "5c2cb97165a3d0e30c51fa22f624e57beccff84d"
         }
       ]
     },
@@ -12712,10 +12712,34 @@
       "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
     },
     {
-      "path": "src/core/calibratedAlignment.test.ts",
-      "sha": "6bd5bb21e86592fd7132cbba383e003da8c60539",
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
       "mode": "100644",
-      "size": 25595
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
+    },
+    {
+      "path": "src/core/calibratedAlignment.test.ts",
+      "sha": "287ba73d33f9f6c9bbea1b51f51bda27300144fd",
+      "mode": "100644",
+      "size": 32015
     },
     {
       "path": "studio-native/src/calibrated-alignment.hpp",

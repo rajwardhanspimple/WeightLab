@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEMO_FIXTURES, DemoModelId, loadDemoModel } from './demoModels';
 import { buildUnifiedModelFromHfManifest, HF_LIVE_PRESETS } from './hfLiveLoader';
-import type { HfModelManifestResponse } from './hfProxyCore';
+import { MAX_HF_SLICE_BYTES, type HfModelManifestResponse } from './hfProxyCore';
 import {
   adaptOrSpliceExpertBytes,
   analyzeMoEExpertHealth,
@@ -21,11 +21,13 @@ import {
   MoEExpertStatus,
   MoETransferProvenance,
   readExpertProjectionBytes,
+  readTensorColumnWindowFloats,
   transformExpertBinarySlice,
   transplantCrossArchExpert,
 } from './moeEngine';
-import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes } from './quantCodecs';
-import type { TensorRecord, UnifiedModel } from './types';
+import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes, getDtypeSpecForName } from './quantCodecs';
+import { MAX_COLUMN_SLAB_BYTES } from './tensorIO';
+import type { ByteSliceSource, TensorRecord, UnifiedModel } from './types';
 import { parseWmap, recordMoEWmap, validateMoECrossModelPatches } from './wmapCodec';
 import { sha256Hex } from './weightMath';
 
@@ -579,6 +581,151 @@ test('extractMoEArchitecture passes through realMoEMetrics without PRNG fallback
   assert.equal(arch.layers[1].isMeasured, false);
   assert.equal(arch.layers[1].topKIndices.length, 0);
   assert.ok(arch.layers[1].routerScores.every((s) => s === 0));
+});
+
+test('readTensorColumnWindowFloats matches legacy per-row decoding bit-for-bit across NVFP4, Q4_K, BF16, and F16 for aligned and unaligned windows', async () => {
+  async function legacyReadColumnWindowFloats(
+    tensor: TensorRecord,
+    colStart: number,
+    colCount: number,
+  ): Promise<Float32Array> {
+    const rows = tensor.logicalShape[0];
+    const cols = tensor.logicalShape[1];
+    const safeColStart = Math.max(0, Math.min(cols - 1, colStart));
+    const safeColCount = Math.max(0, Math.min(colCount, cols - safeColStart));
+    const out = new Float32Array(rows * safeColCount);
+    const spec = getDtypeSpecForName(tensor.dtype);
+    const blockElems = Math.max(1, spec.blockElements);
+    const blockBytes = Math.max(1, spec.bytesPerBlock);
+
+    for (let r = 0; r < rows; r++) {
+      const elemStart = r * cols + safeColStart;
+      const firstBlock = Math.floor(elemStart / blockElems);
+      const lastBlock = Math.ceil((elemStart + safeColCount) / blockElems);
+      const byteStart = firstBlock * blockBytes;
+      const byteEnd = Math.min(tensor.byteLength, lastBlock * blockBytes);
+      if (byteEnd <= byteStart) continue;
+      const rawSlice = await tensor.source!.readSlice(tensor.byteOffset + byteStart, tensor.byteOffset + byteEnd);
+      const decoded = decodeTensorBytesToFloat32(rawSlice, tensor.dtype, (lastBlock - firstBlock) * blockElems);
+      const localOffset = elemStart - firstBlock * blockElems;
+      out.set(decoded.subarray(localOffset, localOffset + safeColCount), r * safeColCount);
+    }
+    return out;
+  }
+
+  const cases: Array<{
+    dtype: string;
+    rows: number;
+    cols: number;
+    colStart: number;
+    colCount: number;
+  }> = [
+    { dtype: 'NVFP4', rows: 16, cols: 256, colStart: 64, colCount: 64 }, // aligned
+    { dtype: 'NVFP4', rows: 16, cols: 256, colStart: 23, colCount: 81 }, // unaligned
+    { dtype: 'NVFP4', rows: 10, cols: 100, colStart: 13, colCount: 55 }, // unaligned row stride (100 % 64 !== 0)
+    { dtype: 'Q4_K', rows: 12, cols: 512, colStart: 0, colCount: 256 }, // aligned
+    { dtype: 'Q4_K', rows: 12, cols: 512, colStart: 45, colCount: 280 }, // unaligned
+    { dtype: 'BF16', rows: 16, cols: 96, colStart: 19, colCount: 37 },
+    { dtype: 'F16', rows: 16, cols: 96, colStart: 11, colCount: 41 },
+  ];
+
+  for (const tc of cases) {
+    const spec = getDtypeSpecForName(tc.dtype);
+    const blockElems = Math.max(1, spec.blockElements);
+    const blockBytes = Math.max(1, spec.bytesPerBlock);
+    const totalBlocks = Math.ceil((tc.rows * tc.cols) / blockElems);
+    const totalBytes = totalBlocks * blockBytes;
+    const byteOffset = 64;
+    const backing = new Uint8Array(byteOffset + totalBytes);
+    for (let i = 0; i < backing.byteLength; i++) {
+      backing[i] = (i * 73 + 29) & 0xff;
+    }
+
+    let calls = 0;
+    const source: ByteSliceSource = {
+      name: `colwin_${tc.dtype}`,
+      size: backing.byteLength,
+      async readSlice(start: number, end: number) {
+        calls++;
+        return backing.slice(start, end);
+      },
+    };
+
+    const tensor: TensorRecord = {
+      name: `blk.0.ffn_down.${tc.dtype}`,
+      dtype: tc.dtype,
+      logicalShape: [tc.rows, tc.cols],
+      physicalShape: [tc.cols, tc.rows],
+      elementCount: tc.rows * tc.cols,
+      byteOffset,
+      relativeOffset: byteOffset,
+      byteLength: totalBytes,
+      isRawOnly: false,
+      layerIndex: 0,
+      role: 'ffn_down',
+      group: 'blk.0',
+      source,
+    };
+
+    const slabFloats = await readTensorColumnWindowFloats(tensor, tc.colStart, tc.colCount);
+    assert.equal(calls, 1, `${tc.dtype}: small tensor should read in 1 slab call, got ${calls}`);
+
+    const legacyFloats = await legacyReadColumnWindowFloats(tensor, tc.colStart, tc.colCount);
+    assert.equal(slabFloats.length, legacyFloats.length);
+    for (let i = 0; i < slabFloats.length; i++) {
+      assert.ok(
+        Object.is(slabFloats[i], legacyFloats[i]) ||
+          (Number.isNaN(slabFloats[i]) && Number.isNaN(legacyFloats[i])),
+        `${tc.dtype} [${tc.colStart}..+${tc.colCount}] mismatch at index ${i}: got ${slabFloats[i]}, expected ${legacyFloats[i]}`,
+      );
+    }
+  }
+});
+
+test('transplantCrossArchExpert dense down_proj caps readSlice calls at <= 25 (<= 21) and <= MAX_HF_SLICE_BYTES on inkling_26b_nvfp4', async () => {
+  const [inkling, qwen] = await Promise.all([
+    loadDemoModel('inkling_26b_nvfp4'),
+    loadDemoModel('qwen4_35b_a3b_nvfp4'),
+  ]);
+  const qwenArch = extractMoEArchitecture(qwen)!;
+  const donor = inspectCrossArchDonorModel(inkling)!;
+  const downTensor = donor.layers[0].downTensor;
+  assert.deepEqual(downTensor.logicalShape, [5120, 29440]);
+  assert.equal(downTensor.dtype, 'NVFP4');
+  assert.ok(downTensor.source);
+
+  const origSource = downTensor.source;
+  let readCalls = 0;
+  let maxSliceLen = 0;
+  downTensor.source = {
+    name: origSource.name,
+    size: origSource.size,
+    async readSlice(start: number, end: number) {
+      readCalls++;
+      const len = Math.max(0, end - start);
+      if (len > maxSliceLen) maxSliceLen = len;
+      return origSource.readSlice(start, end);
+    },
+  };
+
+  try {
+    const res = await transplantCrossArchExpert({
+      donorModel: inkling,
+      donorLayerIndex: 0,
+      donorSlotIndex: 0,
+      targetLayer: qwenArch.layers[0],
+      targetExpertIndex: 0,
+      alignmentMethod: 'salience_subspace_fold',
+      blendAlpha: 0.5,
+    });
+    assert.ok(res.totalBytes > 0);
+    assert.ok(readCalls <= 25, `1-cluster transplant issued ${readCalls} readSlice calls (limit 25)`);
+    assert.ok(readCalls <= 21, `1-cluster transplant issued ${readCalls} readSlice calls (target <= 21)`);
+    assert.ok(maxSliceLen <= MAX_COLUMN_SLAB_BYTES, `max readSlice ${maxSliceLen} exceeded 8 MiB slab cap`);
+    assert.ok(maxSliceLen <= MAX_HF_SLICE_BYTES, `max readSlice ${maxSliceLen} exceeded MAX_HF_SLICE_BYTES`);
+  } finally {
+    downTensor.source = origSource;
+  }
 });
 
 function makeSyntheticF32Tensor(

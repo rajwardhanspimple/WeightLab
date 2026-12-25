@@ -16,6 +16,7 @@ import {
   symmetricEigh,
 } from './procrustesTransport';
 import { extractMoEArchitecture, transplantCrossArchExpert } from './moeEngine';
+import { commitCrossArchTransplantResult } from '../state/useWeightLabStore';
 import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes } from './quantCodecs';
 import type { TensorRecord, UnifiedModel } from './types';
 import { mulberry32 } from './weightMath';
@@ -705,4 +706,192 @@ test('refuses verified_calibrated_procrustes_hungarian for all-zero and zero-ran
   });
   assert.equal(zeroOutRes.alignmentReceipt.outputRankUsed, 0);
   assert.equal(zeroOutRes.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+});
+
+test('commitCrossArchTransplantResult blocks unverified degenerate calibration from mutating editable overlays', async () => {
+  const srcH = 12;
+  const tgtH = 8;
+  const ffnDim = 4;
+
+  const donorGate = Float32Array.from(randomF64(ffnDim, srcH, 901), (x) => x * 0.25);
+  const donorUp = Float32Array.from(randomF64(ffnDim, srcH, 902), (x) => x * 0.25);
+  const donorDown = Float32Array.from(randomF64(srcH, ffnDim, 903), (x) => x * 0.25);
+  const donorModel = makeInMemoryMoeModel('store-gate-donor.safetensors', 'donor-moe', srcH, ffnDim, donorGate, donorUp, donorDown, 'F32');
+
+  const tgtGate = Float32Array.from(randomF64(ffnDim, tgtH, 904), (x) => x * 0.25);
+  const tgtUp = Float32Array.from(randomF64(ffnDim, tgtH, 905), (x) => x * 0.25);
+  const tgtDown = Float32Array.from(randomF64(tgtH, ffnDim, 906), (x) => x * 0.25);
+  const targetModel = makeInMemoryMoeModel('store-gate-target.safetensors', 'qwen36-moe', tgtH, ffnDim, tgtGate, tgtUp, tgtDown, 'F32');
+  const arch = extractMoEArchitecture(targetModel);
+  assert.ok(arch && arch.layers.length === 1);
+  const targetLayer = arch.layers[0]!;
+
+  // Run transplantCrossArchExpert with degenerate all-zero paired activations.
+  const degenerateResult = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    pairedActivations: {
+      srcAct: new Float32Array(2 * srcH),
+      tgtAct: new Float32Array(2 * tgtH),
+      tokens: 2,
+      dSrc: srcH,
+      dTgt: tgtH,
+      calibrationDataset: 'degenerate-store-gate-test',
+    },
+    transportMode: 'whitened',
+  });
+  assert.equal(degenerateResult.alignmentReceipt.basisCorrespondence, 'unverified_degenerate_calibration');
+
+  const sentinelOverlay = new Uint8Array([1, 2, 3, 4]);
+  let overlays = new Map<string, Uint8Array>([['sentinel::0', sentinelOverlay]]);
+  let modified = new Map();
+  let diffs = new Map();
+  let transfers: Parameters<typeof commitCrossArchTransplantResult>[0]['moeTransfers'] = [];
+  let hydrationRev = 0;
+  let wmapValidationClears = 0;
+  let journalCalls = 0;
+  const toasts: Array<{ kind: 'info' | 'success' | 'warn' | 'error'; text: string }> = [];
+
+  const blocked = await commitCrossArchTransplantResult({
+    donorModel,
+    targetLayer,
+    options: {
+      donorLayerIndex: 0,
+      donorSlotIndex: 0,
+      targetLayerIndex: 0,
+      targetExpertIndex: 0,
+      alignmentMethod: 'calibrated_procrustes_hungarian',
+      blendAlpha: 1.0,
+    },
+    result: degenerateResult,
+    expertSliceOverlays: overlays,
+    layerBinaryOverrides: new Map(),
+    rawOverlays: new Map(),
+    modifiedExperts: modified,
+    expertBinaryDiffs: diffs,
+    moeTransfers: transfers,
+    seq: 1,
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (updater) => {
+      modified = updater(modified);
+    },
+    setExpertBinaryDiffs: (updater) => {
+      diffs = updater(diffs);
+    },
+    setMoeTransfers: (next) => {
+      transfers = next;
+    },
+    setLastMoeWmapValidation: () => {
+      wmapValidationClears++;
+    },
+    setHydrationRevision: (updater) => {
+      hydrationRev = updater(hydrationRev);
+    },
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  // Must refuse and leave every mutable store state untouched.
+  assert.equal(blocked, null);
+  assert.equal(overlays.size, 1);
+  assert.deepEqual(overlays.get('sentinel::0'), sentinelOverlay);
+  assert.equal(modified.size, 0);
+  assert.equal(diffs.size, 0);
+  assert.equal(transfers.length, 0);
+  assert.equal(hydrationRev, 0);
+  assert.equal(wmapValidationClears, 0);
+  assert.equal(journalCalls, 0);
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0]!.kind, 'error');
+  assert.ok(!toasts.some((t) => t.kind === 'success'));
+  assert.match(toasts[0]!.text, /Refused unverified cross-arch mix/i);
+  assert.match(toasts[0]!.text, /Editable overlays were not modified/i);
+
+  // Control: verified calibrated output MUST still apply cleanly and emit a success toast.
+  const validResult = await transplantCrossArchExpert({
+    donorModel,
+    donorLayerIndex: 0,
+    donorSlotIndex: 0,
+    targetLayer,
+    targetExpertIndex: 0,
+    alignmentMethod: 'calibrated_procrustes_hungarian',
+    blendAlpha: 1.0,
+    rmsEnergyMatch: false,
+    pairedActivations: {
+      srcAct: Float32Array.from(randomF64(6, srcH, 911)),
+      tgtAct: Float32Array.from(randomF64(6, tgtH, 912)),
+      tokens: 6,
+      dSrc: srcH,
+      dTgt: tgtH,
+      calibrationDataset: 'verified-store-gate-control',
+    },
+    transportMode: 'whitened',
+  });
+  assert.equal(validResult.alignmentReceipt.basisCorrespondence, 'verified_calibrated_procrustes_hungarian');
+
+  const applied = await commitCrossArchTransplantResult({
+    donorModel,
+    targetLayer,
+    options: {
+      donorLayerIndex: 0,
+      donorSlotIndex: 0,
+      targetLayerIndex: 0,
+      targetExpertIndex: 0,
+      alignmentMethod: 'calibrated_procrustes_hungarian',
+      blendAlpha: 1.0,
+    },
+    result: validResult,
+    expertSliceOverlays: overlays,
+    layerBinaryOverrides: new Map(),
+    rawOverlays: new Map(),
+    modifiedExperts: modified,
+    expertBinaryDiffs: diffs,
+    moeTransfers: transfers,
+    seq: 2,
+    setExpertSliceOverlays: (next) => {
+      overlays = next;
+    },
+    setModifiedExperts: (updater) => {
+      modified = updater(modified);
+    },
+    setExpertBinaryDiffs: (updater) => {
+      diffs = updater(diffs);
+    },
+    setMoeTransfers: (next) => {
+      transfers = next;
+    },
+    setLastMoeWmapValidation: () => {
+      wmapValidationClears++;
+    },
+    setHydrationRevision: (updater) => {
+      hydrationRev = updater(hydrationRev);
+    },
+    pushJournal: () => {
+      journalCalls++;
+    },
+    showToast: (kind, text) => {
+      toasts.push({ kind, text });
+    },
+  });
+
+  assert.ok(applied !== null);
+  assert.equal(applied.transfer.validated, true);
+  assert.equal(overlays.size, 4); // sentinel + gate/up/down expert slices
+  assert.equal(modified.size, 1);
+  assert.equal(transfers.length, 1);
+  assert.equal(hydrationRev, 1);
+  assert.equal(journalCalls, 1);
+  assert.equal(toasts[toasts.length - 1]!.kind, 'success');
 });

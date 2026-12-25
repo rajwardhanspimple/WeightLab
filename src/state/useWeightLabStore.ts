@@ -195,6 +195,164 @@ export interface ExportArtifactResult {
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
 export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
+export interface CrossArchTransplantCommitInput {
+  donorModel: UnifiedModel;
+  targetLayer: MoEArchitectureInfo['layers'][number];
+  options: {
+    donorLayerIndex: number;
+    donorSlotIndex: number;
+    targetLayerIndex: number;
+    targetExpertIndex: number;
+    alignmentMethod: CrossArchAlignmentMethod;
+    blendAlpha: number;
+  };
+  result: Awaited<ReturnType<typeof transplantCrossArchExpert>>;
+  expertSliceOverlays: Map<string, Uint8Array>;
+  layerBinaryOverrides: Map<string, CompositeByteSegment[]>;
+  rawOverlays: Map<string, Uint8Array>;
+  modifiedExperts: Map<string, MoEExpertStatus>;
+  expertBinaryDiffs: Map<string, MoEExpertBinaryDiff>;
+  moeTransfers: MoETransferProvenance[];
+  seq: number;
+  setExpertSliceOverlays: (next: Map<string, Uint8Array>) => void;
+  setModifiedExperts: (updater: (prev: Map<string, MoEExpertStatus>) => Map<string, MoEExpertStatus>) => void;
+  setExpertBinaryDiffs: (
+    updater: (prev: Map<string, MoEExpertBinaryDiff>) => Map<string, MoEExpertBinaryDiff>,
+  ) => void;
+  setMoeTransfers: (next: MoETransferProvenance[]) => void;
+  setLastMoeWmapValidation: (next: null) => void;
+  setHydrationRevision: (updater: (r: number) => number) => void;
+  pushJournal: (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>) => void;
+  showToast: (kind: 'info' | 'success' | 'warn' | 'error', text: string) => void;
+}
+
+export async function commitCrossArchTransplantResult(
+  input: CrossArchTransplantCommitInput,
+): Promise<{
+  diff: MoEExpertBinaryDiff;
+  transfer: MoETransferProvenance;
+  bridgeLabel: string;
+} | null> {
+  const {
+    donorModel,
+    targetLayer,
+    options,
+    result,
+    expertSliceOverlays,
+    layerBinaryOverrides,
+    rawOverlays,
+    modifiedExperts,
+    expertBinaryDiffs,
+    moeTransfers,
+    seq,
+    setExpertSliceOverlays,
+    setModifiedExperts,
+    setExpertBinaryDiffs,
+    setMoeTransfers,
+    setLastMoeWmapValidation,
+    setHydrationRevision,
+    pushJournal,
+    showToast,
+  } = input;
+
+  const isValidated = result.alignmentReceipt.basisCorrespondence !== 'unverified_degenerate_calibration';
+  if (!isValidated) {
+    const reason =
+      result.alignmentReceipt.verificationRefusalReason ??
+      'Degenerate or zero-rank paired calibration activations cannot verify basis correspondence.';
+    showToast(
+      'error',
+      `Refused unverified cross-arch mix (${options.alignmentMethod}) for L${options.targetLayerIndex}·E${options.targetExpertIndex}: ${reason} Editable overlays were not modified.`,
+    );
+    return null;
+  }
+
+  const beforeSlices = new Map<string, Uint8Array | undefined>();
+  const afterSlices = new Map<string, Uint8Array | undefined>();
+  const nextSlices = new Map(expertSliceOverlays);
+  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+  let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
+
+  for (const proj of projections) {
+    const bytes = result.nextProjectionBytes[proj];
+    const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
+    if (!bytes || !res) continue;
+    primaryTensorName = res.tensor.name;
+    const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
+    beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
+    afterSlices.set(sliceKey, bytes);
+    nextSlices.set(sliceKey, bytes);
+  }
+
+  const eid = makeExpertIdKey(options.targetLayerIndex, options.targetExpertIndex);
+  const beforeMod = new Map<string, MoEExpertStatus | undefined>([[eid, modifiedExperts.get(eid)]]);
+  const afterMod = new Map<string, MoEExpertStatus | undefined>([[eid, 'cross_arch_mixed']]);
+
+  const diff = await computeExpertBinaryDiff(
+    targetLayer,
+    options.targetExpertIndex,
+    'cross_arch_mixed',
+    nextSlices,
+    layerBinaryOverrides,
+    rawOverlays,
+  );
+
+  const transferRecord: MoETransferProvenance = {
+    id: `tr_xarch_${Date.now()}_${seq}`,
+    kind: 'cross_arch_mix',
+    sourceModelFileName: donorModel.fileName,
+    sourceArch: donorModel.arch,
+    sourceLayerIndex: options.donorLayerIndex,
+    sourceSlotIndex: options.donorSlotIndex,
+    targetLayerIndex: options.targetLayerIndex,
+    targetExpertIndex: options.targetExpertIndex,
+    alignmentMethod: options.alignmentMethod,
+    blendAlpha: options.blendAlpha,
+    projections,
+    byteLength: result.totalBytes,
+    sha256: result.combinedSha256,
+    validated: isValidated,
+    recordedAt: Date.now(),
+    alignmentReceipt: result.alignmentReceipt,
+  };
+
+  const beforeDiffs = new Map<string, unknown>([[eid, expertBinaryDiffs.get(eid)]]);
+  const afterDiffs = new Map<string, unknown>([[eid, diff]]);
+  const beforeTransfers = [...moeTransfers];
+  const afterTransfers = [transferRecord, ...moeTransfers];
+
+  setExpertSliceOverlays(nextSlices);
+  setModifiedExperts((prev) => new Map(prev).set(eid, 'cross_arch_mixed'));
+  setExpertBinaryDiffs((prev) => new Map(prev).set(eid, diff));
+  setMoeTransfers(afterTransfers);
+  setLastMoeWmapValidation(null);
+  setHydrationRevision((r) => r + 1);
+
+  pushJournal({
+    tensorName: primaryTensorName,
+    editMode: 'moe_paste',
+    summary: `Cross-Arch Mix ${donorModel.fileName} [L${options.donorLayerIndex}·Slot${options.donorSlotIndex}] → L${options.targetLayerIndex}·E${options.targetExpertIndex} (${options.alignmentMethod}, α=${options.blendAlpha.toFixed(2)})`,
+    affectedCount: Math.max(1, result.affectedCount),
+    maxAbsDelta: result.maxAbsDelta,
+    hasNonFinite: false,
+    beforeExpertSlices: beforeSlices,
+    afterExpertSlices: afterSlices,
+    beforeModifiedExperts: beforeMod,
+    afterModifiedExperts: afterMod,
+    beforeExpertBinaryDiffs: beforeDiffs,
+    afterExpertBinaryDiffs: afterDiffs,
+    beforeMoeTransfers: beforeTransfers,
+    afterMoeTransfers: afterTransfers,
+  });
+
+  showToast(
+    'success',
+    `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
+  );
+
+  return { diff, transfer: transferRecord, bridgeLabel: result.bridgeLabel };
+}
+
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>('inkling_26b_nvfp4');
@@ -2310,90 +2468,27 @@ export function useWeightLabStore() {
         return null;
       }
 
-      const beforeSlices = new Map<string, Uint8Array | undefined>();
-      const afterSlices = new Map<string, Uint8Array | undefined>();
-      const nextSlices = new Map(expertSliceOverlays);
-      const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
-      let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
-
-      for (const proj of projections) {
-        const bytes = result.nextProjectionBytes[proj];
-        const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
-        if (!bytes || !res) continue;
-        primaryTensorName = res.tensor.name;
-        const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
-        beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
-        afterSlices.set(sliceKey, bytes);
-        nextSlices.set(sliceKey, bytes);
-      }
-
-      const eid = makeExpertIdKey(options.targetLayerIndex, options.targetExpertIndex);
-      const beforeMod = new Map<string, MoEExpertStatus | undefined>([[eid, modifiedExperts.get(eid)]]);
-      const afterMod = new Map<string, MoEExpertStatus | undefined>([[eid, 'cross_arch_mixed']]);
-
-      const diff = await computeExpertBinaryDiff(
+      return commitCrossArchTransplantResult({
+        donorModel,
         targetLayer,
-        options.targetExpertIndex,
-        'cross_arch_mixed',
-        nextSlices,
+        options,
+        result,
+        expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
-      );
-
-      const transferRecord: MoETransferProvenance = {
-        id: `tr_xarch_${Date.now()}_${seqRef.current}`,
-        kind: 'cross_arch_mix',
-        sourceModelFileName: donorModel.fileName,
-        sourceArch: donorModel.arch,
-        sourceLayerIndex: options.donorLayerIndex,
-        sourceSlotIndex: options.donorSlotIndex,
-        targetLayerIndex: options.targetLayerIndex,
-        targetExpertIndex: options.targetExpertIndex,
-        alignmentMethod: options.alignmentMethod,
-        blendAlpha: options.blendAlpha,
-        projections,
-        byteLength: result.totalBytes,
-        sha256: result.combinedSha256,
-        validated: result.alignmentReceipt.basisCorrespondence !== 'unverified_degenerate_calibration',
-        recordedAt: Date.now(),
-        alignmentReceipt: result.alignmentReceipt,
-      };
-
-      const beforeDiffs = new Map<string, unknown>([[eid, expertBinaryDiffs.get(eid)]]);
-      const afterDiffs = new Map<string, unknown>([[eid, diff]]);
-      const beforeTransfers = [...moeTransfers];
-      const afterTransfers = [transferRecord, ...moeTransfers];
-
-      setExpertSliceOverlays(nextSlices);
-      setModifiedExperts((prev) => new Map(prev).set(eid, 'cross_arch_mixed'));
-      setExpertBinaryDiffs((prev) => new Map(prev).set(eid, diff));
-      setMoeTransfers(afterTransfers);
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_paste',
-        summary: `Cross-Arch Mix ${donorModel.fileName} [L${options.donorLayerIndex}·Slot${options.donorSlotIndex}] → L${options.targetLayerIndex}·E${options.targetExpertIndex} (${options.alignmentMethod}, α=${options.blendAlpha.toFixed(2)})`,
-        affectedCount: Math.max(1, result.affectedCount),
-        maxAbsDelta: result.maxAbsDelta,
-        hasNonFinite: false,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        beforeMoeTransfers: beforeTransfers,
-        afterMoeTransfers: afterTransfers,
+        modifiedExperts,
+        expertBinaryDiffs,
+        moeTransfers,
+        seq: seqRef.current,
+        setExpertSliceOverlays,
+        setModifiedExperts,
+        setExpertBinaryDiffs,
+        setMoeTransfers,
+        setLastMoeWmapValidation,
+        setHydrationRevision,
+        pushJournal,
+        showToast,
       });
-
-      showToast(
-        'success',
-        `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
-      );
-
-      return { diff, transfer: transferRecord, bridgeLabel: result.bridgeLabel };
     },
     [
       model,
