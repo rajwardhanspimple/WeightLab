@@ -2871,9 +2871,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "afb7ee0e62468b47fd9cda5b2a355b9005016510",
+        "sha": "1d5c82ded875de479e4af69595ac887097e9e5fb",
         "mode": "100644",
-        "size": 8745
+        "size": 8742
       }
     },
     {
@@ -3078,9 +3078,9 @@
       "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/granite-tests.inc",
-        "sha": "5fba2eef96e5f98e363f988c7e7617f14b7b9b7c",
+        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
         "mode": "100644",
-        "size": 4820
+        "size": 5438
       }
     },
     {
@@ -3436,9 +3436,9 @@
       "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
-        "sha": "51c9f6bf9c20d9f6c1b28737d4bbd4e5b30be4f8",
+        "sha": "14f68767102c4570e188132e83bd958c1400efdc",
         "mode": "100644",
-        "size": 15309
+        "size": 20023
       }
     },
     {
@@ -3591,9 +3591,9 @@
       "decision": "accepted-native-descendant; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/router-tests.inc",
-        "sha": "6a94debc62651f8313b14ee6931339ad0e97e1d2",
+        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
         "mode": "100644",
-        "size": 9577
+        "size": 13248
       }
     },
     {
@@ -5534,9 +5534,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "afb7ee0e62468b47fd9cda5b2a355b9005016510",
+        "sha": "1d5c82ded875de479e4af69595ac887097e9e5fb",
         "mode": "100644",
-        "size": 8745
+        "size": 8742
       }
     },
     {
@@ -5729,9 +5729,9 @@
       "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/granite-tests.inc",
-        "sha": "5fba2eef96e5f98e363f988c7e7617f14b7b9b7c",
+        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
         "mode": "100644",
-        "size": 4820
+        "size": 5438
       }
     },
     {
@@ -6256,9 +6256,9 @@
       "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
-        "sha": "51c9f6bf9c20d9f6c1b28737d4bbd4e5b30be4f8",
+        "sha": "14f68767102c4570e188132e83bd958c1400efdc",
         "mode": "100644",
-        "size": 15309
+        "size": 20023
       }
     },
     {
@@ -6381,9 +6381,9 @@
       "decision": "exact-accepted-native; activation-calibrated router row projection and staging.",
       "current": {
         "path": "studio-native/src/router-tests.inc",
-        "sha": "6a94debc62651f8313b14ee6931339ad0e97e1d2",
+        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
         "mode": "100644",
-        "size": 9577
+        "size": 13248
       }
     },
     {
@@ -11967,8 +11967,8 @@
         {
           "path": "src/core/wmapCodec.ts",
           "mode": "100644",
-          "size": 31545,
-          "sha": "e31e056b249e5dffe8a5c25275d1289931a0a764"
+          "size": 34942,
+          "sha": "eeca8c62bec614da36732d934197fce50e58ee9b"
         }
       ]
     },
@@ -12674,6 +12674,12 @@
       "mode": "100644",
       "size": 3503,
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
+    },
+    {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

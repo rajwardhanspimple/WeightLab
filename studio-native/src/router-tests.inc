@@ -57,21 +57,55 @@ void verifyRouterCore(const QDir&fd,const QString&tmp,const QString&proof){
                 const quint16 h=e>15?quint16(sign|0x7c00):e<-14?sign:quint16(sign|((e+15)<<10)|(frac>>13));
                 qToLittleEndian<quint16>(h,reinterpret_cast<uchar*>(calRow.data()+j*2));}
         }
-        const QJsonObject calReceipt{{"activationProvenance","synthetic-authentic-fixture/v1"},{"ridgeLambda",0.01},{"preTopKOccupancy",0.25},{"postTopKOccupancy",0.25},{"preMeanSoftmaxMass",0.18},{"postMeanSoftmaxMass",0.19}};
-        const auto stagePlan=stageCalibratedRouterRow(path,b,2,calRow,{},{},{},calReceipt);
+        const QString beforeRowSha=QString::fromLatin1(QCryptographicHash::hash(raw.mid(int(gateT->offset)+2*rowBytes,rowBytes),QCryptographicHash::Sha256).toHex());
+        const QString afterRowSha=QString::fromLatin1(QCryptographicHash::hash(calRow,QCryptographicHash::Sha256).toHex());
+        const QJsonObject calReceipt{
+            {"schema","weightlab.router-calibration-receipt/1"},
+            {"status","calibrated"},
+            {"routerUpdated",true},
+            {"sourceSHA256",b.sha},
+            {"layerIndex",b.layer},
+            {"targetExpertIndex",2},
+            {"routerTensorName",gateT->name},
+            {"routerDtype",gateT->dtype},
+            {"hiddenDim",b.hidden},
+            {"sampleCount",32},
+            {"activationProvenance","synthetic-authentic-fixture/v1"},
+            {"ridgeLambda",0.01},
+            {"preTopKOccupancy",0.25},
+            {"postTopKOccupancy",0.25},
+            {"preMeanSoftmaxMass",0.18},
+            {"postMeanSoftmaxMass",0.19},
+            {"beforeRowSha256",beforeRowSha},
+            {"afterRowSha256",afterRowSha}
+        };
+        const auto stagePlan=stageCalibratedRouterRow(path,b,2,calRow,calReceipt);
         assertTest(stagePlan.output.isEmpty()&&stagePlan.rowBytes==U64(rowBytes)&&stagePlan.rowBytes+stagePlan.protectedBytes==U64(raw.size())&&stagePlan.tensorName=="model.layers.0.mlp.gate.weight","calibrated router row read-only plan");
         const auto stageOut=d.filePath(name+"-router-calibrated.safetensors");
-        const auto staged=stageCalibratedRouterRow(path,b,2,calRow,stageOut,stagePlan.review,{},calReceipt);
+        const auto staged=stageCalibratedRouterRow(path,b,2,calRow,calReceipt,stageOut,stagePlan.review);
         QByteArray expectedCal=raw;expectedCal.replace(int(gateT->offset)+2*rowBytes,rowBytes,calRow);
         assertTest(readBytes(stageOut)==expectedCal&&readBytes(path)==raw&&staged.outputSha==hashFile(stageOut),"calibrated router row exact byte oracle: "+name);
         assertTest(loadModel(stageOut).headerHash==m.headerHash,"calibrated router row preserves exact SafeTensors header hash");
         assertTest(staged.json()["calibrationReceipt"].toObject()["afterRowSHA256"].toString()==staged.afterRowSha,"calibration receipt records afterRowSHA256");
+        assertTest(staged.json()["calibrationReceipt"].toObject()["sourceSHA256"].toString()==b.sha,"calibration receipt records bound sourceSHA256");
+        // Fail closed on absent receipt and unrelated/mismatched receipts (checkpoint, layer, slot, row, metadata)
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,QJsonObject{});}catch(...){denied=true;}assertTest(denied,"absent calibration receipt refused");
+        {QJsonObject bad=calReceipt;bad["status"]="skipped";denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"non-calibrated receipt status refused");}
+        {QJsonObject bad=calReceipt;bad["routerUpdated"]=false;denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"receipt with routerUpdated=false refused");}
+        {QJsonObject bad=calReceipt;bad["sourceSHA256"]=QString(64,'0');denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched checkpoint sourceSHA256 refused");}
+        {QJsonObject bad=calReceipt;bad["layerIndex"]=b.layer+1;denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched receipt layerIndex refused");}
+        {QJsonObject bad=calReceipt;bad["targetExpertIndex"]=3;denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched receipt targetExpertIndex refused");}
+        {QJsonObject bad=calReceipt;bad["beforeRowSha256"]=QString::fromLatin1(QCryptographicHash::hash(raw.mid(int(gateT->offset)+3*rowBytes,rowBytes),QCryptographicHash::Sha256).toHex());denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched receipt beforeRowSha256 refused");}
+        {QJsonObject bad=calReceipt;bad["afterRowSha256"]=QString(64,'f');denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched receipt afterRowSha256 refused");}
+        {QJsonObject bad=calReceipt;bad["activationProvenance"]="none";denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"unauthentic activationProvenance refused");}
+        {QJsonObject bad=calReceipt;bad["ridgeLambda"]=0.0;denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"non-positive ridgeLambda refused");}
+        {QJsonObject bad=calReceipt;bad["routerTensorName"]="model.layers.0.block_sparse_moe.router.layer.weight";denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,bad);}catch(...){denied=true;}assertTest(denied,"mismatched routerTensorName refused");}
         // Fail closed on wrong length, non-finite value, mismatched review, and existing destination
-        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow.left(rowBytes-1));}catch(...){denied=true;}assertTest(denied,"wrong calibrated row byte length refused");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow.left(rowBytes-1),calReceipt);}catch(...){denied=true;}assertTest(denied,"wrong calibrated row byte length refused");
         QByteArray badNan=calRow;badNan[0]=char(0xff);badNan[1]=char(0xff);if(rowBytes>=4){badNan[2]=char(0xff);badNan[3]=char(0x7f);}
-        denied=false;try{stageCalibratedRouterRow(path,b,2,badNan);}catch(...){denied=true;}assertTest(denied,"non-finite calibrated router row refused");
-        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,d.filePath(name+"-bad-review.safetensors"),"0000000000000000000000000000000000000000000000000000000000000000");}catch(...){denied=true;}assertTest(denied,"mismatched calibration review refused");
-        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,stageOut,stagePlan.review);}catch(...){denied=true;}assertTest(denied,"existing output overwrite refused for calibrated router row");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,badNan,calReceipt);}catch(...){denied=true;}assertTest(denied,"non-finite calibrated router row refused");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,calReceipt,d.filePath(name+"-bad-review.safetensors"),"0000000000000000000000000000000000000000000000000000000000000000");}catch(...){denied=true;}assertTest(denied,"mismatched calibration review refused");
+        denied=false;try{stageCalibratedRouterRow(path,b,2,calRow,calReceipt,stageOut,stagePlan.review);}catch(...){denied=true;}assertTest(denied,"existing output overwrite refused for calibrated router row");
     }
 }
 void verifyRouterUi(MainWindow&w,const QString&proof){
