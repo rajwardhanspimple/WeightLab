@@ -66,3 +66,52 @@ test('writable matrix retains its original virtualized presentation and no new r
   assert.equal(buttons(markup).length,0);
   assert.ok(!markup.includes('read-only selection')&&!markup.includes('Read-only Matrix Inspector')&&!markup.includes('Selected outer 1'));
 });
+
+test('read-only grid exposes ARIA grid roles, counts, 1-based indices, roving tabIndex and keyboard hint',()=>{
+  const markup=render(tensor,true,1,{row:0,col:1});
+  assert.match(markup,/role="grid"[^>]*aria-label="Read-only matrix inspector for read-only-declared-matrix, outer 1"/);
+  assert.ok(markup.includes('aria-rowcount="3"')&&markup.includes('aria-colcount="3"')&&markup.includes('aria-readonly="true"'));
+  assert.ok(markup.includes('role="row" aria-rowindex="1"'));
+  assert.ok(markup.includes('role="row" aria-rowindex="2"')&&markup.includes('role="row" aria-rowindex="3"'));
+  assert.ok(markup.includes('role="columnheader" aria-colindex="1"'));
+  assert.ok(markup.includes('role="columnheader" aria-colindex="2"')&&markup.includes('role="columnheader" aria-colindex="3"'));
+  assert.equal([...markup.matchAll(/role="rowheader" aria-colindex="1"/g)].length,2);
+  const gridcells=[...markup.matchAll(/<div\b[^>]*role="gridcell"[^>]*>/g)].map(m=>m[0]);
+  assert.equal(gridcells.length,4);
+  assert.ok(gridcells[0].includes('aria-colindex="2"')&&gridcells[0].includes('aria-selected="false"'));
+  assert.ok(gridcells[1].includes('aria-colindex="3"')&&gridcells[1].includes('aria-selected="true"'));
+  assert.ok(gridcells[2].includes('aria-colindex="2"')&&gridcells[2].includes('aria-selected="false"'));
+  assert.ok(gridcells[3].includes('aria-colindex="3"')&&gridcells[3].includes('aria-selected="false"'));
+  const cells=buttons(markup);
+  assert.equal(cells.filter(c=>c.includes('tabindex="0"')).length,1);
+  assert.equal(cells.filter(c=>c.includes('tabindex="-1"')).length,3);
+  assert.ok(cells[1].includes('tabindex="0"'));
+  assert.ok(markup.includes('Arrow keys, Home/End, PageUp/PageDown navigate'));
+});
+
+test('writable grid exposes ARIA gridcell semantics, coordinate labels, roving tabIndex and focus-visible styling',()=>{
+  const markup=render(tensor,false,1,{row:1,col:0});
+  assert.match(markup,/role="grid"[^>]*aria-label="Matrix editor for read-only-declared-matrix, outer 1"/);
+  assert.ok(markup.includes('aria-rowcount="3"')&&markup.includes('aria-colcount="3"')&&markup.includes('aria-readonly="false"'));
+  const gridcells=[...markup.matchAll(/<div\b[^>]*role="gridcell"[^>]*>/g)].map(m=>m[0]);
+  assert.equal(gridcells.length,4);
+  assert.ok(gridcells[0].includes('aria-colindex="2"')&&gridcells[0].includes('aria-selected="false"')&&gridcells[0].includes('aria-readonly="false"'));
+  assert.ok(gridcells[0].includes('aria-label="Outer 1, row 0, column 0; Value 0.0000"'));
+  assert.ok(gridcells[2].includes('aria-colindex="2"')&&gridcells[2].includes('aria-selected="true"')&&gridcells[2].includes('tabindex="0"'));
+  assert.ok(gridcells[3].includes('aria-readonly="true"')&&gridcells[3].includes('aria-label="Outer 1, row 1, column 1; Unavailable"'));
+  assert.equal(gridcells.filter(c=>c.includes('tabindex="0"')).length,1);
+  assert.equal(gridcells.filter(c=>c.includes('tabindex="-1"')).length,3);
+  assert.ok(gridcells.every(c=>c.includes('focus-visible:outline-2')&&c.includes('focus-visible:outline-[#F8FAFC]')));
+});
+
+test('roving tabIndex falls back to the first visible cell when selectedCell is out of range',()=>{
+  const writableMarkup=render(tensor,false,1,{row:99,col:99});
+  const writableCells=[...writableMarkup.matchAll(/<div\b[^>]*role="gridcell"[^>]*>/g)].map(m=>m[0]);
+  assert.equal(writableCells.filter(c=>c.includes('tabindex="0"')).length,1);
+  assert.ok(writableCells[0].includes('data-row="0" data-col="0" tabindex="0"'));
+
+  const readonlyMarkup=render(tensor,true,1,{row:99,col:99});
+  const readonlyCells=buttons(readonlyMarkup);
+  assert.equal(readonlyCells.filter(c=>c.includes('tabindex="0"')).length,1);
+  assert.ok(readonlyCells[0].includes('data-row="0" data-col="0"')&&readonlyCells[0].includes('tabindex="0"'));
+});

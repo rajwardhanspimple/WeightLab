@@ -23,7 +23,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1E293B] ${className ?? ''}`}
+      className={`flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle ${className ?? ''}`}
     >
       <div className="min-w-0">
         <h1
