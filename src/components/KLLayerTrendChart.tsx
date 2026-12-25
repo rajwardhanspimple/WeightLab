@@ -1,5 +1,7 @@
-import { MouseEvent, useEffect, useRef, useState } from 'react';
+import { MouseEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CrossLayerKLTrendPoint, CrossLayerKLTrendReport } from '../core/expertEvaluator';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
 
 interface KLLayerTrendChartProps {
   report: CrossLayerKLTrendReport;
@@ -22,6 +24,43 @@ export function KLLayerTrendChart({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(360);
   const [hoverLayer, setHoverLayer] = useState<number | null>(null);
+  const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const instructionsId = useId();
+
+  const selectedIdx = useMemo(() => {
+    const idx = report.points.findIndex((p) => p.layerIndex === selectedLayer);
+    return idx >= 0 ? idx : 0;
+  }, [report.points, selectedLayer]);
+
+  const activeKeyboardIdx = focusedIdx ?? selectedIdx;
+  const focusedPoint: CrossLayerKLTrendPoint | undefined =
+    focusedIdx !== null ? report.points[focusedIdx] : undefined;
+
+  const formatLayerSummary = useCallback((pt: CrossLayerKLTrendPoint, selected = false) => {
+    return `${selected ? 'Selected ' : ''}Layer blk.${pt.layerIndex}, ${pt.depthZone} depth, mean KL ${pt.meanKL.toFixed(3)}, peak KL ${pt.maxKL.toFixed(3)}, ${pt.degradingCount} of ${pt.sampledExperts} degrading${pt.modifiedCount > 0 ? `, ${pt.modifiedCount} modified` : ''}`;
+  }, []);
+
+  const { handleKeyDown: handleTrendKeyDown } = useChartKeyboardNav({
+    count: report.points.length,
+    activeIndex: activeKeyboardIdx,
+    orientation: 'horizontal',
+    onIndexChange: (nextIdx) => {
+      setFocusedIdx(nextIdx);
+      const pt = report.points[nextIdx];
+      if (pt) {
+        setHoverLayer(pt.layerIndex);
+        setAnnouncement(formatLayerSummary(pt));
+      }
+    },
+    onActivate: (idx) => {
+      const pt = report.points[idx];
+      if (pt) {
+        onSelectLayer(pt.layerIndex);
+        setAnnouncement(formatLayerSummary(pt, true));
+      }
+    },
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -238,22 +277,55 @@ export function KLLayerTrendChart({
   };
 
   const activePoint: CrossLayerKLTrendPoint | undefined =
+    focusedPoint ??
     report.points.find((p) => p.layerIndex === (hoverLayer ?? selectedLayer)) ??
     report.points[0];
 
+  const minLayer = report.points[0]?.layerIndex ?? 0;
+  const maxLayer = report.points[report.points.length - 1]?.layerIndex ?? 0;
+  const currentLayerVal = activePoint?.layerIndex ?? selectedLayer;
+
   return (
+    <AccessibleChartFrame
+      announcement={announcement}
+      descriptionId={instructionsId}
+      instructions="Use Left and Right arrow keys, Home, or End to step through layers. Press Enter or Space to select the focused layer."
+    >
     <div ref={containerRef} className="space-y-1.5">
       <div className="relative rounded border border-[#1E293B] overflow-hidden bg-[#090D15]">
         <canvas
           ref={canvasRef}
+          tabIndex={0}
+          role="slider"
           aria-label="Cross-layer KL-divergence trend chart"
+          aria-describedby={instructionsId}
+          aria-valuemin={minLayer}
+          aria-valuemax={maxLayer}
+          aria-valuenow={currentLayerVal}
+          aria-valuetext={activePoint ? formatLayerSummary(activePoint) : undefined}
           style={{ width: `${canvasWidth}px`, height: `${CHART_HEIGHT}px` }}
-          className="block cursor-crosshair"
+          className="block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+          onFocus={() => {
+            setFocusedIdx(selectedIdx);
+            const pt = report.points[selectedIdx];
+            if (pt) setAnnouncement(formatLayerSummary(pt));
+          }}
+          onBlur={() => {
+            setFocusedIdx(null);
+            setHoverLayer(null);
+          }}
+          onKeyDown={(e) => handleTrendKeyDown(e, activeKeyboardIdx)}
           onMouseMove={(e) => setHoverLayer(resolveLayerFromEvent(e))}
-          onMouseLeave={() => setHoverLayer(null)}
+          onMouseLeave={() => {
+            if (focusedIdx === null) setHoverLayer(null);
+          }}
           onClick={(e) => {
             const layerIdx = resolveLayerFromEvent(e);
-            if (layerIdx !== null) onSelectLayer(layerIdx);
+            if (layerIdx !== null) {
+              onSelectLayer(layerIdx);
+              const pt = report.points.find((p) => p.layerIndex === layerIdx);
+              if (pt) setAnnouncement(formatLayerSummary(pt, true));
+            }
           }}
         />
       </div>
@@ -279,5 +351,6 @@ export function KLLayerTrendChart({
         </div>
       )}
     </div>
+    </AccessibleChartFrame>
   );
 }

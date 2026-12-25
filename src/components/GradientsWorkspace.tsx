@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play,
 import { formatNumber } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
 import { GradientOpSpec } from '../core/weightMath';
+import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface GradientsWorkspaceProps {
   model: UnifiedModel;
@@ -288,33 +289,46 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
-                    {visibleRows.map((row) => (
-                      <tr
-                        key={row.name}
-                        onClick={() => setSelectedName(row.name)}
-                        className={`cursor-pointer ${
-                          row.name === activeName
-                            ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
-                            : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                        }`}
-                      >
-                        <td className="px-3 py-2 truncate max-w-[210px]">{row.name}</td>
-                        <td className="px-3 py-2 text-[#94A3B8]">[{row.shape.join('×')}]</td>
-                        <td className="px-3 py-2 text-[#22D3EE]">{formatNumber(row.gL2, 4)}</td>
-                        <td className={`px-3 py-2 ${row.gMax > 1.0 ? 'text-[#FDA4AF]' : ''}`}>
-                          {formatNumber(row.gMax, 4)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {row.edited ? (
-                            <span className="text-[#F59E0B]">Patched</span>
-                          ) : row.matched ? (
-                            <span className="text-[#10B981]">Matched</span>
-                          ) : (
-                            <span className="text-[#64748B]">Unmatched</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {visibleRows.map((row) => {
+                      const isSelected = row.name === activeName;
+                      return (
+                        <SelectableTableRow
+                          key={row.name}
+                          selected={isSelected}
+                          onSelect={() => setSelectedName(row.name)}
+                          className={`cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                              : 'hover:bg-[#141B29] text-[#CBD5E1]'
+                          }`}
+                        >
+                          <td className="px-3 py-2 max-w-[210px]">
+                            <SelectableRowTrigger
+                              selected={isSelected}
+                              onSelect={() => setSelectedName(row.name)}
+                              className="truncate block"
+                              aria-label={`Select gradient tensor ${row.name}`}
+                            >
+                              {row.name}
+                            </SelectableRowTrigger>
+                          </td>
+                          <td className="px-3 py-2 text-[#94A3B8]">[{row.shape.join('×')}]</td>
+                          <td className="px-3 py-2 text-[#22D3EE]">{formatNumber(row.gL2, 4)}</td>
+                          <td className={`px-3 py-2 ${row.gMax > 1.0 ? 'text-[#FDA4AF]' : ''}`}>
+                            {formatNumber(row.gMax, 4)}
+                          </td>
+                          <td className="px-3 py-2">
+                            {row.edited ? (
+                              <span className="text-[#F59E0B]">Patched</span>
+                            ) : row.matched ? (
+                              <span className="text-[#10B981]">Matched</span>
+                            ) : (
+                              <span className="text-[#64748B]">Unmatched</span>
+                            )}
+                          </td>
+                        </SelectableTableRow>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
