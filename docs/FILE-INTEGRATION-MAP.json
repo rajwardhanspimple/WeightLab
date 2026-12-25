@@ -2182,7 +2182,7 @@
       "sha": "73377fd7429bed40bc955d96d5901d704077f3cf",
       "mode": "100644",
       "size": 4216,
-      "decision": "preserve-exact",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
@@ -2195,7 +2195,7 @@
       "sha": "481911e2e7bfc87b61d4d9ffee0921b4e4c7e41c",
       "mode": "100644",
       "size": 12442,
-      "decision": "preserve-exact",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
         "mode": "100644",
@@ -2623,7 +2623,7 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "preserve-exact",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
@@ -2643,7 +2643,7 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "preserve-exact",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
         "mode": "100755",
@@ -4628,7 +4628,7 @@
       "sha": "73377fd7429bed40bc955d96d5901d704077f3cf",
       "mode": "100644",
       "size": 4216,
-      "decision": "exact-accepted-native",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
@@ -4641,7 +4641,7 @@
       "sha": "481911e2e7bfc87b61d4d9ffee0921b4e4c7e41c",
       "mode": "100644",
       "size": 12442,
-      "decision": "exact-accepted-native",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
         "mode": "100644",
@@ -5265,7 +5265,7 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "exact-accepted-native",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
@@ -5285,7 +5285,7 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "exact-accepted-native",
+      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
         "mode": "100755",
