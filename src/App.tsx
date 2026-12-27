@@ -30,6 +30,7 @@ import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
+import { getBootSplashCopy } from './core/provenance';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
@@ -124,6 +125,7 @@ function AppShell() {
   const {
     model,
     activeDemoId,
+    loadingSource,
     loadingMessage,
     loadingPercent,
     errorMessage,
@@ -205,6 +207,7 @@ function AppShell() {
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
+  const bootSplashCopy = getBootSplashCopy(loadingSource, loadingMessage);
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
   useEffect(() => {
@@ -297,7 +300,7 @@ function AppShell() {
           },
         );
       } else if (loadingPercent !== null) {
-        announce(`Loading model: ${loadingPercent}% — ${loadingMessage}`, {
+        announce(`${bootSplashCopy.progressLabel}: ${loadingPercent}% — ${loadingMessage}`, {
           politeness: 'polite',
           throttleKey: 'model-load',
           progressPercent: loadingPercent,
@@ -433,29 +436,57 @@ function AppShell() {
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
-            <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
+            <div
+              className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5"
+              data-testid="boot-splash"
+              data-loading-source={loadingSource}
+              data-provenance={bootSplashCopy.provenance}
+            >
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="text-xs font-semibold text-[#F8FAFC] truncate"
+                    data-testid="boot-splash-heading"
+                  >
+                    {bootSplashCopy.heading}
+                  </span>
+                  <span
+                    data-testid={`status-badge-provenance_${bootSplashCopy.provenance}`}
+                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono whitespace-nowrap border ${
+                      bootSplashCopy.provenance === 'synthetic_demo'
+                        ? 'border-dashed border-[#F59E0B] bg-[#2A1B05] text-[#FDE68A]'
+                        : bootSplashCopy.provenance === 'sampled_bytes'
+                          ? 'border-dotted border-[#38BDF8] bg-[#092136] text-[#BAE6FD]'
+                          : 'border-solid border-[#10B981] bg-[#06251C] text-[#A7F3D0]'
+                    }`}
+                  >
+                    <span aria-hidden="true">{bootSplashCopy.badgeGlyph}</span>
+                    <span>{bootSplashCopy.badgeLabel}</span>
+                  </span>
+                </div>
                 {loadingPercent !== null && (
                   <span className="text-xs font-mono tabular-nums text-[#22D3EE]">{loadingPercent}%</span>
                 )}
               </div>
-              <p className="text-xs font-mono text-[#CBD5E1] leading-relaxed break-words">
-                {loadingMessage ?? 'Initializing WeightLab...'}
+              <p
+                className="text-xs font-mono text-[#CBD5E1] leading-relaxed break-words"
+                data-testid="boot-splash-message"
+              >
+                {loadingMessage ?? bootSplashCopy.defaultMessage}
               </p>
               <ProgressBar
-                label="Streaming model weights"
+                label={bootSplashCopy.progressLabel}
                 value={loadingPercent}
                 valueText={
                   loadingPercent !== null
-                    ? `${loadingPercent}% — ${loadingMessage ?? 'Streaming model weights'}`
-                    : (loadingMessage ?? 'Initializing WeightLab...')
+                    ? `${loadingPercent}% — ${loadingMessage ?? bootSplashCopy.progressLabel}`
+                    : (loadingMessage ?? bootSplashCopy.defaultMessage)
                 }
                 data-testid="model-loading-progressbar"
               />
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[11px] text-[#94A3B8]">
-                  Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
+                <span className="text-[11px] text-[#94A3B8]" data-testid="boot-splash-helper">
+                  {bootSplashCopy.helperText}
                 </span>
                 {model && (
                   <button

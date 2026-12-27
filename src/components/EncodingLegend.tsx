@@ -4,7 +4,8 @@ import {
   getNamespacedPatternId,
   VisualEncodingKey,
 } from '../core/visualEncoding';
-import { EncodingSwatch } from './AccessibleStatusBadge';
+import { AccessibleStatusBadge, EncodingSwatch } from './AccessibleStatusBadge';
+export { AccessibleStatusBadge };
 
 export interface EncodingLegendItem {
   tokenKey: VisualEncodingKey;

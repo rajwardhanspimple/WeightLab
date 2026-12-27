@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ColormapName } from '../core/colormaps';
+import { LoadingSourceKind, resolveLoadingSourceForDemo } from '../core/provenance';
 import {
   DEMO_FIXTURES,
   DemoModelId,
@@ -176,7 +177,10 @@ export type StudioLens = 'binary' | '3d-model' | '3d-neurons' | '3d-heightmap' |
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>('inkling_26b_nvfp4');
-  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading Inkling-2-Mini 26B NVFP4 (26.07B full parameters)...');
+  const [loadingSource, setLoadingSource] = useState<LoadingSourceKind>('synthetic_fixture');
+  const [loadingMessage, setLoadingMessage] = useState<string | null>(
+    'Initializing Inkling-2-Mini 26B NVFP4 offline synthetic fixture (no downloaded weights)...',
+  );
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedLoad, setLastFailedLoad] = useState<
@@ -514,15 +518,17 @@ export function useWeightLabStore() {
       loadAbortRef.current = controller;
 
       const fixtureInfo = DEMO_FIXTURES.find((f) => f.id === id);
+      const nextSource = resolveLoadingSourceForDemo(fixtureInfo);
       setErrorMessage(null);
       setLastFailedLoad(null);
+      setLoadingSource(nextSource);
       setLoadingPercent(null);
       setLoadingMessage(
         fixtureInfo?.hfRepoId
           ? `Streaming real SafeTensors from Hugging Face (${fixtureInfo.hfRepoId})...`
           : fixtureInfo
-            ? `Loading ${fixtureInfo.label}...`
-            : `Loading ${id}...`,
+            ? `Initializing ${fixtureInfo.label} offline synthetic fixture (no downloaded weights)...`
+            : `Initializing ${id} offline synthetic fixture (no downloaded weights)...`,
       );
       try {
         const loaded = await loadDemoModel(id, {
@@ -574,6 +580,7 @@ export function useWeightLabStore() {
 
       setErrorMessage(null);
       setLastFailedLoad(null);
+      setLoadingSource('remote_hf');
       setLoadingPercent(null);
       setLoadingMessage(`Streaming real SafeTensors from Hugging Face (${trimmed})...`);
       try {
@@ -738,12 +745,13 @@ export function useWeightLabStore() {
       if (files.length === 0) return;
       try {
         setErrorMessage(null);
+        setLoadingSource('local_file');
         const stFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
         const hasIndex = files.some((f) => f.name.toLowerCase().endsWith('.index.json'));
 
         // Multi-shard SafeTensors selection (e.g. model-00001-of-00004.safetensors + index.json)
         if (stFiles.length > 1 || (stFiles.length === 1 && hasIndex)) {
-          setLoadingMessage(`Streaming headers across ${stFiles.length} SafeTensors shard(s)...`);
+          setLoadingMessage(`Reading local headers across ${stFiles.length} SafeTensors shard(s)...`);
           const parsed = await parseShardedSafetensorsFiles(files);
           activateModel(parsed, 'custom');
           setLoadingMessage(null);
@@ -4346,6 +4354,7 @@ export function useWeightLabStore() {
   return {
     model,
     activeDemoId,
+    loadingSource,
     loadingMessage,
     loadingPercent,
     errorMessage,

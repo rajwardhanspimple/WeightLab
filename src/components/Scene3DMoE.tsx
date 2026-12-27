@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import {
   buildMoE3DSceneData,
-  buildMoERoutingLines,
+  buildMoERoutingLinesByProvenance,
   getMoESelectedScaleXZ,
   makeExpertIdKey,
   MoEArchitectureInfo,
@@ -25,10 +25,15 @@ import {
   MoEHealthReport,
   MoELayoutMode,
 } from '../core/moeEngine';
+import {
+  type ProvenanceState,
+  provenanceToEncodingKey,
+  resolveMoELayerProvenance,
+} from '../core/provenance';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
-import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
-import { EncodingLegend } from './EncodingLegend';
+import { getEncodingToken, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { AccessibleStatusBadge, EncodingLegend } from './EncodingLegend';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -112,6 +117,7 @@ export function Scene3DMoE({
     byteDiffPct?: number;
     healthScore?: number | null;
     healthGrade?: string;
+    provenance: ProvenanceState;
   } | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
@@ -396,6 +402,7 @@ export function Scene3DMoE({
         byteDiffPct: diff?.byteDiffPct,
         healthScore: health?.qualityScore,
         healthGrade: health?.grade,
+        provenance: resolveMoELayerProvenance(layerRec),
       });
     };
 
@@ -509,6 +516,10 @@ export function Scene3DMoE({
 
     // Group indices for non-color 3D silhouette caps & collar overlays
     type CapEntry = { x: number; y: number; z: number; sx: number; sy: number; sz: number };
+    const layerProvenanceMap = new Map<number, ProvenanceState>();
+    for (let li = 0; li < sceneData.routerHubLayers.length; li++) {
+      layerProvenanceMap.set(sceneData.routerHubLayers[li], sceneData.layerProvenance[li] ?? 'unavailable_bytes');
+    }
     const capBuckets: Record<string, CapEntry[]> = {
       best: [],
       healthy: [],
@@ -518,7 +529,9 @@ export function Scene3DMoE({
       pasted: [],
       cross_arch: [],
       ablated: [],
-      topk: [],
+      topk_measured: [],
+      topk_structural: [],
+      topk_synthetic: [],
     };
 
     for (let i = 0; i < count; i++) {
@@ -554,7 +567,12 @@ export function Scene3DMoE({
         else if (mod === 'pasted') capBuckets.pasted.push(entry);
         else if (mod === 'cross_arch_mixed') capBuckets.cross_arch.push(entry);
         else if (mod === 'ablated') capBuckets.ablated.push(entry);
-        else if (sceneData.isActiveTopK[i]) capBuckets.topk.push(entry);
+        else if (sceneData.isActiveTopK[i]) {
+          const prov = layerProvenanceMap.get(layerIdx) ?? 'unavailable_bytes';
+          if (prov === 'measured_runtime_telemetry') capBuckets.topk_measured.push(entry);
+          else if (prov === 'structural_inference') capBuckets.topk_structural.push(entry);
+          else if (prov === 'synthetic_demo') capBuckets.topk_synthetic.push(entry);
+        }
       }
     }
     expertMesh.instanceMatrix.needsUpdate = true;
@@ -569,6 +587,7 @@ export function Scene3DMoE({
       geo: THREE.BufferGeometry,
       hexColor: string,
       place: (e: CapEntry, obj: THREE.Object3D) => void,
+      options?: { wireframe?: boolean },
     ) => {
       if (entries.length === 0) {
         geo.dispose();
@@ -578,6 +597,7 @@ export function Scene3DMoE({
         color: hexColor,
         roughness: 0.3,
         metalness: 0.25,
+        wireframe: Boolean(options?.wireframe),
       });
       const inst = new THREE.InstancedMesh(geo, mat, entries.length);
       inst.frustumCulled = false;
@@ -637,16 +657,42 @@ export function Scene3DMoE({
         },
       );
     } else {
-      // Top-K: triangular crown peak
+      // Top-K crowns encoded by provenance (instanced — zero per-expert draw calls):
+      // 1) Measured runtime telemetry: solid triangular crown peak
       addInstancedCue(
-        capBuckets.topk,
-        new THREE.ConeGeometry(0.24, 0.26, 3),
-        VISUAL_ENCODING_TOKENS.moe_topk.color,
+        capBuckets.topk_measured,
+        new THREE.ConeGeometry(0.24, 0.28, 3),
+        VISUAL_ENCODING_TOKENS.provenance_measured_runtime_telemetry.color,
         (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.15, e.z);
           obj.rotation.set(0, 0, 0);
           obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
         },
+      );
+      // 2) Structural router priors: ringed crown above monolith
+      const structuralCrownGeo = new THREE.TorusGeometry(0.26, 0.055, 6, 16);
+      structuralCrownGeo.rotateX(Math.PI / 2);
+      addInstancedCue(
+        capBuckets.topk_structural,
+        structuralCrownGeo,
+        VISUAL_ENCODING_TOKENS.provenance_structural_inference.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
+        },
+      );
+      // 3) Synthetic demo scores: amber wireframe crown
+      addInstancedCue(
+        capBuckets.topk_synthetic,
+        new THREE.ConeGeometry(0.26, 0.28, 4),
+        VISUAL_ENCODING_TOKENS.provenance_synthetic_demo.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.15, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.88, 1, e.sz * 0.88);
+        },
+        { wireframe: true },
       );
       // Edited: square bevel collar around monolith
       const editCollarGeo = new THREE.TorusGeometry(0.46, 0.06, 4, 4);
@@ -896,21 +942,38 @@ export function Scene3DMoE({
       });
     }
 
-    // Active Top-K Routing Pathway Arcs
-    const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
-    if (routing.positions.length > 0) {
+    // Active Top-K Routing Pathway Arcs styled by provenance (solid / dashed / amber dotted; none for unmeasured)
+    const routingByProv = buildMoERoutingLinesByProvenance(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
+    const arcOpacity = layoutMode === 'layer-focus' ? 0.86 : 0.68;
+    const addRoutingBucket = (
+      bucket: { positions: Float32Array; colors: Float32Array },
+      dash?: { dashSize: number; gapSize: number },
+    ) => {
+      if (bucket.positions.length === 0) return;
       const lineGeo = new THREE.BufferGeometry();
-      lineGeo.setAttribute('position', new THREE.BufferAttribute(routing.positions, 3));
-      lineGeo.setAttribute('color', new THREE.BufferAttribute(routing.colors, 3));
-      const lineMat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: layoutMode === 'layer-focus' ? 0.82 : 0.62,
-      });
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(bucket.positions, 3));
+      lineGeo.setAttribute('color', new THREE.BufferAttribute(bucket.colors, 3));
+      const lineMat = dash
+        ? new THREE.LineDashedMaterial({
+            vertexColors: true,
+            dashSize: dash.dashSize,
+            gapSize: dash.gapSize,
+            transparent: true,
+            opacity: arcOpacity,
+          })
+        : new THREE.LineBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: arcOpacity,
+          });
       const lines = new THREE.LineSegments(lineGeo, lineMat);
+      if (dash) lines.computeLineDistances();
       lines.frustumCulled = false;
       selectionGroup.add(lines);
-    }
+    };
+    addRoutingBucket(routingByProv.measured);
+    addRoutingBucket(routingByProv.structural, { dashSize: 0.45, gapSize: 0.25 });
+    addRoutingBucket(routingByProv.synthetic, { dashSize: 0.14, gapSize: 0.22 });
 
     // Selected Expert Wireframe Halo
     if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
@@ -973,6 +1036,9 @@ export function Scene3DMoE({
   }, [sceneData, layoutMode, selectedLayer, selectedExpert, showRoutingArcs]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
+  const activeLayerProvenance = resolveMoELayerProvenance(activeLayerRec);
+  const activeProvenanceKey = provenanceToEncodingKey(activeLayerProvenance);
+  const activeProvenanceToken = getEncodingToken(activeProvenanceKey);
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;
   const maxLayer = architecture.layers[architecture.layers.length - 1]?.layerIndex ?? 0;
   const selectedIdKey = makeExpertIdKey(selectedLayer, selectedExpert);
@@ -982,11 +1048,13 @@ export function Scene3DMoE({
   const accessibleSummary = useMemo(() => {
     const score = activeLayerRec?.routerScores[selectedExpert];
     const scoreText = score !== undefined ? `, router score ${score.toFixed(3)}` : '';
-    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
+    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Provenance: ${activeProvenanceToken.label} (${activeProvenanceToken.cueDescription}). Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
   }, [
     architecture.modelId,
     architecture.totalExperts,
     architecture.layerCount,
+    activeProvenanceToken.label,
+    activeProvenanceToken.cueDescription,
     layoutMode,
     colorMode,
     showRoutingArcs,
@@ -1064,13 +1132,12 @@ export function Scene3DMoE({
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
             <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-            <span
-              className={
-                architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
-              }
-            >
-              {architecture.metricsLabel}
-            </span>
+            <AccessibleStatusBadge
+              tokenKey={activeProvenanceKey}
+              label={`${activeProvenanceToken.label} · ${architecture.metricsLabel}`}
+              compact
+              className="align-middle"
+            />
             {sceneData.changedExpertCount > 0 && (
               <>
                 <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
@@ -1129,7 +1196,7 @@ export function Scene3DMoE({
             {hoveredExpert && (
               <>
                 <span className="mx-2 text-text-muted" aria-hidden="true">|</span>
-                <span className="text-[#FDE68A]">
+                <span className="text-[#FDE68A]" data-testid="moe-hover-readout">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
                     ? ` [Δ${hoveredExpert.byteDiffPct.toFixed(1)}% B]`
@@ -1142,6 +1209,8 @@ export function Scene3DMoE({
                           : hoveredExpert.isTopK
                             ? ' [Top-K]'
                             : ''}
+                  {' · '}
+                  {getEncodingToken(provenanceToEncodingKey(hoveredExpert.provenance)).label}
                 </span>
               </>
             )}
@@ -1155,8 +1224,8 @@ export function Scene3DMoE({
           className="shrink-0"
           items={
             colorMode === 'health'
-              ? ['health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
-              : ['moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
+              ? [activeProvenanceKey, 'health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
+              : [activeProvenanceKey, 'moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
           }
         />
       </div>
