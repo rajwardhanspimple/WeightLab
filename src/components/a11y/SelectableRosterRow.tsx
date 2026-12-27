@@ -35,7 +35,7 @@ export const SelectableRosterRow: React.FC<SelectableRosterRowProps> = ({
         aria-pressed={selected}
         aria-label={selectAriaLabel}
         onClick={onSelect}
-        className={`flex-1 min-w-0 flex items-center justify-between gap-2 text-left bg-transparent border-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B0F17] ${selectButtonClassName}`}
+        className={`flex-1 min-w-0 flex items-center justify-between gap-2 text-left bg-transparent border-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-offset-1 focus-visible:ring-offset-surface-deep ${selectButtonClassName}`}
       >
         {children}
       </button>

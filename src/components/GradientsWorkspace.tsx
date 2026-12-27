@@ -134,16 +134,16 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="gradients-workspace">
+    <div className="flex-1 h-full overflow-y-auto bg-obsidian p-5" data-testid="gradients-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header Bar */}
         <WorkspaceHeader
           title="Offline Gradient & Optimizer-State Workbench"
-          icon={<Activity className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          icon={<Activity className="w-4 h-4 text-accent-cyan" aria-hidden="true" />}
           subtitle={
             <>
               Inspect, clip, mask, and apply pre-computed saved gradients offline (
-              <span className="font-mono text-[#E2E8F0]">W&apos; = W - η·G</span>). Zero live training or autograd.
+              <span className="font-mono text-text-primary">W&apos; = W - η·G</span>). Zero live training or autograd.
             </>
           }
           actions={
@@ -162,14 +162,14 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={onAttachDemoGradients}
-                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
+                className="px-3 py-1.5 rounded bg-accent-cyan/20 hover:bg-accent-cyan/30 border border-accent-cyan/50 text-accent-cyan-bright text-xs font-medium"
               >
                 Load Matching Demo Gradients
               </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary text-xs font-medium flex items-center gap-1.5"
               >
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                 Attach .safetensors / .npy
@@ -178,7 +178,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={triggerDownloadGrads}
-                  className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-border-subtle text-text-primary text-xs font-medium flex items-center gap-1.5"
                 >
                   <ArrowDownToLine className="w-3.5 h-3.5" aria-hidden="true" />
                   Save Patched Grads
@@ -189,15 +189,15 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
         />
 
         {!gradModel ? (
-          <div className="bg-[#0E131D] border border-border-subtle rounded-md p-8 text-center space-y-3">
-            <h2 className="text-sm font-medium text-[#F8FAFC]">No Saved Gradient Archive Attached</h2>
-            <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
+          <div className="bg-surface border border-border-subtle rounded-md p-8 text-center space-y-3">
+            <h2 className="text-sm font-medium text-text-bright">No Saved Gradient Archive Attached</h2>
+            <p className="text-xs text-text-muted max-w-lg mx-auto">
               Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
             </p>
             <button
               type="button"
               onClick={onAttachDemoGradients}
-              className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold"
+              className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold"
             >
               Attach MicroLlama-4L.grad.safetensors
             </button>
@@ -205,18 +205,18 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
         ) : (
           <div className="space-y-4">
             {pairing === 'mismatch' && (
-              <p role="alert" className="text-sm text-[#FDA4AF]">
+              <p role="alert" className="text-sm text-status-hazard-soft">
                 Capture mismatch. Open state.safetensors and attach gradients.safetensors from the same run.
               </p>
             )}
             {/* Gradient Health Diagnostics Bar */}
             <div
               data-testid="gradient-health-bar"
-              className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-[#0E131D] border border-border-subtle rounded-md p-3 font-mono"
+              className="grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-surface border border-border-subtle rounded-md p-3 font-mono"
             >
               <div>
                 <div className="text-[10px] text-text-muted uppercase">Global ‖G‖₂</div>
-                <div className="text-sm font-semibold text-[#22D3EE] tabular-nums mt-0.5">
+                <div className="text-sm font-semibold text-accent-cyan-bright tabular-nums mt-0.5">
                   {formatNumber(gradHealth.globalGL2, 4)}
                 </div>
               </div>
@@ -227,10 +227,10 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 <div
                   className={`text-sm font-semibold tabular-nums mt-0.5 flex items-center gap-1 ${
                     gradHealth.updateRatioPct > 25
-                      ?'text-[#FDA4AF]'
+                      ?'text-status-hazard-soft'
                       : gradHealth.updateRatioPct > 10
-                        ? 'text-[#FDE68A]'
-                        : 'text-[#34D399]'
+                        ? 'text-accent-amber-soft'
+                        : 'text-status-nominal-bright'
                   }`}
                 >
                   {gradHealth.updateRatioPct > 10 ? (
@@ -245,7 +245,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 <div className="text-[10px] text-text-muted uppercase">Exploding (&gt;1.0)</div>
                 <div
                   className={`text-sm font-semibold tabular-nums mt-0.5 ${
-                    gradHealth.explodingCount > 0 ?'text-[#FDA4AF]' : 'text-[#E2E8F0]'
+                    gradHealth.explodingCount > 0 ?'text-status-hazard-soft' : 'text-text-primary'
                   }`}
                 >
                   {gradHealth.explodingCount} layers
@@ -255,7 +255,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 <div className="text-[10px] text-text-muted uppercase">Vanishing (&lt;1e-4)</div>
                 <div
                   className={`text-sm font-semibold tabular-nums mt-0.5 ${
-                    gradHealth.vanishingCount > 0 ?'text-[#FDE68A]' : 'text-[#E2E8F0]'
+                    gradHealth.vanishingCount > 0 ?'text-accent-amber-soft' : 'text-text-primary'
                   }`}
                 >
                   {gradHealth.vanishingCount} layers
@@ -265,11 +265,11 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Matched Gradient Tensors Table */}
-            <div className="lg:col-span-2 bg-[#0E131D] border border-border-subtle rounded-md overflow-hidden">
+            <div className="lg:col-span-2 bg-surface border border-border-subtle rounded-md overflow-hidden">
               <div className="px-3.5 py-2.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-[#F8FAFC] font-medium font-mono truncate">{gradModel.fileName}</h2>
-                  <span className="text-[#94A3B8] shrink-0">
+                  <h2 className="text-text-bright font-medium font-mono truncate">{gradModel.fileName}</h2>
+                  <span className="text-text-muted shrink-0">
                     ({matchedRows.filter((r) => r.matched).length}/{matchedRows.length} matched)
                   </span>
                 </div>
@@ -282,14 +282,14 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter tensor..."
                       aria-label="Filter gradient tensors"
-                      className="w-36 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] text-[#F8FAFC] placeholder:text-text-muted focus:border-[#06B6D4]"
+                      className="w-36 bg-obsidian border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] text-text-bright placeholder:text-text-muted focus:border-accent-cyan"
                     />
                   </div>
                   <select
                     aria-label="Sort gradient tensors"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as 'l2_desc' | 'max_desc' | 'name')}
-                    className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[11px] text-[#CBD5E1]"
+                    className="bg-obsidian border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[11px] text-text-on-tint"
                   >
                     <option value="l2_desc">‖G‖₂ ↓</option>
                     <option value="max_desc">Max |G| ↓</option>
@@ -299,7 +299,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               </div>
               <div className="max-h-[460px] overflow-y-auto">
                 <table className="w-full text-left text-[11px] font-mono tabular-nums">
-                  <thead className="bg-[#141B29] text-[#94A3B8] sticky top-0">
+                  <thead className="bg-surface-elevated text-text-muted sticky top-0">
                     <tr>
                       <th className="px-3 py-2 font-medium">Tensor</th>
                       <th className="px-3 py-2 font-medium">Shape</th>
@@ -308,7 +308,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                       <th className="px-3 py-2 font-medium">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B]">
+                  <tbody className="divide-y divide-border-subtle">
                     {visibleRows.map((row) => {
                       const isSelected = row.name === activeName;
                       return (
@@ -318,8 +318,8 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                           onSelect={() => setSelectedName(row.name)}
                           className={`cursor-pointer ${
                             isSelected
-                              ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
-                              : 'hover:bg-[#141B29] text-[#CBD5E1]'
+                              ? 'bg-accent-cyan/15 text-text-bright'
+                              : 'hover:bg-surface-elevated text-text-on-tint'
                           }`}
                         >
                           <td className="px-3 py-2 max-w-[210px]">
@@ -332,16 +332,16 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                               {row.name}
                             </SelectableRowTrigger>
                           </td>
-                          <td className="px-3 py-2 text-[#94A3B8]">[{row.shape.join('×')}]</td>
-                          <td className="px-3 py-2 text-[#22D3EE]">{formatNumber(row.gL2, 4)}</td>
-                          <td className={`px-3 py-2 ${row.gMax > 1.0 ? 'text-[#FDA4AF]' : ''}`}>
+                          <td className="px-3 py-2 text-text-muted">[{row.shape.join('×')}]</td>
+                          <td className="px-3 py-2 text-accent-cyan-bright">{formatNumber(row.gL2, 4)}</td>
+                          <td className={`px-3 py-2 ${row.gMax > 1.0 ? 'text-status-hazard-soft' : ''}`}>
                             {formatNumber(row.gMax, 4)}
                           </td>
                           <td className="px-3 py-2">
                             {row.edited ? (
-                              <span className="text-[#F59E0B]">Patched</span>
+                              <span className="text-accent-amber">Patched</span>
                             ) : row.matched ? (
-                              <span className="text-[#10B981]">Matched</span>
+                              <span className="text-status-nominal">Matched</span>
                             ) : (
                               <span className="text-text-muted">Unmatched</span>
                             )}
@@ -357,10 +357,10 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
             {/* Surgical Gradient Controls & Offline Step Commit */}
             <div className="space-y-4">
               {activeRow && (
-                <div className="bg-[#0E131D] border border-border-subtle rounded-md p-3.5 space-y-3">
+                <div className="bg-surface border border-border-subtle rounded-md p-3.5 space-y-3">
                   <div>
-                    <h2 className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeRow.name}</h2>
-                    <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5 tabular-nums">
+                    <h2 className="text-xs font-mono font-semibold text-text-bright truncate">{activeRow.name}</h2>
+                    <div className="text-[11px] font-mono text-text-muted mt-0.5 tabular-nums">
                       ‖G‖₂ {formatNumber(activeRow.gL2, 4)} · Weight RMS {formatNumber(activeRow.wRms, 4)}
                     </div>
                   </div>
@@ -373,7 +373,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                           const parsedLr = Number(lr);
                           onInspectIn3D(activeRow.name, 'gradients', Number.isFinite(parsedLr) ? Math.abs(parsedLr) : 0.05);
                         }}
-                        className="py-1.5 px-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[11px] font-mono text-[#22D3EE] flex items-center justify-center gap-1"
+                        className="py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-[11px] font-mono text-accent-cyan-bright flex items-center justify-center gap-1"
                       >
                         <Mountain className="w-3.5 h-3.5" />
                         3D Gradients
@@ -384,7 +384,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                           const parsedLr = Number(lr);
                           onInspectIn3D(activeRow.name, 'delta', Number.isFinite(parsedLr) ? Math.abs(parsedLr) : 0.05);
                         }}
-                        className="py-1.5 px-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[11px] font-mono text-[#F59E0B] flex items-center justify-center gap-1"
+                        className="py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-[11px] font-mono text-accent-amber flex items-center justify-center gap-1"
                       >
                         <Mountain className="w-3.5 h-3.5" />
                         3D Step Δ
@@ -394,24 +394,24 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
 
                   {activeRow.canReview && (
                     <div className="space-y-2 border-t border-border-subtle pt-3" data-testid="weight-review">
-                      <h3 className="text-xs font-semibold text-[#F8FAFC]">Weights to inspect</h3>
-                      <p className="text-xs text-[#CBD5E1]">
+                      <h3 className="text-xs font-semibold text-text-bright">Weights to inspect</h3>
+                      <p className="text-xs text-text-on-tint">
                         Largest absolute {activeRow.edited ? 'edited' : 'saved'} gradients in this tensor.
                         {' '}{pairing === 'paired' ? 'Capture IDs match.' : 'Check that both files came from the same run.'}
                         {' '}Opening a cell changes no weights.
                       </p>
                       {reviewCells.length === 0 && (
-                        <p className="text-xs text-[#CBD5E1]">Requires a complete, finite gradient with a nonzero value.</p>
+                        <p className="text-xs text-text-on-tint">Requires a complete, finite gradient with a nonzero value.</p>
                       )}
                       {reviewCells.map(cell => (
                         <button
                           key={cell.outerIndex + '/' + cell.row + '/' + cell.col}
                           type="button"
-                          className="flex w-full flex-wrap justify-between gap-1 rounded border border-slate-600 bg-[#141B29] px-2 py-2 text-left font-mono text-xs text-[#E2E8F0] hover:border-cyan-400 focus-visible:outline-2 focus-visible:outline-white"
+                          className="flex w-full flex-wrap justify-between gap-1 rounded border border-slate-600 bg-surface-elevated px-2 py-2 text-left font-mono text-xs text-text-primary hover:border-cyan-400 focus-visible:outline-2 focus-visible:outline-white"
                           onClick={() => onReviewWeight(activeRow.name, cell)}
                         >
                           <span>Outer {cell.outerIndex} · Row {cell.row} · Col {cell.col}</span>
-                          <span className="text-[#67E8F9]">G {cell.gradient.toPrecision(4)} → Grid</span>
+                          <span className="text-accent-cyan-soft">G {cell.gradient.toPrecision(4)} → Grid</span>
                         </button>
                       ))}
                     </div>
@@ -419,7 +419,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
 
                   {/* Gradient Surgical Ops */}
                   <div className="space-y-2 pt-2 border-t border-border-subtle">
-                    <h3 className="text-[11px] font-mono text-[#94A3B8]">Edit Saved Gradient</h3>
+                    <h3 className="text-[11px] font-mono text-text-muted">Edit Saved Gradient</h3>
                     <div className="flex gap-1.5">
                       <input
                         type="number"
@@ -427,12 +427,12 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                         value={clipLimit}
                         onChange={(e) => setClipLimit(e.target.value)}
                         aria-label="Gradient clip limit"
-                        className="w-20 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                        className="w-20 bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright"
                       />
                       <button
                         type="button"
                         onClick={() => onEditGradientTensor(activeRow.name, { kind: 'clip', limit: Number(clipLimit) || 0.2 })}
-                        className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
+                        className="flex-1 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-mono text-text-primary"
                       >
                         Clip ±Limit
                       </button>
@@ -444,14 +444,14 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                         value={maskThresh}
                         onChange={(e) => setMaskThresh(e.target.value)}
                         aria-label="Gradient mask threshold"
-                        className="w-20 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                        className="w-20 bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright"
                       />
                       <button
                         type="button"
                         onClick={() =>
                           onEditGradientTensor(activeRow.name, { kind: 'mask_below', threshold: Number(maskThresh) || 0.02 })
                         }
-                        className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
+                        className="flex-1 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-mono text-text-primary"
                       >
                         Zero |G| &lt; τ
                       </button>
@@ -463,12 +463,12 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                         value={scaleFactor}
                         onChange={(e) => setScaleFactor(e.target.value)}
                         aria-label="Gradient scale factor"
-                        className="w-20 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                        className="w-20 bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright"
                       />
                       <button
                         type="button"
                         onClick={() => onEditGradientTensor(activeRow.name, { kind: 'scale', factor: Number(scaleFactor) || 1 })}
-                        className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
+                        className="flex-1 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-mono text-text-primary"
                       >
                         Scale G
                       </button>
@@ -476,7 +476,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => onEditGradientTensor(activeRow.name, { kind: 'zero' })}
-                      className="w-full py-1.5 rounded bg-[#F43F5E]/12 hover:bg-[#F43F5E]/22 border border-[#F43F5E]/40 text-xs font-mono text-[#FDA4AF] flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full py-1.5 rounded bg-status-hazard/12 hover:bg-status-hazard/22 border border-status-hazard/40 text-xs font-mono text-status-hazard-soft flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ZapOff className="w-3.5 h-3.5" aria-hidden="true" />
                       Zero Out Gradient Tensor (G → 0)
@@ -486,16 +486,16 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               )}
 
               {/* Offline Gradient Step Card */}
-              <div className="bg-[#0E131D] border border-border-subtle rounded-md p-3.5 space-y-3">
-                <h2 className="text-xs font-semibold text-[#F8FAFC]">Offline Step Preview & Commit</h2>
+              <div className="bg-surface border border-border-subtle rounded-md p-3.5 space-y-3">
+                <h2 className="text-xs font-semibold text-text-bright">Offline Step Preview & Commit</h2>
                 <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Step Size / Learning Rate (η)</span>
+                  <span className="text-text-muted">Step Size / Learning Rate (η)</span>
                   <input
                     type="number"
                     step="0.01"
                     value={lr}
                     onChange={(e) => setLr(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs text-[#F8FAFC]"
+                    className="w-full bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs text-text-bright"
                   />
                 </label>
 
@@ -504,7 +504,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                     type="button"
                     disabled={!activeRow?.matched || model.isReadOnly}
                     onClick={() => activeRow && onCommitOfflineStep([activeRow.name], Number(lr) || 0.05)}
-                    className="w-full py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                    className="w-full py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"
                   >
                     <Play className="w-3.5 h-3.5" />
                     Apply W&apos; = W - η·G (Active Tensor)
@@ -518,7 +518,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                         Number(lr) || 0.05,
                       )
                     }
-                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium disabled:opacity-40"
+                    className="w-full py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary text-xs font-medium disabled:opacity-40"
                   >
                     Commit Step Across All Matched ({matchedRows.filter((r) => r.matched).length})
                   </button>

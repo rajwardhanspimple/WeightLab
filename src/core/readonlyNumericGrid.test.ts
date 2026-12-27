@@ -101,7 +101,7 @@ test('writable grid exposes ARIA gridcell semantics, coordinate labels, roving t
   assert.ok(gridcells[3].includes('aria-readonly="true"')&&gridcells[3].includes('aria-label="Outer 1, row 1, column 1; Unavailable"'));
   assert.equal(gridcells.filter(c=>c.includes('tabindex="0"')).length,1);
   assert.equal(gridcells.filter(c=>c.includes('tabindex="-1"')).length,3);
-  assert.ok(gridcells.every(c=>c.includes('focus-visible:outline-2')&&c.includes('focus-visible:outline-[#F8FAFC]')));
+  assert.ok(gridcells.every(c=>c.includes('focus-visible:outline-2')&&c.includes('focus-visible:outline-text-bright')));
 });
 
 test('roving tabIndex falls back to the first visible cell when selectedCell is out of range',()=>{

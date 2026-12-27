@@ -717,16 +717,16 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-left coordinate & surface readout */}
-      <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
-        <div className="text-[#F8FAFC] font-semibold flex items-center gap-1.5">
-          <Mountain className="w-3.5 h-3.5 text-[#06B6D4]" />
+      <div className="pointer-events-none absolute top-3 left-3 bg-surface border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="text-text-bright font-semibold flex items-center gap-1.5">
+          <Mountain className="w-3.5 h-3.5 text-accent-cyan" />
           <span className="truncate max-w-[260px]">{tensor.name}</span>
         </div>
-        <div className="text-[10px] text-[#94A3B8] mt-0.5 tabular-nums space-y-1">
+        <div className="text-[10px] text-text-muted mt-0.5 tabular-nums space-y-1">
           <div>
             {displaySource.sourceLabel} · LOD {displaySource.tile.rows}×{displaySource.tile.cols}
             {blastRadiusCoords.length > 0 && (
-              <span className="text-[#F59E0B]"> · Blast radius {blastRadiusCoords.length}</span>
+              <span className="text-accent-amber"> · Blast radius {blastRadiusCoords.length}</span>
             )}
           </div>
           {!tensor.wmapTile && (
@@ -744,14 +744,14 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       </div>
 
       {/* Top-right live probe */}
-      <div className="pointer-events-none absolute top-3 right-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
+      <div className="pointer-events-none absolute top-3 right-3 bg-surface border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
         {hoverInfo ? (
           <>
-            <div className="text-[#22D3EE]">
+            <div className="text-accent-cyan-bright">
               [{hoverInfo.row}, {hoverInfo.col}]
             </div>
-            <div className="text-[#F8FAFC] text-[11px]">{matrixEvidenceText(hoverInfo.value,formatNumber)}{hoverInfo.value!==undefined?" · pooled mean":""}</div>
-            {hoverInfo.expected!==undefined&&<div className="text-[10px] text-[#94A3B8]">{hoverInfo.finite}/{hoverInfo.expected} finite · {hoverInfo.observed}/{hoverInfo.expected} observed</div>}
+            <div className="text-text-bright text-[11px]">{matrixEvidenceText(hoverInfo.value,formatNumber)}{hoverInfo.value!==undefined?" · pooled mean":""}</div>
+            {hoverInfo.expected!==undefined&&<div className="text-[10px] text-text-muted">{hoverInfo.finite}/{hoverInfo.expected} finite · {hoverInfo.observed}/{hoverInfo.expected} observed</div>}
             {(fullRows > displaySource.tile.rows || fullCols > displaySource.tile.cols) && (
               <div className="text-[9px] text-text-muted">
                 Pooled {displaySource.tile.rows}×{displaySource.tile.cols} LOD mean
@@ -763,36 +763,36 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
             <div className="text-text-muted">
               Selected [{selectedCell.row}, {selectedCell.col}]
             </div>
-            <div className="text-[#94A3B8] text-[10px]">Click terrain to inspect cell</div>
+            <div className="text-text-muted text-[10px]">Click terrain to inspect cell</div>
           </>
         )}
       </div>
 
       {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
+        <div className="absolute inset-0 flex items-center justify-center bg-obsidian/90 text-xs font-mono text-accent-amber">
           WebGL context lost — awaiting browser restore...
         </div>
       )}
 
       {/* Collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-[#0E131D] border border-border-subtle rounded px-2 py-1.5 text-[11px]">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-surface border border-border-subtle rounded px-2 py-1.5 text-[11px]">
         <button
           type="button"
           onClick={() => setDockExpanded((v) => !v)}
-          className="px-1.5 py-0.5 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center gap-1"
+          className="px-1.5 py-0.5 text-text-muted hover:text-text-bright flex items-center gap-1"
           title="Toggle heightmap controls"
         >
-          <Compass className="w-3.5 h-3.5 text-[#06B6D4]" />
+          <Compass className="w-3.5 h-3.5 text-accent-cyan" />
           <span className="font-mono text-[10px] uppercase tracking-wider">3D</span>
         </button>
 
         {dockExpanded && (
           <>
-            <span className="w-px h-4 bg-[#1E293B]" />
+            <span className="w-px h-4 bg-surface-hover" />
             <button
               type="button"
               onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
-              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-1"
+              className="px-2 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" />
               Iso
@@ -800,7 +800,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
             <button
               type="button"
               onClick={() => sceneApiRef.current?.setCameraPreset('top')}
-              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+              className="px-2 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary"
             >
               Top
             </button>
@@ -809,15 +809,15 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
               onClick={() => setWireframe((w) => !w)}
               className={`px-2 py-0.5 rounded flex items-center gap-1 ${
                 wireframe
-                  ?'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
-                  : 'bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]'
+                  ?'bg-accent-cyan/20 text-accent-cyan-bright border border-accent-cyan/50'
+                  : 'bg-surface-elevated hover:bg-surface-hover text-text-primary'
               }`}
             >
               <Grid3x3 className="w-3 h-3" />
               Wire
             </button>
-            <span className="w-px h-4 bg-[#1E293B]" />
-            <label className="flex items-center gap-1.5 text-[10px] font-mono text-[#94A3B8]">
+            <span className="w-px h-4 bg-surface-hover" />
+            <label className="flex items-center gap-1.5 text-[10px] font-mono text-text-muted">
               Z
               <input
                 type="range"
@@ -826,18 +826,18 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
                 step={0.15}
                 value={heightScale}
                 onChange={(e) => setHeightScale(Number(e.target.value))}
-                className="w-16 accent-[#06B6D4]"
+                className="w-16 accent-accent-cyan"
                 aria-label="Height displacement scale"
               />
             </label>
             {hasGrads && (
               <>
-                <span className="w-px h-4 bg-[#1E293B]" />
+                <span className="w-px h-4 bg-surface-hover" />
                 <select
                   aria-label="3D heightmap data source"
                   value={heightSource}
                   onChange={(e) => onChangeHeightSource(e.target.value as 'weights' | 'gradients' | 'delta')}
-                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
+                  className="bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[11px] font-mono text-text-primary"
                 >
                   <option value="weights">Weights</option>
                   <option value="gradients">Gradients</option>

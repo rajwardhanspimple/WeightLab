@@ -16,7 +16,7 @@ export function IconButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center rounded p-1 text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#141B29] transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${className} min-h-6 min-w-6`}
+      className={`inline-flex items-center justify-center rounded p-1 text-text-muted hover:text-text-bright hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${className} min-h-6 min-w-6`}
       {...rest}
     >
       {children}

@@ -1040,7 +1040,7 @@ export function Scene3DMoE({
     <Accessible3DViewport
       summary={accessibleSummary}
       controlsApi={accessibleControls}
-      className="relative flex-1 min-h-0 w-full h-full bg-[#07090E] overflow-hidden select-none"
+      className="relative flex-1 min-h-0 w-full h-full bg-obsidian overflow-hidden select-none"
       dataTestId="scene-3d-moe"
       canStepItems={sceneData.visibleExperts > 0}
       canActivateItem={sceneData.visibleExperts > 0}
@@ -1051,22 +1051,22 @@ export function Scene3DMoE({
       <div ref={canvasMountRef} className="absolute inset-0" />
 
       {/* Minimal unboxed top-left telemetry strip with subtle top gradient scrim for crisp legibility */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-[#07090E]/95 via-[#07090E]/70 to-transparent flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2 lg:gap-4">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-obsidian/95 via-obsidian/70 to-transparent flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2 lg:gap-4">
         <div className="font-mono text-[11px] leading-relaxed">
-          <div className="text-[#F8FAFC] font-semibold tracking-tight">
+          <div className="text-text-bright font-semibold tracking-tight">
             <span>All-Experts 3D</span>
             <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-            <span className="text-[#22D3EE] tabular-nums">
+            <span className="text-accent-cyan-bright tabular-nums">
               {sceneData.visibleExperts.toLocaleString()} / {architecture.totalExperts.toLocaleString()} Experts
             </span>
             <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-            <span className="text-[#94A3B8] tabular-nums">
+            <span className="text-text-muted tabular-nums">
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
             <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
             <span
               className={
-                architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
+                architecture.metricsSource === 'hf_real' ? 'text-status-nominal-bright' : 'text-text-muted'
               }
             >
               {architecture.metricsLabel}
@@ -1074,15 +1074,15 @@ export function Scene3DMoE({
             {sceneData.changedExpertCount > 0 && (
               <>
                 <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                <span className="text-[#FDE68A] tabular-nums">
+                <span className="text-accent-amber-soft tabular-nums">
                   Δ {sceneData.changedExpertCount} Binary Changed
                 </span>
               </>
             )}
           </div>
-          <div className="text-[#94A3B8] tabular-nums mt-0.5">
+          <div className="text-text-muted tabular-nums mt-0.5">
             <span>
-              Selected: <strong className="text-[#22D3EE]">L{selectedLayer} · E{selectedExpert}</strong>
+              Selected: <strong className="text-accent-cyan-bright">L{selectedLayer} · E{selectedExpert}</strong>
             </span>
             {activeLayerRec && (
               <>
@@ -1102,14 +1102,14 @@ export function Scene3DMoE({
                 <span
                   className={
                     selectedHealth.grade === 'best'
-                      ? 'text-[#34D399]'
+                      ? 'text-status-nominal-bright'
                       : selectedHealth.grade === 'degrading'
-                        ? 'text-[#FB7185]'
+                        ? 'text-status-hazard'
                         : selectedHealth.grade === 'redundant'
-                          ? 'text-[#FDE68A]'
+                          ? 'text-accent-amber-soft'
                           : selectedHealth.grade === 'n-a'
-                            ? 'text-[#94A3B8]'
-                            : 'text-[#38BDF8]'
+                            ? 'text-text-muted'
+                            : 'text-accent-sky'
                   }
                 >
                   {selectedHealth.qualityScore !== null
@@ -1121,7 +1121,7 @@ export function Scene3DMoE({
             {selectedDiff && (
               <>
                 <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                <span className="text-[#E879F9]">
+                <span className="text-accent-violet">
                   Δ {selectedDiff.byteDiffPct.toFixed(1)}% B vs Base
                 </span>
               </>
@@ -1129,7 +1129,7 @@ export function Scene3DMoE({
             {hoveredExpert && (
               <>
                 <span className="mx-2 text-text-muted" aria-hidden="true">|</span>
-                <span className="text-[#FDE68A]">
+                <span className="text-accent-amber-soft">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
                     ? ` [Δ${hoveredExpert.byteDiffPct.toFixed(1)}% B]`
@@ -1163,14 +1163,14 @@ export function Scene3DMoE({
 
       {/* WebGL Context Lost Banner */}
       {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#FDA4AF]">
+        <div className="absolute inset-0 flex items-center justify-center bg-obsidian/90 text-xs font-mono text-status-hazard-soft">
           WebGL context lost. Waiting for GPU recovery…
         </div>
       )}
 
       {/* Compact Collapsible Bottom Control Dock (solid dark surface — no backdrop-blur over WebGL) */}
       <div className="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto bg-[#0E131D] border border-border-subtle rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-[#E2E8F0] whitespace-nowrap max-w-full overflow-x-auto">
+        <div className="pointer-events-auto bg-surface border border-border-subtle rounded-md px-2 py-1 shadow-xl flex items-center gap-1.5 text-[10.5px] font-mono text-text-primary whitespace-nowrap max-w-full overflow-x-auto">
           {controlsExpanded ? (
             <>
               {/* 3D Layout Mode */}
@@ -1189,8 +1189,8 @@ export function Scene3DMoE({
                     onClick={() => setLayoutMode(m.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       layoutMode === m.id
-                        ?'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                        ?'bg-accent-cyan/20 text-accent-cyan-bright border border-accent-cyan/50'
+                        : 'text-text-muted hover:text-text-bright border border-transparent'
                     }`}
                   >
                     {m.label}
@@ -1214,8 +1214,8 @@ export function Scene3DMoE({
                     onClick={() => onColorModeChange(c.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       colorMode === c.id
-                        ?'bg-[#1E293B] text-[#F8FAFC]'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                        ?'bg-surface-hover text-text-bright'
+                        : 'text-text-muted hover:text-text-bright'
                     }`}
                   >
                     {c.label}
@@ -1230,11 +1230,11 @@ export function Scene3DMoE({
                   aria-label="Previous MoE layer"
                   onClick={() => onSelectExpert(Math.max(minLayer, selectedLayer - 1), selectedExpert)}
                   disabled={selectedLayer <= minLayer}
-                  className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
+                  className="p-1 rounded hover:bg-surface-hover disabled:opacity-35 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
-                <span className="tabular-nums text-[#E2E8F0] min-w-[42px] text-center">
+                <span className="tabular-nums text-text-primary min-w-[42px] text-center">
                   L{selectedLayer}
                 </span>
                 <button
@@ -1242,7 +1242,7 @@ export function Scene3DMoE({
                   aria-label="Next MoE layer"
                   onClick={() => onSelectExpert(Math.min(maxLayer, selectedLayer + 1), selectedExpert)}
                   disabled={selectedLayer >= maxLayer}
-                  className="p-1 rounded hover:bg-[#1E293B] disabled:opacity-35 cursor-pointer"
+                  className="p-1 rounded hover:bg-surface-hover disabled:opacity-35 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -1254,8 +1254,8 @@ export function Scene3DMoE({
                 onClick={() => setShowRoutingArcs((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors cursor-pointer ${
                   showRoutingArcs
-                    ?'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
-                    : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ?'bg-accent-amber/15 border-accent-amber/45 text-accent-amber-soft'
+                    : 'border-transparent text-text-muted hover:text-text-bright'
                 }`}
               >
                 <GitBranch className="w-3 h-3" aria-hidden="true" />
@@ -1268,7 +1268,7 @@ export function Scene3DMoE({
                   type="button"
                   title="Isometric View"
                   onClick={() => handlesRef.current?.fitCamera('iso')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-bright cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   <span>Iso</span>
@@ -1277,7 +1277,7 @@ export function Scene3DMoE({
                   type="button"
                   title="Top-Down View"
                   onClick={() => handlesRef.current?.fitCamera('top')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-bright cursor-pointer"
                 >
                   <Compass className="w-3 h-3" aria-hidden="true" />
                   <span>Top</span>
@@ -1286,7 +1286,7 @@ export function Scene3DMoE({
                   type="button"
                   title="Focus Selected Expert"
                   onClick={() => handlesRef.current?.fitCamera('focus')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#1E293B] text-[#22D3EE] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-hover text-accent-cyan-bright cursor-pointer"
                 >
                   <Crosshair className="w-3 h-3" aria-hidden="true" />
                   <span>Focus</span>
@@ -1294,7 +1294,7 @@ export function Scene3DMoE({
               </div>
             </>
           ) : (
-            <span className="text-[#94A3B8] px-1">
+            <span className="text-text-muted px-1">
               {layoutMode === 'layer-focus' ? `Layer Focus · L${selectedLayer}` : `${layoutMode} · ${architecture.totalExperts.toLocaleString()} Experts`}
             </span>
           )}
@@ -1303,7 +1303,7 @@ export function Scene3DMoE({
             type="button"
             onClick={() => setControlsExpanded((v) => !v)}
             aria-label={controlsExpanded ? 'Collapse 3D controls' : 'Expand 3D controls'}
-            className="p-1 rounded hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            className="p-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-bright cursor-pointer"
           >
             {controlsExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           </button>

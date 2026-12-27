@@ -202,47 +202,47 @@ function verdictStyle(verdict: CompatibilityVerdict): {
     return {
       label: 'Direct Binary Swap Safe',
       shortLabel: 'Direct Swap',
-      text: 'text-[#34D399]',
-      border: 'border-[#10B981]/50',
-      bg: 'bg-[#10B981]/12',
-      bar: 'bg-[#10B981]',
+      text: 'text-status-nominal-bright',
+      border: 'border-status-nominal/50',
+      bg: 'bg-status-nominal/12',
+      bar: 'bg-status-nominal',
     };
   }
   if (verdict === 'safe_interpolate') {
     return {
       label: 'Safe to Interpolate',
       shortLabel: 'Interpolate',
-      text: 'text-[#38BDF8]',
-      border: 'border-[#0EA5E9]/50',
-      bg: 'bg-[#0EA5E9]/12',
-      bar: 'bg-[#0EA5E9]',
+      text: 'text-accent-sky',
+      border: 'border-accent-sky/50',
+      bg: 'bg-accent-sky/12',
+      bar: 'bg-accent-sky',
     };
   }
   if (verdict === 'subspace_bridge') {
     return {
       label: 'Subspace Bridge Only',
       shortLabel: 'Bridge Mix',
-      text: 'text-[#D8B4FE]',
-      border: 'border-[#A855F7]/55',
-      bg: 'bg-[#A855F7]/15',
-      bar: 'bg-[#A855F7]',
+      text: 'text-accent-violet-soft',
+      border: 'border-accent-violet/55',
+      bg: 'bg-accent-violet/15',
+      bar: 'bg-accent-violet',
     };
   }
   return {
     label: 'Incompatible / Unsafe',
     shortLabel: 'Unsafe',
-    text: 'text-[#FDA4AF]',
-    border: 'border-[#F43F5E]/50',
-    bg: 'bg-[#F43F5E]/12',
-    bar: 'bg-[#F43F5E]',
+    text: 'text-status-hazard-soft',
+    border: 'border-status-hazard/50',
+    bg: 'bg-status-hazard/12',
+    bar: 'bg-status-hazard',
   };
 }
 
 function gradeBadgeClass(grade: ExpertKLEvalMetric['grade']): string {
-  if (grade === 'optimal') return 'text-[#34D399] border-[#10B981]/50 bg-[#10B981]/12';
-  if (grade === 'aligned') return 'text-[#7DD3FC] border-[#38BDF8]/40 bg-[#38BDF8]/10';
-  if (grade === 'drifting') return 'text-[#FDE68A] border-[#F59E0B]/45 bg-[#F59E0B]/12';
-  return 'text-[#FDA4AF] border-[#F43F5E]/55 bg-[#F43F5E]/15';
+  if (grade === 'optimal') return 'text-status-nominal-bright border-status-nominal/50 bg-status-nominal/12';
+  if (grade === 'aligned') return 'text-accent-cyan-soft border-accent-sky/40 bg-accent-sky/10';
+  if (grade === 'drifting') return 'text-accent-amber-soft border-accent-amber/45 bg-accent-amber/12';
+  return 'text-status-hazard-soft border-status-hazard/55 bg-status-hazard/15';
 }
 
 function confidenceStyle(level: SwapConfidenceLevel): {
@@ -255,36 +255,36 @@ function confidenceStyle(level: SwapConfidenceLevel): {
   if (level === 'high') {
     return {
       label: 'HIGH · GO',
-      text: 'text-[#34D399]',
-      border: 'border-[#10B981]/50',
-      bg: 'bg-[#10B981]/12',
-      bar: 'bg-[#10B981]',
+      text: 'text-status-nominal-bright',
+      border: 'border-status-nominal/50',
+      bg: 'bg-status-nominal/12',
+      bar: 'bg-status-nominal',
     };
   }
   if (level === 'moderate') {
     return {
       label: 'MODERATE · CAUTION',
-      text: 'text-[#38BDF8]',
-      border: 'border-[#0EA5E9]/50',
-      bg: 'bg-[#0EA5E9]/12',
-      bar: 'bg-[#0EA5E9]',
+      text: 'text-accent-sky',
+      border: 'border-accent-sky/50',
+      bg: 'bg-accent-sky/12',
+      bar: 'bg-accent-sky',
     };
   }
   if (level === 'guarded') {
     return {
       label: 'GUARDED · BRIDGE',
-      text: 'text-[#FDE68A]',
-      border: 'border-[#F59E0B]/55',
-      bg: 'bg-[#F59E0B]/12',
-      bar: 'bg-[#F59E0B]',
+      text: 'text-accent-amber-soft',
+      border: 'border-accent-amber/55',
+      bg: 'bg-accent-amber/12',
+      bar: 'bg-accent-amber',
     };
   }
   return {
     label: 'LOW · HOLD',
-    text: 'text-[#FDA4AF]',
-    border: 'border-[#F43F5E]/55',
-    bg: 'bg-[#F43F5E]/15',
-    bar: 'bg-[#F43F5E]',
+    text: 'text-status-hazard-soft',
+    border: 'border-status-hazard/55',
+    bg: 'bg-status-hazard/15',
+    bar: 'bg-status-hazard',
   };
 }
 
@@ -521,13 +521,13 @@ export function MoEExpertEvaluatorPanel({
         ariaLabel="Expert evaluator views"
         activeId={subTab}
         onChange={setSubTab}
-        className="grid grid-cols-2 gap-1.5 bg-[#0B0F17] p-1 rounded border border-border-subtle"
+        className="grid grid-cols-2 gap-1.5 bg-surface-deep p-1 rounded border border-border-subtle"
         tabClassName="py-1.5 px-2 rounded text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         items={[
           {
             id: 'kl',
-            activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/45',
-            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            activeClassName: 'bg-surface-elevated text-accent-cyan-bright border border-accent-cyan/45',
+            inactiveClassName: 'text-text-muted hover:text-text-primary border border-transparent',
             label: (
               <>
                 <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -537,8 +537,8 @@ export function MoEExpertEvaluatorPanel({
           },
           {
             id: 'compat',
-            activeClassName: 'bg-[#141B29] text-[#D8B4FE] border border-[#A855F7]/45',
-            inactiveClassName: 'text-[#94A3B8] hover:text-[#E2E8F0] border border-transparent',
+            activeClassName: 'bg-surface-elevated text-accent-violet-soft border border-accent-violet/45',
+            inactiveClassName: 'text-text-muted hover:text-text-primary border border-transparent',
             label: (
               <>
                 <GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -556,9 +556,9 @@ export function MoEExpertEvaluatorPanel({
       {subTab === 'kl' && (
         <div className="space-y-3">
           {/* Baseline Model Selector & Run Controls */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-accent-cyan-bright">
                 Submatrix SwiGLU KL Probe · blk.{selectedLayer}
               </div>
               <ActionButton
@@ -586,7 +586,7 @@ export function MoEExpertEvaluatorPanel({
                 id="kl-baseline-select"
                 value={baselineId}
                 onChange={(e) => setBaselineId(e.target.value as 'self_base' | DemoModelId)}
-                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
+                className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-text-bright focus:border-accent-cyan"
               >
                 {KL_BASELINE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -598,7 +598,7 @@ export function MoEExpertEvaluatorPanel({
 
             {klReport && (
               <div className="space-y-1.5">
-                <div className="text-[10px] font-mono text-[#94A3B8] flex items-center justify-between">
+                <div className="text-[10px] font-mono text-text-muted flex items-center justify-between">
                   <span>
                     Submatrix probe ({klReport.probeConfig.probeHidden}×{klReport.probeConfig.probeDim} · {klReport.probeConfig.coveragePct}% of matrix · {klReport.probeConfig.probeTokens} synthetic vectors)
                   </span>
@@ -606,7 +606,7 @@ export function MoEExpertEvaluatorPanel({
                 </div>
                 <div
                   data-testid="kl-probe-methodology-note"
-                  className="px-2 py-1.5 rounded border border-[#F59E0B]/35 bg-[#1C160D] text-[10px] text-[#FDE68A] leading-snug"
+                  className="px-2 py-1.5 rounded border border-accent-amber/35 bg-surface-amber text-[10px] text-accent-amber-soft leading-snug"
                 >
                   {klReport.probeConfig.methodologyNote}
                 </div>
@@ -617,27 +617,27 @@ export function MoEExpertEvaluatorPanel({
           {/* Layer KL Summary KPI Strip */}
           {klReport && (
             <div className="grid grid-cols-4 gap-1.5 font-mono">
-              <div className="p-2 rounded border border-border-subtle bg-[#101521]">
+              <div className="p-2 rounded border border-border-subtle bg-surface">
                 <div className="text-[9px] uppercase text-text-muted">Mean KL</div>
-                <div className="text-xs font-bold text-[#F8FAFC] tabular-nums mt-0.5">
+                <div className="text-xs font-bold text-text-bright tabular-nums mt-0.5">
                   {klReport.meanKL.toFixed(3)}
                 </div>
               </div>
-              <div className="p-2 rounded border border-border-subtle bg-[#101521]">
+              <div className="p-2 rounded border border-border-subtle bg-surface">
                 <div className="text-[9px] uppercase text-text-muted">Max KL</div>
-                <div className="text-xs font-bold text-[#F59E0B] tabular-nums mt-0.5">
+                <div className="text-xs font-bold text-accent-amber tabular-nums mt-0.5">
                   {klReport.maxKL.toFixed(3)}
                 </div>
               </div>
-              <div className="p-2 rounded border border-[#F43F5E]/35 bg-[#1B1016]">
-                <div className="text-[9px] uppercase text-[#FDA4AF]">Degrading</div>
-                <div className="text-xs font-bold text-[#F43F5E] tabular-nums mt-0.5">
+              <div className="p-2 rounded border border-status-hazard/35 bg-surface-hazard">
+                <div className="text-[9px] uppercase text-status-hazard-soft">Degrading</div>
+                <div className="text-xs font-bold text-status-hazard tabular-nums mt-0.5">
                   {klReport.degradingCount}
                 </div>
               </div>
-              <div className="p-2 rounded border border-[#10B981]/35 bg-[#0D1A18]">
-                <div className="text-[9px] uppercase text-[#6EE7B7]">Best</div>
-                <div className="text-xs font-bold text-[#34D399] tabular-nums mt-0.5">
+              <div className="p-2 rounded border border-status-nominal/35 bg-surface-nominal">
+                <div className="text-[9px] uppercase text-status-nominal-soft">Best</div>
+                <div className="text-xs font-bold text-status-nominal-bright tabular-nums mt-0.5">
                   E{klReport.bestExpertIndex}
                 </div>
               </div>
@@ -645,9 +645,9 @@ export function MoEExpertEvaluatorPanel({
           )}
 
           {/* Cross-Layer KL-Divergence Trend Visualization (All Blocks) */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-accent-cyan-bright">
                 <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Cross-Layer KL Trend ({moeArchitecture.layerCount}L)</span>
               </div>
@@ -663,12 +663,12 @@ export function MoEExpertEvaluatorPanel({
             {trendReport && (
               <>
                 {/* Compact Legend */}
-                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-[#94A3B8]">
+                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-text-muted">
                   <span className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[#22D3EE]">━ Mean KL</span>
-                    <span className="text-[#F59E0B]">━ Peak</span>
-                    <span className="text-[#F43F5E]">┄ Threshold</span>
-                    <span className="text-[#D8B4FE]">◆ Swapped</span>
+                    <span className="text-accent-cyan-bright">━ Mean KL</span>
+                    <span className="text-accent-amber">━ Peak</span>
+                    <span className="text-status-hazard">┄ Threshold</span>
+                    <span className="text-accent-violet-soft">◆ Swapped</span>
                   </span>
                   <span className="text-text-muted">Click block to jump</span>
                 </div>
@@ -691,17 +691,17 @@ export function MoEExpertEvaluatorPanel({
                         onClick={() => onSelectExpert(z.layerStart, selectedExpert)}
                         className={`p-1.5 rounded border text-left transition-colors cursor-pointer ${
                           isWorst
-                            ? 'border-[#F43F5E]/50 bg-[#1B1016]'
-                            : 'border-control-border bg-[#101521] hover:border-control-border-hover'
+                            ? 'border-status-hazard/50 bg-surface-hazard'
+                            : 'border-control-border bg-surface hover:border-control-border-hover'
                         }`}
                       >
                         <div className="flex items-center justify-between text-[9px]">
-                          <span className={isWorst ? 'text-[#FDA4AF] font-semibold' : 'text-[#94A3B8]'}>
+                          <span className={isWorst ? 'text-status-hazard-soft font-semibold' : 'text-text-muted'}>
                             {z.label} L{z.layerStart}–{z.layerEnd}
                           </span>
-                          {isWorst && <span className="text-[#F43F5E] font-bold">HOT</span>}
+                          {isWorst && <span className="text-status-hazard font-bold">HOT</span>}
                         </div>
-                        <div className="text-[11px] font-bold text-[#F8FAFC] tabular-nums mt-0.5">
+                        <div className="text-[11px] font-bold text-text-bright tabular-nums mt-0.5">
                           KL {z.meanKL.toFixed(3)}
                         </div>
                         <div className="text-[9px] text-text-muted tabular-nums">
@@ -715,7 +715,7 @@ export function MoEExpertEvaluatorPanel({
                 {/* Clickable Degradation Hotspot Blocks */}
                 {trendReport.hotspotLayers.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[9px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                    <div className="text-[9px] font-mono uppercase tracking-wider text-text-muted">
                       Degrading Depth Hotspots (click to inspect)
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -726,10 +726,10 @@ export function MoEExpertEvaluatorPanel({
                           onClick={() => onSelectExpert(hp.layerIndex, selectedExpert)}
                           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums cursor-pointer transition-colors ${
                             hp.layerIndex === selectedLayer
-                              ?'border-[#06B6D4] bg-[#06B6D4]/20 text-[#F8FAFC]'
+                              ?'border-accent-cyan bg-accent-cyan/20 text-text-bright'
                               : hp.modifiedCount > 0
-                                ? 'border-[#A855F7]/55 bg-[#A855F7]/15 text-[#E9D5FF]'
-                                : 'border-[#F43F5E]/45 bg-[#1B1016] text-[#FDA4AF] hover:border-[#F43F5E]'
+                                ? 'border-accent-violet/55 bg-accent-violet/15 text-accent-violet-soft'
+                                : 'border-status-hazard/45 bg-surface-hazard text-status-hazard-soft hover:border-status-hazard'
                           }`}
                         >
                           blk.{hp.layerIndex} · {hp.meanKL.toFixed(2)}
@@ -745,13 +745,13 @@ export function MoEExpertEvaluatorPanel({
 
           {/* Focused Expert KL Distribution Detail Card */}
           {selectedMetric && (
-            <div className="p-3 rounded border border-border-subtle bg-[#101521] space-y-2.5">
+            <div className="p-3 rounded border border-border-subtle bg-surface space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-mono">
-                  <span className="text-xs font-bold text-[#F8FAFC] tabular-nums">
+                  <span className="text-xs font-bold text-text-bright tabular-nums">
                     E{selectedMetric.expertIndex}
                   </span>
-                  <span className="text-[10px] text-[#94A3B8] tabular-nums">
+                  <span className="text-[10px] text-text-muted tabular-nums">
                     Rank #{selectedMetric.rank}/{klReport?.expertCount ?? 128}
                   </span>
                 </div>
@@ -763,27 +763,27 @@ export function MoEExpertEvaluatorPanel({
               </div>
 
               <div className="grid grid-cols-4 gap-1.5 text-[10px] font-mono tabular-nums">
-                <div className="bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-1">
+                <div className="bg-surface-deep border border-border-subtle rounded px-1.5 py-1">
                   <div className="text-text-muted text-[9px]">D_KL</div>
-                  <div className="text-[#F8FAFC] font-semibold">
+                  <div className="text-text-bright font-semibold">
                     {selectedMetric.klDivergence.toFixed(4)}
                   </div>
                 </div>
-                <div className="bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-1">
+                <div className="bg-surface-deep border border-border-subtle rounded px-1.5 py-1">
                   <div className="text-text-muted text-[9px]">JS Div</div>
-                  <div className="text-[#CBD5E1] font-semibold">
+                  <div className="text-text-on-tint font-semibold">
                     {selectedMetric.jsDivergence.toFixed(4)}
                   </div>
                 </div>
-                <div className="bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-1">
+                <div className="bg-surface-deep border border-border-subtle rounded px-1.5 py-1">
                   <div className="text-text-muted text-[9px]">Cosine</div>
-                  <div className="text-[#22D3EE] font-semibold">
+                  <div className="text-accent-cyan-bright font-semibold">
                     {selectedMetric.cosineSimilarity.toFixed(2)}
                   </div>
                 </div>
-                <div className="bg-[#0B0F17] border border-border-subtle rounded px-1.5 py-1">
+                <div className="bg-surface-deep border border-border-subtle rounded px-1.5 py-1">
                   <div className="text-text-muted text-[9px]">RMS ×</div>
-                  <div className="text-[#CBD5E1] font-semibold">
+                  <div className="text-text-on-tint font-semibold">
                     {selectedMetric.rmsRatio.toFixed(2)}×
                   </div>
                 </div>
@@ -794,13 +794,13 @@ export function MoEExpertEvaluatorPanel({
                 <div className="flex items-center justify-between text-[9px] font-mono text-text-muted">
                   <span>Output Distribution Overlay (10 logit bins)</span>
                   <span className="flex items-center gap-2">
-                    <span className="text-[#22D3EE]">■ Base</span>
-                    <span className={selectedMetric.isDegrading ? 'text-[#F43F5E]' : 'text-[#F59E0B]'}>
+                    <span className="text-accent-cyan-bright">■ Base</span>
+                    <span className={selectedMetric.isDegrading ? 'text-status-hazard' : 'text-accent-amber'}>
                       ■ E{selectedMetric.expertIndex}
                     </span>
                   </span>
                 </div>
-                <div className="h-12 px-1.5 py-1 rounded bg-[#0B0F17] border border-border-subtle grid grid-cols-10 gap-1 items-end">
+                <div className="h-12 px-1.5 py-1 rounded bg-surface-deep border border-border-subtle grid grid-cols-10 gap-1 items-end">
                   {selectedMetric.baseHist.map((bv, idx) => {
                     const ev = selectedMetric.expertHist[idx] ?? 0;
                     const maxBin = Math.max(0.25, ...selectedMetric.baseHist, ...selectedMetric.expertHist);
@@ -809,13 +809,13 @@ export function MoEExpertEvaluatorPanel({
                     return (
                       <div key={idx} className="h-full flex items-end justify-center gap-0.5">
                         <div
-                          className="w-1.5 rounded-t-xs bg-[#06B6D4]/80"
+                          className="w-1.5 rounded-t-xs bg-accent-cyan/80"
                           style={{ height: `${bH}%` }}
                           title={`Bin ${idx}: Base ${(bv * 100).toFixed(1)}%`}
                         />
                         <div
                           className={`w-1.5 rounded-t-xs ${
-                            selectedMetric.isDegrading ?'bg-[#F43F5E]' : 'bg-[#F59E0B]/85'
+                            selectedMetric.isDegrading ?'bg-status-hazard' : 'bg-accent-amber/85'
                           }`}
                           style={{ height: `${eH}%` }}
                           title={`Bin ${idx}: E${selectedMetric.expertIndex} ${(ev * 100).toFixed(1)}%`}
@@ -826,7 +826,7 @@ export function MoEExpertEvaluatorPanel({
                 </div>
               </div>
 
-              <div className="text-[10px] text-[#94A3B8] leading-snug">{selectedMetric.reason}</div>
+              <div className="text-[10px] text-text-muted leading-snug">{selectedMetric.reason}</div>
 
               {/* Remediation Actions for Degrading / Focused Expert */}
               {!isReadOnly && (
@@ -843,7 +843,7 @@ export function MoEExpertEvaluatorPanel({
                         alpha: 0.55,
                       })
                     }
-                    className="flex-1 py-1.5 px-2 rounded bg-[#A855F7]/20 hover:bg-[#A855F7]/30 border border-[#A855F7]/50 text-[#E9D5FF] text-[10px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 py-1.5 px-2 rounded bg-accent-violet/20 hover:bg-accent-violet/30 border border-accent-violet/50 text-accent-violet-soft text-[10px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>Bridge Fix w/ Inkling</span>
@@ -851,7 +851,7 @@ export function MoEExpertEvaluatorPanel({
                   <button
                     type="button"
                     onClick={() => void onQuickAblateExpert(selectedLayer, selectedMetric.expertIndex)}
-                    className="py-1.5 px-2 rounded bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border border-[#F43F5E]/45 text-[#FDA4AF] text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer"
+                    className="py-1.5 px-2 rounded bg-status-hazard/15 hover:bg-status-hazard/25 border border-status-hazard/45 text-status-hazard-soft text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer"
                     title="Zero out this expert"
                   >
                     <ZapOff className="w-3 h-3" />
@@ -861,7 +861,7 @@ export function MoEExpertEvaluatorPanel({
                     <button
                       type="button"
                       onClick={() => onQuickRevertExpert(selectedLayer, selectedMetric.expertIndex)}
-                      className="py-1.5 px-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#CBD5E1] text-[10px] font-mono flex items-center gap-1 cursor-pointer"
+                      className="py-1.5 px-2 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-on-tint text-[10px] font-mono flex items-center gap-1 cursor-pointer"
                       title="Revert expert to original base bytes"
                     >
                       <RotateCcw className="w-3 h-3" />
@@ -890,8 +890,8 @@ export function MoEExpertEvaluatorPanel({
                     onClick={() => setKlFilter(f.id)}
                     className={`px-2 py-1 rounded border cursor-pointer transition-colors ${
                       klFilter === f.id
-                        ? 'bg-[#141B29] border-[#06B6D4]/50 text-[#F8FAFC]'
-                        : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
+                        ? 'bg-surface-elevated border-accent-cyan/50 text-text-bright'
+                        : 'bg-surface-deep border-control-border hover:border-control-border-hover text-text-muted hover:text-text-primary'
                     }`}
                   >
                     {f.label}
@@ -903,7 +903,7 @@ export function MoEExpertEvaluatorPanel({
                 aria-label="Sort evaluated experts"
                 value={klSort}
                 onChange={(e) => setKlSort(e.target.value as KLSortMode)}
-                className="bg-[#0B0F17] border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[10px] font-mono text-[#CBD5E1]"
+                className="bg-surface-deep border border-control-border hover:border-control-border-hover rounded px-1.5 py-1 text-[10px] font-mono text-text-on-tint"
               >
                 <option value="worst_kl">Worst KL ↓</option>
                 <option value="best_kl">Best Rank ↑</option>
@@ -913,7 +913,7 @@ export function MoEExpertEvaluatorPanel({
 
             <div className="max-h-[300px] overflow-y-auto space-y-1 pr-0.5">
               {filteredKLExperts.length === 0 ? (
-                <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] text-[11px] font-mono text-[#94A3B8] text-center">
+                <div className="p-3 rounded border border-border-subtle bg-surface-deep text-[11px] font-mono text-text-muted text-center">
                   {klFilter === 'degrading'
                     ? 'No degrading or drifting experts detected in this layer against baseline.'
                     : 'Evaluating layer experts…'}
@@ -929,25 +929,25 @@ export function MoEExpertEvaluatorPanel({
                       onClick={() => onSelectExpert(m.layerIndex, m.expertIndex)}
                       className={`w-full text-left px-2.5 py-1.5 rounded border transition-colors cursor-pointer ${
                         isSel
-                          ?'bg-[#141B29] border-[#06B6D4]/60'
+                          ?'bg-surface-elevated border-accent-cyan/60'
                           : m.isDegrading
-                            ? 'bg-[#181016] border-[#F43F5E]/35 hover:border-[#F43F5E]/60'
-                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover'
+                            ? 'bg-surface-hazard border-status-hazard/35 hover:border-status-hazard/60'
+                            : 'bg-surface-deep border-control-border hover:border-control-border-hover'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-[10px] text-text-muted w-7 tabular-nums">#{m.rank}</span>
-                          <span className="font-bold text-[#F8FAFC] tabular-nums">E{m.expertIndex}</span>
+                          <span className="font-bold text-text-bright tabular-nums">E{m.expertIndex}</span>
                           {m.isDegrading && (
-                            <AlertTriangle className="w-3 h-3 text-[#F43F5E] shrink-0" aria-hidden="true" />
+                            <AlertTriangle className="w-3 h-3 text-status-hazard shrink-0" aria-hidden="true" />
                           )}
                           {m.isModified && (
-                            <span className="text-[9px] text-[#F59E0B] uppercase">MOD</span>
+                            <span className="text-[9px] text-accent-amber uppercase">MOD</span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 tabular-nums">
-                          <span className="text-[10px] text-[#CBD5E1]">
+                          <span className="text-[10px] text-text-on-tint">
                             KL {m.klDivergence.toFixed(4)}
                           </span>
                           <span
@@ -958,16 +958,16 @@ export function MoEExpertEvaluatorPanel({
                         </div>
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        <div className="flex-1 h-1 rounded-xs bg-[#1E293B] overflow-hidden">
+                        <div className="flex-1 h-1 rounded-xs bg-surface-hover overflow-hidden">
                           <div
                             className={`h-full ${
                               m.isDegrading
-                                ?'bg-[#F43F5E]'
+                                ?'bg-status-hazard'
                                 : m.grade === 'drifting'
-                                  ? 'bg-[#F59E0B]'
+                                  ? 'bg-accent-amber'
                                   : m.grade === 'optimal'
-                                    ? 'bg-[#10B981]'
-                                    : 'bg-[#06B6D4]'
+                                    ? 'bg-status-nominal'
+                                    : 'bg-accent-cyan'
                             }`}
                             style={{ width: `${barPct}%` }}
                           />
@@ -991,13 +991,13 @@ export function MoEExpertEvaluatorPanel({
       {subTab === 'compat' && (
         <div className="space-y-3">
           {/* Target/Compare Model Picker */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#D8B4FE]">
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-accent-violet-soft">
                 Structural Compatibility Checker
               </span>
               {compatLoading && (
-                <span className="text-[10px] font-mono text-[#94A3B8]">Scanning…</span>
+                <span className="text-[10px] font-mono text-text-muted">Scanning…</span>
               )}
             </div>
             <div>
@@ -1011,7 +1011,7 @@ export function MoEExpertEvaluatorPanel({
                 id="compat-compare-select"
                 value={compareDemoId}
                 onChange={(e) => setCompareDemoId(e.target.value as DemoModelId)}
-                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:border-[#A855F7]"
+                className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-text-bright focus:border-accent-violet"
               >
                 {COMPAT_COMPARE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1028,10 +1028,10 @@ export function MoEExpertEvaluatorPanel({
               {(() => {
                 const st = verdictStyle(compatReport.verdict);
                 return (
-                  <div className={`p-3 rounded border ${st.border} bg-[#101521] space-y-2.5`}>
+                  <div className={`p-3 rounded border ${st.border} bg-surface space-y-2.5`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                           Architecture Score
                         </div>
                         <div className="flex items-baseline gap-1.5 font-mono mt-0.5">
@@ -1054,27 +1054,27 @@ export function MoEExpertEvaluatorPanel({
                       </span>
                     </div>
 
-                    <div className="w-full h-2 rounded-xs bg-[#1E293B] overflow-hidden">
+                    <div className="w-full h-2 rounded-xs bg-surface-hover overflow-hidden">
                       <div
                         className={`h-full transition-all ${st.bar}`}
                         style={{ width: `${compatReport.overallScore}%` }}
                       />
                     </div>
 
-                    <div className="text-[11px] font-medium text-[#F8FAFC]">
+                    <div className="text-[11px] font-medium text-text-bright">
                       {compatReport.summaryHeadline}
                     </div>
 
                     {/* Side-by-side Structural Spec Diff */}
                     <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-                      <div className="p-2 rounded bg-[#0B0F17] border border-border-subtle space-y-0.5">
-                        <div className="text-[#22D3EE] font-semibold truncate">
+                      <div className="p-2 rounded bg-surface-deep border border-border-subtle space-y-0.5">
+                        <div className="text-accent-cyan-bright font-semibold truncate">
                           Active ({compatReport.activeModel.arch})
                         </div>
-                        <div className="text-[#CBD5E1] tabular-nums">
+                        <div className="text-text-on-tint tabular-nums">
                           {compatReport.activeModel.layerCount}L · h={compatReport.activeModel.hiddenDim}
                         </div>
-                        <div className="text-[#94A3B8] tabular-nums">
+                        <div className="text-text-muted tabular-nums">
                           {compatReport.activeModel.isMoE
                             ? `${compatReport.activeModel.expertsPerLayer}E × ${compatReport.activeModel.ffnDim}`
                             : `Dense ${compatReport.activeModel.ffnDim}`}
@@ -1082,14 +1082,14 @@ export function MoEExpertEvaluatorPanel({
                           {compatReport.activeModel.dtype}
                         </div>
                       </div>
-                      <div className="p-2 rounded bg-[#0B0F17] border border-border-subtle space-y-0.5">
-                        <div className="text-[#D8B4FE] font-semibold truncate">
+                      <div className="p-2 rounded bg-surface-deep border border-border-subtle space-y-0.5">
+                        <div className="text-accent-violet-soft font-semibold truncate">
                           Compare ({compatReport.compareModel.arch})
                         </div>
-                        <div className="text-[#CBD5E1] tabular-nums">
+                        <div className="text-text-on-tint tabular-nums">
                           {compatReport.compareModel.layerCount}L · h={compatReport.compareModel.hiddenDim}
                         </div>
-                        <div className="text-[#94A3B8] tabular-nums">
+                        <div className="text-text-muted tabular-nums">
                           {compatReport.compareModel.isMoE
                             ? `${compatReport.compareModel.expertsPerLayer}E × ${compatReport.compareModel.ffnDim}`
                             : `Dense ${compatReport.compareModel.ffnDim}`}
@@ -1104,7 +1104,7 @@ export function MoEExpertEvaluatorPanel({
                       {compatReport.guidanceNotes.map((note, idx) => (
                         <div
                           key={idx}
-                          className="text-[10px] text-[#CBD5E1] leading-snug flex items-start gap-1.5"
+                          className="text-[10px] text-text-on-tint leading-snug flex items-start gap-1.5"
                         >
                           <ArrowRight className="w-3 h-3 text-text-muted shrink-0 mt-0.5" />
                           <span>{note}</span>
@@ -1119,10 +1119,10 @@ export function MoEExpertEvaluatorPanel({
               {swapConfidence && (() => {
                 const cs = confidenceStyle(swapConfidence.confidenceLevel);
                 return (
-                  <div className={`p-3 rounded border ${cs.border} bg-[#0B0F17] space-y-2.5`}>
+                  <div className={`p-3 rounded border ${cs.border} bg-surface-deep space-y-2.5`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                           Heuristic Pre-Flight Compatibility Index (Unvalidated)
                         </div>
                         <div className="flex items-baseline gap-1.5 font-mono mt-0.5">
@@ -1154,11 +1154,11 @@ export function MoEExpertEvaluatorPanel({
                               window.setTimeout(() => setCopiedReport(false), 1800);
                             }
                           }}
-                          className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[9px] font-mono text-[#CBD5E1] flex items-center gap-1 cursor-pointer"
+                          className="px-1.5 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-[9px] font-mono text-text-on-tint flex items-center gap-1 cursor-pointer"
                           title="Copy Swap Confidence JSON Report"
                         >
                           {copiedReport ? (
-                            <Check className="w-2.5 h-2.5 text-[#34D399]" />
+                            <Check className="w-2.5 h-2.5 text-status-nominal-bright" />
                           ) : (
                             <ClipboardCopy className="w-2.5 h-2.5" />
                           )}
@@ -1167,7 +1167,7 @@ export function MoEExpertEvaluatorPanel({
                       </div>
                     </div>
 
-                    <div className="w-full h-1.5 rounded-xs bg-[#1E293B] overflow-hidden">
+                    <div className="w-full h-1.5 rounded-xs bg-surface-hover overflow-hidden">
                       <div
                         className={`h-full transition-all ${cs.bar}`}
                         style={{ width: `${swapConfidence.swapConfidenceScore}%` }}
@@ -1180,22 +1180,22 @@ export function MoEExpertEvaluatorPanel({
 
                     <div
                       data-testid="swap-confidence-methodology-disclaimer"
-                      className="px-2 py-1.5 rounded border border-[#F59E0B]/35 bg-[#1C160D] text-[10px] text-[#FDE68A] leading-snug"
+                      className="px-2 py-1.5 rounded border border-accent-amber/35 bg-surface-amber text-[10px] text-accent-amber-soft leading-snug"
                     >
                       {swapConfidence.methodologyDisclaimer}
                     </div>
 
                     {/* Structural vs Submatrix Probe Sub-Scores */}
                     <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular-nums">
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle flex items-center justify-between">
-                        <span className="text-[#94A3B8]">Shape / Arch</span>
-                        <span className="font-bold text-[#F8FAFC]">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle flex items-center justify-between">
+                        <span className="text-text-muted">Shape / Arch</span>
+                        <span className="font-bold text-text-bright">
                           {swapConfidence.structuralScore}/100
                         </span>
                       </div>
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle flex items-center justify-between">
-                        <span className="text-[#94A3B8]">Submatrix Probe</span>
-                        <span className="font-bold text-[#D8B4FE]">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle flex items-center justify-between">
+                        <span className="text-text-muted">Submatrix Probe</span>
+                        <span className="font-bold text-accent-violet-soft">
                           {swapConfidence.latentAlignmentScore}/100
                         </span>
                       </div>
@@ -1203,27 +1203,27 @@ export function MoEExpertEvaluatorPanel({
 
                     {/* Live Latent Space Probe Telemetry */}
                     <div className="grid grid-cols-4 gap-1 font-mono text-[9px] tabular-nums">
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle">
                         <div className="text-text-muted">Latent Cos</div>
-                        <div className="text-[11px] font-bold text-[#22D3EE] mt-0.5">
+                        <div className="text-[11px] font-bold text-accent-cyan-bright mt-0.5">
                           {swapConfidence.latentMetrics.latentCosine.toFixed(2)}
                         </div>
                       </div>
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle">
                         <div className="text-text-muted">Subspace</div>
-                        <div className="text-[11px] font-bold text-[#F8FAFC] mt-0.5">
+                        <div className="text-[11px] font-bold text-text-bright mt-0.5">
                           {swapConfidence.latentMetrics.residualSubspaceRetentionPct}%
                         </div>
                       </div>
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle">
                         <div className="text-text-muted">Sign Match</div>
-                        <div className="text-[11px] font-bold text-[#CBD5E1] mt-0.5">
+                        <div className="text-[11px] font-bold text-text-on-tint mt-0.5">
                           {swapConfidence.latentMetrics.signAgreementPct}%
                         </div>
                       </div>
-                      <div className="p-1.5 rounded bg-[#101521] border border-border-subtle">
+                      <div className="p-1.5 rounded bg-surface border border-border-subtle">
                         <div className="text-text-muted">RMS Ratio</div>
-                        <div className="text-[11px] font-bold text-[#F59E0B] mt-0.5">
+                        <div className="text-[11px] font-bold text-accent-amber mt-0.5">
                           {swapConfidence.latentMetrics.latentNormRatio.toFixed(2)}×
                         </div>
                       </div>
@@ -1231,22 +1231,22 @@ export function MoEExpertEvaluatorPanel({
 
                     {/* Latent Space Mismatch Flags */}
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-text-muted">
                         <span>Latent Mismatch Flags</span>
                         <span className="tabular-nums">
                           {swapConfidence.criticalFlagCount > 0 && (
-                            <span className="text-[#FDA4AF] mr-2">
+                            <span className="text-status-hazard-soft mr-2">
                               {swapConfidence.criticalFlagCount} critical
                             </span>
                           )}
                           {swapConfidence.warningFlagCount > 0 && (
-                            <span className="text-[#FDE68A]">
+                            <span className="text-accent-amber-soft">
                               {swapConfidence.warningFlagCount} warn
                             </span>
                           )}
                           {swapConfidence.criticalFlagCount === 0 &&
                             swapConfidence.warningFlagCount === 0 && (
-                              <span className="text-[#34D399]">0 risks</span>
+                              <span className="text-status-nominal-bright">0 risks</span>
                             )}
                         </span>
                       </div>
@@ -1259,20 +1259,20 @@ export function MoEExpertEvaluatorPanel({
                             key={flag.id}
                             className={`p-2 rounded border space-y-1 ${
                               isCrit
-                                ?'border-[#F43F5E]/50 bg-[#1B1016]'
+                                ?'border-status-hazard/50 bg-surface-hazard'
                                 : isWarn
-                                  ? 'border-[#F59E0B]/40 bg-[#181510]'
-                                  : 'border-[#10B981]/35 bg-[#0D1A18]'
+                                  ? 'border-accent-amber/40 bg-surface-amber'
+                                  : 'border-status-nominal/35 bg-surface-nominal'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5 font-mono text-[10px]">
                               <span
                                 className={`font-semibold flex items-center gap-1 ${
                                   isCrit
-                                    ?'text-[#FDA4AF]'
+                                    ?'text-status-hazard-soft'
                                     : isWarn
-                                      ? 'text-[#FDE68A]'
-                                      : 'text-[#6EE7B7]'
+                                      ? 'text-accent-amber-soft'
+                                      : 'text-status-nominal-soft'
                                 }`}
                               >
                                 {isCrit ? (
@@ -1287,19 +1287,19 @@ export function MoEExpertEvaluatorPanel({
                               <span
                                 className={`text-[8px] uppercase px-1 py-0.5 rounded border shrink-0 ${
                                   isCrit
-                                    ?'text-[#FDA4AF] border-[#F43F5E]/50'
+                                    ?'text-status-hazard-soft border-status-hazard/50'
                                     : isWarn
-                                      ? 'text-[#FDE68A] border-[#F59E0B]/45'
-                                      : 'text-[#6EE7B7] border-[#10B981]/45'
+                                      ? 'text-accent-amber-soft border-accent-amber/45'
+                                      : 'text-status-nominal-soft border-status-nominal/45'
                                 }`}
                               >
                                 {flag.severity}
                               </span>
                             </div>
-                            <div className="text-[10px] text-[#CBD5E1] leading-snug">
+                            <div className="text-[10px] text-text-on-tint leading-snug">
                               {flag.detail}
                             </div>
-                            <div className="text-[9px] font-mono text-[#94A3B8] leading-snug">
+                            <div className="text-[9px] font-mono text-text-muted leading-snug">
                               Mitigation: {flag.mitigation}
                             </div>
                           </div>
@@ -1324,18 +1324,18 @@ export function MoEExpertEvaluatorPanel({
                               }}
                               className={`p-1.5 rounded border text-center cursor-pointer transition-colors ${
                                 anc.targetLayerIndex === selectedLayer
-                                  ? 'border-[#06B6D4] bg-[#141B29]'
-                                  : 'border-control-border bg-[#101521] hover:border-control-border-hover'
+                                  ? 'border-accent-cyan bg-surface-elevated'
+                                  : 'border-control-border bg-surface hover:border-control-border-hover'
                               }`}
                             >
-                              <div className="text-[#94A3B8]">L{anc.targetLayerIndex}</div>
+                              <div className="text-text-muted">L{anc.targetLayerIndex}</div>
                               <div
                                 className={`text-[11px] font-bold ${
                                   anc.riskLevel ==='low'
-                                    ? 'text-[#34D399]'
+                                    ? 'text-status-nominal-bright'
                                     : anc.riskLevel === 'moderate'
-                                      ? 'text-[#FDE68A]'
-                                      : 'text-[#FDA4AF]'
+                                      ? 'text-accent-amber-soft'
+                                      : 'text-status-hazard-soft'
                                 }`}
                               >
                                 {anc.confidenceScore}
@@ -1350,8 +1350,8 @@ export function MoEExpertEvaluatorPanel({
               })()}
 
               {/* 6-Factor Architecture Score Breakdown */}
-              <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+              <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                   6-Factor Compatibility Breakdown
                 </div>
                 <div className="space-y-1.5 font-mono text-[10px]">
@@ -1390,22 +1390,22 @@ export function MoEExpertEvaluatorPanel({
                     const pct = Math.max(0, Math.min(100, (item.val / item.max) * 100));
                     return (
                       <div key={item.label} className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[#CBD5E1]">
+                        <div className="flex items-center justify-between text-text-on-tint">
                           <span>{item.label}</span>
-                          <span className="tabular-nums text-[#94A3B8]">
+                          <span className="tabular-nums text-text-muted">
                             {item.val} / {item.max}
                           </span>
                         </div>
-                        <div className="h-1.5 rounded-xs bg-[#1E293B] overflow-hidden">
+                        <div className="h-1.5 rounded-xs bg-surface-hover overflow-hidden">
                           <div
                             className={`h-full ${
                               pct >= 80
-                                ?'bg-[#10B981]'
+                                ?'bg-status-nominal'
                                 : pct >= 55
-                                  ? 'bg-[#06B6D4]'
+                                  ? 'bg-accent-cyan'
                                   : pct >= 35
-                                    ? 'bg-[#F59E0B]'
-                                    : 'bg-[#F43F5E]'
+                                    ? 'bg-accent-amber'
+                                    : 'bg-status-hazard'
                             }`}
                             style={{ width: `${pct}%` }}
                           />
@@ -1418,19 +1418,19 @@ export function MoEExpertEvaluatorPanel({
 
               {/* Interactive Layer-Pair Inspector & Component Guide */}
               {activePairResult && (
-                <div className="p-3 rounded border border-border-subtle bg-[#101521] space-y-2.5">
+                <div className="p-3 rounded border border-border-subtle bg-surface space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#22D3EE]">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-accent-cyan-bright">
                       Layer Pair Safety Guide
                     </span>
-                    <span className="text-xs font-mono font-bold tabular-nums text-[#F8FAFC]">
+                    <span className="text-xs font-mono font-bold tabular-nums text-text-bright">
                       Score {activePairResult.architectureScore}/100
                     </span>
                   </div>
 
                   {/* Custom Pair Selector */}
                   <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
-                    <label className="control-shell flex items-center justify-between bg-[#0B0F17] border rounded px-2 py-1">
+                    <label className="control-shell flex items-center justify-between bg-surface-deep border rounded px-2 py-1">
                       <span className="text-text-muted">Active L</span>
                       <input
                         type="number"
@@ -1447,10 +1447,10 @@ export function MoEExpertEvaluatorPanel({
                             onSelectExpert(clamped, selectedExpert);
                           }
                         }}
-                        className="w-12 bg-transparent text-right text-[#F8FAFC] tabular-nums"
+                        className="w-12 bg-transparent text-right text-text-bright tabular-nums"
                       />
                     </label>
-                    <label className="control-shell flex items-center justify-between bg-[#0B0F17] border rounded px-2 py-1">
+                    <label className="control-shell flex items-center justify-between bg-surface-deep border rounded px-2 py-1">
                       <span className="text-text-muted">Compare L</span>
                       <input
                         type="number"
@@ -1467,7 +1467,7 @@ export function MoEExpertEvaluatorPanel({
                             setCustomCompareLayer(clamped);
                           }
                         }}
-                        className="w-12 bg-transparent text-right text-[#D8B4FE] tabular-nums"
+                        className="w-12 bg-transparent text-right text-accent-violet-soft tabular-nums"
                       />
                     </label>
                   </div>
@@ -1479,15 +1479,15 @@ export function MoEExpertEvaluatorPanel({
                       return (
                         <div
                           key={c.component}
-                          className="p-2 rounded bg-[#0B0F17] border border-border-subtle space-y-0.5"
+                          className="p-2 rounded bg-surface-deep border border-border-subtle space-y-0.5"
                         >
                           <div className="flex items-center justify-between font-mono text-[10px]">
-                            <span className="font-semibold text-[#E2E8F0]">{c.component}</span>
+                            <span className="font-semibold text-text-primary">{c.component}</span>
                             <span className={`uppercase px-1.5 py-0.5 rounded border text-[9px] ${cs.text} ${cs.border} ${cs.bg}`}>
                               {cs.shortLabel}
                             </span>
                           </div>
-                          <div className="text-[10px] text-[#94A3B8] leading-snug">{c.note}</div>
+                          <div className="text-[10px] text-text-muted leading-snug">{c.note}</div>
                         </div>
                       );
                     })}
@@ -1511,7 +1511,7 @@ export function MoEExpertEvaluatorPanel({
                           alpha: activePairResult.recommendedAlpha || 0.55,
                         })
                       }
-                      className="w-full py-2 px-2.5 rounded bg-[#A855F7]/20 hover:bg-[#A855F7]/30 border border-[#A855F7]/50 text-[#E9D5FF] text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full py-2 px-2.5 rounded bg-accent-violet/20 hover:bg-accent-violet/30 border border-accent-violet/50 text-accent-violet-soft text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <GitMerge className="w-3.5 h-3.5" />
                       <span>
@@ -1526,7 +1526,7 @@ export function MoEExpertEvaluatorPanel({
               {/* All-Layers Swap & Interpolation Guide */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-1 flex-wrap">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                     Layer Swap Guide ({compatReport.layers.length}L)
                   </span>
                   <ToggleGroup ariaLabel="Filter layer compatibility verdicts" className="flex items-center gap-1 text-[9px] font-mono">
@@ -1544,8 +1544,8 @@ export function MoEExpertEvaluatorPanel({
                         onClick={() => setCompatFilter(f.id)}
                         className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                           compatFilter === f.id
-                            ? 'bg-[#141B29] border-[#A855F7]/50 text-[#F8FAFC]'
-                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                            ? 'bg-surface-elevated border-accent-violet/50 text-text-bright'
+                            : 'bg-surface-deep border-control-border hover:border-control-border-hover text-text-muted'
                         }`}
                       >
                         {f.label}
@@ -1568,26 +1568,26 @@ export function MoEExpertEvaluatorPanel({
                         }}
                         className={`w-full text-left px-2.5 py-1.5 rounded border font-mono text-[10px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           isCurrent
-                            ? 'bg-[#141B29] border-[#06B6D4]/55'
-                            : 'bg-[#0B0F17] border-control-border hover:border-control-border-hover'
+                            ? 'bg-surface-elevated border-accent-cyan/55'
+                            : 'bg-surface-deep border-control-border hover:border-control-border-hover'
                         }`}
                       >
                         <div className="flex items-center gap-1.5 tabular-nums">
                           {layer.verdict === 'direct_swap' ? (
-                            <CheckCircle2 className="w-3 h-3 text-[#10B981] shrink-0" />
+                            <CheckCircle2 className="w-3 h-3 text-status-nominal shrink-0" />
                           ) : layer.verdict === 'incompatible' ? (
-                            <AlertTriangle className="w-3 h-3 text-[#F43F5E] shrink-0" />
+                            <AlertTriangle className="w-3 h-3 text-status-hazard shrink-0" />
                           ) : (
-                            <GitCompareArrows className="w-3 h-3 text-[#A855F7] shrink-0" />
+                            <GitCompareArrows className="w-3 h-3 text-accent-violet shrink-0" />
                           )}
-                          <span className="text-[#F8FAFC] font-semibold">
+                          <span className="text-text-bright font-semibold">
                             blk.{layer.targetLayerIndex}
                           </span>
                           <span className="text-text-muted">↔</span>
-                          <span className="text-[#D8B4FE]">blk.{layer.compareLayerIndex}</span>
+                          <span className="text-accent-violet-soft">blk.{layer.compareLayerIndex}</span>
                         </div>
                         <div className="flex items-center gap-2 tabular-nums">
-                          <span className="text-[#CBD5E1] font-semibold">{layer.architectureScore}</span>
+                          <span className="text-text-on-tint font-semibold">{layer.architectureScore}</span>
                           <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded border ${ls.text} ${ls.border} ${ls.bg}`}>
                             {ls.shortLabel}
                           </span>

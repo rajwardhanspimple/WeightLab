@@ -22,10 +22,10 @@ export interface InlineAlertProps {
 }
 
 const SEVERITY_CLASSES: Record<InlineAlertSeverity, string> = {
-  error: 'bg-[#F43F5E]/15 border-[#F43F5E]/50 text-[#FDA4AF]',
-  warning: 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FDE68A]',
-  info: 'bg-[#06B6D4]/10 border-[#06B6D4]/40 text-[#A5F3FC]',
-  success: 'bg-[#10B981]/10 border-[#10B981]/50 text-[#6EE7B7]',
+  error: 'bg-status-hazard/15 border-status-hazard/50 text-status-hazard-soft',
+  warning: 'bg-accent-amber/10 border-accent-amber/40 text-accent-amber-soft',
+  info: 'bg-accent-cyan/10 border-accent-cyan/40 text-accent-cyan-soft',
+  success: 'bg-status-nominal/10 border-status-nominal/50 text-status-nominal-soft',
 };
 
 export const InlineAlert: React.FC<InlineAlertProps> = ({

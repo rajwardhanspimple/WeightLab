@@ -19,7 +19,7 @@ export const SkipLinks: React.FC<SkipLinksProps> = ({ targets }) => {
         data-testid="skip-links"
         className="sr-only focus-within:not-sr-only pointer-events-auto"
       >
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-[#22D3EE] bg-[#07090E]/95 p-2 shadow-2xl">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-accent-cyan-bright bg-obsidian/95 p-2 shadow-2xl">
           {targets.map((target) => (
             <a
               key={target.id}
@@ -31,7 +31,7 @@ export const SkipLinks: React.FC<SkipLinksProps> = ({ targets }) => {
                   el.focus();
                 }
               }}
-              className="rounded border border-[#06B6D4]/70 bg-[#0E131D] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] transition-colors hover:bg-[#141B29] focus:bg-[#06B6D4] focus:text-[#07090E] focus:outline-none focus:ring-2 focus:ring-[#F8FAFC] whitespace-nowrap"
+              className="rounded border border-accent-cyan/70 bg-surface px-3 py-1.5 text-xs font-semibold text-text-bright transition-colors hover:bg-surface-elevated focus:bg-accent-cyan focus:text-text-inverse focus:outline-none focus:ring-2 focus:ring-text-bright whitespace-nowrap"
             >
               {target.label}
             </a>

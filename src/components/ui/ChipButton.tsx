@@ -15,8 +15,8 @@ export function ChipButton({
   ...rest
 }: ChipButtonProps) {
   const stateClasses = active
-    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]';
+    ? 'bg-accent-cyan/15 border-accent-cyan/55 text-accent-cyan-bright'
+    : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted hover:text-text-bright hover:bg-surface-hover';
 
   return (
     <button

@@ -22,6 +22,7 @@ import {
   TensorEditorViewMode,
 } from '../core/tensorEditor3DLayout';
 import { TensorRecord } from '../core/types';
+import { useFontReadyRevision } from '../state/useContrastMode';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
@@ -55,27 +56,32 @@ function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
   }
 }
 
+function drawEditorGlyphAtlasCanvas(canvas: HTMLCanvasElement): void {
+  const cellW = 102;
+  const cellH = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 90px "JetBrains Mono", ui-monospace, "Fira Code", Consolas, monospace';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
+  ctx.shadowBlur = 4;
+  for (let i = 0; i < GLYPH_ATLAS_COUNT; i++) {
+    const ch = GLYPH_ATLAS_CHARS[i];
+    if (ch === ' ') continue;
+    ctx.fillText(ch, i * cellW + cellW * 0.5, cellH * 0.52);
+  }
+}
+
 function createEditorGlyphAtlas(maxAnisotropy: number): THREE.CanvasTexture {
   const cellW = 102;
   const cellH = 128;
   const canvas = document.createElement('canvas');
   canvas.width = cellW * GLYPH_ATLAS_COUNT;
   canvas.height = cellH;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 90px ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
-    ctx.shadowBlur = 4;
-    for (let i = 0; i < GLYPH_ATLAS_COUNT; i++) {
-      const ch = GLYPH_ATLAS_CHARS[i];
-      if (ch === ' ') continue;
-      ctx.fillText(ch, i * cellW + cellW * 0.5, cellH * 0.52);
-    }
-  }
+  drawEditorGlyphAtlasCanvas(canvas);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -102,11 +108,11 @@ function createEditorLabelSprite(
     ctx.textAlign = centered ? 'center' : 'left';
     ctx.textBaseline = 'middle';
     const x = centered ? canvas.width * 0.5 : 14;
-    ctx.font = '700 28px ui-monospace, "JetBrains Mono", Consolas, monospace';
+    ctx.font = '700 28px "JetBrains Mono", ui-monospace, Consolas, monospace';
     ctx.fillStyle = isHighlight ? '#22D3EE' : '#94A3B8';
     ctx.fillText(title, x, 34, canvas.width - 28);
 
-    ctx.font = '500 21px ui-monospace, "JetBrains Mono", Consolas, monospace';
+    ctx.font = '500 21px "JetBrains Mono", ui-monospace, Consolas, monospace';
     const mutedTextColor =
       (typeof document !== 'undefined'
         ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
@@ -170,7 +176,7 @@ const EDITOR_FRAGMENT_SHADER = /* glsl */ `
 
 export const Scene3DTensorEditor:React.FC<Scene3DTensorEditorProps>=(props)=>{
  const {tensor,resolvedDtype,selectedCell,selectedOuterIndex,rawBytes}=props;const byte=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);
- if(byte===null||tensor.wmapTile)return <div data-testid="scene-3d-tensor-editor-unavailable" className="w-full h-full flex items-center justify-center bg-[#07090E] p-5 text-[#CBD5E1] font-mono"><div className="max-w-md space-y-3"><div className="text-sm text-[#F8FAFC]">Selected physical coordinate unavailable</div><p className="text-xs break-all">{tensor.name} · outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}]</p><p className="text-xs">{rawBytes.length.toLocaleString()} own loaded bytes / {tensor.byteLength.toLocaleString()} original declared bytes. No complete own block; no byte or neighboring coordinate is selected. Choose an available explicit cell or load the original source.</p><button type="button" onClick={props.onBackToFullModel} className="bg-[#141B29] border border-[#06B6D4] rounded px-3 py-2 text-xs text-[#22D3EE]">Back to 3D Model</button></div></div>;
+ if(byte===null||tensor.wmapTile)return <div data-testid="scene-3d-tensor-editor-unavailable" className="w-full h-full flex items-center justify-center bg-obsidian p-5 text-text-on-tint font-mono"><div className="max-w-md space-y-3"><div className="text-sm text-text-bright">Selected physical coordinate unavailable</div><p className="text-xs break-all">{tensor.name} · outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}]</p><p className="text-xs">{rawBytes.length.toLocaleString()} own loaded bytes / {tensor.byteLength.toLocaleString()} original declared bytes. No complete own block; no byte or neighboring coordinate is selected. Choose an available explicit cell or load the original source.</p><button type="button" onClick={props.onBackToFullModel} className="bg-surface-elevated border border-accent-cyan rounded px-3 py-2 text-xs text-accent-cyan-bright">Back to 3D Model</button></div></div>;
  return <ActualTensorByteEditor key={tensor.name+":"+resolvedDtype} {...props}/>;
 };
 const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
@@ -190,6 +196,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   onBackToFullModel,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const fontRevision = useFontReadyRevision();
   const [viewMode, setViewMode] = useState<TensorEditorViewMode>('all-binary-hex');
   const [clickMode, setClickMode] = useState<'inspect' | 'flip'>('inspect');
   const [selectedByteIndex, setSelectedByteIndex] = useState<number>(() =>
@@ -422,6 +429,15 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     };
 
     controls.addEventListener('change', requestRender);
+
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (disposed) return;
+        drawEditorGlyphAtlasCanvas(atlasTex.image as HTMLCanvasElement);
+        atlasTex.needsUpdate = true;
+        requestRender();
+      });
+    }
 
     const setCameraPreset = (preset: 'iso' | 'front' | 'top') => {
       if (preset === 'front') {
@@ -774,7 +790,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     }
 
     requestRender();
-  }, [sceneData]);
+  }, [sceneData, fontRevision]);
 
   const handleApplyHex = (e: React.FormEvent) => {
     e.preventDefault();
@@ -885,18 +901,18 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           <button
             type="button"
             onClick={onBackToFullModel}
-            className="pointer-events-auto px-2 py-1.5 rounded bg-[#0E131D] hover:bg-[#141B29] border border-[#06B6D4]/60 text-[#22D3EE] text-[10px] font-mono font-medium flex items-center gap-1 shrink-0 cursor-pointer"
+            className="pointer-events-auto px-2 py-1.5 rounded bg-surface hover:bg-surface-elevated border border-accent-cyan/60 text-accent-cyan-bright text-[10px] font-mono font-medium flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to 3D Model
           </button>
 
-          <div className="bg-[#0E131D] border border-border-subtle rounded px-2 py-1 text-[10px] font-mono text-[#94A3B8] min-w-0">
-            <div className="text-[#F8FAFC] font-semibold flex items-center gap-1 truncate">
-              <Code2 className="w-3 h-3 text-[#F59E0B] shrink-0" />
+          <div className="bg-surface border border-border-subtle rounded px-2 py-1 text-[10px] font-mono text-text-muted min-w-0">
+            <div className="text-text-bright font-semibold flex items-center gap-1 truncate">
+              <Code2 className="w-3 h-3 text-accent-amber shrink-0" />
               <span className="truncate">{tensor.name}</span>
               <span className="text-text-muted" aria-hidden="true">·</span>
-              <span className="text-[#22D3EE] shrink-0">{resolvedDtype}</span>
+              <span className="text-accent-cyan-bright shrink-0">{resolvedDtype}</span>
             </div>
             <div className="text-[9.5px] text-text-muted mt-0.5 truncate tabular-nums">
               {sceneData.totalBytes.toLocaleString()} own loaded / {tensor.byteLength.toLocaleString()} original B ·{' '}
@@ -907,16 +923,16 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         </div>
 
         {/* Right Byte Disassembly Readout */}
-        <div className="bg-[#0E131D] border border-border-subtle rounded px-2 py-1 text-[10px] font-mono max-w-[290px] shrink-0">
-          <div className="flex items-center justify-between gap-2 text-[#F8FAFC]">
+        <div className="bg-surface border border-border-subtle rounded px-2 py-1 text-[10px] font-mono max-w-[290px] shrink-0">
+          <div className="flex items-center justify-between gap-2 text-text-bright">
             <span className="truncate font-semibold">{byteDesc.roleLabel}</span>
-            <span className={byteDesc.isModified ? 'text-[#F59E0B] shrink-0' : 'text-[#22D3EE] shrink-0'}>
+            <span className={byteDesc.isModified ? 'text-accent-amber shrink-0' : 'text-accent-cyan-bright shrink-0'}>
               0x{byteDesc.hex}
             </span>
           </div>
-          <div className="text-[#94A3B8] text-[9.5px] mt-0.5 truncate tabular-nums">
+          <div className="text-text-muted text-[9.5px] mt-0.5 truncate tabular-nums">
             {bytecodeLine}
-            <div className="text-[#22D3EE]" data-testid="physical-byte-cell-address">Current physical outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}] · B#{byteDesc.byteIndex}</div>
+            <div className="text-accent-cyan-bright" data-testid="physical-byte-cell-address">Current physical outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}] · B#{byteDesc.byteIndex}</div>
           </div>
           {hoveredInfo && (
             <div className="text-text-muted text-[9.5px] mt-0.5 tabular-nums">
@@ -929,17 +945,17 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       </div>
 
       {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
+        <div className="absolute inset-0 flex items-center justify-center bg-obsidian/90 text-xs font-mono text-accent-amber">
           WebGL context lost — awaiting browser restore...
         </div>
       )}
 
       {/* Bottom 2-Row Compact 3D Binary & Code Editor Dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-surface border border-border-subtle rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
         {/* Row 1: 3D View Controls, Click-to-Flip Toggle & Slice Pager */}
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono flex-wrap">
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5" role="group" aria-label="3D tensor editor code view">
+            <div className="flex items-center gap-0.5 bg-obsidian border border-border-subtle rounded p-0.5" role="group" aria-label="3D tensor editor code view">
               {(
                 [
                   { id: 'all-binary-hex', label: 'Bin+Hex' },
@@ -953,8 +969,8 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                   onClick={() => setViewMode(m.id)}
                   className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
                     viewMode === m.id
-                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ?'bg-accent-cyan/20 text-accent-cyan-bright'
+                      : 'text-text-muted hover:text-text-bright'
                   }`}
                 >
                   {m.label}
@@ -962,14 +978,14 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-0.5 bg-[#07090E] border border-border-subtle rounded p-0.5" role="group" aria-label="3D click behavior">
+            <div className="flex items-center gap-0.5 bg-obsidian border border-border-subtle rounded p-0.5" role="group" aria-label="3D click behavior">
               <button
                 type="button"
                 onClick={() => setClickMode('inspect')}
                 className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer ${
                   clickMode ==='inspect'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-accent-cyan/20 text-accent-cyan-bright'
+                    : 'text-text-muted hover:text-text-bright'
                 }`}
                 title="Click any 3D bit or hex byte to inspect it"
               >
@@ -982,8 +998,8 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                 onClick={() => setClickMode('flip')}
                 className={`px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
                   clickMode ==='flip'
-                    ? 'bg-[#F59E0B]/25 text-[#FBBF24]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-accent-amber/25 text-accent-amber'
+                    : 'text-text-muted hover:text-text-bright'
                 }`}
                 title="Click directly on any 0 or 1 in the 3D model to flip that bit live"
               >
@@ -994,17 +1010,17 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5">
+            <div className="flex items-center gap-1 bg-obsidian border border-border-subtle rounded px-1 py-0.5">
               <button
                 type="button"
                 onClick={() => jumpSlice(-1)}
                 disabled={sceneData.activeSliceIndex <= 0}
                 aria-label="Previous memory slice"
-                className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                className="p-0.5 text-text-muted hover:text-text-bright disabled:opacity-30 cursor-pointer"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
-              <span className="text-[#E2E8F0] px-1 tabular-nums">
+              <span className="text-text-primary px-1 tabular-nums">
                 Slice {sceneData.activeSliceIndex + 1}/{sceneData.sliceCount}
               </span>
               <button
@@ -1012,7 +1028,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                 onClick={() => jumpSlice(1)}
                 disabled={sceneData.activeSliceIndex >= sceneData.sliceCount - 1}
                 aria-label="Next memory slice"
-                className="p-0.5 text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-30 cursor-pointer"
+                className="p-0.5 text-text-muted hover:text-text-bright disabled:opacity-30 cursor-pointer"
               >
                 <ChevronRight className="w-3 h-3" />
               </button>
@@ -1021,14 +1037,14 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             <button
               type="button"
               onClick={() => sceneApiRef.current?.setCameraPreset('front')}
-              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="px-1.5 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
             >
               Front
             </button>
             <button
               type="button"
               onClick={() => sceneApiRef.current?.setCameraPreset('iso')}
-              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] flex items-center gap-0.5 cursor-pointer"
+              className="px-1.5 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary flex items-center gap-0.5 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               Iso
@@ -1039,8 +1055,8 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         {/* Row 2: Direct Live 8-Bit Switches + Hex Bytecode Patch + Decoded Float Editor */}
         <div className="flex items-center gap-2 pt-1 border-t border-border-subtle text-[10px] font-mono flex-wrap">
           <div className="flex items-center gap-1">
-            <Binary className="w-3 h-3 text-[#06B6D4] shrink-0" />
-            <span className="text-[#94A3B8] tabular-nums">B#{byteDesc.byteIndex}</span>
+            <Binary className="w-3 h-3 text-accent-cyan shrink-0" />
+            <span className="text-text-muted tabular-nums">B#{byteDesc.byteIndex}</span>
             <div className="flex items-center gap-0.5" role="group" aria-label="Live byte binary bits">
               {byteDesc.bits.split('').map((bitChar, idx) => {
                 const bitLabel = `b${7 - idx}`;
@@ -1058,10 +1074,10 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
                     }}
                     className={`w-6 h-6 rounded border text-[11px] font-bold flex flex-col items-center justify-center leading-none transition-colors cursor-pointer disabled:opacity-40 ${
                       isSel
-                        ?'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
+                        ?'border-accent-amber bg-accent-amber/20 text-accent-amber-soft'
                         : isOne
-                          ? 'border-[#06B6D4]/60 bg-[#06B6D4]/15 text-[#22D3EE] hover:bg-[#06B6D4]/30'
-                          : 'border-control-border bg-[#07090E] text-text-muted hover:text-[#E2E8F0] hover:border-control-border-hover'
+                          ? 'border-accent-cyan/60 bg-accent-cyan/15 text-accent-cyan-bright hover:bg-accent-cyan/30'
+                          : 'border-control-border bg-obsidian text-text-muted hover:text-text-primary hover:border-control-border-hover'
                     }`}
                     title={`Click to flip ${bitLabel} (${bitChar} → ${isOne ? '0' : '1'})`}
                   >
@@ -1072,10 +1088,10 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
             </div>
           </div>
 
-          <span className="w-px h-5 bg-[#1E293B] shrink-0" />
+          <span className="w-px h-5 bg-surface-hover shrink-0" />
 
           <form onSubmit={handleApplyHex} className="flex items-center gap-1">
-            <label className="text-[#94A3B8]" htmlFor="editor-3d-hex-input">
+            <label className="text-text-muted" htmlFor="editor-3d-hex-input">
               Hex 0x
             </label>
             <input
@@ -1085,21 +1101,21 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly}
               value={hexDraft}
               onChange={(e) => setHexDraft(e.target.value.toUpperCase())}
-              className="w-9 px-1 py-0.5 rounded bg-[#07090E] border border-control-border hover:border-control-border-hover text-[#34D399] text-center uppercase focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-9 px-1 py-0.5 rounded bg-obsidian border border-control-border hover:border-control-border-hover text-status-nominal-bright text-center uppercase focus:border-accent-cyan disabled:opacity-40"
             />
             <button
               type="submit"
               disabled={isReadOnly}
-              className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] cursor-pointer disabled:opacity-40"
+              className="px-1.5 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary cursor-pointer disabled:opacity-40"
             >
               Patch
             </button>
           </form>
 
-          <span className="w-px h-5 bg-[#1E293B] shrink-0" />
+          <span className="w-px h-5 bg-surface-hover shrink-0" />
 
           <form onSubmit={handleApplyFloat} className="flex items-center gap-1">
-            <label className="text-[#94A3B8]" htmlFor="editor-3d-float-input">
+            <label className="text-text-muted" htmlFor="editor-3d-float-input">
               Selected w[{selectedOuterIndex},{selectedCell.row},{selectedCell.col}]
             </label>
             <input
@@ -1108,12 +1124,12 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
               disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
               value={floatDraft}
               onChange={(e) => setFloatDraft(e.target.value)}
-              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-control-border hover:border-control-border-hover text-[#E2E8F0] tabular-nums focus:border-[#06B6D4] disabled:opacity-40"
+              className="w-20 px-1.5 py-0.5 rounded bg-obsidian border border-control-border hover:border-control-border-hover text-text-primary tabular-nums focus:border-accent-cyan disabled:opacity-40"
             />
             <button
               type="submit"
               disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
-              className="px-1.5 py-0.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] cursor-pointer disabled:opacity-40"
+              className="px-1.5 py-0.5 rounded bg-accent-cyan/20 hover:bg-accent-cyan/30 border border-accent-cyan/50 text-accent-cyan-bright cursor-pointer disabled:opacity-40"
             >
               Set
             </button>

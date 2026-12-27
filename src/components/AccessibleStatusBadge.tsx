@@ -139,7 +139,7 @@ export const AccessibleStatusBadge: React.FC<AccessibleStatusBadgeProps> = ({
   return (
     <span
       data-testid={`status-badge-${token.key}`}
-      className={`inline-flex items-center gap-1 rounded border border-[#334155] bg-[#0E131D] font-mono text-[#E2E8F0] whitespace-nowrap ${
+      className={`inline-flex items-center gap-1 rounded border border-border-strong bg-surface font-mono text-text-primary whitespace-nowrap ${
         compact ? 'px-1.5 py-0.5 text-[9.5px]' : 'px-2 py-0.5 text-[10.5px]'
       } ${className}`}
     >

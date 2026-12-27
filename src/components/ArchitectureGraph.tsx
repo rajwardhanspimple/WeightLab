@@ -100,11 +100,11 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
   const svgAriaLabel = `${declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups graph'}: ${nodes.length} nodes, ${declaredGraph ? `${edges.length} declared edges` : 'no execution edges'}`;
 
   return (
-    <div className="relative w-full h-full bg-[#07090E] overflow-hidden flex flex-col" data-testid="architecture-graph">
+    <div className="relative w-full h-full bg-obsidian overflow-hidden flex flex-col" data-testid="architecture-graph">
       {/* Top toolbar inside graph */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
-        <div className="text-[#94A3B8]">
-          <span className="text-[#F8FAFC] font-semibold">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle bg-surface text-[11px] font-mono">
+        <div className="text-text-muted">
+          <span className="text-text-bright font-semibold">
             {declaredGraph ? 'Declared ONNX computation graph' : 'Stored tensor groups · execution unknown'}
           </span>
           <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
@@ -123,7 +123,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             <button
               type="button"
               onClick={() => panBy(PAN_STEP_PX, 0)}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
               aria-label="Pan graph left"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -131,7 +131,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             <button
               type="button"
               onClick={() => panBy(0, PAN_STEP_PX)}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
               aria-label="Pan graph up"
             >
               <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -139,7 +139,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             <button
               type="button"
               onClick={() => panBy(0, -PAN_STEP_PX)}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
               aria-label="Pan graph down"
             >
               <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -147,7 +147,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             <button
               type="button"
               onClick={() => panBy(-PAN_STEP_PX, 0)}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
               aria-label="Pan graph right"
             >
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -156,16 +156,16 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.12, z - 0.15))}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+            className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
             aria-label="Zoom out graph"
           >
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <span className="px-1.5 text-[#94A3B8] tabular-nums">{Math.round(zoom * 100)}%</span>
+          <span className="px-1.5 text-text-muted tabular-nums">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.2, z + 0.15))}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+            className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
             aria-label="Zoom in graph"
           >
             <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
@@ -175,7 +175,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
             onClick={() => {
               fit();
             }}
-            className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] cursor-pointer"
+            className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary cursor-pointer"
             aria-label="Fit graph viewport"
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -190,7 +190,7 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
         role="region"
         aria-label={`${svgAriaLabel}. Use arrow keys to pan, plus or minus to zoom, 0 to fit.`}
         onKeyDown={handleViewportKeyDown}
-        className="relative flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+        className="relative flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-inset"
       >
         <svg
           ref={svgRef}
@@ -314,8 +314,8 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
       </div>
         {/* Bottom tensor selector strip when selected node owns multiple tensors */}
         {activeNode && activeNode.node.tensorNames.length > 1 && (
-          <div className="shrink-0 mx-3 mb-2 mt-1 bg-[#0E131D] border border-border-subtle rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
-            <span className="text-[#94A3B8] shrink-0">{activeNode.node.label}:</span>
+          <div className="shrink-0 mx-3 mb-2 mt-1 bg-surface border border-border-subtle rounded px-3 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
+            <span className="text-text-muted shrink-0">{activeNode.node.label}:</span>
             {activeNode.node.tensorNames.map((tName) => {
               const active = tName === selectedTensorName;
               const mod = modifiedTensorNames.has(tName);
@@ -328,13 +328,13 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
                   onClick={() => onSelectTensor(tName)}
                   className={`px-2 py-0.5 rounded shrink-0 border cursor-pointer ${
                     active
-                      ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
+                      ? 'bg-accent-cyan/20 border-accent-cyan text-text-bright'
+                      : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted hover:text-text-bright'
                   }`}
                 >
                   {tName}
                   {mod && (
-                    <span className="ml-1.5 text-[#FEF3C7] font-semibold">
+                    <span className="ml-1.5 text-accent-amber-soft font-semibold">
                       {VISUAL_ENCODING_TOKENS.modified.glyph} {VISUAL_ENCODING_TOKENS.modified.shortCode}
                     </span>
                   )}

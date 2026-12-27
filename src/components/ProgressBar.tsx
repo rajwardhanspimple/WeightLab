@@ -39,10 +39,10 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       aria-valuenow={clampedValue}
       aria-valuetext={resolvedValueText}
       data-testid={dataTestId}
-      className={`w-full h-1.5 rounded bg-[#141B29] overflow-hidden ${className}`.trim()}
+      className={`w-full h-1.5 rounded bg-surface-elevated overflow-hidden ${className}`.trim()}
     >
       <div
-        className={`h-full bg-[#06B6D4] transition-[width] duration-300 ease-out ${barClassName}`.trim()}
+        className={`h-full bg-accent-cyan transition-[width] duration-300 ease-out ${barClassName}`.trim()}
         style={{ width: `${visualWidthPct}%` }}
       />
     </div>

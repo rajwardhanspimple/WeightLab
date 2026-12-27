@@ -383,7 +383,7 @@ function AppShell() {
   ];
 
   return (
-    <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+    <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-obsidian text-text-bright antialiased">
       <SkipLinks targets={skipTargets} />
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
@@ -402,10 +402,10 @@ function AppShell() {
         <InlineAlert
           severity="error"
           announceMode="none"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-status-hazard/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
+            <AlertTriangle className="w-3.5 h-3.5 text-status-hazard shrink-0" aria-hidden="true" />
             <span className="truncate">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -421,7 +421,7 @@ function AppShell() {
             <IconButton
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
-              className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
+              className="text-status-hazard-soft hover:text-text-bright hover:bg-status-hazard/20"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </IconButton>
@@ -432,15 +432,15 @@ function AppShell() {
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
         {loadingMessage || !model ? (
-          <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
-            <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
+          <div className="flex-1 flex items-center justify-center bg-obsidian px-6">
+            <div className="w-full max-w-lg p-5 rounded bg-surface border border-border-subtle space-y-3.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
+                <span className="text-xs font-semibold text-text-bright">Streaming Model Weights</span>
                 {loadingPercent !== null && (
-                  <span className="text-xs font-mono tabular-nums text-[#22D3EE]">{loadingPercent}%</span>
+                  <span className="text-xs font-mono tabular-nums text-accent-cyan-bright">{loadingPercent}%</span>
                 )}
               </div>
-              <p className="text-xs font-mono text-[#CBD5E1] leading-relaxed break-words">
+              <p className="text-xs font-mono text-text-on-tint leading-relaxed break-words">
                 {loadingMessage ?? 'Initializing WeightLab...'}
               </p>
               <ProgressBar
@@ -454,14 +454,14 @@ function AppShell() {
                 data-testid="model-loading-progressbar"
               />
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[11px] text-[#94A3B8]">
+                <span className="text-[11px] text-text-muted">
                   Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
                 </span>
                 {model && (
                   <button
                     type="button"
                     onClick={cancelActiveLoad}
-                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-medium text-text-primary cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     Cancel
                   </button>
@@ -501,8 +501,8 @@ function AppShell() {
                       tabClassName={(_item, active) =>
                         `px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
-                            : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
+                            ? 'bg-accent-cyan/18 text-accent-cyan-bright border border-accent-cyan/50'
+                            : 'text-text-muted hover:text-text-bright border border-transparent hover:bg-surface-elevated'
                         }`
                       }
                     />
@@ -514,7 +514,7 @@ function AppShell() {
                         aria-label="Colormap palette"
                         value={colormap}
                         onChange={(e) => setColormap(e.target.value as ColormapName)}
-                        className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
+                        className="bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-text-primary focus:border-accent-cyan"
                       >
                         <option value="coolwarm">Coolwarm</option>
                         <option value="cyan_amber">Cyan-Amber</option>
@@ -526,7 +526,7 @@ function AppShell() {
                         disabled={journal.length === 0}
                         title="Undo (Ctrl+Z)"
                         aria-label="Undo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
+                        className="p-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary disabled:opacity-35"
                       >
                         <Undo2 className="w-3.5 h-3.5" />
                       </button>
@@ -536,7 +536,7 @@ function AppShell() {
                         disabled={redoStack.length === 0}
                         title="Redo (Ctrl+Y)"
                         aria-label="Redo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
+                        className="p-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary disabled:opacity-35"
                       >
                         <Redo2 className="w-3.5 h-3.5" />
                       </button>
@@ -561,12 +561,12 @@ function AppShell() {
                   aria-label="Studio visualization canvas"
                   data-testid="studio-center-stage"
                   inert={compactDrawerOpen}
-                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden focus:outline-none"
+                  className="flex-1 min-w-0 flex flex-col bg-obsidian overflow-hidden focus:outline-none"
                 >
                   {studioLens !== 'binary' && (
-                  <div className="px-3.5 py-1.5 border-b border-border-subtle bg-[#0B0F17] flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
+                  <div className="px-3.5 py-1.5 border-b border-border-subtle bg-surface-deep flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
                     <div className="truncate">
-                      <span className="text-[#E2E8F0]">{model.fileName}</span>
+                      <span className="text-text-primary">{model.fileName}</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.formatVersion}</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
@@ -578,25 +578,25 @@ function AppShell() {
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
                       {hydratingTensorName && (
-                        <span className="text-[#22D3EE]">
+                        <span className="text-accent-cyan-bright">
                           Hydrating {hydratingTensorName}…
                         </span>
                       )}
                       {activeTensor && windowedTensors.has(activeTensor.name) && (
-                        <span className="text-[#94A3B8]">
+                        <span className="text-text-muted">
                           {formatBytes(getBaseRawBytes(activeTensor.name)?.byteLength ?? 4 * 1024 * 1024)} window
                         </span>
                       )}
                       {model.isDiskBacked && (
-                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
+                        <span className="text-accent-cyan-bright" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
                       )}
                       {modifiedTensorNames.size > 0 && (
-                        <span className="text-[#F59E0B]">
+                        <span className="text-accent-amber">
                           {modifiedTensorNames.size} tensor{modifiedTensorNames.size === 1 ? '' : 's'} edited
                         </span>
                       )}
                       {model.isReadOnly && (
-                        <span className="text-[#22D3EE]">Standalone .wmap (read-only)</span>
+                        <span className="text-accent-cyan-bright">Standalone .wmap (read-only)</span>
                       )}
                     </div>
                   </div>
@@ -612,7 +612,7 @@ function AppShell() {
                       fallback={
                         <div
                           data-testid="lens-loading"
-                          className="w-full h-full flex items-center justify-center bg-[#07090E] text-xs font-mono text-[#94A3B8]"
+                          className="w-full h-full flex items-center justify-center bg-obsidian text-xs font-mono text-text-muted"
                         >
                           Loading visualization lens...
                         </div>
@@ -787,7 +787,7 @@ function AppShell() {
                 fallback={
                   <div
                     data-testid="workspace-loading"
-                    className="flex-1 flex items-center justify-center bg-[#07090E] text-xs font-mono text-[#94A3B8]"
+                    className="flex-1 flex items-center justify-center bg-obsidian text-xs font-mono text-text-muted"
                   >
                     Loading workspace module...
                   </div>
@@ -913,12 +913,12 @@ function AppShell() {
           data-testid="app-toast"
           className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
             toast.kind ==='error'
-              ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
+              ? 'bg-surface-hazard border-status-hazard/60 text-status-hazard-soft'
               : toast.kind === 'warn'
-                ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
+                ? 'bg-surface-amber border-accent-amber/60 text-accent-amber-soft'
                 : toast.kind === 'success'
-                  ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
-                  : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]'
+                  ? 'bg-surface-nominal border-status-nominal/60 text-status-nominal-soft'
+                  : 'bg-surface border-accent-cyan/50 text-text-primary'
           }`}
         >
           {toast.text}

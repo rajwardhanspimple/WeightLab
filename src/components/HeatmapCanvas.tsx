@@ -561,9 +561,9 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
   }, [colormap]);
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#07090E]" data-testid="heatmap-canvas">
+    <div className="w-full h-full flex flex-col bg-obsidian" data-testid="heatmap-canvas">
       {/* Compact toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border-subtle bg-[#0E131D] text-[11px] font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border-subtle bg-surface text-[11px] font-mono">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -574,8 +574,8 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             }}
             className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer ${
               tool === 'inspect'
-                ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan-bright'
+                : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
             }`}
           >
             <MousePointerClick className="w-3.5 h-3.5" aria-hidden="true" />
@@ -591,8 +591,8 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             }}
             className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               tool === 'slice'
-                ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan-bright'
+                : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
             }`}
           >
             <SquareDashedMousePointer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -605,8 +605,8 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
               onClick={() => setShowSliceBounds((v) => !v)}
               className={`px-2 py-1 rounded flex items-center gap-1 border cursor-pointer ${
                 showSliceBounds
-                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                  : 'bg-[#141B29] border-[#1E293B] text-[#94A3B8]'
+                  ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan-bright'
+                  : 'bg-surface-elevated border-border-subtle text-text-muted'
               }`}
               aria-label="Toggle numeric slice bounds controls"
             >
@@ -615,7 +615,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             </button>
           )}
           {outerSize > 1 && (
-            <label className="flex items-center gap-1.5 text-[#94A3B8] ml-2">
+            <label className="flex items-center gap-1.5 text-text-muted ml-2">
               Outer
               <input
                 type="number"
@@ -628,14 +628,14 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                     outerIndex: Math.max(0, Math.min(outerSize - 1, Number(e.target.value) || 0)),
                   })
                 }
-                className="w-14 bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[#F8FAFC]"
+                className="w-14 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-text-bright"
               />
             </label>
           )}
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-[#94A3B8] tabular-nums">
+          <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-text-muted tabular-nums">
             <span>{formatNumber(minVal, 3)}</span>
             <div className="w-24 h-2.5 rounded-sm border border-border-subtle" style={{ background: legendGradient }} />
             <span>{formatNumber(maxVal, 3)}</span>
@@ -644,16 +644,16 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary"
               aria-label="Zoom out heatmap"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="px-1 text-[#94A3B8] tabular-nums">{Math.round(zoom * 100)}%</span>
+            <span className="px-1 text-text-muted tabular-nums">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary"
               aria-label="Zoom in heatmap"
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -661,7 +661,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
             <button
               type="button"
               onClick={() => setZoom(1)}
-              className="p-1 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0]"
+              className="p-1 rounded bg-surface-elevated hover:bg-surface-hover text-text-primary"
               aria-label="Reset heatmap zoom"
             >
               <Maximize2 className="w-3.5 h-3.5" />
@@ -675,7 +675,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         <div
           role="group"
           aria-label="Slice region numeric bounds"
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#1E293B] bg-[#0B0F17] text-[10.5px] font-mono text-[#94A3B8]"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-border-subtle bg-surface-deep text-[10.5px] font-mono text-text-muted"
         >
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1">
@@ -687,7 +687,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                 max={Math.max(0, rows - 1)}
                 value={selectedRegion.rowStart}
                 onChange={(e) => updateNumericBound('rowStart', e.target.value)}
-                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+                className="w-14 bg-surface-elevated border border-border-subtle rounded px-1.5 py-0.5 text-text-bright tabular-nums"
               />
             </label>
             <label className="flex items-center gap-1">
@@ -699,7 +699,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                 max={Math.max(0, rows - 1)}
                 value={selectedRegion.rowEnd}
                 onChange={(e) => updateNumericBound('rowEnd', e.target.value)}
-                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+                className="w-14 bg-surface-elevated border border-border-subtle rounded px-1.5 py-0.5 text-text-bright tabular-nums"
               />
             </label>
             <label className="flex items-center gap-1">
@@ -711,7 +711,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                 max={Math.max(0, cols - 1)}
                 value={selectedRegion.colStart}
                 onChange={(e) => updateNumericBound('colStart', e.target.value)}
-                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+                className="w-14 bg-surface-elevated border border-border-subtle rounded px-1.5 py-0.5 text-text-bright tabular-nums"
               />
             </label>
             <label className="flex items-center gap-1">
@@ -723,7 +723,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                 max={Math.max(0, cols - 1)}
                 value={selectedRegion.colEnd}
                 onChange={(e) => updateNumericBound('colEnd', e.target.value)}
-                className="w-14 bg-[#141B29] border border-[#1E293B] rounded px-1.5 py-0.5 text-[#F8FAFC] tabular-nums"
+                className="w-14 bg-surface-elevated border border-border-subtle rounded px-1.5 py-0.5 text-text-bright tabular-nums"
               />
             </label>
             <button
@@ -739,13 +739,13 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
                 });
                 setAnnouncement(`Slice reset to full matrix 0 to ${rows - 1} by 0 to ${cols - 1}.`);
               }}
-              className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] cursor-pointer"
+              className="px-2 py-0.5 rounded bg-surface-elevated hover:bg-surface-hover border border-border-subtle text-text-primary cursor-pointer"
             >
               Reset Slice
             </button>
           </div>
           {sliceCornerA && (
-            <span className="text-[#22D3EE]">
+            <span className="text-accent-cyan-bright">
               Corner 1: [{sliceCornerA.row}, {sliceCornerA.col}] · click or press Enter on Corner 2
             </span>
           )}
@@ -771,7 +771,7 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
           aria-roledescription="interactive matrix heatmap"
           aria-label={canvasAriaLabel}
           aria-describedby={instructionsId}
-          className="w-full h-full block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+          className="w-full h-full block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-inset"
           onKeyDown={handleCanvasKeyDown}
           onMouseMove={handleMouseMove}
           onMouseDown={handleMouseDown}
@@ -784,8 +784,8 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
         />
 
         {/* Probe HUD */}
-        <div className="pointer-events-none absolute bottom-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums space-y-1">
-          <div className="text-[10px] text-[#94A3B8]" data-testid="matrix-evidence-coverage">
+        <div className="pointer-events-none absolute bottom-3 left-3 bg-surface border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono tabular-nums space-y-1">
+          <div className="text-[10px] text-text-muted" data-testid="matrix-evidence-coverage">
             {derived
               ? patternScopeLabel(tensor.wmapTile!)
               : `${available.toLocaleString()} / ${declared.toLocaleString()} own matrix positions`}
@@ -804,18 +804,18 @@ export const HeatmapCanvas: React.FC<HeatmapCanvasProps> = ({
           )}
           {hover ? (
             <div className="flex items-center gap-3">
-              <span className="text-[#22D3EE]">
+              <span className="text-accent-cyan-bright">
                 [{hover.row}, {hover.col}]
               </span>
-              <span className="text-[#F8FAFC]">{matrixEvidenceText(hover.val,formatNumber)}{derived?" · pooled mean":""}</span>
+              <span className="text-text-bright">{matrixEvidenceText(hover.val,formatNumber)}{derived?" · pooled mean":""}</span>
               {hover.val!==undefined&&hover.baseVal!==undefined&&Number.isFinite(hover.val)&&Number.isFinite(hover.baseVal)&&Math.abs(hover.val-hover.baseVal)>1e-7&&(
-                <span className="text-[#F59E0B]">
+                <span className="text-accent-amber">
                   Δ {formatNumber(hover.val - hover.baseVal)}
                 </span>
               )}
             </div>
           ) : (
-            <span className="text-[#94A3B8]">
+            <span className="text-text-muted">
               {derived?"Derived tile":"Matrix"} {rows}×{cols} · Selected [{selectedCell.row}, {selectedCell.col}] {!derived?" · Arrows to step · Shift+Arrows or Slice mode for bounds":""}
             </span>
           )}

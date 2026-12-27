@@ -134,21 +134,21 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="ablation-workspace">
+    <div className="flex-1 h-full overflow-y-auto bg-obsidian p-5" data-testid="ablation-workspace">
       <div className="max-w-6xl mx-auto space-y-5">
         <WorkspaceHeader
           title="Layer & Attention-Head Surgical Ablation"
-          icon={<Scissors className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          icon={<Scissors className="w-4 h-4 text-accent-cyan" aria-hidden="true" />}
           subtitle="Zero-ablate or softly attenuate individual attention heads or MLP channels with instant L2-norm feedback and reversible undo."
           actions={
             <div className="flex items-center gap-2.5 text-xs font-mono">
-              <ToggleGroup ariaLabel="Ablation slice axis" className="flex items-center gap-0.5 rounded border border-border-subtle bg-[#141B29] p-0.5">
+              <ToggleGroup ariaLabel="Ablation slice axis" className="flex items-center gap-0.5 rounded border border-border-subtle bg-surface-elevated p-0.5">
                 <ToggleChip
                   pressed={axis === 'rows'}
                   data-testid="ablation-axis-rows"
                   onClick={() => setAxis('rows')}
                   className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                    axis === 'rows' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    axis === 'rows' ? 'bg-accent-cyan/20 text-accent-cyan-bright' : 'text-text-muted hover:text-text-bright'
                   }`}
                 >
                   Rows (Out)
@@ -158,13 +158,13 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                   data-testid="ablation-axis-cols"
                   onClick={() => setAxis('cols')}
                   className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                    axis === 'cols' ? 'bg-[#06B6D4]/20 text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    axis === 'cols' ? 'bg-accent-cyan/20 text-accent-cyan-bright' : 'text-text-muted hover:text-text-bright'
                   }`}
                 >
                   Cols (In)
                 </ToggleChip>
               </ToggleGroup>
-              <label className="flex items-center gap-1.5 text-[#94A3B8]">
+              <label className="flex items-center gap-1.5 text-text-muted">
                 Slices
                 <select
                   value={headCount}
@@ -173,7 +173,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     setHeadCount(next);
                     setSelectedHeads([0]);
                   }}
-                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
+                  className="bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-text-bright"
                 >
                   {headCountOptions.map((n) => (
                     <option key={n} value={n}>
@@ -188,12 +188,12 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Layer × Tensor Selector Matrix */}
-          <div className="lg:col-span-2 bg-[#0E131D] border border-border-subtle rounded-md p-4 space-y-3">
-            <h2 className="text-xs font-mono text-[#94A3B8]">Select Target Layer Projection</h2>
+          <div className="lg:col-span-2 bg-surface border border-border-subtle rounded-md p-4 space-y-3">
+            <h2 className="text-xs font-mono text-text-muted">Select Target Layer Projection</h2>
             <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
               {layerGroups.map(([layerIdx, tensors]) => (
-                <div key={layerIdx} className="bg-[#141B29] border border-border-subtle rounded p-2.5 space-y-2">
-                  <h3 className="text-[11px] font-mono text-[#94A3B8] font-semibold">
+                <div key={layerIdx} className="bg-surface-elevated border border-border-subtle rounded p-2.5 space-y-2">
+                  <h3 className="text-[11px] font-mono text-text-muted font-semibold">
                     {layerIdx < 0 ? 'Global / Non-Block Matrices' : `Block blk.${layerIdx}`}
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -208,10 +208,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           onClick={() => setActiveTensorName(t.name)}
                           className={`px-2 py-1.5 rounded text-left font-mono text-[11px] border transition-colors ${
                             active
-                              ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
+                              ?'bg-accent-cyan/20 border-accent-cyan text-text-bright'
                               : modified
-                                ? 'bg-[#F59E0B]/10 border-[#F59E0B]/50 text-[#FDE68A]'
-                                : 'bg-[#0E131D] border-control-border text-[#CBD5E1] hover:border-control-border-hover'
+                                ? 'bg-accent-amber/10 border-accent-amber/50 text-accent-amber-soft'
+                                : 'bg-surface border-control-border text-text-on-tint hover:border-control-border-hover'
                           }`}
                         >
                           <div className="truncate font-medium">{short}</div>
@@ -232,13 +232,13 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
           </div>
 
           {/* Head Energy & Ablation Controls */}
-          <div className="bg-[#0E131D] border border-border-subtle rounded-md p-4 space-y-4">
+          <div className="bg-surface border border-border-subtle rounded-md p-4 space-y-4">
             {activeTensor ? (
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className="text-xs font-mono font-semibold text-[#F8FAFC] truncate">{activeTensor.name}</h2>
-                    <div className="text-[11px] font-mono text-[#94A3B8] mt-0.5 tabular-nums">
+                    <h2 className="text-xs font-mono font-semibold text-text-bright truncate">{activeTensor.name}</h2>
+                    <div className="text-[11px] font-mono text-text-muted mt-0.5 tabular-nums">
                       {activeTensor.dtype} · [{activeTensor.logicalShape.join('×')}]
                     </div>
                   </div>
@@ -257,7 +257,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 {/* Head Cards */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                    <h3 className="text-[#94A3B8] font-mono">
+                    <h3 className="text-text-muted font-mono">
                       {axis === 'rows' ? 'Output Heads' : 'Input Channels'} ({selectedHeads.length} sel)
                     </h3>
                     <div className="flex items-center gap-1 text-[10px]">
@@ -270,19 +270,19 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                             setSelectedHeads([lowest.head]);
                           }
                         }}
-                        className="px-1.5 text-[#FDE68A]"
+                        className="px-1.5 text-accent-amber-soft"
                       >
                         Lowest
                       </ChipButton>
                       <ChipButton
                         onClick={() => setSelectedHeads(headEnergies.map((h) => h.head))}
-                        className="px-1.5 text-[#CBD5E1]"
+                        className="px-1.5 text-text-on-tint"
                       >
                         All
                       </ChipButton>
                       <ChipButton
                         onClick={() => setSelectedHeads([])}
-                        className="px-1.5 text-[#94A3B8]"
+                        className="px-1.5 text-text-muted"
                       >
                         Clear
                       </ChipButton>
@@ -297,12 +297,12 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                       const isZeroed = h.health === 'ablated';
                       const healthColor =
                         h.health === 'ablated'
-                          ? 'text-[#FDA4AF]'
+                          ? 'text-status-hazard-soft'
                           : h.health === 'low'
-                            ? 'text-[#FDE68A]'
+                            ? 'text-accent-amber-soft'
                             : h.health === 'dominant'
-                              ? 'text-[#22D3EE]'
-                              : 'text-[#34D399]';
+                              ? 'text-accent-cyan-bright'
+                              : 'text-status-nominal-bright';
                       return (
                         <ToggleChip
                           key={h.head}
@@ -310,17 +310,17 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           onClick={() => toggleHead(h.head)}
                           className={`p-2 rounded border text-left font-mono transition-colors cursor-pointer ${
                             sel
-                              ?'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
+                              ?'bg-accent-cyan/20 border-accent-cyan text-text-bright'
                               : isZeroed
-                                ? 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FDE68A]'
-                                : 'bg-[#141B29] border-control-border text-[#CBD5E1] hover:border-control-border-hover'
+                                ? 'bg-accent-amber/10 border-accent-amber/40 text-accent-amber-soft'
+                                : 'bg-surface-elevated border-control-border text-text-on-tint hover:border-control-border-hover'
                           }`}
                         >
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-semibold">H{h.head}</span>
                             <span className={`text-[10px] ${healthColor}`}>{h.sharePct.toFixed(1)}%</span>
                           </div>
-                          <div className="flex items-center justify-between text-[9.5px] text-[#94A3B8] tabular-nums mt-0.5">
+                          <div className="flex items-center justify-between text-[9.5px] text-text-muted tabular-nums mt-0.5">
                             <span>‖W‖₂ {formatNumber(h.l2, 2)}</span>
                             <span className={healthColor}>
                               {h.health === 'ablated'
@@ -332,10 +332,10 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                                     : 'Nominal'}
                             </span>
                           </div>
-                          <div className="mt-1.5 h-1.5 bg-[#07090E] rounded overflow-hidden">
+                          <div className="mt-1.5 h-1.5 bg-obsidian rounded overflow-hidden">
                             <div
                               className={`h-full ${
-                                isZeroed ?'bg-[#F43F5E]' : h.health === 'low' ? 'bg-[#F59E0B]' : 'bg-[#06B6D4]'
+                                isZeroed ?'bg-status-hazard' : h.health === 'low' ? 'bg-accent-amber' : 'bg-accent-cyan'
                               }`}
                               style={{ width: `${Math.min(100, (h.l2 / maxHeadL2) * 100)}%` }}
                             />
@@ -349,8 +349,8 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                 {/* Retention Slider */}
                 <div className="space-y-1.5 pt-2 border-t border-border-subtle">
                   <div className="flex justify-between text-[11px] font-mono">
-                    <span className="text-[#94A3B8]">Retention Factor</span>
-                    <span className="text-[#22D3EE] tabular-nums">
+                    <span className="text-text-muted">Retention Factor</span>
+                    <span className="text-accent-cyan-bright tabular-nums">
                       {retentionPct === 0 ? '0% (Zero Ablate)' : `${retentionPct}%`}
                     </span>
                   </div>
@@ -361,7 +361,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     step={5}
                     value={retentionPct}
                     onChange={(e) => setRetentionPct(Number(e.target.value))}
-                    className="w-full min-h-6 accent-[#06B6D4]"
+                    className="w-full min-h-6 accent-accent-cyan"
                     aria-label="Head ablation retention percentage"
                   />
                 </div>
@@ -379,7 +379,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                         axis,
                       )
                     }
-                    className="w-full py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    className="w-full py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     {retentionPct === 0
                       ? `Zero-Ablate Selected (${axis === 'rows' ? 'Rows' : 'Cols'})`
@@ -397,7 +397,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                         axis,
                       )
                     }
-                    className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[#F59E0B] text-xs font-medium disabled:opacity-40 cursor-pointer"
+                    className="w-full py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-accent-amber/40 text-accent-amber text-xs font-medium disabled:opacity-40 cursor-pointer"
                   >
                     Zero Entire Tensor Matrix
                   </button>

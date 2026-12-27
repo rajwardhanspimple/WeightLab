@@ -37,7 +37,7 @@ export function TopBar({
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   return (
-    <header className="wl-header h-13 shrink-0 bg-[#0E131D] border-b border-border-subtle px-5 flex items-center justify-between gap-6">
+    <header className="wl-header h-13 shrink-0 bg-surface border-b border-border-subtle px-5 flex items-center justify-between gap-6">
       {/* Zone 1: Single-element display wordmark */}
       <a
         href="#studio"
@@ -45,7 +45,7 @@ export function TopBar({
           e.preventDefault();
           onSelectTab('studio');
         }}
-        className="text-base font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
+        className="text-base font-bold tracking-tight text-text-bright whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         <i className="wl-symbol" aria-hidden="true" />WeightLab
@@ -63,19 +63,19 @@ export function TopBar({
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative py-3.5 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive ? 'text-[#F8FAFC]' : 'text-text-muted hover:text-[#E2E8F0]'
+                isActive ? 'text-text-bright' : 'text-text-muted hover:text-text-primary'
               }`}
             >
               <span>{item.label}</span>
               {item.id === 'metadata' && editCount > 0 && (
-                <span className="ml-1.5 font-mono tabular-nums text-xs text-[#F59E0B]">
+                <span className="ml-1.5 font-mono tabular-nums text-xs text-accent-amber">
                   ({editCount})
                 </span>
               )}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#06B6D4]"
+                  className="absolute left-0 right-0 bottom-0 h-[2px] bg-accent-cyan"
                 />
               )}
             </button>
@@ -99,14 +99,14 @@ export function TopBar({
           onClick={onToggleContrast}
           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
             isHighContrast
-              ? 'bg-[#06B6D4]/20 border-[#22D3EE] text-[#F8FAFC] hover:bg-[#06B6D4]/30'
-              : 'bg-[#141B29] border-control-border text-[#E2E8F0] hover:border-[#06B6D4]'
+              ? 'bg-accent-cyan/20 border-accent-cyan-bright text-text-bright hover:bg-accent-cyan/30'
+              : 'bg-surface-elevated border-control-border text-text-primary hover:border-accent-cyan'
           }`}
         >
           <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
           <span>High Contrast</span>
         </button>
-        <button type="button" aria-label="Native Studio" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <button type="button" aria-label="Native Studio" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-text-primary hover:border-accent-cyan whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
         <input hidden ref={fileInput} type="file" multiple
           accept=".gguf,.safetensors,.json,.onnx,.npy,.wmap,.moex"
           onChange={event => {
@@ -121,7 +121,7 @@ export function TopBar({
           type="button"
           aria-label="Export & Verify" title="Export & Verify" data-testid="btn-open-export"
           onClick={onOpenExport}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#07090E] bg-[#06B6D4] hover:bg-[#22D3EE] rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-text-inverse bg-accent-cyan hover:bg-accent-cyan-bright rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Export &amp; Verify</span>
@@ -135,7 +135,7 @@ export function TopBar({
         initialFocusRef={closeButtonRef}
         backdropClassName="backdrop:bg-black/60"
       >
-        <div className="max-w-[min(440px,92vw)] max-h-[calc(100vh-2rem)] overflow-y-auto p-5 rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0]">
+        <div className="max-w-[min(440px,92vw)] max-h-[calc(100vh-2rem)] overflow-y-auto p-5 rounded-xl border border-border-strong bg-surface text-text-primary">
           <h2 className="text-lg font-semibold mb-3">One repository, two native and browser tools</h2>
           <p className="text-sm mb-3">This is the browser tensor workbench. The C++/Qt Studio is a separate offline Windows and Linux executable, built from the same WeightLab repository. It does not need this server or Bun.</p>
           <ol className="text-sm list-decimal pl-5 space-y-2">
@@ -152,7 +152,7 @@ export function TopBar({
               ref={closeButtonRef}
               type="button"
               onClick={() => setGuideOpen(false)}
-              className="px-3 py-2 rounded bg-[#06B6D4] text-[#07090E] font-medium cursor-pointer"
+              className="px-3 py-2 rounded bg-accent-cyan text-text-inverse font-medium cursor-pointer"
             >
               Close
             </button>
