@@ -4326,8 +4326,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 32054,
-        "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
+        "size": 32116,
+        "sha": "4a5de1aa6266da33aface09b78831a5d47103ed3"
       }
     },
     {
@@ -9698,8 +9698,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 32054,
-          "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
+          "size": 32116,
+          "sha": "4a5de1aa6266da33aface09b78831a5d47103ed3"
         }
       ]
     },
@@ -10378,8 +10378,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 4521,
-          "sha": "e09935de11c9f0b055e213f3f48ae2d3cfe6c51f"
+          "size": 5160,
+          "sha": "e7d105827008956cb4f20aa640b3e8f85ff9bcbb"
         }
       ]
     },
@@ -12312,14 +12312,14 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7774,
-      "sha": "140906732deea1699c5434481407334121e1d948"
+      "size": 7940,
+      "sha": "d826dcae19338bf5046279af86d844dd9dd93600"
     },
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 5450,
-      "sha": "aa615aef5cf6e68940e43d9d91c934010c097338"
+      "size": 6030,
+      "sha": "2c86b5e3b888fddd3b15e4b19a1cf105a25f020a"
     },
     {
       "path": "docs/RUN-CAPTURE.md",
@@ -13130,6 +13130,24 @@
       "mode": "100644",
       "size": 2967,
       "sha": "4fd3ec26a6a32a975049c3c0a0b3cd13e425192e"
+    },
+    {
+      "path": "scripts/css-bundle-budget.mjs",
+      "mode": "100644",
+      "size": 1174,
+      "sha": "74a5e4e051167f70f692c63b647d46726d7d0644"
+    },
+    {
+      "path": "src/core/cssBundleBudget.test.ts",
+      "mode": "100644",
+      "size": 1681,
+      "sha": "97daf3e9efd252f2515faa524a90b0a7373da6f3"
+    },
+    {
+      "path": "docs/FIRST-INSPECTION.md",
+      "mode": "100644",
+      "size": 4677,
+      "sha": "cc6058cbf0beab85a34a1aa455df33ef8521ef59"
     },
     {
       "path": "src/core/journalHistory.test.ts",

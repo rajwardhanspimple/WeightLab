@@ -2,7 +2,7 @@
 
 **Inspect model weights down to a single bit.** Open a SafeTensors or GGUF checkpoint locally, explore its tensors in 3D, and trace a value back to the bytes that store it. The browser workbench supports individual edits and verified exports. Native Studio runs offline on Windows and Linux.
 
-[**Download Studio Preview 2**](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) · [**Try the offline demo**](#try-it-without-installing-anything)
+[**Download Studio Preview 2**](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) · [**Try the offline demo**](#try-it-without-installing-anything) · [**First read-only inspection**](docs/FIRST-INSPECTION.md)
 
 **Preview 2 downloads:** [Windows x64 portable ZIP](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/WeightLabStudio-0.1.0-preview.2-Windows-x64.zip) · [Ubuntu 24.04 amd64 DEB](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/weightlab-studio_0.1.0-preview.2_ubuntu24.04_amd64.deb) · [SHA-256 checksums](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/SHA256SUMS.txt). See the [installation guide](studio-native/docs/INSTALLING.md) for verification, platform limits, and the older Preview 1 MSI.
 
