@@ -19,8 +19,8 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 645 kB for Scene3DModel PBR prisms & RoomEnvironment; main baseline was 639.9 kB)
-  totalJsMaxGzipKb: 645,
+  // Total JS payload across all emitted chunks (raised to 650 kB for SharedLabelAtlas, batched plates/rims, spatial chunk LOD, and Scene3DModel PBR prisms & RoomEnvironment)
+  totalJsMaxGzipKb: 650,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

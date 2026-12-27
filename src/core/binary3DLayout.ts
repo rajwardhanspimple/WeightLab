@@ -16,6 +16,22 @@ export const GLYPH_ATLAS_COUNT = GLYPH_ATLAS_CHARS.length;
 // Render 100.0% of every single weight up to 1,000,000 weights simultaneously in 3D space (1 WebGL draw call)
 export const MAX_EXACT_3D_WEIGHTS = 1_000_000;
 export const EXACT_PAGE_SIZE = 262_144;
+export const CORNER_TICK_FLOATS_PER_BOX = 144; // 8 corners * 3 arms * 2 endpoints * 3 floats
+export const MAX_BYTESTREAM_TRACK_LABELS = 32;
+export const MAX_ARCHITECTURE_LAYER_LABELS = 32;
+
+export type SpatialChunkLodTier = 'quads' | 'points' | 'proxy';
+
+export interface SpatialChunkRange {
+  id: number;
+  layerTag: string;
+  volumeStart: number;
+  volumeCount: number;
+  glyphStart: number;
+  glyphCount: number;
+  center: [number, number, number];
+  radius: number;
+}
 
 const CHAR_TO_INDEX: Record<string, number> = {};
 for (let i = 0; i < GLYPH_ATLAS_CHARS.length; i++) {
@@ -98,8 +114,8 @@ export interface Binary3DSceneData {
   labels: LayerLabelAnchor[];
   /** Reserved geometry guide points; stored descriptors never generate execution edges. */
   conduitPoints: [number, number, number][];
-  /** Delicate 3D CAD corner tick endpoints around each tensor prism (pairs of [x,y,z]) */
-  cornerTickPoints: [number, number, number][];
+  /** Delicate 3D CAD corner tick endpoints around each tensor prism (flat xyz pairs, 144 floats/box) */
+  cornerTickPoints: Float32Array;
   /** Distinct vertically stacked horizontal layer plates (populated in 'exploded' mode) */
   plateFrames: ExplodedPlateFrame[];
   /** Declared storage bytes in this represented scope; not read/verified bytes. */
@@ -253,32 +269,46 @@ function sourceEvidence(t:TensorRecord,bytes:Uint8Array,derived:boolean):Pick<Te
 export function storedGlyphFragment(dtype:string,element:number,bytes:Uint8Array):{value:number;width:number;absoluteByteIndex:number}|null{
   return resolveStoredGlyphFragment(dtype.toUpperCase(),element,bytes,getDtypeSpecForName(dtype));
 }
-function resolveStoredGlyphFragment(dt:string,element:number,bytes:Uint8Array,spec:ReturnType<typeof getDtypeSpecForName>):{value:number;width:number;absoluteByteIndex:number}|null{
-  if(spec.blockElements<=0||spec.bytesPerBlock<=0||element<0)return null;
-  const block=Math.floor(element/spec.blockElements),lane=element%spec.blockElements,base=block*spec.bytesPerBlock;
-  if(base+spec.bytesPerBlock>bytes.byteLength)return null;
+function resolveStoredGlyphFragmentOffset(dt:string,element:number,bytes:Uint8Array,spec:ReturnType<typeof getDtypeSpecForName>):number{
+  if(spec.blockElements<=0||spec.bytesPerBlock<=0||element<0)return -1;
+  const block=(element/spec.blockElements)|0,lane=element-block*spec.blockElements,base=block*spec.bytesPerBlock;
+  if(base+spec.bytesPerBlock>bytes.byteLength)return -1;
   let offset=0,shift=0,width=4;
   if(dt==='Q4_0'||dt==='Q4_1'||dt==='Q5_0'||dt==='Q5_1'||dt==='MXFP4'){
     const header=dt==='Q4_0'?2:dt==='Q4_1'?4:dt==='Q5_0'?6:dt==='Q5_1'?8:1;
-    offset=header+(lane%16);shift=lane>=16?4:0;
+    offset=header+(lane&15);shift=lane>=16?4:0;
   }else if(dt==='NVFP4'){
-    offset=4+Math.floor(lane/16)*8+(lane%8);shift=lane%16>=8?4:0;
+    offset=4+((lane>>4)<<3)+(lane&7);shift=(lane&15)>=8?4:0;
   }else if(dt==='Q4_K'||dt==='Q5_K'){
-    offset=(dt==='Q4_K'?16:48)+Math.floor(lane/64)*32+(lane%32);shift=lane%64>=32?4:0;
+    offset=(dt==='Q4_K'?16:48)+((lane>>6)<<5)+(lane&31);shift=(lane&63)>=32?4:0;
   }else if(dt==='Q6_K'){
-    const group=lane%128;offset=Math.floor(lane/128)*64+(group%32)+(Math.floor(group/32)%2)*32;shift=group>=64?4:0;
+    const group=lane&127;offset=((lane>>7)<<6)+(group&31)+(((group>>5)&1)<<5);shift=group>=64?4:0;
   }else if(dt==='Q3_K'||dt==='Q2_K'){
-    offset=(dt==='Q3_K'?32:16)+Math.floor(lane/128)*32+lane%32;shift=Math.floor((lane%128)/32)*2;width=2;
+    offset=(dt==='Q3_K'?32:16)+((lane>>7)<<5)+(lane&31);shift=((lane&127)>>5)<<1;width=2;
   }else if(dt==='Q8_0'||dt==='Q8_1'||dt==='Q8_K'){
-    offset=(dt==='Q8_0'?2:4)+lane;shift=(lane&1)*4;
+    offset=(dt==='Q8_0'?2:4)+lane;shift=(lane&1)<<2;
   }else {
-    // Scalars: one deterministic nibble of the actual word. Other block formats: one actual storage-byte fragment, not inferred quantization layout.
     offset=spec.blockElements===1?element%spec.bytesPerBlock:Math.min(spec.bytesPerBlock-1,Math.floor(lane*spec.bytesPerBlock/spec.blockElements));
-    shift=(element&1)*4;
+    shift=(element&1)<<2;
   }
   const absoluteByteIndex=base+offset;
-  if(absoluteByteIndex>=base+spec.bytesPerBlock)return null;
-  return {value:(bytes[absoluteByteIndex]>>>shift)&((1<<width)-1),width,absoluteByteIndex};
+  if(absoluteByteIndex>=base+spec.bytesPerBlock)return -1;
+  const val=(bytes[absoluteByteIndex]>>>shift)&((1<<width)-1);
+  return (width<<8)|val;
+}
+function resolveStoredGlyphFragment(dt:string,element:number,bytes:Uint8Array,spec:ReturnType<typeof getDtypeSpecForName>):{value:number;width:number;absoluteByteIndex:number}|null{
+  const packed=resolveStoredGlyphFragmentOffset(dt,element,bytes,spec);
+  if(packed<0)return null;
+  const block=(element/spec.blockElements)|0,lane=element-block*spec.blockElements,base=block*spec.bytesPerBlock;
+  let offset=0;
+  if(dt==='Q4_0'||dt==='Q4_1'||dt==='Q5_0'||dt==='Q5_1'||dt==='MXFP4')offset=(dt==='Q4_0'?2:dt==='Q4_1'?4:dt==='Q5_0'?6:dt==='Q5_1'?8:1)+(lane&15);
+  else if(dt==='NVFP4')offset=4+((lane>>4)<<3)+(lane&7);
+  else if(dt==='Q4_K'||dt==='Q5_K')offset=(dt==='Q4_K'?16:48)+((lane>>6)<<5)+(lane&31);
+  else if(dt==='Q6_K'){const g=lane&127;offset=((lane>>7)<<6)+(g&31)+(((g>>5)&1)<<5);}
+  else if(dt==='Q3_K'||dt==='Q2_K')offset=(dt==='Q3_K'?32:16)+((lane>>7)<<5)+(lane&31);
+  else if(dt==='Q8_0'||dt==='Q8_1'||dt==='Q8_K')offset=(dt==='Q8_0'?2:4)+lane;
+  else offset=spec.blockElements===1?element%spec.bytesPerBlock:Math.min(spec.bytesPerBlock-1,Math.floor(lane*spec.bytesPerBlock/spec.blockElements));
+  return {value:packed&0xff,width:packed>>>8,absoluteByteIndex:base+offset};
 }
 
 function getBaseColorForTensor(
@@ -337,17 +367,18 @@ export function factorizeWeightsTo3DGrid(
 
 /**
  * Emits 24 crisp 3D CAD corner tick segments (3 orthogonal arms at each of the 8 box corners)
- * without adding any opaque walls.
+ * directly into a pre-allocated flat Float32Array without allocating temporary tuple arrays.
  */
 function appendCornerTicks(
-  out: [number, number, number][],
+  out: Float32Array,
+  offset: number,
   cx: number,
   cy: number,
   cz: number,
   w: number,
   h: number,
   d: number,
-) {
+): number {
   const hw = w * 0.5;
   const hh = h * 0.5;
   const hd = d * 0.5;
@@ -355,18 +386,29 @@ function appendCornerTicks(
   const ty = Math.min(0.18, h * 0.25);
   const tz = Math.min(0.24, d * 0.14);
 
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const px = cx + sx * hw;
-        const py = cy + sy * hh;
-        const pz = cz + sz * hd;
-        out.push([px, py, pz], [px - sx * tx, py, pz]);
-        out.push([px, py, pz], [px, py - sy * ty, pz]);
-        out.push([px, py, pz], [px, py, pz - sz * tz]);
+  let o = offset;
+  for (let ix = -1; ix <= 1; ix += 2) {
+    const px = cx + ix * hw;
+    const armX = px - ix * tx;
+    for (let iy = -1; iy <= 1; iy += 2) {
+      const py = cy + iy * hh;
+      const armY = py - iy * ty;
+      for (let iz = -1; iz <= 1; iz += 2) {
+        const pz = cz + iz * hd;
+        const armZ = pz - iz * tz;
+        // X arm
+        out[o++] = px; out[o++] = py; out[o++] = pz;
+        out[o++] = armX; out[o++] = py; out[o++] = pz;
+        // Y arm
+        out[o++] = px; out[o++] = py; out[o++] = pz;
+        out[o++] = px; out[o++] = armY; out[o++] = pz;
+        // Z arm
+        out[o++] = px; out[o++] = py; out[o++] = pz;
+        out[o++] = px; out[o++] = py; out[o++] = armZ;
       }
     }
   }
+  return o;
 }
 
 
@@ -418,7 +460,7 @@ export function buildBinary3DSceneData(params: {
   const volumes: TensorVolumeBox[] = [];
   const labels: LayerLabelAnchor[] = [];
   const conduitPoints: [number, number, number][] = [];
-  const cornerTickPoints: [number, number, number][] = [];
+  let cornerTickPoints: Float32Array = new Float32Array(0);
   const plateFrames: ExplodedPlateFrame[] = [];
 
   if (model.tensors.length === 0) {
@@ -447,23 +489,6 @@ export function buildBinary3DSceneData(params: {
     };
   }
 
-  // Real own value previews only; never source bytes from another tensor.
-  const rmsMap = new Map<string,number>();let maxRms=1e-4;
-  for(const t of model.tensors){const r=computeSampledRms(t,getResolvedFloats);rmsMap.set(t.name,r);if(r>maxRms)maxRms=r;}
-  const identities=new Map(storedAtlasIdentities(model.tensors).map(t=>[t.name,t]));
-  const physicalGroups=physicalStorageGroups(model.tensors);
-  function macroKey(t:TensorRecord):string{
-    const id=identities.get(t.name)!;
-    if(id.scope==='Global'&&id.role==='Embedding')return 'global-embedding';
-    if(id.scope==='Global'&&(id.role==='Output'||id.role==='Norm'))return 'global-output-norm';
-    return id.groupKey;
-  }
-  function macroLabel(key:string):string{
-    if(key==='global-embedding')return 'EMBD';if(key==='global-output-norm')return 'HEAD';
-    const g=physicalGroups.find(g=>g.key===key);if(!g)return 'GLOBAL';
-    return g.scope==='Language layer'&&g.ordinal!==null?'BLK.'+g.ordinal:g.label.toUpperCase();
-  }
-  const macroOrder=new Map<string,number>(physicalGroups.map((g,i)=>[g.key,i]));macroOrder.set('global-embedding',-1);macroOrder.set('global-output-norm',physicalGroups.length+1);
   function evidenceCounters(vols:TensorVolumeBox[]){return {observedSourceBytes:vols.reduce((a,v)=>a+v.byteLength,0),observedScalarPositions:vols.reduce((a,v)=>a+v.observedElements,0),unavailableTensors:vols.filter(v=>v.evidence==='unavailable').length,partialTensors:vols.filter(v=>v.evidence==='own-prefix').length};}
   let totalRepresentedBytes = 0;
   let anyDerived = model.format === 'wmap';
@@ -473,19 +498,21 @@ export function buildBinary3DSceneData(params: {
   // =========================================================================
   if (layoutMode === 'tensor-cube') {
     const target = model.tensors.find((t) => t.name === selectedTensorName) ?? model.tensors[0];
+    const targetRms = computeSampledRms(target, getResolvedFloats);
+    const maxRms = Math.max(1e-4, targetRms);
     const { bytes, isDerived } = resolveBytesForGlyphs(target, getResolvedRawBytes);
     if (isDerived) anyDerived = true;
     totalRepresentedBytes = target.byteLength;
 
     const ownElements=ownCompleteElements(target,bytes);
-    let floats=getResolvedFloats(target.name);
+    let floats: Float32Array = getResolvedFloats(target.name);
     if(isDerived)floats=target.wmapTile?.signedMean??new Float32Array(0);
     else if(target.isRawOnly||target.dtype.toUpperCase()==='U8')floats=new Float32Array(0);
     else if(!floats.length&&ownElements>0)floats=decodeTensorBytesToFloat32(bytes,target.dtype,ownElements,65536);
     if(!isDerived&&floats.length>ownElements)floats=floats.subarray(0,ownElements);
     const { cols } = getMatrixDims(target.logicalShape);
     const isModified = modifiedTensorNames.has(target.name);
-    const rms = rmsMap.get(target.name) ?? 0.2;
+    const rms = targetRms || 0.2;
     const baseRgb = getBaseColorForTensor(target, rms, maxRms, true, isModified, colorMode, colormap);
     const spec = getDtypeSpecForName(target.dtype);
 
@@ -587,7 +614,8 @@ export function buildBinary3DSceneData(params: {
       const boxW = rowWorldW + 0.5;
       const boxH = sliceWorldH + 0.5;
       const boxD = cubeWorldD + 0.6;
-      appendCornerTicks(cornerTickPoints, 0, 0, 0, boxW, boxH, boxD);
+      cornerTickPoints = new Float32Array(CORNER_TICK_FLOATS_PER_BOX);
+      appendCornerTicks(cornerTickPoints, 0, 0, 0, 0, boxW, boxH, boxD);
 
       volumes.push({
         tensor: target,
@@ -721,7 +749,8 @@ export function buildBinary3DSceneData(params: {
       }
     }
 
-    appendCornerTicks(cornerTickPoints, 0, 0, 0, volW + 0.5, volH + 0.5, volD + 0.5);
+    cornerTickPoints = new Float32Array(CORNER_TICK_FLOATS_PER_BOX);
+    appendCornerTicks(cornerTickPoints, 0, 0, 0, 0, volW + 0.5, volH + 0.5, volD + 0.5);
     volumes.push({
       tensor: target,
       center: [0, 0, 0],
@@ -779,12 +808,46 @@ export function buildBinary3DSceneData(params: {
   // =========================================================================
   // MODES 1 & 2: FULL-MODEL / EXACT-LAYER / EXACT-TENSOR 3D SCULPTURE
   // =========================================================================
+  const isExploded = layoutMode === 'exploded';
+  const needsTopology = layoutMode === 'architecture' || isExploded || lodScope === 'exact-layer';
+  const identities = needsTopology
+    ? new Map(storedAtlasIdentities(model.tensors).map((t) => [t.name, t]))
+    : null;
+  const physicalGroups = needsTopology ? physicalStorageGroups(model.tensors) : [];
+  const physicalGroupMap = new Map(physicalGroups.map((g) => [g.key, g]));
+  function macroKey(t: TensorRecord): string {
+    const id = identities!.get(t.name)!;
+    if (id.scope === 'Global' && id.role === 'Embedding') return 'global-embedding';
+    if (id.scope === 'Global' && (id.role === 'Output' || id.role === 'Norm')) return 'global-output-norm';
+    return id.groupKey;
+  }
+  function macroLabel(key: string): string {
+    if (key === 'global-embedding') return 'EMBD';
+    if (key === 'global-output-norm') return 'HEAD';
+    const g = physicalGroupMap.get(key);
+    if (!g) return 'GLOBAL';
+    return g.scope === 'Language layer' && g.ordinal !== null ? 'BLK.' + g.ordinal : g.label.toUpperCase();
+  }
+  const macroOrder = new Map<string, number>(physicalGroups.map((g, i) => [g.key, i]));
+  macroOrder.set('global-embedding', -1);
+  macroOrder.set('global-output-norm', physicalGroups.length + 1);
+
   const selectedRec = model.tensors.find((t) => t.name === selectedTensorName) ?? model.tensors[0];
   let scopeTensors: TensorRecord[] = model.tensors;
   if (lodScope === 'exact-tensor' && selectedRec) {
     scopeTensors = [selectedRec];
-  } else if(lodScope==='exact-layer'&&selectedRec){
-    const key=macroKey(selectedRec);scopeTensors=model.tensors.filter(t=>macroKey(t)===key);
+  } else if (lodScope === 'exact-layer' && selectedRec) {
+    const key = macroKey(selectedRec);
+    scopeTensors = model.tensors.filter((t) => macroKey(t) === key);
+  }
+
+  // Real own value previews only; scoped strictly to tensors in the active scope.
+  const rmsMap = new Map<string, number>();
+  let maxRms = 1e-4;
+  for (const t of scopeTensors) {
+    const r = computeSampledRms(t, getResolvedFloats);
+    rmsMap.set(t.name, r);
+    if (r > maxRms) maxRms = r;
   }
 
   let totalModelWeights = 0;
@@ -845,8 +908,6 @@ export function buildBinary3DSceneData(params: {
     }
   }
 
-  const isExploded = layoutMode === 'exploded';
-
   if (layoutMode === 'architecture' || isExploded) {
     const buckets=new Map<string,TensorRecord[]>();
     for(const t of scopeTensors){if(totalExactPages>1&&!tensorExactWindow.has(t.name))continue;const key=macroKey(t);const list=buckets.get(key)??[];list.push(t);buckets.set(key,list);}
@@ -860,7 +921,8 @@ export function buildBinary3DSceneData(params: {
     const stackHeightScale = !isExploded && totalLayers > 8 ? Math.min(1, (layerYSpacing * 0.62) / 1.42) : 1.0;
     const plateW = 16.4 * Math.max(0.92, Math.min(1.25, spread));
     const plateD = 10.6 * Math.max(0.92, Math.min(1.25, spread));
-    const labelStride = totalLayers > 40 ? 4 : totalLayers > 16 ? 2 : 1;
+    const labelStride =
+      totalLayers > 16 ? Math.max(2, Math.ceil(totalLayers / MAX_ARCHITECTURE_LAYER_LABELS)) : 1;
 
     sortedKeys.forEach((layerKey, yIdx) => {
       const list = buckets.get(layerKey) ?? [];
@@ -869,8 +931,8 @@ export function buildBinary3DSceneData(params: {
       const isLayerSelected = highlightSelection && list.some((t) => t.name === selectedTensorName);
       const layerParams = list.reduce((acc, item) => acc + item.elementCount, 0);
 
-      const attnList=list.filter(t=>identities.get(t.name)?.role==='Attention');
-      const ffnList=list.filter(t=>['Feedforward','Router','Expert','Shared expert projection','Shared gate'].includes(identities.get(t.name)?.role??'Other'));
+      const attnList=list.filter(t=>identities!.get(t.name)?.role==='Attention');
+      const ffnList=list.filter(t=>['Feedforward','Router','Expert','Shared expert projection','Shared gate'].includes(identities!.get(t.name)?.role??'Other'));
       const spineList = list.filter((t) => !attnList.includes(t) && !ffnList.includes(t));
 
       const hasRoleLanes = attnList.length > 0 || ffnList.length > 0;
@@ -1034,7 +1096,7 @@ export function buildBinary3DSceneData(params: {
     const trackSpacingX = 3.7 * spread;
     const trackSpacingY = (ordered.length > 100 ? 1.65 : 2.05) * spread;
     const totalTracks = Math.ceil(ordered.length / colsPerTrack);
-    const trackLabelStride = totalTracks > 16 ? 2 : 1;
+    const trackLabelStride = Math.max(1, Math.ceil(totalTracks / MAX_BYTESTREAM_TRACK_LABELS));
 
     ordered.forEach((t, idx) => {
       const trackIdx = Math.floor(idx / colsPerTrack);
@@ -1103,6 +1165,11 @@ export function buildBinary3DSceneData(params: {
   const positions = new Float32Array(totalGlyphs * 3);
   const scaleChar = new Float32Array(totalGlyphs * 2);
   const colorsU8 = new Uint8Array(totalGlyphs * 3);
+  const emitCornerTicks = modelShape === 'stack' && planned.length > 0;
+  cornerTickPoints = emitCornerTicks
+    ? new Float32Array(planned.length * CORNER_TICK_FLOATS_PER_BOX)
+    : new Float32Array(0);
+  let cornerTickOffset = 0;
 
   // Build blast-radius flat index set for the currently selected tensor
   const selectedTensorRec = highlightSelection ? model.tensors.find((t) => t.name === selectedTensorName) : undefined;
@@ -1124,9 +1191,10 @@ export function buildBinary3DSceneData(params: {
     const ownSpec=getDtypeSpecForName(tensor.dtype),ownDtype=tensor.dtype.toUpperCase();
     if (isDerived) anyDerived = true;
 
-    let floats = isDerived?tensor.wmapTile?.signedMean??new Float32Array(0):getResolvedFloats(tensor.name);
+    let floats: Float32Array = isDerived?tensor.wmapTile?.signedMean??new Float32Array(0):getResolvedFloats(tensor.name);
     if(!isDerived&&(tensor.isRawOnly||tensor.dtype.toUpperCase()==='U8'))floats=new Float32Array(0);
-    if (floats.length === 0 && bytes.byteLength > 0) {
+    // Defer expensive decodeTensorBytesToFloat32 in bits/hex modes to visible/near-camera chunks.
+    if (floats.length === 0 && bytes.byteLength > 0 && (glyphMode === 'float' || isDerived)) {
       if (isDerived && tensor.wmapTile?.signedMean && tensor.wmapTile.signedMean.length > 0) {
         floats = tensor.wmapTile.signedMean;
       } else if (!tensor.isRawOnly && tensor.dtype.toUpperCase() !== 'U8') {
@@ -1192,8 +1260,8 @@ export function buildBinary3DSceneData(params: {
         if(i>=floatLen)continue;elemIdx=i;
       }else if(elemIdx>=ownElements)continue;
       if(glyphModeCode===2&&elemIdx>=floatLen)continue;
-      const fragment=isDerived?null:resolveStoredGlyphFragment(ownDtype,elemIdx,bytes,ownSpec);
-      if(!isDerived&&glyphModeCode!==2&&!fragment)continue;
+      const packed=isDerived?-1:resolveStoredGlyphFragmentOffset(ownDtype,elemIdx,bytes,ownSpec);
+      if(!isDerived&&glyphModeCode!==2&&packed<0)continue;
       const iy = (i / nxNz) | 0;
       const rem = i - iy * nxNz;
       const iz = (rem / nx) | 0;
@@ -1205,8 +1273,8 @@ export function buildBinary3DSceneData(params: {
       const wVal=hasDecodedFloat?floats[elemIdx]:0;
       // Derived WMAP glyphs encode tile-pattern magnitude only; never original stored bits/bytes.
       const derivedCode=Math.min(15,Math.round(Math.abs(wVal)*15));
-      const fragmentValue=isDerived?derivedCode:(fragment?.value??0);
-      const fragmentWidth=isDerived?4:(fragment?.width??4);
+      const fragmentValue=isDerived?derivedCode:(packed>=0?(packed&0xff):0);
+      const fragmentWidth=isDerived?4:(packed>=0?(packed>>>8):4);
       const absMag = wVal < 0 ? -wVal : wVal;
       let magNorm = absMag * invRms;
       if (magNorm > 1) magNorm = 1;
@@ -1297,7 +1365,9 @@ export function buildBinary3DSceneData(params: {
     const boxW = volW + 0.18;
     const boxH = isExploded ? Math.max(0.45, volH + 0.36) : volH + 0.18;
     const boxD = volD + 0.18;
-    appendCornerTicks(cornerTickPoints, cx, cy, cz, boxW, boxH, boxD);
+    if (emitCornerTicks) {
+      cornerTickOffset = appendCornerTicks(cornerTickPoints, cornerTickOffset, cx, cy, cz, boxW, boxH, boxD);
+    }
 
     const emittedGlyphs = cursor - startCursor;
     const rmsNorm = Math.min(1, rms / Math.max(maxRms, 1e-4));
@@ -1384,7 +1454,7 @@ export function buildBinary3DSceneData(params: {
     }
 
     // Rectangular flat CAD ticks & plates only align with rectangular Stack/Pyramid shapes
-    cornerTickPoints.length = 0;
+    cornerTickPoints = new Float32Array(0);
     if (modelShape === 'pyramid') {
       const spanY = Math.max(1e-3, rawBounds.maxY - rawBounds.minY);
       const midY = (rawBounds.minY + rawBounds.maxY) * 0.5;
@@ -1601,4 +1671,306 @@ export function patchBinary3DGlyphSelection(params: {
   }
 
   return { glyphStart, glyphCount, origColorsU8, origScaleChar };
+}
+
+/**
+ * Partitions ordered `volumes` and their contiguous glyph ranges into spatial layer chunks
+ * with conservative world-space bounding spheres for `frustumCulled = true` and progressive LOD.
+ */
+export function buildSpatialChunks(
+  volumes: TensorVolumeBox[],
+  positions: Float32Array,
+  layoutMode: BinaryLayoutMode,
+  modelShape: Model3DShape,
+): SpatialChunkRange[] {
+  if (volumes.length === 0) return [];
+
+  const groups: Array<{ layerTag: string; volumeStart: number; volumeCount: number }> = [];
+
+  if (layoutMode === 'tensor-cube' || volumes.length <= 8) {
+    groups.push({
+      layerTag: volumes[0].layerTag,
+      volumeStart: 0,
+      volumeCount: volumes.length,
+    });
+  } else if (layoutMode === 'bytestream') {
+    const targetChunks = Math.min(32, Math.max(4, Math.ceil(volumes.length / 64)));
+    const volsPerChunk = Math.max(1, Math.ceil(volumes.length / targetChunks));
+    for (let start = 0; start < volumes.length; start += volsPerChunk) {
+      const count = Math.min(volsPerChunk, volumes.length - start);
+      groups.push({
+        layerTag: volumes[start].layerTag,
+        volumeStart: start,
+        volumeCount: count,
+      });
+    }
+  } else {
+    // Group contiguous volumes by layerTag first
+    const layerRuns: Array<{ layerTag: string; volumeStart: number; volumeCount: number }> = [];
+    let runStart = 0;
+    for (let i = 1; i <= volumes.length; i++) {
+      if (i === volumes.length || volumes[i].layerTag !== volumes[runStart].layerTag) {
+        layerRuns.push({
+          layerTag: volumes[runStart].layerTag,
+          volumeStart: runStart,
+          volumeCount: i - runStart,
+        });
+        runStart = i;
+      }
+    }
+    // Cap total chunks at ~32 by merging adjacent small layers when layer count is very large
+    const layersPerChunk = layerRuns.length > 32 ? Math.ceil(layerRuns.length / 32) : 1;
+    for (let i = 0; i < layerRuns.length; i += layersPerChunk) {
+      const end = Math.min(layerRuns.length, i + layersPerChunk);
+      const first = layerRuns[i];
+      let volCount = 0;
+      for (let j = i; j < end; j++) volCount += layerRuns[j].volumeCount;
+      groups.push({
+        layerTag: first.layerTag,
+        volumeStart: first.volumeStart,
+        volumeCount: volCount,
+      });
+    }
+  }
+
+  const chunks: SpatialChunkRange[] = [];
+  for (let idx = 0; idx < groups.length; idx++) {
+    const g = groups[idx];
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    let glyphStart = Infinity;
+    let glyphEnd = 0;
+
+    for (let vIdx = g.volumeStart; vIdx < g.volumeStart + g.volumeCount; vIdx++) {
+      const v = volumes[vIdx];
+      const hw = v.size[0] * 0.5;
+      const hh = v.size[1] * 0.5;
+      const hd = v.size[2] * 0.5;
+      if (v.center[0] - hw < minX) minX = v.center[0] - hw;
+      if (v.center[0] + hw > maxX) maxX = v.center[0] + hw;
+      if (v.center[1] - hh < minY) minY = v.center[1] - hh;
+      if (v.center[1] + hh > maxY) maxY = v.center[1] + hh;
+      if (v.center[2] - hd < minZ) minZ = v.center[2] - hd;
+      if (v.center[2] + hd > maxZ) maxZ = v.center[2] + hd;
+
+      if (v.glyphCount > 0) {
+        if (v.glyphStart < glyphStart) glyphStart = v.glyphStart;
+        const end = v.glyphStart + v.glyphCount;
+        if (end > glyphEnd) glyphEnd = end;
+      }
+    }
+
+    const glyphCount = glyphStart < glyphEnd ? glyphEnd - glyphStart : 0;
+    const resolvedGlyphStart = glyphCount > 0 ? glyphStart : 0;
+
+    // For non-stack curved shapes, also sample glyph positions so the bounding sphere is strictly conservative.
+    if (modelShape !== 'stack' && glyphCount > 0) {
+      const step = Math.max(1, Math.floor(glyphCount / 256));
+      for (let gi = resolvedGlyphStart; gi < resolvedGlyphStart + glyphCount; gi += step) {
+        const p3 = gi * 3;
+        const px = positions[p3];
+        const py = positions[p3 + 1];
+        const pz = positions[p3 + 2];
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
+      }
+    }
+
+    if (!Number.isFinite(minX)) {
+      minX = -1;
+      maxX = 1;
+      minY = -1;
+      maxY = 1;
+      minZ = -1;
+      maxZ = 1;
+    }
+
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const radius = Math.max(0.5, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5 + 0.35);
+
+    chunks.push({
+      id: idx,
+      layerTag: g.layerTag,
+      volumeStart: g.volumeStart,
+      volumeCount: g.volumeCount,
+      glyphStart: resolvedGlyphStart,
+      glyphCount,
+      center: [cx, cy, cz],
+      radius,
+    });
+  }
+
+  return chunks;
+}
+
+/**
+ * Selects the progressive LOD tier for a spatial chunk based on camera surface distance,
+ * chunk bounding radius, and chunk glyph density, with hysteresis to prevent flickering.
+ */
+export function selectChunkLodTier(params: {
+  distanceToCenter: number;
+  chunkRadius: number;
+  chunkGlyphCount: number;
+  currentTier?: SpatialChunkLodTier | null;
+  forceDetailed?: boolean;
+}): SpatialChunkLodTier {
+  const { distanceToCenter, chunkRadius, chunkGlyphCount, currentTier = null, forceDetailed = false } = params;
+  if (chunkGlyphCount <= 0) return 'proxy';
+
+  const surfaceDist = Math.max(0, distanceToCenter - chunkRadius);
+  const densityScale = chunkGlyphCount > 120_000 ? 0.55 : chunkGlyphCount > 45_000 ? 0.8 : 1.0;
+  const quadDist = Math.max(16, chunkRadius * 2.4) * densityScale;
+  const pointsDist = Math.max(54, chunkRadius * 6.2);
+
+  if (forceDetailed) {
+    return surfaceDist <= quadDist * 1.6 || chunkGlyphCount <= 65_536 ? 'quads' : 'points';
+  }
+
+  const hyst = 0.08;
+  if (currentTier === 'quads') {
+    if (surfaceDist <= quadDist * (1 + hyst)) return 'quads';
+    if (surfaceDist <= pointsDist) return 'points';
+    return 'proxy';
+  }
+  if (currentTier === 'points') {
+    if (surfaceDist <= quadDist * (1 - hyst)) return 'quads';
+    if (surfaceDist <= pointsDist * (1 + hyst)) return 'points';
+    return 'proxy';
+  }
+  if (currentTier === 'proxy') {
+    if (surfaceDist <= quadDist * (1 - hyst)) return 'quads';
+    if (surfaceDist <= pointsDist * (1 - hyst)) return 'points';
+    return 'proxy';
+  }
+
+  if (surfaceDist <= quadDist) return 'quads';
+  if (surfaceDist <= pointsDist) return 'points';
+  return 'proxy';
+}
+
+/**
+ * On-demand float hydration for a visible/near-camera spatial chunk in `bits` or `hex` mode.
+ * Decodes tensor bytes via `decodeTensorBytesToFloat32` ONLY for volumes in this chunk that
+ * lacked cached floats during initial layout, and updates `colorsU8` and `scaleChar` relief
+ * shading in-place. Returns true if any glyphs were updated.
+ */
+export function hydrateBinary3DChunkFloats(params: {
+  chunk: SpatialChunkRange;
+  volumes: TensorVolumeBox[];
+  colorsU8: Uint8Array;
+  scaleChar: Float32Array;
+  layoutMode: BinaryLayoutMode;
+  glyphMode: BinaryGlyphMode;
+  colorMode: BinaryColorMode;
+  colormap: ColormapName;
+  modifiedTensorNames: Set<string>;
+  selectedTensorName: string;
+  getResolvedRawBytes: (name: string) => Uint8Array;
+  getResolvedFloats: (name: string) => Float32Array;
+}): boolean {
+  const {
+    chunk,
+    volumes,
+    colorsU8,
+    scaleChar,
+    layoutMode,
+    glyphMode,
+    colorMode,
+    colormap,
+    modifiedTensorNames,
+    selectedTensorName,
+    getResolvedRawBytes,
+    getResolvedFloats,
+  } = params;
+  if (glyphMode === 'float' || chunk.glyphCount <= 0) return false;
+
+  const isExploded = layoutMode === 'exploded';
+  const { brightBase, brightGain, dimBase, dimGain } = getGlyphLuminanceParams(isExploded);
+  const glyphModeCode = glyphMode === 'bits' ? 0 : 1;
+
+  let updated = false;
+  let maxRms = 1e-4;
+  for (let vIdx = chunk.volumeStart; vIdx < chunk.volumeStart + chunk.volumeCount; vIdx++) {
+    const vol = volumes[vIdx];
+    if (vol.rms > maxRms) maxRms = vol.rms;
+  }
+
+  for (let vIdx = chunk.volumeStart; vIdx < chunk.volumeStart + chunk.volumeCount; vIdx++) {
+    const vol = volumes[vIdx];
+    if (vol.glyphCount <= 0 || vol.evidence === 'unavailable' || vol.evidence === 'derived-wmap') continue;
+    const tensor = vol.tensor;
+    if (tensor.isRawOnly || tensor.dtype.toUpperCase() === 'U8') continue;
+    // Skip if already cached/resolved during initial build
+    if (getResolvedFloats(tensor.name).length > 0) continue;
+
+    const { bytes, isDerived } = resolveBytesForGlyphs(tensor, getResolvedRawBytes);
+    if (isDerived || bytes.byteLength === 0) continue;
+    const spec = getDtypeSpecForName(tensor.dtype);
+    const maxElems = Math.min(
+      65536,
+      Math.floor(bytes.byteLength / Math.max(1, spec.bytesPerBlock)) * Math.max(1, spec.blockElements),
+    );
+    if (maxElems <= 0) continue;
+
+    const floats = decodeTensorBytesToFloat32(bytes, tensor.dtype, maxElems);
+    if (floats.length === 0) continue;
+
+    const isSelected = tensor.name === selectedTensorName;
+    const isModified = modifiedTensorNames.has(tensor.name);
+    const rms = Math.max(vol.rms || 0.15, 1e-4);
+    const baseRgb = getBaseColorForTensor(tensor, rms, maxRms, isSelected, isModified, colorMode, colormap);
+    const invRms = 1 / (rms * 2.6);
+    const baseScale = isSelected ? vol.selectedScale : vol.baseScale;
+
+    for (let i = 0; i < vol.glyphCount; i++) {
+      const elemIdx = vol.elemStride === 1 ? vol.elemStartOffset + i : Math.floor(i * vol.elemStride);
+      if (elemIdx >= floats.length) continue;
+      const wVal = floats[elemIdx];
+      if (!Number.isFinite(wVal)) continue;
+
+      const absMag = wVal < 0 ? -wVal : wVal;
+      let magNorm = absMag * invRms;
+      if (magNorm > 1) magNorm = 1;
+      const isZeroed = absMag < 1e-7;
+
+      const gIdx = vol.glyphStart + i;
+      const p3 = gIdx * 3;
+      const p2 = gIdx * 2;
+      const glyphIdx = scaleChar[p2 + 1];
+      const isBright = glyphModeCode === 0 ? glyphIdx === 1 : glyphIdx >= 5;
+
+      if (isZeroed) {
+        colorsU8[p3] = 26;
+        colorsU8[p3 + 1] = 36;
+        colorsU8[p3 + 2] = 52;
+        scaleChar[p2] = baseScale * 0.65;
+      } else if (isBright) {
+        const lum = brightBase + magNorm * brightGain;
+        colorsU8[p3] = Math.min(255, (baseRgb[0] * lum + 0.5) | 0);
+        colorsU8[p3 + 1] = Math.min(255, (baseRgb[1] * lum + 0.5) | 0);
+        colorsU8[p3 + 2] = Math.min(255, (baseRgb[2] * lum + 0.5) | 0);
+        scaleChar[p2] = baseScale * (0.92 + magNorm * 0.3);
+      } else {
+        const dim = dimBase + magNorm * dimGain;
+        colorsU8[p3] = Math.min(255, (baseRgb[0] * dim + 22.5) | 0);
+        colorsU8[p3 + 1] = Math.min(255, (baseRgb[1] * dim + 32.5) | 0);
+        colorsU8[p3 + 2] = Math.min(255, (baseRgb[2] * dim + 44.5) | 0);
+        scaleChar[p2] = baseScale * (0.78 + magNorm * 0.16);
+      }
+      updated = true;
+    }
+  }
+
+  return updated;
 }
