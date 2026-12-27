@@ -34,50 +34,24 @@ import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
-const DistributionView = lazy(() =>
-  import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
-);
-const HeatmapCanvas = lazy(() =>
-  import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
-);
-const NumericGrid = lazy(() =>
-  import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })),
-);
-const LocalPhysicalMoEEntry=lazy(()=>import('./components/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
-const MoEWorkspace = lazy(() =>
-  import('./components/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
-);
-const GradientsWorkspace = lazy(() =>
-  import('./components/GradientsWorkspace').then((m) => ({ default: m.GradientsWorkspace })),
-);
-const AblationWorkspace = lazy(() =>
-  import('./components/AblationWorkspace').then((m) => ({ default: m.AblationWorkspace })),
-);
-const DiffMergeWorkspace = lazy(() =>
-  import('./components/DiffMergeWorkspace').then((m) => ({ default: m.DiffMergeWorkspace })),
-);
-const MetadataLedgerWorkspace = lazy(() =>
-  import('./components/MetadataLedgerWorkspace').then((m) => ({ default: m.MetadataLedgerWorkspace })),
-);
-const ExportVerifyModal = lazy(() =>
-  import('./components/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
-);
+const lazyNamed = <T extends Record<string, any>, K extends keyof T>(load: () => Promise<T>, key: K) =>
+  lazy(() => load().then((m) => ({ default: m[key] })));
+const DistributionView = lazy(() => import('./components/DistributionView').then((m) => ({ default: m.DistributionView })));
+const HeatmapCanvas = lazy(() => import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })));
+const NumericGrid = lazy(() => import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })));
+const LocalPhysicalMoEEntry = lazyNamed(() => import('./components/PhysicalMoEWorkspace'), 'LocalPhysicalMoEEntry');
+const MoEWorkspace = lazyNamed(() => import('./components/MoEWorkspace'), 'MoEWorkspace');
+const GradientsWorkspace = lazyNamed(() => import('./components/GradientsWorkspace'), 'GradientsWorkspace');
+const AblationWorkspace = lazyNamed(() => import('./components/AblationWorkspace'), 'AblationWorkspace');
+const DiffMergeWorkspace = lazyNamed(() => import('./components/DiffMergeWorkspace'), 'DiffMergeWorkspace');
+const MetadataLedgerWorkspace = lazyNamed(() => import('./components/MetadataLedgerWorkspace'), 'MetadataLedgerWorkspace');
+const ExportVerifyModal = lazyNamed(() => import('./components/ExportVerifyModal'), 'ExportVerifyModal');
 const BinaryStack = lazy(() => import('./components/BinaryStack'));
-const Scene3DModel = lazy(() =>
-  import('./components/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
-);
-const Scene3DNeurons = lazy(() =>
-  import('./components/Scene3DNeurons').then((m) => ({ default: m.Scene3DNeurons })),
-);
-const Scene3DHeightmap = lazy(() =>
-  import('./components/Scene3DHeightmap').then((m) => ({ default: m.Scene3DHeightmap })),
-);
-const Scene3DTensorEditor = lazy(() =>
-  import('./components/Scene3DTensorEditor').then((m) => ({ default: m.Scene3DTensorEditor })),
-);
-const ArchitectureGraph = lazy(() =>
-  import('./components/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
-);
+const Scene3DModel = lazyNamed(() => import('./components/Scene3DModel'), 'Scene3DModel');
+const Scene3DNeurons = lazyNamed(() => import('./components/Scene3DNeurons'), 'Scene3DNeurons');
+const Scene3DHeightmap = lazyNamed(() => import('./components/Scene3DHeightmap'), 'Scene3DHeightmap');
+const Scene3DTensorEditor = lazyNamed(() => import('./components/Scene3DTensorEditor'), 'Scene3DTensorEditor');
+const ArchitectureGraph = lazyNamed(() => import('./components/ArchitectureGraph'), 'ArchitectureGraph');
 
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
@@ -144,13 +118,11 @@ function AppShell() {
     activeFloats,
     activeBaseFloats,
     activeStats,
-    activeBlockInspection,
     selectedCell,
     setSelectedCell,
     selectedRegion,
     setSelectedRegion,
     blastRadiusCoords,
-    setBlastRadiusCoords,
     heightSource,
     setHeightSource,
     modifiedTensorNames,
@@ -171,13 +143,9 @@ function AppShell() {
     getResolvedDtype,
     getGradientFloats,
     getCompareFloats,
-    flipScalarBit,
-    editBlockField,
     patchRawTensorByte,
     flipRawTensorBit,
     editSingleCellFloat,
-    runBulkTransform,
-    promoteTensorPrecision,
     runAblation,
     attachDemoGradients,
     attachLocalGradientFile,
@@ -197,6 +165,11 @@ function AppShell() {
     loadWmapBytesStandalone,
   } = store;
 
+  const selectCell = (row: number, col: number) => setSelectedCell({ row, col });
+  const selectCellOuter = (row: number, col: number, outerIndex: number) => {
+    setSelectedRegion((prev) => ({ ...prev, outerIndex }));
+    setSelectedCell({ row, col });
+  };
   const openFiles = (files: FileList) => {
     setWorkspaceTab('studio');
     setCompactPanel(null);
@@ -633,7 +606,7 @@ function AppShell() {
                             selectedOuterIndex={selectedRegion.outerIndex}
                             isReadOnly={model.isReadOnly}
                             editRevision={journal.length + hydrationRevision}
-                            onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
+                            onSelectCell={selectCellOuter}
                             onFlipRawBit={flipRawTensorBit}
                             onPatchRawByte={patchRawTensorByte}
                             onEditSingleCellFloat={editSingleCellFloat}
@@ -675,7 +648,7 @@ function AppShell() {
                           getResolvedDtype={getResolvedDtype}
                           selectedOuterIndex={selectedRegion.outerIndex}
                           onSelectTensor={selectTensor}
-                          onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
+                          onSelectCell={selectCellOuter}
                           onOpenTensor3DEditor={(name) => {
                             if(name!==selectedTensorName)selectTensor(name);
                             setEditing3DTensorName(name);
@@ -696,7 +669,7 @@ function AppShell() {
                           colormap={colormap}
                           selectedCell={selectedCell}
                           blastRadiusCoords={blastRadiusCoords}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                         />
                       )}
 
@@ -718,7 +691,7 @@ function AppShell() {
                           selectedCell={selectedCell}
                           selectedRegion={selectedRegion}
                           blastRadiusCoords={blastRadiusCoords}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                           onSelectRegion={setSelectedRegion}
                         />
                       )}
@@ -743,7 +716,7 @@ function AppShell() {
                           selectedCell={selectedCell}
                           blastRadiusCoords={blastRadiusCoords}
                           isReadOnly={model.isReadOnly}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                           onCommitCellEdit={editSingleCellFloat}
                         />
                       )}
@@ -752,30 +725,7 @@ function AppShell() {
                 </section>
 
                 <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
-                <RightInspector
-                  tensor={activeTensor}
-                  resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
-                  isPromoted={activeTensor ? promotedDtypes.has(activeTensor.name) : false}
-                  isModified={activeTensor ? modifiedTensorNames.has(activeTensor.name) : false}
-                  isReadOnly={model.isReadOnly}
-                  values={activeFloats}
-                  baseValues={activeBaseFloats}
-                  baseRawBytes={activeTensor?getBaseRawBytes(activeTensor.name):undefined}
-                  stats={activeStats}
-                  blockInspection={activeBlockInspection}
-                  selectedCell={selectedCell}
-                  selectedRegion={selectedRegion}
-                  blastRadiusCoords={blastRadiusCoords}
-                  onSelectCell={(row, col) => setSelectedCell({ row, col })}
-                  onSelectRegion={setSelectedRegion}
-                  onSetBlastRadius={setBlastRadiusCoords}
-                  onFlipScalarBit={flipScalarBit}
-                  onEditBlockField={editBlockField}
-                  onEditSingleCellFloat={editSingleCellFloat}
-                  onRunBulkTransform={runBulkTransform}
-                  onPromotePrecision={promoteTensorPrecision}
-                  onRevertTensor={revertTensor}
-                />
+                <RightInspector store={store} />
                 </div>
                 </div>
               </div>
@@ -911,15 +861,12 @@ function AppShell() {
       {toast && (
         <div
           data-testid="app-toast"
-          className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
-            toast.kind ==='error'
-              ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
-              : toast.kind === 'warn'
-                ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
-                : toast.kind === 'success'
-                  ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
-                  : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]'
-          }`}
+          className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${{
+            error: 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]',
+            warn: 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]',
+            success: 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]',
+            info: 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]',
+          }[toast.kind]}`}
         >
           {toast.text}
         </div>
