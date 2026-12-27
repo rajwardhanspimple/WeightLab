@@ -1600,8 +1600,7 @@ export function useWeightLabStore() {
     (tensorName: string, op: GradientOpSpec) => {
       const cur = getGradientFloats(tensorName);
       if (!cur) return;
-      const prevOverlay = gradOverlaysRef.current.get(tensorName) ?? gradOverlays.get(tensorName);
-      const beforeGrad = prevOverlay ? new Float32Array(prevOverlay) : undefined;
+      const beforeGrad = gradOverlaysRef.current.get(tensorName);
       const res = applyGradientOp(cur, op);
       syncOverlay(gradOverlaysRef, setGradOverlays, tensorName, res.nextGrads);
       pushJournal({
@@ -1616,7 +1615,7 @@ export function useWeightLabStore() {
       });
       showToast('success', `Updated gradient ${tensorName} (${res.affectedCount.toLocaleString()} values changed)`);
     },
-    [getGradientFloats, gradOverlays, pushJournal, showToast],
+    [getGradientFloats, pushJournal, showToast],
   );
 
   const commitOfflineGradientStep = useCallback(
@@ -3068,13 +3067,10 @@ export function useWeightLabStore() {
       const layer = moeArchitecture.layers.find((l) => l.layerIndex === layerIndex);
       if (!layer) return;
 
-      const projections: MoEProjectionKey[] = ['gate', 'up', 'down', 'router'];
-      const nextSlices = new Map(expertSliceOverlays);
       const beforeExpertSlices = new Map<string, Uint8Array | undefined>();
       const afterExpertSlices = new Map<string, Uint8Array | undefined>();
-      let removed = 0;
       let removedBytes = 0;
-      for (const proj of projections) {
+      for (const proj of ['gate', 'up', 'down', 'router'] as MoEProjectionKey[]) {
         const res = moeEngine.resolveMoEProjectionTensor(layer, proj, expertIndex);
         if (!res) continue;
         const key = makeExpertSliceKey(res.tensor.name, expertIndex);
@@ -3082,24 +3078,23 @@ export function useWeightLabStore() {
         if (existing !== undefined) {
           beforeExpertSlices.set(key, existing);
           afterExpertSlices.set(key, undefined);
-          nextSlices.delete(key);
-          removed++;
           removedBytes += existing.byteLength;
         }
       }
       const eid = makeExpertIdKey(layerIndex, expertIndex);
       const prevMod = modifiedExperts.get(eid);
       const prevDiff = expertBinaryDiffs.get(eid);
-      if (removed > 0 || prevMod !== undefined || prevDiff !== undefined) {
-        setExpertSliceOverlays(nextSlices);
+      if (beforeExpertSlices.size > 0 || prevMod !== undefined || prevDiff !== undefined) {
+        const summary = `Reverted edits on L${layerIndex} · E${expertIndex}`;
+        setExpertSliceOverlays((prev) => applyOverlayMapPatch(prev, afterExpertSlices));
         setModifiedExperts((prev) => applyOverlayTransition(prev, eid, undefined));
         setExpertBinaryDiffs((prev) => applyOverlayTransition(prev, eid, undefined));
 
         const revertEntry = pushJournal({
           tensorName: `blk.${layerIndex}.E${expertIndex}`,
           editMode: 'revert_moe_expert',
-          summary: `Reverted edits on L${layerIndex} · E${expertIndex}`,
-          affectedCount: Math.max(1, removedBytes || removed),
+          summary,
+          affectedCount: Math.max(1, removedBytes || beforeExpertSlices.size),
           maxAbsDelta: 0,
           hasNonFinite: false,
           beforeExpertSlices: beforeExpertSlices.size > 0 ? beforeExpertSlices : undefined,
@@ -3115,7 +3110,7 @@ export function useWeightLabStore() {
 
         setLastMoeWmapValidation(null);
         setHydrationRevision((r) => r + 1);
-        showToast('info', `Reverted edits on L${layerIndex} · E${expertIndex}`);
+        showToast('info', summary);
       }
     },
     [moeArchitecture, expertSliceOverlays, modifiedExperts, expertBinaryDiffs, journal, pushJournal, showToast],
@@ -3657,25 +3652,23 @@ export function useWeightLabStore() {
       const afterExpertBinaryDiffs = new Map<string, unknown>();
 
       if (moeArchitecture && (removedLayerOver || removedExpertIndices.size > 0)) {
-        const affectedLayer = moeArchitecture.layers.find(
-          (l) =>
-            l.gateTensor?.name === tensorName ||
-            l.upTensor?.name === tensorName ||
-            l.downTensor?.name === tensorName ||
-            l.routerTensor?.name === tensorName ||
-            Array.from(l.perExpertGateTensors?.values() ?? []).some((t) => t.name === tensorName) ||
-            Array.from(l.perExpertUpTensors?.values() ?? []).some((t) => t.name === tensorName) ||
-            Array.from(l.perExpertDownTensors?.values() ?? []).some((t) => t.name === tensorName),
-        );
+        const collectLayerNames = (l: (typeof moeArchitecture.layers)[number]) =>
+          new Set(
+            [
+              l.gateTensor,
+              l.upTensor,
+              l.downTensor,
+              l.routerTensor,
+              ...(l.perExpertGateTensors?.values() ?? []),
+              ...(l.perExpertUpTensors?.values() ?? []),
+              ...(l.perExpertDownTensors?.values() ?? []),
+            ]
+              .filter((t): t is NonNullable<typeof t> => Boolean(t))
+              .map((t) => t.name),
+          );
+        const affectedLayer = moeArchitecture.layers.find((l) => collectLayerNames(l).has(tensorName));
         if (affectedLayer) {
-          const layerTensorNames = new Set<string>();
-          if (affectedLayer.gateTensor) layerTensorNames.add(affectedLayer.gateTensor.name);
-          if (affectedLayer.upTensor) layerTensorNames.add(affectedLayer.upTensor.name);
-          if (affectedLayer.downTensor) layerTensorNames.add(affectedLayer.downTensor.name);
-          if (affectedLayer.routerTensor) layerTensorNames.add(affectedLayer.routerTensor.name);
-          for (const t of affectedLayer.perExpertGateTensors?.values() ?? []) layerTensorNames.add(t.name);
-          for (const t of affectedLayer.perExpertUpTensors?.values() ?? []) layerTensorNames.add(t.name);
-          for (const t of affectedLayer.perExpertDownTensors?.values() ?? []) layerTensorNames.add(t.name);
+          const layerTensorNames = collectLayerNames(affectedLayer);
 
           const layerStillOverridden = Array.from(layerTensorNames).some((n) => nextLayerOvers.has(n));
           const expertsToCheck = removedLayerOver
