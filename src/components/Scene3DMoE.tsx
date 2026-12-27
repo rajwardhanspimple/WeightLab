@@ -28,6 +28,7 @@ import {
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { createBoxEdgesGeometry, disposeGroupChildren } from '../core/threeDispose';
 import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DMoEProps {
@@ -209,7 +210,9 @@ export function Scene3DMoE({
 
     // Procedural studio PBR environment so metallic/specular monolith edges read clearly on all GPUs
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     scene.environment = envTarget.texture;
     scene.environmentIntensity = 0.38;
 
@@ -448,16 +451,9 @@ export function Scene3DMoE({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
-      const disposeGroupChildren = (grp: THREE.Group) => {
-        grp.traverse((obj) => {
-          if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-          const mat = (obj as THREE.Mesh).material;
-          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-          else if (mat) mat.dispose();
-        });
-      };
       disposeGroupChildren(dynamicGroup);
       disposeGroupChildren(selectionGroup);
+      scene.environment = null;
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -476,16 +472,7 @@ export function Scene3DMoE({
 
     const { dynamicGroup } = h;
     // Dispose previous base children cleanly
-    while (dynamicGroup.children.length > 0) {
-      const child = dynamicGroup.children[0];
-      dynamicGroup.remove(child);
-      child.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
-    }
+    disposeGroupChildren(dynamicGroup);
     h.expertMesh = null;
     h.hubMesh = null;
     h.beaconMesh = null;
@@ -885,16 +872,7 @@ export function Scene3DMoE({
     h.appliedSelection = { expertIdx: nextExpertIdx, hubIdx: nextHubIdx };
 
     // C. Dispose and rebuild ONLY lightweight selectionGroup overlays (routing arcs, wireframe halo, layer guide plate)
-    while (selectionGroup.children.length > 0) {
-      const child = selectionGroup.children[0];
-      selectionGroup.remove(child);
-      child.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
-    }
+    disposeGroupChildren(selectionGroup);
 
     // Active Top-K Routing Pathway Arcs
     const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
@@ -921,9 +899,7 @@ export function Scene3DMoE({
       const sy = sceneData.scales[nextExpertIdx * 3 + 1];
       const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
 
-      const selBoxGeo = new THREE.BoxGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
-      const selEdges = new THREE.EdgesGeometry(selBoxGeo);
-      selBoxGeo.dispose();
+      const selEdges = createBoxEdgesGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
       const selMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
       const selFrame = new THREE.LineSegments(selEdges, selMat);
       selFrame.position.set(px, py, pz);

@@ -21,6 +21,13 @@ import {
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
+import {
+  createBoxEdgesGeometry,
+  createInstancedPlaneGeometry,
+  disposeGroupChildren,
+  disposeObject3D,
+  probeSoftwareWebGL,
+} from '../core/threeDispose';
 import { UnifiedModel } from '../core/types';
 import { useContrastRevision } from '../state/useContrastMode';
 import { Accessible3DViewport } from './Accessible3DViewport';
@@ -456,21 +463,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const initCam = getCameraForMode('architecture', 'iso', 1.0);
     camera.position.set(...initCam.pos);
 
-    const probeCanvas = document.createElement('canvas');
-    let isSoftwareGl = false;
-    try {
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    let isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -742,42 +735,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-      const curApi = sceneApiRef.current;
-      if (curApi) {
-        if (curApi.glyphMesh) {
-          curApi.glyphMesh.geometry.dispose();
-          (curApi.glyphMesh.material as THREE.Material).dispose();
-        }
-        if (curApi.proxyMesh) {
-          curApi.proxyMesh.geometry.dispose();
-          (curApi.proxyMesh.material as THREE.Material).dispose();
-        }
-        if (curApi.wireHighlight) {
-          curApi.wireHighlight.geometry.dispose();
-          (curApi.wireHighlight.material as THREE.Material).dispose();
-        }
-      }
-      while (conduitGroup.children.length > 0) {
-        const child = conduitGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (tickGroup.children.length > 0) {
-        const child = tickGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (plateGroup.children.length > 0) {
-        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (labelGroup.children.length > 0) {
-        const child = labelGroup.children.pop() as THREE.Sprite;
-        const mat = child.material as THREE.SpriteMaterial;
-        mat.map?.dispose();
-        mat.dispose();
-      }
+      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
@@ -801,40 +759,26 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const api = sceneApiRef.current;
     if (!api) return;
     const { scene, atlasTex, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
     if (api.glyphMesh) {
       scene.remove(api.glyphMesh);
-      api.glyphMesh.geometry.dispose();
-      (api.glyphMesh.material as THREE.Material).dispose();
+      disposeObject3D(api.glyphMesh, { skipTextures });
       api.glyphMesh = null;
     }
     if (api.proxyMesh) {
       scene.remove(api.proxyMesh);
-      api.proxyMesh.geometry.dispose();
-      (api.proxyMesh.material as THREE.Material).dispose();
+      disposeObject3D(api.proxyMesh, { skipTextures });
       api.proxyMesh = null;
     }
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight, { skipTextures });
       api.wireHighlight = null;
     }
-    while (conduitGroup.children.length > 0) {
-      const child = conduitGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (tickGroup.children.length > 0) {
-      const child = tickGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (plateGroup.children.length > 0) {
-      const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
+    disposeGroupChildren(conduitGroup, { skipTextures });
+    disposeGroupChildren(tickGroup, { skipTextures });
+    disposeGroupChildren(plateGroup, { skipTextures });
     api.plateEntries = [];
     api.volumeByName = new Map();
     api.appliedGlyphSlice = null;
@@ -881,11 +825,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       scene.add(glyphPoints);
       api.glyphMesh = glyphPoints;
     } else if(sceneData.glyphCount>0) {
-      const basePlane = new THREE.PlaneGeometry(1, 1);
-      const instGeo = new THREE.InstancedBufferGeometry();
-      instGeo.index = basePlane.index;
-      instGeo.setAttribute('position', basePlane.attributes.position);
-      instGeo.setAttribute('uv', basePlane.attributes.uv);
+      const instGeo = createInstancedPlaneGeometry();
       instGeo.instanceCount = sceneData.glyphCount;
       instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(sceneData.positions, 3));
       instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(sceneData.scaleChar, 2));
@@ -1027,12 +967,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     if (!api) return;
     const { labelGroup, maxAnisotropy, requestRender } = api;
 
-    while (labelGroup.children.length > 0) {
-      const child = labelGroup.children.pop() as THREE.Sprite;
-      const mat = child.material as THREE.SpriteMaterial;
-      mat.map?.dispose();
-      mat.dispose();
-    }
+    disposeGroupChildren(labelGroup);
     api.labelEntries = [];
 
     const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
@@ -1076,20 +1011,17 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     // A. Wireframe bounding outline on ONLY the selected tensor volume
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight);
       api.wireHighlight = null;
     }
 
     const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
     if (selectedVol) {
-      const boxGeo = new THREE.BoxGeometry(
+      const edges = createBoxEdgesGeometry(
         selectedVol.size[0] + 0.08,
         selectedVol.size[1] + 0.08,
         selectedVol.size[2] + 0.08,
       );
-      const edges = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
       const wire = new THREE.LineSegments(
         edges,
         new THREE.LineBasicMaterial({
@@ -1175,9 +1107,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           : Boolean(selectedLayerTag) && entry.anchor.layerTag === selectedLayerTag;
         if (entry.isHighlighted !== shouldHighlight) {
           labelGroup.remove(entry.sprite);
-          const oldMat = entry.sprite.material as THREE.SpriteMaterial;
-          oldMat.map?.dispose();
-          oldMat.dispose();
+          disposeObject3D(entry.sprite);
 
           const nextSprite = createTextLabelSprite(
             entry.anchor.text,
