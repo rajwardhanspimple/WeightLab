@@ -2865,8 +2865,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 40348,
+        "sha": "ae993f97f48833d89d92bd2e9b0e86fef708fbed"
       }
     },
     {
@@ -2957,7 +2957,13 @@
       "sha": "13056fe3a92c0997a97e250fbc1892fc8c8954f3",
       "mode": "100644",
       "size": 7475,
-      "decision": "preserve-exact"
+      "decision": "modified-baseline",
+      "current": {
+        "path": "studio-native/src/expert-interchange.inc",
+        "mode": "100644",
+        "size": 7476,
+        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6"
+      }
     },
     {
       "path": "studio-native/src/expert-orbit-core.inc",
@@ -3248,7 +3254,13 @@
       "sha": "d45657cda2afc01bc8810d7b8b50d3e8c107a1f4",
       "mode": "100644",
       "size": 3577,
-      "decision": "preserve-exact"
+      "decision": "modified-baseline",
+      "current": {
+        "path": "studio-native/src/materialize-tests.inc",
+        "mode": "100644",
+        "size": 3753,
+        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70"
+      }
     },
     {
       "path": "studio-native/src/materialize.inc",
@@ -3259,8 +3271,8 @@
       "current": {
         "path": "studio-native/src/materialize.inc",
         "mode": "100644",
-        "size": 7683,
-        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+        "size": 8995,
+        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743"
       }
     },
     {
@@ -3467,8 +3479,8 @@
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
         "mode": "100644",
-        "size": 20628,
-        "sha": "0a2f7ecec518ba1506a9dae8c5e1f942e6e8896d"
+        "size": 21250,
+        "sha": "daf0b8dab99c55dc074eca59f3c98224f3cc4102"
       }
     },
     {
@@ -3738,8 +3750,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 14894,
+        "sha": "52cc82659094fc491be3548126f6572df044d114"
       }
     },
     {
@@ -5558,8 +5570,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 40348,
+        "sha": "ae993f97f48833d89d92bd2e9b0e86fef708fbed"
       }
     },
     {
@@ -5650,7 +5662,13 @@
       "sha": "13056fe3a92c0997a97e250fbc1892fc8c8954f3",
       "mode": "100644",
       "size": 7475,
-      "decision": "exact-accepted-native"
+      "decision": "modified-native",
+      "current": {
+        "path": "studio-native/src/expert-interchange.inc",
+        "mode": "100644",
+        "size": 7476,
+        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6"
+      }
     },
     {
       "path": "studio-native/src/expert-orbit-core.inc",
@@ -6077,7 +6095,13 @@
       "sha": "d45657cda2afc01bc8810d7b8b50d3e8c107a1f4",
       "mode": "100644",
       "size": 3577,
-      "decision": "exact-accepted-native"
+      "decision": "modified-native",
+      "current": {
+        "path": "studio-native/src/materialize-tests.inc",
+        "mode": "100644",
+        "size": 3753,
+        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70"
+      }
     },
     {
       "path": "studio-native/src/materialize.inc",
@@ -6088,8 +6112,8 @@
       "current": {
         "path": "studio-native/src/materialize.inc",
         "mode": "100644",
-        "size": 7683,
-        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+        "size": 8995,
+        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743"
       }
     },
     {
@@ -6317,8 +6341,8 @@
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
         "mode": "100644",
-        "size": 20628,
-        "sha": "0a2f7ecec518ba1506a9dae8c5e1f942e6e8896d"
+        "size": 21250,
+        "sha": "daf0b8dab99c55dc074eca59f3c98224f3cc4102"
       }
     },
     {
@@ -6559,8 +6583,8 @@
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 14894,
+        "sha": "52cc82659094fc491be3548126f6572df044d114"
       }
     },
     {
@@ -12630,8 +12654,8 @@
     {
       "path": "studio-native/src/binary-page.hpp",
       "mode": "100644",
-      "size": 4939,
-      "sha": "853e64277906b12ad24962130ec3600a1f44c430"
+      "size": 1725,
+      "sha": "0ec5dcbbdb1ab13ea246a6d9d5c56e10ad177eb5"
     },
     {
       "path": "studio-native/src/binary-stack.inc",
@@ -12918,8 +12942,8 @@
     {
       "path": "studio-native/src/streaming-tests.inc",
       "mode": "100644",
-      "size": 13402,
-      "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
+      "size": 36106,
+      "sha": "b4be306d3405ef7b535dbd28c8d5e2c76936ab5a"
     },
     {
       "path": "src/core/scene3DSelectionStability.test.ts",
