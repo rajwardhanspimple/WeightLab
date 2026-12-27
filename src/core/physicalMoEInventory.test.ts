@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildPhysicalMoEInventory,physicalExpertAddress} from './physicalMoEInventory';
+import {buildPhysicalMoEIndex,buildPhysicalMoEInventory,physicalExpertAddress} from './physicalMoEInventory';
 import {parseSafetensors} from './formatsCodec';
+import type {TensorRecord,UnifiedModel} from './types';
 function local(specs:[string,number[]][]) {
  const h:Record<string,unknown>={};let n=0;
  for(const [name,shape] of specs){const bytes=shape.reduce((a,b)=>a*b,1)*4;h[name]={dtype:'F32',shape,data_offsets:[n,n+bytes]};n+=bytes;}
@@ -31,4 +32,92 @@ test('Granite known names, shared-only and unsupported/fused malformed shape sta
  assert.equal(r.rows.length,8);assert.equal(g.byteStart-t.byteOffset,72);assert.equal(g.byteLength,24);
  assert.equal(buildPhysicalMoEInventory(local([['model.language_model.layers.4.mlp.shared_expert_gate.weight',[1,2]]])),null);
  assert.equal(buildPhysicalMoEInventory({...m,formatVersion:'SafeTensors · Live HF'}),null);
+});
+test('lazy PhysicalMoEIndex matches full buildPhysicalMoEInventory across layers and slots',()=>{
+ const p0='model.language_model.layers.0.mlp.';
+ const p1='model.layers.1.mlp.experts.';
+ const m=local([
+  [p0+'experts.gate_up_proj',[3,4,2]],
+  [p0+'experts.down_proj',[3,2,2]],
+  [p0+'gate.weight',[3,2]],
+  [p0+'shared_expert.gate_proj.weight',[2,2]],
+  [p0+'shared_expert.up_proj.weight',[2,2]],
+  [p0+'shared_expert.down_proj.weight',[2,2]],
+  [p0+'shared_expert_gate.weight',[1,2]],
+  [p1+'0.gate_proj.weight',[2,3]],
+  [p1+'0.up_proj.weight',[2,3]],
+  [p1+'0.down_proj.weight',[3,2]],
+  ['model.layers.1.mlp.gate.weight',[2,3]],
+ ]);
+ const idx=buildPhysicalMoEIndex(m)!;
+ const full=buildPhysicalMoEInventory(m)!;
+ assert.equal(idx.schema,'weightlab.browser-physical-moe/1');
+ assert.equal(idx.layers.length,full.layers.length);
+ assert.equal(idx.totalRows,full.rows.length);
+ assert.equal(idx.completeProjectionSlots,full.layers.reduce((s,l)=>s+l.completeProjectionSlots,0));
+ assert.deepEqual(idx.limitations,full.limitations);
+ // Memoized per-layer rows match full inventory exactly
+ const l0First=idx.getLayerRows(0);
+ const l0Second=idx.getLayerRows(0);
+ assert.equal(l0First,l0Second);
+ assert.deepEqual(l0First,full.layers[0].rows);
+ // Slot rows include routed slot + shared rows in exact order
+ assert.deepEqual(idx.getSlotRows(0,1),full.layers[0].rows.filter(r=>r.slot===1||r.slot===null));
+ assert.deepEqual(idx.getSlotRows(1,0),full.layers[1].rows.filter(r=>r.slot===0||r.slot===null));
+ assert.deepEqual(idx.getSlotRows(1,1),full.layers[1].rows.filter(r=>r.slot===1||r.slot===null));
+ assert.deepEqual(idx.getLayerRows(999),[]);
+ assert.deepEqual(idx.getSlotRows(999,0),[]);
+ // Full materialization via toInventory() matches buildPhysicalMoEInventory()
+ assert.deepEqual(idx.toInventory(),full);
+});
+test('integer-key conflict detection drops duplicate routed and shared roles consistently',()=>{
+ const makeTensor=(name:string,shape:number[],byteOffset:number):TensorRecord=>{
+  const elementCount=shape.reduce((a,b)=>a*b,1);
+  return {
+   name,
+   dtype:'F32',
+   logicalShape:shape,
+   storageShape:shape,
+   byteOffset,
+   byteLength:elementCount*4,
+   elementCount,
+   sourceShardName:'shard-0.safetensors',
+  } as unknown as TensorRecord;
+ };
+ const tensors:TensorRecord[]=[
+  // Duplicate routed (slot 0, gate) via gate_proj and w1 aliases
+  makeTensor('model.layers.0.mlp.experts.0.gate_proj.weight',[2,3],0),
+  makeTensor('model.layers.0.mlp.experts.0.w1.weight',[2,3],24),
+  makeTensor('model.layers.0.mlp.experts.0.up_proj.weight',[2,3],48),
+  makeTensor('model.layers.0.mlp.experts.0.down_proj.weight',[3,2],72),
+  // Duplicate shared_router_gate (slot null)
+  makeTensor('model.language_model.layers.0.mlp.shared_expert_gate.weight',[1,3],96),
+  makeTensor('model.language_model.layers.0.mlp.shared_expert_gate.weight',[1,3],108),
+  // Non-duplicate shared_up
+  makeTensor('model.language_model.layers.0.mlp.shared_expert.up_proj.weight',[2,3],120),
+ ];
+ const model:Pick<UnifiedModel,'tensors'|'fileName'|'formatVersion'|'format'>={
+  tensors,
+  fileName:'conflict.safetensors',
+  formatVersion:'SafeTensors',
+  format:'safetensors',
+ };
+ const idx=buildPhysicalMoEIndex(model)!;
+ const full=buildPhysicalMoEInventory(model)!;
+ assert.equal(idx.layers[0].conflicting,true);
+ assert.equal(idx.layers[0].extent,'conflicting-descriptors');
+ assert.equal(idx.layers[0].completeProjectionSlots,0);
+ // Only up, down, and shared_up survive (both duplicate gate and duplicate shared_router_gate omitted)
+ assert.equal(idx.layers[0].rowCount,3);
+ assert.deepEqual(idx.getLayerRows(0).map(r=>[r.slot,r.role]),[[0,'up'],[0,'down'],[null,'shared_up']]);
+ assert.deepEqual(idx.toInventory(),full);
+});
+
+test('split GGUF expert identifiers cannot wrap onto another slot during packing', () => {
+ const valid = 'blk.0.ffn_gate.0.weight';
+ const model = local([[valid, [2, 2]], ['blk.0.ffn_gate.8192.weight', [2, 2]], ['blk.0.ffn_up.4096.weight', [2, 2]]]);
+ const index = buildPhysicalMoEIndex({...model, format: 'gguf'})!;
+ assert.deepEqual(index.getSlotRows(0, 0).map(row => row.name), [valid]);
+ assert.equal(index.getLayerRows(0).length, 1);
+ assert.equal(index.layers[0].conflicting, false);
 });
