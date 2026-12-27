@@ -48,12 +48,26 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
     return s;
   }, [blastRadiusCoords]);
 
-  const viewportRows = 28;
-  const viewportCols = 14;
+  // The visible window can exceed the default on tall or wide monitors.
+  // A focused cell must stay mounted when the browser scrolls its input.
+  const [viewport, setViewport] = useState({ rows: 28, cols: 14 });
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      setViewport({
+        rows: Math.max(28, Math.ceil(el.clientHeight / ROW_H)),
+        cols: Math.max(14, Math.ceil(el.clientWidth / COL_W)),
+      });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { rows: viewportRows, cols: viewportCols } = viewport;
   const startRow = Math.max(0, Math.floor(scrollPos.top / ROW_H) - 2);
-  const endRow = Math.min(rows - 1, startRow + viewportRows);
+  const endRow = Math.min(rows - 1, startRow + viewportRows + 2);
   const startCol = Math.max(0, Math.floor(scrollPos.left / COL_W) - 1);
-  const endCol = Math.min(cols - 1, startCol + viewportCols);
+  const endCol = Math.min(cols - 1, startCol + viewportCols + 1);
 
   const visibleRows: number[] = [];
   for (let r = startRow; r <= endRow; r++) visibleRows.push(r);
@@ -133,6 +147,18 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
       setScrollPos({ top: nextTop, left: nextLeft });
     }
   };
+
+  // Arriving from another workspace mounts the grid with an existing selection.
+  // Center that point once without snapping back during ordinary scrolling.
+  const initialCell = useRef(selectedCell);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { row, col } = initialCell.current;
+    el.scrollTop = Math.max(0, (row + 1) * ROW_H - el.clientHeight / 2);
+    el.scrollLeft = Math.max(0, (col + 0.5) * COL_W + HEADER_W / 2 - el.clientWidth / 2);
+    setScrollPos({ top: el.scrollTop, left: el.scrollLeft });
+  }, []);
 
   const startEditing = (r: number, c: number, val: number | undefined) => {
     if (effectiveReadOnly || val === undefined) return;

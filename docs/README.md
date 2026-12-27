@@ -27,6 +27,7 @@ Root package/lock/toolchain configuration deliberately stays at root for both en
 | Topic | Actual guide and QA |
 | --- | --- |
 | Build, local server, supported file hand-off, optional network scope | [Browser workbench](BROWSER-WORKBENCH.md) |
+| Capture a local PyTorch run, find sensitive weights and record exact edits | [Run capture and manual edits](RUN-CAPTURE.md) · [Python helper](../scripts/weightlab_capture.py) |
 | Repository consolidation, source identity and exact collision decisions | [Repository integration](REPOSITORY-INTEGRATION.md), [full integration](FULL-INTEGRATION.md), [every-file map](FILE-INTEGRATION-MAP.json), [integration QA](QA-FULL-INTEGRATION.json) |
 | Architecture evidence and limits | [Architecture evidence index](ARCHITECTURE-EVIDENCE-INDEX.md), [view/edit capability matrix](VIEW-AND-EDIT-CAPABILITY-MATRIX.md) |
 | Read-only expert compatibility research | [Evidence explorer and primary research](EXPERT-COMPATIBILITY-EVIDENCE.md): exact saved receipt provenance, paired outcomes, failed budgets, scoped non-equivalence, and unknown states. [MOEX contract reference](MOEX-CONTRACT-REFERENCE.md): distinct versioned representations and evidence boundaries, not archive conversion. |

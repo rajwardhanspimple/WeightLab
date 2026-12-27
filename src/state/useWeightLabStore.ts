@@ -105,12 +105,15 @@ import {
   GradientOpSpec,
   MergeMethod,
   mergeTensorArrays,
+  sha256Hex,
   verifyExportIntegrity,
   verifyStreamingExportIntegrity,
 } from '../core/weightMath';
 import type {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
+  CrossArchRouterCalibrationInput,
+  CrossArchRouterCalibrationReceipt,
   MoEArchitectureInfo,
   MoEClipboardPayload,
   MoEExpertBinaryDiff,
@@ -170,7 +173,7 @@ export interface ExportArtifactResult {
 }
 
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
-export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
+export type StudioLens = 'binary' | '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
 export interface CrossArchLiveOverlaySnapshot {
   expertSliceOverlays: Map<string, Uint8Array>;
@@ -193,6 +196,7 @@ export interface CrossArchTransplantCommitInput {
     targetExpertIndex: number;
     alignmentMethod: CrossArchAlignmentMethod;
     blendAlpha: number;
+    routerCalibration?: CrossArchRouterCalibrationInput;
   };
   result: Awaited<ReturnType<typeof transplantCrossArchExpert>>;
   expertSliceOverlays: Map<string, Uint8Array>;
@@ -263,11 +267,23 @@ function hasStaleTargetConflict(params: {
 
 export async function commitCrossArchTransplantResult(
   input: CrossArchTransplantCommitInput,
-): Promise<{
-  diff: MoEExpertBinaryDiff;
-  transfer: MoETransferProvenance;
-  bridgeLabel: string;
-} | null> {
+): Promise<
+  | {
+      aborted: false;
+      diff: MoEExpertBinaryDiff;
+      transfer: MoETransferProvenance;
+      bridgeLabel: string;
+      routerCalibration: CrossArchRouterCalibrationReceipt;
+    }
+  | {
+      aborted: true;
+      diff: null;
+      transfer: null;
+      bridgeLabel: string;
+      routerCalibration: CrossArchRouterCalibrationReceipt;
+    }
+  | null
+> {
   const {
     donorModel,
     targetLayer,
@@ -318,7 +334,11 @@ export async function commitCrossArchTransplantResult(
       moeTransfers,
     };
 
-  const { resolveMoEProjectionTensor, computeExpertBinaryDiff } = await loadMoeEngine();
+  const {
+    resolveMoEProjectionTensor,
+    stageCrossArchTransplantOverlays,
+    computeExpertBinaryDiff,
+  } = await loadMoeEngine();
 
   const latestAfterLoad = readLatest();
   if (
@@ -337,23 +357,36 @@ export async function commitCrossArchTransplantResult(
     return null;
   }
 
-  const beforeSlices = new Map<string, Uint8Array | undefined>();
-  const afterSlices = new Map<string, Uint8Array | undefined>();
-  const nextSlices = new Map(latestAfterLoad.expertSliceOverlays);
-  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
-  let primaryTensorName = `blk.${options.targetLayerIndex}.ffn_gate_exps.weight`;
-  const touchedTensorNames = new Set<string>();
+  const staged = stageCrossArchTransplantOverlays({
+    targetLayer,
+    targetExpertIndex: options.targetExpertIndex,
+    calibrationRequested: Boolean(options.routerCalibration),
+    result,
+    expertSliceOverlays: latestAfterLoad.expertSliceOverlays,
+  });
 
+  if (!staged.committed) {
+    showToast(
+      staged.toastType,
+      staged.toastMessage ??
+        `Router calibration failed closed — transplant aborted atomically: ${result.routerCalibration.reason}`,
+    );
+    return {
+      aborted: true as const,
+      diff: null,
+      transfer: null,
+      bridgeLabel: result.bridgeLabel,
+      routerCalibration: result.routerCalibration,
+    };
+  }
+
+  const { beforeSlices, afterSlices, nextSlices, projections, primaryTensorName } = staged;
+  const touchedTensorNames = new Set<string>();
   for (const proj of projections) {
     const bytes = result.nextProjectionBytes[proj];
     const res = resolveMoEProjectionTensor(targetLayer, proj, options.targetExpertIndex);
     if (!bytes || !res) continue;
-    primaryTensorName = res.tensor.name;
     touchedTensorNames.add(res.tensor.name);
-    const sliceKey = makeExpertSliceKey(res.tensor.name, options.targetExpertIndex);
-    beforeSlices.set(sliceKey, latestAfterLoad.expertSliceOverlays.get(sliceKey));
-    afterSlices.set(sliceKey, bytes);
-    nextSlices.set(sliceKey, bytes);
   }
 
   const diff = await computeExpertBinaryDiff(
@@ -447,10 +480,18 @@ export async function commitCrossArchTransplantResult(
 
   showToast(
     'success',
-    `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
+    result.routerCalibration?.routerUpdated
+      ? `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · router calibrated)`
+      : `Cross-arch mixed ${donorModel.arch} L${options.donorLayerIndex}·#${options.donorSlotIndex} → L${options.targetLayerIndex}·E${options.targetExpertIndex} (Δ${diff.byteDiffPct.toFixed(1)}% bytes · RMS-matched)`,
   );
 
-  return { diff, transfer: transferRecord, bridgeLabel: result.bridgeLabel };
+  return {
+    aborted: false as const,
+    diff,
+    transfer: transferRecord,
+    bridgeLabel: result.bridgeLabel,
+    routerCalibration: result.routerCalibration,
+  };
 }
 
 export async function runAsyncCrossArchMix(input: {
@@ -466,6 +507,7 @@ export async function runAsyncCrossArchMix(input: {
     alignmentMethod: CrossArchAlignmentMethod;
     blendAlpha: number;
     tiesTrimPercent?: number;
+    routerCalibration?: CrossArchRouterCalibrationInput;
   };
   loadDonorModel: (donorDemoId: StrategyDonorId) => Promise<UnifiedModel>;
   getLatestState: () => CrossArchLiveOverlaySnapshot;
@@ -482,11 +524,23 @@ export async function runAsyncCrossArchMix(input: {
   setHydrationRevision: (updater: (r: number) => number) => void;
   pushJournal: (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>) => void;
   showToast: (kind: 'info' | 'success' | 'warn' | 'error', text: string) => void;
-}): Promise<{
-  diff: MoEExpertBinaryDiff;
-  transfer: MoETransferProvenance;
-  bridgeLabel: string;
-} | null> {
+}): Promise<
+  | {
+      aborted: false;
+      diff: MoEExpertBinaryDiff;
+      transfer: MoETransferProvenance;
+      bridgeLabel: string;
+      routerCalibration: CrossArchRouterCalibrationReceipt;
+    }
+  | {
+      aborted: true;
+      diff: null;
+      transfer: null;
+      bridgeLabel: string;
+      routerCalibration: CrossArchRouterCalibrationReceipt;
+    }
+  | null
+> {
   const {
     targetModel,
     targetLayer,
@@ -523,6 +577,23 @@ export async function runAsyncCrossArchMix(input: {
     return null;
   }
 
+  let targetSourceSHA256 = options.routerCalibration?.sourceSHA256;
+  if (
+    !targetSourceSHA256 &&
+    options.routerCalibration &&
+    targetModel.sourceFiles?.length === 1 &&
+    targetModel.sourceFiles[0] &&
+    targetModel.sourceFiles[0].size > 0 &&
+    targetModel.sourceFiles[0].size <= 64 * 1024 * 1024
+  ) {
+    try {
+      const srcBytes = await targetModel.sourceFiles[0].source.readSlice(0, targetModel.sourceFiles[0].size);
+      targetSourceSHA256 = await sha256Hex(srcBytes);
+    } catch {
+      // Leave undefined if source bytes cannot be read; native staging will fail closed without bound sourceSHA256.
+    }
+  }
+
   // Re-read current overlays & revisions AFTER awaiting donor/engine lazy load.
   const preTransplantState = getLatestState();
   if (
@@ -534,7 +605,9 @@ export async function runAsyncCrossArchMix(input: {
     return null;
   }
 
-  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+  const projections: MoEProjectionKey[] = options.routerCalibration
+    ? ['gate', 'up', 'down', 'router']
+    : ['gate', 'up', 'down'];
   const expectedTensorRevisions = new Map<string, string>();
   const expectedTargetSlices = new Map<string, Uint8Array | undefined>();
   for (const proj of projections) {
@@ -561,6 +634,8 @@ export async function runAsyncCrossArchMix(input: {
       layerBinaryOverrides: preTransplantState.layerBinaryOverrides,
       rawOverlays: preTransplantState.rawOverlays,
       byotTelemetry: preTransplantState.byotTelemetry,
+      routerCalibration: options.routerCalibration,
+      targetSourceSHA256,
     });
   } catch (err) {
     showToast('error', err instanceof Error ? err.message : String(err));
@@ -755,11 +830,16 @@ export async function executeBatchCrossArchTransplant(input: {
       return null;
     }
 
-    for (const proj of projections) {
+    const opProjections: MoEProjectionKey[] = result.nextProjectionBytes.router
+      ? ['gate', 'up', 'down', 'router']
+      : projections;
+    for (const proj of opProjections) {
       const bytes = result.nextProjectionBytes[proj];
       const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
       if (!bytes || !res) continue;
-      primaryTensorName = res.tensor.name;
+      if (proj !== 'router') {
+        primaryTensorName = res.tensor.name;
+      }
       touchedTensorNames.add(res.tensor.name);
       const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
       if (!beforeSlices.has(sliceKey)) {
@@ -902,7 +982,7 @@ export function useWeightLabStore() {
   const [toast, setToast] = useState<{ kind: 'info' | 'success' | 'warn' | 'error'; text: string } | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('studio');
-  const [studioLens, setStudioLens] = useState<StudioLens>('3d-model');
+  const [studioLens, setStudioLens] = useState<StudioLens>('binary');
   const [colormap, setColormap] = useState<ColormapName>('cyan_amber');
   const [selectedTensorName, setSelectedTensorName] = useState<string>('');
   const selectedTensorNameRef = useRef<string>(selectedTensorName);
@@ -1140,6 +1220,7 @@ export function useWeightLabStore() {
       const capturedLoadSeq = loadSeqRef.current;
       setHydratingTensorName(null);
       setModel(loaded);
+      setStudioLens(loaded.format === 'wmap' ? '3d-model' : 'binary');
       setActiveDemoId(demoTag);
       setMoeArchitecture(null);
       setMoeHealthReport(null);
@@ -3151,6 +3232,7 @@ export function useWeightLabStore() {
       alignmentMethod: CrossArchAlignmentMethod;
       blendAlpha: number;
       tiesTrimPercent?: number;
+      routerCalibration?: CrossArchRouterCalibrationInput;
     }) => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
       const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === options.targetLayerIndex);
@@ -4505,16 +4587,24 @@ export function useWeightLabStore() {
           const overRaw = rawOverlays.get(orig.name);
           const layerOverride = layerBinaryOverrides.get(orig.name);
           const expertPatches: PriorityBytePatch[] = [];
-          const expertCount = orig.logicalShape.length >= 3 ? Math.max(1, orig.logicalShape[0]) : 1;
+          const routerLayerExpertCount =
+            orig.logicalShape.length === 2 && orig.role === 'ffn_router'
+              ? moeArchitecture?.layers.find((l) => l.routerTensor?.name === orig.name)?.expertCount
+              : undefined;
+          const expertCountOverride =
+            orig.logicalShape.length >= 3
+              ? Math.max(1, orig.logicalShape[0])
+              : routerLayerExpertCount;
 
           if (moeExportEngine) {
-            for (const [key, sliceBytes] of expertSliceOverlays.entries()) {
-              const parsed = parseExpertSliceKey(key);
-              if (!parsed || parsed.tensorName !== orig.name) continue;
-              const range = moeExportEngine.getExpertSliceByteRange(orig, parsed.expertIndex, expertCount);
+            for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
+              orig,
+              expertSliceOverlays,
+              expertCountOverride,
+            )) {
               expertPatches.push({
-                offset: range.relativeByteOffset,
-                bytes: sliceBytes,
+                offset: patch.offset,
+                bytes: patch.bytes,
                 priority: 20,
               });
             }

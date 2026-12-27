@@ -908,7 +908,7 @@ test('commitCrossArchTransplantResult blocks unverified degenerate calibration f
     },
   });
 
-  assert.ok(applied !== null);
+  assert.ok(applied !== null && !applied.aborted);
   assert.equal(applied.transfer.validated, true);
   assert.equal(overlays.size, 4); // sentinel + gate/up/down expert slices
   assert.equal(modified.size, 1);

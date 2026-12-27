@@ -2062,9 +2062,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2",
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9",
         "mode": "100644",
-        "size": 27267
+        "size": 28213
       }
     },
     {
@@ -2840,7 +2840,7 @@
       "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125",
       "mode": "100644",
       "size": 7749,
-      "decision": "adapted-current",
+      "decision": "merged-with-updates",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
         "sha": "4347983027e468f2752e9fae09c12896cf3148a0",
@@ -2883,9 +2883,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "c908dbf1e9f2978fcabbcab85ad06c87f3db11f7",
+        "sha": "d0b1717ab88839f74c2c76e85e2e73479128f011",
         "mode": "100644",
-        "size": 8180
+        "size": 8798
       }
     },
     {
@@ -3008,9 +3008,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/float-transfer.inc",
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb",
         "mode": "100644",
-        "size": 3904,
-        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
+        "size": 3904
       }
     },
     {
@@ -3090,9 +3090,9 @@
     },
     {
       "path": "studio-native/src/granite-tests.inc",
-      "sha": "e0587283eb9bea06a2a5f0b36e8a3ec7a63ec084",
+      "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
       "mode": "100644",
-      "size": 3765,
+      "size": 5438,
       "decision": "preserve-exact"
     },
     {
@@ -3244,9 +3244,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "b752e23a7b5cd207d8b909f23cda65f9a6881c8b",
+        "sha": "bbd7eafd7adf7e0bdc03ce934359d2c970691a68",
         "mode": "100644",
-        "size": 70861
+        "size": 73579
       }
     },
     {
@@ -3264,9 +3264,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/materialize.inc",
+        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58",
         "mode": "100644",
-        "size": 7683,
-        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+        "size": 7683
       }
     },
     {
@@ -3291,9 +3291,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/neutral-width.inc",
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e",
         "mode": "100644",
-        "size": 5994,
-        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
+        "size": 5994
       }
     },
     {
@@ -3472,9 +3472,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
+        "sha": "0a2f7ecec518ba1506a9dae8c5e1f942e6e8896d",
         "mode": "100644",
-        "size": 7859,
-        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+        "size": 20628
       }
     },
     {
@@ -3621,9 +3621,9 @@
     },
     {
       "path": "studio-native/src/router-tests.inc",
-      "sha": "7f51fc4e4d053ac5d96703a1f407fdef48ff3122",
+      "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
       "mode": "100644",
-      "size": 6126,
+      "size": 13248,
       "decision": "preserve-exact"
     },
     {
@@ -3669,9 +3669,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b",
+        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca",
         "mode": "100644",
-        "size": 85373
+        "size": 86325
       }
     },
     {
@@ -3743,9 +3743,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
+        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 14879
       }
     },
     {
@@ -3798,9 +3798,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e",
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847",
         "mode": "100644",
-        "size": 32049
+        "size": 33094
       }
     },
     {
@@ -4331,9 +4331,9 @@
       "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence documentation/navigation.; metadata-only MOEX representation reference documentation.",
       "current": {
         "path": "README.md",
-        "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e",
+        "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d",
         "mode": "100644",
-        "size": 27763
+        "size": 30871
       }
     },
     {
@@ -4567,9 +4567,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "647800094928d3f609e1a23a7ea7b170cfd4aca2",
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9",
         "mode": "100644",
-        "size": 27267
+        "size": 28213
       }
     },
     {
@@ -5539,7 +5539,7 @@
       "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125",
       "mode": "100644",
       "size": 7749,
-      "decision": "adapted-native",
+      "decision": "merged-with-updates",
       "current": {
         "path": "studio-native/src/coordinate-projection.inc",
         "sha": "4347983027e468f2752e9fae09c12896cf3148a0",
@@ -5582,9 +5582,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "c908dbf1e9f2978fcabbcab85ad06c87f3db11f7",
+        "sha": "d0b1717ab88839f74c2c76e85e2e73479128f011",
         "mode": "100644",
-        "size": 8180
+        "size": 8798
       }
     },
     {
@@ -5707,9 +5707,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/float-transfer.inc",
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb",
         "mode": "100644",
-        "size": 3904,
-        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
+        "size": 3904
       }
     },
     {
@@ -5777,9 +5777,9 @@
     },
     {
       "path": "studio-native/src/granite-tests.inc",
-      "sha": "e0587283eb9bea06a2a5f0b36e8a3ec7a63ec084",
+      "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
       "mode": "100644",
-      "size": 3765,
+      "size": 5438,
       "decision": "exact-accepted-native"
     },
     {
@@ -5850,7 +5850,7 @@
       "sha": "b680d43686be829a180d945114af0039ae089eca",
       "mode": "100644",
       "size": 15066,
-      "decision": "adapted-native",
+      "decision": "merged-with-updates",
       "current": {
         "path": "studio-native/src/kimi-budget-core.inc",
         "sha": "10376829b47baa40ab802c906098f70e0e63b275",
@@ -6085,9 +6085,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "b752e23a7b5cd207d8b909f23cda65f9a6881c8b",
+        "sha": "bbd7eafd7adf7e0bdc03ce934359d2c970691a68",
         "mode": "100644",
-        "size": 70861
+        "size": 73579
       }
     },
     {
@@ -6105,9 +6105,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/materialize.inc",
+        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58",
         "mode": "100644",
-        "size": 7683,
-        "sha": "b7569ba3d3fde3a41cd142669350ec953d688a58"
+        "size": 7683
       }
     },
     {
@@ -6132,9 +6132,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/neutral-width.inc",
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e",
         "mode": "100644",
-        "size": 5994,
-        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
+        "size": 5994
       }
     },
     {
@@ -6303,7 +6303,7 @@
       "sha": "32b7c6e6d91d8f07b495feae22463423b5b5ece2",
       "mode": "100644",
       "size": 10880,
-      "decision": "adapted-native",
+      "decision": "merged-with-updates",
       "current": {
         "path": "studio-native/src/qwen36-source-core.inc",
         "sha": "980fa01a364727529431a345864d1061ff9d83f7",
@@ -6340,9 +6340,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/reindex-impl.inc",
+        "sha": "0a2f7ecec518ba1506a9dae8c5e1f942e6e8896d",
         "mode": "100644",
-        "size": 7859,
-        "sha": "b31f827c5732d26a5cb66f9ff5698f0d7650ffbf"
+        "size": 20628
       }
     },
     {
@@ -6459,9 +6459,9 @@
     },
     {
       "path": "studio-native/src/router-tests.inc",
-      "sha": "7f51fc4e4d053ac5d96703a1f407fdef48ff3122",
+      "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
       "mode": "100644",
-      "size": 6126,
+      "size": 13248,
       "decision": "exact-accepted-native"
     },
     {
@@ -6514,9 +6514,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b",
+        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca",
         "mode": "100644",
-        "size": 85373
+        "size": 86325
       }
     },
     {
@@ -6582,9 +6582,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/transfer-impl.inc",
+        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213",
         "mode": "100644",
-        "size": 14879,
-        "sha": "77fd9359e1c6a26ba12d80f5e4b4322ccdd90213"
+        "size": 14879
       }
     },
     {
@@ -6651,9 +6651,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/workflow-directory.hpp",
-        "sha": "a73bce6951bb42fb7502687cf074a4b175f0b83e",
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847",
         "mode": "100644",
-        "size": 32049
+        "size": 33094
       }
     },
     {
@@ -9337,9 +9337,9 @@
       "activeTargets": [
         {
           "path": ".env.example",
+          "sha": "ac1539423f32e27bc33f38e8e69e39bb6b8bad59",
           "mode": "100644",
-          "size": 194,
-          "sha": "ac1539423f32e27bc33f38e8e69e39bb6b8bad59"
+          "size": 194
         }
       ]
     },
@@ -9354,15 +9354,15 @@
       "activeTargets": [
         {
           "path": ".github/workflows/combined-source.yml",
+          "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75",
           "mode": "100644",
-          "size": 4281,
-          "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75"
+          "size": 4281
         },
         {
           "path": ".github/workflows/native-studio.yml",
+          "sha": "052486e7c40ee4afcd1248e017b72125e4541d87",
           "mode": "100644",
-          "size": 13903,
-          "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
+          "size": 13903
         }
       ]
     },
@@ -9377,9 +9377,9 @@
       "activeTargets": [
         {
           "path": ".gitignore",
+          "sha": "62da1111dd2b8921f854ea74e8b2cb2399e86ef3",
           "mode": "100644",
-          "size": 234,
-          "sha": "62da1111dd2b8921f854ea74e8b2cb2399e86ef3"
+          "size": 234
         }
       ]
     },
@@ -9394,9 +9394,9 @@
       "activeTargets": [
         {
           "path": ".node-version",
+          "sha": "2d13ceba3e92f0d4432fd5d9516f1702dc65a57e",
           "mode": "100644",
-          "size": 8,
-          "sha": "2d13ceba3e92f0d4432fd5d9516f1702dc65a57e"
+          "size": 8
         }
       ]
     },
@@ -9521,9 +9521,9 @@
       "activeTargets": [
         {
           "path": ".prettierrc",
+          "sha": "47174e441851e7811ccf97e9ecd4f0a8f3c63105",
           "mode": "100644",
-          "size": 89,
-          "sha": "47174e441851e7811ccf97e9ecd4f0a8f3c63105"
+          "size": 89
         }
       ]
     },
@@ -9548,9 +9548,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/BUGS.md",
+          "sha": "bc8ee26d1eec45ae2674da14f649a35adbc999bc",
           "mode": "100644",
-          "size": 19953,
-          "sha": "bc8ee26d1eec45ae2674da14f649a35adbc999bc"
+          "size": 19953
         }
       ]
     },
@@ -9575,9 +9575,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/CONTEXT.md",
+          "sha": "c0459ea64b09b94dc886fc7d2719858527308ecf",
           "mode": "100644",
-          "size": 353824,
-          "sha": "c0459ea64b09b94dc886fc7d2719858527308ecf"
+          "size": 353824
         }
       ]
     },
@@ -9592,9 +9592,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_codecs.md",
+          "sha": "7ad7491a12cbd2e4a9bda9d4da52a223053fe685",
           "mode": "100644",
-          "size": 9836,
-          "sha": "7ad7491a12cbd2e4a9bda9d4da52a223053fe685"
+          "size": 9836
         }
       ]
     },
@@ -9609,9 +9609,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_hfstore.md",
+          "sha": "def221a768507a02efc475113b6044c441a2b6bb",
           "mode": "100644",
-          "size": 11018,
-          "sha": "def221a768507a02efc475113b6044c441a2b6bb"
+          "size": 11018
         }
       ]
     },
@@ -9626,9 +9626,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_moe.md",
+          "sha": "9a89ce5dd76e321834c047136eb3bf5950dcf9ed",
           "mode": "100644",
-          "size": 10868,
-          "sha": "9a89ce5dd76e321834c047136eb3bf5950dcf9ed"
+          "size": 10868
         }
       ]
     },
@@ -9643,9 +9643,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/CONTEXT_ui.md",
+          "sha": "7428e84e86005e4cf2a847c4247e93207cabaf40",
           "mode": "100644",
-          "size": 9501,
-          "sha": "7428e84e86005e4cf2a847c4247e93207cabaf40"
+          "size": 9501
         }
       ]
     },
@@ -9660,9 +9660,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/Development.md",
+          "sha": "a95e9681ef742726693f70da1b3c0e220efc3565",
           "mode": "100644",
-          "size": 52749,
-          "sha": "a95e9681ef742726693f70da1b3c0e220efc3565"
+          "size": 52749
         }
       ]
     },
@@ -9687,9 +9687,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/MoE_Arch_Standardization.md",
+          "sha": "16f61c388321db0ff0f721e68ffdb4cd7cbf1973",
           "mode": "100644",
-          "size": 19958,
-          "sha": "16f61c388321db0ff0f721e68ffdb4cd7cbf1973"
+          "size": 19958
         }
       ]
     },
@@ -9704,9 +9704,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/Progress.md",
+          "sha": "3c678a4f9ad6ffe256375bb5b3eda6763c68ba04",
           "mode": "100644",
-          "size": 48201,
-          "sha": "3c678a4f9ad6ffe256375bb5b3eda6763c68ba04"
+          "size": 48201
         }
       ]
     },
@@ -9721,9 +9721,9 @@
       "activeTargets": [
         {
           "path": "README.md",
+          "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d",
           "mode": "100644",
-          "size": 27763,
-          "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e"
+          "size": 30871
         }
       ]
     },
@@ -9738,9 +9738,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/UNSOLVED_BUGS.md",
+          "sha": "29c9d92a8d10f42eff3fb8d75caacfbf23001a04",
           "mode": "100644",
-          "size": 17056,
-          "sha": "29c9d92a8d10f42eff3fb8d75caacfbf23001a04"
+          "size": 17056
         }
       ]
     },
@@ -9755,9 +9755,9 @@
       "activeTargets": [
         {
           "path": "bun.lock",
+          "sha": "a03c34a93b6d79c41489074f06138ee4721aed3b",
           "mode": "100644",
-          "size": 60817,
-          "sha": "a03c34a93b6d79c41489074f06138ee4721aed3b"
+          "size": 60817
         }
       ]
     },
@@ -9772,9 +9772,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-A-architecture.md",
+          "sha": "95a9f6dbb6fce2d9a4247266e3ab185ae1cec4f3",
           "mode": "100644",
-          "size": 107098,
-          "sha": "95a9f6dbb6fce2d9a4247266e3ab185ae1cec4f3"
+          "size": 107098
         }
       ]
     },
@@ -9789,9 +9789,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-B-changelog.md",
+          "sha": "fde67cb5b3a019cdae3723747ec400ac0a4c7add",
           "mode": "100644",
-          "size": 37742,
-          "sha": "fde67cb5b3a019cdae3723747ec400ac0a4c7add"
+          "size": 37742
         }
       ]
     },
@@ -9806,9 +9806,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-C-research.md",
+          "sha": "3b7f185fe8791cd593969dd5d1b0cb1ddf6851fb",
           "mode": "100644",
-          "size": 41600,
-          "sha": "3b7f185fe8791cd593969dd5d1b0cb1ddf6851fb"
+          "size": 41600
         }
       ]
     },
@@ -9823,9 +9823,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-D-operations.md",
+          "sha": "d1c289b5001a5bcf6e8ca10c6b1d096decad58e6",
           "mode": "100644",
-          "size": 48791,
-          "sha": "d1c289b5001a5bcf6e8ca10c6b1d096decad58e6"
+          "size": 48791
         }
       ]
     },
@@ -9840,9 +9840,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/context-sections/section-E-roadmap.md",
+          "sha": "203607bc85786382ef3ecc71f08118048ae07d6d",
           "mode": "100644",
-          "size": 78955,
-          "sha": "203607bc85786382ef3ecc71f08118048ae07d6d"
+          "size": 78955
         }
       ]
     },
@@ -10297,9 +10297,9 @@
       "activeTargets": [
         {
           "path": "index.html",
+          "sha": "aa92f857dd5b2a8cae2385360272f473e7e9923a",
           "mode": "100644",
-          "size": 1044,
-          "sha": "aa92f857dd5b2a8cae2385360272f473e7e9923a"
+          "size": 1044
         }
       ]
     },
@@ -10314,9 +10314,9 @@
       "activeTargets": [
         {
           "path": "docs/history/weightsmith-browser/metadata.json",
+          "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728",
           "mode": "100644",
-          "size": 444,
-          "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728"
+          "size": 444
         }
       ]
     },
@@ -10331,9 +10331,9 @@
       "activeTargets": [
         {
           "path": "package.json",
+          "sha": "37f248a5b575ad26d83d2466f86ea77f874538de",
           "mode": "100644",
-          "size": 1579,
-          "sha": "37f248a5b575ad26d83d2466f86ea77f874538de"
+          "size": 1579
         }
       ]
     },
@@ -10384,9 +10384,9 @@
       "activeTargets": [
         {
           "path": "schemas/moex.schema.json",
+          "sha": "fad5b9823755ffe9662f8b226c27d285a3a8aafd",
           "mode": "100644",
-          "size": 14807,
-          "sha": "fad5b9823755ffe9662f8b226c27d285a3a8aafd"
+          "size": 14807
         }
       ]
     },
@@ -10401,9 +10401,9 @@
       "activeTargets": [
         {
           "path": "scripts/check-bundle.mjs",
+          "sha": "e27ffc083efde710786587207ef1bdb27c44bdba",
           "mode": "100644",
-          "size": 4521,
-          "sha": "e09935de11c9f0b055e213f3f48ae2d3cfe6c51f"
+          "size": 4561
         }
       ]
     },
@@ -10418,9 +10418,9 @@
       "activeTargets": [
         {
           "path": "server.ts",
+          "sha": "48376024ec90884fa536d282516bc35f173ce896",
           "mode": "100644",
-          "size": 5777,
-          "sha": "48376024ec90884fa536d282516bc35f173ce896"
+          "size": 5777
         }
       ]
     },
@@ -10435,9 +10435,9 @@
       "activeTargets": [
         {
           "path": "src/App.tsx",
+          "sha": "ad70d069c7a84b60e4bcc59c057c00ab3035e53e",
           "mode": "100644",
-          "size": 41477,
-          "sha": "fe6fb3daea11f28ae08d16c7cbdcb1b4ba2fd469"
+          "size": 42016
         }
       ]
     },
@@ -10452,9 +10452,9 @@
       "activeTargets": [
         {
           "path": "src/components/AblationWorkspace.tsx",
+          "sha": "8d3f55dd737b78b559021c34112fd7d3d7a7f70e",
           "mode": "100644",
-          "size": 18658,
-          "sha": "8d3f55dd737b78b559021c34112fd7d3d7a7f70e"
+          "size": 18658
         }
       ]
     },
@@ -10469,9 +10469,9 @@
       "activeTargets": [
         {
           "path": "src/components/ArchitectureGraph.tsx",
+          "sha": "ebb188aa0362faf2938f0c0d684b8bf971e74cce",
           "mode": "100644",
-          "size": 16576,
-          "sha": "ebb188aa0362faf2938f0c0d684b8bf971e74cce"
+          "size": 16576
         }
       ]
     },
@@ -10486,9 +10486,9 @@
       "activeTargets": [
         {
           "path": "src/components/ComparativeExpertProfileView.tsx",
+          "sha": "b759425d940f78675d6af87097bb7c745ee0c26e",
           "mode": "100644",
-          "size": 53077,
-          "sha": "b759425d940f78675d6af87097bb7c745ee0c26e"
+          "size": 53077
         }
       ]
     },
@@ -10503,9 +10503,9 @@
       "activeTargets": [
         {
           "path": "src/components/DiffMergeWorkspace.tsx",
+          "sha": "59ac7f40e1519c28d26234c845f4c85889f74831",
           "mode": "100644",
-          "size": 19007,
-          "sha": "59ac7f40e1519c28d26234c845f4c85889f74831"
+          "size": 19007
         }
       ]
     },
@@ -10520,9 +10520,9 @@
       "activeTargets": [
         {
           "path": "src/components/DistributionView.tsx",
+          "sha": "8fe97ab9eea9f130509d316ac3c32d5e6c42d1fd",
           "mode": "100644",
-          "size": 15564,
-          "sha": "8fe97ab9eea9f130509d316ac3c32d5e6c42d1fd"
+          "size": 15564
         }
       ]
     },
@@ -10537,9 +10537,9 @@
       "activeTargets": [
         {
           "path": "src/components/ExportVerifyModal.tsx",
+          "sha": "e3c00d2fa63bd7b641a3106e63c9b6b1558a78ec",
           "mode": "100644",
-          "size": 32163,
-          "sha": "e3c00d2fa63bd7b641a3106e63c9b6b1558a78ec"
+          "size": 32163
         }
       ]
     },
@@ -10554,9 +10554,9 @@
       "activeTargets": [
         {
           "path": "src/components/GradientsWorkspace.tsx",
+          "sha": "38c447757afbab50101282a581ecfdf52cf900ed",
           "mode": "100644",
-          "size": 24295,
-          "sha": "80cfda219166f439c67687f89987b1ffe4cf42d2"
+          "size": 27137
         }
       ]
     },
@@ -10571,9 +10571,9 @@
       "activeTargets": [
         {
           "path": "src/components/HeatmapCanvas.tsx",
+          "sha": "6938ab8dc85af84fddf8c022694fe08babc02f9f",
           "mode": "100644",
-          "size": 33234,
-          "sha": "6938ab8dc85af84fddf8c022694fe08babc02f9f"
+          "size": 33234
         }
       ]
     },
@@ -10588,9 +10588,9 @@
       "activeTargets": [
         {
           "path": "src/components/KLLayerTrendChart.tsx",
+          "sha": "7e3dee57f7ac5719aac11dd8f9d98d73c7a524c1",
           "mode": "100644",
-          "size": 14569,
-          "sha": "7e3dee57f7ac5719aac11dd8f9d98d73c7a524c1"
+          "size": 14569
         }
       ]
     },
@@ -10605,9 +10605,9 @@
       "activeTargets": [
         {
           "path": "src/components/LayerAlignmentMapView.tsx",
+          "sha": "61854c553477a10e04886aee410353bcdca09a56",
           "mode": "100644",
-          "size": 50850,
-          "sha": "61854c553477a10e04886aee410353bcdca09a56"
+          "size": 50850
         }
       ]
     },
@@ -10622,9 +10622,9 @@
       "activeTargets": [
         {
           "path": "src/components/LeftExplorer.tsx",
+          "sha": "c170bb601da60e2e831ef0a5ec02e63e0c2b40f9",
           "mode": "100644",
-          "size": 22050,
-          "sha": "6b21649a94b067cfea0a77217d61fac0cfe6b43e"
+          "size": 21526
         }
       ]
     },
@@ -10639,9 +10639,9 @@
       "activeTargets": [
         {
           "path": "src/components/MetadataLedgerWorkspace.tsx",
+          "sha": "36f377b00258eee6b196e22b9462894bfe60ac27",
           "mode": "100644",
-          "size": 29947,
-          "sha": "36f377b00258eee6b196e22b9462894bfe60ac27"
+          "size": 29947
         }
       ]
     },
@@ -10656,9 +10656,9 @@
       "activeTargets": [
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
+          "sha": "ea7cbfefcaf2dbbac20e00e7d5452f71088fe9de",
           "mode": "100644",
-          "size": 73277,
-          "sha": "ea7cbfefcaf2dbbac20e00e7d5452f71088fe9de"
+          "size": 73277
         }
       ]
     },
@@ -10673,9 +10673,9 @@
       "activeTargets": [
         {
           "path": "src/components/MoEHealthPanel.tsx",
+          "sha": "8bef71e47ebf913de1e318b356e5fdc01be2c6ab",
           "mode": "100644",
-          "size": 66734,
-          "sha": "8bef71e47ebf913de1e318b356e5fdc01be2c6ab"
+          "size": 66734
         }
       ]
     },
@@ -10690,9 +10690,9 @@
       "activeTargets": [
         {
           "path": "src/components/MoEStrategyPanel.tsx",
+          "sha": "adb862bee282054e59a079bfb84bb6cb14209ddb",
           "mode": "100644",
-          "size": 39890,
-          "sha": "adb862bee282054e59a079bfb84bb6cb14209ddb"
+          "size": 39890
         }
       ]
     },
@@ -10707,9 +10707,9 @@
       "activeTargets": [
         {
           "path": "src/components/MoEWorkspace.tsx",
+          "sha": "b9aeb757e515271364c25d877cffb38486bf3ad2",
           "mode": "100644",
-          "size": 116938,
-          "sha": "26af85e5b5c2fb1cad99490cbb6d97c9a219df36"
+          "size": 130136
         }
       ]
     },
@@ -10724,9 +10724,9 @@
       "activeTargets": [
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
+          "sha": "8c6e642861a43ca349203cf3fda2a5fc46d168a3",
           "mode": "100644",
-          "size": 42718,
-          "sha": "8c6e642861a43ca349203cf3fda2a5fc46d168a3"
+          "size": 42718
         }
       ]
     },
@@ -10741,9 +10741,9 @@
       "activeTargets": [
         {
           "path": "src/components/NumericGrid.tsx",
+          "sha": "6f79756c4ae94cd5f153ec9e0b11ae4f6efe5009",
           "mode": "100644",
-          "size": 22443,
-          "sha": "83b354e38d6c4ecf8921f65ba5114b82ee54d8d0"
+          "size": 23598
         }
       ]
     },
@@ -10758,9 +10758,9 @@
       "activeTargets": [
         {
           "path": "src/components/ProjectDocsViewer.tsx",
+          "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a",
           "mode": "100644",
-          "size": 10211,
-          "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a"
+          "size": 10211
         }
       ]
     },
@@ -10775,9 +10775,9 @@
       "activeTargets": [
         {
           "path": "src/components/RightInspector.tsx",
+          "sha": "437e1dbf4fd6c51fdd6fa7024ed1ca6c92dffbe4",
           "mode": "100644",
-          "size": 45161,
-          "sha": "437e1dbf4fd6c51fdd6fa7024ed1ca6c92dffbe4"
+          "size": 45161
         }
       ]
     },
@@ -10792,9 +10792,9 @@
       "activeTargets": [
         {
           "path": "src/components/Scene3DHeightmap.tsx",
+          "sha": "7d0f5c36f653cf5bb1b8bfc56eaa08d11e48252f",
           "mode": "100644",
-          "size": 34409,
-          "sha": "7d0f5c36f653cf5bb1b8bfc56eaa08d11e48252f"
+          "size": 34409
         }
       ]
     },
@@ -10809,9 +10809,9 @@
       "activeTargets": [
         {
           "path": "src/components/Scene3DMoE.tsx",
+          "sha": "2fda3788f0810e9e5f3d4642823c28e531740a77",
           "mode": "100644",
-          "size": 52114,
-          "sha": "2fda3788f0810e9e5f3d4642823c28e531740a77"
+          "size": 52114
         }
       ]
     },
@@ -10826,9 +10826,9 @@
       "activeTargets": [
         {
           "path": "src/components/Scene3DModel.tsx",
+          "sha": "1c1c7f5a35b2962e2a3f174213236ab258448832",
           "mode": "100644",
-          "size": 60562,
-          "sha": "1c1c7f5a35b2962e2a3f174213236ab258448832"
+          "size": 60562
         }
       ]
     },
@@ -10843,9 +10843,9 @@
       "activeTargets": [
         {
           "path": "src/components/Scene3DNeurons.tsx",
+          "sha": "e77bacc0c4f7affb207679fb19d8de6e237c79b5",
           "mode": "100644",
-          "size": 73637,
-          "sha": "e77bacc0c4f7affb207679fb19d8de6e237c79b5"
+          "size": 73637
         }
       ]
     },
@@ -10860,9 +10860,9 @@
       "activeTargets": [
         {
           "path": "src/components/Scene3DTensorEditor.tsx",
+          "sha": "9d828ac4645d4569ea2628eb42a1271c67f28231",
           "mode": "100644",
-          "size": 46497,
-          "sha": "9d828ac4645d4569ea2628eb42a1271c67f28231"
+          "size": 46497
         }
       ]
     },
@@ -10877,9 +10877,9 @@
       "activeTargets": [
         {
           "path": "src/components/TopBar.tsx",
+          "sha": "e30e7162848320b92c51a195761e79b75628498f",
           "mode": "100644",
-          "size": 6975,
-          "sha": "0deccba00557c659550e25e3d937f40510c5b49b"
+          "size": 8061
         }
       ]
     },
@@ -10894,9 +10894,9 @@
       "activeTargets": [
         {
           "path": "src/core/aimerScorer.ts",
+          "sha": "1e17c27abef135d98aeb7bc4d4b32b795ee0580e",
           "mode": "100644",
-          "size": 11712,
-          "sha": "1e17c27abef135d98aeb7bc4d4b32b795ee0580e"
+          "size": 11712
         }
       ]
     },
@@ -10911,9 +10911,9 @@
       "activeTargets": [
         {
           "path": "src/core/binary3DLayout.ts",
+          "sha": "2c901f8d6700b302efe91f571b05186e2df7e477",
           "mode": "100644",
-          "size": 65398,
-          "sha": "2c901f8d6700b302efe91f571b05186e2df7e477"
+          "size": 65398
         }
       ]
     },
@@ -10928,9 +10928,9 @@
       "activeTargets": [
         {
           "path": "src/core/byotTelemetry.ts",
+          "sha": "2e9877f87dbb8863fb4c751ee18f3ba54093b2de",
           "mode": "100644",
-          "size": 35980,
-          "sha": "2e9877f87dbb8863fb4c751ee18f3ba54093b2de"
+          "size": 35980
         }
       ]
     },
@@ -10945,9 +10945,9 @@
       "activeTargets": [
         {
           "path": "src/core/byteSource.ts",
+          "sha": "62705edcc28037e5986ed65f26040d30715ec331",
           "mode": "100644",
-          "size": 8337,
-          "sha": "62705edcc28037e5986ed65f26040d30715ec331"
+          "size": 8337
         }
       ]
     },
@@ -10962,9 +10962,9 @@
       "activeTargets": [
         {
           "path": "src/core/codecs.test.ts",
+          "sha": "0601534711b2954c018d922ee658fa0b4cf04255",
           "mode": "100644",
-          "size": 53926,
-          "sha": "87517c74028664045c24649289b5b463e53e3d4e"
+          "size": 55095
         }
       ]
     },
@@ -10979,9 +10979,9 @@
       "activeTargets": [
         {
           "path": "src/core/colormaps.ts",
+          "sha": "925bf26fe916460bc423ff0714b089f3e41125e8",
           "mode": "100644",
-          "size": 2846,
-          "sha": "925bf26fe916460bc423ff0714b089f3e41125e8"
+          "size": 2846
         }
       ]
     },
@@ -10996,9 +10996,9 @@
       "activeTargets": [
         {
           "path": "src/core/demoModels.ts",
+          "sha": "62acbb9fb3dace978525595f4344385cd4cc0081",
           "mode": "100644",
-          "size": 46199,
-          "sha": "62acbb9fb3dace978525595f4344385cd4cc0081"
+          "size": 46199
         }
       ]
     },
@@ -11013,9 +11013,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertEvaluator.test.ts",
+          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba",
           "mode": "100644",
-          "size": 27947,
-          "sha": "df36c5e2499a62c3b06408509b9c6bb3f04492ba"
+          "size": 27947
         }
       ]
     },
@@ -11030,9 +11030,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertEvaluator.ts",
+          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa",
           "mode": "100644",
-          "size": 100754,
-          "sha": "cb22528741b59e541d8f60ed93a434b6c6b5dfaa"
+          "size": 100754
         }
       ]
     },
@@ -11047,9 +11047,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertMatching.ts",
+          "sha": "24cf53f5a6a34175f6ad7ea5d193de2d273a3835",
           "mode": "100644",
-          "size": 15395,
-          "sha": "24cf53f5a6a34175f6ad7ea5d193de2d273a3835"
+          "size": 15395
         }
       ]
     },
@@ -11064,9 +11064,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertProfile.test.ts",
+          "sha": "b380a09ed49ccfafe425f4e3885c42943f5fe160",
           "mode": "100644",
-          "size": 5719,
-          "sha": "b380a09ed49ccfafe425f4e3885c42943f5fe160"
+          "size": 5719
         }
       ]
     },
@@ -11081,9 +11081,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertProfile.ts",
+          "sha": "1f0278d8ec81987455d76d608de358ace953092e",
           "mode": "100644",
-          "size": 35299,
-          "sha": "1f0278d8ec81987455d76d608de358ace953092e"
+          "size": 35299
         }
       ]
     },
@@ -11098,9 +11098,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertStrategy.test.ts",
+          "sha": "d3b605b76718ae3a784068716795dd1b3c12639b",
           "mode": "100644",
-          "size": 7090,
-          "sha": "d3b605b76718ae3a784068716795dd1b3c12639b"
+          "size": 7090
         }
       ]
     },
@@ -11115,9 +11115,9 @@
       "activeTargets": [
         {
           "path": "src/core/expertStrategy.ts",
+          "sha": "b9a5568cb630054f08304a66b2c527dcbce94149",
           "mode": "100644",
-          "size": 37664,
-          "sha": "b9a5568cb630054f08304a66b2c527dcbce94149"
+          "size": 37664
         }
       ]
     },
@@ -11132,9 +11132,9 @@
       "activeTargets": [
         {
           "path": "src/core/formatsCodec.ts",
+          "sha": "3dd3d3373ed5dd0a66001a123cd858a417cd8c78",
           "mode": "100644",
-          "size": 45897,
-          "sha": "3dd3d3373ed5dd0a66001a123cd858a417cd8c78"
+          "size": 45897
         }
       ]
     },
@@ -11149,9 +11149,9 @@
       "activeTargets": [
         {
           "path": "src/core/fwhtRotation.ts",
+          "sha": "409c4b0faee4d2bdce6fcc5ca1449da82dc42106",
           "mode": "100644",
-          "size": 13632,
-          "sha": "409c4b0faee4d2bdce6fcc5ca1449da82dc42106"
+          "size": 13632
         }
       ]
     },
@@ -11166,9 +11166,9 @@
       "activeTargets": [
         {
           "path": "src/core/ggufCodec.ts",
+          "sha": "79e2a13af0107f6fb331f85b1a18587747978ee8",
           "mode": "100644",
-          "size": 29276,
-          "sha": "79e2a13af0107f6fb331f85b1a18587747978ee8"
+          "size": 29276
         }
       ]
     },
@@ -11183,9 +11183,9 @@
       "activeTargets": [
         {
           "path": "src/core/hfLiveLoader.ts",
+          "sha": "dfa921b39f306e69f3a62e98eb712019fe424ddc",
           "mode": "100644",
-          "size": 21708,
-          "sha": "dfa921b39f306e69f3a62e98eb712019fe424ddc"
+          "size": 21708
         }
       ]
     },
@@ -11200,9 +11200,9 @@
       "activeTargets": [
         {
           "path": "src/core/hfProxyCore.test.ts",
+          "sha": "1814d53aa398e74817987ec3b94b986b87920fef",
           "mode": "100644",
-          "size": 26796,
-          "sha": "1814d53aa398e74817987ec3b94b986b87920fef"
+          "size": 26796
         }
       ]
     },
@@ -11217,9 +11217,9 @@
       "activeTargets": [
         {
           "path": "src/core/hfProxyCore.ts",
+          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84",
           "mode": "100644",
-          "size": 61104,
-          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
+          "size": 61104
         }
       ]
     },
@@ -11234,9 +11234,9 @@
       "activeTargets": [
         {
           "path": "src/core/hopeSolver.ts",
+          "sha": "c548c87f39bac426dc9c91d955f83e3d3e3da803",
           "mode": "100644",
-          "size": 17035,
-          "sha": "c548c87f39bac426dc9c91d955f83e3d3e3da803"
+          "size": 17035
         }
       ]
     },
@@ -11251,9 +11251,9 @@
       "activeTargets": [
         {
           "path": "src/core/layoutFingerprint.ts",
+          "sha": "0c4f153e8381b5c66b139bef5a4bb23cdaed5893",
           "mode": "100644",
-          "size": 10021,
-          "sha": "0c4f153e8381b5c66b139bef5a4bb23cdaed5893"
+          "size": 10021
         }
       ]
     },
@@ -11268,9 +11268,9 @@
       "activeTargets": [
         {
           "path": "src/core/localHessianQuant.ts",
+          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93",
           "mode": "100644",
-          "size": 17758,
-          "sha": "747d5fd0555fe6ec02893233be5289b6cf231a93"
+          "size": 17758
         }
       ]
     },
@@ -11285,9 +11285,9 @@
       "activeTargets": [
         {
           "path": "src/core/meshExport.ts",
+          "sha": "5be2c2d30d93a04c7bb79bb55b61b83602e9a16a",
           "mode": "100644",
-          "size": 9399,
-          "sha": "5be2c2d30d93a04c7bb79bb55b61b83602e9a16a"
+          "size": 9399
         }
       ]
     },
@@ -11302,9 +11302,9 @@
       "activeTargets": [
         {
           "path": "src/core/moeEngine.test.ts",
+          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae",
           "mode": "100644",
-          "size": 39856,
-          "sha": "f8cdae67a558f9360615fff8bb22a8c198ae9cae"
+          "size": 39856
         }
       ]
     },
@@ -11319,9 +11319,9 @@
       "activeTargets": [
         {
           "path": "src/core/moeEngine.ts",
+          "sha": "d2e56e841e28165260d057d3e1e32b33170cf8d8",
           "mode": "100644",
-          "size": 130862,
-          "sha": "69e0b339d6b1c7e8a587e7fee41733082c688a48"
+          "size": 139564
         }
       ]
     },
@@ -11336,9 +11336,9 @@
       "activeTargets": [
         {
           "path": "src/core/moeHealthEngine.test.ts",
+          "sha": "cb90aacd493b161e37bb82cb761c924ae5fade18",
           "mode": "100644",
-          "size": 12107,
-          "sha": "cb90aacd493b161e37bb82cb761c924ae5fade18"
+          "size": 12107
         }
       ]
     },
@@ -11353,9 +11353,9 @@
       "activeTargets": [
         {
           "path": "src/core/moeHealthEngine.ts",
+          "sha": "044161d562fafb28a69f687949faa1d098ee5ca7",
           "mode": "100644",
-          "size": 84669,
-          "sha": "044161d562fafb28a69f687949faa1d098ee5ca7"
+          "size": 84669
         }
       ]
     },
@@ -11370,9 +11370,9 @@
       "activeTargets": [
         {
           "path": "src/core/moex.test.ts",
+          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76",
           "mode": "100644",
-          "size": 21040,
-          "sha": "7f63a8a6a16df50f99d7f0d5cfc135d117157b76"
+          "size": 21040
         }
       ]
     },
@@ -11387,9 +11387,9 @@
       "activeTargets": [
         {
           "path": "src/core/moexCodec.test.ts",
+          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf",
           "mode": "100644",
-          "size": 32383,
-          "sha": "5f15822dcd519f42ee9cfe0cbfdc2ab97dcdf8cf"
+          "size": 32383
         }
       ]
     },
@@ -11404,9 +11404,9 @@
       "activeTargets": [
         {
           "path": "src/core/moexCodec.ts",
+          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca",
           "mode": "100644",
-          "size": 94802,
-          "sha": "00815f61eba9b10d8f949440c19b41f990a7fcca"
+          "size": 94802
         }
       ]
     },
@@ -11421,9 +11421,9 @@
       "activeTargets": [
         {
           "path": "src/core/neuron3DLayout.ts",
+          "sha": "ba1331a0615285b63ffbbdec462fe905d8164879",
           "mode": "100644",
-          "size": 23469,
-          "sha": "ba1331a0615285b63ffbbdec462fe905d8164879"
+          "size": 23469
         }
       ]
     },
@@ -11438,9 +11438,9 @@
       "activeTargets": [
         {
           "path": "src/core/patchAlgebra.ts",
+          "sha": "7937c8d68e06422e5613deb1ba365f1b5cd11153",
           "mode": "100644",
-          "size": 13470,
-          "sha": "7937c8d68e06422e5613deb1ba365f1b5cd11153"
+          "size": 13470
         }
       ]
     },
@@ -11455,9 +11455,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase0-evaluator.test.ts",
+          "sha": "48eb1bac444e7a0938a1fa5b458b92a59329e7bd",
           "mode": "100644",
-          "size": 11513,
-          "sha": "48eb1bac444e7a0938a1fa5b458b92a59329e7bd"
+          "size": 11513
         }
       ]
     },
@@ -11472,9 +11472,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase0-health.test.ts",
+          "sha": "91de4d60dca9e8aa1dbf85614befb19c09cdd8a9",
           "mode": "100644",
-          "size": 6632,
-          "sha": "91de4d60dca9e8aa1dbf85614befb19c09cdd8a9"
+          "size": 6632
         }
       ]
     },
@@ -11489,9 +11489,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase0-moeEngine.test.ts",
+          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004",
           "mode": "100644",
-          "size": 20360,
-          "sha": "94a406c35cbf1ec3a81d103dd241367a1e3fd004"
+          "size": 20360
         }
       ]
     },
@@ -11506,9 +11506,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase0-profile.test.ts",
+          "sha": "2d7da39ff982edd421ea663afecafa25bc4a3412",
           "mode": "100644",
-          "size": 4126,
-          "sha": "2d7da39ff982edd421ea663afecafa25bc4a3412"
+          "size": 4126
         }
       ]
     },
@@ -11523,9 +11523,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase0-quant.test.ts",
+          "sha": "67dd4da3f512fca2cce9bd1a200e7904592fc94d",
           "mode": "100644",
-          "size": 11966,
-          "sha": "67dd4da3f512fca2cce9bd1a200e7904592fc94d"
+          "size": 11966
         }
       ]
     },
@@ -11540,9 +11540,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase1-certificates.test.ts",
+          "sha": "c040883d9831dd9043b53a93bc17cb6ce533e711",
           "mode": "100644",
-          "size": 19501,
-          "sha": "c040883d9831dd9043b53a93bc17cb6ce533e711"
+          "size": 19501
         }
       ]
     },
@@ -11557,9 +11557,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase1-evidence.test.ts",
+          "sha": "20467ae8ccbdc91ad4143c1b7d227ceccbc8650d",
           "mode": "100644",
-          "size": 6116,
-          "sha": "20467ae8ccbdc91ad4143c1b7d227ceccbc8650d"
+          "size": 6116
         }
       ]
     },
@@ -11574,9 +11574,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase1-fingerprint.test.ts",
+          "sha": "5a4201064d80cba9922eae565bd0828da0a75667",
           "mode": "100644",
-          "size": 7747,
-          "sha": "5a4201064d80cba9922eae565bd0828da0a75667"
+          "size": 7747
         }
       ]
     },
@@ -11591,9 +11591,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase1-patchAlgebra.test.ts",
+          "sha": "4868c234e56b32f77ed0119da5a540537fd314d4",
           "mode": "100644",
-          "size": 6354,
-          "sha": "4868c234e56b32f77ed0119da5a540537fd314d4"
+          "size": 6354
         }
       ]
     },
@@ -11608,9 +11608,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase1-structure.test.ts",
+          "sha": "0edf54a046e190df895226b47c4c3303b0335465",
           "mode": "100644",
-          "size": 5426,
-          "sha": "0edf54a046e190df895226b47c4c3303b0335465"
+          "size": 5426
         }
       ]
     },
@@ -11625,9 +11625,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase2-aimer.test.ts",
+          "sha": "ebb92be37156ed4e9cc8059527575aee7553ea2b",
           "mode": "100644",
-          "size": 12636,
-          "sha": "ebb92be37156ed4e9cc8059527575aee7553ea2b"
+          "size": 12636
         }
       ]
     },
@@ -11642,9 +11642,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase2-live.test.ts",
+          "sha": "b6ada568542d2da33006db7df2ca6d9e4d0304db",
           "mode": "100644",
-          "size": 28303,
-          "sha": "b6ada568542d2da33006db7df2ca6d9e4d0304db"
+          "size": 28303
         }
       ]
     },
@@ -11659,9 +11659,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase2-router.test.ts",
+          "sha": "6c312a64e36550c7fc82915c735e2883b77c5c01",
           "mode": "100644",
-          "size": 9712,
-          "sha": "6c312a64e36550c7fc82915c735e2883b77c5c01"
+          "size": 9712
         }
       ]
     },
@@ -11676,9 +11676,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase2-spectral.test.ts",
+          "sha": "f3380a97a539c09c20f6c1ca0aa7e5334eadde03",
           "mode": "100644",
-          "size": 11465,
-          "sha": "f3380a97a539c09c20f6c1ca0aa7e5334eadde03"
+          "size": 11465
         }
       ]
     },
@@ -11693,9 +11693,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase3-byot.test.ts",
+          "sha": "3320c3063cf41cedc1fbf098f1f957c0bd596487",
           "mode": "100644",
-          "size": 13879,
-          "sha": "3320c3063cf41cedc1fbf098f1f957c0bd596487"
+          "size": 13879
         }
       ]
     },
@@ -11710,9 +11710,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase3-hope.test.ts",
+          "sha": "a3b695642059c11d0ded8e1d98cca7a08e7b7972",
           "mode": "100644",
-          "size": 5196,
-          "sha": "a3b695642059c11d0ded8e1d98cca7a08e7b7972"
+          "size": 5196
         }
       ]
     },
@@ -11727,9 +11727,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase3-matching.test.ts",
+          "sha": "2e7675a8fa341bded1dbaf3e2416f25073e7ecf5",
           "mode": "100644",
-          "size": 12664,
-          "sha": "2e7675a8fa341bded1dbaf3e2416f25073e7ecf5"
+          "size": 12664
         }
       ]
     },
@@ -11744,9 +11744,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase3-procrustes.test.ts",
+          "sha": "923a9c3723dedaf60d369e3c89a57c545573bb92",
           "mode": "100644",
-          "size": 20799,
-          "sha": "923a9c3723dedaf60d369e3c89a57c545573bb92"
+          "size": 20799
         }
       ]
     },
@@ -11761,9 +11761,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase4-fwht.test.ts",
+          "sha": "e044208311ac3f5d6973ab805281798b81a9da52",
           "mode": "100644",
-          "size": 12248,
-          "sha": "e044208311ac3f5d6973ab805281798b81a9da52"
+          "size": 12248
         }
       ]
     },
@@ -11778,9 +11778,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase4-integration.test.ts",
+          "sha": "6d572cb8dc3069ebf233c80bd90b2c985e1b435d",
           "mode": "100644",
-          "size": 11027,
-          "sha": "6d572cb8dc3069ebf233c80bd90b2c985e1b435d"
+          "size": 11027
         }
       ]
     },
@@ -11795,9 +11795,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase4-localhessian.test.ts",
+          "sha": "32b0b6c6af89aee631a48e44668aa65d7912411e",
           "mode": "100644",
-          "size": 16224,
-          "sha": "32b0b6c6af89aee631a48e44668aa65d7912411e"
+          "size": 16224
         }
       ]
     },
@@ -11812,9 +11812,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase4-quant.test.ts",
+          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09",
           "mode": "100644",
-          "size": 24302,
-          "sha": "cb0eef6a0c2662f84247882c0032f16f265a2c09"
+          "size": 24302
         }
       ]
     },
@@ -11829,9 +11829,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase5-journalCerts.test.ts",
+          "sha": "c2b723c2d9b05111ce55de46588ce60781a6e785",
           "mode": "100644",
-          "size": 3842,
-          "sha": "c2b723c2d9b05111ce55de46588ce60781a6e785"
+          "size": 3842
         }
       ]
     },
@@ -11846,9 +11846,9 @@
       "activeTargets": [
         {
           "path": "src/core/phase5-patchLedger.test.ts",
+          "sha": "ecd114122946437639da6cace52b7fba088767e0",
           "mode": "100644",
-          "size": 7596,
-          "sha": "ecd114122946437639da6cace52b7fba088767e0"
+          "size": 7596
         }
       ]
     },
@@ -11863,9 +11863,9 @@
       "activeTargets": [
         {
           "path": "src/core/procrustesTransport.ts",
+          "sha": "5f539895f866157e57998c3ed23f3a8e0f28fafd",
           "mode": "100644",
-          "size": 56855,
-          "sha": "5f539895f866157e57998c3ed23f3a8e0f28fafd"
+          "size": 56855
         }
       ]
     },
@@ -11880,9 +11880,9 @@
       "activeTargets": [
         {
           "path": "src/core/quantCodecs.ts",
+          "sha": "96aa28d45e3d538044bde977df37a34db37f50df",
           "mode": "100644",
-          "size": 128534,
-          "sha": "a21b0f5d38baac5dd2ef9266b0168c5cb21b1238"
+          "size": 128653
         }
       ]
     },
@@ -11897,9 +11897,9 @@
       "activeTargets": [
         {
           "path": "src/core/remediation.test.ts",
+          "sha": "3b2cc63f75d343f3e8b6a9e91806bf77c7a3946c",
           "mode": "100644",
-          "size": 42771,
-          "sha": "3b2cc63f75d343f3e8b6a9e91806bf77c7a3946c"
+          "size": 42771
         }
       ]
     },
@@ -11914,9 +11914,9 @@
       "activeTargets": [
         {
           "path": "src/core/routerGeometry.ts",
+          "sha": "8726a003e0c02210d35ca910df303cf577983bed",
           "mode": "100644",
-          "size": 12440,
-          "sha": "8726a003e0c02210d35ca910df303cf577983bed"
+          "size": 12440
         }
       ]
     },
@@ -11931,9 +11931,9 @@
       "activeTargets": [
         {
           "path": "src/core/sha256.ts",
+          "sha": "a0d1a2bfd35245542d7ab43950be00a4d8fb0d73",
           "mode": "100644",
-          "size": 6147,
-          "sha": "a0d1a2bfd35245542d7ab43950be00a4d8fb0d73"
+          "size": 6147
         }
       ]
     },
@@ -11948,9 +11948,9 @@
       "activeTargets": [
         {
           "path": "src/core/shape3D.ts",
+          "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6",
           "mode": "100644",
-          "size": 5081,
-          "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6"
+          "size": 5081
         }
       ]
     },
@@ -11965,9 +11965,9 @@
       "activeTargets": [
         {
           "path": "src/core/structureVerifier.ts",
+          "sha": "0eadd9a2f543a021747f0ac0115b85a2846dbc91",
           "mode": "100644",
-          "size": 22245,
-          "sha": "0eadd9a2f543a021747f0ac0115b85a2846dbc91"
+          "size": 22245
         }
       ]
     },
@@ -11982,9 +11982,9 @@
       "activeTargets": [
         {
           "path": "src/core/tensorEditor3DLayout.ts",
+          "sha": "8e04ca57d681a35ba07295e2c0f69cb88a8d1879",
           "mode": "100644",
-          "size": 27061,
-          "sha": "8e04ca57d681a35ba07295e2c0f69cb88a8d1879"
+          "size": 27061
         }
       ]
     },
@@ -11999,9 +11999,9 @@
       "activeTargets": [
         {
           "path": "src/core/tensorIO.ts",
+          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b",
           "mode": "100644",
-          "size": 34465,
-          "sha": "ef6dfd406e469f2fd68b5cf8f9542d55047fcc1b"
+          "size": 34465
         }
       ]
     },
@@ -12016,9 +12016,9 @@
       "activeTargets": [
         {
           "path": "src/core/types.ts",
+          "sha": "ffc9ee4bfb1c55ac3d5b484b46d6870d36fa0563",
           "mode": "100644",
-          "size": 28810,
-          "sha": "ffc9ee4bfb1c55ac3d5b484b46d6870d36fa0563"
+          "size": 28810
         }
       ]
     },
@@ -12033,9 +12033,9 @@
       "activeTargets": [
         {
           "path": "src/core/weightMath.ts",
+          "sha": "aa6f43d3c0ceba79d1fe7cafecaa1aede33aba37",
           "mode": "100644",
-          "size": 42923,
-          "sha": "aa6f43d3c0ceba79d1fe7cafecaa1aede33aba37"
+          "size": 42923
         }
       ]
     },
@@ -12050,9 +12050,9 @@
       "activeTargets": [
         {
           "path": "src/core/wmapCodec.ts",
+          "sha": "747b17ede40c263334ca583da943521ed6e7276d",
           "mode": "100644",
-          "size": 34671,
-          "sha": "747b17ede40c263334ca583da943521ed6e7276d"
+          "size": 34671
         }
       ]
     },
@@ -12067,9 +12067,9 @@
       "activeTargets": [
         {
           "path": "src/index.css",
+          "sha": "f27aa3a1497b80f33c739146b1869852bb422442",
           "mode": "100644",
-          "size": 3750,
-          "sha": "e9a72996eea1b148e71d8ff4feed34e1162e0289"
+          "size": 9560
         }
       ]
     },
@@ -12084,9 +12084,9 @@
       "activeTargets": [
         {
           "path": "src/main.tsx",
+          "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c",
           "mode": "100644",
-          "size": 159,
-          "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c"
+          "size": 159
         }
       ]
     },
@@ -12101,9 +12101,9 @@
       "activeTargets": [
         {
           "path": "src/state/useWeightLabStore.ts",
+          "sha": "15a17dd550dd3f18563629aa737525e9690e0bf4",
           "mode": "100644",
-          "size": 195923,
-          "sha": "ddfd05f331eff2cc45ee5667e0ea6e72cbef03f6"
+          "size": 198479
         }
       ]
     },
@@ -12118,9 +12118,9 @@
       "activeTargets": [
         {
           "path": "tsconfig.json",
+          "sha": "751b10423927f9b64967cad1cbe97a593dcdc6ec",
           "mode": "100644",
-          "size": 1001,
-          "sha": "751b10423927f9b64967cad1cbe97a593dcdc6ec"
+          "size": 1001
         }
       ]
     },
@@ -12135,9 +12135,9 @@
       "activeTargets": [
         {
           "path": "vite.config.ts",
+          "sha": "e2ea3b66bef7fce8bfe123aa44d0523fb7ec03e1",
           "mode": "100644",
-          "size": 2201,
-          "sha": "e2ea3b66bef7fce8bfe123aa44d0523fb7ec03e1"
+          "size": 2201
         }
       ]
     },
@@ -12188,6 +12188,24 @@
       "mode": "100644",
       "size": 3177,
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3241,
+      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
     },
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
@@ -12336,8 +12354,8 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7594,
-      "sha": "047564039b7b4bfd64b88e9c28bb6aab56f7d4f1"
+      "size": 7774,
+      "sha": "140906732deea1699c5434481407334121e1d948"
     },
     {
       "path": "docs/RELEASE-READINESS.md",
@@ -12346,10 +12364,28 @@
       "sha": "2aa4ef79b5e26e82bf7c0feee32a8e1d3ea04f4b"
     },
     {
+      "path": "docs/RUN-CAPTURE.md",
+      "mode": "100644",
+      "size": 6643,
+      "sha": "41c8d6d759a98a765930b8168b65e036dd4b4e73"
+    },
+    {
       "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
       "mode": "100644",
       "size": 14393,
       "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
+    },
+    {
+      "path": "docs/binary-edit.webp",
+      "mode": "100644",
+      "size": 63974,
+      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
+    },
+    {
+      "path": "docs/binary-stack.webp",
+      "mode": "100644",
+      "size": 89398,
+      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
     },
     {
       "path": "docs/history/weightsmith-browser/README.md",
@@ -12358,10 +12394,28 @@
       "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
+      "path": "docs/weight-microscope.html",
+      "mode": "100644",
+      "size": 18432,
+      "sha": "29e9c715153e7e8399ba5888fbf3a05acb8c30fa"
+    },
+    {
+      "path": "docs/weight-microscope.png",
+      "mode": "100644",
+      "size": 100108,
+      "sha": "32aa69b8fff74ae6316bb6a10dfb6d29d76cc749"
+    },
+    {
       "path": "scripts/launch-studio.mjs",
       "mode": "100644",
       "size": 781,
       "sha": "055b9fcb2f151ee17103fb397184a299dd6e604b"
+    },
+    {
+      "path": "scripts/test_weightlab_capture.py",
+      "mode": "100644",
+      "size": 8488,
+      "sha": "9a7fa978078072da509a7cf033605609d292518e"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
@@ -12378,8 +12432,8 @@
     {
       "path": "scripts/verify-native-browser-exchange.ts",
       "mode": "100644",
-      "size": 5446,
-      "sha": "aab542af2e1d06cd1328701e62e04b698b6bb06c"
+      "size": 13553,
+      "sha": "6543b66a373b9bc46bdfc0f2dae7a3b617067119"
     },
     {
       "path": "scripts/verify-physical-atlas.ts",
@@ -12400,10 +12454,58 @@
       "sha": "a9c741cf2aa45e1ab30ae5b3508b7959d5665654"
     },
     {
+      "path": "scripts/weightlab_capture.py",
+      "mode": "100644",
+      "size": 15381,
+      "sha": "84eb5eb3a57920e104d1162e42e2218e12d519c3"
+    },
+    {
+      "path": "src/components/Accessible3DViewport.tsx",
+      "mode": "100644",
+      "size": 10832,
+      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
+    },
+    {
+      "path": "src/components/AccessibleStatusBadge.tsx",
+      "mode": "100644",
+      "size": 5153,
+      "sha": "edc8acef4b7890d19377793f6070a3e9d30767c2"
+    },
+    {
+      "path": "src/components/BinaryStack.tsx",
+      "mode": "100644",
+      "size": 19468,
+      "sha": "13d48ad77056ee727b768ec3c2cc8e00efcd26fe"
+    },
+    {
+      "path": "src/components/EncodingLegend.tsx",
+      "mode": "100644",
+      "size": 4234,
+      "sha": "7027e19e00ea69c4c52f63e724da800c2d7c9e6b"
+    },
+    {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
       "size": 10874,
       "sha": "725a39e6e87c0d55b7a8bd463ac026a306865600"
+    },
+    {
+      "path": "src/components/InlineAlert.tsx",
+      "mode": "100644",
+      "size": 2281,
+      "sha": "b779f73324c878a97062bd83749ed30d62094d3e"
+    },
+    {
+      "path": "src/components/LiveAnnouncer.tsx",
+      "mode": "100644",
+      "size": 3349,
+      "sha": "f0927fa3fb29ce255880da5ebaabdb6dba406c57"
+    },
+    {
+      "path": "src/components/ModalDialog.tsx",
+      "mode": "100644",
+      "size": 4494,
+      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
     },
     {
       "path": "src/components/MoexContractReference.tsx",
@@ -12414,8 +12516,8 @@
     {
       "path": "src/components/PhysicalLayerGrid.tsx",
       "mode": "100644",
-      "size": 7009,
-      "sha": "54a4bdf05384d00167f2dcd38b49b37d66440c6e"
+      "size": 7010,
+      "sha": "55435998c2549ae583ad361ce5212992dd624fc5"
     },
     {
       "path": "src/components/PhysicalMoEWorkspace.tsx",
@@ -12424,16 +12526,154 @@
       "sha": "80edc2bb30c77876adf112b642784e9bd4ccd1f5"
     },
     {
+      "path": "src/components/ProgressBar.tsx",
+      "mode": "100644",
+      "size": 1546,
+      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
+    },
+    {
+      "path": "src/components/SkipLinks.tsx",
+      "mode": "100644",
+      "size": 1362,
+      "sha": "50a2b7240984d190a5d342b247ce4f8491d4f817"
+    },
+    {
+      "path": "src/components/WorkspaceHeader.tsx",
+      "mode": "100644",
+      "size": 1092,
+      "sha": "e5d466489c3a62a0fcb91ef4b1b06e1dcc879b74"
+    },
+    {
+      "path": "src/components/a11y/AccessibleChartFrame.tsx",
+      "mode": "100644",
+      "size": 1537,
+      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
+    },
+    {
+      "path": "src/components/a11y/SelectableRosterRow.tsx",
+      "mode": "100644",
+      "size": 1450,
+      "sha": "9e3846f53a2a12e8bf3f445756a05f6ae71024de"
+    },
+    {
+      "path": "src/components/a11y/SelectableTableRow.tsx",
+      "mode": "100644",
+      "size": 2650,
+      "sha": "3d5b213c1bd315fadf9013e4a8d40877726970ae"
+    },
+    {
+      "path": "src/components/a11y/useChartKeyboardNav.ts",
+      "mode": "100644",
+      "size": 5030,
+      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
+    },
+    {
+      "path": "src/components/binaryStack.css",
+      "mode": "100644",
+      "size": 12988,
+      "sha": "c7a96b731c631ec2ce34887d58f8b8e4fe556904"
+    },
+    {
       "path": "src/components/byteMapPresentation.ts",
       "mode": "100644",
       "size": 3938,
       "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
     },
     {
+      "path": "src/components/ui/AccessibleListbox.tsx",
+      "mode": "100644",
+      "size": 4330,
+      "sha": "0e1030404c58a8c944c46c5668f288a0f22a8032"
+    },
+    {
+      "path": "src/components/ui/ActionButton.tsx",
+      "mode": "100644",
+      "size": 1424,
+      "sha": "ce79090addc38390ce087fe443d7708d02d9e467"
+    },
+    {
+      "path": "src/components/ui/ChipButton.tsx",
+      "mode": "100644",
+      "size": 971,
+      "sha": "c89fc9cc8e050227e61a945e8bf682f571df5998"
+    },
+    {
+      "path": "src/components/ui/FormField.tsx",
+      "mode": "100644",
+      "size": 1089,
+      "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
+    },
+    {
+      "path": "src/components/ui/IconButton.tsx",
+      "mode": "100644",
+      "size": 734,
+      "sha": "0897f000eb3fe42b4412caab64504bc3260055ba"
+    },
+    {
+      "path": "src/components/ui/TabList.tsx",
+      "mode": "100644",
+      "size": 4432,
+      "sha": "7c2a0fb011904880c3bdbe2eed3e31abaa4d208b"
+    },
+    {
+      "path": "src/components/ui/ToggleChip.tsx",
+      "mode": "100644",
+      "size": 810,
+      "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
+    },
+    {
+      "path": "src/components/ui/index.ts",
+      "mode": "100644",
+      "size": 296,
+      "sha": "34be117830721f8793e29a7286b9292500966f9c"
+    },
+    {
+      "path": "src/components/useAccessibleOrbitControls.ts",
+      "mode": "100644",
+      "size": 12667,
+      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
+    },
+    {
+      "path": "src/core/accessibleOrbitControls.test.ts",
+      "mode": "100644",
+      "size": 4086,
+      "sha": "7419db121cbb6e240ddd9ed3df35c793b8dbca67"
+    },
+    {
+      "path": "src/core/binaryStack.test.ts",
+      "mode": "100644",
+      "size": 1297,
+      "sha": "5ed20e641506a2580b26818976c678798074f795"
+    },
+    {
+      "path": "src/core/binaryStack.ts",
+      "mode": "100644",
+      "size": 1378,
+      "sha": "60b48cc089252b76881a5b14d87e5ba125509598"
+    },
+    {
       "path": "src/core/byteMapPresentation.test.ts",
       "mode": "100644",
       "size": 4067,
       "sha": "229d011ea6684bb6b679f4a745534262987e259e"
+    },
+    {
+      "path": "src/core/calibratedAlignment.test.ts",
+      "sha": "3041d739db2453a5c1b6001bb488b1df4dd5c28c",
+      "mode": "100644",
+      "size": 54127
+    },
+    {
+      "path": "src/core/contrastMode.test.ts",
+      "mode": "100644",
+      "size": 2321,
+      "sha": "76a8a0c218b4c76612b49ee4987f03360f351e2e"
+    },
+    {
+      "path": "src/core/contrastMode.ts",
+      "mode": "100644",
+      "size": 1785,
+      "sha": "75b0ec70651386886949f38610647f43eef7d1f7"
     },
     {
       "path": "src/core/editorAddress.test.ts",
@@ -12466,10 +12706,28 @@
       "sha": "0af4b135f705f16402a2b63ea73925cb40a459bd"
     },
     {
+      "path": "src/core/gradientReview.test.ts",
+      "mode": "100644",
+      "size": 2051,
+      "sha": "8838da502634fc00bcefeade1ecb744abefb4a06"
+    },
+    {
+      "path": "src/core/gradientReview.ts",
+      "mode": "100644",
+      "size": 2087,
+      "sha": "5bf766e44a02eb06b9b0eb4b1a3105e62b5cda29"
+    },
+    {
       "path": "src/core/graphLayout.ts",
       "mode": "100644",
       "size": 4807,
       "sha": "d54da230be5930309a184a70fdb48a2cfaecfbbc"
+    },
+    {
+      "path": "src/core/hfLivePresets.ts",
+      "mode": "100644",
+      "size": 2441,
+      "sha": "9adcd5c0c4c1ed3762de1e774085e520c1a527e8"
     },
     {
       "path": "src/core/hfTransport.test.ts",
@@ -12484,6 +12742,30 @@
       "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
     },
     {
+      "path": "src/core/lazyEngines.ts",
+      "mode": "100644",
+      "size": 4264,
+      "sha": "ae551fa77566adf1ddfc38edc4804181459dc1d6"
+    },
+    {
+      "path": "src/core/lazyLoading.test.ts",
+      "mode": "100644",
+      "size": 6210,
+      "sha": "45c907c59a5b74e37c1303234c2b9c6508cdfa6c"
+    },
+    {
+      "path": "src/core/liveAnnouncerLogic.test.ts",
+      "mode": "100644",
+      "size": 4036,
+      "sha": "31be9df13386ccc5b6b46e691dbcf107c9da4f82"
+    },
+    {
+      "path": "src/core/liveAnnouncerLogic.ts",
+      "mode": "100644",
+      "size": 4564,
+      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
+    },
+    {
       "path": "src/core/matrixEvidence.test.ts",
       "mode": "100644",
       "size": 6110,
@@ -12496,6 +12778,12 @@
       "sha": "676961e2b849373d3ab1b10e6d280ebc46956b38"
     },
     {
+      "path": "src/core/moeKeys.ts",
+      "mode": "100644",
+      "size": 657,
+      "sha": "cd9f94f1d3653b32e5664099374175a012a8329b"
+    },
+    {
       "path": "src/core/moexContractReference.test.ts",
       "mode": "100644",
       "size": 6935,
@@ -12506,6 +12794,18 @@
       "mode": "100644",
       "size": 10960,
       "sha": "ae63f143452f582d66b4f1cd2d29ed289d26cc09"
+    },
+    {
+      "path": "src/core/patchEditGuard.test.ts",
+      "mode": "100644",
+      "size": 19288,
+      "sha": "c50d2438a52969af6d68d877f74941009b862220"
+    },
+    {
+      "path": "src/core/patchEditGuard.ts",
+      "mode": "100644",
+      "size": 5394,
+      "sha": "43dc1b7a8e25afa5f3e0960fb9d2a23b01df90d7"
     },
     {
       "path": "src/core/physicalCoverage.test.ts",
@@ -12532,6 +12832,24 @@
       "sha": "2c0fbeadef21baa49e4d9cc01f5fbea3aa3e5bdd"
     },
     {
+      "path": "src/core/routerCalibration.test.ts",
+      "mode": "100644",
+      "size": 40079,
+      "sha": "d7f67741cf328166e5a3ed775544ac7ae6dc2263"
+    },
+    {
+      "path": "src/core/routerCalibration.ts",
+      "mode": "100644",
+      "size": 34789,
+      "sha": "1f31ee5299f2e7a5811afa6b6623740fd6dd9768"
+    },
+    {
+      "path": "src/core/scene3DSelectionStability.test.ts",
+      "mode": "100644",
+      "size": 9867,
+      "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
+    },
+    {
       "path": "src/core/storageTopology.test.ts",
       "mode": "100644",
       "size": 5338,
@@ -12556,6 +12874,48 @@
       "sha": "2a8654acc56166493645b44edb934c3dec402184"
     },
     {
+      "path": "src/core/tensorFloatHelpers.ts",
+      "mode": "100644",
+      "size": 477,
+      "sha": "425f136f1c456e4d78441b5ad36dd7e2c11c7564"
+    },
+    {
+      "path": "src/core/visualEncoding.test.ts",
+      "mode": "100644",
+      "size": 10499,
+      "sha": "83fce669b0a5ec3ffcb664d49c14abda078c5e8f"
+    },
+    {
+      "path": "src/core/visualEncoding.ts",
+      "mode": "100644",
+      "size": 20075,
+      "sha": "292e82a28981860a03038800c3f90f1bc2d7f354"
+    },
+    {
+      "path": "src/core/weightMicroscope.test.ts",
+      "mode": "100644",
+      "size": 2665,
+      "sha": "f3cd4bcb8ee670d0c6f4dab88ff88efa5a4643c2"
+    },
+    {
+      "path": "src/core/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10518,
+      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
+    },
+    {
+      "path": "src/state/useContrastMode.ts",
+      "mode": "100644",
+      "size": 3322,
+      "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
+    },
+    {
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
+      "mode": "100644",
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
+    },
+    {
       "path": "studio-native/docs/KIMI-MOEX-V6.md",
       "mode": "100644",
       "size": 5907,
@@ -12566,6 +12926,54 @@
       "mode": "100644",
       "size": 35980,
       "sha": "f07e369a8bf7688e4b5dc5177fb4f5a86d6ed47f"
+    },
+    {
+      "path": "studio-native/src/binary-page.hpp",
+      "mode": "100644",
+      "size": 4939,
+      "sha": "853e64277906b12ad24962130ec3600a1f44c430"
+    },
+    {
+      "path": "studio-native/src/binary-stack.inc",
+      "mode": "100644",
+      "size": 7200,
+      "sha": "a063557d272efc92a9cd7e7a72f0cc33d9649635"
+    },
+    {
+      "path": "studio-native/src/calibrated-alignment-tests.inc",
+      "sha": "f42b9a6bced1168ed5d0066a0cc05c60254d2914",
+      "mode": "100644",
+      "size": 17702
+    },
+    {
+      "path": "studio-native/src/calibrated-alignment.hpp",
+      "sha": "6279597e90916dce0925442175c5a44d38e128d0",
+      "mode": "100644",
+      "size": 42118
+    },
+    {
+      "path": "studio-native/src/io-metrics.hpp",
+      "mode": "100644",
+      "size": 231,
+      "sha": "e2b42900f77432a7a273d7d9ad9859de01fa5506"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-core.inc",
+      "mode": "100644",
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-tests.inc",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
+    },
+    {
+      "path": "studio-native/src/kimi-local-fold-view.inc",
+      "mode": "100644",
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
     },
     {
       "path": "studio-native/src/kimi-mixture-core.inc",
@@ -12590,6 +12998,12 @@
       "mode": "100644",
       "size": 5139,
       "sha": "51afb0a0154a9ed27be757a169482d6068afd710"
+    },
+    {
+      "path": "studio-native/src/streaming-tests.inc",
+      "mode": "100644",
+      "size": 13402,
+      "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
     },
     {
       "path": "studio-native/tests/fixtures/checkpoint-format/build_mathematical_controls.py",
@@ -12728,312 +13142,6 @@
       "mode": "100644",
       "size": 3503,
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
-    },
-    {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 449,
-      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3241,
-      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
-    },
-    {
-      "path": "src/core/hfLivePresets.ts",
-      "mode": "100644",
-      "size": 2441,
-      "sha": "9adcd5c0c4c1ed3762de1e774085e520c1a527e8"
-    },
-    {
-      "path": "src/core/lazyEngines.ts",
-      "mode": "100644",
-      "size": 4264,
-      "sha": "ae551fa77566adf1ddfc38edc4804181459dc1d6"
-    },
-    {
-      "path": "src/core/lazyLoading.test.ts",
-      "mode": "100644",
-      "size": 6210,
-      "sha": "45c907c59a5b74e37c1303234c2b9c6508cdfa6c"
-    },
-    {
-      "path": "src/core/moeKeys.ts",
-      "mode": "100644",
-      "size": 657,
-      "sha": "cd9f94f1d3653b32e5664099374175a012a8329b"
-    },
-    {
-      "path": "src/core/tensorFloatHelpers.ts",
-      "mode": "100644",
-      "size": 477,
-      "sha": "425f136f1c456e4d78441b5ad36dd7e2c11c7564"
-    },
-    {
-      "path": "src/core/wmapCodec.test.ts",
-      "mode": "100644",
-      "size": 10518,
-      "sha": "a1fd54084caf52b9ee3e567df95713000d15c3f2"
-    },
-    {
-      "path": "src/core/patchEditGuard.ts",
-      "mode": "100644",
-      "size": 5394,
-      "sha": "43dc1b7a8e25afa5f3e0960fb9d2a23b01df90d7"
-    },
-    {
-      "path": "src/core/patchEditGuard.test.ts",
-      "mode": "100644",
-      "size": 19288,
-      "sha": "c50d2438a52969af6d68d877f74941009b862220"
-    },
-    {
-      "path": "src/core/contrastMode.ts",
-      "mode": "100644",
-      "size": 1785,
-      "sha": "75b0ec70651386886949f38610647f43eef7d1f7"
-    },
-    {
-      "path": "src/core/contrastMode.test.ts",
-      "mode": "100644",
-      "size": 2321,
-      "sha": "76a8a0c218b4c76612b49ee4987f03360f351e2e"
-    },
-    {
-      "path": "src/state/useContrastMode.ts",
-      "mode": "100644",
-      "size": 3322,
-      "sha": "9203da1eb446bc94e8c97ea9fa5d4da45a2beec8"
-    },
-    {
-      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
-      "mode": "100644",
-      "size": 4283,
-      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
-    },
-    {
-      "path": "studio-native/src/kimi-local-fold-core.inc",
-      "mode": "100644",
-      "size": 87202,
-      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
-    },
-    {
-      "path": "studio-native/src/kimi-local-fold-tests.inc",
-      "mode": "100644",
-      "size": 1575,
-      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
-    },
-    {
-      "path": "studio-native/src/kimi-local-fold-view.inc",
-      "mode": "100644",
-      "size": 6926,
-      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
-    },
-    {
-      "path": "src/core/calibratedAlignment.test.ts",
-      "sha": "8f699c4bf6a83a18ec3ec4ebfb929933a5e51e7d",
-      "mode": "100644",
-      "size": 54107
-    },
-    {
-      "path": "studio-native/src/calibrated-alignment.hpp",
-      "sha": "6279597e90916dce0925442175c5a44d38e128d0",
-      "mode": "100644",
-      "size": 42118
-    },
-    {
-      "path": "studio-native/src/calibrated-alignment-tests.inc",
-      "sha": "f42b9a6bced1168ed5d0066a0cc05c60254d2914",
-      "mode": "100644",
-      "size": 17702
-    },
-    {
-      "path": "studio-native/src/io-metrics.hpp",
-      "mode": "100644",
-      "size": 231,
-      "sha": "e2b42900f77432a7a273d7d9ad9859de01fa5506"
-    },
-    {
-      "path": "studio-native/src/streaming-tests.inc",
-      "mode": "100644",
-      "size": 13402,
-      "sha": "105d61396d63bbd12724b18e4172fd93bc5ba440"
-    },
-    {
-      "path": "src/core/scene3DSelectionStability.test.ts",
-      "mode": "100644",
-      "size": 9867,
-      "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
-    },
-    {
-      "path": "src/components/Accessible3DViewport.tsx",
-      "mode": "100644",
-      "size": 10832,
-      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
-    },
-    {
-      "path": "src/components/useAccessibleOrbitControls.ts",
-      "mode": "100644",
-      "size": 12667,
-      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
-    },
-    {
-      "path": "src/core/accessibleOrbitControls.test.ts",
-      "mode": "100644",
-      "size": 4086,
-      "sha": "7419db121cbb6e240ddd9ed3df35c793b8dbca67"
-    },
-    {
-      "path": "src/components/ui/AccessibleListbox.tsx",
-      "mode": "100644",
-      "size": 4330,
-      "sha": "0e1030404c58a8c944c46c5668f288a0f22a8032"
-    },
-    {
-      "path": "src/components/ui/FormField.tsx",
-      "mode": "100644",
-      "size": 1089,
-      "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
-    },
-    {
-      "path": "src/components/ui/TabList.tsx",
-      "mode": "100644",
-      "size": 4432,
-      "sha": "7c2a0fb011904880c3bdbe2eed3e31abaa4d208b"
-    },
-    {
-      "path": "src/components/ui/ToggleChip.tsx",
-      "mode": "100644",
-      "size": 810,
-      "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
-    },
-    {
-      "path": "src/components/SkipLinks.tsx",
-      "mode": "100644",
-      "size": 1362,
-      "sha": "50a2b7240984d190a5d342b247ce4f8491d4f817"
-    },
-    {
-      "path": "src/components/WorkspaceHeader.tsx",
-      "mode": "100644",
-      "size": 1092,
-      "sha": "e5d466489c3a62a0fcb91ef4b1b06e1dcc879b74"
-    },
-    {
-      "path": "src/components/a11y/AccessibleChartFrame.tsx",
-      "mode": "100644",
-      "size": 1537,
-      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
-    },
-    {
-      "path": "src/components/a11y/SelectableRosterRow.tsx",
-      "mode": "100644",
-      "size": 1450,
-      "sha": "9e3846f53a2a12e8bf3f445756a05f6ae71024de"
-    },
-    {
-      "path": "src/components/a11y/SelectableTableRow.tsx",
-      "mode": "100644",
-      "size": 2650,
-      "sha": "3d5b213c1bd315fadf9013e4a8d40877726970ae"
-    },
-    {
-      "path": "src/components/a11y/useChartKeyboardNav.ts",
-      "mode": "100644",
-      "size": 5030,
-      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
-    },
-    {
-      "path": "src/components/AccessibleStatusBadge.tsx",
-      "mode": "100644",
-      "size": 5153,
-      "sha": "edc8acef4b7890d19377793f6070a3e9d30767c2"
-    },
-    {
-      "path": "src/components/EncodingLegend.tsx",
-      "mode": "100644",
-      "size": 4234,
-      "sha": "7027e19e00ea69c4c52f63e724da800c2d7c9e6b"
-    },
-    {
-      "path": "src/core/visualEncoding.test.ts",
-      "mode": "100644",
-      "size": 10499,
-      "sha": "83fce669b0a5ec3ffcb664d49c14abda078c5e8f"
-    },
-    {
-      "path": "src/core/visualEncoding.ts",
-      "mode": "100644",
-      "size": 20075,
-      "sha": "292e82a28981860a03038800c3f90f1bc2d7f354"
-    },
-    {
-      "path": "src/components/ui/ActionButton.tsx",
-      "mode": "100644",
-      "size": 1424,
-      "sha": "ce79090addc38390ce087fe443d7708d02d9e467"
-    },
-    {
-      "path": "src/components/ui/ChipButton.tsx",
-      "mode": "100644",
-      "size": 971,
-      "sha": "c89fc9cc8e050227e61a945e8bf682f571df5998"
-    },
-    {
-      "path": "src/components/ui/IconButton.tsx",
-      "mode": "100644",
-      "size": 734,
-      "sha": "0897f000eb3fe42b4412caab64504bc3260055ba"
-    },
-    {
-      "path": "src/components/ui/index.ts",
-      "mode": "100644",
-      "size": 296,
-      "sha": "34be117830721f8793e29a7286b9292500966f9c"
-    },
-    {
-      "path": "src/components/ModalDialog.tsx",
-      "mode": "100644",
-      "size": 4494,
-      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
-    },
-    {
-      "path": "src/components/InlineAlert.tsx",
-      "mode": "100644",
-      "size": 2281,
-      "sha": "b779f73324c878a97062bd83749ed30d62094d3e"
-    },
-    {
-      "path": "src/components/LiveAnnouncer.tsx",
-      "mode": "100644",
-      "size": 3349,
-      "sha": "f0927fa3fb29ce255880da5ebaabdb6dba406c57"
-    },
-    {
-      "path": "src/components/ProgressBar.tsx",
-      "mode": "100644",
-      "size": 1546,
-      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
-    },
-    {
-      "path": "src/core/liveAnnouncerLogic.test.ts",
-      "mode": "100644",
-      "size": 4036,
-      "sha": "31be9df13386ccc5b6b46e691dbcf107c9da4f82"
-    },
-    {
-      "path": "src/core/liveAnnouncerLogic.ts",
-      "mode": "100644",
-      "size": 4564,
-      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
