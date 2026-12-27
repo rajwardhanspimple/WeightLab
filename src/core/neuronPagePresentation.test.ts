@@ -37,32 +37,33 @@ test('finite page count is explicitly prefilter evidence, not a visible-link cou
   assert.match(html, /4 finite stored coefficients on page before display filters/);
   assert.match(html, /<span[^>]*>4<\/span> finite stored coefficients on page before display filters/);
   assert.match(html, /filter: all, user magnitude cutoff: 0%/);
-  assert.match(html, /Filters and selected-axis highlighting determine drawn links/);
+  assert.match(html, /Display filter and selected axis affect drawn links/);
+  assert.match(html, /Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar/);
   assert.doesNotMatch(html, /data-testid="stored-matrix-availability"/);
 });
 
 test('a complete nonfinite-only page is observed, not unavailable', () => {
   const html = renderPage([NaN, Infinity, -Infinity, NaN]);
   assert.match(html, /0 finite stored coefficients on page before display filters; 4 of 4 positions observed, 0 unavailable, 4 nonfinite omitted/);
-  assert.match(html, /All page coefficients are observed, nonfinite and omitted/);
-  assert.match(html, /data-testid="stored-matrix-availability">All page coefficients are observed, nonfinite and omitted/);
-  assert.doesNotMatch(html, /No coefficients available on this page|Select an original tensor to hydrate/);
+  assert.match(html, /Fully observed; all coefficients nonfinite/);
+  assert.match(html, /data-testid="stored-matrix-availability">Fully observed; all coefficients nonfinite/);
+  assert.doesNotMatch(html, /Page coefficients unavailable|Select an original tensor to hydrate/);
 });
 
 test('unavailable, mixed missing and nonfinite, and no eligible matrix remain distinct', () => {
   const missing = renderPage([]);
   assert.match(missing, /0 of 4 positions observed, 4 unavailable, 0 nonfinite omitted/);
-  assert.match(missing, /No coefficients available on this page/);
-  assert.match(missing, /data-testid="stored-matrix-availability">No coefficients available on this page/);
+  assert.match(missing, /Page coefficients unavailable/);
+  assert.match(missing, /data-testid="stored-matrix-availability">Page coefficients unavailable/);
   const mixed = renderPage([NaN, Infinity]);
   assert.match(mixed, /2 of 4 positions observed, 2 unavailable, 2 nonfinite omitted/);
-  assert.match(mixed, /All observed coefficients are nonfinite; other positions unavailable/);
-  assert.match(mixed, /data-testid="stored-matrix-availability">All observed coefficients are nonfinite; other positions unavailable/);
+  assert.match(mixed, /All observations nonfinite; other positions unavailable/);
+  assert.match(mixed, /data-testid="stored-matrix-availability">All observations nonfinite; other positions unavailable/);
   const partialFinite = renderPage([1, NaN]);
   assert.match(partialFinite, /1 finite stored coefficient on page before display filters; 2 of 4 positions observed, 2 unavailable, 1 nonfinite omitted/);
   assert.doesNotMatch(partialFinite, /data-testid="stored-matrix-availability"/);
   const noMatrix = renderPage([], false);
-  assert.match(noMatrix, /No eligible stored matrix coordinates in this scope/);
-  assert.match(noMatrix, /data-testid="stored-matrix-availability">No eligible stored matrix coordinates in this scope/);
-  assert.doesNotMatch(noMatrix, /No coefficients available on this page/);
+  assert.match(noMatrix, /No eligible stored matrix/);
+  assert.match(noMatrix, /data-testid="stored-matrix-availability">No eligible stored matrix/);
+  assert.doesNotMatch(noMatrix, /Page coefficients unavailable/);
 });

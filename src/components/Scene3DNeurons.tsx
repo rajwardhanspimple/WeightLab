@@ -1292,35 +1292,31 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
   // Shared readouts describe page data, not filtered links.
   const userCutoffPercent = Math.round(weightCutoff * 100);
-  const filterLabel = `filter: ${connFilter}, user magnitude cutoff: ${userCutoffPercent}%`;
+  const viewSummary = `${layoutMode} layout, ${activeShapeLabel} shape, scope: ${scopeBadge}, filter: ${connFilter}, user magnitude cutoff: ${userCutoffPercent}%`;
   const pageLabel = `Page ${sceneData.synapsePage + 1}/${sceneData.totalSynapsePages}`;
   const finiteCount = sceneData.renderedSynapseCount.toLocaleString();
   const finiteLabel = `finite stored coefficient${sceneData.renderedSynapseCount === 1 ? '' : 's'} on page before display filters`;
   const pageEvidence = `${sceneData.pageObservedCoefficients.toLocaleString()} of ${sceneData.pageDeclaredCoefficients.toLocaleString()} positions observed, ${sceneData.pageMissingCoefficients.toLocaleString()} unavailable, ${sceneData.pageNonfiniteCoefficients.toLocaleString()} nonfinite omitted`;
-  const pageAvailabilityNotice = sceneData.pageDeclaredCoefficients === 0
-    ? 'No eligible stored matrix coordinates in this scope.'
-    : sceneData.hasExactWeightData
-      ? null
-      : sceneData.pageMissingCoefficients > 0
-        ? sceneData.pageObservedCoefficients > 0
-          ? 'All observed coefficients are nonfinite; other positions unavailable.'
-          : 'No coefficients available on this page. Check source storage and dtype.'
-        : 'All page coefficients are observed, nonfinite and omitted.';
+  const pageAvailabilityNotice = !sceneData.pageDeclaredCoefficients
+    ? 'No eligible stored matrix.'
+    : sceneData.hasExactWeightData ? null
+      : sceneData.pageMissingCoefficients
+        ? sceneData.pageObservedCoefficients
+          ? 'All observations nonfinite; other positions unavailable.'
+          : 'Page coefficients unavailable; check storage and dtype.'
+        : 'Fully observed; all coefficients nonfinite.';
 
-  const accessibleSummary = useMemo(() => {
+  const [accessibleSummary, liveNeuronAnnouncement] = useMemo(() => {
+    const bank = selectedNode && `${selectedNode.layerTag} ${selectedNode.bankLabel}`;
     const selDesc = selectedNode
-      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}`
-      : 'none';
-    return `3D Stored Matrix Connectivity for ${model.fileName}. Layout: ${layoutMode}, shape: ${activeShapeLabel}, scope: ${scopeBadge}, ${filterLabel}. Showing ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Filters and selected-axis highlighting determine drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step neurons, Enter or Space to focus selected neuron, and Escape to move focus to the camera toolbar.`;
-  }, [model.fileName, layoutMode, activeShapeLabel, scopeBadge, filterLabel, sceneData,
-    pageLabel, finiteCount, finiteLabel, pageEvidence, pageAvailabilityNotice, selectedNode]);
-
-  const liveNeuronAnnouncement = useMemo(() => {
-    const selText = selectedNode
-      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`
-      : 'no neuron selected';
-    return `${layoutMode} layout, ${activeShapeLabel} shape, ${scopeBadge}, ${filterLabel}. ${selText}.`;
-  }, [layoutMode, activeShapeLabel, scopeBadge, filterLabel, selectedNode]);
+      ? `${bank} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}` : 'none';
+    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no neuron selected';
+    return [
+      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar.`,
+      `${viewSummary}. ${selText}.`,
+    ] as const;
+  }, [model.fileName, viewSummary, sceneData, pageLabel, finiteCount, finiteLabel, pageEvidence,
+    pageAvailabilityNotice, selectedNode]);
 
   const accessibleControls = useAccessibleOrbitControls({
     canvasElement,
