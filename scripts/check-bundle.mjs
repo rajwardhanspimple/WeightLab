@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * Phase 5 (WP 5.5) bundle-size budget gate.
- * Scans dist/assets/*.js, computes raw & gzip sizes via node:zlib, and fails
+ * Scans emitted JavaScript and CSS in dist/assets, measures raw and gzip sizes, and fails
  * with exit code 1 if any budget is breached.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { CSS_MAX_GZIP_BYTES, cssBudgetBreaches, measureCssAssets } from './css-bundle-budget.mjs';
 
 const ASSETS_DIR = path.resolve(import.meta.dirname, '..', 'dist', 'assets');
 
@@ -19,7 +20,7 @@ const BUDGETS = {
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
   // Total JS payload across all emitted chunks (raised from 620 kB -> 640 kB after Waves 1-3 a11y PRs,
-  // and 640 kB -> 655 kB after merging BinaryStack / router staging with shared ResponsiveToolbar)
+  // 640 kB -> 648 kB for SharedLabelAtlas/batched plates/spatial chunk LOD, and 655 kB with shared ResponsiveToolbar)
   totalJsMaxGzipKb: 655,
 };
 
@@ -39,10 +40,8 @@ if (!fs.existsSync(ASSETS_DIR)) {
   process.exit(1);
 }
 
-const files = fs
-  .readdirSync(ASSETS_DIR)
-  .filter((f) => f.endsWith('.js'))
-  .sort();
+const assetNames = fs.readdirSync(ASSETS_DIR);
+const files = assetNames.filter((f) => f.endsWith('.js')).sort();
 
 if (files.length === 0) {
   console.error(`Bundle check failed: no JS chunks found in ${ASSETS_DIR}.`);
@@ -87,8 +86,15 @@ console.log(`  Total JS (${chunks.length} chunks): ${totalRawKb.toFixed(1)} kB r
 console.log(`  First-load budget:     ${firstLoadGzipKb.toFixed(1)} kB / ${BUDGETS.firstLoadMaxGzipKb} kB gzip`);
 console.log(`  Lazy chunks:           ${lazyChunks.length} chunk(s), max ${Math.max(0, ...lazyChunks.map((c) => c.gzipKb)).toFixed(1)} kB / ${BUDGETS.lazyChunkMaxGzipKb} kB gzip`);
 
+const cssReport = measureCssAssets(assetNames, (file) => fs.readFileSync(path.join(ASSETS_DIR, file)));
+console.log('\nWeightLab emitted CSS (all initial and deferred stylesheets):');
+for (const sheet of cssReport.files) {
+  console.log(`  ${sheet.name}: ${(sheet.rawBytes / 1024).toFixed(2)} KiB raw | ${(sheet.gzipBytes / 1024).toFixed(2)} KiB gzip`);
+}
+console.log(`  Total CSS (${cssReport.files.length} sheets): ${cssReport.gzipBytes} / ${CSS_MAX_GZIP_BYTES} bytes gzip`);
+
 const entryChunk = chunks.find((c) => /^index-/.test(c.file));
-const breaches = [];
+const breaches = cssBudgetBreaches(cssReport);
 if (chunks.length < 4) {
   breaches.push(`Expected code-split output (>= 4 JS chunks), found only ${chunks.length}`);
 }

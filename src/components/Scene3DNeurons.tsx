@@ -35,6 +35,7 @@ import { UnifiedModel,getMatrixDims } from '../core/types';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { EncodingLegend } from './EncodingLegend';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
+import { createBatchedPlatesAndRims, LabelAtlasItem, LabelAtlasTheme, SharedLabelAtlas } from './labelAtlas3D';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 
@@ -118,43 +119,12 @@ function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
   }
 }
 
-function createTextLabelSprite(
-  title: string,
-  subtitle: string,
-  isHighlight: boolean,
-  maxAnisotropy: number,
-  scaleFactor = 1.0,
-): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 112;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 38px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#22D3EE' : '#E2E8F0';
-    ctx.fillText(title, 10, 36, canvas.width - 20);
-
-    ctx.font = '600 24px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#BAE6FD' : '#94A3B8';
-    ctx.fillText(subtitle, 10, 78, canvas.width - 20);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
-
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(5.8 * scaleFactor, 1.02 * scaleFactor, 1);
-  return sprite;
-}
+const NEURON_LABEL_THEME: LabelAtlasTheme = {
+  titleColor: '#E2E8F0',
+  subtitleColor: '#94A3B8',
+  highlightTitleColor: '#22D3EE',
+  highlightSubtitleColor: '#BAE6FD',
+};
 
 function getCameraForNeurons(
   layoutMode: NeuronLayoutMode,
@@ -330,6 +300,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     rootGroup: THREE.Group;
+    labelAtlas: SharedLabelAtlas;
     neuronMesh: THREE.InstancedMesh | null;
     neuronPoints: THREE.Points | null;
     pulseMesh: THREE.InstancedMesh | null;
@@ -353,7 +324,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   };
   const clearSelection=()=>setSelectedAxis(null);
 
-  // Pick a peak-activation neuron in the currently selected tensor (or middle block)
+  // Pick by stored page RMS within the preferred bank, falling back to the first bank.
   const pickPeakNeuron = () => {
     const data = sceneDataRef.current;
     if (data.neuronCount === 0) return;
@@ -637,18 +608,23 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     });
     resizeObserver.observe(container);
 
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const labelAtlas = new SharedLabelAtlas(maxAnisotropy);
+    scene.add(labelAtlas.mesh);
+
     threeRef.current = {
       renderer,
       scene,
       camera,
       controls,
       rootGroup,
+      labelAtlas,
       neuronMesh: null,
       neuronPoints: null,
       pulseMesh: null,
       pulseEdgeIndices: new Int32Array(0),
       selectionRing,
-      maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+      maxAnisotropy,
       isSoftwareWebGL: isSoftware,
       requestRender,
       afterDraw,
@@ -668,6 +644,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      while (rootGroup.children.length > 0) {
+        const child = rootGroup.children[0];
+        rootGroup.remove(child);
+        child.traverse((obj) => {
+          const meshLike = obj as THREE.Mesh;
+          if (meshLike.geometry) meshLike.geometry.dispose();
+          const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => m.dispose());
+          } else if (mat) {
+            mat.dispose();
+          }
+        });
+      }
+      labelAtlas.dispose();
       controls.dispose();
       ringGeo.dispose();
       ringMat.dispose();
@@ -700,7 +691,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   useEffect(() => {
     const state = threeRef.current;
     if (!state) return;
-    const { rootGroup, maxAnisotropy, selectionRing } = state;
+    const { rootGroup, labelAtlas, selectionRing } = state;
 
     while (rootGroup.children.length > 0) {
       const child = rootGroup.children[0];
@@ -743,6 +734,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     if (neuronCount === 0) {
       selectionRing.visible = false;
+      labelAtlas.setLabels([], NEURON_LABEL_THEME);
       state.requestRender();
       return;
     }
@@ -1130,55 +1122,45 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       rootGroup.add(segs);
     }
 
-    // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
-    for (let i = 0; i < decks.length; i++) {
-      const d = decks[i];
-      const hw = d.width * 0.5;
-      const hd = d.depth * 0.5;
-      const y = d.y - 0.22;
-
-      const framePts = new Float32Array([
-        -hw, y, -hd, hw, y, -hd,
-        hw, y, -hd, hw, y, hd,
-        hw, y, hd, -hw, y, hd,
-        -hw, y, hd, -hw, y, -hd,
-      ]);
-      const fGeo = new THREE.BufferGeometry();
-      fGeo.setAttribute('position', new THREE.BufferAttribute(framePts, 3));
-      const fMat = new THREE.LineBasicMaterial({
-        color: d.isHighlight ? 0x22d3ee : d.accentHex,
-        transparent: true,
-        opacity: layoutMode === 'exploded' ? (d.isHighlight ? 0.65 : 0.34) : d.isHighlight ? 0.48 : 0.18,
-        depthWrite: false,
+    // ---- 3. Batched Horizontal Layer Decks (1 merged LineSegments + 1 InstancedMesh = <= 2 draw calls) ----
+    if (decks.length > 0) {
+      const baseOpacity = layoutMode === 'exploded' ? 0.65 : 0.48;
+      const batched = createBatchedPlatesAndRims({
+        specs: decks.map((d) => ({
+          y: d.y - 0.22,
+          width: d.width,
+          depth: d.depth,
+          fillHex: d.isHighlight ? 0x0e2a3a : 0x0f172a,
+          rimHex: d.isHighlight ? 0x22d3ee : d.accentHex,
+          rimScale: d.isHighlight
+            ? 1.0
+            : layoutMode === 'exploded'
+              ? 0.34 / baseOpacity
+              : 0.18 / baseOpacity,
+          includePlate: layoutMode === 'exploded' || d.isHighlight,
+        })),
+        plateOpacity: layoutMode === 'exploded' ? 0.22 : 0.12,
+        rimOpacity: baseOpacity,
+        plateYOffset: -0.02,
       });
-      rootGroup.add(new THREE.LineSegments(fGeo, fMat));
-
-      if (layoutMode === 'exploded' || d.isHighlight) {
-        const plateGeo = new THREE.PlaneGeometry(d.width, d.depth);
-        plateGeo.rotateX(-Math.PI / 2);
-        const plateMat = new THREE.MeshBasicMaterial({
-          color: d.isHighlight ? 0x0e2a3a : 0x0f172a,
-          transparent: true,
-          opacity: layoutMode === 'exploded' ? 0.22 : 0.12,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const plate = new THREE.Mesh(plateGeo, plateMat);
-        plate.position.set(0, y - 0.02, 0);
-        rootGroup.add(plate);
-      }
+      rootGroup.add(batched.rimLines);
+      if (batched.plateMesh) rootGroup.add(batched.plateMesh);
     }
 
-    // ---- 4. Crisp Transparent Text-Only Layer Margin Labels ----
+    // ---- 4. Shared Dynamic WebGL Label Atlas (1 draw call, 1 CanvasTexture) ----
     const spanY = Math.max(14, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY);
     const labelScale = Math.min(2.2, Math.max(1.0, spanY / 18.0));
-    for (let i = 0; i < labels.length; i++) {
-      const lb = labels[i];
-      const sprite = createTextLabelSprite(lb.text, lb.subtext, lb.isHighlight, maxAnisotropy, labelScale);
-      const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
-      sprite.position.set(lb.position[0] + xShift, lb.position[1], lb.position[2]);
-      rootGroup.add(sprite);
-    }
+    const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
+    const labelItems: LabelAtlasItem[] = labels.map((lb) => ({
+      title: lb.text,
+      subtitle: lb.subtext,
+      position: [lb.position[0] + xShift, lb.position[1], lb.position[2]],
+      worldWidth: 5.8 * labelScale,
+      worldHeight: 1.02 * labelScale,
+      isHighlight: lb.isHighlight,
+      centered: false,
+    }));
+    labelAtlas.setLabels(labelItems, NEURON_LABEL_THEME);
 
     // ---- 5. Signal Pulse Particles InstancedMesh (only when Pulse toggle is ON) ----
     if (pulseActive && pulseCollected > 0) {
@@ -1311,9 +1293,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     const bank = selectedNode && `${selectedNode.layerTag} ${selectedNode.bankLabel}`;
     const selDesc = selectedNode
       ? `${bank} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}` : 'none';
-    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no neuron selected';
+    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no axis selected';
     return [
-      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar.`,
+      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step axes; Enter or Space select or focus axis; Escape moves focus to the camera toolbar.`,
       `${viewSummary}. ${selText}.`,
     ] as const;
   }, [model.fileName, viewSummary, sceneData, pageLabel, finiteCount, finiteLabel, pageEvidence,
@@ -1332,7 +1314,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     onResetView: () => setCameraPreset('iso'),
     onStepItem: (delta) => {
       const data = sceneDataRef.current;
-      if (data.neuronCount === 0) return 'No neurons in current view';
+      if (data.neuronCount === 0) return 'No axes in current view';
       const cur = effectiveTraceId ?? -1;
       const nextId =
         cur < 0
@@ -1344,7 +1326,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       const meta = getNeuronMeta(data, nextId);
       return meta
         ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
-        : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
+        : `Selected axis ${nextId + 1} of ${data.neuronCount}`;
     },
     onActivateItem: () => {
       if (selectedNode) {
@@ -1353,9 +1335,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       }
       if (sceneDataRef.current.neuronCount > 0) {
         pickPeakNeuron();
-        return 'Selected peak activation neuron';
+        return 'Selected stored axis';
       }
-      return 'No neuron available to focus';
+      return 'No axis to focus';
     },
   });
 
@@ -1366,8 +1348,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       dataTestId="scene-3d-neurons"
       canStepItems={sceneData.neuronCount > 0}
       canActivateItem={sceneData.neuronCount > 0}
-      activateLabel="Focus"
-      itemNoun="neuron"
+      activateLabel={selectedNode ? 'Focus' : 'Select'}
+      itemNoun="axis"
     >
       {/* Isolated WebGL mount container */}
       <div ref={containerRef} className="absolute inset-0" />
@@ -1432,7 +1414,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             <button
               type="button"
               onClick={() => clearSelection()}
-              aria-label="Clear selected neuron"
+              aria-label="Clear selected axis"
               className="p-1 rounded text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#141B29] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
