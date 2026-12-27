@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play, Search, Upload, ZapOff } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
+import { capturePair, gradientReviewCells, sameGradientShape, type ReviewCell } from '../core/gradientReview';
 import { GradientOpSpec } from '../core/weightMath';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
@@ -17,6 +18,7 @@ interface GradientsWorkspaceProps {
   onEditGradientTensor: (tensorName: string, op: GradientOpSpec) => void;
   onCommitOfflineStep: (tensorNames: string[], learningRate: number) => void;
   onExportPatchedGradients: () => { bytes: Uint8Array; fileName: string } | null;
+  onReviewWeight: (name: string, cell: ReviewCell) => void;
   onInspectIn3D: (tensorName: string, source: 'gradients' | 'delta', learningRate?: number) => void;
 }
 
@@ -45,6 +47,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   onCommitOfflineStep,
   onExportPatchedGradients,
   onInspectIn3D,
+  onReviewWeight,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selectedName, setSelectedName] = useState<string>('');
@@ -55,10 +58,12 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   const [maskThresh, setMaskThresh] = useState('0.02');
   const [scaleFactor, setScaleFactor] = useState('0.5');
 
+  const pairing = gradModel ? capturePair(model.metadata, gradModel.metadata) : 'untagged';
   const matchedRows = useMemo(() => {
     if (!gradModel) return [];
     return gradModel.tensors.map((gt) => {
-      const weightMatch = model.tensors.find((wt) => wt.name === gt.name && wt.elementCount === gt.elementCount);
+      const weightMatch = pairing === 'mismatch' ? undefined : model.tensors.find((wt) => wt.name === gt.name && wt.elementCount === gt.elementCount &&
+        sameGradientShape(wt.logicalShape, gt.logicalShape));
       const gFloats = getGradientFloats(gt.name) ?? new Float32Array(0);
       const wFloats = weightMatch ? getResolvedFloats(weightMatch.name) : null;
       const gStats = vectorNorms(gFloats);
@@ -67,6 +72,9 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
         name: gt.name,
         shape: gt.logicalShape,
         matched: Boolean(weightMatch),
+        canReview: weightMatch && model.format === 'safetensors' && gradModel.format === 'safetensors'
+          && model.formatVersion !== 'SafeTensors · Live HF'
+          && ['F16', 'BF16', 'F32'].includes(gt.dtype) && ['F16', 'BF16', 'F32'].includes(weightMatch.dtype),
         edited: gradOverlays.has(gt.name),
         gL2: gStats.l2,
         gMax: gStats.maxAbs,
@@ -74,7 +82,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
         wRms: wStats?.rms ?? 0,
       };
     });
-  }, [model, gradModel, gradOverlays, getGradientFloats, getResolvedFloats]);
+  }, [model, gradModel, gradOverlays, getGradientFloats, getResolvedFloats, pairing]);
 
   const gradHealth = useMemo(() => {
     const eta = Math.abs(Number(lr) || 0.05);
@@ -103,8 +111,13 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
     return list;
   }, [matchedRows, search, sortBy]);
 
-  const activeName = selectedName || visibleRows[0]?.name || matchedRows[0]?.name || '';
-  const activeRow = matchedRows.find((r) => r.name === activeName) ?? null;
+  const activeRow = visibleRows.find(r => r.name === selectedName) ?? visibleRows[0];
+  const activeName = activeRow?.name;
+  const reviewCells = useMemo(() => {
+    if (!activeRow?.canReview) return [];
+    const gradient = getGradientFloats(activeRow.name);
+    return gradient ? gradientReviewCells(activeRow.shape, gradient) : [];
+  }, [activeRow, getGradientFloats]);
 
   const triggerDownloadGrads = () => {
     const res = onExportPatchedGradients();
@@ -191,6 +204,11 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
+            {pairing === 'mismatch' && (
+              <p role="alert" className="text-sm text-[#FDA4AF]">
+                Capture mismatch. Open state.safetensors and attach gradients.safetensors from the same run.
+              </p>
+            )}
             {/* Gradient Health Diagnostics Bar */}
             <div
               data-testid="gradient-health-bar"
@@ -371,6 +389,31 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                         <Mountain className="w-3.5 h-3.5" />
                         3D Step Δ
                       </button>
+                    </div>
+                  )}
+
+                  {activeRow.canReview && (
+                    <div className="space-y-2 border-t border-border-subtle pt-3" data-testid="weight-review">
+                      <h3 className="text-xs font-semibold text-[#F8FAFC]">Weights to inspect</h3>
+                      <p className="text-xs text-[#CBD5E1]">
+                        Largest absolute {activeRow.edited ? 'edited' : 'saved'} gradients in this tensor.
+                        {' '}{pairing === 'paired' ? 'Capture IDs match.' : 'Check that both files came from the same run.'}
+                        {' '}Opening a cell changes no weights.
+                      </p>
+                      {reviewCells.length === 0 && (
+                        <p className="text-xs text-[#CBD5E1]">Requires a complete, finite gradient with a nonzero value.</p>
+                      )}
+                      {reviewCells.map(cell => (
+                        <button
+                          key={cell.outerIndex + '/' + cell.row + '/' + cell.col}
+                          type="button"
+                          className="flex w-full flex-wrap justify-between gap-1 rounded border border-slate-600 bg-[#141B29] px-2 py-2 text-left font-mono text-xs text-[#E2E8F0] hover:border-cyan-400 focus-visible:outline-2 focus-visible:outline-white"
+                          onClick={() => onReviewWeight(activeRow.name, cell)}
+                        >
+                          <span>Outer {cell.outerIndex} · Row {cell.row} · Col {cell.col}</span>
+                          <span className="text-[#67E8F9]">G {cell.gradient.toPrecision(4)} → Grid</span>
+                        </button>
+                      ))}
                     </div>
                   )}
 

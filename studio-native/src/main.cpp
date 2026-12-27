@@ -6,6 +6,7 @@
 #include "batch-plan.hpp"
 #include "route-field.hpp"
 #include "studio.hpp"
+#include "binary-page.hpp"
 #include "io-metrics.hpp"
 #include "atlas-scope-layout.hpp"
 #include "routed-solver.hpp"
@@ -46,6 +47,34 @@ void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
 void settleSample(MainWindow&w,int timeoutMs=10000){QElapsedTimer t;t.start();while(w.samplePending()&&t.elapsed()<timeoutMs){QApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(1);}assertTest(!w.samplePending(),"async sample worker settled before timeout");QApplication::processEvents();}
 void screenshot(MainWindow&w,const QString&dir,const QString&name){settleSample(w);w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
+void verifyBinaryEdit(const Model&m,const QString&dir){
+    int index=0;
+    while(index<m.tensors.size() && !binaryWritable(m,m.tensors[index]))++index;
+    assertTest(index<m.tensors.size(),"editable floating-point fixture");
+    BinaryPage page;
+    page.index=index;
+    page.before=binaryPageBytes(m,index,0);
+    page.after=page.before;
+    page.after[0]=char(page.after.at(0)^1);
+    page.destination=QDir(dir).filePath("one-bit.safetensors");
+    const auto original=readBytes(m.path);
+    auto expected=original;
+    expected[int(m.tensors[index].offset)]=page.after.at(0);
+    exportBinaryPage(m,page,{});
+    assertTest(readBytes(page.destination)==expected && readBytes(m.path)==original,"one bit only, original preserved");
+    auto rejects=[&](const Model&source){
+        try{exportBinaryPage(source,page,{});}catch(const Error&){return true;}
+        return false;
+    };
+    assertTest(rejects(m) && readBytes(page.destination)==expected,"no overwrite");
+    page.destination=QDir(dir).filePath("refused.safetensors");
+    auto pinned=m;pinned.readOnlySourceShard=true;
+    assertTest(rejects(pinned),"source shard protected");
+    page.after.fill(char(255));
+    assertTest(rejects(m),"nonfinite result refused");
+    page.before[0]=char(page.before.at(0)^1);
+    assertTest(rejects(m) && !QFileInfo::exists(page.destination),"stale page refused");
+}
 void putNew(const QString&p,const QByteArray&b){QFile f(p);assertTest(f.open(QIODevice::WriteOnly|QIODevice::NewOnly),"new fixture file");assertTest(f.write(b)==b.size(),"write fixture file");}
 QByteArray smallGguf(quint32 version=3){
     QByteArray b="GGUF";auto u32=[&](quint32 x){char c[4];qToLittleEndian<quint32>(x,reinterpret_cast<uchar*>(c));b.append(c,4);};auto u64=[&](quint64 x){char c[8];qToLittleEndian<quint64>(x,reinterpret_cast<uchar*>(c));b.append(c,8);};auto str=[&](QByteArray s){u64(s.size());b+=s;};
@@ -273,7 +302,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     verifyRouterBias(a,proof);verifyKimiGuards(tmp.path());verifyKimiBlockControls(a,proof);verifyKimiLatentView(a,proof);verifyKimiV4SyntheticGuards(tmp.path());verifyKimiCapsuleCompactReceipt(a,proof);verifyKimiResidualView(a,proof);verifyKimiBudgetView(a,proof);verifyQwen36Controls(a,fd,proof);verifyKimiLocalFold(a,tmp.path(),proof);verifyKimiWrapperSyntheticGuards(tmp.path());verifyKimiWrapperView(a,proof);verifyKimiMixtureSyntheticGuards(tmp.path());verifyKimiMixtureView(a,proof);verifyForwardScheduling();verifyFullScoreUI(a,proof);verifyTokenContrastUi(a,proof);verifyRouteField(a,proof);verifyRouterFactorialUi(a,proof);verifyKimiWrapperFactorialUI(a,fd,proof);verifyPolicyCohortUi(a,proof);verifyWorkspaceScope(a,fd,proof);verifyWelcomeWorkspace(a,fd,proof);verifyCanvasFocus(a,fd.filePath("small.safetensors"),proof);verifyForeignTokenTrial(a,fd,proof);verifyKimiWrapperReceiverControls(a,fd,proof);verifyPreregisteredCohort(a,fd,proof);verifyCausalReplay(a,proof);verifyExpertOrbit(a,fd,proof);verifyRoutedMath(a,proof);verifyFocusRanks(a,tmp.path(),proof);verifyEvidence(a,tmp.path(),proof);verifyCatalog(a,tmp.path(),proof);
     auto src=fd.filePath("small.safetensors"),binding=fd.filePath("small.binding.json"),expected=fd.filePath("small-e0.moex");
     auto shardIndex=verifyShardedSet(src,tmp.path());verifyMaterialization(shardIndex,src,tmp.path());verifySinglePassStreaming(tmp.path());
-    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyLinkedAtlas(a,m,proof);verifyScopeDeckLayout(a,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
+    verifyWorkflowGuide(a,proof);auto m=loadModel(src);verifyBinaryEdit(m,tmp.path());verifyLinkedAtlas(a,m,proof);verifyScopeDeckLayout(a,proof);assertTest(m.tensors.size()==19&&m.layers.contains(0),"fixture header");assertTest(m.format=="SafeTensors"&&m.fileBytes==5600,"format and exact size");
     auto b=readBinding(binding);assertTest(hashFile(src)==b.sha,"binding hash matches");QString exportPath=tmp.filePath("split.moex");auto e=exportExpertMoex(m,b,0,exportPath);assertTest(e.chunks==3,"three exact chunks");
     assertTest(readBytes(exportPath)==readBytes(expected),"native export byte-identical to WeightLab fixture");
     verifyWidthStudy(a,exportPath,tmp.path(),proof);verifyQuantInterchange(tmp.path(),exportPath);verifyQuantLens(a,QDir(tmp.path()).filePath("quant-narrow.moex"),exportPath,proof);verifyInterchange(a,exportPath,tmp.path(),proof);verifyProbes(a,exportPath,tmp.path(),proof);auto em=loadModel(exportPath);assertTest(em.verifiedArchive&&em.tensors.size()==3,"MOEX readback");
@@ -483,6 +512,18 @@ int main(int argc,char**argv){
     catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
   auto takeFlag=[](QStringList&list,const QString&flag){const bool found=list.contains(flag);list.removeAll(flag);return found;};
+  if(argc>=2&&(QByteArray(argv[1])=="--plan-calibrated-router"||QByteArray(argv[1])=="--apply-calibrated-router")){
+    QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-calibrated-router";
+    if(v.size()!=(apply?9:7)){std::cerr<<"Usage: weightlab-studio --plan-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json, or --apply-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json REVIEW_SHA NEW.safetensors\n";return 2;}
+    bool ok=false;int slot=v[4].toInt(&ok);if(!ok){std::cerr<<"Invalid target slot\n";return 2;}
+    try{
+      QFile rf(v[5]);require(rf.open(QIODevice::ReadOnly),"Cannot read calibrated router row: "+v[5]);const auto rowBytes=rf.readAll();
+      QFile cf(v[6]);require(cf.open(QIODevice::ReadOnly),"Cannot read calibration receipt: "+v[6]);QJsonParseError pe{};const auto doc=QJsonDocument::fromJson(cf.readAll(),&pe);
+      require(pe.error==QJsonParseError::NoError&&doc.isObject(),"Invalid calibration receipt JSON");
+      auto o=stageCalibratedRouterRow(v[2],readBinding(v[3]),slot,rowBytes,doc.object(),apply?v[8]:QString{},apply?v[7]:QString{});
+      std::cout<<QJsonDocument(o.json()).toJson(QJsonDocument::Indented).toStdString();return 0;
+    }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
+  }
   if(argc>=2&&(QByteArray(argv[1])=="--plan-router-redirect"||QByteArray(argv[1])=="--apply-router-redirect")){
     QCoreApplication cli(argc,argv);auto v=cli.arguments();bool apply=v[1]=="--apply-router-redirect";
     const bool copyUntouched=takeFlag(v,"--copy-untouched-shards");
