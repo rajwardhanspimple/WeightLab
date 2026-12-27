@@ -15,6 +15,7 @@
 #include "atlas-scope-layout.hpp"
 #include <QtCore/QScopedValueRollback>
 #include "studio.hpp"
+#include "binary-page.hpp"
 #include "workspace-scope.hpp"
 #include "route-field.hpp"
 #include "transfer-review.hpp"
@@ -286,6 +287,7 @@ void installTheme(QApplication&a){
     QToolTip { color:#e2eaf6; border:1px solid #56748e; background:#17283a; padding:5px; }
     )CSS"));
 }
+#include "binary-stack.inc"
 MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");setMinimumSize(760,460);build();auto*screen=QGuiApplication::primaryScreen();const QSize work=screen?screen->availableGeometry().size():QSize(1464,966);resize(qMin(1440,qMax(760,work.width()-24)),qMin(910,qMax(460,work.height()-54)));setShortScreen(height()<680);setNarrowLayout(width()<970);updateStatus();renderDetails();}
 void showWorkflowGuide(QWidget*parent);
 #include "welcome-view.inc"
@@ -331,7 +333,24 @@ void MainWindow::build(){
     stack_->setChecked(true);stack_->setShortcut(QKeySequence("Alt+1"));explode_->setShortcut(QKeySequence("Alt+2"));layerButton_->setShortcut(QKeySequence("Alt+3"));
     connect(stack_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Stack);});connect(explode_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Exploded);});connect(layerButton_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Layer);});
     auto*fit=button("Fit");fit->setToolTip("Reset camera view");connect(fit,&QPushButton::clicked,this,[this]{viewport_->resetCamera();});mhead->addWidget(fit);ml->addLayout(mhead);
-    auto*metricRow=new QHBoxLayout;metrics_=label("— tensors     ·     — layers     ·     — storage","muted");metrics_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);metricRow->addWidget(metrics_,1);focusTensor_=button("Focus tensor","mode");focusTensor_->setAccessibleName("Focus selected tensor");focusTensor_->setToolTip("Focus a tensor chosen in the hierarchy or Layer view (Alt+4). Return to the original model camera.");focusTensor_->setShortcut(QKeySequence("Alt+4"));focusTensor_->setEnabled(false);connect(focusTensor_,&QPushButton::clicked,this,[this]{chooseTensorFocus();});metricRow->addWidget(focusTensor_);focusActions_=button("Actions…","mode");focusActions_->setAccessibleName("Focused atlas local actions");focusActions_->setShortcut(QKeySequence("Ctrl+K"));connect(focusActions_,&QPushButton::clicked,this,[this]{chooseAction();});metricRow->addWidget(focusActions_);focusActions_->hide();canvasFocusButton_=button("Focus canvas","mode");canvasFocusButton_->setCheckable(true);auto*canvasShortcut=new QShortcut(QKeySequence("Alt+5"),this);canvasShortcut->setObjectName("canvasFocusShortcut");canvasShortcut->setContext(Qt::WindowShortcut);canvasShortcut->setAutoRepeat(false);connect(canvasShortcut,&QShortcut::activated,this,[this]{setCanvasFocus(!canvasFocus_);});canvasFocusButton_->setAccessibleName("Toggle full atlas focus");canvasFocusButton_->setToolTip("Maximize actual atlas (Alt+5)");connect(canvasFocusButton_,&QPushButton::clicked,this,[this]{setCanvasFocus(!canvasFocus_);});metricRow->addWidget(canvasFocusButton_);ml->addLayout(metricRow);
+    auto*metricRow=new QHBoxLayout;metrics_=label("— tensors     ·     — layers     ·     — storage","muted");metrics_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);metricRow->addWidget(metrics_,1);
+    auto*binary=button("Binary","mode");
+    binary->setToolTip("Inspect stored bits of the selected layer (Alt+6)");
+    binary->setShortcut(QKeySequence("Alt+6"));
+    connect(binary,&QPushButton::clicked,this,[this]{
+        if(!model_||jobThread_)return;
+        const auto page=inspectBinaryPage(this,*model_,selectedLayer_,selectedTensor_);
+        if(page.destination.isEmpty())return;
+        runJob("Saving binary edit",[snapshot=*model_,page](const Progress&progress){
+            exportBinaryPage(snapshot,page,progress);
+        },[this,page](const QString&error){
+            if(!error.isEmpty()){fail(error,true);return;}
+            QMessageBox::information(this,"Verified copy","Saved and verified "+page.destination+
+                "\nThe original is still open. Existing bindings apply only to their original files.");
+        });
+    });
+    metricRow->addWidget(binary);
+    focusTensor_=button("Focus tensor","mode");focusTensor_->setAccessibleName("Focus selected tensor");focusTensor_->setToolTip("Focus a tensor chosen in the hierarchy or Layer view (Alt+4). Return to the original model camera.");focusTensor_->setShortcut(QKeySequence("Alt+4"));focusTensor_->setEnabled(false);connect(focusTensor_,&QPushButton::clicked,this,[this]{chooseTensorFocus();});metricRow->addWidget(focusTensor_);focusActions_=button("Actions…","mode");focusActions_->setAccessibleName("Focused atlas local actions");focusActions_->setShortcut(QKeySequence("Ctrl+K"));connect(focusActions_,&QPushButton::clicked,this,[this]{chooseAction();});metricRow->addWidget(focusActions_);focusActions_->hide();canvasFocusButton_=button("Focus canvas","mode");canvasFocusButton_->setCheckable(true);auto*canvasShortcut=new QShortcut(QKeySequence("Alt+5"),this);canvasShortcut->setObjectName("canvasFocusShortcut");canvasShortcut->setContext(Qt::WindowShortcut);canvasShortcut->setAutoRepeat(false);connect(canvasShortcut,&QShortcut::activated,this,[this]{setCanvasFocus(!canvasFocus_);});canvasFocusButton_->setAccessibleName("Toggle full atlas focus");canvasFocusButton_->setToolTip("Maximize actual atlas (Alt+5)");connect(canvasFocusButton_,&QPushButton::clicked,this,[this]{setCanvasFocus(!canvasFocus_);});metricRow->addWidget(canvasFocusButton_);ml->addLayout(metricRow);
     viewport_=new AtlasViewport;viewport_->onPick=[this](int l,int t){if(t>=0)selectTensor(t);else selectLayer(l);};ml->addWidget(viewport_,1);
     auto*strip=new QFrame;focusStrip_=strip;strip->setObjectName("panel");auto*focusRow=new QHBoxLayout(strip);focusRow->setContentsMargins(9,4,9,4);focusRow->setSpacing(8);auto*focusText=new QVBoxLayout;focusText->setSpacing(1);focusTitle_=label("","section");focusTitle_->setAccessibleName("Focused atlas exact selection identity");focusTitle_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);focusReadout_=label("","small");focusReadout_->setAccessibleName("Focused atlas exact storage and sample");focusReadout_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);focusText->addWidget(focusTitle_);focusText->addWidget(focusReadout_);focusRow->addLayout(focusText,1);focusFrame_=button("Frame layer","mode");focusFrame_->setAccessibleName("Frame selected actual layer");connect(focusFrame_,&QPushButton::clicked,this,[this]{setMode(ViewMode::Layer);viewport_->resetCamera();});focusInspect_=button("Inspector","mode");focusInspect_->setAccessibleName("Open exact focused selection details");connect(focusInspect_,&QPushButton::clicked,this,[this]{if(selectedTensor_>=0)chooseTensorFocus();else{setCanvasFocus(false);if(narrow_)showNarrowSide(true);}});focusRow->addWidget(focusFrame_);focusRow->addWidget(focusInspect_);ml->addWidget(strip);strip->hide();
     viewCaption_=label("Stack mode · blocks encode tensor role and logarithmic storage, not inference or neurons.","small");viewCaption_->setWordWrap(true);ml->addWidget(viewCaption_);secondaryLabels_<<viewCaption_;auto*pages=new QHBoxLayout;pageIndicator_=label("","small");prevPage_=button("‹ Prev","mode");nextPage_=button("Next ›","mode");prevPage_->setAccessibleName("Previous layer tensor page");nextPage_->setAccessibleName("Next layer tensor page");connect(prevPage_,&QPushButton::clicked,this,[this]{selectPage(-1);});connect(nextPage_,&QPushButton::clicked,this,[this]{selectPage(1);});spreadControls_=new QWidget;auto*spreadLayout=new QHBoxLayout(spreadControls_);spreadLayout->setContentsMargins(0,0,0,0);spreadLayout->setSpacing(7);

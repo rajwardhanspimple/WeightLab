@@ -566,6 +566,30 @@ Windows: use `weightlab-studio.exe` for the console and `WeightLabStudio.exe` fo
 
 **In Studio:** Exchange router and experts. [Offline guide](NO-TRAINING-TRANSFERS.md).
 
+### Preview calibrated router row stage
+
+    weightlab-studio --plan-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json
+
+**Result:** weightlab.router-row-stage/1 with bound receipt check and review hash.
+
+**Limit:** Requires a bound weightlab.router-calibration-receipt/1 matching checkpoint SHA-256, layer, slot, and before/after row digests. No file write.
+
+**In Studio:** Console-only QA. [Offline guide](ROUTER-REDIRECT.md).
+
+## Write a new file
+
+### Stage a reviewed calibrated router row
+
+    weightlab-studio --apply-calibrated-router MODEL BINDING SLOT ROW.bin RECEIPT.json REVIEW_SHA NEW.safetensors
+
+**Result:** weightlab.router-row-stage/1 with new file SHA-256 and exact untouched-byte verification.
+
+**Limit:** New SafeTensors file only; never overwrites source. Refuses mismatched review hash or unbound calibration receipt.
+
+**In Studio:** Console-only QA. [Offline guide](ROUTER-REDIRECT.md).
+
+## Review a proposed change
+
 ### Preview router-only exchange
 
     weightlab-studio --plan-router-redirect MODEL BINDING A B
