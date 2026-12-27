@@ -55,13 +55,17 @@ const EPSILON_SQ = 1e-8;
 
 const SOFTWARE_GL_RE = /swiftshader|llvmpipe|softpipe|software|microsoft basic|mesa offscreen/;
 
+function isSoftwareGlContext(gl: WebGLRenderingContext | WebGL2RenderingContext | null): boolean {
+  if (!gl) return false;
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  if (!ext) return false;
+  const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? ''} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? ''}`.toLowerCase();
+  return SOFTWARE_GL_RE.test(info);
+}
+
 export function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
   try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? ''} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? ''}`.toLowerCase();
-    return SOFTWARE_GL_RE.test(info);
+    return isSoftwareGlContext(renderer.getContext());
   } catch {
     return false;
   }
@@ -71,14 +75,8 @@ export function probeSoftwareWebGL(): boolean {
   try {
     const probe = document.createElement('canvas');
     const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-    if (!gl) return false;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const isSw = ext
-      ? SOFTWARE_GL_RE.test(
-          `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? ''} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? ''}`.toLowerCase(),
-        )
-      : false;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const isSw = isSoftwareGlContext(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
     return isSw;
   } catch {
     return false;
