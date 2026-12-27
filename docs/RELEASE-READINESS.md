@@ -1,6 +1,6 @@
 # Release-readiness checklist
 
-WeightLab is public. Original project-owned source is licensed under [Apache-2.0](../LICENSE) within the [documented scope](../LICENSING.md). Public source and a source license do not mean a durable binary release, complete third-party rights clearance or program acceptance.
+WeightLab is public. Original project-owned source is licensed under [Apache-2.0](../LICENSE) within the [documented scope](../LICENSING.md). [Preview 2](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) and [Preview 1](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.1) are public binary prereleases. The source license and the existence of preview packages do not establish complete third-party rights clearance or program acceptance.
 
 ## Maintainable source and checks
 
@@ -13,7 +13,7 @@ WeightLab is public. Original project-owned source is licensed under [Apache-2.0
 
 - [LICENSE](../LICENSE), [NOTICE](../NOTICE) and [LICENSING.md](../LICENSING.md) define the original project source grant and exclusions. This does not license separate upstream materials, historical archives, publisher models, datasets or fixture payloads.
 - Retain original upstream terms/notices for dependencies and retained source materials. The retired upstream Basalt notice remains in history; audit exact frozen dependency graph and actual distributed output. Package metadata alone is not a completed redistribution review.
-- Native uses dynamically linked Qt 5.15 components. Windows CI previews include bundled DLLs and vendor license/package notices; before a maintained public binary release, verify corresponding source arrangements, replaceability, license and notice obligations for the exact libraries under applicable [Qt LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations). Linux runtime dependencies retain their own terms. No new binary distribution is cleared by this source-license change.
+- Native uses dynamically linked Qt 5.15 components. Windows CI previews include bundled DLLs and vendor license/package notices; for each actual public or proposed binary package, verify corresponding source arrangements, replaceability, license and notice obligations for the exact libraries under applicable [Qt LGPL guidance](https://www.qt.io/development/open-source-lgpl-obligations). Linux runtime dependencies retain their own terms. The source license does not by itself clear binary redistribution.
 
 ## Privacy and current-tree organization
 
@@ -21,10 +21,11 @@ The [archive provenance guide](ARCHIVE-PROVENANCE.md) records exact historical/c
 
 ## Release preparation and usage
 
-- Current GitHub Actions artifacts are expiring CI previews, not maintained releases. A green run is not a license or privacy audit.
-- Before a future authorized release, prepare an accurately versioned tag, source-license and complete third-party material, actual Windows/Linux packages with checksums and provenance, scope limitations, and a concise changelog. Review the actual package contents and supported environments.
+- Public [Preview 2](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) is tagged at [`1ec3a0e1d4`](https://github.com/rajwardhanspimple/WeightLab/commit/1ec3a0e1d40e0ecbb01b5b884b9b284a5a9520db), with a Windows x64 portable ZIP, Ubuntu 24.04 amd64 DEB and [SHA-256 sums](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/SHA256SUMS.txt). Earlier [Preview 1](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.1) has a different Windows MSI. Do not treat open branches, a newer source commit, or an unlisted platform as part of those previews.
+- Review the exact shipped assets against their checksums and intended source revision. Independently confirm install or extraction, launch and removal on supported systems, and review matching third-party material before stronger release or redistribution claims. Green hosted CI and expiring CI artifacts are separate from final-package, rights and privacy verification.
+- For a future authorized release, retain that provenance and support scope alongside the exact version tag, published package checksums, third-party materials and a concise changelog.
 - Verify meaningful user feedback and adoption evidence. Stars, internal clones, contribution attribution, CI activity and PR totals are not independent user evidence.
 
 ## Open-source program readiness
 
-[OpenAI Codex for Open Source](https://openai.com/form/codex-for-oss/) requests a public profile and repository plus maintainer/project information. Its [program guidance](https://developers.openai.com/community/codex-for-oss) and [terms](https://learn.chatgpt.com/docs/codex-for-oss-terms) describe an active open-source project and discretionary selection. Public visibility and a scoped Apache-2.0 source license are useful prerequisites, not a guarantee of acceptance. Actual adoption, complete rights/privacy review and durable release evidence remain separate matters. Do not create or inflate usage; no application has been submitted here. An external application, binary release, outreach or visibility change requires its own maintainer decision.
+[OpenAI Codex for Open Source](https://openai.com/form/codex-for-oss/) requests a public profile and repository plus maintainer/project information. Its [program guidance](https://developers.openai.com/community/codex-for-oss) and [terms](https://learn.chatgpt.com/docs/codex-for-oss-terms) describe an active open-source project and discretionary selection. Public visibility and a scoped Apache-2.0 source license are useful prerequisites, not a guarantee of acceptance. Actual adoption, complete rights/privacy review and independent release-package verification remain separate matters. Do not create or inflate usage; no application has been submitted here. An external application, binary release, outreach or visibility change requires its own maintainer decision.
