@@ -309,7 +309,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   };
   const clearSelection=()=>setSelectedAxis(null);
 
-  // Pick a peak-activation neuron in the currently selected tensor (or middle block)
+  // Pick by stored page RMS within the preferred bank, falling back to the first bank.
   const pickPeakNeuron = () => {
     const data = sceneDataRef.current;
     if (data.neuronCount === 0) return;
@@ -1077,9 +1077,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     const bank = selectedNode && `${selectedNode.layerTag} ${selectedNode.bankLabel}`;
     const selDesc = selectedNode
       ? `${bank} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}` : 'none';
-    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no neuron selected';
+    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no axis selected';
     return [
-      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar.`,
+      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step axes; Enter or Space select or focus axis; Escape moves focus to the camera toolbar.`,
       `${viewSummary}. ${selText}.`,
     ] as const;
   }, [model.fileName, viewSummary, sceneData, pageLabel, finiteCount, finiteLabel, pageEvidence,
@@ -1094,12 +1094,12 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       dataTestId: 'scene-3d-neurons',
       canStepItems: sceneData.neuronCount > 0,
       canActivateItem: sceneData.neuronCount > 0,
-      activateLabel: 'Focus',
-      itemNoun: 'neuron',
+      activateLabel: selectedNode ? 'Focus' : 'Select',
+      itemNoun: 'axis',
       onResetView: () => setCameraPreset('iso'),
       onStepItem: (delta) => {
         const data = sceneDataRef.current;
-        if (data.neuronCount === 0) return 'No neurons in current view';
+        if (data.neuronCount === 0) return 'No axes in current view';
         const cur = effectiveTraceId ?? -1;
         const nextId =
           cur < 0
@@ -1111,7 +1111,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         const meta = getNeuronMeta(data, nextId);
         return meta
           ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
-          : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
+          : `Selected axis ${nextId + 1} of ${data.neuronCount}`;
       },
       onActivateItem: () => {
         if (selectedNode) {
@@ -1120,9 +1120,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         }
         if (sceneDataRef.current.neuronCount > 0) {
           pickPeakNeuron();
-          return 'Selected peak activation neuron';
+          return 'Selected stored axis';
         }
-        return 'No neuron available to focus';
+        return 'No axis to focus';
       },
     });
   }, [stage, model.fileName, accessibleSummary, liveNeuronAnnouncement, sceneData.neuronCount, effectiveTraceId, selectedNode, layoutMode, modelShape]);
@@ -1197,7 +1197,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             <button
               type="button"
               onClick={() => clearSelection()}
-              aria-label="Clear selected neuron"
+              aria-label="Clear selected axis"
               className="p-1 rounded text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#141B29] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
