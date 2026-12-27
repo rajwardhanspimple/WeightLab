@@ -4326,8 +4326,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 27763,
-        "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e"
+        "size": 28669,
+        "sha": "e7095057f58ee2500617fa7fc1993981a00ba9d6"
       }
     },
     {
@@ -9698,8 +9698,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 27763,
-          "sha": "3bfd6ef4314001e6099929bee0889ae314aa4e0e"
+          "size": 28669,
+          "sha": "e7095057f58ee2500617fa7fc1993981a00ba9d6"
         }
       ]
     },
@@ -12334,6 +12334,18 @@
       "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
+      "path": "docs/weight-microscope.html",
+      "mode": "100644",
+      "size": 18432,
+      "sha": "29e9c715153e7e8399ba5888fbf3a05acb8c30fa"
+    },
+    {
+      "path": "docs/weight-microscope.png",
+      "mode": "100644",
+      "size": 100108,
+      "sha": "32aa69b8fff74ae6316bb6a10dfb6d29d76cc749"
+    },
+    {
       "path": "scripts/launch-studio.mjs",
       "mode": "100644",
       "size": 781,
@@ -12530,6 +12542,12 @@
       "mode": "100644",
       "size": 8197,
       "sha": "2a8654acc56166493645b44edb934c3dec402184"
+    },
+    {
+      "path": "src/core/weightMicroscope.test.ts",
+      "mode": "100644",
+      "size": 2665,
+      "sha": "f3cd4bcb8ee670d0c6f4dab88ff88efa5a4643c2"
     },
     {
       "path": "studio-native/docs/KIMI-MOEX-V6.md",
