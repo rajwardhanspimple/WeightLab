@@ -535,12 +535,14 @@ export type EditModeKind =
   | 'float_op'
   | 'ablation'
   | 'gradient_step'
+  | 'gradient_edit'
   | 'promote_dtype'
   | 'merge'
   | 'meta_kv'
   | 'moe_edit'
   | 'moe_paste'
-  | 'revert_tensor';
+  | 'revert_tensor'
+  | 'revert_moe_expert';
 
 export type ScaleSearchTier = 'fast' | 'exhaustive';
 
@@ -593,10 +595,15 @@ export interface JournalEntry {
   affectedCount: number;
   maxAbsDelta: number;
   hasNonFinite: boolean;
+  /** Prior float overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeFloat?: Float32Array;
   afterFloat?: Float32Array;
+  /** Prior raw byte overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeRaw?: Uint8Array;
   afterRaw?: Uint8Array;
+  /** Prior gradient overlay snapshot, or `undefined` when no gradient overlay existed before this edit. */
+  beforeGrad?: Float32Array;
+  afterGrad?: Float32Array;
   beforePromotedDtype?: string | null;
   afterPromotedDtype?: string | null;
   beforeMetadata?: MetadataEntry[];
@@ -614,6 +621,8 @@ export interface JournalEntry {
   quantCertificates?: BlockQuantCertificate[];
   quantCertificateSummary?: QuantCertificateSummary;
   patchRecords?: PatchRecord[];
+  /** Semantic dependency tags (e.g. `expert:<layer>:<expert>`) cleared by a `revert_moe_expert` entry. */
+  revertedSemanticDeps?: string[];
 }
 
 export interface IEEE754BitBreakdown {
