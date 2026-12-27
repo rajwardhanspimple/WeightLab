@@ -12,6 +12,8 @@ import { useAnnounce } from './LiveAnnouncer';
 import { AccessibleListbox } from './ui/AccessibleListbox';
 import { ActionButton, IconButton } from './ui';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+import { resolveGlossaryTerm } from '../core/glossary';
+import { TermPopover } from './TermPopover';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
@@ -202,38 +204,59 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           </ActionButton>
         </form></details>
 
-        {model && (
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
-            <span className={model.formatVersion === 'SafeTensors · Live HF' ? 'text-[#34D399]' : 'text-[#E2E8F0]'}>
-              {model.formatVersion}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{formatParams(model.totalParams)} params</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
-            {syntheticFixture&&<span className="basis-full text-[#FBBF24] font-semibold" data-testid="synthetic-source-badge">Synthetic offline fixture · no downloaded weights</span>}
-            {model.isDiskBacked && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#22D3EE]">
-                  {model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : syntheticFixture ? 'Virtual Stream' : 'Disk Stream'}
-                </span>
-              </>
-            )}
-            {hydratingTensorName && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#F59E0B]">Reading slice…</span>
-              </>
-            )}
-            {model.isReadOnly && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#F59E0B]">Read-Only Snapshot</span>
-              </>
-            )}
-          </div>
-        )}
+        {model && (() => {
+          const formatTerm = resolveGlossaryTerm(model.formatVersion);
+          const activeDtypeTerm =
+            resolveGlossaryTerm(dtypeFilter !== 'ALL' ? dtypeFilter : undefined) ??
+            resolveGlossaryTerm(selectedTensorName ? getResolvedDtype(selectedTensorName) : undefined) ??
+            dtypes.map((d) => resolveGlossaryTerm(d)).find((e) => e !== null) ??
+            null;
+          return (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
+              <span className={`inline-flex items-center gap-1 ${model.formatVersion === 'SafeTensors · Live HF' ? 'text-[#34D399]' : 'text-[#E2E8F0]'}`}>
+                <span>{model.formatVersion}</span>
+                {formatTerm && <TermPopover term={formatTerm.id} />}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{formatParams(model.totalParams)} params</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+              {activeDtypeTerm && activeDtypeTerm.id !== formatTerm?.id && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
+                    <span>{activeDtypeTerm.shortLabel}</span>
+                    <TermPopover term={activeDtypeTerm.id} />
+                  </span>
+                </>
+              )}
+              {syntheticFixture&&<span className="basis-full text-[#FBBF24] font-semibold" data-testid="synthetic-source-badge">Synthetic offline fixture · no downloaded weights</span>}
+              {model.isDiskBacked && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#22D3EE]">
+                    <span>{model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : syntheticFixture ? 'Virtual Stream' : 'Disk Stream'}</span>
+                    {syntheticFixture && model.formatVersion !== 'SafeTensors · Live HF' && (
+                      <TermPopover term="Virtual Stream" />
+                    )}
+                  </span>
+                </>
+              )}
+              {hydratingTensorName && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#F59E0B]">Reading slice…</span>
+                </>
+              )}
+              {model.isReadOnly && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#F59E0B]">Read-Only Snapshot</span>
+                </>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Read-only stored segment map */}

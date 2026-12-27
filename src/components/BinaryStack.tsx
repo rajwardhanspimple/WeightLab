@@ -8,7 +8,11 @@ import { physicalStorageGroups, STORED_ROLE_ORDER } from '../core/storageTopolog
 import { buildPhysicalMoEInventory, type PhysicalMoERow } from '../core/physicalMoEInventory';
 import type { TensorRecord } from '../core/types';
 import { formatBytes } from '../core/colormaps';
+import { getBitFieldInfo, getBitLegendForDtype } from '../core/bitFieldLayout';
+import { resolveGlossaryTerm } from '../core/glossary';
 import type { WeightLabStore } from '../state/useWeightLabStore';
+import { EncodingLegend } from './EncodingLegend';
+import { TermPopover } from './TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
@@ -85,10 +89,15 @@ export default function BinaryStack({ store, synthetic }: Props) {
     requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-label.is-active')?.focus());
   };
 
+  const activeDtype = getResolvedDtype(activeTensor.name);
+  const headingGlossaryTerm = isolated
+    ? resolveGlossaryTerm(activeDtype)
+    : resolveGlossaryTerm(model.formatVersion) ?? resolveGlossaryTerm(activeDtype);
+
   return (
     <div ref={root} className="bs-view" data-isolated={isolated} data-testid="binary-stack"
       onKeyDown={e => {
-        if (e.key === 'Escape' && isolated) { e.preventDefault(); close(); }
+        if (e.key === 'Escape' && isolated && !e.defaultPrevented) { e.preventDefault(); close(); }
       }}>
       <div className="bs-heading">
         {isolated && <button className="bs-back" onClick={close} title="Return to stack (Esc)">
@@ -98,11 +107,14 @@ export default function BinaryStack({ store, synthetic }: Props) {
           <h2 title={isolated ? activeTensor.name : model.fileName}>
             {isolated ? activeTensor.name : model.fileName}
           </h2>
-          <p>
-            {isolated ? [getResolvedDtype(activeTensor.name), activeTensor.logicalShape.join(' × ') || 'Scalar',
-              projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
-              : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(model.byteSize),
-                synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+          <p className="bs-subtitle">
+            <span>
+              {isolated ? [activeDtype, activeTensor.logicalShape.join(' × ') || 'Scalar',
+                projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
+                : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(model.byteSize),
+                  synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+            </span>
+            {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>
         </div>
       </div>
@@ -249,8 +261,11 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const describe = (index: number) => describeTensorByte(t, dtype, raw, base, activeFloats, index);
   const focus = hover !== undefined && hover >= start * 8 && hover < end * 8 ? hover : current;
   const byte = Math.floor(focus / 8);
-  const bit = 7 - (focus % 8);
+  const msbBitIndex = focus % 8;
+  const bit = 7 - msbBitIndex;
   const info = describe(byte);
+  const focusedField = getBitFieldInfo(dtype, byte, msbBitIndex);
+  const legendConfig = getBitLegendForDtype(dtype);
   const editable = (i: number) => canFlipByte(i, length, info.blockBytes, locked);
   const select = (position: number) => {
     setCursor(position);
@@ -269,11 +284,34 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
     <div className="bs-detail" data-testid="binary-detail">
       <button className="bs-flat" aria-pressed={flat} onClick={() => setFlat(!flat)}>{flat ? '3D view' : 'Flat view'}</button>
       <div className="bs-readout" role="status">
-        <span>Byte {byte} · b{bit}</span>
+        <span>Byte {byte} · b{bit}{focusedField ? ` · ${focusedField.label}` : ''}</span>
         <strong>{hex(raw[byte])}{editable(byte) && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
         <span>{info.representativeSharedBlock ? 'Shared block ' + info.blockIndex : info.roleLabel}</span>
         {info.decodedAvailable && <span>Value {info.decodedLabel}</span>}
       </div>
+      {legendConfig && (
+        <div className="bs-legend-bar" data-testid="binary-bit-legend">
+          <span className="bs-legend-title">
+            <span>{legendConfig.title}</span>
+            {legendConfig.glossaryTerms[0] && <TermPopover term={legendConfig.glossaryTerms[0]} />}
+          </span>
+          <EncodingLegend
+            items={legendConfig.items}
+            ariaLabel={`${legendConfig.title} bit group legend`}
+            compact
+          />
+          {legendConfig.glossaryTerms.length > 1 && (
+            <span className="bs-legend-terms">
+              {legendConfig.glossaryTerms.slice(1).map((termId) => (
+                <span key={termId} className="bs-legend-term-item">
+                  <span>{termId}</span>
+                  <TermPopover term={termId} />
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
       <div className="bs-board" ref={pad} data-flat={flat} onPointerLeave={() => setHover(undefined)}
         onKeyDown={e => {
           const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
@@ -288,16 +326,26 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
         {Array.from({ length: end - start }, (_, index) => {
           const address = start + index;
           const bits = binary(raw[address]);
-          return <div key={address} className="bs-byte" style={{ '--delay': Math.floor(index / 2) * 30 + 'ms' } as Style}>
-            <div><span>+{address}</span><span>{hex(raw[address])}</span></div>
-            <div className="bs-bits">
+          const byteField = getBitFieldInfo(dtype, address, 0);
+          const isNibbleByte = byteField?.role === 'nibble';
+          return <div key={address} className="bs-byte" data-byte-role={byteField?.role}
+            style={{ '--delay': Math.floor(index / 2) * 30 + 'ms' } as Style}>
+            <div className="bs-byte-head">
+              <span className="bs-byte-addr">+{address}</span>
+              {byteField && <span className="bs-byte-tag" data-field={byteField.role}>{byteField.byteTag}</span>}
+              <span className="bs-byte-hex">{hex(raw[address])}</span>
+            </div>
+            <div className="bs-bits" data-nibble={isNibbleByte || undefined}>
               {Array.from(bits, (value, i) => {
                 const position = address * 8 + i;
                 const changed = base && address < base.length && ((base[address] ^ raw[address]) & (128 >> i)) !== 0;
+                const bitField = getBitFieldInfo(dtype, address, i);
                 return <button key={i} className="bs-bit" data-on={value} data-changed={!!changed}
+                  data-field={bitField?.role}
                   data-cursor={position === current} data-address={address} data-bit={7 - i}
                   tabIndex={position === current ? 0 : -1} aria-disabled={!editable(address)}
-                  aria-label={'Byte ' + address + ', bit ' + (7 - i) + ', ' + value + (changed ? ', changed' : '')}
+                  aria-label={'Byte ' + address + ', bit ' + (7 - i) + (bitField ? ', ' + bitField.label : '') + ', ' + value + (changed ? ', changed' : '')}
+                  title={bitField ? `${bitField.label} bit (byte +${address}, b${7 - i})` : undefined}
                   onPointerEnter={() => setHover(position)}
                   onFocus={() => { setHover(undefined); setCursor(position); }}
                   onClick={() => {
@@ -309,6 +357,11 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
           </div>;
         })}
       </div>
+      {(focusedField || legendConfig) && (
+        <p className="bs-tip" aria-live="polite" data-testid="binary-bit-tip">
+          {focusedField?.tip ?? legendConfig?.defaultTip}
+        </p>
+      )}
       <div className="bs-footer">
         <div><b>{locked ? 'Read only' : 'Click a digit to flip it'}</b>
           <small>{windowedTensors.has(t.name) ? 'Loaded window only · ' : ''}{locked ? 'Inspect stored bytes' : 'Changes stay local until export'}</small>

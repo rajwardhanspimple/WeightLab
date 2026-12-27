@@ -24,6 +24,8 @@ import { useAnnounce } from './LiveAnnouncer';
 import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip } from './ui/ToggleChip';
+import { resolveGlossaryTerm } from '../core/glossary';
+import { TermPopover } from './TermPopover';
 
 interface RightInspectorProps {
   tensor: TensorRecord | null;
@@ -199,11 +201,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <h2 className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
               {tensor.name}
             </h2>
-            <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
-              <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
-              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
+            <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span className={`inline-flex items-center gap-1 ${isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}`}>
+                <span>{resolvedDtype}</span>
+                {(() => {
+                  const dtypeTerm = resolveGlossaryTerm(resolvedDtype);
+                  return dtypeTerm ? <TermPopover term={dtypeTerm.id} /> : null;
+                })()}
+              </span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span>[{tensor.logicalShape.join('×')}]</span>
-              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span>{formatBytes(tensor.byteLength)}</span>
             </div>
           </div>
@@ -305,12 +313,24 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               data-testid="inspector-health-strip"
               className="mt-2 flex items-center justify-between text-[10px] font-mono tabular-nums px-2 py-1 rounded bg-[#0B0F17] border border-border-subtle text-[#94A3B8]"
             >
-              <span>
-                RMS <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
-                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>κ{' '}
-                <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
-                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>&gt;4σ{' '}
-                <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
+              <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <span>RMS</span>
+                  <TermPopover term="RMS" />
+                  <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
+                </span>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <span>κ</span>
+                  <TermPopover term="κ" />
+                  <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
+                </span>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <span>&gt;4σ</span>
+                  <TermPopover term=">4σ" />
+                  <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
+                </span>
               </span>
               <span className={`font-semibold ${stateColor}`}>{stateLabel}</span>
             </div>
@@ -388,7 +408,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {blockInspection && ieee754 && (
               <div className="space-y-3" data-testid="ieee754-bit-editor">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <h3 className="text-[#94A3B8] font-mono">IEEE-754 {resolvedDtype} Layout</h3>
+                  <h3 className="text-[#94A3B8] font-mono inline-flex items-center gap-1.5">
+                    <span>IEEE-754 {resolvedDtype} Layout</span>
+                    <TermPopover term="IEEE-754" />
+                  </h3>
                   <span className="text-[#22D3EE] tabular-nums">{ieee754.rawHex}</span>
                 </div>
 
@@ -490,8 +513,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="bg-[#141B29] border border-border-subtle rounded p-2.5 text-[11px] font-mono tabular-nums space-y-1">
                   <div className="flex justify-between">
                     <span className="text-[#94A3B8]">Quant Block</span>
-                    <span className="text-[#F8FAFC]">
-                      #{blockInspection.blockIndex} ({blockInspection.dtype})
+                    <span className="text-[#F8FAFC] inline-flex items-center gap-1">
+                      <span>#{blockInspection.blockIndex} ({blockInspection.dtype})</span>
+                      {(() => {
+                        const blockTerm = resolveGlossaryTerm(blockInspection.dtype);
+                        return blockTerm ? <TermPopover term={blockTerm.id} /> : null;
+                      })()}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -538,7 +565,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         className="bg-[#141B29] border border-border-subtle rounded p-2.5 space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="text-[#F8FAFC] font-medium">{field.name}</span>
+                          <span className="text-[#F8FAFC] font-medium inline-flex items-center gap-1">
+                            <span>{field.name}</span>
+                            {(() => {
+                              const fieldTerm = resolveGlossaryTerm(field.name);
+                              return fieldTerm ? <TermPopover term={fieldTerm.id} /> : null;
+                            })()}
+                          </span>
                           <span className="text-[10px] text-text-muted">
                             {field.affectsSingleElement
                               ? '1 weight (zero bleed)'
