@@ -170,6 +170,28 @@ export function sha256BytesHex(data: Uint8Array): string {
   return new Sha256().update(data).toHex();
 }
 
+export async function sha256BytesHexAsync(data: Uint8Array): Promise<string> {
+  const subtle = typeof globalThis !== 'undefined' ? globalThis.crypto?.subtle : undefined;
+  if (subtle && typeof subtle.digest === 'function') {
+    try {
+      const view =
+        data.buffer instanceof ArrayBuffer
+          ? (data as Uint8Array<ArrayBuffer>)
+          : new Uint8Array(data);
+      const digestBuf = await subtle.digest('SHA-256', view);
+      const bytes = new Uint8Array(digestBuf);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch {
+      // Fall back to pure-JS Sha256 when WebCrypto is unavailable or restricted
+    }
+  }
+  return sha256BytesHex(data);
+}
+
 export async function sha256ByteSourceRange(
   source: ByteSliceSource,
   start = 0,

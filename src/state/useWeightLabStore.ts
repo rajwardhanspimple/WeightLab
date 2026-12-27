@@ -14,9 +14,16 @@ import type {
   SwapConfidenceReport,
 } from '../core/expertEvaluator';
 import {
-  buildPriorityTensorSegments,
+  buildBlobFromCompositeSegments,
   PriorityBytePatch,
+  toBlobPart,
 } from '../core/byteSource';
+import {
+  buildDirtyShardSafetensorsExport,
+  buildMergedStreamingTensorSegments,
+  DirtyShardExportSummary,
+  ExportShardArtifact,
+} from '../core/streamingExport';
 import type {
   AlignedExpertCandidate,
   CompiledExpertStrategyPlan,
@@ -40,6 +47,7 @@ import type {
   ParsedMoEXArchive,
 } from '../core/moexCodec';
 import {
+  buildSafetensorsHeaderBytes,
   detectModelFormat,
   detectModelFormatFromFile,
   parseGGUF,
@@ -52,13 +60,11 @@ import {
   serializeNpy,
   serializeONNX,
   serializeSafetensors,
-  serializeSafetensorsStreamingParts,
 } from '../core/formatsCodec';
 import {
   buildGGUFHeaderBytes,
   SerializableTensor,
   serializeGGUF,
-  serializeGGUFStreamingParts,
   StreamingSerializableTensor,
 } from '../core/ggufCodec';
 import {
@@ -161,6 +167,8 @@ const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
 const MAX_RAW_LRU_BYTES = 192 * 1024 * 1024; // Bounded 192 MB LRU cache for disk-backed raw bytes
 const MAX_FLOAT_LRU_BYTES = 256 * 1024 * 1024; // Bounded 256 MB LRU cache for decoded Float32Arrays
 
+export type { DirtyShardExportSummary, ExportShardArtifact };
+
 export interface ExportArtifactResult {
   bytes?: Uint8Array;
   blob?: Blob;
@@ -168,6 +176,7 @@ export interface ExportArtifactResult {
   fileName: string;
   report: VerificationReport;
   isStreamingExport: boolean;
+  shardExport?: DirtyShardExportSummary;
 }
 
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
@@ -3908,6 +3917,7 @@ export function useWeightLabStore() {
     async (
       targetFormat: 'gguf' | 'safetensors' | 'onnx' | 'npy',
       allowNonFinite: boolean,
+      options?: { mergeShards?: boolean },
     ): Promise<ExportArtifactResult> => {
       if (!model) throw new Error('No active model');
       if(model.layoutFlags.includes('live-hf-stream'))throw new Error('Live catalog/range source is not a completely verified materialized checkpoint. Open a complete local checkpoint to export a model. Exact eligible expert archives remain separate.');
@@ -3952,11 +3962,9 @@ export function useWeightLabStore() {
             hasAnyNonFinite,
             allowNonFinite,
           );
-          const copy = new Uint8Array(npyBytes.byteLength);
-          copy.set(npyBytes);
           return {
             bytes: npyBytes,
-            blob: new Blob([copy.buffer], { type: 'application/octet-stream' }),
+            blob: new Blob([toBlobPart(npyBytes)], { type: 'application/octet-stream' }),
             streamSource: createMemoryByteSource(npyBytes, outFileName),
             fileName: outFileName,
             report,
@@ -4001,14 +4009,8 @@ export function useWeightLabStore() {
             ? await loadMoeEngine()
             : null;
 
-        // UB-025: unified priority-merged tensor segment builder so windowed head edits AND MoE expert slices compose cleanly
-        const buildMergedStreamingTensorSegments = (
-          orig: TensorRecord,
-          st: StreamingSerializableTensor,
-        ): { segments: CompositeByteSegment[]; supportsBlobSlice: boolean } => {
-          const overRaw = rawOverlays.get(orig.name);
-          const layerOverride = layerBinaryOverrides.get(orig.name);
-          const expertPatches: PriorityBytePatch[] = [];
+        const getExpertPatchesForTensor = (orig: TensorRecord): PriorityBytePatch[] => {
+          if (!moeExportEngine) return [];
           const routerLayerExpertCount =
             orig.logicalShape.length === 2 && orig.role === 'ffn_router'
               ? moeArchitecture?.layers.find((l) => l.routerTensor?.name === orig.name)?.expertCount
@@ -4017,60 +4019,41 @@ export function useWeightLabStore() {
             orig.logicalShape.length >= 3
               ? Math.max(1, orig.logicalShape[0])
               : routerLayerExpertCount;
-
-          if (moeExportEngine) {
-            for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
-              orig,
-              expertSliceOverlays,
-              expertCountOverride,
-            )) {
-              expertPatches.push({
-                offset: patch.offset,
-                bytes: patch.bytes,
-                priority: 20,
-              });
-            }
-          }
-
-          const hasWindowedRaw = windowedTensors.has(orig.name) && Boolean(overRaw);
-          if (layerOverride || expertPatches.length > 0 || (hasWindowedRaw && overRaw)) {
-            const baseSegments: CompositeByteSegment[] = layerOverride
-              ? layerOverride
-              : orig.rawBytes
-                ? [{ kind: 'bytes', bytes: orig.rawBytes }]
-                : orig.source
-                  ? [{ kind: 'slice', source: orig.source, start: orig.byteOffset, length: orig.byteLength }]
-                  : [];
-            const patches: PriorityBytePatch[] = [...expertPatches];
-            if (overRaw) {
-              patches.push({ offset: 0, bytes: overRaw, priority: 10 });
-            }
-            const merged = buildPriorityTensorSegments({
-              totalLength: st.byteLength,
-              baseSegments,
-              patches,
+          const patches: PriorityBytePatch[] = [];
+          for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
+            orig,
+            expertSliceOverlays,
+            expertCountOverride,
+          )) {
+            patches.push({
+              offset: patch.offset,
+              bytes: patch.bytes,
+              priority: 20,
             });
-            return { segments: merged, supportsBlobSlice: false };
           }
-
-          if (st.rawBytes) {
-            return { segments: [{ kind: 'bytes', bytes: st.rawBytes }], supportsBlobSlice: true };
-          }
-          if (st.source && st.sourceByteOffset !== undefined) {
-            return {
-              segments: [
-                {
-                  kind: 'slice',
-                  source: st.source,
-                  start: st.sourceByteOffset,
-                  length: st.byteLength,
-                },
-              ],
-              supportsBlobSlice: Boolean(st.source.sliceBlob),
-            };
-          }
-          return { segments: [], supportsBlobSlice: true };
+          return patches;
         };
+
+        // Dirty-shard-only SafeTensors export for sharded models unless single merged file requested
+        if (
+          targetFormat === 'safetensors' &&
+          (model.sourceFiles?.length ?? 0) > 1 &&
+          !options?.mergeShards
+        ) {
+          return buildDirtyShardSafetensorsExport({
+            model,
+            streamTensors,
+            metadataState,
+            modifiedTensorNames,
+            promotedTensorNames: new Set(promotedDtypes.keys()),
+            rawOverlays,
+            windowedTensors,
+            layerBinaryOverrides,
+            getExpertPatches: getExpertPatchesForTensor,
+            hasAnyNonFinite,
+            allowNonFinite,
+          });
+        }
 
         // Build zero-copy composite stream source (supports BOTH real File.slice and procedural virtual streams!)
         const compositeSegments: CompositeByteSegment[] = [];
@@ -4094,59 +4077,41 @@ export function useWeightLabStore() {
               compositeSegments.push({ kind: 'zeros', length: targetPos - cursor });
               cursor = targetPos;
             }
-            const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st);
+            const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st, {
+              rawOverlay: rawOverlays.get(orig.name),
+              isWindowed: windowedTensors.has(orig.name),
+              layerOverride: layerBinaryOverrides.get(orig.name),
+              expertPatches: getExpertPatchesForTensor(orig),
+            });
             for (const seg of segments) compositeSegments.push(seg);
             if (!supportsBlobSlice) allSupportBlobSlice = false;
             cursor += st.byteLength;
           }
 
-          if (
-            allSupportBlobSlice &&
-            expertSliceOverlays.size === 0 &&
-            layerBinaryOverrides.size === 0 &&
-            !Array.from(windowedTensors).some((n) => rawOverlays.has(n))
-          ) {
-            const { parts } = serializeGGUFStreamingParts(metadataState, streamTensors, model.alignment || 32);
-            blob = new Blob(parts, { type: 'application/octet-stream' });
+          if (allSupportBlobSlice) {
+            blob = buildBlobFromCompositeSegments(compositeSegments, 'application/octet-stream');
           }
         } else {
-          // SafeTensors zero-RAM streaming
-          const allSupportBlobSlice = streamTensors.every((st) => Boolean(st.rawBytes || st.source?.sliceBlob));
-          const headerObj: Record<string, unknown> = {};
-          const activeMeta = metadataState.filter((m) => !m.isDeleted);
-          if (activeMeta.length > 0) {
-            const metaMap: Record<string, string> = {};
-            for (const m of activeMeta) {
-              metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
-            }
-            headerObj.__metadata__ = metaMap;
-          }
-          let off = 0;
-          for (const st of streamTensors) {
-            headerObj[st.name] = { dtype: st.dtype.toUpperCase(), shape: st.logicalShape, data_offsets: [off, off + st.byteLength] };
-            off += st.byteLength;
-          }
-          const jsonBytes = new TextEncoder().encode(JSON.stringify(headerObj));
-          const headerBytes = new Uint8Array(8 + jsonBytes.byteLength);
-          new DataView(headerBytes.buffer).setBigUint64(0, BigInt(jsonBytes.byteLength), true);
-          headerBytes.set(jsonBytes, 8);
+          // SafeTensors zero-RAM streaming (single file or explicitly requested merged export)
+          const { headerBytes } = buildSafetensorsHeaderBytes(metadataState, streamTensors);
           compositeSegments.push({ kind: 'bytes', bytes: headerBytes });
+          let allSupportBlobSlice = true;
 
           for (let i = 0; i < streamTensors.length; i++) {
             const st = streamTensors[i];
             const orig = model.tensors[i];
-            const { segments } = buildMergedStreamingTensorSegments(orig, st);
+            const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st, {
+              rawOverlay: rawOverlays.get(orig.name),
+              isWindowed: windowedTensors.has(orig.name),
+              layerOverride: layerBinaryOverrides.get(orig.name),
+              expertPatches: getExpertPatchesForTensor(orig),
+            });
             for (const seg of segments) compositeSegments.push(seg);
+            if (!supportsBlobSlice) allSupportBlobSlice = false;
           }
 
-          if (
-            allSupportBlobSlice &&
-            expertSliceOverlays.size === 0 &&
-            layerBinaryOverrides.size === 0 &&
-            !Array.from(windowedTensors).some((n) => rawOverlays.has(n))
-          ) {
-            const { parts } = serializeSafetensorsStreamingParts(metadataState, streamTensors);
-            blob = new Blob(parts, { type: 'application/octet-stream' });
+          if (allSupportBlobSlice) {
+            blob = buildBlobFromCompositeSegments(compositeSegments, 'application/octet-stream');
           }
         }
 
@@ -4175,23 +4140,9 @@ export function useWeightLabStore() {
       }
 
       // Standard in-memory export for compact models (MicroLlama-4L, VisionPatch, ONNX, NPY, in-memory MoE)
-      const materializeSegments = async (segments: CompositeByteSegment[]): Promise<Uint8Array> => {
-        const total = segments.reduce((acc, s) => acc + (s.kind === 'bytes' ? s.bytes.byteLength : s.length), 0);
-        const out = new Uint8Array(total);
-        let pos = 0;
-        for (const seg of segments) {
-          if (seg.kind === 'bytes') {
-            out.set(seg.bytes, pos);
-            pos += seg.bytes.byteLength;
-          } else if (seg.kind === 'slice') {
-            const chunk = await seg.source.readSlice(seg.start, seg.start + seg.length);
-            out.set(chunk, pos);
-            pos += chunk.byteLength;
-          } else {
-            pos += seg.length;
-          }
-        }
-        return out;
+      const materializeSegments = (segments: CompositeByteSegment[]): Promise<Uint8Array> => {
+        const src = createCompositeByteSource(segments, 'mat.bin');
+        return src.readSlice(0, src.size);
       };
 
       const moeMatEngine =
@@ -4290,11 +4241,9 @@ export function useWeightLabStore() {
         metadataState,
       );
 
-      const copy = new Uint8Array(exportedBytes.byteLength);
-      copy.set(exportedBytes);
       return {
         bytes: exportedBytes,
-        blob: new Blob([copy.buffer], { type: 'application/octet-stream' }),
+        blob: new Blob([toBlobPart(exportedBytes)], { type: 'application/octet-stream' }),
         streamSource: createMemoryByteSource(exportedBytes, outFileName),
         fileName: outFileName,
         report,

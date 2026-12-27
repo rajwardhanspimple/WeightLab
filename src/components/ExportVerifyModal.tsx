@@ -20,6 +20,11 @@ import {
 } from '../core/meshExport';
 import { TensorRecord, UnifiedModel } from '../core/types';
 import { verifyModelStructure, summarizeStructureFailures } from '../core/structureVerifier';
+import {
+  downloadBytes,
+  ExportShardArtifact,
+  streamArtifactToDisk,
+} from '../core/streamingExport';
 import { ExportArtifactResult } from '../state/useWeightLabStore';
 import { InlineAlert } from './InlineAlert';
 import { useAnnounce } from './LiveAnnouncer';
@@ -40,6 +45,7 @@ interface ExportVerifyModalProps {
   onBuildVerifiedExport: (
     targetFormat: 'gguf' | 'safetensors' | 'onnx' | 'npy',
     allowNonFinite: boolean,
+    options?: { mergeShards?: boolean },
   ) => Promise<ExportArtifactResult>;
   onGenerateWmap: (
     resolution: 32 | 64 | 128,
@@ -50,95 +56,7 @@ interface ExportVerifyModalProps {
 
 type ExportTab = 'checkpoint' | 'wmap' | 'mesh3d';
 
-function downloadBytes(bytes: Uint8Array, fileName: string) {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy.buffer], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-interface SaveFilePickerWindow extends Window {
-  showSaveFilePicker?: (opts?: { suggestedName?: string }) => Promise<{
-    createWritable: () => Promise<{
-      write: (chunk: BufferSource) => Promise<void>;
-      close: () => Promise<void>;
-      abort: () => Promise<void>;
-    }>;
-  }>;
-}
-
-async function streamArtifactToDisk(
-  artifact: ExportArtifactResult,
-  onProgress: (pct: number) => void,
-): Promise<'picker' | 'blob'> {
-  if(!artifact.report.passed)throw new Error('Save blocked: artifact verification did not pass.');
-  const win = window as SaveFilePickerWindow;
-  if (artifact.isStreamingExport && typeof win.showSaveFilePicker === 'function') {
-    const handle = await win.showSaveFilePicker({ suggestedName: artifact.fileName });
-    const writable = await handle.createWritable();
-    const CHUNK = 4 * 1024 * 1024;
-    const total = artifact.streamSource.size;
-    try {
-      for (let off = 0; off < total; off += CHUNK) {
-        const end = Math.min(total, off + CHUNK);
-        const slice = await artifact.streamSource.readSlice(off, end);
-        const copy = new Uint8Array(slice.byteLength);
-        copy.set(slice);
-        await writable.write(copy.buffer);
-        onProgress(Math.round((end / Math.max(1, total)) * 100));
-      }
-      await writable.close();
-      return 'picker';
-    } catch (err) {
-      await writable.abort().catch(() => {});
-      throw err;
-    }
-  }
-  if (artifact.blob) {
-    downloadBlob(artifact.blob, artifact.fileName);
-    return 'blob';
-  }
-  if (artifact.bytes) {
-    downloadBytes(artifact.bytes, artifact.fileName);
-    return 'blob';
-  }
-  // BUG-023: Fallback to chunked Blob assembly when showSaveFilePicker is unavailable
-  // (e.g., Firefox/Safari/cross-origin iframe) up to browser-safe 1.5 GB cap
-  const MAX_FALLBACK_BLOB_BYTES = 1.5 * 1024 * 1024 * 1024;
-  if (artifact.isStreamingExport && artifact.streamSource.size <= MAX_FALLBACK_BLOB_BYTES) {
-    const CHUNK = 4 * 1024 * 1024;
-    const total = artifact.streamSource.size;
-    const parts: BlobPart[] = [];
-    for (let off = 0; off < total; off += CHUNK) {
-      const end = Math.min(total, off + CHUNK);
-      const slice = await artifact.streamSource.readSlice(off, end);
-      const copy = new Uint8Array(slice.byteLength);
-      copy.set(slice);
-      parts.push(copy.buffer);
-      onProgress(Math.round((end / Math.max(1, total)) * 100));
-    }
-    const blob = new Blob(parts, { type: 'application/octet-stream' });
-    downloadBlob(blob, artifact.fileName);
-    return 'blob';
-  }
-  throw new Error(
-    `Artifact (${formatBytes(artifact.streamSource.size)}) exceeds browser Blob fallback limit (1.5 GB) and File System Access API (showSaveFilePicker) is unavailable in this browser context.`,
-  );
-}
+export { streamArtifactToDisk };
 
 export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   isOpen,
@@ -161,10 +79,15 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     model.format === 'wmap' || model.format === 'moex' ? 'safetensors' : model.format,
   );
   const [allowNonFinite, setAllowNonFinite] = useState(false);
+  const [mergeShards, setMergeShards] = useState(false);
   const [busy, setBusy] = useState(false);
   const [streamSavePct, setStreamSavePct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportArtifact, setExportArtifact] = useState<ExportArtifactResult | null>(null);
+  const isShardedSafetensors =
+    model.format === 'safetensors' &&
+    targetFormat === 'safetensors' &&
+    (model.sourceFiles?.length ?? 0) > 1;
 
   // Phase 1 structural consistency gate (exact, from checkpoint bytes).
   const structureReport = useMemo(() => (isOpen ? verifyModelStructure(model) : null), [isOpen, model]);
@@ -196,6 +119,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setWmapArtifact(null);
     setMeshStatus(null);
     setBusy(false);
+    setMergeShards(false);
     setTargetFormat(model.format === 'wmap' || model.format === 'moex' ? 'safetensors' : model.format);
     setTab(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
 
@@ -209,7 +133,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setExportArtifact(null);
     announce('Serializing and verifying SHA-256 export.', 'polite');
     try {
-      const res = await onBuildVerifiedExport(targetFormat, allowNonFinite);
+      const res = await onBuildVerifiedExport(targetFormat, allowNonFinite, { mergeShards });
       setExportArtifact(res);
       if (res.report.passed) {
         announce(
@@ -228,17 +152,23 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     }
   };
 
-  const handleDownloadArtifact = async () => {
-    if (!exportArtifact || !exportArtifact.report.passed) return;
+  const runDiskSave = async (
+    items: { fileName: string; blob?: Blob; bytes?: Uint8Array; streamSource: ExportArtifactResult['streamSource']; isStreamingExport: boolean }[],
+    doneMessage: string,
+  ) => {
+    if (!exportArtifact || !exportArtifact.report.passed || items.length === 0) return;
     setError(null);
-    setStreamSavePct(exportArtifact.isStreamingExport ? 0 : null);
+    setStreamSavePct(items.some((it) => it.isStreamingExport) ? 0 : null);
     try {
-      await streamArtifactToDisk(exportArtifact, (pct) => setStreamSavePct(pct));
-      announce(`Saved ${exportArtifact.fileName}.`, 'polite');
+      for (const item of items) {
+        await streamArtifactToDisk(
+          { ...item, report: { passed: exportArtifact.report.passed } },
+          (pct) => setStreamSavePct(pct),
+        );
+      }
+      announce(doneMessage, 'polite');
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        // User canceled file picker
-      } else {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
         const msg = err instanceof Error ? err.message : String(err);
         setError(msg);
         announce(msg, 'assertive');
@@ -246,6 +176,24 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     } finally {
       setStreamSavePct(null);
     }
+  };
+
+  const handleDownloadShardArtifact = (shardArt: ExportShardArtifact) =>
+    runDiskSave(
+      [{ ...shardArt, isStreamingExport: shardArt.kind === 'shard' }],
+      `Saved ${shardArt.fileName}.`,
+    );
+
+  const handleDownloadArtifact = () => {
+    if (!exportArtifact) return;
+    if (exportArtifact.shardExport?.mode === 'dirty-shards') {
+      const arts = exportArtifact.shardExport.artifacts;
+      return runDiskSave(
+        arts.map((a) => ({ ...a, isStreamingExport: a.kind === 'shard' })),
+        `Saved ${arts.length} modified file(s).`,
+      );
+    }
+    return runDiskSave([exportArtifact], `Saved ${exportArtifact.fileName}.`);
   };
 
   const handleRecordWmap = async () => {
@@ -468,6 +416,36 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     </div>
                   </div>
 
+                  {isShardedSafetensors && (
+                    <div className="p-3 rounded bg-[#141B29] border border-border-subtle space-y-1.5 text-xs font-mono">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#CBD5E1] font-semibold">
+                          Sharded SafeTensors ({model.sourceFiles?.length} shards)
+                        </span>
+                        <span className="text-[10px] text-[#22D3EE]">
+                          {mergeShards ? 'Single Merged File' : 'Dirty Shards Only'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#94A3B8]">
+                        {mergeShards
+                          ? 'Rewrites all shards into one combined .safetensors file.'
+                          : 'Rewrites only shards with modified, promoted, or patched tensors and preserves untouched shards on disk.'}
+                      </p>
+                      <label className="flex items-center gap-2 text-[11px] text-[#E2E8F0] cursor-pointer pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={mergeShards}
+                          onChange={(e) => {
+                            setMergeShards(e.target.checked);
+                            setExportArtifact(null);
+                          }}
+                          className="accent-[#06B6D4]"
+                        />
+                        Export single merged .safetensors file
+                      </label>
+                    </div>
+                  )}
+
                   {hasAnyNonFinite && (
                     <div className="p-3 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 space-y-2 text-xs font-mono text-[#FDA4AF]">
                       <div className="flex items-center gap-2 font-semibold">
@@ -514,7 +492,11 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     >
                       {busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
                     </button>
-                    {exportArtifact?.report.passed && (
+                    {exportArtifact?.report.passed &&
+                      !(
+                        exportArtifact.shardExport?.mode === 'dirty-shards' &&
+                        exportArtifact.shardExport.artifacts.length === 0
+                      ) && (
                       <button
                         type="button"
                         disabled={streamSavePct !== null}
@@ -524,7 +506,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <Download className="w-3.5 h-3.5" />
                         {streamSavePct !== null
                           ? `Streaming to disk (${streamSavePct}%)...`
-                          : `Save ${exportArtifact.fileName} (${formatBytes(exportArtifact.report.exportedBytes)})`}
+                          : exportArtifact.shardExport?.mode === 'dirty-shards'
+                            ? `Save ${exportArtifact.shardExport.artifacts.length} Modified File${exportArtifact.shardExport.artifacts.length === 1 ? '' : 's'} (${formatBytes(exportArtifact.report.exportedBytes)})`
+                            : `Save ${exportArtifact.fileName} (${formatBytes(exportArtifact.report.exportedBytes)})`}
                       </button>
                     )}
                   </div>
@@ -574,6 +558,42 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           </div>
                         </div>
                       </div>
+                      {exportArtifact.shardExport?.mode === 'dirty-shards' && (
+                        <div className="pt-1 border-t border-border-subtle space-y-1.5 text-[11px]">
+                          <div className="text-[#CBD5E1]">
+                            Dirty shards: <span className="text-[#22D3EE]">{exportArtifact.shardExport.dirtyShardNames.length}</span> /{' '}
+                            {exportArtifact.shardExport.totalShards} · Preserved untouched:{' '}
+                            <span className="text-[#10B981]">{exportArtifact.shardExport.untouchedShardNames.length}</span>
+                          </div>
+                          {exportArtifact.shardExport.artifacts.length > 0 && (
+                            <div className="space-y-1">
+                              {exportArtifact.shardExport.artifacts.map((art) => (
+                                <div
+                                  key={art.fileName}
+                                  className="flex items-center justify-between gap-2 bg-[#0B0F17] border border-border-subtle rounded px-2.5 py-1.5"
+                                >
+                                  <span className="text-[#E2E8F0] truncate">
+                                    {art.fileName}{' '}
+                                    <span className="text-[#94A3B8]">
+                                      ({formatBytes(art.streamSource.size)})
+                                    </span>
+                                  </span>
+                                  {exportArtifact.report.passed && (
+                                    <button
+                                      type="button"
+                                      disabled={streamSavePct !== null}
+                                      onClick={() => handleDownloadShardArtifact(art)}
+                                      className="px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border text-[#22D3EE] text-[10px] cursor-pointer disabled:opacity-50 shrink-0"
+                                    >
+                                      Save
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <ul className="text-[11px] text-[#94A3B8] space-y-0.5 pt-1 border-t border-border-subtle">
                         {exportArtifact.report.invariantChecks.map((chk, i) => (
                           <li key={i} className={chk.passed ? 'text-[#CBD5E1]' : 'text-[#FDA4AF]'}>
