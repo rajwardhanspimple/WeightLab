@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckSquare,
@@ -18,6 +18,14 @@ import {
   StrategyDonorId,
 } from '../core/expertStrategy';
 import { MoEArchitectureInfo } from '../core/moeEngine';
+import { AccessibleChartFrame } from './a11y/AccessibleChartFrame';
+import { useChartKeyboardNav } from './a11y/useChartKeyboardNav';
+import {
+  getNamespacedPatternId,
+  VISUAL_ENCODING_TOKENS,
+  VisualEncodingKey,
+} from '../core/visualEncoding';
+import { EncodingLegend, EncodingSvgPatternDefs } from './EncodingLegend';
 
 interface LayerAlignmentMapViewProps {
   moeArchitecture: MoEArchitectureInfo;
@@ -85,6 +93,7 @@ export function LayerAlignmentMapView({
   const [filterMode, setFilterMode] = useState<SuitabilityFilter>('all');
   const [pickedExperts, setPickedExperts] = useState<Set<number>>(new Set());
   const [hoveredKvGroup, setHoveredKvGroup] = useState<number | null>(null);
+  const patternNamespace = useId();
 
   // Build structural Layer Alignment Map whenever active model or donor model changes
   useEffect(() => {
@@ -129,6 +138,38 @@ export function LayerAlignmentMapView({
   useEffect(() => {
     setPickedExperts(new Set());
   }, [selectedLayer, donorDemoId, moeArchitecture.modelId]);
+
+  const [focusedKvIdx, setFocusedKvIdx] = useState<number | null>(null);
+  const [focusedExpertIdx, setFocusedExpertIdx] = useState<number | null>(null);
+  const [alignmentAnnouncement, setAlignmentAnnouncement] = useState('');
+  const expertRectRefs = useRef<Map<number, SVGRectElement>>(new Map());
+
+  const kvGroupCount = Math.min(8, alignMap?.attentionGroups.length ?? 0);
+  const activeRovingKvIdx = focusedKvIdx ?? hoveredKvGroup ?? 0;
+
+  const { setItemRef: setKvGroupRef, handleKeyDown: handleKvKeyDown } = useChartKeyboardNav({
+    count: kvGroupCount,
+    activeIndex: activeRovingKvIdx,
+    orientation: 'both',
+    onIndexChange: (nextIdx) => {
+      setFocusedKvIdx(nextIdx);
+      setHoveredKvGroup(nextIdx);
+      const g = alignMap?.attentionGroups[nextIdx];
+      if (g) {
+        setAlignmentAnnouncement(
+          `Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, aligned with donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`,
+        );
+      }
+    },
+    onActivate: (idx) => {
+      setHoveredKvGroup((cur) => (cur === idx ? null : idx));
+    },
+  });
+
+  const focusExpertCell = useCallback((idx: number) => {
+    const el = expertRectRefs.current.get(idx);
+    if (el) el.focus();
+  }, []);
 
   // Probe cross-compatible experts for the aligned (activeLayer, donorLayer) pair
   useEffect(() => {
@@ -275,7 +316,7 @@ export function LayerAlignmentMapView({
             aria-label="Alignment map donor architecture"
             value={donorDemoId}
             onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-            className="w-full bg-[#141B29] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+            className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
           >
             {donorOptions.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -300,7 +341,7 @@ export function LayerAlignmentMapView({
                   onSelectExpert(Math.max(minLayer, Math.min(maxLayer, v)), selectedExpert);
                 }
               }}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
             />
           </label>
           <label className="space-y-1">
@@ -318,7 +359,7 @@ export function LayerAlignmentMapView({
                   setManualDonorLayer(Math.max(0, Math.min((alignMap?.donorLayerCount ?? 48) - 1, v)));
                 }
               }}
-              className="w-full bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC] disabled:opacity-50 tabular-nums"
+              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] disabled:opacity-50 tabular-nums"
             />
           </label>
           <button
@@ -327,7 +368,7 @@ export function LayerAlignmentMapView({
             className={`py-1 px-2 rounded border text-[10px] font-mono whitespace-nowrap cursor-pointer transition-colors ${
               autoSyncDepth
                 ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
-                : 'bg-[#141B29] border-border-subtle text-[#94A3B8]'
+                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
             }`}
           >
             {autoSyncDepth ? 'Depth Sync: On' : 'Manual Block'}
@@ -349,12 +390,24 @@ export function LayerAlignmentMapView({
           </div>
 
           <div className="rounded border border-border-subtle bg-[#070A11] p-1.5">
+            <AccessibleChartFrame announcement={alignmentAnnouncement}>
             <svg
               viewBox="0 0 420 226"
               className="w-full h-auto block"
-              role="img"
-              aria-label={`Visual alignment of ${alignMap.activeArch} attention heads and MoE experts against ${alignMap.donorArch} attention heads and feed-forward clusters`}
+              role="group"
+              aria-label={`Interactive alignment diagram of ${alignMap.activeArch} attention heads and MoE experts against ${alignMap.donorArch} attention heads and feed-forward clusters`}
             >
+              <defs>
+                <EncodingSvgPatternDefs
+                  namespace={patternNamespace}
+                  tokenKeys={[
+                    'suitability_prime_swap',
+                    'suitability_compatible',
+                    'suitability_caution',
+                    'suitability_protected',
+                  ]}
+                />
+              </defs>
               {/* Subtle column headers */}
               <text x="10" y="13" fill="#22D3EE" fontSize="8.5" fontFamily="monospace" fontWeight="700">
                 ACTIVE ({alignMap.activeAttention.hiddenDim}d)
@@ -382,12 +435,33 @@ export function LayerAlignmentMapView({
                 const slotH = 50 / Math.max(1, arr.length);
                 const y = 51 + idx * slotH;
                 const isHov = hoveredKvGroup === idx;
+                const isFocused = focusedKvIdx === idx;
                 return (
                   <g
                     key={`akv_${idx}`}
+                    ref={setKvGroupRef(idx)}
+                    role="button"
+                    tabIndex={idx === activeRovingKvIdx ? 0 : -1}
+                    aria-label={`Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, maps to donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`}
+                    aria-pressed={isHov}
+                    onFocus={() => {
+                      setFocusedKvIdx(idx);
+                      setHoveredKvGroup(idx);
+                      setAlignmentAnnouncement(
+                        `Active KV head group ${g.activeKvIndex}, queries ${g.activeQRange[0]} to ${g.activeQRange[1]}, aligned with donor KV ${g.donorKvRange[0]} to ${g.donorKvRange[1]}`,
+                      );
+                    }}
+                    onBlur={() => {
+                      setFocusedKvIdx((cur) => (cur === idx ? null : cur));
+                      setHoveredKvGroup((cur) => (cur === idx ? null : cur));
+                    }}
+                    onKeyDown={(e) => handleKvKeyDown(e, idx, true)}
+                    onClick={() => setHoveredKvGroup((cur) => (cur === idx ? null : idx))}
                     onMouseEnter={() => setHoveredKvGroup(idx)}
-                    onMouseLeave={() => setHoveredKvGroup(null)}
-                    className="cursor-pointer"
+                    onMouseLeave={() => {
+                      if (focusedKvIdx === null) setHoveredKvGroup(null);
+                    }}
+                    className="cursor-pointer focus:outline-none"
                   >
                     <rect
                       x="15"
@@ -396,8 +470,8 @@ export function LayerAlignmentMapView({
                       height={Math.max(4, slotH - 2.5)}
                       rx="2"
                       fill={isHov ? '#164E63' : '#132238'}
-                      stroke={isHov ? '#22D3EE' : '#1E3A5F'}
-                      strokeWidth="0.9"
+                      stroke={isFocused ? '#F8FAFC' : isHov ? '#22D3EE' : '#1E3A5F'}
+                      strokeWidth={isFocused ? '1.6' : '0.9'}
                     />
                     <text
                       x="20"
@@ -537,6 +611,12 @@ export function LayerAlignmentMapView({
                 const cellH = 62 / Math.max(1, gridRows);
                 const padX = Math.min(1.4, cellW * 0.2);
                 const padY = Math.min(1.4, cellH * 0.2);
+                const activeRovingExpert =
+                  focusedExpertIdx !== null && focusedExpertIdx < totalSlots
+                    ? focusedExpertIdx
+                    : selectedExpert < totalSlots
+                      ? selectedExpert
+                      : 0;
                 return Array.from({ length: totalSlots }, (_, eIdx) => {
                   const col = eIdx % gridCols;
                   const row = Math.floor(eIdx / gridCols);
@@ -544,30 +624,90 @@ export function LayerAlignmentMapView({
                   const cy = 148 + row * cellH;
                   const isPicked = pickedExperts.has(eIdx);
                   const isSel = eIdx === selectedExpert;
+                  const isFocused = focusedExpertIdx === eIdx;
                   const cand = candidates[eIdx];
+                  const suitKey: VisualEncodingKey | null =
+                    cand?.suitability === 'prime_swap'
+                      ? 'suitability_prime_swap'
+                      : cand?.suitability === 'compatible'
+                        ? 'suitability_compatible'
+                        : cand?.suitability === 'caution'
+                          ? 'suitability_caution'
+                          : cand?.suitability === 'protected'
+                            ? 'suitability_protected'
+                            : null;
+                  const usePattern = cellW >= 3.2 && cellH >= 3.2 && suitKey !== null && !isSel && !isPicked;
                   const fill = isSel
                     ? '#F8FAFC'
                     : isPicked
                       ? '#22D3EE'
-                      : cand?.suitability === 'prime_swap'
-                        ? '#10B981'
-                        : cand?.suitability === 'compatible'
-                          ? '#0284C7'
-                          : cand?.suitability === 'protected'
-                            ? '#475569'
-                            : '#334155';
+                      : usePattern && suitKey
+                        ? `url(#${getNamespacedPatternId(patternNamespace, suitKey)})`
+                        : suitKey
+                          ? VISUAL_ENCODING_TOKENS[suitKey].color
+                          : '#334155';
+                  const stroke = isSel
+                    ? '#F8FAFC'
+                    : isPicked
+                      ? '#E0F2FE'
+                      : suitKey
+                        ? VISUAL_ENCODING_TOKENS[suitKey].color
+                        : undefined;
+                  const cellLabel = `Expert E${eIdx}${cand ? `, ${cand.suitability.replace('_', ' ')}, compatibility ${cand.compatScore} of 100, recommended donor slot ${cand.recommendedDonorSlot}` : ''}${isPicked ? ', selected for strategy' : ''}`;
                   return (
                     <rect
                       key={`ae_${eIdx}`}
+                      ref={(el) => {
+                        if (el) expertRectRefs.current.set(eIdx, el);
+                        else expertRectRefs.current.delete(eIdx);
+                      }}
+                      role="button"
+                      tabIndex={eIdx === activeRovingExpert ? 0 : -1}
+                      aria-label={cellLabel}
+                      aria-pressed={isPicked}
                       x={cx}
                       y={cy}
                       width={Math.max(1.2, cellW - padX)}
                       height={Math.max(1.2, cellH - padY)}
                       rx={cellW >= 5 ? 1 : 0.3}
                       fill={fill}
-                      fillOpacity={isSel || isPicked ? 1 : 0.78}
-                      className="cursor-pointer"
-                      onClick={() => toggleExpertSelection(eIdx)}
+                      fillOpacity={isSel || isPicked || isFocused || usePattern ? 1 : 0.82}
+                      stroke={isFocused ? '#F8FAFC' : stroke}
+                      strokeWidth={isFocused ? 1.4 : isSel || isPicked ? 0.8 : cellW >= 3.2 ? 0.45 : 0}
+                      className="cursor-pointer focus:outline-none"
+                      onFocus={() => {
+                        setFocusedExpertIdx(eIdx);
+                        setAlignmentAnnouncement(cellLabel);
+                      }}
+                      onBlur={() => setFocusedExpertIdx((cur) => (cur === eIdx ? null : cur))}
+                      onKeyDown={(e) => {
+                        let next: number | null = null;
+                        if (e.key === 'ArrowRight') next = Math.min(totalSlots - 1, eIdx + 1);
+                        else if (e.key === 'ArrowLeft') next = Math.max(0, eIdx - 1);
+                        else if (e.key === 'ArrowDown') next = Math.min(totalSlots - 1, eIdx + gridCols);
+                        else if (e.key === 'ArrowUp') next = Math.max(0, eIdx - gridCols);
+                        else if (e.key === 'Home') next = 0;
+                        else if (e.key === 'End') next = totalSlots - 1;
+                        else if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleExpertSelection(eIdx);
+                          setAlignmentAnnouncement(
+                            `Expert E${eIdx} ${isPicked ? 'removed from' : 'added to'} strategy selection`,
+                          );
+                          return;
+                        }
+                        if (next !== null) {
+                          e.preventDefault();
+                          setFocusedExpertIdx(next);
+                          focusExpertCell(next);
+                        }
+                      }}
+                      onClick={() => {
+                        toggleExpertSelection(eIdx);
+                        setAlignmentAnnouncement(
+                          `Expert E${eIdx} ${isPicked ? 'removed from' : 'added to'} strategy selection`,
+                        );
+                      }}
                     >
                       <title>
                         {`E${eIdx} · ${cand ? `${cand.suitability.replace('_', ' ')} (${cand.compatScore}/100) → Donor #${cand.recommendedDonorSlot}` : 'Click to toggle'}`}
@@ -680,6 +820,19 @@ export function LayerAlignmentMapView({
                 {alignMap.donorFfn.hiddenDim}d → {alignMap.activeFfn.hiddenDim}d
               </text>
             </svg>
+            </AccessibleChartFrame>
+            <div className="mt-1.5 pt-1.5 border-t border-[#1E293B]">
+              <EncodingLegend
+                compact
+                ariaLabel="Expert suitability pattern legend"
+                items={[
+                  'suitability_prime_swap',
+                  'suitability_compatible',
+                  'suitability_caution',
+                  'suitability_protected',
+                ]}
+              />
+            </div>
           </div>
 
           {/* Concise Attention vs FFN Alignment Guidance */}
@@ -710,33 +863,56 @@ export function LayerAlignmentMapView({
               {alignMap.layers.map((l) => {
                 const isSel = l.activeLayerIndex === selectedLayer;
                 const hasRule = queuedLayers.has(l.activeLayerIndex);
+                const verdictKey: VisualEncodingKey =
+                  l.ffnVerdict === 'direct_swap'
+                    ? 'verdict_direct_swap'
+                    : l.ffnVerdict === 'safe_interpolate'
+                      ? 'verdict_safe_interpolate'
+                      : l.ffnVerdict === 'subspace_bridge'
+                        ? 'verdict_subspace_bridge'
+                        : 'verdict_incompatible';
+                const verdictToken = VISUAL_ENCODING_TOKENS[verdictKey];
                 const bg =
                   l.ffnVerdict === 'direct_swap'
-                    ? 'bg-[#10B981]/65'
+                    ? 'bg-[#10B981]/65 border-[#10B981]'
                     : l.ffnVerdict === 'safe_interpolate'
-                      ? 'bg-[#0EA5E9]/65'
+                      ? 'bg-[#0EA5E9]/65 border-[#0EA5E9]'
                       : l.ffnVerdict === 'subspace_bridge'
-                        ? 'bg-[#A855F7]/65'
-                        : 'bg-[#F43F5E]/50';
+                        ? 'bg-[#A855F7]/65 border-[#A855F7] border-dashed'
+                        : 'bg-[#F43F5E]/50 border-[#F43F5E] border-dotted';
+                const ariaText = `Active block ${l.activeLayerIndex} aligned to donor block ${l.donorLayerIndex}, ${verdictToken.label}, FFN score ${l.ffnAlignScore} of 100${hasRule ? ', queued in strategy' : ''}`;
                 return (
                   <button
                     key={l.activeLayerIndex}
                     type="button"
-                    title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
+                    aria-label={ariaText}
+                    aria-pressed={isSel}
+                    title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · ${verdictToken.label} (${verdictToken.shortCode}) · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
                     onClick={() => onSelectExpert(l.activeLayerIndex, selectedExpert)}
-                    className={`h-4 rounded-[2px] font-mono text-[8px] flex items-center justify-center cursor-pointer transition-opacity ${bg} ${
+                    className={`h-7 rounded-[2px] border font-mono leading-none flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B0F17] ${bg} ${
                       isSel
-                        ? 'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
+                        ?'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
                         : hasRule
                           ? 'ring-1 ring-[#F59E0B] text-[#FEF3C7] opacity-95'
-                          : 'text-white/75 opacity-75 hover:opacity-100'
+                          : 'text-white/90 opacity-85 hover:opacity-100'
                     }`}
                   >
-                    {l.activeLayerIndex}
+                    <span className="text-[8px]">{l.activeLayerIndex}</span>
+                    <span className="text-[6.5px] tracking-tighter opacity-90">{verdictToken.shortCode}</span>
                   </button>
                 );
               })}
             </div>
+            <EncodingLegend
+              compact
+              ariaLabel="Depth alignment verdict legend"
+              items={[
+                { tokenKey: 'verdict_direct_swap', label: `${VISUAL_ENCODING_TOKENS.verdict_direct_swap.shortCode} Direct swap` },
+                { tokenKey: 'verdict_safe_interpolate', label: `${VISUAL_ENCODING_TOKENS.verdict_safe_interpolate.shortCode} Safe interpolate` },
+                { tokenKey: 'verdict_subspace_bridge', label: `${VISUAL_ENCODING_TOKENS.verdict_subspace_bridge.shortCode} Subspace bridge` },
+                { tokenKey: 'verdict_incompatible', label: `${VISUAL_ENCODING_TOKENS.verdict_incompatible.shortCode} Incompatible` },
+              ]}
+            />
           </div>
         </div>
       )}
@@ -773,7 +949,7 @@ export function LayerAlignmentMapView({
                 className={`px-2 py-1 rounded border cursor-pointer whitespace-nowrap transition-colors ${
                   filterMode === f.id
                     ? 'bg-[#141B29] border-[#06B6D4]/55 text-[#F8FAFC]'
-                    : 'bg-[#0E131D] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                    : 'bg-[#0E131D] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
                 }`}
               >
                 {f.label}
@@ -785,7 +961,7 @@ export function LayerAlignmentMapView({
             <button
               type="button"
               onClick={() => selectTopPrime(4)}
-              className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#34D399] cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#34D399] cursor-pointer whitespace-nowrap"
             >
               Pick Top 4
             </button>
@@ -793,7 +969,7 @@ export function LayerAlignmentMapView({
               <button
                 type="button"
                 onClick={() => setPickedExperts(new Set())}
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
               >
                 Clear
               </button>
@@ -840,7 +1016,7 @@ export function LayerAlignmentMapView({
                   aria-pressed={isPicked}
                   className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 font-mono text-[11px] cursor-pointer transition-colors ${
                     isPicked
-                      ? 'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                      ?'bg-[#06B6D4]/15 text-[#F8FAFC]'
                       : isSel
                         ? 'bg-[#141B29] text-[#F8FAFC]'
                         : 'hover:bg-[#111827] text-[#CBD5E1]'
