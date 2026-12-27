@@ -226,6 +226,91 @@ jobs:
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $digest) { throw "Archive digest mismatch" }
           Expand-Archive $zip.FullName "$env:RUNNER_TEMP/weightlab-clean"
           $root = "$env:RUNNER_TEMP/weightlab-clean/WeightLabStudio"
+          function Assert-InnerBundleManifest([string]$BundleRoot) {
+            $rootItem = Get-Item -LiteralPath $BundleRoot
+            if (!$rootItem.PSIsContainer -or ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              throw "Invalid bundle root"
+            }
+            $manifestPath = Join-Path $rootItem.FullName 'SHA256SUMS.txt'
+            if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Missing inner manifest" }
+            $files = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+            foreach ($item in (Get-ChildItem -LiteralPath $rootItem.FullName -Recurse -Force)) {
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected reparse point: $($item.FullName)" }
+              if ($item.PSIsContainer) { continue }
+              $relative = [IO.Path]::GetRelativePath($rootItem.FullName, $item.FullName).Replace('\','/')
+              if ($relative -ceq 'SHA256SUMS.txt') { continue }
+              $files.Add($relative, $item.FullName)
+            }
+            if ($files.Count -eq 0) { throw "Empty bundle manifest census" }
+            $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            foreach ($line in [IO.File]::ReadAllLines($manifestPath)) {
+              if ($line -cmatch '^([0-9a-fA-F]{64})  \./(.+)$') {
+                $expected = $Matches[1]
+                $relative = $Matches[2]
+              } else {
+                throw "Malformed inner manifest row"
+              }
+              if (!$files.ContainsKey($relative)) { throw "Unknown inner manifest path: $relative" }
+              if (!$seen.Add($relative)) { throw "Duplicate inner manifest path: $relative" }
+              # Resolve against the enumerated files, never join an untrusted manifest path.
+              if ((Get-FileHash -LiteralPath ($files[$relative]) -Algorithm SHA256).Hash -ine $expected) {
+                throw "Inner manifest digest mismatch: $relative"
+              }
+            }
+            if ($seen.Count -ne $files.Count) { throw "Unlisted bundle files" }
+            Write-Host "Verified inner manifest: $($seen.Count) files"
+          }
+          function Assert-ManifestRejected([string]$BundleRoot, [string]$Expected) {
+            try {
+              Assert-InnerBundleManifest $BundleRoot
+            } catch {
+              if (!$_.Exception.Message.StartsWith($Expected, [StringComparison]::Ordinal)) { throw }
+              Write-Host "Manifest regression rejected: $Expected"
+              return
+            }
+            throw "Manifest regression accepted invalid fixture: $Expected"
+          }
+          $fixtureRoot = Join-Path $env:RUNNER_TEMP ("weightlab-manifest-test-" + [Guid]::NewGuid().ToString('N'))
+          try {
+            $null = New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'nested') -Force
+            $a = Join-Path $fixtureRoot 'a.txt'
+            $b = Join-Path $fixtureRoot 'nested/b with space.txt'
+            Set-Content -LiteralPath $a -Value 'alpha' -Encoding ascii
+            Set-Content -LiteralPath $b -Value 'beta' -Encoding ascii
+            $fixtureManifest = Join-Path $fixtureRoot 'SHA256SUMS.txt'
+            $aDigest = (Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash
+            $bDigest = (Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash.ToLowerInvariant()
+            $good = @("$aDigest  ./a.txt", "$bDigest  ./nested/b with space.txt")
+            Assert-ManifestRejected $fixtureRoot 'Missing inner manifest'
+            Set-Content -LiteralPath $fixtureManifest -Value $good -Encoding ascii
+            Assert-InnerBundleManifest $fixtureRoot
+            Set-Content -LiteralPath $fixtureManifest -Value @(('0' * 64 + '  ./a.txt'), $good[1]) -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Inner manifest digest mismatch:'
+            Set-Content -LiteralPath $fixtureManifest -Value @($good[0]) -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Unlisted bundle files'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest  ./missing.txt") -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Unknown inner manifest path:'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + $good[0]) -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Duplicate inner manifest path:'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + 'not a checksum row') -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Malformed inner manifest row'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest  ./../outside.txt") -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Unknown inner manifest path:'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest  C:/outside.txt") -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Malformed inner manifest row'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest  ./SHA256SUMS.txt") -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Unknown inner manifest path:'
+            Set-Content -LiteralPath $fixtureManifest -Value @("$aDigest  ./A.txt", $good[1]) -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Unknown inner manifest path:'
+            Assert-ManifestRejected $a 'Invalid bundle root'
+            $empty = Join-Path $fixtureRoot 'empty-bundle'
+            $null = New-Item -ItemType Directory -Path $empty
+            Set-Content -LiteralPath (Join-Path $empty 'SHA256SUMS.txt') -Value '' -Encoding ascii
+            Assert-ManifestRejected $empty 'Empty bundle manifest census'
+          } finally {
+            if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+          }
+          Assert-InnerBundleManifest $root
           if (!(Test-Path "$root/platforms/qwindows.dll")) { throw "Missing native desktop plugin" }
           $proof = (New-Item -ItemType Directory "$env:RUNNER_TEMP/weightlab-clean-proof").FullName
           Set-Location $env:RUNNER_TEMP

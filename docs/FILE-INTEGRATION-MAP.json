@@ -4306,8 +4306,8 @@
       "current": {
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
-        "size": 13903,
-        "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
+        "size": 19866,
+        "sha": "f8c4b28d574063901d4b367989ed8e4b2f5d540a"
       }
     },
     {
@@ -9337,8 +9337,8 @@
         {
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
-          "size": 13903,
-          "sha": "052486e7c40ee4afcd1248e017b72125e4541d87"
+          "size": 19866,
+          "sha": "f8c4b28d574063901d4b367989ed8e4b2f5d540a"
         }
       ]
     },
