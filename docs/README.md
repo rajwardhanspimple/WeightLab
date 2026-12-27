@@ -24,6 +24,8 @@ Root package/lock/toolchain configuration deliberately stays at root for both en
 
 ## Current browser guide and evidence
 
+New to WeightLab? [Complete a first read-only inspection](FIRST-INSPECTION.md) with a tiny synthetic source fixture, and record what the application actually shows.
+
 | Topic | Actual guide and QA |
 | --- | --- |
 | Build, local server, supported file hand-off, optional network scope | [Browser workbench](BROWSER-WORKBENCH.md) |

@@ -32,6 +32,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
+import { computeScrollTopForIndex, computeVirtualWindow } from '../core/virtualList';
 import { SelectableRosterRow } from './a11y/SelectableRosterRow';
 import { ModalDialog } from './ModalDialog';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
@@ -66,6 +67,145 @@ import { Scene3DMoE } from './Scene3DMoE';
 import { FormField } from './ui/FormField';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+
+const ROSTER_ROW_H = 32;
+function VirtualizedExpertRoster({
+  entries,
+  layerIndex,
+  selectedExpert,
+  resetKey,
+  onSelectExpert,
+  onCopyExpertBinary,
+}: {
+  entries: {
+    e: number;
+    score: number;
+    isTopK: boolean;
+    status?: string;
+    byteDiffPct?: number;
+    qualityScore?: number | null;
+    grade?: string;
+  }[];
+  layerIndex: number;
+  selectedExpert: number;
+  resetKey: string;
+  onSelectExpert: (layerIndex: number, expertIndex: number) => void;
+  onCopyExpertBinary: (layerIndex: number, expertIndex: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [vh, setVh] = useState(448);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      if (el.clientHeight > 0) setVh(el.clientHeight);
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [resetKey]);
+
+  useEffect(() => {
+    const el = ref.current;
+    const idx = entries.findIndex((x) => x.e === selectedExpert);
+    if (idx < 0) return;
+    const next = computeScrollTopForIndex(idx, entries.length, ROSTER_ROW_H, el ? el.scrollTop : scrollTop, el?.clientHeight || vh);
+    if (next !== null) {
+      if (el) el.scrollTop = next;
+      setScrollTop(next);
+    }
+  }, [selectedExpert, layerIndex, entries, vh]);
+
+  const win = computeVirtualWindow(entries.length, ROSTER_ROW_H, scrollTop, vh, 5);
+  return (
+    <div
+      ref={ref}
+      role="list"
+      aria-label="All experts roster"
+      data-testid="moe-virtual-roster"
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      className="max-h-[min(60vh,480px)] overflow-y-auto border border-border-subtle rounded bg-[#0B0F17]"
+    >
+      {entries.length === 0 ? (
+        <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
+      ) : (
+        <>
+          {win.topSpacerHeight > 0 && <div aria-hidden="true" role="presentation" style={{ height: win.topSpacerHeight }} />}
+          {entries.slice(win.startIndex, win.endIndex).map((item, offset) => {
+            const isSel = item.e === selectedExpert;
+            const statusText = item.status
+              ? item.byteDiffPct !== undefined
+                ? `delta ${item.byteDiffPct.toFixed(0)} percent`
+                : item.status
+              : item.isTopK
+                ? 'Top-K'
+                : '';
+            return (
+              <SelectableRosterRow
+                key={item.e}
+                selected={isSel}
+                ariaPosInSet={win.startIndex + offset + 1}
+                ariaSetSize={entries.length}
+                style={{ height: ROSTER_ROW_H }}
+                onSelect={() => onSelectExpert(layerIndex, item.e)}
+                selectAriaLabel={`Select layer ${layerIndex} expert E${item.e}${item.qualityScore != null ? `, quality ${item.qualityScore}` : ''}${statusText ? `, ${statusText}` : ''}`}
+                className={`box-border border-b border-[#1E293B] px-2 text-xs font-mono ${isSel ? 'bg-[#06B6D4]/15 text-[#F8FAFC]' : 'hover:bg-[#141B29] text-[#CBD5E1]'}`}
+                selectButtonClassName="px-0.5 py-0.5"
+                actions={
+                  <button
+                    type="button"
+                    aria-label={`Copy layer ${layerIndex} expert E${item.e} binary`}
+                    title={`Copy L${layerIndex}·E${item.e} binary`}
+                    onClick={() => onCopyExpertBinary(layerIndex, item.e)}
+                    className="p-1 rounded hover:bg-[#1E293B] text-text-muted hover:text-[#22D3EE] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  >
+                    <ClipboardCopy className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                }
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`tabular-nums w-9 ${isSel ? 'text-[#22D3EE] font-bold' : ''}`}>E{item.e}</span>
+                  <div className="w-12 h-1.5 rounded-full bg-[#1E293B] overflow-hidden shrink-0" aria-hidden="true">
+                    <div
+                      className={`h-full ${item.status === 'cross_arch_mixed' ? 'bg-[#A855F7]' : item.status === 'pasted' ? 'bg-[#E879F9]' : item.status === 'edited' ? 'bg-[#F59E0B]' : item.status === 'ablated' ? 'bg-[#F43F5E]' : item.isTopK ? 'bg-[#34D399]' : 'bg-[#38BDF8]/60'}`}
+                      style={{ width: `${Math.max(4, Math.min(100, item.score * 100))}%` }}
+                    />
+                  </div>
+                  {item.qualityScore != null ? (
+                    <span className={`text-[10px] tabular-nums ${item.grade === 'best' ? 'text-[#34D399]' : item.grade === 'degrading' ? 'text-[#FDA4AF]' : 'text-text-muted'}`}>
+                      Q{item.qualityScore}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] tabular-nums text-text-muted">n-a</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {item.status ? (
+                    <span className="text-[10px] uppercase text-[#FDE68A] tabular-nums">
+                      {item.byteDiffPct !== undefined ? `Δ${item.byteDiffPct.toFixed(0)}%` : item.status}
+                    </span>
+                  ) : item.isTopK ? (
+                    <span className="text-[10px] text-[#34D399]">Top-K</span>
+                  ) : null}
+                </div>
+              </SelectableRosterRow>
+            );
+          })}
+          {win.bottomSpacerHeight > 0 && <div aria-hidden="true" role="presentation" style={{ height: win.bottomSpacerHeight }} />}
+        </>
+      )}
+    </div>
+  );
+}
 
 interface MoEWorkspaceProps {
   store: WeightLabStore;
@@ -2460,103 +2600,18 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 ))}
               </ToggleGroup>
 
-              <div
-                role="list"
-                aria-label="All experts roster"
-                className="divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#0B0F17]"
-              >
-                {rosterEntries.length === 0 ? (
-                  <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
-                ) : (
-                  rosterEntries.map((item) => {
-                    const isSel = item.e === selectedExpert;
-                    const statusText = item.status
-                      ? item.byteDiffPct !== undefined
-                        ? `delta ${item.byteDiffPct.toFixed(0)} percent`
-                        : item.status
-                      : item.isTopK
-                        ? 'Top-K'
-                        : '';
-                    const selectLabel = `Select layer ${activeLayerRec.layerIndex} expert E${item.e}${item.qualityScore != null ? `, quality ${item.qualityScore}` : ''}${statusText ? `, ${statusText}` : ''}`;
-                    return (
-                      <SelectableRosterRow
-                        key={item.e}
-                        selected={isSel}
-                        onSelect={() => handleSelectExpert(activeLayerRec.layerIndex, item.e)}
-                        selectAriaLabel={selectLabel}
-                        className={`px-2 py-1 text-xs font-mono ${
-                          isSel ? 'bg-[#06B6D4]/15 text-[#F8FAFC]' : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                        }`}
-                        selectButtonClassName="px-0.5 py-0.5"
-                        actions={
-                          <button
-                            type="button"
-                            aria-label={`Copy layer ${activeLayerRec.layerIndex} expert E${item.e} binary`}
-                            title={`Copy L${activeLayerRec.layerIndex}·E${item.e} binary`}
-                            onClick={() => {
-                              void runAsyncAction('Copying expert binary…', () =>
-                                copyMoeExpertBinary(activeLayerRec.layerIndex, item.e),
-                              );
-                            }}
-                            className="p-1 rounded hover:bg-[#1E293B] text-text-muted hover:text-[#22D3EE] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
-                          >
-                            <ClipboardCopy className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                        }
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={`tabular-nums w-9 ${isSel ?'text-[#22D3EE] font-bold' : ''}`}>
-                            E{item.e}
-                          </span>
-                          <div className="w-12 h-1.5 rounded-full bg-[#1E293B] overflow-hidden shrink-0" aria-hidden="true">
-                            <div
-                              className={`h-full ${
-                                item.status ==='cross_arch_mixed'
-                                  ? 'bg-[#A855F7]'
-                                  : item.status === 'pasted'
-                                    ? 'bg-[#E879F9]'
-                                    : item.status === 'edited'
-                                      ? 'bg-[#F59E0B]'
-                                      : item.status === 'ablated'
-                                        ? 'bg-[#F43F5E]'
-                                        : item.isTopK
-                                          ? 'bg-[#34D399]'
-                                          : 'bg-[#38BDF8]/60'
-                              }`}
-                              style={{ width: `${Math.max(4, Math.min(100, item.score * 100))}%` }}
-                            />
-                          </div>
-                          {item.qualityScore != null ? (
-                            <span
-                              className={`text-[10px] tabular-nums ${
-                                item.grade ==='best'
-                                  ? 'text-[#34D399]'
-                                  : item.grade === 'degrading'
-                                    ? 'text-[#FDA4AF]'
-                                    : 'text-text-muted'
-                              }`}
-                            >
-                              Q{item.qualityScore}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] tabular-nums text-text-muted">n-a</span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {item.status ? (
-                            <span className="text-[10px] uppercase text-[#FDE68A] tabular-nums">
-                              {item.byteDiffPct !== undefined ? `Δ${item.byteDiffPct.toFixed(0)}%` : item.status}
-                            </span>
-                          ) : item.isTopK ? (
-                            <span className="text-[10px] text-[#34D399]">Top-K</span>
-                          ) : null}
-                        </div>
-                      </SelectableRosterRow>
-                    );
-                  })
-                )}
-              </div>
+              <VirtualizedExpertRoster
+                entries={rosterEntries}
+                layerIndex={activeLayerRec.layerIndex}
+                selectedExpert={selectedExpert}
+                resetKey={`${activeLayerRec.layerIndex}|${rosterFilter}|${rosterSearch}|${rosterSort}`}
+                onSelectExpert={handleSelectExpert}
+                onCopyExpertBinary={(layerIdx, expertIdx) => {
+                  void runAsyncAction('Copying expert binary…', () =>
+                    copyMoeExpertBinary(layerIdx, expertIdx),
+                  );
+                }}
+              />
             </div>
           )}
         </TabPanel>
