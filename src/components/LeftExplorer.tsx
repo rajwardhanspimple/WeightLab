@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Globe, Search } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
+import { formatShortcutLabel } from '../core/shortcuts';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import { ByteMapSegment } from '../core/types';
 import { PhysicalLayerGrid } from './PhysicalLayerGrid';
@@ -16,6 +17,7 @@ import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 interface LeftExplorerProps {
   store: WeightLabStore;
   onPick: () => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: boolean): string {
@@ -34,7 +36,7 @@ function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: bool
   return '#334155';
 }
 
-export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
+export function LeftExplorer({ store, onPick, searchInputRef }: LeftExplorerProps) {
   const {
     model,
     activeDemoId,
@@ -352,11 +354,14 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
+            ref={searchInputRef}
             type="text"
+            data-testid="tensor-search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
+            title={`Filter tensors (${formatShortcutLabel('focus-tensor-search')})`}
             className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
           />
         </div>
