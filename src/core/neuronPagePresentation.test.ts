@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Scene3DNeurons } from '../components/Scene3DNeurons';
@@ -38,7 +39,7 @@ test('finite page count is explicitly prefilter evidence, not a visible-link cou
   assert.match(html, /<span[^>]*>4<\/span> finite stored coefficients on page before display filters/);
   assert.match(html, /filter: all, user magnitude cutoff: 0%/);
   assert.match(html, /Display filter and selected axis affect drawn links/);
-  assert.match(html, /Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar/);
+  assert.match(html, /Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step axes; Enter or Space select or focus axis; Escape moves focus to the camera toolbar/);
   assert.doesNotMatch(html, /data-testid="stored-matrix-availability"/);
 });
 
@@ -66,4 +67,19 @@ test('unavailable, mixed missing and nonfinite, and no eligible matrix remain di
   assert.match(noMatrix, /No eligible stored matrix/);
   assert.match(noMatrix, /data-testid="stored-matrix-availability">No eligible stored matrix/);
   assert.doesNotMatch(noMatrix, /Page coefficients unavailable/);
+});
+
+test('stored-axis navigation describes selecting first, then focusing, not runtime activation', () => {
+  const html = renderPage([1, -2, 0, 4]);
+  assert.match(html, /Left or Right Bracket step axes; Enter or Space select or focus axis/);
+  assert.doesNotMatch(html, /step neurons; Enter or Space focus neuron/);
+
+  // The camera toolbar is collapsed on initial SSR, and the event callback is
+  // not executed by SSR. These source checks guard the presentation wiring,
+  // not an interactive screen-reader, keyboard, or WebGL test.
+  const source = readFileSync(new URL('../components/Scene3DNeurons.tsx', import.meta.url), 'utf8');
+  assert.match(source, /activateLabel=\{selectedNode \? 'Focus' : 'Select'\}/);
+  assert.match(source, /itemNoun="axis"/);
+  assert.match(source, /pickPeakNeuron\(\);\s*return 'Selected stored axis';/);
+  assert.doesNotMatch(source, /Selected peak activation neuron/);
 });
