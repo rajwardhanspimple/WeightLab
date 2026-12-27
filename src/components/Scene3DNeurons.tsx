@@ -1290,28 +1290,33 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         ? `Physical ${sceneData.activeLayerTag}`
         : sceneData.effectiveSynapseScope==="exact-matrix"?"Selected matrix slice":"Selected axis incident";
 
-  const accessibleSummary = useMemo(() => {
-    const selDesc = selectedNode
-      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}`
-      : 'none';
-    return `3D Stored Matrix Connectivity for ${model.fileName}. Layout: ${layoutMode}, shape: ${activeShapeLabel}, scope: ${scopeBadge}, filter: ${connFilter}. Showing ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes and ${sceneData.renderedSynapseCount.toLocaleString()} stored coefficients. Selected axis: ${selDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step neurons, Enter or Space to focus selected neuron, and Escape to move focus to the camera toolbar.`;
-  }, [
-    model.fileName,
-    layoutMode,
-    activeShapeLabel,
-    scopeBadge,
-    connFilter,
-    sceneData.renderedNeuronCount,
-    sceneData.renderedSynapseCount,
-    selectedNode,
-  ]);
+  // Shared readouts describe page data, not filtered links.
+  const userCutoffPercent = Math.round(weightCutoff * 100);
+  const viewSummary = `${layoutMode} layout, ${activeShapeLabel} shape, scope: ${scopeBadge}, filter: ${connFilter}, user magnitude cutoff: ${userCutoffPercent}%`;
+  const pageLabel = `Page ${sceneData.synapsePage + 1}/${sceneData.totalSynapsePages}`;
+  const finiteCount = sceneData.renderedSynapseCount.toLocaleString();
+  const finiteLabel = `finite stored coefficient${sceneData.renderedSynapseCount === 1 ? '' : 's'} on page before display filters`;
+  const pageEvidence = `${sceneData.pageObservedCoefficients.toLocaleString()} of ${sceneData.pageDeclaredCoefficients.toLocaleString()} positions observed, ${sceneData.pageMissingCoefficients.toLocaleString()} unavailable, ${sceneData.pageNonfiniteCoefficients.toLocaleString()} nonfinite omitted`;
+  const pageAvailabilityNotice = !sceneData.pageDeclaredCoefficients
+    ? 'No eligible stored matrix.'
+    : sceneData.hasExactWeightData ? null
+      : sceneData.pageMissingCoefficients
+        ? sceneData.pageObservedCoefficients
+          ? 'All observations nonfinite; other positions unavailable.'
+          : 'Page coefficients unavailable; check storage and dtype.'
+        : 'Fully observed; all coefficients nonfinite.';
 
-  const liveNeuronAnnouncement = useMemo(() => {
-    const selText = selectedNode
-      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`
-      : 'no neuron selected';
-    return `${layoutMode} layout, ${activeShapeLabel} shape, ${scopeBadge}, filter ${connFilter}. ${selText}.`;
-  }, [layoutMode, activeShapeLabel, scopeBadge, connFilter, selectedNode]);
+  const [accessibleSummary, liveNeuronAnnouncement] = useMemo(() => {
+    const bank = selectedNode && `${selectedNode.layerTag} ${selectedNode.bankLabel}`;
+    const selDesc = selectedNode
+      ? `${bank} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}` : 'none';
+    const selText = selectedNode ? `${bank} #${selectedNode.neuronIndex}` : 'no neuron selected';
+    return [
+      `3D Stored Matrix Connectivity for ${model.fileName}. ${viewSummary}. ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes. ${pageLabel}: ${finiteCount} ${finiteLabel}; ${pageEvidence}. Display filter and selected axis affect drawn links.${pageAvailabilityNotice ? ` ${pageAvailabilityNotice}` : ''} Selected axis: ${selDesc}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step neurons; Enter or Space focus neuron; Escape moves focus to the camera toolbar.`,
+      `${viewSummary}. ${selText}.`,
+    ] as const;
+  }, [model.fileName, viewSummary, sceneData, pageLabel, finiteCount, finiteLabel, pageEvidence,
+    pageAvailabilityNotice, selectedNode]);
 
   const accessibleControls = useAccessibleOrbitControls({
     canvasElement,
@@ -1390,17 +1395,17 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           row/column axes (in scope)
           <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE]">
-            {sceneData.renderedSynapseCount.toLocaleString()}
-            {sceneData.totalScopeSynapses !== sceneData.renderedSynapseCount &&
-              ` / ${sceneData.totalScopeSynapses.toLocaleString()}`}
+            {finiteCount}
           </span>{' '}
-          {`finite stored coefficients · ${scopeBadge}`}
+          {`${finiteLabel} · ${scopeBadge}`}
+          {sceneData.pageDeclaredCoefficients !== sceneData.totalScopeSynapses &&
+            ` · ${sceneData.totalScopeSynapses.toLocaleString()} positions declared in scope`}
         </div>
         <div className="text-[10px] text-[#94A3B8] truncate" title={activeTensorName} data-testid="active-matrix-scope">{sceneData.effectiveSynapseScope==="exact-all"?"Independent matrix pages":activeTensorName+" · outer "+selectedOuterIndex}</div>
-        <div className="mt-1 text-[10px] text-[#94A3B8]" data-testid="stored-matrix-evidence">Page {sceneData.synapsePage+1}/{sceneData.totalSynapsePages} · {sceneData.pageObservedCoefficients.toLocaleString()} / {sceneData.pageDeclaredCoefficients.toLocaleString()} observed · {sceneData.pageMissingCoefficients.toLocaleString()} unavailable · {sceneData.pageNonfiniteCoefficients.toLocaleString()} nonfinite omitted. Independent tensor slices; not execution or activation. GPU colors normalized; wide integer labels exact decimal.</div>
-        {!sceneData.hasExactWeightData && (
-          <div className="mt-1 text-[10px] text-[#FDE68A] leading-snug">
-            {sceneData.unhydratedTensorCount} tensor{sceneData.unhydratedTensorCount === 1 ? '' : 's'} partly or fully unavailable; no invented edges. Select an original tensor to hydrate its own raw storage.
+        <div className="mt-1 text-[10px] text-[#94A3B8]" data-testid="stored-matrix-evidence">{pageLabel} · {pageEvidence}. Independent tensor slices; not execution or activation. GPU colors normalized; wide integer labels exact decimal.</div>
+        {pageAvailabilityNotice && (
+          <div className="mt-1 text-[10px] text-[#FDE68A] leading-snug" data-testid="stored-matrix-availability">
+            {pageAvailabilityNotice}
           </div>
         )}
         <EncodingLegend
@@ -1685,7 +1690,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
             {/* Weight Cutoff Slider (defaults to 0% = ZERO hidden synapses!) */}
             <label className="flex items-center gap-0.5 text-[10px] text-[#94A3B8] shrink-0 whitespace-nowrap tabular-nums">
-              <span>≥{Math.round(weightCutoff * 100)}%</span>
+              <span>≥{userCutoffPercent}%</span>
               <input
                 type="range"
                 min={0}
