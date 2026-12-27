@@ -47,25 +47,19 @@ export function f32ToF16(val: number): number {
   _f32View[0] = val;
   const bits = _u32View[0];
   const sign = (bits >>> 16) & 0x8000;
-  let exp = ((bits >>> 23) & 0xff) - 127 + 15;
-  let mant = bits & 0x7fffff;
+  const exp = ((bits >>> 23) & 0xff) - 127 + 15;
+  const mant = bits & 0x7fffff;
+  if (exp < -10) return sign;
+  if (exp >= 31) return sign | 0x7c00;
 
-  if (exp <= 0) {
-    if (exp < -10) return sign;
-    mant = (mant | 0x800000) >>> (1 - exp);
-    return sign | ((mant + 0x1000) >>> 13);
-  }
-  if (exp >= 31) {
-    if (exp === 128 + 15 && mant !== 0) return sign | 0x7e00;
-    return sign | 0x7c00;
-  }
-  const rounded = (mant + 0x1000) >>> 13;
-  if (rounded === 0x400) {
-    exp += 1;
-    if (exp >= 31) return sign | 0x7c00;
-    return sign | (exp << 10);
-  }
-  return sign | (exp << 10) | rounded;
+  // Round once, keeping every discarded bit even for subnormals. Adding
+  // half a unit minus one plus the retained low bit breaks ties to even.
+  const shift = exp <= 0 ? 14 - exp : 13;
+  const significand = exp <= 0 ? mant | 0x800000 : mant;
+  const bias = (1 << (shift - 1)) - 1 + ((significand >>> shift) & 1);
+  const rounded = (significand + bias) >>> shift;
+  // Addition carries naturally into the next exponent, including infinity.
+  return sign | ((Math.max(0, exp) << 10) + rounded);
 }
 
 export function bf16ToF32(b: number): number {

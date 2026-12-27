@@ -287,6 +287,26 @@ inline QJsonObject workflowDirectory(){static const QJsonObject d=QJsonDocument:
       "gui": "Exchange router and experts"
     },
     {
+      "command": "--plan-calibrated-router",
+      "arguments": "MODEL BINDING SLOT ROW.bin RECEIPT.json",
+      "category": "plan",
+      "title": "Preview calibrated router row stage",
+      "receipt": "weightlab.router-row-stage/1 with bound receipt check and review hash.",
+      "limits": "Requires a bound weightlab.router-calibration-receipt/1 matching checkpoint SHA-256, layer, slot, and before/after row digests. No file write.",
+      "guide": "docs/ROUTER-REDIRECT.md",
+      "gui": ""
+    },
+    {
+      "command": "--apply-calibrated-router",
+      "arguments": "MODEL BINDING SLOT ROW.bin RECEIPT.json REVIEW_SHA NEW.safetensors",
+      "category": "write",
+      "title": "Stage a reviewed calibrated router row",
+      "receipt": "weightlab.router-row-stage/1 with new file SHA-256 and exact untouched-byte verification.",
+      "limits": "New SafeTensors file only; never overwrites source. Refuses mismatched review hash or unbound calibration receipt.",
+      "guide": "docs/ROUTER-REDIRECT.md",
+      "gui": ""
+    },
+    {
       "command": "--plan-router-redirect",
       "arguments": "MODEL BINDING A B",
       "category": "plan",
