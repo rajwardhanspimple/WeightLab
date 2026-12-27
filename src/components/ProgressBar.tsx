@@ -27,7 +27,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const span = Math.max(1e-9, max - min);
   const pct =
     clampedValue !== undefined ? Math.max(0, Math.min(100, ((clampedValue - min) / span) * 100)) : null;
-  const visualWidthPct = pct !== null ? Math.max(4, Math.min(100, pct)) : 32;
+  const visualWidthPct = pct !== null ? Math.max(4, Math.min(100, pct)) : null;
   const resolvedValueText = valueText ?? (pct !== null ? `${Math.round(pct)}%` : 'In progress');
 
   return (
@@ -39,11 +39,16 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       aria-valuenow={clampedValue}
       aria-valuetext={resolvedValueText}
       data-testid={dataTestId}
-      className={`w-full h-1.5 rounded bg-[#141B29] overflow-hidden ${className}`.trim()}
+      data-indeterminate={isDeterminate ? undefined : 'true'}
+      className={`relative w-full h-1.5 rounded bg-[#141B29] overflow-hidden ${className}`.trim()}
     >
       <div
-        className={`h-full bg-[#06B6D4] transition-[width] duration-300 ease-out ${barClassName}`.trim()}
-        style={{ width: `${visualWidthPct}%` }}
+        className={`h-full bg-[#06B6D4] ${
+          isDeterminate
+            ? 'transition-[width] duration-300 ease-out'
+            : 'wl-progress-indeterminate rounded'
+        } ${barClassName}`.trim()}
+        style={visualWidthPct !== null ? { width: `${visualWidthPct}%` } : undefined}
       />
     </div>
   );

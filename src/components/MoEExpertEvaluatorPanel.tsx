@@ -570,7 +570,7 @@ export function MoEExpertEvaluatorPanel({
                 disabled={klLoading}
                 className="gap-1 text-[10px] font-mono disabled:opacity-50"
               >
-                <RefreshCw className={`w-3 h-3 ${klLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <RefreshCw className={`w-3 h-3 ${klLoading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
                 <span>{klLoading ? 'Running…' : 'Re-Eval'}</span>
               </ActionButton>
             </div>

@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Compass, Grid3x3, Mountain, RotateCcw } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
+import { createDemandRenderLoop, probeSoftwareWebGL } from '../core/cameraTween';
 import { getMatrixDims, TensorRecord } from '../core/types';
 import { computeLodChannels } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel} from '../core/matrixEvidence';
@@ -107,20 +108,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
     camera.position.set(8.8, 7.6, 9.8);
 
-    let isSoftwareGl = false;
-    try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    const isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -164,84 +152,22 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     controls.target.set(0, 0, 0);
     controls.update();
 
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 120
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 10);
-        }
-      };
-      setTimeout(poll, 10);
-    };
-
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) requestRender();
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) pendingRaf = requestAnimationFrame(doRender);
-    };
+    const { requestRender, cameraTween, dispose: disposeLoop } = createDemandRenderLoop({
+      renderer,
+      scene,
+      camera,
+      controls,
+      isSoftwareGl,
+      timeoutMs: 120,
+      pollMs: 10,
+    });
 
     controls.addEventListener('change', requestRender);
 
     const setCameraPreset = (preset: 'iso' | 'top' | 'low') => {
-      if (preset === 'iso') camera.position.set(8.8, 7.6, 9.8);
-      else if (preset === 'top') camera.position.set(0.01, 15.5, 0.01);
-      else camera.position.set(0, 3.2, 12.2);
-      controls.target.set(0, 0.4, 0);
-      controls.update();
-      requestRender();
+      const pos: [number, number, number] =
+        preset === 'iso' ? [8.8, 7.6, 9.8] : preset === 'top' ? [0.01, 15.5, 0.01] : [0, 3.2, 12.2];
+      cameraTween.animateTo(pos, [0, 0.4, 0]);
     };
 
     // Raycast hover + click to pick tensor cell
@@ -340,8 +266,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      disposeLoop();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../core/cameraTween';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -62,37 +63,62 @@ export function ModalDialog({
   const onCloseRef = useRef(onClose);
   const initialFocusRefLatest = useRef(initialFocusRef);
   const returnFocusRefLatest = useRef(returnFocusRef);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const [rendered, setRendered] = useState(isOpen);
+  const [closing, setClosing] = useState(false);
 
   onCloseRef.current = onClose;
   initialFocusRefLatest.current = initialFocusRef;
   returnFocusRefLatest.current = returnFocusRef;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) {
+      setRendered(true);
+      setClosing(false);
+    } else if (rendered) {
+      if (prefersReducedMotion()) {
+        setRendered(false);
+        setClosing(false);
+      } else {
+        setClosing(true);
+        const timer = window.setTimeout(() => {
+          setRendered(false);
+          setClosing(false);
+        }, 150);
+        return () => window.clearTimeout(timer);
+      }
+    }
+  }, [isOpen, rendered]);
+
+  useEffect(() => {
+    if (!rendered) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
     if (!dialog.open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      wasOpenRef.current = true;
       dialog.showModal();
     }
 
-    const explicitTarget = initialFocusRefLatest.current?.current ?? null;
-    if (explicitTarget && dialog.contains(explicitTarget)) {
-      explicitTarget.focus();
-    } else {
-      const focusables = getFocusableElements(dialog);
-      if (focusables.length > 0) {
-        focusables[0].focus();
+    if (isOpen) {
+      const explicitTarget = initialFocusRefLatest.current?.current ?? null;
+      if (explicitTarget && dialog.contains(explicitTarget)) {
+        explicitTarget.focus();
       } else {
-        dialog.focus();
+        const focusables = getFocusableElements(dialog);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        } else {
+          dialog.focus();
+        }
       }
     }
 
     const handleCancel = (e: Event) => {
       e.preventDefault();
-      onCloseRef.current();
+      if (!closing) onCloseRef.current();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -124,17 +150,39 @@ export function ModalDialog({
     return () => {
       dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('keydown', handleKeyDown);
-      if (dialog.open) {
-        dialog.close();
-      }
-      const restoreTarget = returnFocusRefLatest.current?.current ?? trigger;
+    };
+  }, [rendered, isOpen, closing]);
+
+  useEffect(() => {
+    if (rendered) return;
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const restoreTarget = returnFocusRefLatest.current?.current ?? triggerRef.current;
+      triggerRef.current = null;
       if (restoreTarget && restoreTarget.isConnected) {
         restoreTarget.focus();
       }
-    };
-  }, [isOpen]);
+    }
+  }, [rendered]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    return () => {
+      const dialog = dialogRef.current;
+      if (dialog?.open) {
+        dialog.close();
+      }
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        const restoreTarget = returnFocusRefLatest.current?.current ?? triggerRef.current;
+        triggerRef.current = null;
+        if (restoreTarget && restoreTarget.isConnected) {
+          restoreTarget.focus();
+        }
+      }
+    };
+  }, []);
+
+  if (!rendered) return null;
 
   return (
     <dialog
@@ -144,12 +192,13 @@ export function ModalDialog({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       data-testid={testId}
+      data-state={closing ? 'closing' : 'open'}
       onClick={(e) => {
-        if (e.target === dialogRef.current) {
+        if (!closing && e.target === dialogRef.current) {
           onCloseRef.current();
         }
       }}
-      className={`m-auto p-0 bg-transparent border-0 text-inherit max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] overflow-visible focus:outline-none ${backdropClassName} ${className}`.trim()}
+      className={`wl-modal-dialog m-auto p-0 bg-transparent border-0 text-inherit max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] overflow-visible focus:outline-none ${backdropClassName} ${className}`.trim()}
     >
       {children}
     </dialog>

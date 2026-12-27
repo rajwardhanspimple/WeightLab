@@ -530,7 +530,7 @@ export function ComparativeExpertProfileView({
           announceMode="none"
           className="p-4 border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2"
         >
-          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#22D3EE]" aria-hidden="true" />
+          <RefreshCw className="w-3.5 h-3.5 motion-safe:animate-spin text-[#22D3EE]" aria-hidden="true" />
           <span>Decoding NVFP4 SwiGLU projections & running 48-probe sweep…</span>
         </InlineAlert>
       )}

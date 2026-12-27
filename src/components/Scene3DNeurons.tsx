@@ -18,6 +18,12 @@ import {
 } from 'lucide-react';
 import { ColormapName } from '../core/colormaps';
 import {
+  CameraTweenController,
+  createCameraTween,
+  detectSoftwareWebGL,
+  prefersReducedMotion,
+} from '../core/cameraTween';
+import {
   buildNeuron3DSceneData,
   computeConnectedPath,
   EDGE_KIND_EXCITATORY,
@@ -103,19 +109,6 @@ const EXACT_NEURON_POINT_FRAG = /* glsl */ `
     gl_FragColor = vec4(mix(lit, bg, fogFactor), 1.0);
   }
 `;
-
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|softpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
-}
 
 function createTextLabelSprite(
   title: string,
@@ -338,6 +331,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     isSoftwareWebGL: boolean;
     requestRender: () => void;
     afterDraw?: (cb: () => void) => void;
+    cameraTween: CameraTweenController;
   } | null>(null);
 
   const sceneDataRef = useRef(sceneData);
@@ -490,11 +484,15 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     const drawFrame = () => {
       renderPending = false;
       if (disposed) return;
-      if (controls.enableDamping) controls.update();
+      const tweenActive = cameraTween.step();
+      if (controls.enableDamping || tweenActive) controls.update();
       if (selectionRing.visible) {
         selectionRing.lookAt(camera.position);
       }
       renderer.render(scene, camera);
+      if (tweenActive && !disposed) {
+        requestRender();
+      }
     };
 
     const requestRender = () => {
@@ -502,6 +500,14 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       renderPending = true;
       rafId = requestAnimationFrame(drawFrame);
     };
+
+    const cameraTween = createCameraTween({
+      camera,
+      controls,
+      requestRender,
+      domElement: canvas,
+      isSoftwareGl: isSoftware,
+    });
 
     controls.addEventListener('change', requestRender);
 
@@ -651,12 +657,14 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       isSoftwareWebGL: isSoftware,
       requestRender,
       afterDraw,
+      cameraTween,
     };
 
     requestRender();
 
     return () => {
       disposed = true;
+      cameraTween.dispose();
       cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
       resizeObserver.disconnect();
@@ -678,21 +686,22 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     };
   }, []);
 
+  const hasFramedRef = useRef(false);
+
   // Re-frame camera cleanly when switching model, layout mode, or 3D shape
   useEffect(() => {
     const state = threeRef.current;
     if (!state) return;
+    const immediate = !hasFramedRef.current;
+    hasFramedRef.current = true;
     const cam = getCameraForNeurons(layoutMode, 'iso', sceneData.sceneBounds, modelShape);
-    state.camera.position.set(...cam.pos);
-    state.controls.target.set(...cam.target);
-    state.controls.update();
     const spanY = Math.max(14, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY);
     const maxExtent = Math.max(spanY, sceneData.sceneBounds.radius * 2.2);
     state.camera.far = Math.max(480, maxExtent * 7);
     state.camera.updateProjectionMatrix();
     state.controls.maxDistance = Math.max(240, maxExtent * 4);
     state.scene.fog = new THREE.FogExp2(0x07090e, Math.min(0.01, 0.14 / maxExtent));
-    state.requestRender();
+    state.cameraTween.animateTo(cam.pos, cam.target, { immediate });
   }, [model.id, layoutMode, modelShape, sceneData.sceneBounds.layerCount]);
 
   // Populate 100%-exact 3D neurons, zero-truncation synapses, decks, and labels
@@ -1201,20 +1210,27 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     state.requestRender();
   }, [sceneData, pathTrace, selectedNode, connFilter, weightCutoff, layoutMode, modelShape, pulseActive]);
 
-  // Software-WebGL-safe Signal Pulse animation loop (runs ONLY while Pulse toggle is ON)
+  // Software-WebGL-safe Signal Pulse animation loop (runs ONLY while Pulse toggle is ON and reduced motion is off)
   useEffect(() => {
     const state = threeRef.current;
     if (!state || !pulseActive) return;
 
     let cancelled = false;
+    let running = false;
     const dummy = new THREE.Object3D();
     const afterDraw = state.afterDraw;
     let phase = 0;
 
     const tick = () => {
-      if (cancelled) return;
+      if (cancelled || prefersReducedMotion()) {
+        running = false;
+        return;
+      }
       const cur = threeRef.current;
-      if (!cur || !cur.pulseMesh || cur.pulseEdgeIndices.length === 0) return;
+      if (!cur || !cur.pulseMesh || cur.pulseEdgeIndices.length === 0) {
+        running = false;
+        return;
+      }
 
       phase = (phase + 0.018) % 1;
       const data = sceneDataRef.current;
@@ -1249,10 +1265,31 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       }
     };
 
-    tick();
+    const startIfAllowed = () => {
+      if (!cancelled && !running && !prefersReducedMotion()) {
+        running = true;
+        tick();
+      }
+    };
+
+    const mql =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        running = false;
+      } else {
+        startIfAllowed();
+      }
+    };
+    mql?.addEventListener?.('change', onMotionChange);
+    startIfAllowed();
 
     return () => {
       cancelled = true;
+      running = false;
+      mql?.removeEventListener?.('change', onMotionChange);
     };
   }, [pulseActive, sceneData, pathTrace]);
 
@@ -1261,10 +1298,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     if (!state) return;
     if (preset === 'focus' && selectedNode) {
       const [x, y, z] = selectedNode.position;
-      state.camera.position.set(x + 4.8, y + 2.4, z + 6.2);
-      state.controls.target.set(x, y, z);
-      state.controls.update();
-      state.requestRender();
+      state.cameraTween.animateTo([x + 4.8, y + 2.4, z + 6.2], [x, y, z]);
       return;
     }
     const cam = getCameraForNeurons(
@@ -1273,10 +1307,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       sceneData.sceneBounds,
       modelShape,
     );
-    state.camera.position.set(...cam.pos);
-    state.controls.target.set(...cam.target);
-    state.controls.update();
-    state.requestRender();
+    state.cameraTween.animateTo(cam.pos, cam.target);
   };
 
   const activeTensorName = selectedNode?.tensorName ?? selectedTensorName;

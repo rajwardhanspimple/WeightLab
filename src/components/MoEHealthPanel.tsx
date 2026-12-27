@@ -652,7 +652,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             aria-label="Re-run deep spectral scan on active expert"
             className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] font-mono text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 shrink-0 whitespace-nowrap"
           >
-            <RefreshCw className={`w-3 h-3 ${scanLoading ?'animate-spin text-[#22D3EE]' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`w-3 h-3 ${scanLoading ? 'motion-safe:animate-spin text-[#22D3EE]' : ''}`} aria-hidden="true" />
             <span>{scanLoading ? 'Scanning' : 'Rescan'}</span>
           </button>
         </div>
@@ -1135,7 +1135,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
             onClick={() => void runLayerBatchScan()}
             className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/45 text-[10.5px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0 whitespace-nowrap"
           >
-            <RefreshCw className={`w-3 h-3 ${layerScanProgress ?'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`w-3 h-3 ${layerScanProgress ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
             <span>
               {layerScanProgress
                 ? `${layerScanProgress.done}/${layerScanProgress.total}`

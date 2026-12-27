@@ -26,6 +26,7 @@ import {
   MoELayoutMode,
 } from '../core/moeEngine';
 import { Accessible3DViewport } from './Accessible3DViewport';
+import { createCameraTween, detectSoftwareWebGL } from '../core/cameraTween';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 import { EncodingLegend } from './EncodingLegend';
@@ -41,19 +42,6 @@ interface Scene3DMoEProps {
   onColorModeChange: (mode: MoEColorMode) => void;
   editRevision: number;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
-}
-
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -173,7 +161,7 @@ export function Scene3DMoE({
     beaconMesh: THREE.InstancedMesh | null;
     appliedSelection: { expertIdx: number; hubIdx: number };
     requestRender: () => void;
-    fitCamera: (mode: 'iso' | 'top' | 'focus') => void;
+    fitCamera: (mode: 'iso' | 'top' | 'focus', options?: { immediate?: boolean }) => void;
   } | null>(null);
 
   // Initialize Three.js WebGL context once per mount
@@ -245,11 +233,15 @@ export function Scene3DMoE({
     const renderNow = () => {
       rafId = null;
       if (disposed) return;
+      const tweenActive = cameraTween.step();
       controls.update();
       renderer.render(scene, camera);
       if (isSoftwareGl) {
         const gl = renderer.getContext();
         gl.flush();
+      }
+      if (tweenActive && !disposed) {
+        requestRender();
       }
     };
 
@@ -260,7 +252,15 @@ export function Scene3DMoE({
       }
     };
 
-    const fitCamera = (mode: 'iso' | 'top' | 'focus') => {
+    const cameraTween = createCameraTween({
+      camera,
+      controls,
+      requestRender,
+      domElement: renderer.domElement,
+      isSoftwareGl,
+    });
+
+    const fitCamera = (mode: 'iso' | 'top' | 'focus', options?: { immediate?: boolean }) => {
       const sd = sceneDataRef.current;
       const [cx, cy, cz] = sd.bounds.center;
       const spanX = Math.max(12, sd.bounds.max[0] - sd.bounds.min[0]);
@@ -276,6 +276,9 @@ export function Scene3DMoE({
       const distForXZ = (Math.hypot(spanX, spanZ) * 0.54) / Math.tan(Math.min(vFovRad, hFovRad) * 0.5);
       const fitDist = Math.max(r * 2.15, distForY, distForXZ);
 
+      let target: [number, number, number];
+      let pos: [number, number, number];
+
       if (mode === 'focus') {
         let fx = cx;
         let fy = cy;
@@ -289,24 +292,22 @@ export function Scene3DMoE({
           fz = sd.positions[focusIdx * 3 + 2];
         }
         const dist = sd.layoutMode === 'layer-focus' ? 11 : 13;
-        controls.target.set(fx, fy, fz);
-        camera.position.set(fx + dist * 0.75, fy + dist * 0.55, fz + dist * 0.85);
+        target = [fx, fy, fz];
+        pos = [fx + dist * 0.75, fy + dist * 0.55, fz + dist * 0.85];
       } else if (mode === 'top') {
-        controls.target.set(cx, cy, cz);
-        camera.position.set(cx, cy + fitDist * 1.05, cz + 0.01);
+        target = [cx, cy, cz];
+        pos = [cx, cy + fitDist * 1.05, cz + 0.01];
       } else {
-        controls.target.set(cx, cy, cz);
+        target = [cx, cy, cz];
         if (sd.layoutMode === 'layer-focus') {
-          camera.position.set(cx + r * 1.15, cy + r * 1.18, cz + r * 1.52);
+          pos = [cx + r * 1.15, cy + r * 1.18, cz + r * 1.52];
         } else if (sd.layoutMode === 'cylinder') {
-          camera.position.set(cx + fitDist * 0.66, cy + fitDist * 0.28, cz + fitDist * 0.72);
+          pos = [cx + fitDist * 0.66, cy + fitDist * 0.28, cz + fitDist * 0.72];
         } else {
-          camera.position.set(cx + fitDist * 0.68, cy + fitDist * 0.24, cz + fitDist * 0.74);
+          pos = [cx + fitDist * 0.68, cy + fitDist * 0.24, cz + fitDist * 0.74];
         }
       }
-      camera.lookAt(controls.target);
-      controls.update();
-      requestRender();
+      cameraTween.animateTo(pos, target, options);
     };
 
     controls.addEventListener('change', requestRender);
@@ -437,6 +438,7 @@ export function Scene3DMoE({
 
     return () => {
       disposed = true;
+      cameraTween.dispose();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       ro.disconnect();
       controls.removeEventListener('change', requestRender);
@@ -771,8 +773,9 @@ export function Scene3DMoE({
 
     const camKey = `${architecture.modelId}:${layoutMode}`;
     if (lastCameraKeyRef.current !== camKey) {
+      const immediate = lastCameraKeyRef.current === '';
       lastCameraKeyRef.current = camKey;
-      h.fitCamera('iso');
+      h.fitCamera('iso', { immediate });
     } else {
       h.requestRender();
     }

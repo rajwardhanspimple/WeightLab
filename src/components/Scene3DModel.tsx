@@ -19,6 +19,7 @@ import {
   TensorVolumeBox,
 } from '../core/binary3DLayout';
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
+import { createDemandRenderLoop, detectSoftwareWebGL, probeSoftwareWebGL } from '../core/cameraTween';
 import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel } from '../core/types';
@@ -41,19 +42,6 @@ interface Scene3DModelProps {
   onSelectTensor: (name: string) => void;
   onOpenTensor3DEditor: (name: string) => void;
   onDrillToHeightmap: (name: string) => void;
-}
-
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -437,7 +425,11 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     volumeByName: Map<string, TensorVolumeBox>;
     appliedGlyphSlice: Binary3DGlyphSliceBackup | null;
     requestRender: () => void;
-    setCameraPreset: (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => void;
+    setCameraPreset: (
+      preset: 'iso' | 'top' | 'side',
+      modeOverride?: BinaryLayoutMode,
+      options?: { immediate?: boolean },
+    ) => void;
     focusVolume: (vol: TensorVolumeBox) => void;
     maxAnisotropy: number;
   } | null>(null);
@@ -456,21 +448,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const initCam = getCameraForMode('architecture', 'iso', 1.0);
     camera.position.set(...initCam.pos);
 
-    const probeCanvas = document.createElement('canvas');
-    let isSoftwareGl = false;
-    try {
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    let isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -519,82 +497,21 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     controls.target.set(...initCam.target);
     controls.update();
 
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 450
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 12);
-        }
-      };
-      setTimeout(poll, 12);
-    };
-
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) {
-          requestRender();
-        }
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) {
-        pendingRaf = requestAnimationFrame(doRender);
-      }
-    };
+    const { requestRender, cameraTween, dispose: disposeLoop } = createDemandRenderLoop({
+      renderer,
+      scene,
+      camera,
+      controls,
+      isSoftwareGl,
+    });
 
     controls.addEventListener('change', requestRender);
 
-    const setCameraPreset = (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => {
+    const setCameraPreset = (
+      preset: 'iso' | 'top' | 'side',
+      modeOverride?: BinaryLayoutMode,
+      options?: { immediate?: boolean },
+    ) => {
       const targetMode = modeOverride ?? layoutModeRef.current;
       const cfg = getCameraForMode(
         targetMode,
@@ -603,10 +520,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         boundsRef.current,
         modelShapeRef.current,
       );
-      camera.position.set(...cfg.pos);
-      controls.target.set(...cfg.target);
-      controls.update();
-      requestRender();
+      cameraTween.animateTo(cfg.pos, cfg.target, options);
     };
 
     // Fly directly up to the selected tensor so individual 0/1/hex glyphs fill the viewport
@@ -614,10 +528,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const [cx, cy, cz] = vol.center;
       const [w, h, d] = vol.size;
       const dist = Math.max(2.6, Math.max(w, h, d) * 1.45);
-      camera.position.set(cx + dist * 0.55, cy + dist * 0.32, cz + dist * 0.88);
-      controls.target.set(cx, cy, cz);
-      controls.update();
-      requestRender();
+      cameraTween.animateTo(
+        [cx + dist * 0.55, cy + dist * 0.32, cz + dist * 0.88],
+        [cx, cy, cz],
+      );
     };
 
     // High-performance raycasting against invisible proxy hitboxes
@@ -733,8 +647,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      disposeLoop();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -791,9 +704,13 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
   const contrastRevision = useContrastRevision();
 
+  const hasFramedRef = useRef(false);
+
   // Reframe camera cleanly when switching layout mode, 3D shape, exact LOD scope, or checkpoint model
   useEffect(() => {
-    sceneApiRef.current?.setCameraPreset('iso', layoutMode);
+    const immediate = !hasFramedRef.current;
+    hasFramedRef.current = true;
+    sceneApiRef.current?.setCameraPreset('iso', layoutMode, { immediate });
   }, [layoutMode, modelShape, lodScope, model.id]);
 
   // 1. Base WebGL scene sync: rebuilds heavy glyph/proxy/conduit/tick/plate/label meshes ONLY when sceneData changes
