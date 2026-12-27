@@ -2186,8 +2186,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 6287,
+        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
       }
     },
     {
@@ -4326,8 +4326,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 30871,
-        "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
+        "size": 32054,
+        "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
       }
     },
     {
@@ -4680,8 +4680,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 6287,
+        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
       }
     },
     {
@@ -9698,8 +9698,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 30871,
-          "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
+          "size": 32054,
+          "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
         }
       ]
     },
@@ -12318,8 +12318,8 @@
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 4453,
-      "sha": "2aa4ef79b5e26e82bf7c0feee32a8e1d3ea04f4b"
+      "size": 5450,
+      "sha": "aa615aef5cf6e68940e43d9d91c934010c097338"
     },
     {
       "path": "docs/RUN-CAPTURE.md",
