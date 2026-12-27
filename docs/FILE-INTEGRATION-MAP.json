@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 42016,
-          "sha": "ad70d069c7a84b60e4bcc59c057c00ab3035e53e"
+          "size": 42700,
+          "sha": "e6a81f3c44d4450b5fac57192f4dfc14593aed02"
         }
       ]
     },
@@ -10684,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 128804,
-          "sha": "4a2ed7a857ed0b23fe7d02f4b65118f36e0e4a33"
+          "size": 126368,
+          "sha": "97b52a14362ce010eef4063d00c4d8e946a2765f"
         }
       ]
     },
