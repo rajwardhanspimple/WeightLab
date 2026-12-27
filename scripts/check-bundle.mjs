@@ -19,8 +19,8 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 645 kB after BinaryStack breadcrumbs/Escape/bounds added ~0.5 kB to lazy chunk; baseline was 639.9 kB)
-  totalJsMaxGzipKb: 645,
+  // Total JS payload across all emitted chunks (raised from 640 kB to 648 kB for SharedLabelAtlas, batched plates/rims, spatial chunk LOD, and BinaryStack breadcrumbs/Escape/bounds)
+  totalJsMaxGzipKb: 648,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
