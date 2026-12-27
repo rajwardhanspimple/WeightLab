@@ -244,7 +244,7 @@ jobs:
             if ($files.Count -eq 0) { throw "Empty bundle manifest census" }
             $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
             foreach ($line in [IO.File]::ReadAllLines($manifestPath)) {
-              if ($line -cmatch '^([0-9a-fA-F]{64})  \./(.+)$') {
+              if ($line -cmatch '^([0-9a-fA-F]{64}) [ *]\./(.+)$') {
                 $expected = $Matches[1]
                 $relative = $Matches[2]
               } else {
@@ -280,7 +280,7 @@ jobs:
             $fixtureManifest = Join-Path $fixtureRoot 'SHA256SUMS.txt'
             $aDigest = (Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash
             $bDigest = (Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash.ToLowerInvariant()
-            $good = @("$aDigest  ./a.txt", "$bDigest  ./nested/b with space.txt")
+            $good = @("$aDigest  ./a.txt", "$bDigest *./nested/b with space.txt")
             Assert-ManifestRejected $fixtureRoot 'Missing inner manifest'
             Set-Content -LiteralPath $fixtureManifest -Value $good -Encoding ascii
             Assert-InnerBundleManifest $fixtureRoot
@@ -293,6 +293,8 @@ jobs:
             Set-Content -LiteralPath $fixtureManifest -Value ($good + $good[0]) -Encoding ascii
             Assert-ManifestRejected $fixtureRoot 'Duplicate inner manifest path:'
             Set-Content -LiteralPath $fixtureManifest -Value ($good + 'not a checksum row') -Encoding ascii
+            Assert-ManifestRejected $fixtureRoot 'Malformed inner manifest row'
+            Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest +./a.txt") -Encoding ascii
             Assert-ManifestRejected $fixtureRoot 'Malformed inner manifest row'
             Set-Content -LiteralPath $fixtureManifest -Value ($good + "$aDigest  ./../outside.txt") -Encoding ascii
             Assert-ManifestRejected $fixtureRoot 'Unknown inner manifest path:'
