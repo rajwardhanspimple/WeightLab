@@ -10599,8 +10599,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 21526,
-          "sha": "c170bb601da60e2e831ef0a5ec02e63e0c2b40f9"
+          "size": 22602,
+          "sha": "19f554615049cd3e0d8c8cb19d785c75f2493486"
         }
       ]
     },
@@ -10684,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 128804,
-          "sha": "4a2ed7a857ed0b23fe7d02f4b65118f36e0e4a33"
+          "size": 128450,
+          "sha": "bc94ce233c54d42d63f521fb9595d00a2c4b1b96"
         }
       ]
     },
@@ -10939,8 +10939,8 @@
         {
           "path": "src/core/codecs.test.ts",
           "mode": "100644",
-          "size": 55095,
-          "sha": "0601534711b2954c018d922ee658fa0b4cf04255"
+          "size": 55866,
+          "sha": "1d19978968c2addd4b25b0aea167f86d97eee601"
         }
       ]
     },
@@ -10973,8 +10973,8 @@
         {
           "path": "src/core/demoModels.ts",
           "mode": "100644",
-          "size": 46199,
-          "sha": "62acbb9fb3dace978525595f4344385cd4cc0081"
+          "size": 46792,
+          "sha": "3eb840f2d37e02dc87b312588a2e10bd06fbddef"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178773,
-          "sha": "66cf1251e0bd76430cf0326bebb8d8ae8d06dd27"
+          "size": 179425,
+          "sha": "2c7824732d0acd0bed49952df5d70dc2a2be3290"
         }
       ]
     },

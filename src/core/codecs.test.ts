@@ -826,12 +826,23 @@ test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work ac
 });
 
 test('Inkling-2-Mini 2B full parameters load fast with pre-populated previews, bit-exact Q4_K/Q6_K fast-path decode, and fast 3D layout + stats', async () => {
-  const { DEMO_FIXTURES } = await import('./demoModels');
+  const { DEFAULT_STARTUP_DEMO_ID, DEMO_FIXTURES } = await import('./demoModels');
   const { computeTensorStats } = await import('./weightMath');
-  assert.equal(DEMO_FIXTURES[0].id, 'inkling_26b_nvfp4', 'Inkling-2-Mini 26B NVFP4 should be the default primary checkpoint');
-  assert.equal(DEMO_FIXTURES[1].id, 'qwen4_35b_a3b_nvfp4', 'Qwen4-35B-A3B NVFP4 should be the secondary preset');
-  assert.equal(DEMO_FIXTURES[2].id, 'bigllm_26b_stream', 'Inkling-2-Mini 26B Q4_K_M should remain available');
-  assert.equal(DEMO_FIXTURES[3].id, 'bigllm_2b_stream', 'Inkling-2-Mini 2B Q4_K_M should remain available');
+  assert.equal(DEFAULT_STARTUP_DEMO_ID, 'visionpatch_safetensors', 'Default startup fixture should be compact VisionPatch-Tiny SafeTensors');
+  assert.equal(DEMO_FIXTURES[0].id, 'visionpatch_safetensors', 'VisionPatch-Tiny should be first in DEMO_FIXTURES');
+  assert.equal(DEMO_FIXTURES[0].group, 'compact', 'Compact offline fixtures should be ordered first');
+  const firstLargeIdx = DEMO_FIXTURES.findIndex((f) => f.group === 'large');
+  const firstLiveHfIdx = DEMO_FIXTURES.findIndex((f) => f.group === 'live_hf');
+  assert.ok(firstLargeIdx > 0, 'Large virtual & MoE offline fixtures should follow compact fixtures');
+  assert.ok(firstLiveHfIdx > firstLargeIdx, 'Live HF presets should be ordered last');
+  for (const expectedId of ['inkling_26b_nvfp4', 'qwen4_35b_a3b_nvfp4', 'bigllm_26b_stream', 'bigllm_2b_stream'] as const) {
+    assert.ok(
+      DEMO_FIXTURES.some((f) => f.id === expectedId && f.group === 'large'),
+      `Large offline fixture ${expectedId} should remain selectable`,
+    );
+  }
+  const startupModel = await loadDemoModel(DEFAULT_STARTUP_DEMO_ID);
+  assert.ok(startupModel.byteSize < 10 * 1024 * 1024, `Default startup fixture should be < 10 MB (got ${startupModel.byteSize})`);
 
   // Verify zero-alloc fast-path Q4_K & Q6_K match reference dequantizeBlock bit-for-bit
   const sample512 = new Float32Array(512);

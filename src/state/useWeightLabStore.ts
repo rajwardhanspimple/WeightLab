@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ColormapName } from '../core/colormaps';
 import {
+  DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
   DemoModelId,
   loadDemoGradientModel,
@@ -175,8 +176,9 @@ export type StudioLens = 'binary' | '3d-model' | '3d-neurons' | '3d-heightmap' |
 
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
-  const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>('inkling_26b_nvfp4');
-  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading Inkling-2-Mini 26B NVFP4 (26.07B full parameters)...');
+  const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
+  const [hfEnabled, setHfEnabled] = useState<boolean>(false);
+  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading VisionPatch-Tiny (SafeTensors)...');
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedLoad, setLastFailedLoad] = useState<
@@ -474,15 +476,28 @@ export function useWeightLabStore() {
     [pickPreferredTensor, showToast],
   );
 
-  // Boot directly into Inkling-2-Mini 26B NVFP4 (26.07B full parameters across all 435 tensors) in a single fast pass
+  // Non-blocking health probe to detect whether server-side Hugging Face streaming is explicitly enabled.
+  // Defaults safely to false if the request fails or the app runs in static mode.
+  useEffect(() => {
+    const c = new AbortController();
+    fetch('/api/health', { cache: 'no-store', signal: c.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { hfEnabled?: unknown } | null) => {
+        if (!c.signal.aborted && d?.hfEnabled === true) setHfEnabled(true);
+      })
+      .catch(() => {});
+    return () => c.abort();
+  }, []);
+
+  // Boot directly into compact offline SafeTensors fixture so float inspection & verified export work immediately
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const m = await loadDemoModel('inkling_26b_nvfp4');
+        const m = await loadDemoModel(DEFAULT_STARTUP_DEMO_ID);
         const preloaded = await prehydratePreferredTensor(m);
         if (!alive) return;
-        activateModel(m, 'inkling_26b_nvfp4', preloaded);
+        activateModel(m, DEFAULT_STARTUP_DEMO_ID, preloaded);
         setLoadingMessage(null);
       } catch (err) {
         if (!alive) return;
@@ -4346,6 +4361,7 @@ export function useWeightLabStore() {
   return {
     model,
     activeDemoId,
+    hfEnabled,
     loadingMessage,
     loadingPercent,
     errorMessage,

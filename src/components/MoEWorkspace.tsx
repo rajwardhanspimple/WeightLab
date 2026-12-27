@@ -82,52 +82,15 @@ const ALL_PROJECTIONS: { id: MoEProjectionKey; label: string }[] = [
   { id: 'router', label: 'Router' },
 ];
 
-const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: string }[] = [
-  {
-    id: 'inkling_26b_nvfp4',
-    label: 'Inkling-2-Mini 26B · NVFP4',
-    archTag: 'Dense SwiGLU 29440×5120',
-  },
-  {
-    id: 'bigllm_26b_stream',
-    label: 'Inkling-2-Mini 26B · Q4_K_M',
-    archTag: 'Dense SwiGLU 29440×5120',
-  },
-  {
-    id: 'deepseek_v4_1_flash_nvfp4',
-    label: 'DeepSeek-V4.1-Flash · NVFP4 [Live HF]',
-    archTag: '40L CED 384E+Shared · h=5120',
-  },
-  {
-    id: 'kimi_k3_1_pro_nvfp4',
-    label: 'Kimi-K3.1-Pro · NVFP4 [Live HF]',
-    archTag: '93L KDA/DSA 896E+Shared · h=7168',
-  },
-  {
-    id: 'glm_5_3_nvfp4',
-    label: 'GLM-5.3 · NVFP4 [Live HF]',
-    archTag: '78L DSA 256E+Shared · h=6144',
-  },
-  {
-    id: 'qwen4_nvfp4',
-    label: 'Qwen4-35B-A3B · NVFP4 [Live HF]',
-    archTag: '40L Qwen4 MoE 256E · h=2048',
-  },
-  {
-    id: 'ergo_1_nvfp4',
-    label: 'Amazon Ergo-1.0 · NVFP4 [Live HF]',
-    archTag: '64L Ergo MoE 256E · h=8192',
-  },
-  {
-    id: 'qwen4_35b_a3b_coder_nvfp4',
-    label: 'Qwen4-35B-A3B-Coder · NVFP4',
-    archTag: 'Sparse MoE 128E · 896×2048',
-  },
-  {
-    id: 'qwen4_35b_a3b_nvfp4',
-    label: 'Qwen4-35B-A3B · NVFP4',
-    archTag: 'Sparse MoE 128E · 896×2048',
-  },
+const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: string; isLiveHf?: boolean }[] = [
+  { id: 'inkling_26b_nvfp4', label: 'Inkling-2-Mini 26B · NVFP4', archTag: 'Dense SwiGLU 29440×5120' },
+  { id: 'bigllm_26b_stream', label: 'Inkling-2-Mini 26B · Q4_K_M', archTag: 'Dense SwiGLU 29440×5120' },
+  ...DEMO_FIXTURES.filter((f) => f.isMoE).map((f) => ({
+    id: f.id,
+    label: f.label.replace(/\s*\(Offline Fixture\)/, ''),
+    archTag: f.moeArchTag ?? '',
+    isLiveHf: f.isLiveHf,
+  })),
 ];
 
 const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: string }[] = [
@@ -166,6 +129,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   const {
     model,
     activeDemoId,
+    hfEnabled,
     moeArchitecture,
     moeHealthReport,
     modifiedExperts,
@@ -573,10 +537,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
   const moePresets = useMemo(
     () =>
-      DEMO_FIXTURES.filter((f) => Boolean(f.isMoE)).sort(
-        (a, b) => Number(Boolean(b.isLiveHf)) - Number(Boolean(a.isLiveHf)),
+      DEMO_FIXTURES.filter((f) => Boolean(f.isMoE) && (hfEnabled || !f.isLiveHf)).sort(
+        (a, b) => Number(Boolean(a.isLiveHf)) - Number(Boolean(b.isLiveHf)),
       ),
-    [],
+    [hfEnabled],
   );
 
   // Roster list for current layer (unconditional hook above early return)
@@ -663,15 +627,22 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               className="border-b-0 pb-0 items-start"
               subtitle={
                 <span className="block max-w-3xl">
-                  Current checkpoint <span className="font-mono text-[#E2E8F0]">{model?.fileName}</span> is a dense
-                  architecture without routed expert tensors. Stream real open-weight NVFP4 SafeTensors checkpoints
-                  directly from Hugging Face Hub via HTTP Range requests (DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, GLM-5.3,
-                  Qwen4-35B-A3B, Amazon Ergo-1.0) or open any local checkpoint. Note: GLM-5.4 weights are not yet
-                  publicly released on Hugging Face, so <span className="font-mono text-[#CBD5E1]">nvidia/GLM-5.3-NVFP4</span>{' '}
-                  is connected as the newest open GLM-5 NVFP4 release.
+                  <span className="font-mono text-[#E2E8F0]">{model?.fileName}</span> is dense (no routed experts). Load
+                  offline <span className="font-mono text-[#CBD5E1]">Qwen4-35B-A3B</span> or open a local MoE file.
+                  {!hfEnabled && ' Set WEIGHTLAB_ENABLE_HF=1 for Live HF.'}
                 </span>
               }
-              actions={<Cpu className="w-5 h-5 text-[#06B6D4] shrink-0 mt-0.5" aria-hidden="true" />}
+              actions={
+                <button
+                  type="button"
+                  data-testid="load-offline-moe-btn"
+                  onClick={() => switchDemo('qwen4_35b_a3b_nvfp4')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/60 text-xs font-mono text-[#22D3EE] shrink-0 cursor-pointer"
+                >
+                  <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Load Qwen4-35B-A3B MoE</span>
+                </button>
+              }
             />
 
             {moeClipboard && (
@@ -747,7 +718,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (hfRepoInput.trim()) {
+                  if (hfEnabled && hfRepoInput.trim()) {
                     void loadHuggingFaceRepo(hfRepoInput.trim());
                   }
                 }}
@@ -755,21 +726,22 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               >
                 <div className="relative flex-1 min-w-0">
                   <Globe
-                    className="w-3.5 h-3.5 text-[#34D399] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${hfEnabled ? 'text-[#34D399]' : 'text-text-muted'}`}
                     aria-hidden="true"
                   />
                   <input
                     type="text"
                     value={hfRepoInput}
                     onChange={(e) => setHfRepoInput(e.target.value)}
-                    placeholder="Stream any public HF SafeTensors repo (e.g. Amazon-FMR/Ergo)"
+                    disabled={!hfEnabled}
+                    placeholder={hfEnabled ? 'HF repo: owner/model' : 'Set WEIGHTLAB_ENABLE_HF=1'}
                     aria-label="Stream any public Hugging Face SafeTensors repository"
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#34D399]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#34D399] disabled:opacity-50"
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={!hfRepoInput.trim()}
+                  disabled={!hfEnabled || !hfRepoInput.trim()}
                   className="px-3 py-1.5 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/50 text-xs font-mono text-[#34D399] disabled:opacity-40 shrink-0 cursor-pointer"
                 >
                   Stream Live
@@ -1608,7 +1580,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         Loaded Local Donor · {store.compareModel.fileName} (Local Disk / Custom)
                       </option>
                     )}
-                    {CROSS_ARCH_DONOR_OPTIONS.map((opt) => (
+                    {CROSS_ARCH_DONOR_OPTIONS.filter((opt) => hfEnabled || !opt.isLiveHf).map((opt) => (
                       <option key={opt.id} value={opt.id}>
                         {opt.label} ({opt.archTag})
                       </option>
