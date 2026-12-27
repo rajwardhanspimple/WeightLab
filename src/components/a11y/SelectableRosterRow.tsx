@@ -8,6 +8,9 @@ export interface SelectableRosterRowProps {
   selectButtonClassName?: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
+  ariaPosInSet?: number;
+  ariaSetSize?: number;
+  style?: React.CSSProperties;
 }
 
 /**
@@ -23,11 +26,17 @@ export const SelectableRosterRow: React.FC<SelectableRosterRowProps> = ({
   selectButtonClassName = '',
   children,
   actions,
+  ariaPosInSet,
+  ariaSetSize,
+  style,
 }) => {
   return (
     <div
       role="listitem"
+      aria-posinset={ariaPosInSet}
+      aria-setsize={ariaSetSize}
       data-selected={selected ? 'true' : undefined}
+      style={style}
       className={`flex items-center justify-between gap-1.5 transition-colors ${className}`}
     >
       <button
