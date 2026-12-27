@@ -645,21 +645,25 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
 
   const totalCells = Math.max(0, fullRows * fullCols);
 
-  const selectedCellSummaryValue = useMemo(() => {
+  // This describes the displayed LOD tile, not the selected original value.
+  const selectedCellReadout = useMemo(() => {
+    const label = `Selected cell [${selectedCell.row}, ${selectedCell.col}]; pooled mean `;
     const tile = displaySource.tile;
-    if (tile.rows <= 0 || tile.cols <= 0) return 'unavailable';
+    if (tile.rows <= 0 || tile.cols <= 0 || tile.patternScope?.kind === 'unavailable') return label + 'Unavailable';
     const selU = (selectedCell.col + 0.5) / Math.max(1, fullCols);
     const selV = (selectedCell.row + 0.5) / Math.max(1, fullRows);
     const tr = Math.min(tile.rows - 1, Math.floor(selV * tile.rows));
     const tc = Math.min(tile.cols - 1, Math.floor(selU * tile.cols));
     const idx = tr * tile.cols + tc;
-    const observed = tile.observedCounts?.[idx];
-    const val = tile.patternScope?.kind === 'unavailable' || observed === 0 ? undefined : tile.signedMean[idx];
-    return matrixEvidenceText(val, formatNumber);
+    const observed = tile.observedCounts?.[idx], finite = tile.finiteCounts?.[idx], expected = tile.expectedCounts?.[idx];
+    const val = observed === 0 ? undefined : tile.signedMean[idx];
+    const counts = [finite, observed, expected].every(Number.isFinite)
+      ? `; ${finite} finite, ${observed} of ${expected} observed` : '';
+    return label + matrixEvidenceText(val, formatNumber) + counts;
   }, [displaySource.tile, selectedCell.row, selectedCell.col, fullRows, fullCols]);
 
   const accessibleSummary = useMemo(() => {
-    return `3D Heightmap for ${tensor.name}. Source: ${displaySource.sourceLabel}, LOD grid ${displaySource.tile.rows} by ${displaySource.tile.cols}, full matrix ${fullRows} by ${fullCols}, wireframe ${wireframe ? 'on' : 'off'}, height scale ${heightScale.toFixed(2)}. Selected cell [${selectedCell.row}, ${selectedCell.col}] value ${selectedCellSummaryValue}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step grid cells, Enter or Space to inspect selected cell, and Escape to move focus to the camera toolbar.`;
+    return `3D Heightmap for ${tensor.name}. Source: ${displaySource.sourceLabel}, LOD grid ${displaySource.tile.rows} by ${displaySource.tile.cols}, full matrix ${fullRows} by ${fullCols}, wireframe ${wireframe ? 'on' : 'off'}, height scale ${heightScale.toFixed(2)}. ${selectedCellReadout}. Arrow keys orbit; Shift plus Arrow keys pan; Plus or Minus zoom; Home or 0 reset; Left or Right Bracket step cells; Enter or Space inspect cell; Escape moves focus to the camera toolbar.`;
   }, [
     tensor.name,
     displaySource.sourceLabel,
@@ -669,14 +673,10 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     fullCols,
     wireframe,
     heightScale,
-    selectedCell.row,
-    selectedCell.col,
-    selectedCellSummaryValue,
+    selectedCellReadout,
   ]);
 
-  const liveCellAnnouncement = useMemo(() => {
-    return `${displaySource.sourceLabel}. Selected cell [${selectedCell.row}, ${selectedCell.col}], value ${selectedCellSummaryValue}.`;
-  }, [displaySource.sourceLabel, selectedCell.row, selectedCell.col, selectedCellSummaryValue]);
+  const liveCellAnnouncement = `${displaySource.sourceLabel}. ${selectedCellReadout}.`;
 
   const accessibleControls = useAccessibleOrbitControls({
     canvasElement,
@@ -700,7 +700,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     },
     onActivateItem: () => {
       onSelectCellRef.current(selectedCell.row, selectedCell.col);
-      return `Cell [${selectedCell.row}, ${selectedCell.col}] value ${selectedCellSummaryValue}`;
+      return selectedCellReadout;
     },
   });
 
