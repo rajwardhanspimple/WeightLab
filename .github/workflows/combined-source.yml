@@ -65,6 +65,9 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4173/ -o "$RUNNER_TEMP/weightlab-index.html"
           cmp dist/index.html "$RUNNER_TEMP/weightlab-index.html"
+      - name: Check release-tag ancestry with offline synthetic Git history
+        shell: bash
+        run: bash scripts/test-release-freshness-git.sh
       - name: Audit every original and accepted native source in the merged root
         shell: bash
         run: node scripts/verify-source-integration.mjs
