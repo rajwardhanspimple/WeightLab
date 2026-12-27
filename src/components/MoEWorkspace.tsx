@@ -954,6 +954,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           onColorModeChange={setColorMode}
           editRevision={journal.length + hydrationRevision}
           onSelectExpert={handleSelectExpert}
+          onOpenTensorInStudio={onOpenTensorInStudio}
         />
       </section>
 

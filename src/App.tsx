@@ -795,7 +795,16 @@ function AppShell() {
               >
                 {/* Mixture of Experts 3D & Cross-Model Binary Transfer Workspace */}
                 {workspaceTab === 'moe' && (readOnlyLocalMoE?
-                  <LocalPhysicalMoEEntry model={model} onOpenFiles={store.loadLocalFiles} onReturn={()=>setWorkspaceTab('studio')}/> :
+                  <LocalPhysicalMoEEntry
+                    model={model}
+                    onOpenFiles={store.loadLocalFiles}
+                    onReturn={()=>setWorkspaceTab('studio')}
+                    onOpenTensorInStudio={(tensorName) => {
+                      selectTensor(tensorName);
+                      setWorkspaceTab('studio');
+                      setStudioLens('3d-model');
+                    }}
+                  /> :
                   <MoEWorkspace
                     store={store}
                     onOpenExport={() => setExportOpen(true)}

@@ -18,8 +18,8 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 620 kB to 640 kB after Waves 1-3 a11y PRs; ~625 kB actual)
-  totalJsMaxGzipKb: 640,
+  // Total JS payload across all emitted chunks (raised from 640 kB to 655 kB for the lazy-loaded 3D Physical MoE Orbit workbench, binary drill-down, and comparison drawer; ~650 kB actual, 0 kB added to first-load)
+  totalJsMaxGzipKb: 655,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
