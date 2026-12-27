@@ -2763,14 +2763,21 @@ export function encodeFloat32ToTensorBytesWithCertificates(
   return decoded !== undefined ? { bytes: out, certificates, decoded } : { bytes: out, certificates };
 }
 
+const dtypeSpecByNameCache = new Map<string, ReturnType<typeof getGGMLTypeSpec>>();
+
 export function getDtypeSpecForName(dtype: string) {
   const upper = dtype.toUpperCase();
+  const cached = dtypeSpecByNameCache.get(upper);
+  if (cached) return cached;
   const byGGML = Object.values(GGMLType).filter((v) => typeof v === 'number') as number[];
   for (const id of byGGML) {
     const s = getGGMLTypeSpec(id);
-    if (s.name === upper) return s;
+    if (s.name === upper) {
+      dtypeSpecByNameCache.set(upper, s);
+      return s;
+    }
   }
-  return {
+  const fallback = {
     id: -1,
     name: upper,
     blockElements: 1,
@@ -2781,6 +2788,8 @@ export function getDtypeSpecForName(dtype: string) {
     supportsBlockEdit: false,
     supportsRequantize: true,
   };
+  dtypeSpecByNameCache.set(upper, fallback);
+  return fallback;
 }
 
 /** Exact complete own stored block for a declared physical matrix coordinate; no clipping or nearest-byte fallback. */

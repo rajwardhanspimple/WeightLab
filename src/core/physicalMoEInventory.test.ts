@@ -112,3 +112,12 @@ test('integer-key conflict detection drops duplicate routed and shared roles con
  assert.deepEqual(idx.getLayerRows(0).map(r=>[r.slot,r.role]),[[0,'up'],[0,'down'],[null,'shared_up']]);
  assert.deepEqual(idx.toInventory(),full);
 });
+
+test('split GGUF expert identifiers cannot wrap onto another slot during packing', () => {
+ const valid = 'blk.0.ffn_gate.0.weight';
+ const model = local([[valid, [2, 2]], ['blk.0.ffn_gate.8192.weight', [2, 2]], ['blk.0.ffn_up.4096.weight', [2, 2]]]);
+ const index = buildPhysicalMoEIndex({...model, format: 'gguf'})!;
+ assert.deepEqual(index.getSlotRows(0, 0).map(row => row.name), [valid]);
+ assert.equal(index.getLayerRows(0).length, 1);
+ assert.equal(index.layers[0].conflicting, false);
+});

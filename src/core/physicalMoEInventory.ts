@@ -115,7 +115,15 @@ function parseName(t:TensorRecord):boolean{
  if(c0===98){
   if(!name.startsWith('blk.'))return false;
   let m=RE_GP.exec(name);if(m){pLayer=+m[1];pMeta=pack(ROLE_ORDER[m[2] as PhysicalMoERole],PACKED,L_GGUF,false,NO_SLOT);return true;}
-  m=RE_GS.exec(name);if(m){pLayer=+m[1];pMeta=pack(ROLE_ORDER[m[2] as PhysicalMoERole],SPLIT,L_GGUF,false,+m[3]);return true;}
+  m=RE_GS.exec(name);
+  if(m){
+   // Validate before packing. The slot mask would alias 8192 to 0.
+   const slot=+m[3];
+   if(!Number.isSafeInteger(slot)||slot>=NO_SLOT)return false;
+   pLayer=+m[1];
+   pMeta=pack(ROLE_ORDER[m[2] as PhysicalMoERole],SPLIT,L_GGUF,false,slot);
+   return true;
+  }
   m=RE_GRT.exec(name);if(m){pLayer=+m[1];pMeta=pack(3,ROUTER,L_GGUF,true,NO_SLOT);return true;}
   return false;
  }
