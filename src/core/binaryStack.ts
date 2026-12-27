@@ -1,7 +1,162 @@
+import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
+import type { TensorRecord } from './types';
+
 /** One real tensor per plane. No synthesized bytes or repeated texture tiles. */
 export const STACK_SIZE = 5;
 export const PREVIEW_BYTES = 60;
 export const EDIT_BYTES = 8;
+
+export type NonFiniteKind = 'NaN' | 'Infinity' | 'NaN/Infinity';
+
+export interface DecodedWeightPreview {
+  label: string;
+  before: number;
+  after: number | null;
+  beforeText: string;
+  afterText: string | null;
+  changed: boolean;
+  isCurrentNonFinite: boolean;
+  isProjectedNonFinite: boolean;
+  targeted: boolean;
+}
+
+export interface BitFlipPreview {
+  available: boolean;
+  entries: DecodedWeightPreview[];
+  currentNonFinite: NonFiniteKind | null;
+  projectedNonFinite: NonFiniteKind | null;
+}
+
+export function formatPreviewFloat(v: number): string {
+  if (Number.isNaN(v)) return 'NaN';
+  if (!Number.isFinite(v)) return v > 0 ? '+Infinity' : '-Infinity';
+  if (Object.is(v, -0)) return '-0';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  return a >= 1e5 || a < 1e-4 ? v.toExponential(4) : String(Number(v.toPrecision(6)));
+}
+
+export function classifyNonFinite(values: Iterable<number>): NonFiniteKind | null {
+  let nan = false, inf = false;
+  for (const v of values) {
+    if (Number.isNaN(v)) nan = true;
+    else if (!Number.isFinite(v)) inf = true;
+    if (nan && inf) return 'NaN/Infinity';
+  }
+  return nan ? 'NaN' : inf ? 'Infinity' : null;
+}
+
+export function packedPairElementsInBlock(dtype: string, off: number): [number, number] | null {
+  switch (dtype.toUpperCase()) {
+    case 'NVFP4': {
+      if (off < 4) return null;
+      const q = off - 4, lo = ((q >> 3) << 4) + (q & 7);
+      return [lo, lo + 8];
+    }
+    case 'MXFP4': return off >= 1 ? [off - 1, off + 15] : null;
+    case 'Q4_0': return off >= 2 ? [off - 2, off + 14] : null;
+    case 'Q4_K': {
+      if (off < 16) return null;
+      const q = off - 16, lo = ((q >> 5) << 6) + (q & 31);
+      return [lo, lo + 32];
+    }
+    default: return null;
+  }
+}
+
+const EMPTY_PREVIEW: BitFlipPreview = { available: false, entries: [], currentNonFinite: null, projectedNonFinite: null };
+
+export function previewBitFlip(
+  tensor: Pick<TensorRecord, 'elementCount' | 'isRawOnly' | 'wmapTile'>,
+  dtype: string,
+  raw: Uint8Array,
+  byteIndex: number,
+  bitFromLsb: number,
+  editable: boolean,
+  representativeElementIndex: number,
+  isHeaderByte = false,
+): BitFlipPreview {
+  if (tensor.wmapTile || !Number.isSafeInteger(byteIndex) || byteIndex < 0 || byteIndex >= raw.length || bitFromLsb < 0 || bitFromLsb > 7) {
+    return EMPTY_PREVIEW;
+  }
+  const upper = dtype.toUpperCase();
+  const spec = getDtypeSpecForName(dtype);
+  const blockBytes = Math.max(1, spec.bytesPerBlock);
+  const blockElements = Math.max(1, spec.blockElements);
+  const blockIndex = Math.floor(byteIndex / blockBytes);
+  const off = byteIndex % blockBytes;
+  const blockStart = blockIndex * blockBytes;
+  const valid = Math.min(blockElements, Math.max(0, tensor.elementCount - blockIndex * blockElements));
+  if (blockStart + blockBytes > raw.length || valid <= 0) return EMPTY_PREVIEW;
+
+  const beforeBlock = raw.subarray(blockStart, blockStart + blockBytes);
+  let afterBlock: Uint8Array | null = null;
+  if (editable) {
+    afterBlock = new Uint8Array(beforeBlock);
+    afterBlock[off] ^= 1 << bitFromLsb;
+  }
+
+  if (upper === 'F64' || upper === 'I32' || upper === 'U32' || upper === 'I64' || upper === 'U64') {
+    const read = (buf: Uint8Array): [number, string] => {
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      if (upper === 'I64' || upper === 'U64') {
+        const bi = upper === 'I64' ? dv.getBigInt64(0, true) : dv.getBigUint64(0, true);
+        return [Number(bi), bi.toString()];
+      }
+      const n = upper === 'F64' ? dv.getFloat64(0, true) : upper === 'I32' ? dv.getInt32(0, true) : dv.getUint32(0, true);
+      return [n, formatPreviewFloat(n)];
+    };
+    const [b, bText] = read(beforeBlock);
+    const afterRes = afterBlock ? read(afterBlock) : null;
+    const curNf = classifyNonFinite([b]);
+    const projNf = afterRes ? classifyNonFinite([afterRes[0]]) : null;
+    return {
+      available: true,
+      entries: [{
+        label: 'Value', before: b, after: afterRes ? afterRes[0] : null,
+        beforeText: bText, afterText: afterRes ? afterRes[1] : null,
+        changed: afterRes !== null && (afterRes[1] !== bText || !Object.is(b, afterRes[0])),
+        isCurrentNonFinite: curNf !== null, isProjectedNonFinite: projNf !== null, targeted: true,
+      }],
+      currentNonFinite: curNf, projectedNonFinite: projNf,
+    };
+  }
+  if (tensor.isRawOnly) return EMPTY_PREVIEW;
+
+  const bVals = decodeTensorBytesToFloat32(beforeBlock, upper, blockElements);
+  if (!bVals.length) return EMPTY_PREVIEW;
+  const aVals = afterBlock ? decodeTensorBytesToFloat32(afterBlock, upper, blockElements) : null;
+  const mkEntry = (label: string, idx: number, targeted: boolean): DecodedWeightPreview => {
+    const b = bVals[idx], a = aVals && idx < aVals.length ? aVals[idx] : null;
+    return {
+      label, before: b, after: a,
+      beforeText: formatPreviewFloat(b), afterText: a !== null ? formatPreviewFloat(a) : null,
+      changed: a !== null && !Object.is(b, a),
+      isCurrentNonFinite: !Number.isFinite(b), isProjectedNonFinite: a !== null && !Number.isFinite(a), targeted,
+    };
+  };
+
+  const pair = packedPairElementsInBlock(upper, off);
+  if (pair) {
+    const indices = pair.filter((i) => i >= 0 && i < valid && i < bVals.length);
+    if (!indices.length) return EMPTY_PREVIEW;
+    const entries = indices.map((el, pos) => mkEntry(`el ${el}`, el, pos === (bitFromLsb < 4 ? 0 : 1)));
+    return {
+      available: true, entries,
+      currentNonFinite: classifyNonFinite(entries.map((e) => e.before)),
+      projectedNonFinite: aVals ? classifyNonFinite(entries.map((e) => e.after!)) : null,
+    };
+  }
+
+  const rep = Math.max(0, Math.min(valid - 1, bVals.length - 1, representativeElementIndex - blockIndex * blockElements));
+  const entry = mkEntry(isHeaderByte ? `el ${rep}` : 'Value', rep, true);
+  const limit = Math.min(valid, bVals.length);
+  return {
+    available: true, entries: [entry],
+    currentNonFinite: classifyNonFinite(isHeaderByte ? bVals.subarray(0, limit) : [entry.before]),
+    projectedNonFinite: aVals ? classifyNonFinite(isHeaderByte ? aVals.subarray(0, limit) : [entry.after!]) : null,
+  };
+}
 
 export function binaryRows(bytes: Uint8Array, preview?: Uint8Array): string[] {
   const sample = (bytes.length ? bytes : preview)?.subarray(0, PREVIEW_BYTES);

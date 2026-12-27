@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw, Undo2 } from 'lucide-react';
 import {
-  binary, binaryRows, canFlipByte, EDIT_BYTES, pageStart, STACK_SIZE, stackStart,
+  binary, binaryRows, canFlipByte, EDIT_BYTES, pageStart, previewBitFlip, STACK_SIZE, stackStart,
+  type NonFiniteKind,
 } from '../core/binaryStack';
 import { byteIndexForPhysicalCell, describeTensorByte } from '../core/tensorEditor3DLayout';
 import { physicalStorageGroups, STORED_ROLE_ORDER } from '../core/storageTopology';
@@ -9,12 +10,15 @@ import { buildPhysicalMoEInventory, type PhysicalMoERow } from '../core/physical
 import type { TensorRecord } from '../core/types';
 import { formatBytes } from '../core/colormaps';
 import type { WeightLabStore } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
 type Props = { store: WeightLabStore; synthetic: boolean };
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
+const nonFiniteLabel = (kind: NonFiniteKind) =>
+  kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
 export default function BinaryStack({ store, synthetic }: Props) {
   const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
@@ -252,6 +256,19 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const bit = 7 - (focus % 8);
   const info = describe(byte);
   const editable = (i: number) => canFlipByte(i, length, info.blockBytes, locked);
+  const canEditFocused = editable(byte);
+  const preview = previewBitFlip(
+    t, dtype, raw, byte, bit, canEditFocused, info.elementIndex, info.isHeaderByte,
+  );
+  const cursorBit = 7 - (current % 8);
+  const cursorInfo = offset === byte ? info : describe(offset);
+  const cursorPreview = focus === current
+    ? preview
+    : previewBitFlip(
+        t, dtype, raw, offset, cursorBit, editable(offset), cursorInfo.elementIndex, cursorInfo.isHeaderByte,
+      );
+  const activeNonFinite = preview.currentNonFinite ?? cursorPreview.currentNonFinite;
+  const activeNonFiniteByte = preview.currentNonFinite ? byte : offset;
   const select = (position: number) => {
     setCursor(position);
     const d = describe(Math.floor(position / 8));
@@ -268,12 +285,65 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   return (
     <div className="bs-detail" data-testid="binary-detail">
       <button className="bs-flat" aria-pressed={flat} onClick={() => setFlat(!flat)}>{flat ? '3D view' : 'Flat view'}</button>
-      <div className="bs-readout" role="status">
+      <div className="bs-readout" role="status" data-testid="binary-readout">
         <span>Byte {byte} · b{bit}</span>
-        <strong>{hex(raw[byte])}{editable(byte) && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
-        <span>{info.representativeSharedBlock ? 'Shared block ' + info.blockIndex : info.roleLabel}</span>
-        {info.decodedAvailable && <span>Value {info.decodedLabel}</span>}
+        <strong>{hex(raw[byte])}{canEditFocused && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
+        <span data-testid="binary-role">{info.roleLabel}</span>
+        <span className="bs-blast" data-testid="binary-blast-radius">
+          Affects {info.blastRadiusCount} {info.blastRadiusCount === 1 ? 'weight' : 'weights'}
+        </span>
+        {preview.available ? (
+          <span className="bs-preview" data-testid="binary-decoded-preview">
+            {preview.entries.map((entry, idx) => (
+              <span key={entry.label} className={entry.targeted ? 'is-targeted' : undefined}>
+                {idx > 0 && <span className="bs-sep" aria-hidden="true"> · </span>}
+                {entry.label} {entry.beforeText}
+                {entry.afterText !== null && (entry.changed || entry.targeted) && <> → {entry.afterText}</>}
+              </span>
+            ))}
+          </span>
+        ) : info.decodedAvailable ? (
+          <span>Value {info.decodedLabel}</span>
+        ) : null}
+        {preview.currentNonFinite && (
+          <span className="bs-readout-warn is-error" data-testid="binary-readout-nonfinite">
+            <AlertTriangle size={14} aria-hidden="true" />
+            Non-finite {nonFiniteLabel(preview.currentNonFinite)}
+          </span>
+        )}
+        {!preview.currentNonFinite && preview.projectedNonFinite && (
+          <span className="bs-readout-warn is-warning" data-testid="binary-readout-projected-nonfinite">
+            <AlertTriangle size={14} aria-hidden="true" />
+            Warning: flip produces {nonFiniteLabel(preview.projectedNonFinite)}
+          </span>
+        )}
       </div>
+      {activeNonFinite && (
+        <InlineAlert
+          severity="error"
+          announceMode="live"
+          data-testid="binary-nonfinite-alert"
+          className="bs-alert"
+        >
+          <div className="bs-alert-body">
+            <AlertTriangle size={15} aria-hidden="true" className="bs-alert-icon" />
+            <span>
+              Non-finite {nonFiniteLabel(activeNonFinite)} detected at Byte {activeNonFiniteByte}. Export guard will warn.
+            </span>
+          </div>
+          {store.journal.length > 0 && (
+            <button
+              type="button"
+              className="bs-alert-undo"
+              data-testid="binary-nonfinite-undo"
+              onClick={() => store.undo()}
+            >
+              <Undo2 size={14} aria-hidden="true" />
+              Undo
+            </button>
+          )}
+        </InlineAlert>
+      )}
       <div className="bs-board" ref={pad} data-flat={flat} onPointerLeave={() => setHover(undefined)}
         onKeyDown={e => {
           const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
