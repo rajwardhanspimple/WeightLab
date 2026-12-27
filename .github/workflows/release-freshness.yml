@@ -1,0 +1,129 @@
+name: Release freshness
+
+# Fails when the newest release does not contain the latest PR merged into main.
+# Opens (once) a tracking issue naming the missing PR instead of spamming.
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # daily
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: release-freshness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Latest release contains latest merged PR
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out main (full history for ancestry check)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Compare latest release with latest merged PR
+        id: compare
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          # Newest release including prereleases (gh release view skips prereleases).
+          release_json="$(gh api "repos/$GH_REPO/releases?per_page=1" --jq '.[0] // empty')"
+          if [ -z "$release_json" ]; then
+            echo "::error::No releases exist yet, so no release can contain the latest merged PR."
+            echo "## Release freshness" >> "$GITHUB_STEP_SUMMARY"
+            echo "No releases exist yet." >> "$GITHUB_STEP_SUMMARY"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "pr_number=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="$(jq -r '.tag_name' <<<"$release_json")"
+          published="$(jq -r '.published_at' <<<"$release_json")"
+
+          # Full-history checkout includes tags. Resolve the named release tag, never a moving branch.
+          source scripts/release-freshness-git.sh
+          if ! release_sha="$(release_tag_commit "$tag")"; then
+            echo "::error::Release tag does not resolve to a checked-out commit: $tag"
+            exit 1
+          fi
+
+          pr_json="$(gh pr list --state merged --base main --limit 1 \
+            --json number,title,mergedAt,mergeCommit --jq '.[0] // empty')"
+          if [ -z "$pr_json" ]; then
+            echo "No PRs merged into main yet; nothing to check."
+            echo "## Release freshness" >> "$GITHUB_STEP_SUMMARY"
+            echo "Latest release \`$tag\` ($published). No merged PRs into main yet." >> "$GITHUB_STEP_SUMMARY"
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr_number="$(jq -r '.number' <<<"$pr_json")"
+          pr_title="$(jq -r '.title' <<<"$pr_json")"
+          pr_merged="$(jq -r '.mergedAt' <<<"$pr_json")"
+          merge_sha="$(jq -r '.mergeCommit.oid' <<<"$pr_json")"
+
+          echo "Latest release: $tag -> $release_sha (published $published)"
+          echo "Latest merged PR: #$pr_number $pr_title -> $merge_sha (merged $pr_merged)"
+
+          {
+            echo "## Release freshness"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Latest release | \`$tag\` (\`${release_sha:0:10}\`, published $published) |"
+            echo "| Latest merged PR | #$pr_number $pr_title (\`${merge_sha:0:10}\`, merged $pr_merged) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Make sure both commits are present locally, then test ancestry.
+          git fetch --no-tags origin "$release_sha" "$merge_sha" 2>/dev/null || git fetch --no-tags origin
+          if git merge-base --is-ancestor "$merge_sha" "$release_sha"; then
+            echo "OK: release $tag contains PR #$pr_number."
+            echo "| Result | ✅ contained |" >> "$GITHUB_STEP_SUMMARY"
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Latest release $tag (${release_sha:0:10}) does NOT contain latest merged PR #$pr_number (${merge_sha:0:10}): $pr_title"
+            echo "| Result | ❌ missing — cut a new release |" >> "$GITHUB_STEP_SUMMARY"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+          echo "pr_title=$pr_title" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Open tracking issue if stale (deduped)
+        if: steps.compare.outputs.stale == 'true' && steps.compare.outputs.pr_number != ''
+        shell: bash
+        env:
+          PR_NUMBER: ${{ steps.compare.outputs.pr_number }}
+          PR_TITLE: ${{ steps.compare.outputs.pr_title }}
+          TAG: ${{ steps.compare.outputs.tag }}
+        run: |
+          set -uo pipefail
+          title="Latest release is missing merged PR #$PR_NUMBER"
+          existing="$(gh issue list --state open --search "in:title \"$title\"" \
+            --json number,title --jq "[.[] | select(.title == \"$title\")] | length" || echo 0)"
+          if [ "$existing" != "0" ]; then
+            echo "Tracking issue already open for PR #$PR_NUMBER; not creating another."
+            exit 0
+          fi
+          gh issue create --title "$title" --body \
+            "The newest release (\`$TAG\`) does not contain the latest PR merged into \`main\`: #$PR_NUMBER — $PR_TITLE.
+
+          Cut a new release from current \`main\`, then close this issue. Opened automatically by the Release freshness workflow." \
+            || echo "::warning::Could not create tracking issue (check issues permission)."
+      - name: Fail if stale
+        if: steps.compare.outputs.stale == 'true'
+        shell: bash
+        run: |
+          echo "::error::Release is stale: latest merged PR is not in the latest release. See summary above."
+          exit 1
