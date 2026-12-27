@@ -1,4 +1,4 @@
-import { Contrast, Download, Monitor } from 'lucide-react';
+import { Contrast, Download, Monitor, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ModalDialog } from './ModalDialog';
@@ -7,6 +7,7 @@ interface TopBarProps {
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenExport: () => void;
+  onOpenFiles: (files: FileList) => void;
   editCount: number;
   readOnlyAtlas?:boolean;
   isHighContrast: boolean;
@@ -26,15 +27,17 @@ export function TopBar({
   activeTab,
   onSelectTab,
   onOpenExport,
+  onOpenFiles,
   editCount,
   readOnlyAtlas = false,
   isHighContrast,
   onToggleContrast,
 }: TopBarProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   return (
-    <header className="h-13 shrink-0 bg-[#0E131D] border-b border-border-subtle px-5 flex items-center justify-between gap-6">
+    <header className="wl-header h-13 shrink-0 bg-[#0E131D] border-b border-border-subtle px-5 flex items-center justify-between gap-6">
       {/* Zone 1: Single-element display wordmark */}
       <a
         href="#studio"
@@ -45,7 +48,7 @@ export function TopBar({
         className="text-base font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        WeightLab
+        <i className="wl-symbol" aria-hidden="true" />WeightLab
       </a>
 
       {/* Zone 2: 5 clean single-line workspace navigation links */}
@@ -80,6 +83,11 @@ export function TopBar({
         })}
       </nav>
 
+      <select aria-label="Workspace" className="wl-mobile-nav" value={activeTab}
+        onChange={event => onSelectTab(event.target.value as WorkspaceTab)}>
+        {NAV_ITEMS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+
       {/* Zone 3: Appearance contrast switch, native hand-off, and primary export action */}
       <div className="shrink-0 flex items-center gap-2">
         <button
@@ -98,10 +106,20 @@ export function TopBar({
           <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
           <span>High Contrast</span>
         </button>
-        <button type="button" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <button type="button" aria-label="Native Studio" data-testid="native-handoff" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer" title="Native Studio and local hand-off"><Monitor className="w-4 h-4" aria-hidden="true"/><span>Native Studio</span></button>
+        <input hidden ref={fileInput} type="file" multiple
+          accept=".gguf,.safetensors,.json,.onnx,.npy,.wmap,.moex"
+          onChange={event => {
+            const files = event.currentTarget.files;
+            if (files?.length) onOpenFiles(files);
+            event.currentTarget.value = '';
+          }} />
+        <button type="button" aria-label="Open File(s)" title="Open model files or shards and their index" onClick={() => fileInput.current?.click()}>
+          <Upload size={15} aria-hidden="true" /><span>Open File(s)</span>
+        </button>
         {readOnlyAtlas?<span data-testid="readonly-atlas-status" className="text-xs px-3 py-2 rounded-md border border-slate-600 text-slate-300 whitespace-nowrap">Read-only atlas</span>:<button
           type="button"
-          data-testid="btn-open-export"
+          aria-label="Export & Verify" title="Export & Verify" data-testid="btn-open-export"
           onClick={onOpenExport}
           className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#07090E] bg-[#06B6D4] hover:bg-[#22D3EE] rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
         >

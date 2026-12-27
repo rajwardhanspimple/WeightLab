@@ -171,7 +171,7 @@ export interface ExportArtifactResult {
 }
 
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
-export type StudioLens = '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
+export type StudioLens = 'binary' | '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
 
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
@@ -187,7 +187,7 @@ export function useWeightLabStore() {
   const [toast, setToast] = useState<{ kind: 'info' | 'success' | 'warn' | 'error'; text: string } | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('studio');
-  const [studioLens, setStudioLens] = useState<StudioLens>('3d-model');
+  const [studioLens, setStudioLens] = useState<StudioLens>('binary');
   const [colormap, setColormap] = useState<ColormapName>('cyan_amber');
   const [selectedTensorName, setSelectedTensorName] = useState<string>('');
   const selectedTensorNameRef = useRef<string>(selectedTensorName);
@@ -401,6 +401,7 @@ export function useWeightLabStore() {
       const capturedLoadSeq = loadSeqRef.current;
       setHydratingTensorName(null);
       setModel(loaded);
+      setStudioLens(loaded.format === 'wmap' ? '3d-model' : 'binary');
       setActiveDemoId(demoTag);
       setMoeArchitecture(null);
       setMoeHealthReport(null);
