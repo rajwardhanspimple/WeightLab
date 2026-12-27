@@ -50,11 +50,14 @@ jobs:
             exit 0
           fi
           tag="$(jq -r '.tag_name' <<<"$release_json")"
-          target="$(jq -r '.target_commitish' <<<"$release_json")"
           published="$(jq -r '.published_at' <<<"$release_json")"
 
-          # Resolve targetCommitish (may be a branch name) to a commit SHA.
-          release_sha="$(gh api "repos/$GH_REPO/commits/$target" --jq '.sha')"
+          # Full-history checkout includes tags. Resolve the named release tag, never a moving branch.
+          source scripts/release-freshness-git.sh
+          if ! release_sha="$(release_tag_commit "$tag")"; then
+            echo "::error::Release tag does not resolve to a checked-out commit: $tag"
+            exit 1
+          fi
 
           pr_json="$(gh pr list --state merged --base main --limit 1 \
             --json number,title,mergedAt,mergeCommit --jq '.[0] // empty')"
