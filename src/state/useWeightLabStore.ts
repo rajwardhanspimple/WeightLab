@@ -193,6 +193,8 @@ export function useWeightLabStore() {
   const selectedTensorNameRef = useRef<string>(selectedTensorName);
   selectedTensorNameRef.current = selectedTensorName;
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
+  const [selectedByteOffset, setSelectedByteOffset] = useState<number | null>(null);
+  const [selectedBitIndex, setSelectedBitIndex] = useState<number>(0);
   const [selectedRegion, setSelectedRegion] = useState<SliceRegion>({
     rowStart: 0,
     rowEnd: 0,
@@ -1022,6 +1024,8 @@ export function useWeightLabStore() {
       setSelectedTensorName(name);
       const { rows, cols } = getMatrixDims(rec.logicalShape);
       setSelectedCell({ row: 0, col: 0 });
+      setSelectedByteOffset(null);
+      setSelectedBitIndex(0);
       setSelectedRegion({ rowStart: 0, rowEnd: rows - 1, colStart: 0, colEnd: cols - 1, outerIndex: 0 });
       setBlastRadiusCoords([]);
     },
@@ -4372,6 +4376,10 @@ export function useWeightLabStore() {
     activeBlockInspection,
     selectedCell,
     setSelectedCell,
+    selectedByteOffset,
+    setSelectedByteOffset,
+    selectedBitIndex,
+    setSelectedBitIndex,
     selectedRegion,
     setSelectedRegion,
     blastRadiusCoords,

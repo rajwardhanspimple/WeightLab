@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   Activity,
   ArrowDownRight,
@@ -32,10 +30,9 @@ import {
 } from '../core/neuron3DLayout';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
-import { Accessible3DViewport } from './Accessible3DViewport';
-import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 import { EncodingLegend } from './EncodingLegend';
+import { createStageLabelSprite, disposeObject3D, setRaycasterFromPointer, useWebGLStage } from './webglStageContext';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -104,19 +101,6 @@ const EXACT_NEURON_POINT_FRAG = /* glsl */ `
   }
 `;
 
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|softpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
-}
-
 function createTextLabelSprite(
   title: string,
   subtitle: string,
@@ -124,35 +108,18 @@ function createTextLabelSprite(
   maxAnisotropy: number,
   scaleFactor = 1.0,
 ): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 112;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 38px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#22D3EE' : '#E2E8F0';
-    ctx.fillText(title, 10, 36, canvas.width - 20);
-
-    ctx.font = '600 24px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#BAE6FD' : '#94A3B8';
-    ctx.fillText(subtitle, 10, 78, canvas.width - 20);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
-
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
+  return createStageLabelSprite({
+    title,
+    subtitle,
+    isHighlight,
+    maxAnisotropy,
+    width: 640,
+    titleColor: '#E2E8F0',
+    highlightSubColor: '#BAE6FD',
+    titleSize: 38,
+    subtitleSize: 24,
+    scale: [5.8 * scaleFactor, 1.02 * scaleFactor],
   });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(5.8 * scaleFactor, 1.02 * scaleFactor, 1);
-  return sprite;
 }
 
 function getCameraForNeurons(
@@ -238,7 +205,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   onSelectCell,
   onOpenTensor3DEditor,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const stage = useWebGLStage();
   const [layoutMode, setLayoutMode] = useState<NeuronLayoutMode>('stack');
   const [modelShape, setModelShape] = useState<Model3DShape>('stack');
   const [synapseScopeOverride, setSynapseScopeOverride] = useState<NeuronSynapseScope | undefined>(undefined);
@@ -250,8 +217,6 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   const [selectedAxis,setSelectedAxis]=useState<StoredAxisRef|null>(null);
   const [hoveredNeuron, setHoveredNeuron] = useState<NeuronNode | null>(null);
   const [dockExpanded, setDockExpanded] = useState<boolean>(true);
-  const [contextLost, setContextLost] = useState<boolean>(false);
-  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectTensorRef = useRef(onSelectTensor);
   const onSelectCellRef = useRef(onSelectCell);
@@ -322,22 +287,14 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     [sceneData, effectiveTraceId],
   );
 
-  // Three.js persistent refs
-  const threeRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
+  // Scene-owned Three.js group & interactive meshes attached to the persistent stage
+  const sceneRef = useRef<{
     rootGroup: THREE.Group;
     neuronMesh: THREE.InstancedMesh | null;
     neuronPoints: THREE.Points | null;
     pulseMesh: THREE.InstancedMesh | null;
     pulseEdgeIndices: Int32Array;
     selectionRing: THREE.Mesh;
-    maxAnisotropy: number;
-    isSoftwareWebGL: boolean;
-    requestRender: () => void;
-    afterDraw?: (cb: () => void) => void;
   } | null>(null);
 
   const sceneDataRef = useRef(sceneData);
@@ -374,74 +331,25 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     selectNeuronAndSync(bestId);
   };
 
-  // Mount WebGLRenderer once
+  // Attach neuron scene rootGroup & handlers to the persistent WebGL stage
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    if (!stage) return;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+    stage.setCameraConfig({
+      fov: 40,
+      near: 0.1,
+      far: 620,
+      minDistance: 1.6,
+      maxDistance: 320,
     });
-    const isSoftware = detectSoftwareWebGL(renderer);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftware ? 1 : 2));
-    renderer.setSize(container.clientWidth || 800, container.clientHeight || 600);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.setClearColor(0x07090e, 1);
+    stage.setSceneFog(new THREE.FogExp2(0x07090e, 0.0085));
 
-    const canvas = renderer.domElement;
-    canvas.style.display = 'block';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    container.innerHTML = '';
-    container.appendChild(canvas);
-    setCanvasElement(canvas);
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07090e);
-    scene.fog = new THREE.FogExp2(0x07090e, 0.0085);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    roomEnv.dispose();
-    pmrem.dispose();
-
-    const hemiLight = new THREE.HemisphereLight(0xcce4ff, 0x131b2b, 0.95);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.35);
-    keyLight.position.set(18, 28, 22);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
-    rimLight.position.set(-20, -10, -24);
-    scene.add(rimLight);
-
-    const camera = new THREE.PerspectiveCamera(
-      40,
-      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
-      0.1,
-      620,
-    );
     const initCam = getCameraForNeurons('stack', 'iso', sceneDataRef.current.sceneBounds, 'stack');
-    camera.position.set(...initCam.pos);
-
-    const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = !isSoftware;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 1.6;
-    controls.maxDistance = 320;
-    controls.target.set(...initCam.target);
-    controls.update();
+    stage.transitionCamera(initCam.pos, initCam.target);
 
     const rootGroup = new THREE.Group();
-    scene.add(rootGroup);
+    rootGroup.name = 'Scene3DNeuronsRoot';
+    stage.scene.add(rootGroup);
 
     const ringGeo = new THREE.TorusGeometry(0.42, 0.045, 12, 32);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -451,70 +359,14 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     });
     const selectionRing = new THREE.Mesh(ringGeo, ringMat);
     selectionRing.visible = false;
-    scene.add(selectionRing);
+    stage.scene.add(selectionRing);
 
-    let renderPending = false;
-    let rafId = 0;
-    let timerId = 0;
-    let disposed = false;
-
-    const afterDraw = (cb: () => void) => {
-      if (disposed) return;
-      if (!isSoftware) {
-        rafId = requestAnimationFrame(cb);
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync === 'function') {
-        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        gl.flush();
-        const poll = () => {
-          if (disposed) {
-            if (sync) gl.deleteSync(sync);
-            return;
-          }
-          const status = sync ? gl.clientWaitSync(sync, 0, 0) : gl.ALREADY_SIGNALED;
-          if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
-            if (sync) gl.deleteSync(sync);
-            timerId = window.setTimeout(cb, 16);
-          } else {
-            timerId = window.setTimeout(poll, 16);
-          }
-        };
-        timerId = window.setTimeout(poll, 8);
-      } else {
-        timerId = window.setTimeout(cb, 32);
-      }
-    };
-
-    const drawFrame = () => {
-      renderPending = false;
-      if (disposed) return;
-      if (controls.enableDamping) controls.update();
+    const onControlsChange = () => {
       if (selectionRing.visible) {
-        selectionRing.lookAt(camera.position);
+        selectionRing.lookAt(stage.camera.position);
       }
-      renderer.render(scene, camera);
     };
-
-    const requestRender = () => {
-      if (disposed || renderPending) return;
-      renderPending = true;
-      rafId = requestAnimationFrame(drawFrame);
-    };
-
-    controls.addEventListener('change', requestRender);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setContextLost(true);
-    };
-    const onContextRestored = () => {
-      setContextLost(false);
-      requestRender();
-    };
-    canvas.addEventListener('webglcontextlost', onContextLost);
-    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    stage.controls.addEventListener('change', onControlsChange);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -523,13 +375,10 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     // Supports BOTH InstancedMesh raycasting (<=8K neurons) AND fast exact ray-to-point picking (425K+ neurons!)
     const pickNeuron = (clientX: number, clientY: number, allowMassiveScan: boolean): number | null => {
-      const state = threeRef.current;
-      if (!state) return null;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
+      const state = sceneRef.current;
+      if (!state || !setRaycasterFromPointer(raycaster, pointer, stage.canvasElement, stage.camera, clientX, clientY)) {
+        return null;
+      }
 
       if (state.neuronMesh) {
         const hits = raycaster.intersectObject(state.neuronMesh, false);
@@ -579,147 +428,100 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       return bestId >= 0 ? bestId : null;
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      downPos = { x: e.clientX, y: e.clientY };
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist > 6) return;
-      const hitId = pickNeuron(e.clientX, e.clientY, true);
-      if (hitId !== null) {
-        selectNeuronAndSync(hitId);
-      }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastHoverTime < (isSoftware ? 95 : 42)) return;
-      lastHoverTime = now;
-      if (e.buttons !== 0) return;
-      const hitId = pickNeuron(e.clientX, e.clientY, false);
-      if (hitId !== null) {
-        setHoveredNeuron(getNeuronMeta(sceneDataRef.current, hitId));
-        canvas.style.cursor = 'pointer';
-      } else {
+    stage.setPointerHandlers({
+      onPointerDown: (e) => {
+        downPos = { x: e.clientX, y: e.clientY };
+      },
+      onPointerUp: (e) => {
+        const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (dist > 6) return;
+        const hitId = pickNeuron(e.clientX, e.clientY, true);
+        if (hitId !== null) {
+          selectNeuronAndSync(hitId);
+        }
+      },
+      onPointerMove: (e) => {
+        const now = performance.now();
+        if (now - lastHoverTime < (stage.isSoftwareWebGL ? 95 : 42)) return;
+        lastHoverTime = now;
+        if (e.buttons !== 0) return;
+        const hitId = pickNeuron(e.clientX, e.clientY, false);
+        if (hitId !== null) {
+          setHoveredNeuron(getNeuronMeta(sceneDataRef.current, hitId));
+          stage.canvasElement.style.cursor = 'pointer';
+        } else {
+          setHoveredNeuron(null);
+          stage.canvasElement.style.cursor = sceneRef.current?.neuronPoints ? 'crosshair' : 'grab';
+        }
+      },
+      onPointerLeave: () => {
         setHoveredNeuron(null);
-        canvas.style.cursor = threeRef.current?.neuronPoints ? 'crosshair' : 'grab';
-      }
-    };
+        stage.canvasElement.style.cursor = 'grab';
+      },
+    });
 
-    const onPointerLeave = () => {
-      setHoveredNeuron(null);
-      canvas.style.cursor = 'grab';
-    };
-
-    canvas.addEventListener('pointerdown', onPointerDown);
-    canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerleave', onPointerLeave);
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (disposed) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      if (w <= 0 || h <= 0) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      const pts = threeRef.current?.neuronPoints;
+    stage.setResizeHandler((_w, h) => {
+      const pts = sceneRef.current?.neuronPoints;
       if (pts) {
         const mat = pts.material as THREE.ShaderMaterial;
         if (mat.uniforms?.uViewportHeight) {
           mat.uniforms.uViewportHeight.value = h;
         }
       }
-      requestRender();
     });
-    resizeObserver.observe(container);
 
-    threeRef.current = {
-      renderer,
-      scene,
-      camera,
-      controls,
+    sceneRef.current = {
       rootGroup,
       neuronMesh: null,
       neuronPoints: null,
       pulseMesh: null,
       pulseEdgeIndices: new Int32Array(0),
       selectionRing,
-      maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
-      isSoftwareWebGL: isSoftware,
-      requestRender,
-      afterDraw,
     };
 
-    requestRender();
+    stage.requestRender();
 
     return () => {
-      disposed = true;
-      cancelAnimationFrame(rafId);
-      window.clearTimeout(timerId);
-      resizeObserver.disconnect();
-      controls.removeEventListener('change', requestRender);
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerleave', onPointerLeave);
-      canvas.removeEventListener('webglcontextlost', onContextLost);
-      canvas.removeEventListener('webglcontextrestored', onContextRestored);
-      controls.dispose();
+      stage.controls.removeEventListener('change', onControlsChange);
+      stage.setPointerHandlers(null);
+      stage.setResizeHandler(null);
+      stage.setSceneFog(null);
+      stage.canvasElement.style.cursor = 'grab';
+      stage.scene.remove(rootGroup);
+      stage.scene.remove(selectionRing);
+      disposeObject3D(rootGroup);
       ringGeo.dispose();
       ringMat.dispose();
-      envTarget.dispose();
-      scene.environment = null;
-      renderer.dispose();
-      setCanvasElement(null);
-      threeRef.current = null;
+      sceneRef.current = null;
+      stage.requestRender();
     };
-  }, []);
+  }, [stage]);
 
-  // Re-frame camera cleanly when switching model, layout mode, or 3D shape
+  // Smoothly re-frame camera when switching model, layout mode, or 3D shape
   useEffect(() => {
-    const state = threeRef.current;
-    if (!state) return;
+    if (!stage || !sceneRef.current) return;
     const cam = getCameraForNeurons(layoutMode, 'iso', sceneData.sceneBounds, modelShape);
-    state.camera.position.set(...cam.pos);
-    state.controls.target.set(...cam.target);
-    state.controls.update();
     const spanY = Math.max(14, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY);
     const maxExtent = Math.max(spanY, sceneData.sceneBounds.radius * 2.2);
-    state.camera.far = Math.max(480, maxExtent * 7);
-    state.camera.updateProjectionMatrix();
-    state.controls.maxDistance = Math.max(240, maxExtent * 4);
-    state.scene.fog = new THREE.FogExp2(0x07090e, Math.min(0.01, 0.14 / maxExtent));
-    state.requestRender();
-  }, [model.id, layoutMode, modelShape, sceneData.sceneBounds.layerCount]);
+    stage.setCameraConfig({
+      far: Math.max(480, maxExtent * 7),
+      maxDistance: Math.max(240, maxExtent * 4),
+    });
+    stage.setSceneFog(new THREE.FogExp2(0x07090e, Math.min(0.01, 0.14 / maxExtent)));
+    stage.transitionCamera(cam.pos, cam.target);
+  }, [stage, model.id, layoutMode, modelShape, sceneData.sceneBounds.layerCount]);
 
   // Populate 100%-exact 3D neurons, zero-truncation synapses, decks, and labels
   useEffect(() => {
-    const state = threeRef.current;
-    if (!state) return;
-    const { rootGroup, maxAnisotropy, selectionRing } = state;
+    const state = sceneRef.current;
+    if (!stage || !state) return;
+    const { rootGroup, selectionRing } = state;
+    const maxAnisotropy = stage.maxAnisotropy;
 
     while (rootGroup.children.length > 0) {
       const child = rootGroup.children[0];
       rootGroup.remove(child);
-      child.traverse((obj) => {
-        const meshLike = obj as THREE.Mesh;
-        if (meshLike.geometry) meshLike.geometry.dispose();
-        const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) {
-          mat.forEach((m) => {
-            const withMap = m as THREE.SpriteMaterial;
-            if (withMap.map) withMap.map.dispose();
-            m.dispose();
-          });
-        } else if (mat) {
-          const withMap = mat as THREE.SpriteMaterial;
-          if (withMap.map) withMap.map.dispose();
-          mat.dispose();
-        }
-      });
+      disposeObject3D(child);
     }
     state.neuronMesh = null;
     state.neuronPoints = null;
@@ -742,7 +544,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     if (neuronCount === 0) {
       selectionRing.visible = false;
-      state.requestRender();
+      stage.requestRender();
       return;
     }
 
@@ -751,7 +553,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     // ---- 1. Dual-Engine 100%-Exact 3D Neuron Renderer ----
     if (neuronCount <= INSTANCED_SPHERE_THRESHOLD) {
       // Crisp PBR InstancedMesh spheres for <= 8,000 exact neurons (e.g. MicroLlama-4L: 1,728 exact neurons)
-      const sphereGeo = new THREE.IcosahedronGeometry(1, state.isSoftwareWebGL ? 1 : 2);
+      const sphereGeo = new THREE.IcosahedronGeometry(1, stage.isSoftwareWebGL ? 1 : 2);
       const sphereMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         roughness: 0.28,
@@ -851,8 +653,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       const maxExtent = Math.max(24, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY, sceneData.sceneBounds.radius * 2.4);
       const ptsMat = new THREE.ShaderMaterial({
         uniforms: {
-          uPixelRatio: { value: state.renderer.getPixelRatio() },
-          uViewportHeight: { value: containerRef.current?.clientHeight || 700 },
+          uPixelRatio: { value: stage.renderer.getPixelRatio() },
+          uViewportHeight: { value: stage.canvasElement.clientHeight || 700 },
           uFogStart: { value: maxExtent * 0.9 },
           uFogRange: { value: maxExtent * 2.8 },
         },
@@ -875,6 +677,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       selectionRing.position.set(...selectedNode.position);
       const ringScale = Math.max(0.7, selectedNode.radius * (neuronCount > INSTANCED_SPHERE_THRESHOLD ? 11.0 : 4.8));
       selectionRing.scale.setScalar(ringScale);
+      selectionRing.lookAt(stage.camera.position);
     } else {
       selectionRing.visible = false;
     }
@@ -1055,35 +858,39 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           ? 0.065
           : 0.14;
 
-    if (ambientSolidCount > 0) {
+    const addEdgeSegments = (
+      count: number,
+      posArr: Float32Array,
+      colArr: Float32Array,
+      opacity: number,
+      dashed: boolean,
+    ) => {
+      if (count <= 0) return;
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientSolidPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientSolidCol, 3));
-      const mat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: ambientOpacity,
-        depthWrite: false,
-      });
-      rootGroup.add(new THREE.LineSegments(geo, mat));
-    }
-
-    if (ambientDashedCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientDashedPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientDashedCol, 3));
-      const mat = new THREE.LineDashedMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: Math.min(1, ambientOpacity * 1.25),
-        depthWrite: false,
-        dashSize,
-        gapSize,
-      });
+      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            dashSize,
+            gapSize,
+          })
+        : new THREE.LineBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+          });
       const segs = new THREE.LineSegments(geo, mat);
-      segs.computeLineDistances();
+      if (dashed) segs.computeLineDistances();
       rootGroup.add(segs);
-    }
+    };
+
+    addEdgeSegments(ambientSolidCount, ambientSolidPos, ambientSolidCol, ambientOpacity, false);
+    addEdgeSegments(ambientDashedCount, ambientDashedPos, ambientDashedCol, Math.min(1, ambientOpacity * 1.25), true);
 
     const highlightOpacity = hasTrace
       ? highlightCount > 6_000
@@ -1099,35 +906,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           ? 0.15
           : 0.34;
 
-    if (highlightSolidCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightSolidPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightSolidCol, 3));
-      const mat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: highlightOpacity,
-        depthWrite: false,
-      });
-      rootGroup.add(new THREE.LineSegments(geo, mat));
-    }
-
-    if (highlightDashedCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightDashedPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightDashedCol, 3));
-      const mat = new THREE.LineDashedMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: Math.min(1, highlightOpacity * 1.15),
-        depthWrite: false,
-        dashSize,
-        gapSize,
-      });
-      const segs = new THREE.LineSegments(geo, mat);
-      segs.computeLineDistances();
-      rootGroup.add(segs);
-    }
+    addEdgeSegments(highlightSolidCount, highlightSolidPos, highlightSolidCol, highlightOpacity, false);
+    addEdgeSegments(highlightDashedCount, highlightDashedPos, highlightDashedCol, Math.min(1, highlightOpacity * 1.15), true);
 
     // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
     for (let i = 0; i < decks.length; i++) {
@@ -1198,22 +978,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       state.pulseEdgeIndices = chosen;
     }
 
-    state.requestRender();
-  }, [sceneData, pathTrace, selectedNode, connFilter, weightCutoff, layoutMode, modelShape, pulseActive]);
+    stage.requestRender();
+  }, [stage, sceneData, pathTrace, selectedNode, connFilter, weightCutoff, layoutMode, modelShape, pulseActive]);
 
   // Software-WebGL-safe Signal Pulse animation loop (runs ONLY while Pulse toggle is ON)
   useEffect(() => {
-    const state = threeRef.current;
-    if (!state || !pulseActive) return;
+    const state = sceneRef.current;
+    if (!stage || !state || !pulseActive) return;
 
     let cancelled = false;
     const dummy = new THREE.Object3D();
-    const afterDraw = state.afterDraw;
     let phase = 0;
 
     const tick = () => {
       if (cancelled) return;
-      const cur = threeRef.current;
+      const cur = sceneRef.current;
       if (!cur || !cur.pulseMesh || cur.pulseEdgeIndices.length === 0) return;
 
       phase = (phase + 0.018) % 1;
@@ -1238,15 +1017,10 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       }
       cur.pulseMesh.instanceMatrix.needsUpdate = true;
       if (cur.selectionRing.visible) {
-        cur.selectionRing.lookAt(cur.camera.position);
+        cur.selectionRing.lookAt(stage.camera.position);
       }
-      cur.renderer.render(cur.scene, cur.camera);
-
-      if (afterDraw) {
-        afterDraw(tick);
-      } else {
-        requestAnimationFrame(tick);
-      }
+      stage.renderNow();
+      stage.afterDraw(tick);
     };
 
     tick();
@@ -1254,17 +1028,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [pulseActive, sceneData, pathTrace]);
+  }, [stage, pulseActive, sceneData, pathTrace]);
 
   const setCameraPreset = (preset: 'iso' | 'top' | 'side' | 'focus') => {
-    const state = threeRef.current;
-    if (!state) return;
+    if (!stage) return;
     if (preset === 'focus' && selectedNode) {
       const [x, y, z] = selectedNode.position;
-      state.camera.position.set(x + 4.8, y + 2.4, z + 6.2);
-      state.controls.target.set(x, y, z);
-      state.controls.update();
-      state.requestRender();
+      stage.transitionCamera([x + 4.8, y + 2.4, z + 6.2], [x, y, z]);
       return;
     }
     const cam = getCameraForNeurons(
@@ -1273,10 +1043,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       sceneData.sceneBounds,
       modelShape,
     );
-    state.camera.position.set(...cam.pos);
-    state.controls.target.set(...cam.target);
-    state.controls.update();
-    state.requestRender();
+    stage.transitionCamera(cam.pos, cam.target);
   };
 
   const activeTensorName = selectedNode?.tensorName ?? selectedTensorName;
@@ -1318,63 +1085,62 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   }, [model.fileName, viewSummary, sceneData, pageLabel, finiteCount, finiteLabel, pageEvidence,
     pageAvailabilityNotice, selectedNode]);
 
-  const accessibleControls = useAccessibleOrbitControls({
-    canvasElement,
-    getController: () => {
-      const state = threeRef.current;
-      return state
-        ? { camera: state.camera, controls: state.controls, requestRender: state.requestRender }
-        : null;
-    },
-    label: `3D Stored Matrix Connectivity viewport for ${model.fileName}`,
-    liveAnnouncement: liveNeuronAnnouncement,
-    onResetView: () => setCameraPreset('iso'),
-    onStepItem: (delta) => {
-      const data = sceneDataRef.current;
-      if (data.neuronCount === 0) return 'No neurons in current view';
-      const cur = effectiveTraceId ?? -1;
-      const nextId =
-        cur < 0
-          ? delta > 0
-            ? 0
-            : data.neuronCount - 1
-          : (cur + delta + data.neuronCount) % data.neuronCount;
-      selectNeuronAndSync(nextId);
-      const meta = getNeuronMeta(data, nextId);
-      return meta
-        ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
-        : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
-    },
-    onActivateItem: () => {
-      if (selectedNode) {
-        setCameraPreset('focus');
-        return `Focused camera on ${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`;
-      }
-      if (sceneDataRef.current.neuronCount > 0) {
-        pickPeakNeuron();
-        return 'Selected peak activation neuron';
-      }
-      return 'No neuron available to focus';
-    },
-  });
+  useEffect(() => {
+    if (!stage) return;
+    stage.setAccessibilityConfig({
+      label: `3D Stored Matrix Connectivity viewport for ${model.fileName}`,
+      summary: accessibleSummary,
+      liveAnnouncement: liveNeuronAnnouncement,
+      dataTestId: 'scene-3d-neurons',
+      canStepItems: sceneData.neuronCount > 0,
+      canActivateItem: sceneData.neuronCount > 0,
+      activateLabel: 'Focus',
+      itemNoun: 'neuron',
+      onResetView: () => setCameraPreset('iso'),
+      onStepItem: (delta) => {
+        const data = sceneDataRef.current;
+        if (data.neuronCount === 0) return 'No neurons in current view';
+        const cur = effectiveTraceId ?? -1;
+        const nextId =
+          cur < 0
+            ? delta > 0
+              ? 0
+              : data.neuronCount - 1
+            : (cur + delta + data.neuronCount) % data.neuronCount;
+        selectNeuronAndSync(nextId);
+        const meta = getNeuronMeta(data, nextId);
+        return meta
+          ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
+          : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
+      },
+      onActivateItem: () => {
+        if (selectedNode) {
+          setCameraPreset('focus');
+          return `Focused camera on ${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`;
+        }
+        if (sceneDataRef.current.neuronCount > 0) {
+          pickPeakNeuron();
+          return 'Selected peak activation neuron';
+        }
+        return 'No neuron available to focus';
+      },
+    });
+  }, [stage, model.fileName, accessibleSummary, liveNeuronAnnouncement, sceneData.neuronCount, effectiveTraceId, selectedNode, layoutMode, modelShape]);
+
+  useEffect(() => {
+    return () => {
+      stage?.setAccessibilityConfig(null);
+    };
+  }, [stage]);
 
   return (
-    <Accessible3DViewport
-      summary={accessibleSummary}
-      controlsApi={accessibleControls}
-      dataTestId="scene-3d-neurons"
-      canStepItems={sceneData.neuronCount > 0}
-      canActivateItem={sceneData.neuronCount > 0}
-      activateLabel="Focus"
-      itemNoun="neuron"
+    <div
+      className="pointer-events-none absolute inset-0"
+      data-testid={stage ? 'scene-3d-neurons-overlay' : 'scene-3d-neurons'}
     >
-      {/* Isolated WebGL mount container */}
-      <div ref={containerRef} className="w-full h-full" />
-
-      {/* Graceful WebGL Context Loss Fallback */}
-      {contextLost && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#07090E]/95 text-xs font-mono text-[#94A3B8]">
-          WebGL context suspended — restoring stored matrix graph…
+      {!stage && (
+        <div className="sr-only" data-testid="accessible-3d-summary">
+          {accessibleSummary}
         </div>
       )}
 
@@ -1418,7 +1184,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
       {/* Top-Right Selected Neuron Circuit Inspector */}
       {selectedNode && pathTrace && (
-        <div className="absolute top-3 right-3 z-10 w-[276px] rounded bg-[#0B0F17]/95 border border-border-subtle text-[11px] font-mono text-[#E2E8F0] shadow-xl">
+        <div className="pointer-events-auto absolute top-3 right-3 z-10 w-[276px] rounded bg-[#0B0F17]/95 border border-border-subtle text-[11px] font-mono text-[#E2E8F0] shadow-xl">
           <div className="px-3 py-2 border-b border-border-subtle flex items-center justify-between gap-2">
             <div className="truncate">
               <div className="text-[#22D3EE] font-semibold truncate">
@@ -1562,7 +1328,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       )}
 
       {/* Compact Collapsible Bottom Control Dock (Zero Clipping at 1440×900, Zero Backdrop-Blur) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-20px)]">
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-20px)]">
         {!dockExpanded ? (
           <button
             type="button"
@@ -1775,6 +1541,6 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           </div>
         )}
       </div>
-    </Accessible3DViewport>
+    </div>
   );
 };
