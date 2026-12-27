@@ -27,6 +27,45 @@ export function pageStart(index: number, length: number): number {
   return Math.floor(Math.max(0, Math.min(index, length - 1)) / EDIT_BYTES) * EDIT_BYTES;
 }
 
+export type BinaryStackMode = 'Layers' | 'Tensors' | 'Experts';
+
+export function availableStackModes(hasExperts: boolean): readonly BinaryStackMode[] {
+  return hasExperts ? ['Layers', 'Tensors', 'Experts'] : ['Layers', 'Tensors'];
+}
+
+export function scopedByteLength(members: ReadonlyArray<{ byteLength: number }>): number {
+  return members.reduce((sum, member) => sum + member.byteLength, 0);
+}
+
+export interface SlicePagerBounds {
+  start: number;
+  end: number;
+  relStart: number;
+  relEnd: number;
+  relOffset: number;
+  sliceLength: number;
+}
+
+export function slicePagerBounds(offset: number, lower: number, length: number): SlicePagerBounds {
+  const sliceLength = Math.max(0, length - lower);
+  const relOffset = Math.max(0, Math.min(offset - lower, Math.max(0, sliceLength - 1)));
+  const relStart = pageStart(relOffset, sliceLength);
+  const start = lower + relStart;
+  const end = Math.min(length, start + EDIT_BYTES);
+  const relEnd = Math.max(relStart, end - 1 - lower);
+  return { start, end, relStart, relEnd, relOffset, sliceLength };
+}
+
+export function resolveRelativeByteOffset(
+  relativeByte: number, lower: number, length: number,
+): number | null {
+  const sliceLength = length - lower;
+  if (!Number.isInteger(relativeByte) || relativeByte < 0 || relativeByte >= sliceLength) {
+    return null;
+  }
+  return lower + relativeByte;
+}
+
 export function canFlipByte(
   index: number, length: number, blockBytes: number, locked: boolean,
 ) {
