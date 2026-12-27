@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Binary,
@@ -19,6 +19,11 @@ import {
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
+import { ActionButton } from './ui';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip } from './ui/ToggleChip';
 
 interface RightInspectorProps {
   tensor: TensorRecord | null;
@@ -70,7 +75,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onPromotePrecision,
   onRevertTensor,
 }) => {
+  const announce = useAnnounce();
+  const lastNonFiniteKeyRef = useRef<string | null>(null);
   const [tab, setTab] = useState<InspectorTab>('binary');
+  const inspectorTabs = useTabGroup();
   const [cellDraft, setCellDraft] = useState('0');
   const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
 
@@ -117,15 +125,36 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     setFieldDrafts(next);
   }, [blockInspection]);
 
+  useEffect(() => {
+    if (!ieee754 || (!ieee754.isNaN && !ieee754.isInf)) {
+      lastNonFiniteKeyRef.current = null;
+      return;
+    }
+    const key = `${tensor?.name ?? ''}:${selectedCell.row}:${selectedCell.col}:${ieee754.rawHex}`;
+    if (lastNonFiniteKeyRef.current !== key) {
+      lastNonFiniteKeyRef.current = key;
+      announce(
+        `Non-finite ${ieee754.isNaN ? 'NaN' : 'Infinity'} detected. Export guard will warn.`,
+        'assertive',
+      );
+    }
+  }, [ieee754, tensor?.name, selectedCell.row, selectedCell.col, announce]);
+
   if (!tensor) {
     return (
-      <aside className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex items-center justify-center p-6 text-xs text-text-muted font-mono">
+      <aside
+        id="studio-inspector"
+        tabIndex={-1}
+        aria-label="Tensor Inspector"
+        className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex items-center justify-center p-6 text-xs text-text-muted font-mono focus:outline-none"
+      >
+        <h2 className="sr-only">Tensor Inspector</h2>
         Select a tensor to open the Surgical Inspector.
       </aside>
     );
   }
 
-  if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto"><div className="text-[#F8FAFC] break-all">{tensor.name}</div><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
+  if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside id="studio-inspector" tabIndex={-1} aria-label="Tensor Inspector" data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto focus:outline-none"><h2 className="text-[#F8FAFC] break-all font-mono">{tensor.name}</h2><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
   const parseFiniteOr = (raw: string, fallback: number): number => {
     const trimmed = raw.trim();
     if (trimmed === '') return fallback;
@@ -157,34 +186,37 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   return (
     <aside
-      className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex flex-col overflow-hidden"
+      id="studio-inspector"
+      tabIndex={-1}
+      aria-label="Tensor Inspector"
+      className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex flex-col overflow-hidden focus:outline-none"
       data-testid="right-inspector"
     >
       {/* Active Tensor Header (zero-pill metadata) */}
       <div className="px-3.5 py-3 border-b border-border-subtle">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
+            <h2 className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
               {tensor.name}
-            </div>
+            </h2>
             <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
               <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
-              <span className="mx-1.5 text-text-muted">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>[{tensor.logicalShape.join('×')}]</span>
-              <span className="mx-1.5 text-text-muted">·</span>
+              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
               <span>{formatBytes(tensor.byteLength)}</span>
             </div>
           </div>
           {isModified && (
-            <button
-              type="button"
+            <ActionButton
+              variant="warning"
               onClick={() => onRevertTensor(tensor.name)}
-              className="shrink-0 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[#F59E0B] text-[10px] font-mono flex items-center gap-1"
+              className="shrink-0 text-[10px] font-mono gap-1"
               title="Revert all changes on this tensor"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
               Revert
-            </button>
+            </ActionButton>
           )}
         </div>
 
@@ -207,7 +239,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       outerIndex: Math.max(0, Math.min(outerCount - 1, Number(e.target.value) || 0)),
                     })
                   }
-                  className="w-14 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#10B981] text-center"
+                  className="w-14 min-h-6 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#10B981] text-center"
                 />
                 <span className="text-text-muted">/ {outerCount}</span>
               </div>
@@ -228,7 +260,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)), selectedCell.col)
               }
-              className="w-12 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 min-h-6 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
             <span className="text-text-muted">,</span>
             <input
@@ -240,7 +272,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 onSelectCell(selectedCell.row, Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)))
               }
-              className="w-12 bg-[#07090E] border border-border-subtle rounded px-1 py-0.5 text-[#22D3EE] text-center"
+              className="w-12 min-h-6 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[#22D3EE] text-center"
             />
           </div>
           <div className="text-right">
@@ -275,9 +307,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             >
               <span>
                 RMS <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
-                <span className="mx-1 text-text-muted">·</span>κ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>κ{' '}
                 <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
-                <span className="mx-1 text-text-muted">·</span>&gt;4σ{' '}
+                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>&gt;4σ{' '}
                 <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
               </span>
               <span className={`font-semibold ${stateColor}`}>{stateLabel}</span>
@@ -287,47 +319,56 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       </div>
 
       {/* Mode Tabs */}
-      <div className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-[11px] font-mono">
-        <button
-          type="button"
-          onClick={() => setTab('binary')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'binary'
+      <TabList
+        idPrefix={inspectorTabs.idPrefix}
+        ariaLabel="Tensor inspector modes"
+        activeId={tab}
+        onChange={setTab}
+        className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-[11px] font-mono"
+        items={[
+          {
+            id: 'binary',
+            label: (
+              <>
+                <Binary className="w-3.5 h-3.5" aria-hidden="true" />
+                Bit/Block
+              </>
+            ),
+          },
+          {
+            id: 'float',
+            label: (
+              <>
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                Float/Bulk
+              </>
+            ),
+          },
+          {
+            id: 'precision',
+            label: (
+              <>
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                Precision
+              </>
+            ),
+          },
+        ]}
+        tabClassName={(_item, active) =>
+          `py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
+            active
               ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
               : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <Binary className="w-3.5 h-3.5" />
-          Bit/Block
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('float')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'float'
-              ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          Float/Bulk
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('precision')}
-          className={`py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
-            tab === 'precision'
-              ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-              : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          Precision
-        </button>
-      </div>
+          }`
+        }
+      />
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <TabPanel
+        idPrefix={inspectorTabs.idPrefix}
+        tabId={tab}
+        className="flex-1 overflow-y-auto p-3.5 space-y-4"
+      >
         {isReadOnly && (
           <div className="p-2.5 rounded bg-[#141B29] border border-[#F59E0B]/40 text-[11px] text-[#FDE68A] font-mono">
             {tensor?.wmapTile?'Read-only .wmap topography snapshot (contains zero runnable weights). Editing controls are disabled.':'Read-only source. Editing controls are disabled.'}
@@ -347,17 +388,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {blockInspection && ieee754 && (
               <div className="space-y-3" data-testid="ieee754-bit-editor">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-[#94A3B8]">IEEE-754 {resolvedDtype} Layout</span>
+                  <h3 className="text-[#94A3B8] font-mono">IEEE-754 {resolvedDtype} Layout</h3>
                   <span className="text-[#22D3EE] tabular-nums">{ieee754.rawHex}</span>
                 </div>
 
                 {(ieee754.isNaN || ieee754.isInf) && (
-                  <div className="p-2 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-[11px] font-mono text-[#FDA4AF] flex items-center gap-2">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F43F5E]" />
+                  <InlineAlert
+                    severity="error"
+                    announceMode="none"
+                    className="p-2 text-[11px] font-mono flex items-center gap-2"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F43F5E]" aria-hidden="true" />
                     <span>
                       Non-finite {ieee754.isNaN ? 'NaN' : '±Infinity'} detected. Export guard will warn.
                     </span>
-                  </div>
+                  </InlineAlert>
                 )}
 
                 {/* Sign Bit */}
@@ -371,7 +416,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       className={`w-7 h-7 rounded font-mono text-xs font-semibold border transition-colors ${
                         ieee754.signBits[0] === 1
                           ? 'bg-[#F59E0B]/25 border-[#F59E0B] text-[#FDE68A]'
-                          : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:border-[#F59E0B]'
+                          : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#F59E0B]'
                       }`}
                       title="Toggle sign bit (MSB 0)"
                     >
@@ -395,7 +440,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         className={`w-6 h-7 rounded font-mono text-xs border transition-colors ${
                           bit === 1
                             ? 'bg-[#06B6D4]/25 border-[#06B6D4] text-[#22D3EE]'
-                            : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:border-[#06B6D4]'
+                            : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#06B6D4]'
                         }`}
                         title={`Toggle exponent bit #${1 + i}`}
                       >
@@ -422,7 +467,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           className={`w-6 h-6 rounded font-mono text-[11px] border transition-colors ${
                             bit === 1
                               ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]'
-                              : 'bg-[#141B29] border-border-subtle text-text-muted hover:border-[#94A3B8]'
+                              : 'bg-[#141B29] border-control-border text-text-muted hover:border-[#94A3B8]'
                           }`}
                           title={`Toggle mantissa bit #${msb}`}
                         >
@@ -464,8 +509,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
 
                 {/* Blast Radius Highlight Toggle */}
-                <button
-                  type="button"
+                <ToggleChip
+                  pressed={blastRadiusCoords.length > 0}
                   onClick={() =>
                     onSetBlastRadius(
                       blastRadiusCoords.length > 0 ? [] : blockInspection.blastRadiusCoords,
@@ -474,14 +519,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   className={`w-full py-1.5 px-2.5 rounded border text-[11px] font-mono flex items-center justify-center gap-1.5 transition-colors ${
                     blastRadiusCoords.length > 0
                       ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#FDE68A]'
-                      : 'bg-[#141B29] border-border-subtle text-[#CBD5E1] hover:border-[#F59E0B]/60'
+                      : 'bg-[#141B29] border-control-border text-[#CBD5E1] hover:border-[#F59E0B]/60'
                   }`}
                 >
-                  <Flame className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <Flame className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
                   {blastRadiusCoords.length > 0
                     ? `Clear Blast Radius (${blastRadiusCoords.length} weights)`
                     : `Highlight Block Blast Radius (${blockInspection.blastRadiusCoords.length} weights)`}
-                </button>
+                </ToggleChip>
 
                 {/* Editable Quantized Block Fields */}
                 <div className="space-y-2">
@@ -518,7 +563,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                                 setFieldDrafts((prev) => ({ ...prev, [field.id]: e.target.value }))
                               }
                               aria-label={`Edit ${field.name}`}
-                              className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                              className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
                             />
                             <button
                               type="button"
@@ -549,7 +594,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Single Cell Direct Float Edit */}
             <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-2">
               <div className="text-[11px] font-mono text-[#94A3B8] flex justify-between">
-                <span>Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</span>
+                <h3 className="font-mono">Direct Cell Value [{selectedCell.row}, {selectedCell.col}]</h3>
                 <span className="text-text-muted">Base {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):formatNumber(baselineVal,4)}</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -559,7 +604,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   value={cellDraft}
                   onChange={(e) => setCellDraft(e.target.value)}
                   aria-label="Direct cell float value"
-                  className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#06B6D4]"
+                  className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
                 />
                 <button
                   type="button"
@@ -580,9 +625,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Active Slice Coordinates */}
             <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-[#94A3B8]">Slice Bounds</span>
-                <button
-                  type="button"
+                <h3 className="text-[#94A3B8] font-mono">Slice Bounds</h3>
+                <ActionButton
+                  variant="ghost"
                   onClick={() =>
                     onSelectRegion({
                       rowStart: 0,
@@ -592,10 +637,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       outerIndex: selectedRegion.outerIndex,
                     })
                   }
-                  className="text-[10px] text-[#22D3EE] hover:underline"
+                  className="px-1.5 text-[10px] font-mono text-[#22D3EE] hover:underline"
                 >
                   Full Matrix
-                </button>
+                </ActionButton>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <label className="space-y-1">
@@ -608,7 +653,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, rowStart: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -621,7 +666,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, rowEnd: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -634,7 +679,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, colStart: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
                 <label className="space-y-1">
@@ -647,7 +692,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     onChange={(e) =>
                       onSelectRegion({ ...selectedRegion, colEnd: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
                     }
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
                   />
                 </label>
               </div>
@@ -656,12 +701,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Bulk Math Operations */}
             <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-2.5">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-[#F8FAFC] font-medium">Bulk Math Transform</span>
+                <h3 className="text-[#F8FAFC] font-medium font-mono">Bulk Math Transform</h3>
                 <select
                   aria-label="Bulk operation scope"
                   value={bulkScope}
                   onChange={(e) => setBulkScope(e.target.value as 'slice' | 'tensor')}
-                  className="bg-[#07090E] border border-border-subtle rounded px-1.5 py-0.5 text-[10px] text-[#22D3EE]"
+                  className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] text-[#22D3EE]"
                 >
                   <option value="tensor">Full Tensor</option>
                   <option value="slice">Active Slice</option>
@@ -672,7 +717,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 aria-label="Bulk mathematical operation"
                 value={bulkKind}
                 onChange={(e) => setBulkKind(e.target.value as BulkOpSpec['kind'])}
-                className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
+                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
               >
                 <option value="scale">Scale (w × factor)</option>
                 <option value="shift">Shift (w + delta)</option>
@@ -691,7 +736,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.05"
                     value={bulkFactor}
                     onChange={(e) => setBulkFactor(e.target.value)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -703,7 +748,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.005"
                     value={bulkDelta}
                     onChange={(e) => setBulkDelta(e.target.value)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -716,7 +761,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.05"
                       value={bulkClampMin}
                       onChange={(e) => setBulkClampMin(e.target.value)}
-                      className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                   <label className="space-y-1">
@@ -726,7 +771,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.05"
                       value={bulkClampMax}
                       onChange={(e) => setBulkClampMax(e.target.value)}
-                      className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                 </div>
@@ -740,7 +785,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     min="0"
                     value={bulkPruneThresh}
                     onChange={(e) => setBulkPruneThresh(e.target.value)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -753,7 +798,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     max="99"
                     value={bulkPrunePct}
                     onChange={(e) => setBulkPrunePct(e.target.value)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -766,7 +811,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       step="0.005"
                       value={bulkNoiseSigma}
                       onChange={(e) => setBulkNoiseSigma(e.target.value)}
-                      className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                   <label className="space-y-1">
@@ -775,7 +820,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       type="number"
                       value={bulkNoiseSeed}
                       onChange={(e) => setBulkNoiseSeed(e.target.value)}
-                      className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                     />
                   </label>
                 </div>
@@ -788,7 +833,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     step="0.01"
                     value={bulkSetVal}
                     onChange={(e) => setBulkSetVal(e.target.value)}
-                    className="w-full bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
                   />
                 </label>
               )}
@@ -809,10 +854,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {tab === 'precision' && (
           <div className="space-y-4">
             <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-                <Sparkles className="w-3.5 h-3.5 text-[#06B6D4]" />
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                <Sparkles className="w-3.5 h-3.5 text-[#06B6D4]" aria-hidden="true" />
                 Mode 3: Precision Promotion
-              </div>
+              </h3>
               <p className="text-[11px] text-[#94A3B8] leading-relaxed">
                 Promote this quantized tensor to higher precision before surgical edits so streaming export writes exact float values without block re-quantization drift.
               </p>
@@ -826,7 +871,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     className={`py-1.5 rounded font-mono text-xs border transition-colors ${
                       resolvedDtype === target
                         ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                        : 'bg-[#07090E] border-border-subtle text-[#E2E8F0] hover:border-[#06B6D4] disabled:opacity-40'
+                        : 'bg-[#07090E] border-control-border text-[#E2E8F0] hover:border-[#06B6D4] disabled:opacity-40'
                     }`}
                   >
                     → {target}
@@ -837,7 +882,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
             {stats && (
               <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-1.5 text-[11px] font-mono tabular-nums">
-                <div className="text-[#94A3B8] font-semibold mb-1">Tensor Telemetry</div>
+                <h3 className="text-[#94A3B8] font-semibold font-mono mb-1">Tensor Telemetry</h3>
                 <div className="flex justify-between">
                   <span className="text-text-muted">RMS / L2</span>
                   <span className="text-[#E2E8F0]">
@@ -863,9 +908,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
             {blockInspection && (
               <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                <h3 className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                   Raw Block Bytes (Hex)
-                </div>
+                </h3>
                 <div className="font-mono text-[10px] text-[#94A3B8] break-all leading-relaxed bg-[#07090E] p-2 rounded border border-border-subtle max-h-32 overflow-y-auto">
                   {Array.from(blockInspection.blockBytes.subarray(0, 64))
                     .map((b) => b.toString(16).padStart(2, '0'))
@@ -876,7 +921,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             )}
           </div>
         )}
-      </div>
+      </TabPanel>
     </aside>
   );
 };

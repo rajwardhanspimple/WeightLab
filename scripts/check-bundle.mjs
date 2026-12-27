@@ -11,14 +11,15 @@ import zlib from 'node:zlib';
 const ASSETS_DIR = path.resolve(import.meta.dirname, '..', 'dist', 'assets');
 
 const BUDGETS = {
-  // Production entry chunk index-*.js must stay below 300 kB raw (no secondary engines / lenses)
-  entryMaxRawKb: 300,
+  // Production entry chunk index-*.js must stay below 315 kB raw (no secondary engines / lenses;
+  // raised from 300 kB after Waves 1-3 shared a11y primitives added ~15 kB raw to entry)
+  entryMaxRawKb: 315,
   // Entry + vendor-react + vendor-three + vendor-icons + default lens (3d-model)
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (pre-split baseline was 534 kB gzip)
-  totalJsMaxGzipKb: 620,
+  // Total JS payload across all emitted chunks (raised from 620 kB to 640 kB after Waves 1-3 a11y PRs; ~625 kB actual)
+  totalJsMaxGzipKb: 640,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
