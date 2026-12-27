@@ -32,6 +32,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { formatBytes } from '../core/colormaps';
+import { computeScrollTopForIndex, computeVirtualWindow } from '../core/virtualList';
 import { SelectableRosterRow } from './a11y/SelectableRosterRow';
 import { ModalDialog } from './ModalDialog';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
@@ -66,6 +67,145 @@ import { Scene3DMoE } from './Scene3DMoE';
 import { FormField } from './ui/FormField';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+
+const ROSTER_ROW_H = 32;
+function VirtualizedExpertRoster({
+  entries,
+  layerIndex,
+  selectedExpert,
+  resetKey,
+  onSelectExpert,
+  onCopyExpertBinary,
+}: {
+  entries: {
+    e: number;
+    score: number;
+    isTopK: boolean;
+    status?: string;
+    byteDiffPct?: number;
+    qualityScore?: number | null;
+    grade?: string;
+  }[];
+  layerIndex: number;
+  selectedExpert: number;
+  resetKey: string;
+  onSelectExpert: (layerIndex: number, expertIndex: number) => void;
+  onCopyExpertBinary: (layerIndex: number, expertIndex: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [vh, setVh] = useState(448);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      if (el.clientHeight > 0) setVh(el.clientHeight);
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [resetKey]);
+
+  useEffect(() => {
+    const el = ref.current;
+    const idx = entries.findIndex((x) => x.e === selectedExpert);
+    if (idx < 0) return;
+    const next = computeScrollTopForIndex(idx, entries.length, ROSTER_ROW_H, el ? el.scrollTop : scrollTop, el?.clientHeight || vh);
+    if (next !== null) {
+      if (el) el.scrollTop = next;
+      setScrollTop(next);
+    }
+  }, [selectedExpert, layerIndex, entries, vh]);
+
+  const win = computeVirtualWindow(entries.length, ROSTER_ROW_H, scrollTop, vh, 5);
+  return (
+    <div
+      ref={ref}
+      role="list"
+      aria-label="All experts roster"
+      data-testid="moe-virtual-roster"
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      className="max-h-[min(60vh,480px)] overflow-y-auto border border-border-subtle rounded bg-surface-deep"
+    >
+      {entries.length === 0 ? (
+        <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
+      ) : (
+        <>
+          {win.topSpacerHeight > 0 && <div aria-hidden="true" role="presentation" style={{ height: win.topSpacerHeight }} />}
+          {entries.slice(win.startIndex, win.endIndex).map((item, offset) => {
+            const isSel = item.e === selectedExpert;
+            const statusText = item.status
+              ? item.byteDiffPct !== undefined
+                ? `delta ${item.byteDiffPct.toFixed(0)} percent`
+                : item.status
+              : item.isTopK
+                ? 'Top-K'
+                : '';
+            return (
+              <SelectableRosterRow
+                key={item.e}
+                selected={isSel}
+                ariaPosInSet={win.startIndex + offset + 1}
+                ariaSetSize={entries.length}
+                style={{ height: ROSTER_ROW_H }}
+                onSelect={() => onSelectExpert(layerIndex, item.e)}
+                selectAriaLabel={`Select layer ${layerIndex} expert E${item.e}${item.qualityScore != null ? `, quality ${item.qualityScore}` : ''}${statusText ? `, ${statusText}` : ''}`}
+                className={`box-border border-b border-border-subtle px-2 text-xs font-mono ${isSel ? 'bg-accent-cyan/15 text-text-bright' : 'hover:bg-surface-elevated text-text-on-tint'}`}
+                selectButtonClassName="px-0.5 py-0.5"
+                actions={
+                  <button
+                    type="button"
+                    aria-label={`Copy layer ${layerIndex} expert E${item.e} binary`}
+                    title={`Copy L${layerIndex}·E${item.e} binary`}
+                    onClick={() => onCopyExpertBinary(layerIndex, item.e)}
+                    className="p-1 rounded hover:bg-surface-hover text-text-muted hover:text-accent-cyan-bright cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright"
+                  >
+                    <ClipboardCopy className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                }
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`tabular-nums w-9 ${isSel ? 'text-accent-cyan-bright font-bold' : ''}`}>E{item.e}</span>
+                  <div className="w-12 h-1.5 rounded-full bg-surface-hover overflow-hidden shrink-0" aria-hidden="true">
+                    <div
+                      className={`h-full ${item.status === 'cross_arch_mixed' ? 'bg-accent-violet' : item.status === 'pasted' ? 'bg-accent-violet' : item.status === 'edited' ? 'bg-accent-amber' : item.status === 'ablated' ? 'bg-status-hazard' : item.isTopK ? 'bg-status-nominal-bright' : 'bg-accent-sky/60'}`}
+                      style={{ width: `${Math.max(4, Math.min(100, item.score * 100))}%` }}
+                    />
+                  </div>
+                  {item.qualityScore != null ? (
+                    <span className={`text-[10px] tabular-nums ${item.grade === 'best' ? 'text-status-nominal-bright' : item.grade === 'degrading' ? 'text-status-hazard-soft' : 'text-text-muted'}`}>
+                      Q{item.qualityScore}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] tabular-nums text-text-muted">n-a</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {item.status ? (
+                    <span className="text-[10px] uppercase text-accent-amber-soft tabular-nums">
+                      {item.byteDiffPct !== undefined ? `Δ${item.byteDiffPct.toFixed(0)}%` : item.status}
+                    </span>
+                  ) : item.isTopK ? (
+                    <span className="text-[10px] text-status-nominal-bright">Top-K</span>
+                  ) : null}
+                </div>
+              </SelectableRosterRow>
+            );
+          })}
+          {win.bottomSpacerHeight > 0 && <div aria-hidden="true" role="presentation" style={{ height: win.bottomSpacerHeight }} />}
+        </>
+      )}
+    </div>
+  );
+}
 
 interface MoEWorkspaceProps {
   store: WeightLabStore;
@@ -134,7 +274,7 @@ const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: st
   {
     id: 'coupled_svd_procrustes',
     label: 'Coupled SwiGLU + Tap-Fold Sign Align',
-    note: 'Deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. (Id is historical, kept for saved strategies — not an SVD/Procrustes solve.)',
+    note: '4-tap stride fold of paired (gate, up, down) neurons with coupled sign alignment & RMS match (legacy id; not SVD/Procrustes).',
   },
   {
     id: 'ties_sign_consensus',
@@ -663,12 +803,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               className="border-b-0 pb-0 items-start"
               subtitle={
                 <span className="block max-w-3xl">
-                  Current checkpoint <span className="font-mono text-text-primary">{model?.fileName}</span> is a dense
-                  architecture without routed expert tensors. Stream real open-weight NVFP4 SafeTensors checkpoints
-                  directly from Hugging Face Hub via HTTP Range requests (DeepSeek-V4.1-Flash, Kimi-K3.1-Pro, GLM-5.3,
-                  Qwen4-35B-A3B, Amazon Ergo-1.0) or open any local checkpoint. Note: GLM-5.4 weights are not yet
-                  publicly released on Hugging Face, so <span className="font-mono text-text-on-tint">nvidia/GLM-5.3-NVFP4</span>{' '}
-                  is connected as the newest open GLM-5 NVFP4 release.
+                  <span className="font-mono text-text-primary">{model?.fileName}</span> is dense (no routed experts). Stream
+                  open NVFP4 SafeTensors from Hugging Face via HTTP Range or open a local checkpoint (
+                  <span className="font-mono text-text-on-tint">nvidia/GLM-5.3-NVFP4</span> is connected while GLM-5.4 is
+                  unreleased).
                 </span>
               }
               actions={<Cpu className="w-5 h-5 text-accent-cyan shrink-0 mt-0.5" aria-hidden="true" />}
@@ -801,9 +939,16 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   const maxLayer = moeArchitecture.layers[moeArchitecture.layers.length - 1]?.layerIndex ?? 0;
   const changedCount = modifiedExperts.size;
   const activeBridgeMeta = ALIGNMENT_BRIDGES.find((b) => b.id === alignmentMethod) ?? ALIGNMENT_BRIDGES[0];
+  const editDisabled = selectedEditProjs.length === 0 || Boolean(busyLabel);
+  const runExpertEdit = (label: string, op: Parameters<typeof editMoeExpert>[3]) =>
+    void runAsyncAction(label, () => editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, op));
+  const numInputCls =
+    'flex-1 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums';
+  const transformBtnCls =
+    'inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-medium text-text-primary disabled:opacity-40 cursor-pointer';
 
   return (
-    <div className="flex-1 min-w-0 flex overflow-hidden bg-obsidian relative">
+    <div className="flex-1 min-w-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-obsidian relative">
       <input
         ref={fileInputRef}
         type="file"
@@ -814,10 +959,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
       />
 
       {/* Left/Center Main Column: Compact MoE Switcher Strip + 3D All-Experts Canvas */}
-      <section className="flex-1 min-w-0 flex flex-col overflow-hidden">
+      <section className="min-w-0 flex flex-col shrink-0 lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:shrink">
         <WorkspaceHeader visuallyHidden title="Mixture of Experts 3D Studio" />
-        <div className="h-11 shrink-0 px-3.5 border-b border-border-subtle bg-surface flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="min-h-11 h-auto py-1.5 shrink-0 px-3.5 border-b border-border-subtle bg-surface flex flex-wrap items-center justify-between gap-2 lg:h-11 lg:py-0 lg:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 lg:flex-nowrap">
             <label htmlFor="moe-model-select" className="text-[11px] font-mono text-text-muted shrink-0">
               Active MoE
             </label>
@@ -828,7 +973,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 const val = e.target.value;
                 if (val !== 'custom') switchDemo(val as DemoModelId);
               }}
-              className="bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright focus:border-accent-cyan max-w-[270px]"
+              className="bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright focus:border-accent-cyan min-w-0 max-w-full sm:max-w-[270px]"
             >
               {moePresets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -861,7 +1006,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:shrink-0">
             {moeClipboard && (
               <button
                 type="button"
@@ -886,7 +1031,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 setPanelTab('roster');
                 setRosterFilter(changedCount > 0 ? 'changed' : 'all');
               }}
-              title="Highlight experts with binary weight changes vs. original base"
+              title="Highlight experts changed vs. base"
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
                 changedCount > 0
                   ? 'bg-accent-amber/15 border-accent-amber/55 text-accent-amber-soft hover:bg-accent-amber/25'
@@ -902,7 +1047,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               type="button"
               onClick={() => setPanelTab('moex')}
               data-testid="btn-topbar-open-moex"
-              title="Extract MoE experts losslessly into standalone .moex archives"
+              title="Extract experts to .moex archives"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-status-nominal/15 hover:bg-status-nominal/25 border border-status-nominal/50 text-status-nominal-bright text-[11px] font-mono font-semibold transition-colors cursor-pointer"
             >
               <Archive className="w-3.5 h-3.5" aria-hidden="true" />
@@ -943,22 +1088,24 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
         </div>
 
         {/* 3D All-Experts Viewport */}
-        <Scene3DMoE
-          architecture={moeArchitecture}
-          selectedLayer={selectedLayer}
-          selectedExpert={selectedExpert}
-          modifiedExperts={modifiedExperts}
-          expertBinaryDiffs={expertBinaryDiffs}
-          healthReport={moeHealthReport}
-          colorMode={colorMode}
-          onColorModeChange={setColorMode}
-          editRevision={journal.length + hydrationRevision}
-          onSelectExpert={handleSelectExpert}
-        />
+        <div className="relative flex flex-col min-h-[300px] h-[42dvh] shrink-0 lg:flex-1 lg:h-auto lg:min-h-0 lg:shrink">
+          <Scene3DMoE
+            architecture={moeArchitecture}
+            selectedLayer={selectedLayer}
+            selectedExpert={selectedExpert}
+            modifiedExperts={modifiedExperts}
+            expertBinaryDiffs={expertBinaryDiffs}
+            healthReport={moeHealthReport}
+            colorMode={colorMode}
+            onColorModeChange={setColorMode}
+            editRevision={journal.length + hydrationRevision}
+            onSelectExpert={handleSelectExpert}
+          />
+        </div>
       </section>
 
       {/* Right Docked MoE Surgical Editor, Cross-Arch Mixer, Strategy Builder, Profile, Evaluator & Health */}
-      <aside aria-label="MoE Expert Inspector" className="w-[488px] shrink-0 border-l border-border-subtle bg-surface flex flex-col overflow-hidden">
+      <aside aria-label="MoE Expert Inspector" className="w-full max-w-full border-t border-border-subtle bg-surface flex flex-col lg:w-[488px] lg:shrink-0 lg:border-t-0 lg:border-l lg:overflow-hidden">
         {/* Selected Expert Header */}
         <div className="px-4 py-3 border-b border-border-subtle bg-surface-deep">
           <div className="flex items-center justify-between gap-2">
@@ -1141,7 +1288,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
             setPanelTab(nextTab);
             if (nextTab === 'health') setColorMode('health');
           }}
-          className="flex items-stretch justify-between border-b border-border-subtle bg-surface text-[10.5px] font-medium"
+          className="grid grid-cols-4 lg:flex lg:flex-nowrap items-stretch justify-between border-b border-border-subtle bg-surface text-[10.5px] font-medium"
           items={(
             [
               { id: 'edit', label: 'Edit', title: 'Direct Binary Expert Editor', icon: Sliders },
@@ -1168,7 +1315,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
             };
           })}
           tabClassName={(_item, active) =>
-            `flex-auto py-2.5 px-1 flex items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            `min-w-0 lg:flex-auto py-2.5 px-1 flex items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap lg:shrink-0 ${
               active
                 ? 'border-accent-cyan text-text-bright bg-surface-elevated/60'
                 : 'border-transparent text-text-muted hover:text-text-primary'
@@ -1253,61 +1400,38 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 </div>
 
                 {/* Quick Surgical Presets */}
-                <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px] font-mono">
                   <ChipButton
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
-                    onClick={() =>
-                      void runAsyncAction('Dampening expert ×0.75…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 0.75 }),
-                      )
-                    }
+                    disabled={editDisabled}
+                    onClick={() => runExpertEdit('Dampening expert ×0.75…', { kind: 'scale', factor: 0.75 })}
                     className="px-1 text-text-on-tint hover:text-text-bright"
                   >
                     ×0.75
                   </ChipButton>
                   <ChipButton
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
-                    onClick={() =>
-                      void runAsyncAction('Boosting expert ×1.25…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor: 1.25 }),
-                      )
-                    }
+                    disabled={editDisabled}
+                    onClick={() => runExpertEdit('Boosting expert ×1.25…', { kind: 'scale', factor: 1.25 })}
                     className="px-1 text-accent-cyan-bright"
                   >
                     ×1.25
                   </ChipButton>
                   <ChipButton
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
-                    onClick={() =>
-                      void runAsyncAction('Pruning bottom 20% weights…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, {
-                          kind: 'prune_percent',
-                          percent: 20,
-                        }),
-                      )
-                    }
+                    disabled={editDisabled}
+                    onClick={() => runExpertEdit('Pruning bottom 20% weights…', { kind: 'prune_percent', percent: 20 })}
                     className="px-1 text-accent-amber-soft"
                   >
                     Prune 20%
                   </ChipButton>
                   <ChipButton
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
-                    onClick={() =>
-                      void runAsyncAction('Clamping outliers ±0.5…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, {
-                          kind: 'clamp',
-                          min: -0.5,
-                          max: 0.5,
-                        }),
-                      )
-                    }
+                    disabled={editDisabled}
+                    onClick={() => runExpertEdit('Clamping outliers ±0.5…', { kind: 'clamp', min: -0.5, max: 0.5 })}
                     className="px-1 text-text-on-tint hover:text-text-bright"
                   >
                     Clamp ±0.5
                   </ChipButton>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-mono text-text-on-tint w-20 shrink-0">Scale ×</span>
                   <input
                     type="number"
@@ -1315,17 +1439,14 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={scaleFactor}
                     onChange={(e) => setScaleFactor(e.target.value)}
                     aria-label="Scale factor"
-                    className="flex-1 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
+                    className={numInputCls}
                   />
                   <button
                     type="button"
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
+                    disabled={editDisabled}
                     onClick={() => {
                       const factor = Number.parseFloat(scaleFactor);
-                      if (!Number.isFinite(factor)) return;
-                      void runAsyncAction('Applying expert scale…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'scale', factor }),
-                      );
+                      if (Number.isFinite(factor)) runExpertEdit('Applying expert scale…', { kind: 'scale', factor });
                     }}
                     className="px-3 py-1 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold disabled:opacity-40 cursor-pointer"
                   >
@@ -1333,7 +1454,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-mono text-text-on-tint w-20 shrink-0">Prune %</span>
                   <input
                     type="number"
@@ -1343,29 +1464,23 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={prunePercent}
                     onChange={(e) => setPrunePercent(e.target.value)}
                     aria-label="Prune bottom percent"
-                    className="flex-1 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
+                    className={numInputCls}
                   />
                   <button
                     type="button"
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
+                    disabled={editDisabled}
                     onClick={() => {
                       const pct = Number.parseFloat(prunePercent);
-                      if (!Number.isFinite(pct)) return;
-                      void runAsyncAction('Pruning expert weights…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, {
-                          kind: 'prune_percent',
-                          percent: pct,
-                        }),
-                      );
+                      if (Number.isFinite(pct)) runExpertEdit('Pruning expert weights…', { kind: 'prune_percent', percent: pct });
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-medium text-text-primary disabled:opacity-40 cursor-pointer"
+                    className={transformBtnCls}
                   >
                     <Scissors className="w-3 h-3 text-accent-amber" aria-hidden="true" />
                     <span>Prune</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-mono text-text-on-tint w-20 shrink-0">Clamp ±</span>
                   <input
                     type="number"
@@ -1374,29 +1489,22 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={clampLimit}
                     onChange={(e) => setClampLimit(e.target.value)}
                     aria-label="Clamp absolute limit"
-                    className="flex-1 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
+                    className={numInputCls}
                   />
                   <button
                     type="button"
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
+                    disabled={editDisabled}
                     onClick={() => {
                       const lim = Math.abs(Number.parseFloat(clampLimit));
-                      if (!Number.isFinite(lim) || lim <= 0) return;
-                      void runAsyncAction('Clamping expert weights…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, {
-                          kind: 'clamp',
-                          min: -lim,
-                          max: lim,
-                        }),
-                      );
+                      if (Number.isFinite(lim) && lim > 0) runExpertEdit('Clamping expert weights…', { kind: 'clamp', min: -lim, max: lim });
                     }}
-                    className="px-2.5 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-medium text-text-primary disabled:opacity-40 cursor-pointer"
+                    className={transformBtnCls}
                   >
                     Clamp
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-mono text-text-on-tint w-20 shrink-0">Noise σ</span>
                   <input
                     type="number"
@@ -1405,23 +1513,22 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     value={noiseSigma}
                     onChange={(e) => setNoiseSigma(e.target.value)}
                     aria-label="Gaussian noise sigma"
-                    className="flex-1 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
+                    className={numInputCls}
                   />
                   <button
                     type="button"
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
+                    disabled={editDisabled}
                     onClick={() => {
                       const sigma = Number.parseFloat(noiseSigma);
-                      if (!Number.isFinite(sigma) || sigma <= 0) return;
-                      void runAsyncAction('Injecting expert noise…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, {
+                      if (Number.isFinite(sigma) && sigma > 0) {
+                        runExpertEdit('Injecting expert noise…', {
                           kind: 'gaussian_noise',
                           sigma,
                           seed: selectedLayer * 1009 + selectedExpert * 37 + 17,
-                        }),
-                      );
+                        });
+                      }
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-xs font-medium text-text-primary disabled:opacity-40 cursor-pointer"
+                    className={transformBtnCls}
                   >
                     <Sparkles className="w-3 h-3 text-accent-cyan-bright" aria-hidden="true" />
                     <span>Noise</span>
@@ -1431,12 +1538,8 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
-                    disabled={selectedEditProjs.length === 0 || Boolean(busyLabel)}
-                    onClick={() =>
-                      void runAsyncAction('Zero-ablating expert…', () =>
-                        editMoeExpert(selectedLayer, selectedExpert, selectedEditProjs, { kind: 'ablate' }),
-                      )
-                    }
+                    disabled={editDisabled}
+                    onClick={() => runExpertEdit('Zero-ablating expert…', { kind: 'ablate' })}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-status-hazard/15 hover:bg-status-hazard/25 border border-status-hazard/45 text-xs font-medium text-status-hazard-soft disabled:opacity-40 cursor-pointer"
                   >
                     <ZapOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1482,7 +1585,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 {hexPreview ? (
                   <ToggleGroup
                     ariaLabel="First 32 bytes of expert slice"
-                    className="grid grid-cols-8 gap-1 p-2 rounded bg-obsidian border border-border-subtle font-mono text-[10px] tabular-nums"
+                    className="grid grid-cols-8 gap-1 p-2 rounded bg-obsidian border border-border-subtle font-mono text-[10px] tabular-nums min-w-0"
                   >
                     {Array.from(hexPreview.subarray(0, 32)).map((b, idx) => {
                       const selectedByte = Number.parseInt(hexPatchByteIdx, 10) === idx;
@@ -1495,7 +1598,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                             setHexPatchByteIdx(String(idx));
                             setHexPatchValue(hex);
                           }}
-                          className={`py-0.5 rounded text-center cursor-pointer ${
+                          className={`min-w-0 py-0.5 rounded text-center cursor-pointer ${
                             selectedByte
                               ?'bg-accent-cyan text-text-inverse font-bold'
                               : 'text-text-on-tint hover:bg-surface-hover'
@@ -1514,7 +1617,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <input
                     type="number"
                     min={0}
@@ -1522,9 +1625,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     onChange={(e) => setHexPatchByteIdx(e.target.value)}
                     aria-label="Byte index inside expert slice"
                     placeholder="Byte #"
-                    className="w-20 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
+                    className="w-20 min-w-0 bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
                   />
-                  <div className="control-shell flex items-center flex-1 bg-surface-elevated border rounded px-2 py-1">
+                  <div className="control-shell flex items-center flex-1 min-w-0 bg-surface-elevated border rounded px-2 py-1">
                     <span className="text-[11px] font-mono text-text-muted mr-1">0x</span>
                     <input
                       type="text"
@@ -2456,103 +2559,18 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 ))}
               </ToggleGroup>
 
-              <div
-                role="list"
-                aria-label="All experts roster"
-                className="divide-y divide-border-subtle border border-border-subtle rounded bg-surface-deep"
-              >
-                {rosterEntries.length === 0 ? (
-                  <div className="p-4 text-center text-xs font-mono text-text-muted">No experts match filter.</div>
-                ) : (
-                  rosterEntries.map((item) => {
-                    const isSel = item.e === selectedExpert;
-                    const statusText = item.status
-                      ? item.byteDiffPct !== undefined
-                        ? `delta ${item.byteDiffPct.toFixed(0)} percent`
-                        : item.status
-                      : item.isTopK
-                        ? 'Top-K'
-                        : '';
-                    const selectLabel = `Select layer ${activeLayerRec.layerIndex} expert E${item.e}${item.qualityScore != null ? `, quality ${item.qualityScore}` : ''}${statusText ? `, ${statusText}` : ''}`;
-                    return (
-                      <SelectableRosterRow
-                        key={item.e}
-                        selected={isSel}
-                        onSelect={() => handleSelectExpert(activeLayerRec.layerIndex, item.e)}
-                        selectAriaLabel={selectLabel}
-                        className={`px-2 py-1 text-xs font-mono ${
-                          isSel ? 'bg-accent-cyan/15 text-text-bright' : 'hover:bg-surface-elevated text-text-on-tint'
-                        }`}
-                        selectButtonClassName="px-0.5 py-0.5"
-                        actions={
-                          <button
-                            type="button"
-                            aria-label={`Copy layer ${activeLayerRec.layerIndex} expert E${item.e} binary`}
-                            title={`Copy L${activeLayerRec.layerIndex}·E${item.e} binary`}
-                            onClick={() => {
-                              void runAsyncAction('Copying expert binary…', () =>
-                                copyMoeExpertBinary(activeLayerRec.layerIndex, item.e),
-                              );
-                            }}
-                            className="p-1 rounded hover:bg-surface-hover text-text-muted hover:text-accent-cyan-bright cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright"
-                          >
-                            <ClipboardCopy className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                        }
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={`tabular-nums w-9 ${isSel ?'text-accent-cyan-bright font-bold' : ''}`}>
-                            E{item.e}
-                          </span>
-                          <div className="w-12 h-1.5 rounded-full bg-surface-hover overflow-hidden shrink-0" aria-hidden="true">
-                            <div
-                              className={`h-full ${
-                                item.status ==='cross_arch_mixed'
-                                  ? 'bg-accent-violet'
-                                  : item.status === 'pasted'
-                                    ? 'bg-accent-violet'
-                                    : item.status === 'edited'
-                                      ? 'bg-accent-amber'
-                                      : item.status === 'ablated'
-                                        ? 'bg-status-hazard'
-                                        : item.isTopK
-                                          ? 'bg-status-nominal-bright'
-                                          : 'bg-accent-sky/60'
-                              }`}
-                              style={{ width: `${Math.max(4, Math.min(100, item.score * 100))}%` }}
-                            />
-                          </div>
-                          {item.qualityScore != null ? (
-                            <span
-                              className={`text-[10px] tabular-nums ${
-                                item.grade ==='best'
-                                  ? 'text-status-nominal-bright'
-                                  : item.grade === 'degrading'
-                                    ? 'text-status-hazard-soft'
-                                    : 'text-text-muted'
-                              }`}
-                            >
-                              Q{item.qualityScore}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] tabular-nums text-text-muted">n-a</span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {item.status ? (
-                            <span className="text-[10px] uppercase text-accent-amber-soft tabular-nums">
-                              {item.byteDiffPct !== undefined ? `Δ${item.byteDiffPct.toFixed(0)}%` : item.status}
-                            </span>
-                          ) : item.isTopK ? (
-                            <span className="text-[10px] text-status-nominal-bright">Top-K</span>
-                          ) : null}
-                        </div>
-                      </SelectableRosterRow>
-                    );
-                  })
-                )}
-              </div>
+              <VirtualizedExpertRoster
+                entries={rosterEntries}
+                layerIndex={activeLayerRec.layerIndex}
+                selectedExpert={selectedExpert}
+                resetKey={`${activeLayerRec.layerIndex}|${rosterFilter}|${rosterSearch}|${rosterSort}`}
+                onSelectExpert={handleSelectExpert}
+                onCopyExpertBinary={(layerIdx, expertIdx) => {
+                  void runAsyncAction('Copying expert binary…', () =>
+                    copyMoeExpertBinary(layerIdx, expertIdx),
+                  );
+                }}
+              />
             </div>
           )}
         </TabPanel>
