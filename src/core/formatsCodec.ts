@@ -57,6 +57,18 @@ export function validateShardPaths(weightMap: Record<string, string>): { valid: 
   return { valid: true };
 }
 
+export interface ParseSafetensorsOptions {
+  skipGraph?: boolean;
+  buildGraph?: typeof buildInferredArchitectureGraph;
+}
+
+export interface ParseShardedSafetensorsOptions {
+  concurrency?: number;
+  buildGraph?: typeof buildInferredArchitectureGraph;
+}
+
+const DEFAULT_SHARD_PARSE_CONCURRENCY = 6;
+
 function parseSafetensorsHeaderInternal(
   headerBytes: Uint8Array,
   headerLen: number,
@@ -64,6 +76,7 @@ function parseSafetensorsHeaderInternal(
   fileName: string,
   fullBytes?: Uint8Array,
   source?: ByteSliceSource,
+  options?: ParseSafetensorsOptions,
 ): UnifiedModel {
   const headerText = TEXT_DECODER.decode(headerBytes);
   const parsed = JSON.parse(headerText) as Record<string, unknown>;
@@ -193,7 +206,9 @@ function parseSafetensorsHeaderInternal(
     metadata,
     tensors,
     byteMapSegments,
-    graph: buildInferredArchitectureGraph(tensors),
+    graph: options?.skipGraph
+      ? { nodes: [], edges: [] }
+      : (options?.buildGraph ?? buildInferredArchitectureGraph)(tensors),
     totalParams,
     isDiskBacked,
     sourceFiles: source ? [{ name: fileName, size: totalFileSize, source }] : undefined,
@@ -232,7 +247,11 @@ export function parseSafetensors(buffer: ArrayBuffer | Uint8Array, fileName: str
 /**
  * Zero-RAM streaming SafeTensors parser: reads ONLY 8-byte header length + JSON manifest.
  */
-export async function parseSafetensorsStreaming(source: ByteSliceSource, fileName: string): Promise<UnifiedModel> {
+export async function parseSafetensorsStreaming(
+  source: ByteSliceSource,
+  fileName: string,
+  options?: ParseSafetensorsOptions,
+): Promise<UnifiedModel> {
   if (source.size < 10) {
     throw new Error('File too small to be a valid SafeTensors checkpoint');
   }
@@ -250,7 +269,7 @@ export async function parseSafetensorsStreaming(source: ByteSliceSource, fileNam
     throw new Error('Invalid SafeTensors header: byte 8 must be "{" (0x7B)');
   }
   const headerBytes = await source.readSlice(8, 8 + headerLen);
-  return parseSafetensorsHeaderInternal(headerBytes, headerLen, source.size, fileName, undefined, source);
+  return parseSafetensorsHeaderInternal(headerBytes, headerLen, source.size, fileName, undefined, source, options);
 }
 
 /**
@@ -260,12 +279,17 @@ export async function parseSafetensorsStreaming(source: ByteSliceSource, fileNam
 export async function parseShardedSafetensorsStreaming(
   sources: ByteSliceSource[],
   indexJsonText?: string,
+  options?: ParseShardedSafetensorsOptions,
 ): Promise<UnifiedModel> {
   if (sources.length === 0) {
     throw new Error('No SafeTensors shard files provided');
   }
   if (sources.length === 1 && !indexJsonText) {
-    return parseSafetensorsStreaming(sources[0], sources[0].name);
+    return parseSafetensorsStreaming(
+      sources[0],
+      sources[0].name,
+      options?.buildGraph ? { buildGraph: options.buildGraph } : undefined,
+    );
   }
 
   const warnings: string[] = [];
@@ -290,10 +314,31 @@ export async function parseShardedSafetensorsStreaming(
   }
 
   const orderedSources = [...sources].sort((a, b) => a.name.localeCompare(b.name));
-  const shardModels: UnifiedModel[] = [];
-  for (const src of orderedSources) {
-    shardModels.push(await parseSafetensorsStreaming(src, src.name));
-  }
+  const shardModels = new Array<UnifiedModel>(orderedSources.length);
+  const concurrency = Math.max(
+    1,
+    Math.min(
+      Math.floor(options?.concurrency ?? DEFAULT_SHARD_PARSE_CONCURRENCY),
+      orderedSources.length,
+    ),
+  );
+  let nextIdx = 0;
+  let failed = false;
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (!failed) {
+        const idx = nextIdx++;
+        if (idx >= orderedSources.length) return;
+        const src = orderedSources[idx];
+        try {
+          shardModels[idx] = await parseSafetensorsStreaming(src, src.name, { skipGraph: true });
+        } catch (err) {
+          failed = true;
+          throw err;
+        }
+      }
+    }),
+  );
 
   const mergedTensors: TensorRecord[] = [];
   const mergedMetaMap = new Map<string, MetadataEntry>();
@@ -350,7 +395,7 @@ export async function parseShardedSafetensorsStreaming(
     metadata: Array.from(mergedMetaMap.values()),
     tensors: mergedTensors,
     byteMapSegments,
-    graph: buildInferredArchitectureGraph(mergedTensors),
+    graph: (options?.buildGraph ?? buildInferredArchitectureGraph)(mergedTensors),
     totalParams,
     isDiskBacked: true,
     sourceFiles: orderedSources.map((s) => ({ name: s.name, size: s.size, source: s })),

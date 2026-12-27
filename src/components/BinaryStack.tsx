@@ -17,7 +17,7 @@ type Props = { store: WeightLabStore; synthetic: boolean };
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
 
 export default function BinaryStack({ store, synthetic }: Props) {
-  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
+  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames, requestTensorPreviews } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const [mode, setMode] = useState<'Layers' | 'Tensors' | 'Experts'>(groups.length > 1 ? 'Layers' : 'Tensors');
   const [layerKey, setLayerKey] = useState('');
@@ -43,22 +43,48 @@ export default function BinaryStack({ store, synthetic }: Props) {
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [isolated]);
-  if (!model || !activeTensor) return <p className="p-6">No tensors in this file.</p>;
 
-  const currentLayer = groups.find(g => g.members.includes(activeTensor))!;
-  const scoped = mode === 'Tensors' && currentLayer.key === layerKey;
-  const tensors = scoped ? currentLayer.members : model.tensors;
+  const currentLayer = model && activeTensor ? groups.find(g => g.members.includes(activeTensor)) : undefined;
+  const scoped = Boolean(currentLayer && mode === 'Tensors' && currentLayer.key === layerKey);
+  const tensors = scoped && currentLayer ? currentLayer.members : (model?.tensors ?? []);
   const whole = mode === 'Layers';
   const experts = mode === 'Experts';
-  const expertLayer = inventory?.layers.find(l => l.ordinal === currentLayer.ordinal) ?? inventory?.layers[0];
+  const expertLayer = currentLayer ? (inventory?.layers.find(l => l.ordinal === currentLayer.ordinal) ?? inventory?.layers[0]) : undefined;
   const available = expertLayer?.rows.filter(r => r.slot === slot || r.slot === null) ?? [];
-  const entries = whole ? groups.map(g => g.members[0]) : experts ?
-    available.map(row => model.tensors.find(t => t.name === row.name)!) : tensors;
-  const selected = whole ? groups.indexOf(currentLayer) : Math.max(0,
+  const entries = !model ? [] : whole ? groups.map(g => g.members[0]) : experts ?
+    available.map(row => model.tensors.find(t => t.name === row.name)!).filter(Boolean) : tensors;
+  const selected = !currentLayer || !activeTensor ? 0 : whole ? groups.indexOf(currentLayer) : Math.max(0,
     experts ? available.findIndex(r => r.name === activeTensor.name && (!projection || r.role === projection.role))
       : entries.indexOf(activeTensor));
   const start = stackStart(selected, entries.length);
   const group = entries.slice(start, start + STACK_SIZE);
+
+  const visiblePreviewKey = useMemo(() => {
+    if (!model || !model.isDiskBacked || group.length === 0) return '';
+    const names: string[] = [];
+    if (whole) {
+      for (let i = 0; i < group.length; i++) {
+        const layer = groups[i + start];
+        if (!layer) continue;
+        for (const role of STORED_ROLE_ORDER) {
+          const members = layer.byRole.get(role);
+          if (members?.[0]) names.push(members[0].name);
+        }
+      }
+    } else {
+      for (const t of group) {
+        if (t) names.push(t.name);
+      }
+    }
+    return names.join('\0');
+  }, [model, whole, groups, start, group]);
+
+  useEffect(() => {
+    if (!visiblePreviewKey) return;
+    return requestTensorPreviews(visiblePreviewKey.split('\0'));
+  }, [visiblePreviewKey, requestTensorPreviews]);
+
+  if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
   const previous = () => selectTensor(entries[Math.max(0, start - 3)].name);
   const next = () => selectTensor(entries[Math.min(entries.length - 1, start + STACK_SIZE + 2)].name);
   const inspect = (i: number) => {
