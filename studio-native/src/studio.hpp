@@ -112,6 +112,9 @@ public:
     explicit MainWindow(QWidget*parent=nullptr);
     ~MainWindow() override;
     void openModelAsync(const QString&,std::function<void(bool)> done={});
+    void openBindingAsync(const QString &path,std::function<void(bool)> done={},bool dialog=false);
+    void saveArchiveAsync(const QString &path,int slot,std::function<void(bool)> done={},bool dialog=false);
+    void verifySelectedSample(std::function<void(bool)> done={});
     bool inspectorNoOverlap()const;
     bool openModel(const QString &path,bool dialog=true);
     bool openBinding(const QString &path,bool dialog=true);
@@ -121,6 +124,7 @@ public:
     void selectTensor(int index);
     void selectPage(int delta);
     const Model* model()const{return model_.get();}
+    const Binding* binding()const{return binding_.get();}
     int selectedLayer()const{return selectedLayer_;}
     int selectedTensor()const{return selectedTensor_;}
     AtlasViewport* viewport()const{return viewport_;}
@@ -161,7 +165,6 @@ private:
     void installModel(std::unique_ptr<Model>);
     void showSample(const Sample&);
     void invalidateSample(const QString&);
-    void verifySelectedSample();
     void cancelSample();
     void startSampleWorker(int tensorIndex);
     void waitForSampleWorkers();

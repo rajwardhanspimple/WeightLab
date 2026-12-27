@@ -19,17 +19,18 @@ struct LayerSummary {
     QMap<QString,int> roleCounts;
 };
 using Progress=std::function<bool(const QString&,U64,U64)>;
-struct ShardFile {QString name,path,headerHash;U64 bytes=0,headerBytes=0;qint64 modifiedMs=0;};
+struct ShardFile {QString name,path,headerHash;U64 bytes=0,headerBytes=0;qint64 modifiedMs=0;QString canonicalPath;mutable bool headerVerified=false;};
 struct Model {
     QVector<ShardFile> shards;
     U64 indexBytes=0;
-    QString path, filename, format, provenance, architecture;
+    QString path, canonicalPath, filename, format, provenance, architecture;
     QVector<Tensor> tensors;
     QMap<int,QVector<int>> layers;
     QMap<int,LayerSummary> layerStats;
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
     bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false,kimiLatentCapsule=false,kimiResidualWrapper=false,kimiMixture=false;
+    mutable bool metadataVerified=false,archiveChunksVerified=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
     qint64 modifiedMs=0;
@@ -37,14 +38,17 @@ struct Model {
     QJsonObject archiveManifest;
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
+    void clearVerificationState()const{metadataVerified=false;archiveChunksVerified=false;for(const auto&s:shards)s.headerVerified=false;}
     bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
     bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale&&!readOnlySourceShard;}
     void index();
 };
+enum class SampleVerification { CachedStat, FullRehash };
 struct Sample {
     QVector<double> values; // bounded exact contiguous prefix of decoded scalar weights
     QString description;
     bool rawBytes=false;
+    bool fullVerified=false;
     int nonFinite=0;
 };
 struct Binding {
@@ -101,7 +105,7 @@ EvidenceReport readEvidence(const QString&path);
 void classifyTensor(Tensor& tensor);
 QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
-Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={});
+Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={},SampleVerification verify=SampleVerification::CachedStat);
 Binding readBinding(const QString &path);
 bool knownRoutedBase(const Model&);
 QVector<int> parseReplayTokens(const QString&);
