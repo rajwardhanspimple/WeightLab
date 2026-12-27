@@ -7460,9 +7460,7 @@
       "decision": "Newer lazy workspace imports, actual new live loading/progress/cancel/retry and retained six tabs; canonical newer shell and root safe opt-in proxy.",
       "activeTargets": [
         "src/App.tsx"
-      ],
-      "size": 38583,
-      "sha256": "2bd2ba6387b37e69e2f7b5bf880cd61be260cda7f2e094d0adf20d235d9c310b"
+      ]
     },
     {
       "path": "src/components/AblationWorkspace.tsx",
@@ -7704,9 +7702,7 @@
       "decision": "New live repo input and role category filters; default remote off and original local file/demo paths remain.",
       "activeTargets": [
         "src/components/LeftExplorer.tsx"
-      ],
-      "size": 18101,
-      "sha256": "c5b286c26e0c2075358121b2a52852d9d34738da3f739490cdffce32f2820d5c"
+      ]
     },
     {
       "path": "src/components/MetadataLedgerWorkspace.tsx",
@@ -7882,9 +7878,7 @@
       "decision": "Tensor health strips and exact selected metadata/diagnostics; retain raw/numeric/block edit controls.",
       "activeTargets": [
         "src/components/RightInspector.tsx"
-      ],
-      "size": 43103,
-      "sha256": "cfb59663508a0d0ac1dcf0facaf4f28d6e7a7fe1112d2d1fee91e7ce6fe43ff0"
+      ]
     },
     {
       "path": "src/components/Scene3DHeightmap.tsx",
@@ -7928,9 +7922,7 @@
       "decision": "Geometry fit now accounts for vertical/horizontal extent, nullable health/no fabricated grade and real mode labels.",
       "activeTargets": [
         "src/components/Scene3DMoE.tsx"
-      ],
-      "size": 46762,
-      "sha256": "6446eb3c7f875fb26e5dd3e31ad85693b1093b4c9196e37a5d24dbf184f3a839"
+      ]
     },
     {
       "path": "src/components/Scene3DModel.tsx",
@@ -7952,9 +7944,7 @@
       "decision": "Responsive tall-model camera and exact-page vs full-model labels, live/stream source evidence; preserve six shape and binary modes.",
       "activeTargets": [
         "src/components/Scene3DModel.tsx"
-      ],
-      "size": 61581,
-      "sha256": "b760bf10b510d2970509df9c1d5826d76546ad4ceba5f9011736d76972f809e5"
+      ]
     },
     {
       "path": "src/components/Scene3DNeurons.tsx",
@@ -7976,9 +7966,7 @@
       "decision": "Explicit hydrated exact-weight vs structural topology labels, no fabricated PRNG matrix edges when bytes absent; retain all node positions/real hydrated connections.",
       "activeTargets": [
         "src/components/Scene3DNeurons.tsx"
-      ],
-      "size": 84981,
-      "sha256": "66341dd80b4104386f6ac381dd34e0687bacd127db7372a70777f89cd9af6ef4"
+      ]
     },
     {
       "path": "src/components/Scene3DTensorEditor.tsx",
@@ -8022,9 +8010,7 @@
       "decision": "Added discoverable test hook and retained six navigation tabs and Export & Verify.",
       "activeTargets": [
         "src/components/TopBar.tsx"
-      ],
-      "size": 11747,
-      "sha256": "18bd9c71db7ea4ca57aa9c1a5b2a70fe6e6c895978fafeb1f0c5364cd4a42fc2"
+      ]
     },
     {
       "path": "src/core/binary3DLayout.ts",
@@ -8992,9 +8978,7 @@
       "decision": "Identical old/new relative path; exact active source and both preserved originals.",
       "activeTargets": [
         "src/index.css"
-      ],
-      "size": 1983,
-      "sha256": "80ac97e57ca364021b7906b038db4bf91bfff4f0502000a145114529e7042d08"
+      ]
     },
     {
       "path": "src/main.tsx",
@@ -10394,8 +10378,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 4396,
-          "sha": "8f8bc52752fe087159e497fb7fe0a67a1af05a6e"
+          "size": 4547,
+          "sha": "3c7c42d37b60255da351689b1c7fa4f6425379a0"
         }
       ]
     },
@@ -10428,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 38492,
-          "sha": "ed5ab2e46de459d2e2e899bcdbce36d2498130d5"
+          "size": 45388,
+          "sha": "7301a5fb9e8f763b72e9f27e02ccedef82017ffa"
         }
       ]
     },
@@ -10445,8 +10429,8 @@
         {
           "path": "src/components/AblationWorkspace.tsx",
           "mode": "100644",
-          "size": 18686,
-          "sha": "91c9f01d1e08ed618fd227ebbefa28ec452d5f93"
+          "size": 18658,
+          "sha": "8d3f55dd737b78b559021c34112fd7d3d7a7f70e"
         }
       ]
     },
@@ -10462,8 +10446,8 @@
         {
           "path": "src/components/ArchitectureGraph.tsx",
           "mode": "100644",
-          "size": 10844,
-          "sha": "29aed8affa78e8b09270e897a53cc33c49714312"
+          "size": 16576,
+          "sha": "ebb188aa0362faf2938f0c0d684b8bf971e74cce"
         }
       ]
     },
@@ -10479,8 +10463,8 @@
         {
           "path": "src/components/ComparativeExpertProfileView.tsx",
           "mode": "100644",
-          "size": 48121,
-          "sha": "aceb54f667c657d28d0712a58c0ff5b7e528a692"
+          "size": 53077,
+          "sha": "b759425d940f78675d6af87097bb7c745ee0c26e"
         }
       ]
     },
@@ -10496,8 +10480,8 @@
         {
           "path": "src/components/DiffMergeWorkspace.tsx",
           "mode": "100644",
-          "size": 17864,
-          "sha": "abcc1ae9d81142963ae93d8001434cb6aabdd650"
+          "size": 19007,
+          "sha": "59ac7f40e1519c28d26234c845f4c85889f74831"
         }
       ]
     },
@@ -10513,8 +10497,8 @@
         {
           "path": "src/components/DistributionView.tsx",
           "mode": "100644",
-          "size": 12587,
-          "sha": "a8bcb29beab737520584271b5f77491aed2ab333"
+          "size": 15564,
+          "sha": "8fe97ab9eea9f130509d316ac3c32d5e6c42d1fd"
         }
       ]
     },
@@ -10530,8 +10514,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 30529,
-          "sha": "9f6ddd216900340e84ed64a15ceb60a123dc277b"
+          "size": 32163,
+          "sha": "e3c00d2fa63bd7b641a3106e63c9b6b1558a78ec"
         }
       ]
     },
@@ -10547,8 +10531,8 @@
         {
           "path": "src/components/GradientsWorkspace.tsx",
           "mode": "100644",
-          "size": 23154,
-          "sha": "9904d8bae9bb5350a120462cfb4eb6841d4b7464"
+          "size": 24295,
+          "sha": "80cfda219166f439c67687f89987b1ffe4cf42d2"
         }
       ]
     },
@@ -10564,8 +10548,8 @@
         {
           "path": "src/components/HeatmapCanvas.tsx",
           "mode": "100644",
-          "size": 14998,
-          "sha": "e6ac93f0183e6ed58c17717c72c5bf37a5c64341"
+          "size": 33234,
+          "sha": "6938ab8dc85af84fddf8c022694fe08babc02f9f"
         }
       ]
     },
@@ -10581,8 +10565,8 @@
         {
           "path": "src/components/KLLayerTrendChart.tsx",
           "mode": "100644",
-          "size": 10032,
-          "sha": "76e99663a6a4f35a29150255c3f6fcb011ec88e9"
+          "size": 14569,
+          "sha": "7e3dee57f7ac5719aac11dd8f9d98d73c7a524c1"
         }
       ]
     },
@@ -10598,8 +10582,8 @@
         {
           "path": "src/components/LayerAlignmentMapView.tsx",
           "mode": "100644",
-          "size": 40880,
-          "sha": "833909b77859e9859af35cb8279ccf5eb91781d1"
+          "size": 50850,
+          "sha": "61854c553477a10e04886aee410353bcdca09a56"
         }
       ]
     },
@@ -10615,8 +10599,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 18101,
-          "sha": "d8fe5b899166f61cf24da8ec2bfa55d1f5a457be"
+          "size": 22061,
+          "sha": "880cd6dc7af0c24540ca905c76b83318c3ddce80"
         }
       ]
     },
@@ -10632,8 +10616,8 @@
         {
           "path": "src/components/MetadataLedgerWorkspace.tsx",
           "mode": "100644",
-          "size": 25950,
-          "sha": "660b704f9729e150415c6c8a59deeb451ffcca70"
+          "size": 29947,
+          "sha": "36f377b00258eee6b196e22b9462894bfe60ac27"
         }
       ]
     },
@@ -10649,8 +10633,8 @@
         {
           "path": "src/components/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 71484,
-          "sha": "3046c54024fbeb638da91f048e29e533d4dd6516"
+          "size": 73277,
+          "sha": "ea7cbfefcaf2dbbac20e00e7d5452f71088fe9de"
         }
       ]
     },
@@ -10666,8 +10650,8 @@
         {
           "path": "src/components/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 60228,
-          "sha": "30d90be6fb85af84ac85b45f655410bf94bb9117"
+          "size": 66734,
+          "sha": "8bef71e47ebf913de1e318b356e5fdc01be2c6ab"
         }
       ]
     },
@@ -10683,8 +10667,8 @@
         {
           "path": "src/components/MoEStrategyPanel.tsx",
           "mode": "100644",
-          "size": 36713,
-          "sha": "3460140bdc43c96484b4fbe20205ce9eab30eb2c"
+          "size": 39283,
+          "sha": "3ea3b52f4f38076f72680cdf487fedfe3ce56bc0"
         }
       ]
     },
@@ -10700,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 112276,
-          "sha": "1751800d2bfa6ef3ada3fe550f94ee8ab526eeec"
+          "size": 115844,
+          "sha": "6f62a5d9be71d4cfaa870cdd1f67156f48c0094b"
         }
       ]
     },
@@ -10717,8 +10701,8 @@
         {
           "path": "src/components/MoEXExtractorPanel.tsx",
           "mode": "100644",
-          "size": 41135,
-          "sha": "d25d22369155285f2f1154c31ed7138a5f5b2fa6"
+          "size": 42718,
+          "sha": "8c6e642861a43ca349203cf3fda2a5fc46d168a3"
         }
       ]
     },
@@ -10734,8 +10718,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 19826,
-          "sha": "1ed11e105cf7aa38c67f89f0c03813e6af5317c1"
+          "size": 22443,
+          "sha": "83b354e38d6c4ecf8921f65ba5114b82ee54d8d0"
         }
       ]
     },
@@ -10751,8 +10735,8 @@
         {
           "path": "src/components/ProjectDocsViewer.tsx",
           "mode": "100644",
-          "size": 10212,
-          "sha": "78cca0c5f0ac24ab5edf2353a9940849e8ad46a2"
+          "size": 10211,
+          "sha": "163f3be676b1d58aa0703b9cf7dca33381b3388a"
         }
       ]
     },
@@ -10768,8 +10752,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 43103,
-          "sha": "ace353132e4ef47f428846ca81b2307b06b94223"
+          "size": 45172,
+          "sha": "7f8a0b3e7280272693fd6674d4cc7f6fe7f141d4"
         }
       ]
     },
@@ -10785,8 +10769,8 @@
         {
           "path": "src/components/Scene3DHeightmap.tsx",
           "mode": "100644",
-          "size": 23497,
-          "sha": "b533c098acf639f27057432c30d4c84fb0bb929a"
+          "size": 34409,
+          "sha": "7d0f5c36f653cf5bb1b8bfc56eaa08d11e48252f"
         }
       ]
     },
@@ -10802,8 +10786,8 @@
         {
           "path": "src/components/Scene3DMoE.tsx",
           "mode": "100644",
-          "size": 46650,
-          "sha": "1f79a5a3b08109b90a84e65b689feb85f4556116"
+          "size": 60643,
+          "sha": "e504641d616e85757b3e99e6b561c1f946507055"
         }
       ]
     },
@@ -10819,8 +10803,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 61469,
-          "sha": "0848e21edf01a5d1634b9447a3bdc1775f559545"
+          "size": 72818,
+          "sha": "6ae9215b7b19c8eccc8b0b51f32e54cc2d654cc5"
         }
       ]
     },
@@ -10836,8 +10820,8 @@
         {
           "path": "src/components/Scene3DNeurons.tsx",
           "mode": "100644",
-          "size": 84841,
-          "sha": "6f7588c788f4d4094be955a74794640405f3913a"
+          "size": 90605,
+          "sha": "b38444a215a1e330dd68c9823f14bb7803bca449"
         }
       ]
     },
@@ -10853,8 +10837,8 @@
         {
           "path": "src/components/Scene3DTensorEditor.tsx",
           "mode": "100644",
-          "size": 42655,
-          "sha": "badb90c3187c8f30c17613423f20dba2d11fb092"
+          "size": 46497,
+          "sha": "9d828ac4645d4569ea2628eb42a1271c67f28231"
         }
       ]
     },
@@ -10870,8 +10854,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 11631,
-          "sha": "221238fd659a581e0a0dd95a2bbeef504caa5272"
+          "size": 12339,
+          "sha": "552ae927a893eb12518a4e78a418995c4c83fae4"
         }
       ]
     },
@@ -10904,8 +10888,8 @@
         {
           "path": "src/core/binary3DLayout.ts",
           "mode": "100644",
-          "size": 58762,
-          "sha": "0d8c06c68e070b5d35fe5dc513521b7154fc2303"
+          "size": 65398,
+          "sha": "2c901f8d6700b302efe91f571b05186e2df7e477"
         }
       ]
     },
@@ -11312,8 +11296,8 @@
         {
           "path": "src/core/moeEngine.ts",
           "mode": "100644",
-          "size": 106207,
-          "sha": "5ccbd287359861549680bca2d7220ff8400c5981"
+          "size": 110505,
+          "sha": "3ae9fa6057168cc871bbd5d60bf2cee923f28768"
         }
       ]
     },
@@ -11533,8 +11517,8 @@
         {
           "path": "src/core/phase1-certificates.test.ts",
           "mode": "100644",
-          "size": 14214,
-          "sha": "50a64b1adaae647f89fd7b9c5d40c67fd7d27ebc"
+          "size": 19501,
+          "sha": "c040883d9831dd9043b53a93bc17cb6ce533e711"
         }
       ]
     },
@@ -11873,8 +11857,8 @@
         {
           "path": "src/core/quantCodecs.ts",
           "mode": "100644",
-          "size": 124284,
-          "sha": "0b675cd1ad7373ed610b3ea7ea0abe204ad352c3"
+          "size": 128534,
+          "sha": "a21b0f5d38baac5dd2ef9266b0168c5cb21b1238"
         }
       ]
     },
@@ -12060,8 +12044,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 1983,
-          "sha": "33d9aeada0766a26ac0fcb2a528f821854e8d07d"
+          "size": 3885,
+          "sha": "7be5cb8ba3dc05e94591a1e626c3e697f5a1adc7"
         }
       ]
     },
@@ -12094,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 176780,
-          "sha": "590db2d0bbbda46f41579969af646d8e70273868"
+          "size": 177101,
+          "sha": "a2738b3200a6fd50c75ec9213eb05b43a88055dc"
         }
       ]
     },
@@ -12182,24 +12166,6 @@
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
     },
     {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3241,
-      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 449,
-      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
-    },
-    {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
       "size": 7926,
@@ -12276,6 +12242,12 @@
       "mode": "100644",
       "size": 10434,
       "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
+    },
+    {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
@@ -12362,10 +12334,22 @@
       "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
     },
     {
-      "path": "docs/history/weightsmith-browser/README.md",
+      "path": "LICENSE",
       "mode": "100644",
-      "size": 2550,
-      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3241,
+      "sha": "54d7ccc966390d372044cc4af0942a4e349003ea"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 449,
+      "sha": "f9f4e22aef956cdc0ecf9f8e604f6f03a46541d5"
     },
     {
       "path": "scripts/launch-studio.mjs",
@@ -12410,40 +12394,178 @@
       "sha": "a9c741cf2aa45e1ab30ae5b3508b7959d5665654"
     },
     {
-      "path": "src/components/ExpertEvidenceWorkspace.tsx",
+      "path": "src/components/a11y/AccessibleChartFrame.tsx",
       "mode": "100644",
-      "size": 10831,
-      "sha": "844cd9f1922fd03da08fcff8d2a98546ab16db55"
+      "size": 1537,
+      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
     },
     {
-      "path": "src/components/MoexContractReference.tsx",
+      "path": "src/components/a11y/SelectableRosterRow.tsx",
       "mode": "100644",
-      "size": 6824,
-      "sha": "17867eaae9f5c411ba92330d34a72ac5d991c0ec"
+      "size": 1450,
+      "sha": "9e3846f53a2a12e8bf3f445756a05f6ae71024de"
     },
     {
-      "path": "src/components/PhysicalLayerGrid.tsx",
+      "path": "src/components/a11y/SelectableTableRow.tsx",
       "mode": "100644",
-      "size": 6782,
-      "sha": "9ef2d8477f905b6e6454c6aa0743e9a28222d8af"
+      "size": 2650,
+      "sha": "3d5b213c1bd315fadf9013e4a8d40877726970ae"
     },
     {
-      "path": "src/components/PhysicalMoEWorkspace.tsx",
+      "path": "src/components/a11y/useChartKeyboardNav.ts",
       "mode": "100644",
-      "size": 11156,
-      "sha": "116f7fde881c507e21d42f14a893e5bd81efcfff"
+      "size": 5030,
+      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
     },
     {
-      "path": "src/components/ResponsiveToolbar.tsx",
-      "sha": "f99aa1b494296084e5f124114e50b95ceba1dfe5",
+      "path": "src/components/Accessible3DViewport.tsx",
       "mode": "100644",
-      "size": 26946
+      "size": 10832,
+      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
+    },
+    {
+      "path": "src/components/AccessibleStatusBadge.tsx",
+      "mode": "100644",
+      "size": 5153,
+      "sha": "edc8acef4b7890d19377793f6070a3e9d30767c2"
     },
     {
       "path": "src/components/byteMapPresentation.ts",
       "mode": "100644",
       "size": 3938,
       "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
+    },
+    {
+      "path": "src/components/EncodingLegend.tsx",
+      "mode": "100644",
+      "size": 4234,
+      "sha": "7027e19e00ea69c4c52f63e724da800c2d7c9e6b"
+    },
+    {
+      "path": "src/components/ExpertEvidenceWorkspace.tsx",
+      "mode": "100644",
+      "size": 10874,
+      "sha": "725a39e6e87c0d55b7a8bd463ac026a306865600"
+    },
+    {
+      "path": "src/components/InlineAlert.tsx",
+      "mode": "100644",
+      "size": 2281,
+      "sha": "b779f73324c878a97062bd83749ed30d62094d3e"
+    },
+    {
+      "path": "src/components/LiveAnnouncer.tsx",
+      "mode": "100644",
+      "size": 3349,
+      "sha": "f0927fa3fb29ce255880da5ebaabdb6dba406c57"
+    },
+    {
+      "path": "src/components/ModalDialog.tsx",
+      "mode": "100644",
+      "size": 4494,
+      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
+    },
+    {
+      "path": "src/components/MoexContractReference.tsx",
+      "mode": "100644",
+      "size": 6863,
+      "sha": "f3a5154f0f1997570ff8087d1f04b9eec2a778ea"
+    },
+    {
+      "path": "src/components/PhysicalLayerGrid.tsx",
+      "mode": "100644",
+      "size": 7009,
+      "sha": "54a4bdf05384d00167f2dcd38b49b37d66440c6e"
+    },
+    {
+      "path": "src/components/PhysicalMoEWorkspace.tsx",
+      "mode": "100644",
+      "size": 11200,
+      "sha": "80edc2bb30c77876adf112b642784e9bd4ccd1f5"
+    },
+    {
+      "path": "src/components/ProgressBar.tsx",
+      "mode": "100644",
+      "size": 1546,
+      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
+    },
+    {
+      "path": "src/components/ResponsiveToolbar.tsx",
+      "mode": "100644",
+      "size": 26946,
+      "sha": "f99aa1b494296084e5f124114e50b95ceba1dfe5"
+    },
+    {
+      "path": "src/components/SkipLinks.tsx",
+      "mode": "100644",
+      "size": 1362,
+      "sha": "50a2b7240984d190a5d342b247ce4f8491d4f817"
+    },
+    {
+      "path": "src/components/ui/AccessibleListbox.tsx",
+      "mode": "100644",
+      "size": 4330,
+      "sha": "0e1030404c58a8c944c46c5668f288a0f22a8032"
+    },
+    {
+      "path": "src/components/ui/ActionButton.tsx",
+      "mode": "100644",
+      "size": 1424,
+      "sha": "ce79090addc38390ce087fe443d7708d02d9e467"
+    },
+    {
+      "path": "src/components/ui/ChipButton.tsx",
+      "mode": "100644",
+      "size": 971,
+      "sha": "c89fc9cc8e050227e61a945e8bf682f571df5998"
+    },
+    {
+      "path": "src/components/ui/FormField.tsx",
+      "mode": "100644",
+      "size": 1089,
+      "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
+    },
+    {
+      "path": "src/components/ui/IconButton.tsx",
+      "mode": "100644",
+      "size": 734,
+      "sha": "0897f000eb3fe42b4412caab64504bc3260055ba"
+    },
+    {
+      "path": "src/components/ui/index.ts",
+      "mode": "100644",
+      "size": 296,
+      "sha": "34be117830721f8793e29a7286b9292500966f9c"
+    },
+    {
+      "path": "src/components/ui/TabList.tsx",
+      "mode": "100644",
+      "size": 4432,
+      "sha": "7c2a0fb011904880c3bdbe2eed3e31abaa4d208b"
+    },
+    {
+      "path": "src/components/ui/ToggleChip.tsx",
+      "mode": "100644",
+      "size": 810,
+      "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
+    },
+    {
+      "path": "src/components/useAccessibleOrbitControls.ts",
+      "mode": "100644",
+      "size": 12667,
+      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
+    },
+    {
+      "path": "src/components/WorkspaceHeader.tsx",
+      "mode": "100644",
+      "size": 1092,
+      "sha": "e5d466489c3a62a0fcb91ef4b1b06e1dcc879b74"
+    },
+    {
+      "path": "src/core/accessibleOrbitControls.test.ts",
+      "mode": "100644",
+      "size": 4086,
+      "sha": "7419db121cbb6e240ddd9ed3df35c793b8dbca67"
     },
     {
       "path": "src/core/byteMapPresentation.test.ts",
@@ -12530,6 +12652,18 @@
       "sha": "45c907c59a5b74e37c1303234c2b9c6508cdfa6c"
     },
     {
+      "path": "src/core/liveAnnouncerLogic.test.ts",
+      "mode": "100644",
+      "size": 4036,
+      "sha": "31be9df13386ccc5b6b46e691dbcf107c9da4f82"
+    },
+    {
+      "path": "src/core/liveAnnouncerLogic.ts",
+      "mode": "100644",
+      "size": 4564,
+      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
+    },
+    {
       "path": "src/core/matrixEvidence.test.ts",
       "mode": "100644",
       "size": 6110,
@@ -12597,9 +12731,15 @@
     },
     {
       "path": "src/core/responsiveToolbarA11y.test.ts",
-      "sha": "062b59ebe5c8ac9c6891185a6343afb1fec78149",
       "mode": "100644",
-      "size": 10947
+      "size": 10947,
+      "sha": "062b59ebe5c8ac9c6891185a6343afb1fec78149"
+    },
+    {
+      "path": "src/core/scene3DSelectionStability.test.ts",
+      "mode": "100644",
+      "size": 9867,
+      "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
     },
     {
       "path": "src/core/storageTopology.test.ts",
@@ -12630,6 +12770,18 @@
       "mode": "100644",
       "size": 477,
       "sha": "425f136f1c456e4d78441b5ad36dd7e2c11c7564"
+    },
+    {
+      "path": "src/core/visualEncoding.test.ts",
+      "mode": "100644",
+      "size": 10499,
+      "sha": "83fce669b0a5ec3ffcb664d49c14abda078c5e8f"
+    },
+    {
+      "path": "src/core/visualEncoding.ts",
+      "mode": "100644",
+      "size": 20075,
+      "sha": "292e82a28981860a03038800c3f90f1bc2d7f354"
     },
     {
       "path": "src/core/wmapCodec.test.ts",

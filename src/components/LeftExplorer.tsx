@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import { ByteMapSegment } from '../core/types';
@@ -7,6 +7,11 @@ import { PhysicalLayerGrid } from './PhysicalLayerGrid';
 import {byteMapPresentation,byteMapSegmentLabel,byteMapOverviewLabel} from './byteMapPresentation';
 import { storedAtlasIdentities } from '../core/storageTopology';
 import { WeightLabStore } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
+import { AccessibleListbox } from './ui/AccessibleListbox';
+import { ActionButton, IconButton } from './ui';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
@@ -50,9 +55,13 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [roleCategory, setRoleCategory] = useState<'all' | 'attn' | 'ffn' | 'norm'>('all');
   const [modifiedOnly, setModifiedOnly] = useState(false);
   const [showByteMap, setShowByteMap] = useState(true);
-  const [hoveredSeg, setHoveredSeg] = useState<ByteMapSegment | null>(null);
+  const [activeSegIndex, setActiveSegIndex] = useState(0);
   const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
-  const currentHoveredSeg=hoveredSeg&&model?.byteMapSegments.includes(hoveredSeg)?hoveredSeg:null;
+  const byteMapSegments = model?.byteMapSegments ?? [];
+  const safeSegIndex = byteMapSegments.length > 0 ? Math.max(0, Math.min(activeSegIndex, byteMapSegments.length - 1)) : 0;
+  const activeSeg = byteMapSegments[safeSegIndex] ?? null;
+  const announce = useAnnounce();
+  const prevEmptyFilterRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -60,6 +69,16 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   useEffect(() => {
     setDtypeFilter('ALL');
   }, [model?.id]);
+
+  // Sync byte-map scrubber to the selected tensor when model or selection changes
+  useEffect(() => {
+    if (!model || model.byteMapSegments.length === 0) {
+      setActiveSegIndex(0);
+      return;
+    }
+    const idx = model.byteMapSegments.findIndex((seg) => seg.tensorName === selectedTensorName);
+    setActiveSegIndex(idx >= 0 ? idx : 0);
+  }, [model?.id, selectedTensorName]);
 
   const dtypes = useMemo(() => {
     if (!model) return [];
@@ -84,6 +103,18 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
     });
   }, [model, query, dtypeFilter, roleCategory, modifiedOnly, modifiedTensorNames, getResolvedDtype,physicalIdentities]);
 
+  const isEmptyFilter = Boolean(model) && filteredTensors.length === 0;
+  useEffect(() => {
+    if (isEmptyFilter && !prevEmptyFilterRef.current) {
+      announce('No tensors match the active filter.', {
+        politeness: 'polite',
+        throttleKey: 'explorer-empty-filter',
+        throttleMs: 500,
+      });
+    }
+    prevEmptyFilterRef.current = isEmptyFilter;
+  }, [isEmptyFilter, announce]);
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
@@ -106,20 +137,23 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       }`}
     >
       {/* Model Selector & File Loader */}
+      <h2 className="sr-only">Model Explorer</h2>
       <div className="p-3.5 border-b border-border-subtle space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
-            Active Checkpoint
-          </label>
-          <button
-            type="button"
+          <h3 className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="demo-model-select" className="text-xs font-medium text-[#94A3B8]">
+              Active Checkpoint
+            </label>
+          </h3>
+          <ActionButton
+            variant="ghost"
             onClick={() => fileInputRef.current?.click()}
             title="Open single .gguf/.safetensors/.onnx/.npy/.wmap or select multiple SafeTensors shards + .index.json"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#06B6D4] hover:text-[#22D3EE] cursor-pointer whitespace-nowrap"
+            className="px-1.5"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Open File(s)</span>
-          </button>
+          </ActionButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -142,7 +176,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             const val = e.target.value;
             if (val !== 'custom') switchDemo(val as DemoModelId);
           }}
-          className="w-full bg-[#07090E] border border-border-subtle rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4] focus:outline-none"
+          className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
         >
           {DEMO_FIXTURES.map((f) => (
             <option key={f.id} value={f.id}>
@@ -175,16 +209,16 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               placeholder="HF repo: owner/model"
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-[#07090E] border border-border-subtle rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+              className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] font-mono text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
             />
           </div>
-          <button
+          <ActionButton
             type="submit"
             disabled={!hfRepoInput.trim()}
-            className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[11px] font-mono text-[#34D399] disabled:opacity-40 cursor-pointer shrink-0"
+            className="text-[11px] font-mono text-[#34D399] hover:text-[#34D399] shrink-0"
           >
             Stream
-          </button>
+          </ActionButton>
         </form>
 
         {model && (
@@ -224,52 +258,105 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       {/* Read-only stored segment map */}
       {model && byteMapScope && model.byteMapSegments.length > 0 && (
         <div className="border-b border-border-subtle">
-          <button
-            type="button"
-            onClick={() => setShowByteMap((v) => !v)}
-            aria-expanded={showByteMap}
-            className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
-          >
-            <span>{byteMapScope.heading}</span>
-            {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
-          </button>
-          {showByteMap && (
-            <div className="px-3.5 pb-3 space-y-1.5">
+          <h3 className="m-0">
+            <button
+              type="button"
+              onClick={() => setShowByteMap((v) => !v)}
+              aria-expanded={showByteMap}
+              className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
+            >
+              <span>{byteMapScope.heading}</span>
+              {showByteMap ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
+            </button>
+          </h3>
+          {showByteMap && activeSeg && (
+            <div className="px-3.5 pb-3 space-y-2">
               <div className="text-[10px] text-[#94A3B8]" data-testid="byte-map-scope">Schematic widths, not to scale. {byteMapScope.detail}</div>
+              {/* Non-interactive visual schematic bar (out of Tab order; pointer click jumps slider) */}
               <div
-                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden"
-                role="group"
-                aria-label={`${byteMapScope.heading}; schematic widths, not to scale`}
+                aria-hidden="true"
+                data-testid="byte-map-schematic-bar"
+                className="h-5 w-full bg-[#07090E] border border-border-subtle rounded-sm flex overflow-hidden cursor-pointer"
               >
-                {model.byteMapSegments.map((seg) => {
+                {byteMapSegments.map((seg, idx) => {
                   const pct = Math.max(0.6, (seg.byteLength / Math.max(1, model.byteSize)) * 100);
                   const isSel = seg.tensorName === selectedTensorName;
                   const isMod = seg.tensorName ? modifiedTensorNames.has(seg.tensorName) : false;
-                  const segmentDetail=byteMapSegmentLabel(byteMapScope,seg);
+                  const isActive = idx === safeSegIndex;
                   return (
-                    <button
+                    <div
                       key={seg.id}
-                      type="button"
-                      title={segmentDetail}
-                      aria-label={seg.tensorName?`Select tensor ${seg.tensorName}. ${segmentDetail}`:`${segmentDetail}. No tensor selection.`}
-                      onMouseEnter={() => setHoveredSeg(seg)}
-                      onMouseLeave={() => setHoveredSeg(null)}
-                      onClick={() => {
-                        if (seg.tensorName) selectTensor(seg.tensorName);
-                      }}
+                      onClick={() => setActiveSegIndex(idx)}
                       style={{
                         width: `${pct}%`,
                         backgroundColor: segmentColor(seg, isSel, isMod),
                       }}
-                      className="h-full border-r border-[#07090E]/50 hover:brightness-125 transition-all cursor-pointer"
+                      className={`h-full border-r border-[#07090E]/50 transition-all ${
+                        isActive ? 'ring-1 ring-inset ring-[#F8FAFC] brightness-125' : 'hover:brightness-125'
+                      }`}
                     />
                   );
                 })}
               </div>
-              <div className="min-h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] break-words" data-testid="byte-map-coordinate-detail">
-                {currentHoveredSeg
-                  ? byteMapSegmentLabel(byteMapScope,currentHoveredSeg)
-                  : byteMapOverviewLabel(byteMapScope,model.byteMapSegments.length,model.byteSize)}
+
+              {/* Accessible slider scrubber + Previous/Next steppers (<= 4 Tab stops total) */}
+              <div className="flex items-center gap-1.5">
+                <IconButton
+                  aria-label="Previous segment"
+                  title="Previous segment"
+                  disabled={safeSegIndex <= 0}
+                  onClick={() => setActiveSegIndex((i) => Math.max(0, i - 1))}
+                  className="bg-[#141B29] border border-[#1E293B] text-[#CBD5E1]"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </IconButton>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, byteMapSegments.length - 1)}
+                  step={1}
+                  value={safeSegIndex}
+                  onChange={(e) => setActiveSegIndex(Number(e.target.value))}
+                  aria-label={byteMapScope.heading}
+                  aria-valuetext={byteMapSegmentLabel(byteMapScope, activeSeg)}
+                  data-testid="byte-map-scrubber"
+                  className="flex-1 min-w-0 min-h-6 accent-[#06B6D4]"
+                />
+                <IconButton
+                  aria-label="Next segment"
+                  title="Next segment"
+                  disabled={safeSegIndex >= byteMapSegments.length - 1}
+                  onClick={() => setActiveSegIndex((i) => Math.min(byteMapSegments.length - 1, i + 1))}
+                  className="bg-[#141B29] border border-[#1E293B] text-[#CBD5E1]"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </IconButton>
+              </div>
+
+              <div
+                aria-live="polite"
+                className="min-h-4 text-[11px] font-mono tabular-nums text-[#94A3B8] break-words"
+                data-testid="byte-map-coordinate-detail"
+              >
+                {byteMapSegmentLabel(byteMapScope, activeSeg)}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono tabular-nums text-text-muted truncate" title={byteMapOverviewLabel(byteMapScope, byteMapSegments.length, model.byteSize)}>
+                  {safeSegIndex + 1} / {byteMapSegments.length} · {byteMapOverviewLabel(byteMapScope, byteMapSegments.length, model.byteSize)}
+                </span>
+                <ActionButton
+                  variant={activeSeg.tensorName ? 'primary' : 'default'}
+                  disabled={!activeSeg.tensorName}
+                  onClick={() => {
+                    if (activeSeg.tensorName) selectTensor(activeSeg.tensorName);
+                  }}
+                  aria-label={activeSeg.tensorName ? `Select tensor ${activeSeg.tensorName}` : 'No tensor mapped to this segment'}
+                  data-testid="byte-map-select-tensor"
+                  className="text-[10px] font-mono px-2 shrink-0"
+                >
+                  Select Tensor
+                </ActionButton>
               </div>
             </div>
           )}
@@ -288,7 +375,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
-            className="w-full bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4] focus:outline-none"
+            className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -296,7 +383,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
             aria-label="Filter by data type"
             value={dtypeFilter}
             onChange={(e) => setDtypeFilter(e.target.value)}
-            className="flex-1 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4] focus:outline-none"
+            className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4]"
           >
             <option value="ALL">All Types ({model?.tensors.length ?? 0})</option>
             {dtypes.map((d) => (
@@ -305,19 +392,22 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               </option>
             ))}
           </select>
-          <button
-            type="button"
+          <ToggleChip
+            pressed={modifiedOnly}
             onClick={() => setModifiedOnly((v) => !v)}
-            className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-2 py-1 rounded border text-[11px] font-sans font-medium cursor-pointer transition-colors ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                : 'bg-[#07090E] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
             }`}
           >
             Edited ({modifiedTensorNames.size})
-          </button>
+          </ToggleChip>
         </div>
-        <div className="grid grid-cols-4 gap-1 text-[10px] font-mono" role="group" aria-label="Filter tensors by layer role">
+        <ToggleGroup
+          ariaLabel="Filter tensors by layer role"
+          className="grid grid-cols-4 gap-1 text-[10px] font-mono"
+        >
           {(
             [
               { id: 'all', label: 'All' },
@@ -326,75 +416,81 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               { id: 'norm', label: 'Norm/IO' },
             ] as const
           ).map((cat) => (
-            <button
+            <ToggleChip
               key={cat.id}
-              type="button"
+              pressed={roleCategory === cat.id}
               data-testid={`explorer-role-${cat.id}`}
               onClick={() => setRoleCategory(cat.id)}
-              className={`py-1 rounded border transition-colors cursor-pointer ${
+              className={`px-1 py-1 rounded border cursor-pointer transition-colors ${
                 roleCategory === cat.id
                   ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                  : 'bg-[#07090E] border-border-subtle text-[#94A3B8] hover:text-[#E2E8F0]'
+                  : 'bg-[#07090E] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat.label}
-            </button>
+            </ToggleChip>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
 
       {/* Tensor List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60" role="listbox" aria-label="Model tensors">
-        {filteredTensors.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
+      <AccessibleListbox
+        items={filteredTensors}
+        getItemId={(t) => t.name}
+        selectedId={selectedTensorName}
+        onSelect={(t) => selectTensor(t.name)}
+        ariaLabel="Model tensors"
+        className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60"
+        emptyState={
+          <InlineAlert
+            severity="info"
+            announceMode="none"
+            className="m-3 p-4 text-center space-y-2 border-border-subtle bg-[#0B0F17]"
+          >
             <FolderOpen className="w-5 h-5 text-text-muted mx-auto" aria-hidden="true" />
             <p className="text-xs text-[#94A3B8]">No tensors match the active filter.</p>
-          </div>
-        ) : (
-          filteredTensors.map((t) => {
-            const isSel = t.name === selectedTensorName;
-            const isMod = modifiedTensorNames.has(t.name);
-            const effDtype = getResolvedDtype(t.name);
-            const isPromoted = promotedDtypes.has(t.name);
-            return (
-              <button
-                key={t.name}
-                type="button"
-                role="option"
-                data-testid="tensor-row"
-                data-tensor-name={t.name}
-                aria-selected={isSel}
-                onClick={() => selectTensor(t.name)}
-                className={`w-full text-left px-3.5 py-2 transition-colors cursor-pointer ${
-                  isSel ? 'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs font-mono truncate ${
-                      isSel ? 'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
-                    }`}
-                  >
-                    {t.name}
+          </InlineAlert>
+        }
+        getOptionProps={(t) => ({
+          'data-testid': 'tensor-row',
+          'data-tensor-name': t.name,
+        })}
+        getOptionClassName={(_t, { selected }) =>
+          `w-full text-left px-3.5 py-2 transition-colors cursor-pointer ${
+            selected ? 'bg-[#141B29]' : 'hover:bg-[#141B29]/60'
+          }`
+        }
+        renderOption={(t, { selected: isSel }) => {
+          const isMod = modifiedTensorNames.has(t.name);
+          const effDtype = getResolvedDtype(t.name);
+          const isPromoted = promotedDtypes.has(t.name);
+          return (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-mono truncate ${
+                    isSel ? 'text-[#06B6D4] font-semibold' : 'text-[#E2E8F0]'
+                  }`}
+                >
+                  {t.name}
+                </span>
+                {isMod && (
+                  <span className="text-[10px] font-mono text-[#F59E0B] shrink-0">
+                    {isPromoted ? 'Promoted' : 'Modified'}
                   </span>
-                  {isMod && (
-                    <span className="text-[10px] font-mono text-[#F59E0B] shrink-0">
-                      {isPromoted ? 'Promoted' : 'Modified'}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
-                  <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>[{t.logicalShape.join('×')}]</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatParams(t.elementCount)}</span>
-                </div>
-              </button>
-            );
-          })
-        )}
-      </div>
+                )}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-text-muted">
+                <span className={isPromoted ? 'text-[#10B981]' : 'text-[#94A3B8]'}>{effDtype}</span>
+                <span aria-hidden="true">·</span>
+                <span>[{t.logicalShape.join('×')}]</span>
+                <span aria-hidden="true">·</span>
+                <span>{formatParams(t.elementCount)}</span>
+              </div>
+            </>
+          );
+        }}
+      />
     </aside>
   );
 }

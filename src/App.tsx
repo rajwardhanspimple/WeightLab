@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -12,10 +12,18 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { InlineAlert } from './components/InlineAlert';
 import { LeftExplorer } from './components/LeftExplorer';
+import { LiveAnnouncer, useLiveAnnouncerControls } from './components/LiveAnnouncer';
+import { getFocusableElements } from './components/ModalDialog';
+import { ProgressBar } from './components/ProgressBar';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './components/ResponsiveToolbar';
 import { RightInspector } from './components/RightInspector';
+import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
+import { TabPanel, useTabGroup } from './components/ui/TabList';
+import { ActionButton, IconButton } from './components/ui';
+import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
@@ -76,8 +84,12 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'grid', label: 'Grid', icon: Table2 },
 ];
 
-export default function App() {
+function AppShell() {
   const store = useWeightLabStore();
+  const lensTabs = useTabGroup();
+  const { announce, resetThrottle } = useLiveAnnouncerControls();
+  const wasLoadingRef = useRef(false);
+  const prevHydratingRef = useRef<string | null>(null);
   const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
@@ -88,6 +100,11 @@ export default function App() {
   const [leftPanel,setLeftPanel]=useState(true),[rightPanel,setRightPanel]=useState(true);
   const [compactPanel,setCompactPanel]=useState<'left'|'right'|null>(null);
   const [canvasFocus,setCanvasFocus]=useState(false);
+  const explorerToggleRef = useRef<HTMLButtonElement>(null);
+  const inspectorToggleRef = useRef<HTMLButtonElement>(null);
+  const explorerPanelRef = useRef<HTMLDivElement>(null);
+  const inspectorPanelRef = useRef<HTMLDivElement>(null);
+  const prevCompactPanelRef = useRef<'left' | 'right' | null>(null);
   useEffect(()=>{const resize=()=>setCompactStudio(window.innerWidth<1180);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const visibleLeft=!canvasFocus&&(compactStudio?compactPanel==='left':leftPanel),visibleRight=!canvasFocus&&(compactStudio?compactPanel==='right':rightPanel);
   const togglePane=(p:'left'|'right')=>{
@@ -183,13 +200,132 @@ export default function App() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
+  const compactDrawerOpen = workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
+
+  useEffect(() => {
+    const prevPanel = prevCompactPanelRef.current;
+    if (compactDrawerOpen && compactPanel) {
+      const panelEl = compactPanel === 'left' ? explorerPanelRef.current : inspectorPanelRef.current;
+      if (panelEl && prevPanel !== compactPanel) {
+        const focusables = getFocusableElements(panelEl);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        } else {
+          panelEl.focus();
+        }
+      }
+    } else if (prevPanel !== null && compactStudio && !canvasFocus && workspaceTab === 'studio') {
+      const toggleEl = prevPanel === 'left' ? explorerToggleRef.current : inspectorToggleRef.current;
+      if (toggleEl && toggleEl.isConnected) {
+        toggleEl.focus();
+      }
+    }
+    prevCompactPanelRef.current = compactDrawerOpen ? compactPanel : null;
+  }, [compactDrawerOpen, compactPanel, compactStudio, canvasFocus, workspaceTab]);
+
+  useEffect(() => {
+    if (!compactDrawerOpen || !compactPanel) return;
+    const panelEl = compactPanel === 'left' ? explorerPanelRef.current : inspectorPanelRef.current;
+    if (!panelEl) return;
+
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      if (document.querySelector('dialog[open]')) return;
+      const focusables = getFocusableElements(panelEl);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        panelEl.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || active === panelEl || !panelEl.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !panelEl.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleTab);
+    return () => window.removeEventListener('keydown', handleTab);
+  }, [compactDrawerOpen, compactPanel]);
+
+  // Centralized assertive announcements for shell errors
+  useEffect(() => {
+    if (errorMessage) {
+      announce(errorMessage, 'assertive');
+    }
+  }, [errorMessage, announce]);
+
+  // Centralized polite/assertive announcements for toasts
+  useEffect(() => {
+    if (!toast) return;
+    announce(toast.text, toast.kind === 'error' ? 'assertive' : 'polite');
+  }, [toast, announce]);
+
+  // Centralized milestone-throttled announcements for model loading progress
+  useEffect(() => {
+    if (loadingMessage) {
+      if (!wasLoadingRef.current) {
+        resetThrottle('model-load');
+        wasLoadingRef.current = true;
+        announce(
+          loadingPercent !== null
+            ? `${loadingMessage} (${loadingPercent}%)`
+            : loadingMessage,
+          {
+            politeness: 'polite',
+            throttleKey: 'model-load',
+            progressPercent: loadingPercent ?? 0,
+            milestoneStep: 25,
+          },
+        );
+      } else if (loadingPercent !== null) {
+        announce(`Loading model: ${loadingPercent}% — ${loadingMessage}`, {
+          politeness: 'polite',
+          throttleKey: 'model-load',
+          progressPercent: loadingPercent,
+          milestoneStep: 25,
+        });
+      }
+    } else if (wasLoadingRef.current) {
+      wasLoadingRef.current = false;
+      resetThrottle('model-load');
+      if (model && !errorMessage) {
+        announce(`Loaded ${model.fileName}.`, 'polite');
+      }
+    }
+  }, [loadingMessage, loadingPercent, model, errorMessage, announce, resetThrottle]);
+
+  // Centralized throttled polite announcements for tensor hydration transitions
+  useEffect(() => {
+    if (hydratingTensorName && hydratingTensorName !== prevHydratingRef.current) {
+      announce(`Hydrating tensor ${hydratingTensorName}.`, {
+        politeness: 'polite',
+        throttleKey: 'tensor-hydration',
+        throttleMs: 800,
+      });
+    }
+    prevHydratingRef.current = hydratingTensorName;
+  }, [hydratingTensorName, announce]);
+
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
+      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
+        if(document.querySelector('dialog[open]'))return;
+        e.preventDefault();
+        setCompactPanel(null);
+        return;
+      }
       const t=e.target as HTMLElement|null;
       if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
-      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){e.preventDefault();setCompactPanel(null);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
   },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
@@ -237,8 +373,10 @@ export default function App() {
           renderInline: () => (
             <button
               type="button"
+              id={lensTabs.getTabId(lens.id)}
               role="tab"
               aria-selected={active}
+              aria-controls={lensTabs.getPanelId(lens.id)}
               onClick={() => setStudioLens(lens.id)}
               className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
@@ -270,7 +408,7 @@ export default function App() {
           ),
         };
       }),
-    [setStudioLens, studioLens],
+    [lensTabs, setStudioLens, studioLens],
   );
 
   const lensTrailingItems = useMemo<ResponsiveToolbarItem[]>(
@@ -285,7 +423,7 @@ export default function App() {
             aria-label="Colormap palette"
             value={colormap}
             onChange={(e) => setColormap(e.target.value as ColormapName)}
-            className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+            className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
           >
             <option value="coolwarm">Coolwarm</option>
             <option value="cyan_amber">Cyan-Amber</option>
@@ -299,7 +437,7 @@ export default function App() {
               aria-label="Colormap palette"
               value={colormap}
               onChange={(e) => setColormap(e.target.value as ColormapName)}
-              className="bg-[#141B29] border border-border-subtle rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4]"
+              className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
             >
               <option value="coolwarm">Coolwarm</option>
               <option value="cyan_amber">Cyan-Amber</option>
@@ -320,7 +458,7 @@ export default function App() {
             disabled={journal.length === 0}
             title="Undo (Ctrl+Z)"
             aria-label="Undo edit"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -353,7 +491,7 @@ export default function App() {
             disabled={redoStack.length === 0}
             title="Redo (Ctrl+Y)"
             aria-label="Redo edit"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
@@ -378,8 +516,19 @@ export default function App() {
     [colormap, journal.length, redo, redoStack.length, setColormap, undo],
   );
 
+  const skipTargets: SkipLinkTarget[] = [
+    { id: 'main-content', label: 'Skip to main content' },
+    ...(workspaceTab === 'studio' && !loadingMessage && model
+      ? [
+          { id: 'studio-canvas', label: 'Skip to visualization canvas' },
+          ...(visibleRight ? [{ id: 'studio-inspector', label: 'Skip to tensor inspector' }] : []),
+        ]
+      : []),
+  ];
+
   return (
     <div className="min-h-screen w-full overflow-x-clip-safe overflow-y-auto lg:h-screen lg:overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+      <SkipLinks targets={skipTargets} />
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
         activeTab={workspaceTab}
@@ -393,38 +542,38 @@ export default function App() {
 
       {/* Error Banner */}
       {errorMessage && (
-        <div
-          role="alert"
-          className="px-5 py-2 bg-[#F43F5E]/15 border-b border-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono text-[#FDA4AF]"
+        <InlineAlert
+          severity="error"
+          announceMode="none"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
             <span className="truncate">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasRetryableLoad && (
-              <button
-                type="button"
+              <ActionButton
+                variant="danger"
                 onClick={retryLastFailedLoad}
-                className="px-2.5 py-0.5 rounded bg-[#F43F5E]/25 hover:bg-[#F43F5E]/40 border border-[#F43F5E]/50 text-[11px] font-medium text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                className="px-2.5 text-[11px]"
               >
                 Retry
-              </button>
+              </ActionButton>
             )}
-            <button
-              type="button"
+            <IconButton
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
-              className="text-[#FDA4AF] hover:text-[#F8FAFC] cursor-pointer"
+              className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </IconButton>
           </div>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Main Content Shell */}
-      <main className="flex-1 min-h-0 flex overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -437,12 +586,16 @@ export default function App() {
               <p className="text-xs font-mono text-[#CBD5E1] leading-relaxed break-words">
                 {loadingMessage ?? 'Initializing WeightLab...'}
               </p>
-              <div className="w-full h-1.5 rounded bg-[#141B29] overflow-hidden">
-                <div
-                  className="h-full bg-[#06B6D4] transition-[width] duration-300 ease-out"
-                  style={{ width: `${loadingPercent !== null ? Math.max(4, Math.min(100, loadingPercent)) : 32}%` }}
-                />
-              </div>
+              <ProgressBar
+                label="Streaming model weights"
+                value={loadingPercent}
+                valueText={
+                  loadingPercent !== null
+                    ? `${loadingPercent}% — ${loadingMessage ?? 'Streaming model weights'}`
+                    : (loadingMessage ?? 'Initializing WeightLab...')
+                }
+                data-testid="model-loading-progressbar"
+              />
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-[#94A3B8]">
                   Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
@@ -451,7 +604,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={cancelActiveLoad}
-                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-medium text-[#E2E8F0] cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     Cancel
                   </button>
@@ -464,18 +617,26 @@ export default function App() {
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
             {workspaceTab === 'studio' && (
               <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-shell">
+                <WorkspaceHeader visuallyHidden title="Studio Tensor Workbench" />
                 <nav aria-label="Studio canvas and panels" className="min-h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 py-1 flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1 text-xs">
                   <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
-                  <button type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
-                  <button type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
+                  <button ref={explorerToggleRef} type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
+                  <button ref={inspectorToggleRef} type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
                   <div className="flex-1 min-w-0 truncate text-slate-400 font-mono" title={selectedTensorName??''}>{selectedTensorName??'Select a source tensor'}</div>
                   <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus} title="Alt+5 · Focus or restore canvas" onClick={()=>setCanvasFocus(v=>!v)} className="px-2 py-1 rounded border border-teal-700 text-teal-200 whitespace-nowrap">{canvasFocus?'Restore panels':'Focus canvas'}</button>
                 </nav>
                 <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
-                  <div data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0`}>
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
                     <LeftExplorer store={store} />
                   </div>
-                <section data-testid="studio-center-stage" className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden">
+                <section
+                  id="studio-canvas"
+                  tabIndex={-1}
+                  aria-label="Studio visualization canvas"
+                  data-testid="studio-center-stage"
+                  inert={compactDrawerOpen}
+                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none"
+                >
                   {/* Studio Lens Bar */}
                   <div className="relative z-30 min-h-11 shrink-0 px-2 sm:px-3 py-1 border-b border-border-subtle bg-[#0E131D] flex items-center">
                     <ResponsiveToolbar
@@ -498,13 +659,13 @@ export default function App() {
                   <div className="px-3.5 py-1 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-text-muted tabular-nums">
                     <div className="min-w-0 truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
-                      <span className="mx-1.5 text-text-muted">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.formatVersion}</span>
-                      <span className="mx-1.5 text-text-muted">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.arch}</span>
-                      <span className="mx-1.5 text-text-muted">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
-                      <span className="mx-1.5 text-text-muted">·</span>
+                      <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
@@ -533,7 +694,11 @@ export default function App() {
                   </div>
 
                   {/* Active Central Visualization */}
-                  <div className="flex-1 min-h-[240px] lg:min-h-0 relative">
+                  <TabPanel
+                    idPrefix={lensTabs.idPrefix}
+                    tabId={studioLens}
+                    className="flex-1 min-h-[240px] lg:min-h-0 relative"
+                  >
                     <Suspense
                       fallback={
                         <div
@@ -671,10 +836,10 @@ export default function App() {
                         />
                       )}
                     </Suspense>
-                  </div>
+                  </TabPanel>
                 </section>
 
-                <div data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-[min(100%,336px)] max-w-full':'shrink-0 w-[336px]'} min-h-0`}>
+                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-[min(100%,336px)] max-w-full':'shrink-0 w-[336px]'} min-h-0 focus:outline-none`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
@@ -822,12 +987,12 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Non-intrusive bottom-right Toast notification */}
+      {/* Non-intrusive bottom-right Toast notification (announced via centralized LiveAnnouncer) */}
       {toast && (
         <div
-          role="status"
+          data-testid="app-toast"
           className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
-            toast.kind === 'error'
+            toast.kind ==='error'
               ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
               : toast.kind === 'warn'
                 ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
@@ -840,5 +1005,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LiveAnnouncer>
+      <AppShell />
+    </LiveAnnouncer>
   );
 }
