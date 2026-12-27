@@ -540,7 +540,8 @@ export type EditModeKind =
   | 'meta_kv'
   | 'moe_edit'
   | 'moe_paste'
-  | 'revert_tensor';
+  | 'revert_tensor'
+  | 'grad_edit';
 
 export type ScaleSearchTier = 'fast' | 'exhaustive';
 
@@ -583,6 +584,19 @@ export interface PatchRecord {
   semanticDeps?: string[];
 }
 
+export interface JournalBatchTensorSnapshot {
+  tensorName: string;
+  beforeFloat: Float32Array;
+  afterFloat: Float32Array;
+  beforeRaw: Uint8Array;
+  afterRaw: Uint8Array;
+  beforeHadFloatOverlay: boolean;
+  beforeHadRawOverlay: boolean;
+  affectedCount: number;
+  maxAbsDelta: number;
+  hasNonFinite: boolean;
+}
+
 export interface JournalEntry {
   id: string;
   seq: number;
@@ -614,6 +628,9 @@ export interface JournalEntry {
   quantCertificates?: BlockQuantCertificate[];
   quantCertificateSummary?: QuantCertificateSummary;
   patchRecords?: PatchRecord[];
+  batchTensors?: JournalBatchTensorSnapshot[];
+  beforeGradFloat?: Float32Array;
+  afterGradFloat?: Float32Array;
 }
 
 export interface IEEE754BitBreakdown {

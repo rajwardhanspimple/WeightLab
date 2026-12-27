@@ -79,7 +79,8 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
       (item) =>
         item.tensorName.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
-        item.editMode.toLowerCase().includes(q),
+        item.editMode.toLowerCase().includes(q) ||
+        Boolean(item.batchTensors?.some((b) => b.tensorName.toLowerCase().includes(q))),
     );
   }, [journal, journalSearch]);
 
@@ -107,6 +108,9 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
         affectedCount: j.affectedCount,
         maxAbsDelta: j.maxAbsDelta,
         hasNonFinite: j.hasNonFinite,
+        ...(j.batchTensors && j.batchTensors.length > 0
+          ? { batchTensorNames: j.batchTensors.map((b) => b.tensorName) }
+          : {}),
         ...(j.quantCertificateSummary ? { quantCertificateSummary: j.quantCertificateSummary } : {}),
       })),
     };

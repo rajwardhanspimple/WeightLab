@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ColormapName } from '../core/colormaps';
 import {
   DEMO_FIXTURES,
@@ -87,6 +87,7 @@ import {
   createMemoryByteSource,
   dtypeNameToGGMLType,
   getMatrixDims,
+  JournalBatchTensorSnapshot,
   JournalEntry,
   MetadataEntry,
   SliceRegion,
@@ -95,6 +96,11 @@ import {
   UnifiedModel,
   VerificationReport,
 } from '../core/types';
+import {
+  applyBatchTensorOverlayTransition,
+  applyGradEditOverlayTransition,
+  formatGradientOpSummary,
+} from '../core/batchJournal';
 import {
   applyBulkOp,
   applyGradientOp,
@@ -242,6 +248,7 @@ export function useWeightLabStore() {
   // Secondary attached contexts
   const [gradModel, setGradModel] = useState<UnifiedModel | null>(null);
   const [gradOverlays, setGradOverlays] = useState<Map<string, Float32Array>>(new Map());
+  const gradOverlaysRef = useRef<Map<string, Float32Array>>(new Map());
   const [compareModel, setCompareModel] = useState<UnifiedModel | null>(null);
 
   // Cached base float decodes & bounded LRU raw-byte cache for multi-GB disk-backed models
@@ -420,6 +427,7 @@ export function useWeightLabStore() {
       setLastMoeWmapValidation(null);
       // UB-009 & UB-031: clear stale attached gradients and prior-model MOEX session vault on model switch
       setGradModel(null);
+      gradOverlaysRef.current = new Map();
       setGradOverlays(new Map());
       if (!options?.preserveMoexVault) {
         setMoexSessionVault([]);
@@ -507,7 +515,7 @@ export function useWeightLabStore() {
   }, [showToast]);
 
   const switchDemo = useCallback(
-    async (id: DemoModelId, forceRetry = false) => {
+    async (id: DemoModelId, forceRetry = false, onActivated?: (loaded: UnifiedModel) => string | void) => {
       const seq = ++loadSeqRef.current;
       if (loadAbortRef.current) loadAbortRef.current.abort();
       const controller = new AbortController();
@@ -541,11 +549,13 @@ export function useWeightLabStore() {
         if (loaded.format === 'wmap') {
           setStudioLens('3d-model');
         }
+        const customToast = onActivated?.(loaded);
         showToast(
           'success',
-          fixtureInfo?.hfRepoId
-            ? `Live HF connected: ${fixtureInfo.hfRepoId} (${loaded.tensors.length} tensors)`
-            : `Loaded ${loaded.fileName} (${loaded.tensors.length} tensors)`,
+          customToast ??
+            (fixtureInfo?.hfRepoId
+              ? `Live HF connected: ${fixtureInfo.hfRepoId} (${loaded.tensors.length} tensors)`
+              : `Loaded ${loaded.fileName} (${loaded.tensors.length} tensors)`),
         );
       } catch (err) {
         if (seq !== loadSeqRef.current) return;
@@ -1246,6 +1256,88 @@ export function useWeightLabStore() {
     [getLatestRawBytes, patchRawTensorByte],
   );
 
+  // Shared helper: encode a single tensor's next floats into raw bytes, quant certificates, and optional PatchRecord
+  const encodeTensorFloatDelta = useCallback(
+    (
+      tensorName: string,
+      nextFloats: Float32Array,
+      pa: PatchAlgebraLike,
+      patchId: string,
+    ): {
+      snapshot: Omit<JournalBatchTensorSnapshot, 'affectedCount' | 'maxAbsDelta' | 'hasNonFinite'>;
+      certificates: BlockQuantCertificate[];
+      patchRecord: PatchRecord | null;
+      dtype: string;
+      blockElements: number;
+    } | null => {
+      if (!model) return null;
+      const rec = model.tensors.find((t) => t.name === tensorName);
+      if (!rec) return null;
+      const dtype = getResolvedDtype(tensorName);
+      const spec = getDtypeSpecForName(dtype);
+      const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount;
+
+      const beforeHadFloatOverlay = floatOverlaysRef.current.has(tensorName);
+      const beforeHadRawOverlay = rawOverlaysRef.current.has(tensorName);
+      const floatBefore: Float32Array = new Float32Array(getLatestFloats(tensorName));
+      const rawBefore: Uint8Array = new Uint8Array(getLatestRawBytes(tensorName));
+
+      const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype, {
+        includeDecoded: targetDecodeCount === nextFloats.length,
+      });
+      const rawAfter: Uint8Array = encoded.bytes;
+      const reDecoded: Float32Array =
+        encoded.decoded && encoded.decoded.length === targetDecodeCount
+          ? encoded.decoded
+          : decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
+
+      const blockBytes = Math.max(1, spec.bytesPerBlock);
+      const minLen = Math.min(rawBefore.byteLength, rawAfter.byteLength);
+      let firstChanged = -1;
+      let lastChanged = -1;
+      for (let i = 0; i < minLen; i++) {
+        if (rawBefore[i] !== rawAfter[i]) {
+          if (firstChanged === -1) firstChanged = i;
+          lastChanged = i;
+        }
+      }
+      if (rawBefore.byteLength !== rawAfter.byteLength) {
+        if (firstChanged === -1) firstChanged = minLen;
+        lastChanged = Math.max(rawBefore.byteLength, rawAfter.byteLength) - 1;
+      }
+      let patchRecord: PatchRecord | null = null;
+      if (firstChanged >= 0 && lastChanged >= firstChanged) {
+        const byteStart = Math.floor(firstChanged / blockBytes) * blockBytes;
+        const byteEnd = Math.min(rawAfter.byteLength, (Math.floor(lastChanged / blockBytes) + 1) * blockBytes);
+        if (byteEnd > byteStart) {
+          patchRecord = pa.makePatchRecord(
+            patchId,
+            tensorName,
+            byteStart,
+            rawAfter.subarray(byteStart, byteEnd),
+            rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd)),
+          );
+        }
+      }
+      return {
+        snapshot: {
+          tensorName,
+          beforeFloat: floatBefore,
+          afterFloat: reDecoded,
+          beforeRaw: rawBefore,
+          afterRaw: rawAfter,
+          beforeHadFloatOverlay,
+          beforeHadRawOverlay,
+        },
+        certificates: encoded.certificates,
+        patchRecord,
+        dtype,
+        blockElements: spec.blockElements,
+      };
+    },
+    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes],
+  );
+
   // Helper: commit modified Float32Array with single-block or full-tensor re-encoding
   const commitFloatEdit = useCallback(
     async (
@@ -1258,18 +1350,10 @@ export function useWeightLabStore() {
       hasNonFinite: boolean,
     ): Promise<boolean> => {
       if (!model || model.isReadOnly) return false;
-      const rec = model.tensors.find((t) => t.name === tensorName);
-      if (!rec) return false;
-      const dtype = getResolvedDtype(tensorName);
-      const spec = getDtypeSpecForName(dtype);
-      const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount;
+      if (!model.tensors.some((t) => t.name === tensorName)) return false;
 
-      let floatBefore: Float32Array = new Float32Array(0);
-      let rawBefore: Uint8Array = new Uint8Array(0);
-      let rawAfter: Uint8Array = new Uint8Array(0);
+      let encodedRes: ReturnType<typeof encodeTensorFloatDelta> = null;
       let certSummary: ReturnType<typeof summarizeQuantCertificates>;
-      let encodedCertificates: ReturnType<typeof encodeFloat32ToTensorBytesWithCertificates>['certificates'] = [];
-      let reDecoded: Float32Array = new Float32Array(0);
 
       return executePatchGuardedEdit({
         getLoadedPatchAlgebra,
@@ -1279,66 +1363,33 @@ export function useWeightLabStore() {
         onToast: showToast,
         staleToastMessage: `Bulk edit on ${tensorName} was skipped because a newer edit occurred while loading the patch verifier.`,
         buildPatchRecords: (pa) => {
-          floatBefore = new Float32Array(getLatestFloats(tensorName));
-          rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
-
-          // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
-          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype, {
-            includeDecoded: targetDecodeCount === nextFloats.length,
-          });
-          rawAfter = encoded.bytes;
-          encodedCertificates = encoded.certificates;
-          certSummary = summarizeQuantCertificates(encoded.certificates);
-          reDecoded =
-            encoded.decoded && encoded.decoded.length === targetDecodeCount
-              ? encoded.decoded
-              : decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
-
-          // Register bounding byte interval of changed elements (block-aligned over-approximation).
-          const blockBytes = Math.max(1, spec.bytesPerBlock);
-          const minLen = Math.min(rawBefore.byteLength, rawAfter.byteLength);
-          let firstChanged = -1;
-          let lastChanged = -1;
-          for (let i = 0; i < minLen; i++) {
-            if (rawBefore[i] !== rawAfter[i]) {
-              if (firstChanged === -1) firstChanged = i;
-              lastChanged = i;
-            }
-          }
-          if (rawBefore.byteLength !== rawAfter.byteLength) {
-            if (firstChanged === -1) firstChanged = minLen;
-            lastChanged = Math.max(rawBefore.byteLength, rawAfter.byteLength) - 1;
-          }
-          const commitPatchRecords: PatchRecord[] = [];
-          if (firstChanged >= 0 && lastChanged >= firstChanged) {
-            const byteStart = Math.floor(firstChanged / blockBytes) * blockBytes;
-            const byteEnd = Math.min(rawAfter.byteLength, (Math.floor(lastChanged / blockBytes) + 1) * blockBytes);
-            if (byteEnd > byteStart) {
-              const patchId = `patch_${editMode}_${tensorName}_${seqRef.current}`;
-              const afterSlice = rawAfter.subarray(byteStart, byteEnd);
-              const beforeSlice = rawBefore.subarray(byteStart, Math.min(rawBefore.byteLength, byteEnd));
-              commitPatchRecords.push(
-                pa.makePatchRecord(patchId, tensorName, byteStart, afterSlice, beforeSlice),
-              );
-            }
-          }
-          return commitPatchRecords;
+          encodedRes = encodeTensorFloatDelta(
+            tensorName,
+            nextFloats,
+            pa,
+            `patch_${editMode}_${tensorName}_${seqRef.current}`,
+          );
+          if (!encodedRes) return [];
+          certSummary = summarizeQuantCertificates(encodedRes.certificates);
+          return encodedRes.patchRecord ? [encodedRes.patchRecord] : [];
         },
         commit: (commitPatchRecords) => {
+          if (!encodedRes) return;
+          const { snapshot, certificates, dtype, blockElements } = encodedRes;
           let quantErr = 0;
-          for (let i = 0; i < reDecoded.length; i++) {
-            const e = Math.abs(reDecoded[i] - nextFloats[i]);
+          for (let i = 0; i < snapshot.afterFloat.length; i++) {
+            const e = Math.abs(snapshot.afterFloat[i] - nextFloats[i]);
             if (Number.isFinite(e) && e > quantErr) quantErr = e;
           }
 
-          rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawAfter);
-          floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, reDecoded);
+          rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, snapshot.afterRaw);
+          floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, snapshot.afterFloat);
           tensorRevisionsRef.current.bump(tensorName);
-          setRawOverlays((prev) => new Map(prev).set(tensorName, rawAfter));
-          setFloatOverlays((prev) => new Map(prev).set(tensorName, reDecoded));
+          setRawOverlays((prev) => new Map(prev).set(tensorName, snapshot.afterRaw));
+          setFloatOverlays((prev) => new Map(prev).set(tensorName, snapshot.afterFloat));
 
           const quantNote =
-            spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
+            blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
 
           pushJournal({
             tensorName,
@@ -1347,18 +1398,121 @@ export function useWeightLabStore() {
             affectedCount,
             maxAbsDelta,
             hasNonFinite,
-            beforeFloat: floatBefore,
-            afterFloat: reDecoded,
-            beforeRaw: rawBefore,
-            afterRaw: rawAfter,
-            quantCertificates: encodedCertificates.length > 0 ? encodedCertificates : undefined,
+            beforeFloat: snapshot.beforeFloat,
+            afterFloat: snapshot.afterFloat,
+            beforeRaw: snapshot.beforeRaw,
+            afterRaw: snapshot.afterRaw,
+            quantCertificates: certificates.length > 0 ? certificates : undefined,
             quantCertificateSummary: certSummary,
             patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
           });
         },
       });
     },
-    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, pushJournal, showToast],
+    [model, encodeTensorFloatDelta, pushJournal, showToast],
+  );
+
+  // Helper: atomically commit a multi-tensor float batch as a single undoable JournalEntry
+  const commitBatchFloatEdits = useCallback(
+    async (
+      items: readonly {
+        tensorName: string;
+        nextFloats: Float32Array;
+        affectedCount: number;
+        maxAbsDelta: number;
+        hasNonFinite: boolean;
+      }[],
+      editMode: 'gradient_step' | 'merge',
+      summary: string,
+    ): Promise<number> => {
+      if (!model || model.isReadOnly || items.length === 0) return 0;
+
+      const validItems = items.filter((item) => model.tensors.some((t) => t.name === item.tensorName));
+      if (validItems.length === 0) return 0;
+
+      let batchSnapshots: JournalBatchTensorSnapshot[] = [];
+      let allCertificates: BlockQuantCertificate[] = [];
+      let certSummary: ReturnType<typeof summarizeQuantCertificates>;
+
+      const ok = await executePatchGuardedEdit({
+        getLoadedPatchAlgebra,
+        loadPatchAlgebra,
+        ledgerRef: patchLedgerRef,
+        getEpoch: () => validItems.map((it) => tensorRevisionsRef.current.get(it.tensorName)).join('|'),
+        onToast: showToast,
+        staleToastMessage: `Batch ${editMode === 'merge' ? 'merge' : 'gradient step'} was skipped because a newer edit occurred while loading the patch verifier.`,
+        buildPatchRecords: (pa) => {
+          batchSnapshots = [];
+          allCertificates = [];
+          const commitPatchRecords: PatchRecord[] = [];
+          const baseSeq = seqRef.current;
+
+          for (let idx = 0; idx < validItems.length; idx++) {
+            const item = validItems[idx];
+            const res = encodeTensorFloatDelta(
+              item.tensorName,
+              item.nextFloats,
+              pa,
+              `patch_${editMode}_${item.tensorName}_${baseSeq}_${idx}`,
+            );
+            if (!res) continue;
+            for (const c of res.certificates) allCertificates.push(c);
+            if (res.patchRecord) commitPatchRecords.push(res.patchRecord);
+            batchSnapshots.push({
+              ...res.snapshot,
+              affectedCount: item.affectedCount,
+              maxAbsDelta: item.maxAbsDelta,
+              hasNonFinite: item.hasNonFinite,
+            });
+          }
+
+          certSummary = summarizeQuantCertificates(allCertificates);
+          return commitPatchRecords;
+        },
+        commit: (commitPatchRecords) => {
+          const nextRaws = new Map(rawOverlaysRef.current);
+          const nextFloats = new Map(floatOverlaysRef.current);
+          let totalAffected = 0;
+          let maxDelta = 0;
+          let anyNonFinite = false;
+
+          for (const snap of batchSnapshots) {
+            nextRaws.set(snap.tensorName, snap.afterRaw);
+            nextFloats.set(snap.tensorName, snap.afterFloat);
+            tensorRevisionsRef.current.bump(snap.tensorName);
+            totalAffected += snap.affectedCount;
+            if (snap.maxAbsDelta > maxDelta) maxDelta = snap.maxAbsDelta;
+            if (snap.hasNonFinite) anyNonFinite = true;
+          }
+
+          rawOverlaysRef.current = nextRaws;
+          floatOverlaysRef.current = nextFloats;
+          setRawOverlays(nextRaws);
+          setFloatOverlays(nextFloats);
+
+          const single = batchSnapshots.length === 1 ? batchSnapshots[0] : null;
+          pushJournal({
+            tensorName: single ? single.tensorName : `Batch (${batchSnapshots.length} tensors)`,
+            editMode,
+            summary,
+            affectedCount: totalAffected,
+            maxAbsDelta: maxDelta,
+            hasNonFinite: anyNonFinite,
+            beforeFloat: single ? single.beforeFloat : undefined,
+            afterFloat: single ? single.afterFloat : undefined,
+            beforeRaw: single ? single.beforeRaw : undefined,
+            afterRaw: single ? single.afterRaw : undefined,
+            batchTensors: batchSnapshots,
+            quantCertificates: allCertificates.length > 0 ? allCertificates : undefined,
+            quantCertificateSummary: certSummary,
+            patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
+          });
+        },
+      });
+
+      return ok ? batchSnapshots.length : 0;
+    },
+    [model, encodeTensorFloatDelta, pushJournal, showToast],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1571,9 +1725,23 @@ export function useWeightLabStore() {
     gradFloatCacheRef.current.clear();
     const gm = loadDemoGradientModel();
     setGradModel(gm);
+    gradOverlaysRef.current = new Map();
     setGradOverlays(new Map());
     showToast('success', `Attached ${gm.fileName} (${gm.tensors.length} gradient tensors)`);
   }, [showToast]);
+
+  const loadPairedDemoGradients = useCallback(
+    () =>
+      switchDemo('microllama_gguf', false, (loaded) => {
+        gradFloatCacheRef.current.clear();
+        const gm = loadDemoGradientModel();
+        setGradModel(gm);
+        gradOverlaysRef.current = new Map();
+        setGradOverlays(new Map());
+        return `Loaded paired demo: ${loaded.fileName} + ${gm.fileName} (${gm.tensors.length} matched gradients)`;
+      }),
+    [switchDemo],
+  );
 
   const attachLocalGradientFile = useCallback(
     async (file: File) => {
@@ -1588,6 +1756,7 @@ export function useWeightLabStore() {
 
         gradFloatCacheRef.current.clear();
         setGradModel(parsed);
+        gradOverlaysRef.current = new Map();
         setGradOverlays(new Map());
         showToast('success', `Attached gradient file ${file.name} (${parsed.tensors.length} tensors)`);
       } catch (err) {
@@ -1600,7 +1769,7 @@ export function useWeightLabStore() {
   const getGradientFloats = useCallback(
     (tensorName: string): Float32Array | null => {
       if (!gradModel) return null;
-      const over = gradOverlays.get(tensorName);
+      const over = gradOverlaysRef.current.get(tensorName) ?? gradOverlays.get(tensorName);
       if (over) return over;
       const cached = gradFloatCacheRef.current.get(tensorName);
       if (cached) return cached;
@@ -1618,16 +1787,88 @@ export function useWeightLabStore() {
       const cur = getGradientFloats(tensorName);
       if (!cur) return;
       const res = applyGradientOp(cur, op);
-      setGradOverlays((prev) => new Map(prev).set(tensorName, res.nextGrads));
+      if (res.affectedCount === 0) {
+        showToast('info', `No gradient values changed on ${tensorName}`);
+        return;
+      }
+      const prevOverlay = gradOverlaysRef.current.get(tensorName);
+      const beforeGradFloat = prevOverlay ? new Float32Array(prevOverlay) : undefined;
+      const nextMap = new Map(gradOverlaysRef.current).set(tensorName, res.nextGrads);
+      gradOverlaysRef.current = nextMap;
+      setGradOverlays(nextMap);
+      pushJournal({
+        tensorName,
+        editMode: 'grad_edit',
+        summary: formatGradientOpSummary(tensorName, op),
+        affectedCount: res.affectedCount,
+        maxAbsDelta: res.maxAbsDelta,
+        hasNonFinite: false,
+        beforeGradFloat,
+        afterGradFloat: res.nextGrads,
+      });
       showToast('success', `Updated gradient ${tensorName} (${res.affectedCount.toLocaleString()} values changed)`);
     },
-    [getGradientFloats, showToast],
+    [getGradientFloats, pushJournal, showToast],
+  );
+
+  const revertGradientTensor = useCallback(
+    (tensorName: string) => {
+      const prevOverlay = gradOverlaysRef.current.get(tensorName);
+      if (!prevOverlay) {
+        showToast('info', `No gradient edits to revert on ${tensorName}`);
+        return;
+      }
+      const beforeGradFloat = new Float32Array(prevOverlay);
+      let base = gradFloatCacheRef.current.get(tensorName);
+      if (!base && gradModel) {
+        const rec = gradModel.tensors.find((t) => t.name === tensorName);
+        if (rec) {
+          base = resolveBaseTensorFloats(rec);
+          gradFloatCacheRef.current.set(tensorName, base);
+        }
+      }
+      let affectedCount = beforeGradFloat.length;
+      let maxAbsDelta = 0;
+      if (base && base.length === beforeGradFloat.length) {
+        affectedCount = 0;
+        for (let i = 0; i < beforeGradFloat.length; i++) {
+          const d = Math.abs(base[i] - beforeGradFloat[i]);
+          if (d > 0) {
+            affectedCount++;
+            if (d > maxAbsDelta) maxAbsDelta = d;
+          }
+        }
+      }
+      const nextMap = new Map(gradOverlaysRef.current);
+      nextMap.delete(tensorName);
+      gradOverlaysRef.current = nextMap;
+      setGradOverlays(nextMap);
+      pushJournal({
+        tensorName,
+        editMode: 'grad_edit',
+        summary: `Reverted gradient tensor ${tensorName} to saved archive`,
+        affectedCount,
+        maxAbsDelta,
+        hasNonFinite: false,
+        beforeGradFloat,
+        afterGradFloat: undefined,
+      });
+      showToast('info', `Reverted gradient ${tensorName} to saved archive`);
+    },
+    [gradModel, pushJournal, showToast],
   );
 
   const commitOfflineGradientStep = useCallback(
     async (tensorNames: string[], learningRate: number) => {
       if (!model || !gradModel || model.isReadOnly) return;
-      let applied = 0;
+      const pending: {
+        tensorName: string;
+        nextFloats: Float32Array;
+        affectedCount: number;
+        maxAbsDelta: number;
+        hasNonFinite: boolean;
+      }[] = [];
+      let totalSqStep = 0;
       for (const name of tensorNames) {
         const g = getGradientFloats(name);
         const rec = model.tensors.find((t) => t.name === name);
@@ -1635,23 +1876,30 @@ export function useWeightLabStore() {
         const w = getLatestFloats(name);
         const step = applyOfflineGradientStep(w, g, learningRate);
         if (step.affectedCount > 0) {
-          const committed = await commitFloatEdit(
-            name,
-            step.nextWeights,
-            'gradient_step',
-            `Offline gradient step W' = W - ${learningRate}·G (‖ΔW‖₂ = ${step.l2StepNorm.toFixed(4)})`,
-            step.affectedCount,
-            step.maxAbsDelta,
-            step.hasNonFinite,
-          );
-          if (committed) applied++;
+          totalSqStep += step.l2StepNorm * step.l2StepNorm;
+          pending.push({
+            tensorName: name,
+            nextFloats: step.nextWeights,
+            affectedCount: step.affectedCount,
+            maxAbsDelta: step.maxAbsDelta,
+            hasNonFinite: step.hasNonFinite,
+          });
         }
       }
+      if (pending.length === 0) return;
+
+      const globalL2Step = Math.sqrt(totalSqStep);
+      const summary =
+        pending.length === 1
+          ? `Offline gradient step W' = W - ${learningRate}·G (‖ΔW‖₂ = ${globalL2Step.toFixed(4)})`
+          : `Offline gradient step W' = W - ${learningRate}·G across ${pending.length} tensors (‖ΔW‖₂ = ${globalL2Step.toFixed(4)})`;
+
+      const applied = await commitBatchFloatEdits(pending, 'gradient_step', summary);
       if (applied > 0) {
         showToast('success', `Committed offline gradient step (η=${learningRate}) across ${applied} tensor(s)`);
       }
     },
-    [model, gradModel, getGradientFloats, getLatestFloats, commitFloatEdit, showToast],
+    [model, gradModel, getGradientFloats, getLatestFloats, commitBatchFloatEdits, showToast],
   );
 
   // ---- Two-Model Diff & Merge ----
@@ -1661,6 +1909,17 @@ export function useWeightLabStore() {
     setCompareModel(b);
     showToast('success', `Loaded comparison Model B: ${b.fileName}`);
   }, [showToast]);
+
+  const loadPairedDemoCompare = useCallback(
+    () =>
+      switchDemo('microllama_gguf', false, (loaded) => {
+        compareFloatCacheRef.current.clear();
+        const b = loadDemoVariantB();
+        setCompareModel(b);
+        return `Loaded paired demo: ${loaded.fileName} vs ${b.fileName}`;
+      }),
+    [switchDemo],
+  );
 
   const loadLocalCompareFile = useCallback(
     async (file: File) => {
@@ -1710,7 +1969,13 @@ export function useWeightLabStore() {
   const applyModelMerge = useCallback(
     async (tensorNames: string[], method: MergeMethod, alpha: number) => {
       if (!model || !compareModel || model.isReadOnly) return;
-      let mergedCount = 0;
+      const pending: {
+        tensorName: string;
+        nextFloats: Float32Array;
+        affectedCount: number;
+        maxAbsDelta: number;
+        hasNonFinite: boolean;
+      }[] = [];
       for (const name of tensorNames) {
         const recA = model.tensors.find((t) => t.name === name);
         const recB = compareModel.tensors.find((t) => t.name === name);
@@ -1719,26 +1984,33 @@ export function useWeightLabStore() {
         const b = getCompareFloats(name);
         const merged = mergeTensorArrays(a, b, method, alpha);
         let maxD = 0;
+        let hasNonFinite = false;
         for (let i = 0; i < merged.length; i++) {
+          if (!Number.isFinite(merged[i])) hasNonFinite = true;
           const d = Math.abs(merged[i] - a[i]);
           if (d > maxD) maxD = d;
         }
-        const committed = await commitFloatEdit(
-          name,
-          merged,
-          'merge',
-          `Merged ${name} with ${compareModel.fileName} via ${method.toUpperCase()} (α=${alpha.toFixed(2)})`,
-          merged.length,
-          maxD,
-          false,
-        );
-        if (committed) mergedCount++;
+        pending.push({
+          tensorName: name,
+          nextFloats: merged,
+          affectedCount: merged.length,
+          maxAbsDelta: maxD,
+          hasNonFinite,
+        });
       }
+      if (pending.length === 0) return;
+
+      const summary =
+        pending.length === 1
+          ? `Merged ${pending[0].tensorName} with ${compareModel.fileName} via ${method.toUpperCase()} (α=${alpha.toFixed(2)})`
+          : `Merged ${pending.length} tensors with ${compareModel.fileName} via ${method.toUpperCase()} (α=${alpha.toFixed(2)})`;
+
+      const mergedCount = await commitBatchFloatEdits(pending, 'merge', summary);
       if (mergedCount > 0) {
         showToast('success', `Applied ${method.toUpperCase()} merge (α=${alpha.toFixed(2)}) to ${mergedCount} tensor(s)`);
       }
     },
-    [model, compareModel, getLatestFloats, getCompareFloats, commitFloatEdit, showToast],
+    [model, compareModel, getLatestFloats, getCompareFloats, commitBatchFloatEdits, showToast],
   );
 
   // ---- Metadata KV Editing ----
@@ -3487,6 +3759,21 @@ export function useWeightLabStore() {
   );
 
   // ---- Undo / Redo / Revert Tensor ----
+  const applyMapSnapshot = <V,>(
+    setter: Dispatch<SetStateAction<Map<string, V>>>,
+    snap?: Map<string, V | undefined>,
+  ) => {
+    if (!snap) return;
+    setter((prev) => {
+      const next = new Map(prev);
+      for (const [k, v] of snap.entries()) {
+        if (v === undefined) next.delete(k);
+        else next.set(k, v);
+      }
+      return next;
+    });
+  };
+
   const undo = useCallback(() => {
     tensorRevisionsRef.current.bumpAll();
     if (journal.length === 0) return;
@@ -3498,6 +3785,21 @@ export function useWeightLabStore() {
 
     if (top.editMode === 'meta_kv' && top.beforeMetadata) {
       setMetadataState(top.beforeMetadata);
+    } else if (top.editMode === 'grad_edit') {
+      const nextGrads = applyGradEditOverlayTransition(gradOverlaysRef.current, top, 'undo');
+      gradOverlaysRef.current = nextGrads;
+      setGradOverlays(nextGrads);
+    } else if (top.batchTensors && top.batchTensors.length > 0) {
+      const restored = applyBatchTensorOverlayTransition(
+        floatOverlaysRef.current,
+        rawOverlaysRef.current,
+        top.batchTensors,
+        'undo',
+      );
+      floatOverlaysRef.current = restored.floatOverlays;
+      rawOverlaysRef.current = restored.rawOverlays;
+      setFloatOverlays(restored.floatOverlays);
+      setRawOverlays(restored.rawOverlays);
     } else if (top.editMode === 'moe_edit' || top.editMode === 'moe_paste' || top.editMode === 'revert_tensor') {
       if (top.editMode === 'revert_tensor') {
         if (top.beforeFloat) {
@@ -3512,46 +3814,15 @@ export function useWeightLabStore() {
           setPromotedDtypes((prev) => new Map(prev).set(top.tensorName, top.beforePromotedDtype!));
         }
       }
-      if (top.beforeExpertSlices) {
-        setExpertSliceOverlays((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeExpertSlices!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.beforeLayerOverrides) {
-        setLayerBinaryOverrides((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeLayerOverrides!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.beforeModifiedExperts) {
-        setModifiedExperts((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeModifiedExperts!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
+      applyMapSnapshot(setExpertSliceOverlays, top.beforeExpertSlices);
+      applyMapSnapshot(setLayerBinaryOverrides, top.beforeLayerOverrides);
+      applyMapSnapshot(setModifiedExperts, top.beforeModifiedExperts);
       // UB-010: restore exact MoE expertBinaryDiffs & moeTransfers snapshots on undo
       if (top.beforeExpertBinaryDiffs) {
-        setExpertBinaryDiffs((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeExpertBinaryDiffs!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v as MoEExpertBinaryDiff);
-          }
-          return next;
-        });
+        applyMapSnapshot(
+          setExpertBinaryDiffs,
+          top.beforeExpertBinaryDiffs as Map<string, MoEExpertBinaryDiff | undefined>,
+        );
       } else if (top.beforeModifiedExperts) {
         setExpertBinaryDiffs((prev) => {
           const next = new Map(prev);
@@ -3607,6 +3878,21 @@ export function useWeightLabStore() {
 
     if (top.editMode === 'meta_kv' && top.afterMetadata) {
       setMetadataState(top.afterMetadata);
+    } else if (top.editMode === 'grad_edit') {
+      const nextGrads = applyGradEditOverlayTransition(gradOverlaysRef.current, top, 'redo');
+      gradOverlaysRef.current = nextGrads;
+      setGradOverlays(nextGrads);
+    } else if (top.batchTensors && top.batchTensors.length > 0) {
+      const reapplied = applyBatchTensorOverlayTransition(
+        floatOverlaysRef.current,
+        rawOverlaysRef.current,
+        top.batchTensors,
+        'redo',
+      );
+      floatOverlaysRef.current = reapplied.floatOverlays;
+      rawOverlaysRef.current = reapplied.rawOverlays;
+      setFloatOverlays(reapplied.floatOverlays);
+      setRawOverlays(reapplied.rawOverlays);
     } else if (top.editMode === 'moe_edit' || top.editMode === 'moe_paste' || top.editMode === 'revert_tensor') {
       if (top.editMode === 'revert_tensor') {
         if (floatOverlaysRef.current.has(top.tensorName)) {
@@ -3635,47 +3921,14 @@ export function useWeightLabStore() {
           return next;
         });
       }
-      if (top.afterExpertSlices) {
-        setExpertSliceOverlays((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterExpertSlices!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.afterLayerOverrides) {
-        setLayerBinaryOverrides((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterLayerOverrides!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.afterModifiedExperts) {
-        setModifiedExperts((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterModifiedExperts!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
+      applyMapSnapshot(setExpertSliceOverlays, top.afterExpertSlices);
+      applyMapSnapshot(setLayerBinaryOverrides, top.afterLayerOverrides);
+      applyMapSnapshot(setModifiedExperts, top.afterModifiedExperts);
       // UB-010: restore exact MoE expertBinaryDiffs & moeTransfers snapshots on redo
-      if (top.afterExpertBinaryDiffs) {
-        setExpertBinaryDiffs((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterExpertBinaryDiffs!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v as MoEExpertBinaryDiff);
-          }
-          return next;
-        });
-      }
+      applyMapSnapshot(
+        setExpertBinaryDiffs,
+        top.afterExpertBinaryDiffs as Map<string, MoEExpertBinaryDiff | undefined> | undefined,
+      );
       if (top.afterMoeTransfers) {
         setMoeTransfers(top.afterMoeTransfers as MoETransferProvenance[]);
       }
@@ -4447,12 +4700,15 @@ export function useWeightLabStore() {
     revertMoeExpert,
     clearMoeClipboard,
     attachDemoGradients,
+    loadPairedDemoGradients,
     attachLocalGradientFile,
     getGradientFloats,
     editGradientTensor,
+    revertGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
     loadDemoCompareModel,
+    loadPairedDemoCompare,
     loadLocalCompareFile,
     getCompareFloats,
     applyModelMerge,

@@ -180,11 +180,14 @@ function AppShell() {
     promoteTensorPrecision,
     runAblation,
     attachDemoGradients,
+    loadPairedDemoGradients,
     attachLocalGradientFile,
     editGradientTensor,
+    revertGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
     loadDemoCompareModel,
+    loadPairedDemoCompare,
     loadLocalCompareFile,
     applyModelMerge,
     updateMetadataEntry,
@@ -813,13 +816,19 @@ function AppShell() {
                     model={model}
                     gradModel={gradModel}
                     gradOverlays={gradOverlays}
+                    journalCount={journal.length}
+                    redoCount={redoStack.length}
                     getResolvedFloats={getResolvedFloats}
                     getGradientFloats={getGradientFloats}
                     onAttachDemoGradients={attachDemoGradients}
+                    onLoadPairedDemo={loadPairedDemoGradients}
                     onAttachLocalGradientFile={attachLocalGradientFile}
                     onEditGradientTensor={editGradientTensor}
+                    onRevertGradientTensor={revertGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
                     onExportPatchedGradients={exportPatchedGradients}
+                    onUndo={undo}
+                    onRedo={redo}
                     onReviewWeight={(name, { outerIndex, row, col }) => {
                       selectTensor(name);
                       setSelectedRegion(region => ({ ...region, outerIndex }));
@@ -845,9 +854,13 @@ function AppShell() {
                   <AblationWorkspace
                     model={model}
                     modifiedTensorNames={modifiedTensorNames}
+                    journalCount={journal.length}
+                    redoCount={redoStack.length}
                     getResolvedFloats={getResolvedFloats}
                     onRunAblation={runAblation}
                     onRevertTensor={revertTensor}
+                    onUndo={undo}
+                    onRedo={redo}
                   />
                 )}
 
@@ -857,11 +870,16 @@ function AppShell() {
                     modelA={model}
                     modelB={compareModel}
                     colormap={colormap}
+                    journalCount={journal.length}
+                    redoCount={redoStack.length}
                     getFloatsA={getResolvedFloats}
                     getFloatsB={getCompareFloats}
                     onLoadDemoB={loadDemoCompareModel}
+                    onLoadPairedDemo={loadPairedDemoCompare}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
+                    onUndo={undo}
+                    onRedo={redo}
                   />
                 )}
 

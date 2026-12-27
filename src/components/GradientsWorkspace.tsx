@@ -1,25 +1,32 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play, Search, Upload, ZapOff } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play, RotateCcw, Search, Upload, ZapOff } from 'lucide-react';
+import { isMicroLlamaDemoCompatible } from '../core/batchJournal';
 import { formatNumber } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
 import { capturePair, gradientReviewCells, sameGradientShape, type ReviewCell } from '../core/gradientReview';
 import { GradientOpSpec } from '../core/weightMath';
-import { WorkspaceHeader } from './WorkspaceHeader';
+import { UnsavedSwitchConfirmBanner, WorkspaceHeader, ZeroMatchDemoBanner } from './WorkspaceHeader';
 import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface GradientsWorkspaceProps {
   model: UnifiedModel;
   gradModel: UnifiedModel | null;
   gradOverlays: Map<string, Float32Array>;
+  journalCount: number;
+  redoCount: number;
   getResolvedFloats: (name: string) => Float32Array;
   getGradientFloats: (name: string) => Float32Array | null;
   onAttachDemoGradients: () => void;
+  onLoadPairedDemo: () => void;
   onAttachLocalGradientFile: (file: File) => void;
   onEditGradientTensor: (tensorName: string, op: GradientOpSpec) => void;
+  onRevertGradientTensor: (tensorName: string) => void;
   onCommitOfflineStep: (tensorNames: string[], learningRate: number) => void;
   onExportPatchedGradients: () => { bytes: Uint8Array; fileName: string } | null;
   onReviewWeight: (name: string, cell: ReviewCell) => void;
   onInspectIn3D: (tensorName: string, source: 'gradients' | 'delta', learningRate?: number) => void;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
 function vectorNorms(arr: Float32Array) {
@@ -39,15 +46,21 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   model,
   gradModel,
   gradOverlays,
+  journalCount,
+  redoCount,
   getResolvedFloats,
   getGradientFloats,
   onAttachDemoGradients,
+  onLoadPairedDemo,
   onAttachLocalGradientFile,
   onEditGradientTensor,
+  onRevertGradientTensor,
   onCommitOfflineStep,
   onExportPatchedGradients,
   onInspectIn3D,
   onReviewWeight,
+  onUndo,
+  onRedo,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selectedName, setSelectedName] = useState<string>('');
@@ -57,6 +70,21 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   const [clipLimit, setClipLimit] = useState('0.2');
   const [maskThresh, setMaskThresh] = useState('0.02');
   const [scaleFactor, setScaleFactor] = useState('0.5');
+  const [confirmPairedSwitch, setConfirmPairedSwitch] = useState(false);
+
+  const isMicroLlamaCompatible = useMemo(() => isMicroLlamaDemoCompatible(model), [model]);
+
+  useEffect(() => {
+    setConfirmPairedSwitch(false);
+  }, [model.id, journalCount]);
+
+  const requestPairedDemoSwitch = () => {
+    if (journalCount > 0) {
+      setConfirmPairedSwitch(true);
+    } else {
+      onLoadPairedDemo();
+    }
+  };
 
   const pairing = gradModel ? capturePair(model.metadata, gradModel.metadata) : 'untagged';
   const matchedRows = useMemo(() => {
@@ -111,6 +139,8 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
     return list;
   }, [matchedRows, search, sortBy]);
 
+  const matchedCount = useMemo(() => matchedRows.filter((r) => r.matched).length, [matchedRows]);
+
   const activeRow = visibleRows.find(r => r.name === selectedName) ?? visibleRows[0];
   const activeName = activeRow?.name;
   const reviewCells = useMemo(() => {
@@ -118,6 +148,12 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
     const gradient = getGradientFloats(activeRow.name);
     return gradient ? gradientReviewCells(activeRow.shape, gradient) : [];
   }, [activeRow, getGradientFloats]);
+
+  const handleEditActiveGradient = (op: GradientOpSpec) => {
+    if (!activeRow) return;
+    setSelectedName(activeRow.name);
+    onEditGradientTensor(activeRow.name, op);
+  };
 
   const triggerDownloadGrads = () => {
     const res = onExportPatchedGradients();
@@ -146,6 +182,12 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               <span className="font-mono text-[#E2E8F0]">W&apos; = W - η·G</span>). Zero live training or autograd.
             </>
           }
+          history={{
+            journalCount,
+            redoCount,
+            onUndo,
+            onRedo,
+          }}
           actions={
             <>
               <input
@@ -161,15 +203,16 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               />
               <button
                 type="button"
-                onClick={onAttachDemoGradients}
-                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
+                data-testid="gradients-header-demo-btn"
+                onClick={isMicroLlamaCompatible ? onAttachDemoGradients : requestPairedDemoSwitch}
+                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium cursor-pointer"
               >
-                Load Matching Demo Gradients
+                {isMicroLlamaCompatible ? 'Load MicroLlama-4L Demo Gradients' : 'Load MicroLlama-4L Demo Pair'}
               </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                 Attach .safetensors / .npy
@@ -178,7 +221,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={triggerDownloadGrads}
-                  className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowDownToLine className="w-3.5 h-3.5" aria-hidden="true" />
                   Save Patched Grads
@@ -188,19 +231,57 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
           }
         />
 
+        {confirmPairedSwitch && journalCount > 0 && (
+          <UnsavedSwitchConfirmBanner
+            activeFileName={model.fileName}
+            journalCount={journalCount}
+            testIdPrefix="gradients"
+            onCancel={() => setConfirmPairedSwitch(false)}
+            onConfirm={() => {
+              setConfirmPairedSwitch(false);
+              onLoadPairedDemo();
+            }}
+          />
+        )}
+
         {!gradModel ? (
           <div className="bg-[#0E131D] border border-border-subtle rounded-md p-8 text-center space-y-3">
             <h2 className="text-sm font-medium text-[#F8FAFC]">No Saved Gradient Archive Attached</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
-              Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
+              {isMicroLlamaCompatible ? (
+                <>
+                  Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
+                </>
+              ) : (
+                <>
+                  The built-in demo gradient archive (<span className="font-mono text-[#E2E8F0]">MicroLlama-4L.grad.safetensors</span>) pairs with{' '}
+                  <span className="font-mono text-[#E2E8F0]">MicroLlama-4L.gguf</span> and does not match{' '}
+                  <span className="font-mono text-[#E2E8F0]">{model.fileName}</span>. Switch to the paired demo or attach a local gradient dump for this checkpoint.
+                </>
+              )}
             </p>
-            <button
-              type="button"
-              onClick={onAttachDemoGradients}
-              className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold"
-            >
-              Attach MicroLlama-4L.grad.safetensors
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="gradients-empty-demo-btn"
+                onClick={isMicroLlamaCompatible ? onAttachDemoGradients : requestPairedDemoSwitch}
+                className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold cursor-pointer"
+              >
+                {isMicroLlamaCompatible
+                  ? 'Attach MicroLlama-4L.grad.safetensors'
+                  : 'Switch to MicroLlama-4L + Demo Gradients'}
+              </button>
+              {!isMicroLlamaCompatible && (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  Attach Local .safetensors / .npy
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -208,6 +289,20 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               <p role="alert" className="text-sm text-[#FDA4AF]">
                 Capture mismatch. Open state.safetensors and attach gradients.safetensors from the same run.
               </p>
+            )}
+            {matchedCount === 0 && (
+              <ZeroMatchDemoBanner
+                testIdPrefix="gradients"
+                buttonLabel="Switch to MicroLlama-4L + Demo Gradients"
+                onSwitch={requestPairedDemoSwitch}
+                message={
+                  <>
+                    <strong className="text-[#F8FAFC]">0 of {matchedRows.length} gradient tensors</strong> in{' '}
+                    <span className="font-mono text-[#F8FAFC]">{gradModel.fileName}</span> match{' '}
+                    <span className="font-mono text-[#F8FAFC]">{model.fileName}</span>.
+                  </>
+                }
+              />
             )}
             {/* Gradient Health Diagnostics Bar */}
             <div
@@ -339,7 +434,22 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                           </td>
                           <td className="px-3 py-2">
                             {row.edited ? (
-                              <span className="text-[#F59E0B]">Patched</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[#F59E0B]">Patched</span>
+                                <button
+                                  type="button"
+                                  data-testid={`revert-gradient-${row.name}`}
+                                  aria-label={`Revert gradient ${row.name}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onRevertGradientTensor(row.name);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[10px] text-[#FDE68A] hover:text-[#FBBF24] flex items-center gap-1 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+                                  Revert Gradient
+                                </button>
+                              </div>
                             ) : row.matched ? (
                               <span className="text-[#10B981]">Matched</span>
                             ) : (
@@ -431,7 +541,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                       />
                       <button
                         type="button"
-                        onClick={() => onEditGradientTensor(activeRow.name, { kind: 'clip', limit: Number(clipLimit) || 0.2 })}
+                        onClick={() => handleEditActiveGradient({ kind: 'clip', limit: Number(clipLimit) || 0.2 })}
                         className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
                       >
                         Clip ±Limit
@@ -449,7 +559,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          onEditGradientTensor(activeRow.name, { kind: 'mask_below', threshold: Number(maskThresh) || 0.02 })
+                          handleEditActiveGradient({ kind: 'mask_below', threshold: Number(maskThresh) || 0.02 })
                         }
                         className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
                       >
@@ -467,7 +577,7 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                       />
                       <button
                         type="button"
-                        onClick={() => onEditGradientTensor(activeRow.name, { kind: 'scale', factor: Number(scaleFactor) || 1 })}
+                        onClick={() => handleEditActiveGradient({ kind: 'scale', factor: Number(scaleFactor) || 1 })}
                         className="flex-1 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0]"
                       >
                         Scale G
@@ -475,12 +585,23 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onEditGradientTensor(activeRow.name, { kind: 'zero' })}
+                      onClick={() => handleEditActiveGradient({ kind: 'zero' })}
                       className="w-full py-1.5 rounded bg-[#F43F5E]/12 hover:bg-[#F43F5E]/22 border border-[#F43F5E]/40 text-xs font-mono text-[#FDA4AF] flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ZapOff className="w-3.5 h-3.5" aria-hidden="true" />
                       Zero Out Gradient Tensor (G → 0)
                     </button>
+                    {activeRow.edited && (
+                      <button
+                        type="button"
+                        data-testid="revert-active-gradient-btn"
+                        onClick={() => onRevertGradientTensor(activeRow.name)}
+                        className="w-full py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-xs font-mono text-[#FDE68A] flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        Revert Gradient to Saved Archive
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

@@ -9,6 +9,8 @@ import { WorkspaceHeader } from './WorkspaceHeader';
 interface AblationWorkspaceProps {
   model: UnifiedModel;
   modifiedTensorNames: Set<string>;
+  journalCount: number;
+  redoCount: number;
   getResolvedFloats: (name: string) => Float32Array;
   onRunAblation: (
     tensorName: string,
@@ -18,14 +20,20 @@ interface AblationWorkspaceProps {
     axis: 'rows' | 'cols',
   ) => void;
   onRevertTensor: (tensorName: string) => void;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
 export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
   model,
   modifiedTensorNames,
+  journalCount,
+  redoCount,
   getResolvedFloats,
   onRunAblation,
   onRevertTensor,
+  onUndo,
+  onRedo,
 }) => {
   const inferredHeads = useMemo(() => {
     const kv = model.metadata.find((m) => m.key.endsWith('attention.head_count'));
@@ -140,6 +148,12 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
           title="Layer & Attention-Head Surgical Ablation"
           icon={<Scissors className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
           subtitle="Zero-ablate or softly attenuate individual attention heads or MLP channels with instant L2-norm feedback and reversible undo."
+          history={{
+            journalCount,
+            redoCount,
+            onUndo,
+            onRedo,
+          }}
           actions={
             <div className="flex items-center gap-2.5 text-xs font-mono">
               <ToggleGroup ariaLabel="Ablation slice axis" className="flex items-center gap-0.5 rounded border border-border-subtle bg-[#141B29] p-0.5">
