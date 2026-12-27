@@ -2198,8 +2198,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 6287,
-        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
+        "size": 6802,
+        "sha": "ebc9f3cb50be2927e246f595d69d6c840ecc0853"
       }
     },
     {
@@ -2639,8 +2639,8 @@
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1194,
-        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+        "size": 1224,
+        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
       }
     },
     {
@@ -4710,8 +4710,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 6287,
-        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
+        "size": 6802,
+        "sha": "ebc9f3cb50be2927e246f595d69d6c840ecc0853"
       }
     },
     {
@@ -5347,8 +5347,8 @@
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1194,
-        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+        "size": 1224,
+        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
       }
     },
     {
@@ -12200,6 +12200,12 @@
       "mode": "100644",
       "size": 5588,
       "sha": "300511947a260522289fada64fd84198f752ef70"
+    },
+    {
+      "path": ".github/workflows/ubuntu-arm64.yml",
+      "mode": "100644",
+      "size": 2981,
+      "sha": "923cfd62f81f94097be259103c9eb0ed96adf666"
     },
     {
       "path": "CONTRIBUTING.md",

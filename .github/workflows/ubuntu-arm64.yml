@@ -1,0 +1,68 @@
+name: Ubuntu ARM64 package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/ubuntu-arm64.yml']
+  push:
+    branches: [main]
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/ubuntu-arm64.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Build and test natively on ARM64
+        run: |
+          set -euo pipefail
+          test "$(dpkg --print-architecture)" = arm64
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y qtbase5-dev libeigen3-dev cmake ninja-build g++ dpkg-dev
+          cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --parallel 2
+          binary=build-native/weightlab-studio
+          readelf -h "$binary" | grep -E 'Machine: +AArch64'
+          fixtures=studio-native/tests/fixtures/checkpoint-format
+          QT_QPA_PLATFORM=offscreen "$binary" --self-test "$fixtures" --proof-dir "$RUNNER_TEMP/arm64-proof"
+          studio-native/packaging/build-deb.sh "$binary" "$fixtures" dist "0.1.0+g${GITHUB_SHA:0:10}"
+          test "$(dpkg-deb -f dist/*.deb Architecture)" = arm64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weightlab-studio-ubuntu-24.04-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  clean-arm64:
+    needs: build-arm64
+    runs-on: ubuntu-24.04-arm
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: weightlab-studio-ubuntu-24.04-arm64
+          path: dist
+      - name: Verify, install and launch on a clean ARM64 system
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(dpkg --print-architecture)" = arm64
+          (cd dist && sha256sum -c ./*.deb.sha256)
+          apt-get -o Acquire::Retries=3 update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dist/*.deb xvfb xauth
+          test "$(dpkg-query -W -f='${Architecture}' weightlab-studio)" = arm64
+          cd /usr/share/weightlab-studio
+          sha256sum -c SYNTHETIC-SHA256SUMS.txt
+          install -d -o nobody -g nogroup -m700 /tmp/wl-home /tmp/wl-run /tmp/wl-proof
+          as_user=(runuser -u nobody -- env HOME=/tmp/wl-home XDG_RUNTIME_DIR=/tmp/wl-run)
+          "${as_user[@]}" QT_QPA_PLATFORM=offscreen weightlab-studio --self-test fixtures --proof-dir /tmp/wl-proof/offscreen
+          "${as_user[@]}" QT_QPA_PLATFORM=xcb xvfb-run -a weightlab-studio --open fixtures/small.safetensors --ui-smoke /tmp/wl-proof/native.png
+          test -s /tmp/wl-proof/native.png
