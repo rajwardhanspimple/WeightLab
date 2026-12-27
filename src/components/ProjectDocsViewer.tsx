@@ -270,7 +270,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
                             key={ci}
                             className={`px-3 py-2 align-top ${
                               ci === 0
-                                ? 'font-mono text-[#22D3EE] whitespace-nowrap'
+                                ?'font-mono text-[#22D3EE] whitespace-nowrap'
                                 : cell === 'Complete'
                                 ? 'font-mono text-[#10B981] whitespace-nowrap'
                                 : 'text-[#CBD5E1]'

@@ -21,6 +21,7 @@ import {
   buildNeuron3DSceneData,
   computeConnectedPath,
   EDGE_KIND_EXCITATORY,
+  EDGE_KIND_INHIBITORY,
   EDGE_KIND_RESIDUAL,
   getNeuronMeta,
   NeuronConnectionFilter,
@@ -31,6 +32,10 @@ import {
 } from '../core/neuron3DLayout';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -246,6 +251,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   const [hoveredNeuron, setHoveredNeuron] = useState<NeuronNode | null>(null);
   const [dockExpanded, setDockExpanded] = useState<boolean>(true);
   const [contextLost, setContextLost] = useState<boolean>(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectTensorRef = useRef(onSelectTensor);
   const onSelectCellRef = useRef(onSelectCell);
@@ -393,6 +399,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     canvas.style.height = '100%';
     container.innerHTML = '';
     container.appendChild(canvas);
+    setCanvasElement(canvas);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x07090e);
@@ -666,6 +673,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       envTarget.dispose();
       scene.environment = null;
       renderer.dispose();
+      setCanvasElement(null);
       threeRef.current = null;
     };
   }, []);
@@ -874,49 +882,96 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     // ---- 2. Zero-Truncation Exact Synapses (Flat Pre-Sized Typed Arrays, Density-Calibrated NormalBlending) ----
     const effectiveCutoff = connFilter === 'strongest' ? Math.max(weightCutoff, 0.36) : weightCutoff;
 
-    // Pass A: exact count for ambient & highlight buffers so we allocate exact Float32Arrays (zero GC!)
-    let ambientCount = 0;
-    let highlightCount = 0;
+    // Pass A: exact count for ambient & highlight buffers split by sign (solid nonnegative vs dashed negative)
+    let ambientSolidCount = 0;
+    let ambientDashedCount = 0;
+    let highlightSolidCount = 0;
+    let highlightDashedCount = 0;
 
     for (let i = 0; i < edgeCount; i++) {
       const kind = edgeKind[i];
       const norm = edgeAbsNorm[i];
+      const isNeg = kind === EDGE_KIND_INHIBITORY;
       if (hasTrace) {
         if (pathTrace.directEdgeIndices.has(i)) {
-          highlightCount++;
+          if (isNeg) highlightDashedCount++;
+          else highlightSolidCount++;
         } else if (pathTrace.cascadeEdgeIndices.has(i)) {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         }
       } else {
         if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
         const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
         if (isStrong) {
-          highlightCount++;
+          if (isNeg) highlightDashedCount++;
+          else highlightSolidCount++;
         } else if (connFilter !== 'strongest') {
-          ambientCount++;
+          if (isNeg) ambientDashedCount++;
+          else ambientSolidCount++;
         }
       }
     }
 
-    const ambientPos = new Float32Array(ambientCount * 6);
-    const ambientCol = new Float32Array(ambientCount * 6);
-    const highlightPos = new Float32Array(highlightCount * 6);
-    const highlightCol = new Float32Array(highlightCount * 6);
+    const ambientCount = ambientSolidCount + ambientDashedCount;
+    const highlightCount = highlightSolidCount + highlightDashedCount;
+
+    const ambientSolidPos = new Float32Array(ambientSolidCount * 6);
+    const ambientSolidCol = new Float32Array(ambientSolidCount * 6);
+    const ambientDashedPos = new Float32Array(ambientDashedCount * 6);
+    const ambientDashedCol = new Float32Array(ambientDashedCount * 6);
+    const highlightSolidPos = new Float32Array(highlightSolidCount * 6);
+    const highlightSolidCol = new Float32Array(highlightSolidCount * 6);
+    const highlightDashedPos = new Float32Array(highlightDashedCount * 6);
+    const highlightDashedCol = new Float32Array(highlightDashedCount * 6);
 
     const pulseCap = 220;
     const pulseIndicesTmp = new Int32Array(pulseCap);
     let pulseCollected = 0;
     const pulseStride = Math.max(1, Math.floor(Math.max(1, highlightCount) / pulseCap));
 
-    let aCursor = 0;
-    let hCursor = 0;
+    let aSolidCursor = 0;
+    let aDashedCursor = 0;
+    let hSolidCursor = 0;
+    let hDashedCursor = 0;
     let hSeen = 0;
+
+    const writeSegment = (
+      posArr: Float32Array,
+      colArr: Float32Array,
+      cursor: number,
+      ax: number,
+      ay: number,
+      az: number,
+      bx: number,
+      by: number,
+      bz: number,
+      cr: number,
+      cg: number,
+      cb: number,
+    ) => {
+      posArr[cursor] = ax;
+      posArr[cursor + 1] = ay;
+      posArr[cursor + 2] = az;
+      posArr[cursor + 3] = bx;
+      posArr[cursor + 4] = by;
+      posArr[cursor + 5] = bz;
+      colArr[cursor] = cr;
+      colArr[cursor + 1] = cg;
+      colArr[cursor + 2] = cb;
+      colArr[cursor + 3] = cr;
+      colArr[cursor + 4] = cg;
+      colArr[cursor + 5] = cb;
+      return cursor + 6;
+    };
 
     for (let i = 0; i < edgeCount; i++) {
       const kind = edgeKind[i];
       const norm = edgeAbsNorm[i];
+      const isNeg = kind === EDGE_KIND_INHIBITORY;
       const f3 = edgeFrom[i] * 3;
       const t3 = edgeTo[i] * 3;
       const ax = neuronPositions[f3];
@@ -929,113 +984,81 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       if (hasTrace) {
         if (pathTrace.directEdgeIndices.has(i)) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 1.24);
-          highlightPos[hCursor] = ax;
-          highlightPos[hCursor + 1] = ay;
-          highlightPos[hCursor + 2] = az;
-          highlightPos[hCursor + 3] = bx;
-          highlightPos[hCursor + 4] = by;
-          highlightPos[hCursor + 5] = bz;
-          highlightCol[hCursor] = cr;
-          highlightCol[hCursor + 1] = cg;
-          highlightCol[hCursor + 2] = cb;
-          highlightCol[hCursor + 3] = cr;
-          highlightCol[hCursor + 4] = cg;
-          highlightCol[hCursor + 5] = cb;
-          hCursor += 6;
+          if (isNeg) {
+            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
           if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
             pulseIndicesTmp[pulseCollected++] = i;
           }
           hSeen++;
         } else if (pathTrace.cascadeEdgeIndices.has(i)) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.78);
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = cr;
-          ambientCol[aCursor + 1] = cg;
-          ambientCol[aCursor + 2] = cb;
-          ambientCol[aCursor + 3] = cr;
-          ambientCol[aCursor + 4] = cg;
-          ambientCol[aCursor + 5] = cb;
-          aCursor += 6;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
           const isRes = kind === EDGE_KIND_RESIDUAL;
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = isRes ? 0.32 : 0.14;
-          ambientCol[aCursor + 1] = isRes ? 0.36 : 0.2;
-          ambientCol[aCursor + 2] = isRes ? 0.68 : 0.3;
-          ambientCol[aCursor + 3] = isRes ? 0.32 : 0.14;
-          ambientCol[aCursor + 4] = isRes ? 0.36 : 0.2;
-          ambientCol[aCursor + 5] = isRes ? 0.68 : 0.3;
-          aCursor += 6;
+          const cr = isRes ? 0.32 : 0.14;
+          const cg = isRes ? 0.36 : 0.2;
+          const cb = isRes ? 0.68 : 0.3;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         }
       } else {
         if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
         const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
         if (isStrong) {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, kind === EDGE_KIND_RESIDUAL ? 0.92 : 1.05);
-          highlightPos[hCursor] = ax;
-          highlightPos[hCursor + 1] = ay;
-          highlightPos[hCursor + 2] = az;
-          highlightPos[hCursor + 3] = bx;
-          highlightPos[hCursor + 4] = by;
-          highlightPos[hCursor + 5] = bz;
-          highlightCol[hCursor] = cr;
-          highlightCol[hCursor + 1] = cg;
-          highlightCol[hCursor + 2] = cb;
-          highlightCol[hCursor + 3] = cr;
-          highlightCol[hCursor + 4] = cg;
-          highlightCol[hCursor + 5] = cb;
-          hCursor += 6;
+          if (isNeg) {
+            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
           if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
             pulseIndicesTmp[pulseCollected++] = i;
           }
           hSeen++;
         } else if (connFilter !== 'strongest') {
           const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.72);
-          ambientPos[aCursor] = ax;
-          ambientPos[aCursor + 1] = ay;
-          ambientPos[aCursor + 2] = az;
-          ambientPos[aCursor + 3] = bx;
-          ambientPos[aCursor + 4] = by;
-          ambientPos[aCursor + 5] = bz;
-          ambientCol[aCursor] = cr;
-          ambientCol[aCursor + 1] = cg;
-          ambientCol[aCursor + 2] = cb;
-          ambientCol[aCursor + 3] = cr;
-          ambientCol[aCursor + 4] = cg;
-          ambientCol[aCursor + 5] = cb;
-          aCursor += 6;
+          if (isNeg) {
+            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          } else {
+            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
+          }
         }
       }
     }
 
+    const negDash = VISUAL_ENCODING_TOKENS.negative_edge.dashArray;
+    const dashSize = (negDash[0] ?? 6) * 0.08;
+    const gapSize = (negDash[1] ?? 4) * 0.08;
+
     // Density-calibrated NormalBlending opacity prevents solid-white washout even with 176,320+ exact synapses!
-    if (ambientCount > 0) {
+    const ambientOpacity = hasTrace
+      ? ambientCount > 50_000
+        ? 0.025
+        : ambientCount > 10_000
+          ? 0.055
+          : connFilter === 'selected'
+            ? 0.32
+            : 0.12
+      : ambientCount > 80_000
+        ? 0.032
+        : ambientCount > 20_000
+          ? 0.065
+          : 0.14;
+
+    if (ambientSolidCount > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientCol, 3));
-      const ambientOpacity = hasTrace
-        ? ambientCount > 50_000
-          ? 0.025
-          : ambientCount > 10_000
-            ? 0.055
-            : connFilter === 'selected'
-              ? 0.32
-              : 0.12
-        : ambientCount > 80_000
-          ? 0.032
-          : ambientCount > 20_000
-            ? 0.065
-            : 0.14;
+      geo.setAttribute('position', new THREE.BufferAttribute(ambientSolidPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(ambientSolidCol, 3));
       const mat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -1045,23 +1068,41 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       rootGroup.add(new THREE.LineSegments(geo, mat));
     }
 
-    if (highlightCount > 0) {
+    if (ambientDashedCount > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightCol, 3));
-      const highlightOpacity = hasTrace
-        ? highlightCount > 6_000
-          ? 0.18
-          : highlightCount > 1_200
-            ? 0.36
-            : highlightCount > 250
-              ? 0.62
-              : 0.92
-        : highlightCount > 60_000
-          ? 0.075
-          : highlightCount > 15_000
-            ? 0.15
-            : 0.34;
+      geo.setAttribute('position', new THREE.BufferAttribute(ambientDashedPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(ambientDashedCol, 3));
+      const mat = new THREE.LineDashedMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: Math.min(1, ambientOpacity * 1.25),
+        depthWrite: false,
+        dashSize,
+        gapSize,
+      });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.computeLineDistances();
+      rootGroup.add(segs);
+    }
+
+    const highlightOpacity = hasTrace
+      ? highlightCount > 6_000
+        ? 0.18
+        : highlightCount > 1_200
+          ? 0.36
+          : highlightCount > 250
+            ? 0.62
+            : 0.92
+      : highlightCount > 60_000
+        ? 0.075
+        : highlightCount > 15_000
+          ? 0.15
+          : 0.34;
+
+    if (highlightSolidCount > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(highlightSolidPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(highlightSolidCol, 3));
       const mat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -1069,6 +1110,23 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         depthWrite: false,
       });
       rootGroup.add(new THREE.LineSegments(geo, mat));
+    }
+
+    if (highlightDashedCount > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(highlightDashedPos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(highlightDashedCol, 3));
+      const mat = new THREE.LineDashedMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: Math.min(1, highlightOpacity * 1.15),
+        depthWrite: false,
+        dashSize,
+        gapSize,
+      });
+      const segs = new THREE.LineSegments(geo, mat);
+      segs.computeLineDistances();
+      rootGroup.add(segs);
     }
 
     // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
@@ -1232,10 +1290,78 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         ? `Physical ${sceneData.activeLayerTag}`
         : sceneData.effectiveSynapseScope==="exact-matrix"?"Selected matrix slice":"Selected axis incident";
 
+  const accessibleSummary = useMemo(() => {
+    const selDesc = selectedNode
+      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} ${selectedNode.axis} ${selectedNode.neuronIndex} in ${selectedNode.tensorName}`
+      : 'none';
+    return `3D Stored Matrix Connectivity for ${model.fileName}. Layout: ${layoutMode}, shape: ${activeShapeLabel}, scope: ${scopeBadge}, filter: ${connFilter}. Showing ${sceneData.renderedNeuronCount.toLocaleString()} row/column axes and ${sceneData.renderedSynapseCount.toLocaleString()} stored coefficients. Selected axis: ${selDesc}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step neurons, Enter or Space to focus selected neuron, and Escape to move focus to the camera toolbar.`;
+  }, [
+    model.fileName,
+    layoutMode,
+    activeShapeLabel,
+    scopeBadge,
+    connFilter,
+    sceneData.renderedNeuronCount,
+    sceneData.renderedSynapseCount,
+    selectedNode,
+  ]);
+
+  const liveNeuronAnnouncement = useMemo(() => {
+    const selText = selectedNode
+      ? `${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`
+      : 'no neuron selected';
+    return `${layoutMode} layout, ${activeShapeLabel} shape, ${scopeBadge}, filter ${connFilter}. ${selText}.`;
+  }, [layoutMode, activeShapeLabel, scopeBadge, connFilter, selectedNode]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const state = threeRef.current;
+      return state
+        ? { camera: state.camera, controls: state.controls, requestRender: state.requestRender }
+        : null;
+    },
+    label: `3D Stored Matrix Connectivity viewport for ${model.fileName}`,
+    liveAnnouncement: liveNeuronAnnouncement,
+    onResetView: () => setCameraPreset('iso'),
+    onStepItem: (delta) => {
+      const data = sceneDataRef.current;
+      if (data.neuronCount === 0) return 'No neurons in current view';
+      const cur = effectiveTraceId ?? -1;
+      const nextId =
+        cur < 0
+          ? delta > 0
+            ? 0
+            : data.neuronCount - 1
+          : (cur + delta + data.neuronCount) % data.neuronCount;
+      selectNeuronAndSync(nextId);
+      const meta = getNeuronMeta(data, nextId);
+      return meta
+        ? `Selected ${meta.layerTag} ${meta.bankLabel} #${meta.neuronIndex} (${nextId + 1} of ${data.neuronCount})`
+        : `Selected neuron ${nextId + 1} of ${data.neuronCount}`;
+    },
+    onActivateItem: () => {
+      if (selectedNode) {
+        setCameraPreset('focus');
+        return `Focused camera on ${selectedNode.layerTag} ${selectedNode.bankLabel} #${selectedNode.neuronIndex}`;
+      }
+      if (sceneDataRef.current.neuronCount > 0) {
+        pickPeakNeuron();
+        return 'Selected peak activation neuron';
+      }
+      return 'No neuron available to focus';
+    },
+  });
+
   return (
-    <div
-      className="relative w-full h-full bg-[#07090E] overflow-hidden select-none"
-      data-testid="scene-3d-neurons"
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      dataTestId="scene-3d-neurons"
+      canStepItems={sceneData.neuronCount > 0}
+      canActivateItem={sceneData.neuronCount > 0}
+      activateLabel="Focus"
+      itemNoun="neuron"
     >
       {/* Isolated WebGL mount container */}
       <div ref={containerRef} className="w-full h-full" />
@@ -1253,7 +1379,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#F8FAFC] font-semibold tracking-tight">
             STORED MATRIX CONNECTIVITY · {activeShapeLabel.toUpperCase()}
           </span>
-          <span className={`whitespace-nowrap ${sceneData.hasExactWeightData ? 'text-[#22D3EE]' : 'text-[#F59E0B]'}`}>
+          <span className={`whitespace-nowrap ${sceneData.hasExactWeightData ?'text-[#22D3EE]' : 'text-[#F59E0B]'}`}>
             {sceneData.hasExactWeightData?'OWN DECODED COEFFICIENTS':'NO FINITE OWN COEFFICIENTS'}
           </span>
         </div>
@@ -1262,7 +1388,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.renderedNeuronCount.toLocaleString()} / {sceneData.totalScopeNodes.toLocaleString()}
           </span>{' '}
           row/column axes (in scope)
-          <span className="mx-1.5 text-text-muted">·</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
           <span className="text-[#22D3EE]">
             {sceneData.renderedSynapseCount.toLocaleString()}
             {sceneData.totalScopeSynapses !== sceneData.renderedSynapseCount &&
@@ -1277,16 +1403,12 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
             {sceneData.unhydratedTensorCount} tensor{sceneData.unhydratedTensorCount === 1 ? '' : 's'} partly or fully unavailable; no invented edges. Select an original tensor to hydrate its own raw storage.
           </div>
         )}
-        <div className="mt-1.5 flex items-center gap-3 text-[10px] text-[#94A3B8]">
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block" />
-            <span>Nonnegative stored coefficient</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" />
-            <span>Negative stored coefficient</span>
-          </span>
-        </div>
+        <EncodingLegend
+          compact
+          ariaLabel="Synapse coefficient sign legend"
+          items={['nonnegative_edge', 'negative_edge']}
+          className="mt-1.5"
+        />
       </div>
 
       {/* Top-Right Selected Neuron Circuit Inspector */}
@@ -1350,7 +1472,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(src.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {src.layerTag} {src.bank.toUpperCase()} #{src.neuronIndex}
@@ -1380,7 +1502,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                         key={e.index}
                         type="button"
                         title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(dst.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-border-subtle flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
                       >
                         <span className="truncate text-[#CBD5E1]">
                           {dst.layerTag} {dst.bank.toUpperCase()} #{dst.neuronIndex}
@@ -1399,7 +1521,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               <button
                 type="button"
                 onClick={() => setCameraPreset('focus')}
-                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[10px] text-[#E2E8F0] flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Crosshair className="w-3 h-3 text-[#22D3EE]" />
                 <span>Focus</span>
@@ -1423,13 +1545,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <span className="text-[#22D3EE] font-semibold">
             {hoveredNeuron.layerTag} · {hoveredNeuron.bankLabel} #{hoveredNeuron.neuronIndex.toLocaleString()}
           </span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>Page RMS {hoveredNeuron.inDegree+hoveredNeuron.outDegree?hoveredNeuron.activationNorm.toPrecision(5):"n/a"} · outer {hoveredNeuron.outerIndex}</span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span>
             {hoveredNeuron.inDegree.toLocaleString()} in / {hoveredNeuron.outDegree.toLocaleString()} out
           </span>
-          <span className="mx-1.5 text-text-muted">|</span>
+          <span className="mx-1.5 text-text-muted" aria-hidden="true">|</span>
           <span className="text-[#94A3B8]">Click a stored row/column axis to inspect its visible incident coefficients</span>
         </div>
       )}
@@ -1440,7 +1562,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <button
             type="button"
             onClick={() => setDockExpanded(true)}
-            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-border-subtle hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-control-border hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
           >
             <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" />
             <span>Matrix controls</span>
@@ -1453,7 +1575,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 type="button"
                 onClick={() => setLayoutMode('stack')}
                 className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'stack'
+                  layoutMode ==='stack'
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -1465,7 +1587,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                 type="button"
                 onClick={() => setLayoutMode('exploded')}
                 className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode === 'exploded'
+                  layoutMode ==='exploded'
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
@@ -1480,7 +1602,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               title="Choose a visual shape; storage edges unchanged"
               value={modelShape}
               onChange={(e) => setModelShape(e.target.value as Model3DShape)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#22D3EE] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               {MODEL_3D_SHAPES.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1495,7 +1617,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               title="Declared stored coefficient scopes and bounded pages"
               value={sceneData.effectiveSynapseScope}
               onChange={(e) => setSynapseScopeOverride(e.target.value as NeuronSynapseScope)}
-              className="bg-[#111827] border border-border-subtle rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:outline-none focus:border-[#06B6D4] shrink-0 cursor-pointer"
+              className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded px-1 py-0.5 text-[10px] font-mono text-[#E2E8F0] focus:border-[#06B6D4] shrink-0 cursor-pointer"
             >
               <option value="exact-all">All matrix pages</option>
               <option value="exact-layer">Physical group</option>
@@ -1503,8 +1625,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               <option value="exact-neuron">Incident axis</option>
             </select>
 
-            {(()=>{const t=model.tensors.find(t=>t.name===selectedTensorName);const n=t?getMatrixDims(t.logicalShape).outerDims.reduce((a,b)=>a*b,1):1;return n>1?<label className="flex items-center gap-1 shrink-0">Outer <input aria-label="Stored matrix outer index" type="number" min={0} max={n-1} value={Math.min(n-1,selectedOuterIndex)} onChange={e=>{setSynapseScopeOverride("exact-matrix");setSynapsePage(0);onSelectCell(0,0,Math.max(0,Math.min(n-1,Number(e.target.value)||0)));}} className="w-16 bg-[#111827] border border-border-subtle text-[#22D3EE] px-1 rounded"/></label>:null;})()}
-            {sceneData.effectiveSynapseScope==="exact-neuron"&&(()=>{const t=model.tensors.find(x=>x.name===selectedTensorName);if(!t)return null;const d=getMatrixDims(t.logicalShape),axis=selectedAxis?.axis??"row",index=selectedAxis?.index??0;const choose=(a:"row"|"column",n:number)=>{const max=a==="row"?d.rows:d.cols,idx=Math.max(0,Math.min(max-1,Math.floor(n)||0));setSelectedAxis({tensorName:t.name,outerIndex:selectedOuterIndex,axis:a,index:idx});onSelectCell(a==="row"?idx:0,a==="column"?idx:0,selectedOuterIndex);};return <div className="flex items-center gap-1 shrink-0"><select aria-label="Stored incident axis" value={axis} onChange={e=>choose(e.target.value as "row"|"column",0)} className="bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"><option value="row">Row</option><option value="column">Column</option></select><input aria-label="Stored incident index" type="number" min={0} max={(axis==="row"?d.rows:d.cols)-1} value={index} onChange={e=>choose(axis,Number(e.target.value))} className="w-16 bg-[#111827] border border-border-subtle rounded text-[#22D3EE]"/></div>;})()}
+            {(()=>{const t=model.tensors.find(t=>t.name===selectedTensorName);const n=t?getMatrixDims(t.logicalShape).outerDims.reduce((a,b)=>a*b,1):1;return n>1?<label className="flex items-center gap-1 shrink-0">Outer <input aria-label="Stored matrix outer index" type="number" min={0} max={n-1} value={Math.min(n-1,selectedOuterIndex)} onChange={e=>{setSynapseScopeOverride("exact-matrix");setSynapsePage(0);onSelectCell(0,0,Math.max(0,Math.min(n-1,Number(e.target.value)||0)));}} className="w-16 bg-[#111827] border border-control-border hover:border-control-border-hover text-[#22D3EE] px-1 rounded"/></label>:null;})()}
+            {sceneData.effectiveSynapseScope==="exact-neuron"&&(()=>{const t=model.tensors.find(x=>x.name===selectedTensorName);if(!t)return null;const d=getMatrixDims(t.logicalShape),axis=selectedAxis?.axis??"row",index=selectedAxis?.index??0;const choose=(a:"row"|"column",n:number)=>{const max=a==="row"?d.rows:d.cols,idx=Math.max(0,Math.min(max-1,Math.floor(n)||0));setSelectedAxis({tensorName:t.name,outerIndex:selectedOuterIndex,axis:a,index:idx});onSelectCell(a==="row"?idx:0,a==="column"?idx:0,selectedOuterIndex);};return <div className="flex items-center gap-1 shrink-0"><select aria-label="Stored incident axis" value={axis} onChange={e=>choose(e.target.value as "row"|"column",0)} className="bg-[#111827] border border-control-border hover:border-control-border-hover rounded text-[#22D3EE]"><option value="row">Row</option><option value="column">Column</option></select><input aria-label="Stored incident index" type="number" min={0} max={(axis==="row"?d.rows:d.cols)-1} value={index} onChange={e=>choose(axis,Number(e.target.value))} className="w-16 bg-[#111827] border border-control-border hover:border-control-border-hover rounded text-[#22D3EE]"/></div>;})()}
             {/* Exact Contiguous Synapse Page Stepper (only when scope exceeds single-pass 200K slice) */}
             {sceneData.totalSynapsePages > 1 && (
               <div className="flex items-center gap-0.5 bg-[#111827] border border-border-subtle rounded px-0.5 py-0.5 shrink-0 tabular-nums">
@@ -1552,7 +1674,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                   }}
                   className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
                     connFilter === opt.id
-                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      ?'bg-[#06B6D4]/20 text-[#22D3EE]'
                       : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
@@ -1583,7 +1705,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
               className={`px-1 py-0.5 rounded border flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 pulseActive
                   ? 'bg-[#10B981]/20 border-[#10B981]/55 text-[#34D399]'
-                  : 'bg-[#111827] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                  : 'bg-[#111827] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
               title="Decorative highlight moving along stored coefficient links; not signal propagation"
             >
@@ -1618,10 +1740,11 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
                   setWeightCutoff(0);
                   setCameraPreset('iso');
                 }}
+                aria-label="Reset view"
                 title="Reset View"
                 className="p-0.5 rounded bg-[#111827] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
               >
-                <RotateCcw className="w-2.5 h-2.5" />
+                <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
               </button>
               {activeTensorName && (
                 <button
@@ -1647,6 +1770,6 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 };
