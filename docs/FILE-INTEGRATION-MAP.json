@@ -10684,8 +10684,8 @@
         {
           "path": "src/components/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 128804,
-          "sha": "4a2ed7a857ed0b23fe7d02f4b65118f36e0e4a33"
+          "size": 130067,
+          "sha": "86af206031007e27223a8c9cdd485155b6524e65"
         }
       ]
     },
@@ -12420,8 +12420,8 @@
     {
       "path": "src/components/BinaryStack.tsx",
       "mode": "100644",
-      "size": 19468,
-      "sha": "13d48ad77056ee727b768ec3c2cc8e00efcd26fe"
+      "size": 19982,
+      "sha": "244f0fd50a2bb329c01194ad73c36fc786e6f2d9"
     },
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
@@ -12444,8 +12444,8 @@
     {
       "path": "src/components/PhysicalMoEWorkspace.tsx",
       "mode": "100644",
-      "size": 11200,
-      "sha": "80edc2bb30c77876adf112b642784e9bd4ccd1f5"
+      "size": 11517,
+      "sha": "cc038aaebd7141691c351455392f0c65b4e1dc5e"
     },
     {
       "path": "src/components/binaryStack.css",
@@ -12570,14 +12570,14 @@
     {
       "path": "src/core/physicalMoEInventory.test.ts",
       "mode": "100644",
-      "size": 3894,
-      "sha": "3e0b691520d25d1b4dcfc7a17287b4eeedd2519d"
+      "size": 8195,
+      "sha": "62ef94d4132dbba08b332e0664ba8252c5aec2d8"
     },
     {
       "path": "src/core/physicalMoEInventory.ts",
       "mode": "100644",
-      "size": 12672,
-      "sha": "e36bb21a2979d420bb17e9c1c835b3a499450ac3"
+      "size": 19313,
+      "sha": "885b9e5188bc0cdeb23bdceb3799eed31bc5eb37"
     },
     {
       "path": "src/core/readonlyNumericGrid.test.ts",
@@ -12608,6 +12608,18 @@
       "mode": "100644",
       "size": 8197,
       "sha": "2a8654acc56166493645b44edb934c3dec402184"
+    },
+    {
+      "path": "src/core/virtualList.test.ts",
+      "mode": "100644",
+      "size": 2226,
+      "sha": "9c86682bf2103dd0b18cc2ceb65781827083d9e0"
+    },
+    {
+      "path": "src/core/virtualList.ts",
+      "mode": "100644",
+      "size": 1470,
+      "sha": "8b7f95f6aadfb6d5bfee216d270d71d3c6ec8c62"
     },
     {
       "path": "src/core/weightMicroscope.test.ts",
@@ -12990,8 +13002,8 @@
     {
       "path": "src/components/a11y/SelectableRosterRow.tsx",
       "mode": "100644",
-      "size": 1450,
-      "sha": "9e3846f53a2a12e8bf3f445756a05f6ae71024de"
+      "size": 1658,
+      "sha": "64ef5844f9c1bb31858a5ddae0bd5e334ca4c4e5"
     },
     {
       "path": "src/components/a11y/SelectableTableRow.tsx",
