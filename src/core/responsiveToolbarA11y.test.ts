@@ -176,6 +176,7 @@ test('TopBar has no invalid aria-pressed on role="menuitem" in rendered markup o
       activeTab: 'studio',
       onSelectTab: () => {},
       onOpenExport: () => {},
+      onOpenFiles: () => {},
       editCount: 0,
       isHighContrast: true,
       onToggleContrast: () => {},

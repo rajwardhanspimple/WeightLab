@@ -3,6 +3,11 @@ import {
   AlertTriangle,
   BarChart3,
   Box,
+  Binary,
+  PanelLeft,
+  PanelRight,
+  Maximize2,
+  Minimize2,
   Grid2x2,
   Mountain,
   Network,
@@ -58,6 +63,7 @@ const MetadataLedgerWorkspace = lazy(() =>
 const ExportVerifyModal = lazy(() =>
   import('./components/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
 );
+const BinaryStack = lazy(() => import('./components/BinaryStack'));
 const Scene3DModel = lazy(() =>
   import('./components/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
 );
@@ -75,6 +81,7 @@ const ArchitectureGraph = lazy(() =>
 );
 
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
+  { id: 'binary', label: 'Binary stack', icon: Binary },
   { id: '3d-model', label: '3D Model', icon: Box },
   { id: '3d-neurons', label: 'Neurons', icon: Share2 },
   { id: '3d-heightmap', label: 'Heightmap', icon: Mountain },
@@ -97,7 +104,7 @@ function AppShell() {
   // View-only panel preferences. The active model, tensor, editor selection,
   // and canvas instance remain owned by the existing Studio/store.
   const [compactStudio,setCompactStudio]=useState(()=>window.innerWidth<1180);
-  const [leftPanel,setLeftPanel]=useState(true),[rightPanel,setRightPanel]=useState(true);
+  const [leftPanel,setLeftPanel]=useState(true),[rightPanel,setRightPanel]=useState(false);
   const [compactPanel,setCompactPanel]=useState<'left'|'right'|null>(null);
   const [canvasFocus,setCanvasFocus]=useState(false);
   const explorerToggleRef = useRef<HTMLButtonElement>(null);
@@ -191,6 +198,11 @@ function AppShell() {
     loadWmapBytesStandalone,
   } = store;
 
+  const openFiles = (files: FileList) => {
+    setWorkspaceTab('studio');
+    setCompactPanel(null);
+    void store.loadLocalFiles(files);
+  };
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
@@ -377,7 +389,10 @@ function AppShell() {
               role="tab"
               aria-selected={active}
               aria-controls={lensTabs.getPanelId(lens.id)}
-              onClick={() => setStudioLens(lens.id)}
+              onClick={() => {
+                setCompactPanel(null);
+                setStudioLens(lens.id);
+              }}
               className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
@@ -393,6 +408,7 @@ function AppShell() {
               type="button"
               aria-pressed={active}
               onClick={() => {
+                setCompactPanel(null);
                 setStudioLens(lens.id);
                 closeMenu();
               }}
@@ -413,39 +429,43 @@ function AppShell() {
 
   const lensTrailingItems = useMemo<ResponsiveToolbarItem[]>(
     () => [
-      {
-        id: 'colormap',
-        label: 'Colormap',
-        pinned: true,
-        measureKey: colormap,
-        renderInline: () => (
-          <select
-            aria-label="Colormap palette"
-            value={colormap}
-            onChange={(e) => setColormap(e.target.value as ColormapName)}
-            className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
-          >
-            <option value="coolwarm">Coolwarm</option>
-            <option value="cyan_amber">Cyan-Amber</option>
-            <option value="viridis">Viridis</option>
-          </select>
-        ),
-        renderOverflow: () => (
-          <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
-            <span>Colormap</span>
-            <select
-              aria-label="Colormap palette"
-              value={colormap}
-              onChange={(e) => setColormap(e.target.value as ColormapName)}
-              className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
-            >
-              <option value="coolwarm">Coolwarm</option>
-              <option value="cyan_amber">Cyan-Amber</option>
-              <option value="viridis">Viridis</option>
-            </select>
-          </label>
-        ),
-      },
+      ...(studioLens !== 'binary'
+        ? [
+            {
+              id: 'colormap',
+              label: 'Colormap',
+              pinned: true,
+              measureKey: colormap,
+              renderInline: () => (
+                <select
+                  aria-label="Colormap palette"
+                  value={colormap}
+                  onChange={(e) => setColormap(e.target.value as ColormapName)}
+                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
+                >
+                  <option value="coolwarm">Coolwarm</option>
+                  <option value="cyan_amber">Cyan-Amber</option>
+                  <option value="viridis">Viridis</option>
+                </select>
+              ),
+              renderOverflow: () => (
+                <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
+                  <span>Colormap</span>
+                  <select
+                    aria-label="Colormap palette"
+                    value={colormap}
+                    onChange={(e) => setColormap(e.target.value as ColormapName)}
+                    className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
+                  >
+                    <option value="coolwarm">Coolwarm</option>
+                    <option value="cyan_amber">Cyan-Amber</option>
+                    <option value="viridis">Viridis</option>
+                  </select>
+                </label>
+              ),
+            },
+          ]
+        : []),
       {
         id: 'undo',
         label: 'Undo edit',
@@ -513,7 +533,7 @@ function AppShell() {
         ),
       },
     ],
-    [colormap, journal.length, redo, redoStack.length, setColormap, undo],
+    [colormap, journal.length, redo, redoStack.length, setColormap, studioLens, undo],
   );
 
   const skipTargets: SkipLinkTarget[] = [
@@ -527,11 +547,12 @@ function AppShell() {
   ];
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip-safe overflow-y-auto lg:h-screen lg:overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+    <div className="wl-shell min-h-screen w-full overflow-x-clip-safe overflow-y-auto lg:h-screen lg:overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
         activeTab={workspaceTab}
+        onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
         onOpenExport={() => {if(!readOnlyLocalMoE)setExportOpen(true);}}
         readOnlyAtlas={readOnlyLocalMoE}
@@ -618,27 +639,20 @@ function AppShell() {
             {workspaceTab === 'studio' && (
               <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-shell">
                 <WorkspaceHeader visuallyHidden title="Studio Tensor Workbench" />
-                <nav aria-label="Studio canvas and panels" className="min-h-9 shrink-0 bg-[#101720] border-b border-[#243344] px-2 py-1 flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="text-slate-400 font-mono hidden sm:inline">STUDIO</span>
-                  <button ref={explorerToggleRef} type="button" data-testid="studio-explorer-toggle" aria-pressed={visibleLeft} title="Toggle model explorer" onClick={()=>togglePane('left')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleLeft?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Explorer</button>
-                  <button ref={inspectorToggleRef} type="button" data-testid="studio-inspector-toggle" aria-pressed={visibleRight} title="Toggle selected tensor inspector" onClick={()=>togglePane('right')} className={`px-2 py-1 rounded border whitespace-nowrap ${visibleRight?'bg-slate-700 border-teal-700 text-teal-100':'border-slate-600 text-slate-300'}`}>Inspector</button>
-                  <div className="flex-1 min-w-0 truncate text-slate-400 font-mono" title={selectedTensorName??''}>{selectedTensorName??'Select a source tensor'}</div>
-                  <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus} title="Alt+5 · Focus or restore canvas" onClick={()=>setCanvasFocus(v=>!v)} className="px-2 py-1 rounded border border-teal-700 text-teal-200 whitespace-nowrap">{canvasFocus?'Restore panels':'Focus canvas'}</button>
-                </nav>
-                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
-                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
-                    <LeftExplorer store={store} />
-                  </div>
-                <section
-                  id="studio-canvas"
-                  tabIndex={-1}
-                  aria-label="Studio visualization canvas"
-                  data-testid="studio-center-stage"
-                  inert={compactDrawerOpen}
-                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none"
-                >
-                  {/* Studio Lens Bar */}
-                  <div className="relative z-30 min-h-11 shrink-0 px-2 sm:px-3 py-1 border-b border-border-subtle bg-[#0E131D] flex items-center">
+                <nav aria-label="Studio canvas and panels" className="wl-tools relative z-30">
+                  <button
+                    ref={explorerToggleRef}
+                    type="button"
+                    data-testid="studio-explorer-toggle"
+                    aria-label="Explorer"
+                    aria-pressed={visibleLeft}
+                    title="Toggle model explorer"
+                    onClick={() => togglePane('left')}
+                  >
+                    <PanelLeft size={16} aria-hidden="true" />
+                    <span>Explorer</span>
+                  </button>
+                  <div className="flex-1 min-w-0">
                     <ResponsiveToolbar
                       items={lensToolbarItems}
                       trailingItems={lensTrailingItems}
@@ -654,8 +668,42 @@ function AppShell() {
                       trailingClassName="gap-1.5"
                     />
                   </div>
-
-                  {/* Subtle Zero-Pill Model Telemetry Strip */}
+                  <button
+                    ref={inspectorToggleRef}
+                    type="button"
+                    data-testid="studio-inspector-toggle"
+                    aria-label="Inspector"
+                    aria-pressed={visibleRight}
+                    title="Toggle tensor inspector"
+                    onClick={() => togglePane('right')}
+                  >
+                    <PanelRight size={16} aria-hidden="true" />
+                    <span>Inspector</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="studio-canvas-focus"
+                    aria-pressed={canvasFocus}
+                    aria-label={canvasFocus ? 'Restore panels' : 'Focus canvas'}
+                    title="Alt+5 · Focus or restore canvas"
+                    onClick={() => setCanvasFocus((v) => !v)}
+                  >
+                    {canvasFocus ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+                  </button>
+                </nav>
+                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
+                    <LeftExplorer store={store} onPick={() => setCompactPanel(null)} />
+                  </div>
+                <section
+                  id="studio-canvas"
+                  tabIndex={-1}
+                  aria-label="Studio visualization canvas"
+                  data-testid="studio-center-stage"
+                  inert={compactDrawerOpen}
+                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none"
+                >
+                  {studioLens !== 'binary' && (
                   <div className="px-3.5 py-1 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-text-muted tabular-nums">
                     <div className="min-w-0 truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
@@ -693,6 +741,7 @@ function AppShell() {
                     </div>
                   </div>
 
+                  )}
                   {/* Active Central Visualization */}
                   <TabPanel
                     idPrefix={lensTabs.idPrefix}
@@ -709,6 +758,9 @@ function AppShell() {
                         </div>
                       }
                     >
+                      {studioLens === 'binary' && (
+                        <BinaryStack key={model.id} store={store} synthetic={syntheticFixture} />
+                      )}
                       {studioLens === '3d-model' &&
                         (editing3DTensorName && activeTensor ? (
                           <Scene3DTensorEditor
@@ -908,6 +960,14 @@ function AppShell() {
                     onEditGradientTensor={editGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
                     onExportPatchedGradients={exportPatchedGradients}
+                    onReviewWeight={(name, { outerIndex, row, col }) => {
+                      selectTensor(name);
+                      setSelectedRegion(region => ({ ...region, outerIndex }));
+                      setSelectedCell({ row, col });
+                      setCompactPanel(null);
+                      setWorkspaceTab('studio');
+                      setStudioLens('grid');
+                    }}
                     onInspectIn3D={(tensorName, src, eta) => {
                       selectTensor(tensorName);
                       if (eta !== undefined && Number.isFinite(eta)) {

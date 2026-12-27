@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Globe, Search, Upload } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, Globe, Search } from 'lucide-react';
 import { formatBytes, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES, DemoModelId } from '../core/demoModels';
 import { ByteMapSegment } from '../core/types';
@@ -15,6 +15,7 @@ import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
+  onPick: () => void;
 }
 
 function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: boolean): string {
@@ -33,7 +34,7 @@ function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: bool
   return '#334155';
 }
 
-export function LeftExplorer({ store }: LeftExplorerProps) {
+export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
   const {
     model,
     activeDemoId,
@@ -54,7 +55,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const [dtypeFilter, setDtypeFilter] = useState<string>('ALL');
   const [roleCategory, setRoleCategory] = useState<'all' | 'attn' | 'ffn' | 'norm'>('all');
   const [modifiedOnly, setModifiedOnly] = useState(false);
-  const [showByteMap, setShowByteMap] = useState(true);
+  const [showByteMap, setShowByteMap] = useState(false);
   const [activeSegIndex, setActiveSegIndex] = useState(0);
   const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
   const byteMapSegments = model?.byteMapSegments ?? [];
@@ -63,7 +64,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
   const announce = useAnnounce();
   const prevEmptyFilterRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   // UB-032: Reset dtype filter whenever the active checkpoint changes
   useEffect(() => {
@@ -132,7 +133,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`w-full max-w-[292px] shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
+      className={`wl-explorer w-full max-w-[292px] shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
         isDragging ? 'ring-1 ring-inset ring-[#06B6D4]' : ''
       }`}
     >
@@ -145,28 +146,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
               Active Checkpoint
             </label>
           </h3>
-          <ActionButton
-            variant="ghost"
-            onClick={() => fileInputRef.current?.click()}
-            title="Open single .gguf/.safetensors/.onnx/.npy/.wmap or select multiple SafeTensors shards + .index.json"
-            className="px-1.5"
-          >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Open File(s)</span>
-          </ActionButton>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".gguf,.safetensors,.json,.onnx,.npy,.wmap,.moex"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files && e.target.files.length > 0) {
-                loadLocalFiles(e.target.files);
-              }
-              e.currentTarget.value = '';
-            }}
-          />
+          <span className="text-xs text-text-muted">{model?.tensors.length.toLocaleString()} tensors</span>
         </div>
 
         <select
@@ -188,6 +168,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
           )}
         </select>
 
+        <details className="wl-stream"><summary>Stream from Hugging Face</summary>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -219,7 +200,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
           >
             Stream
           </ActionButton>
-        </form>
+        </form></details>
 
         {model && (
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
@@ -367,6 +348,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
 
       {/* Tensor Search & Filter Controls */}
       <div className="p-3 border-b border-border-subtle space-y-2">
+        <div className="wl-subhead">Tensors <span>{filteredTensors.length.toLocaleString()}</span></div>
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
@@ -438,7 +420,7 @@ export function LeftExplorer({ store }: LeftExplorerProps) {
         items={filteredTensors}
         getItemId={(t) => t.name}
         selectedId={selectedTensorName}
-        onSelect={(t) => selectTensor(t.name)}
+        onSelect={(t) => { selectTensor(t.name); onPick(); }}
         ariaLabel="Model tensors"
         className="flex-1 overflow-y-auto divide-y divide-[#1E293B]/60"
         emptyState={

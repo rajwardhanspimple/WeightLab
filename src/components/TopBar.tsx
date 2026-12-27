@@ -1,4 +1,4 @@
-import { Contrast, Download, Monitor } from 'lucide-react';
+import { Contrast, Download, Monitor, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ModalDialog } from './ModalDialog';
@@ -8,6 +8,7 @@ interface TopBarProps {
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenExport: () => void;
+  onOpenFiles: (files: FileList) => void;
   editCount: number;
   readOnlyAtlas?: boolean;
   isHighContrast: boolean;
@@ -27,11 +28,13 @@ export function TopBar({
   activeTab,
   onSelectTab,
   onOpenExport,
+  onOpenFiles,
   editCount,
   readOnlyAtlas = false,
   isHighContrast,
   onToggleContrast,
 }: TopBarProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -153,6 +156,7 @@ export function TopBar({
         renderInline: () => (
           <button
             type="button"
+            aria-label="Native Studio"
             data-testid="native-handoff"
             onClick={() => setGuideOpen(true)}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap cursor-pointer"
@@ -165,6 +169,7 @@ export function TopBar({
         renderOverflow: ({ closeMenu }) => (
           <button
             type="button"
+            aria-label="Native Studio"
             data-testid="native-handoff"
             onClick={() => {
               closeMenu();
@@ -175,6 +180,38 @@ export function TopBar({
           >
             <Monitor className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
             <span>Native Studio</span>
+          </button>
+        ),
+      },
+      {
+        id: 'open-files',
+        label: 'Open File(s)',
+        pinned: false,
+        renderInline: () => (
+          <button
+            type="button"
+            aria-label="Open File(s)"
+            title="Open model files or shards and their index"
+            onClick={() => fileInput.current?.click()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-control-border bg-[#141B29] text-xs font-medium text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Open File(s)</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            aria-label="Open File(s)"
+            title="Open model files or shards and their index"
+            onClick={() => {
+              closeMenu();
+              fileInput.current?.click();
+            }}
+            className="w-full text-left px-2.5 py-2 rounded text-xs font-medium text-[#E2E8F0] hover:bg-[#141B29] flex items-center gap-2 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+            <span>Open File(s)</span>
           </button>
         ),
       },
@@ -194,6 +231,8 @@ export function TopBar({
           ) : (
             <button
               type="button"
+              aria-label="Export & Verify"
+              title="Export & Verify"
               data-testid="btn-open-export"
               onClick={onOpenExport}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#07090E] bg-[#06B6D4] hover:bg-[#22D3EE] rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
@@ -213,6 +252,8 @@ export function TopBar({
           ) : (
             <button
               type="button"
+              aria-label="Export & Verify"
+              title="Export & Verify"
               data-testid="btn-open-export"
               onClick={() => {
                 closeMenu();
@@ -238,11 +279,25 @@ export function TopBar({
           e.preventDefault();
           onSelectTab('studio');
         }}
-        className="text-sm sm:text-base font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        WeightLab
+        <i className="wl-symbol" aria-hidden="true" />
+        <span>WeightLab</span>
       </a>
+
+      <input
+        hidden
+        ref={fileInput}
+        type="file"
+        multiple
+        accept=".gguf,.safetensors,.json,.onnx,.npy,.wmap,.moex"
+        onChange={(event) => {
+          const files = event.currentTarget.files;
+          if (files?.length) onOpenFiles(files);
+          event.currentTarget.value = '';
+        }}
+      />
 
       {/* Zone 2 & 3: Priority-plus workspace navigation + secondary/primary actions */}
       <nav aria-label="Workspace views" className="flex-1 min-w-[160px]">
@@ -259,7 +314,6 @@ export function TopBar({
           trailingClassName="gap-2"
         />
       </nav>
-
       <ModalDialog
         isOpen={guideOpen}
         onClose={() => setGuideOpen(false)}
