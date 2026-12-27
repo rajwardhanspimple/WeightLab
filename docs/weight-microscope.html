@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Weight microscope · WeightLab</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0f15; --panel: #121821; --line: #2b3442; --dim: #a7b3c5;
+  --white: #f1f5f9; --mint: #6aefcf; --violet: #bcabff; --orange: #ffbe82;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--white);
+}
+* { box-sizing: border-box }
+body, h1, h2, p, fieldset { margin: 0 }
+body { max-width: 1240px; margin: auto; padding: 0 clamp(16px,4vw,54px) 30px }
+header, .row, footer, .bar, .fields, .brand, .legend, .actions, button, .tabs { display: flex; align-items: center }
+header, .row, footer, .bar, .fields { justify-content: space-between; gap: 12px }
+header { min-height: 84px; border-bottom: 1px solid var(--line) }
+.brand { font-weight: 720; letter-spacing: -.8px; font-size: 22px; gap: 11px }
+.actions { gap: 10px }
+button, input { font: inherit; color: inherit; background: transparent }
+button {
+  cursor: pointer; justify-content: center; gap: 8px; border: 1px solid #414e60;
+  border-radius: 7px; min-height: 40px; padding: 8px 14px; font-weight: 610; font-size: 14px;
+}
+button:hover { background: #232e3c; border-color: var(--dim) }
+button:active { transform: translateY(1px) }
+:focus-visible { outline: 3px solid white; outline-offset: 3px }
+button:disabled { opacity: .5; cursor: default }
+#save { color: #082c27; background: var(--mint); border-color: var(--mint) }
+#save:hover { background: #a3ffe7 }
+svg { flex: none }
+.bar { padding: 34px 0 26px; flex-wrap: wrap }
+h1 { font-size: clamp(29px,3vw,40px); line-height: 1.2; font-weight: 630; letter-spacing: -1.5px }
+p, footer, .hint { color: var(--dim) }
+.bar p { margin-top: 7px }
+.tabs { padding: 4px; background: var(--panel); border-radius: 9px; border: 1px solid var(--line) }
+.tabs button { min-width: 76px; font: 600 15px var(--mono); border-color: transparent; min-height: 36px }
+.tabs button[aria-pressed=true] { background: #263f40; color: var(--mint); border-color: #497772 }
+main { display: grid; grid-template-columns: 1.14fr 1fr; gap: 18px }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; min-width: 0; padding: clamp(18px,2vw,28px) }
+section:first-child { display: flex; flex-direction: column; justify-content: space-between; gap: 20px }
+h2 { font-size: 18px; letter-spacing: -.45px; font-weight: 610 }
+code, output, input { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.hint, footer, .legend, .fields, #special { font-size: 13px }
+.badge { display: inline-flex; gap: 7px; align-items: center; font: 13px var(--mono); color: var(--mint) }
+.badge:before { content: ''; border-radius: 50%; height: 7px; width: 7px; background: currentColor }
+#matrix { display: grid; grid-template-columns: repeat(20,1fr); gap: 2px; width: 100%; aspect-ratio: 20 / 14 }
+#matrix button { min-width: 0; min-height: 0; padding: 0; border-radius: 2px; border: 0; position: relative }
+#matrix button:hover { outline: 1px solid white; outline-offset: 0 }
+#matrix [aria-pressed=true] { box-shadow: 0 0 0 2px #0b0f15, 0 0 0 4px white; z-index: 1 }
+#matrix :focus-visible { outline: 2px dashed var(--orange); outline-offset: 6px; z-index: 2 }
+#matrix button.changed:after { content: ''; position: absolute; top: 2px; right: 2px; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #0b0f15 }
+#matrix button.special:before { content: '×'; font-size: 13px; color: black }
+.legend { font-family: var(--mono); gap: 10px; color: var(--dim) }
+.ramp { height: 8px; border-radius: 3px; flex: 1 }
+.neg { background: linear-gradient(to right, #ad8aff, #202837) }
+.pos { background: linear-gradient(to right, #202837, #56efd1) }
+#coords { font: 15px var(--mono); color: var(--mint) }
+#value { font: 580 clamp(30px,3.1vw,44px)/1.15 var(--mono); letter-spacing: -1.4px; margin: 24px 0 6px; overflow-wrap: anywhere }
+#value.long { font-size: clamp(19px,1.95vw,27px) }
+#change { min-height: 22px; overflow-wrap: anywhere }
+#bits { display: grid; gap: 5px; grid-template-columns: repeat(16,1fr); margin: 24px 0 10px }
+#bits button { font: 600 17px var(--mono); color: var(--ink); padding: 0; border-color: color-mix(in srgb,var(--ink) 46%,transparent); border-radius: 5px; min-width: 0 }
+#bits button[aria-pressed=true] { color: #121821; background: var(--ink) }
+#bits button:hover { outline: 1px solid white }
+.sign { --ink: var(--orange) }
+.exponent { --ink: var(--violet) }
+.fraction { --ink: var(--mint) }
+.fields { gap: 5px; flex-wrap: wrap }
+.fields span { color: var(--ink); display: inline-flex; align-items: center; gap: 6px }
+.fields span:before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: currentColor }
+.detail { border-top: 1px solid var(--line); margin-top: 23px; padding-top: 18px; line-height: 2 }
+.detail output { font-size: 14px }
+input { width: 100%; border: 1px solid #475366; padding: 9px 12px; background: #0b1017; border-radius: 7px; min-width: 0 }
+form { margin-top: 18px }
+form .row { margin-top: 6px; gap: 8px }
+form label { font-size: 14px }
+#special { color: var(--orange); margin-top: 6px }
+#special:empty { display: none }
+#tip { font-size: 14px; min-height: 3em; margin-top: 19px }
+#tip { text-wrap: pretty }
+footer { padding-top: 22px; flex-wrap: wrap }
+a { color: var(--mint); text-underline-offset: 4px }
+@media (max-width: 950px) {
+  main { grid-template-columns: 1fr; max-width: 620px; margin: auto }
+  body { max-width: 690px }
+  .bar { padding: 24px 0 18px }
+  .tabs { width: 100% }
+  .tabs button { flex: 1 }
+  section:first-child { gap: 15px }
+}
+@media (max-width: 540px) {
+  header { min-height: 69px }
+  header button { padding: 7px 10px; font-size: 13px }
+  .brand { font-size: 19px; gap: 7px }
+  .brand svg { width: 24px }
+  .actions { gap: 6px }
+  .wide { display: none }
+  #bits { grid-template-columns: repeat(8,1fr); margin-top: 16px }
+  #matrix { gap: 1.5px }
+  .fields, .hint { font-size: 12px }
+  section { padding: 16px }
+  #coords, .badge { font-size: 12px }
+  .bar p { font-size: 14px }
+  #value { margin-top: 15px }
+  #value.long { font-size: 18px }
+  h2 { font-size: 16px }
+  .row { gap: 6px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M2 9 16 2 30 9 16 16Z" fill="#6aefcf"/>
+      <path d="M2 14L16 21 30 14V18L16 25 2 18Z" fill="#9da3fa"/>
+      <path d="M2 22L16 29 30 22" stroke="#6aefcf" stroke-width="2.5"/>
+    </svg>WeightLab
+  </div>
+  <div class="actions">
+    <button id="reset">Reset</button>
+    <button id="save" aria-label="Save synthetic tensor as a SafeTensors file">
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/>
+      </svg><span>Save<span class="wide"> .safetensors</span></span>
+    </button>
+  </div>
+</header>
+<div class="bar">
+  <div>
+    <h1>Weight microscope</h1>
+    <p>Select a weight and flip a bit to see how its value changes.</p>
+  </div>
+  <div class="tabs" role="group" aria-label="Precision, each with separate edits">
+    <button data-type="F16" aria-pressed="true">FP16</button>
+    <button data-type="BF16" aria-pressed="false">BF16</button>
+    <button data-type="F32" aria-pressed="false">FP32</button>
+  </div>
+</div>
+<main>
+  <section aria-labelledby="matrixTitle">
+    <div class="row">
+      <h2 id="matrixTitle">Weight matrix</h2>
+      <span class="badge">Synthetic · 14 × 20</span>
+    </div>
+    <div id="matrix" role="group" aria-label="Synthetic weights, use arrow keys to move"></div>
+    <div class="legend">−1<span class="ramp neg"></span>0<span class="ramp pos"></span>+1</div>
+    <p class="hint">Arrow keys move. Dots mark edits. Colors stop at ±1.</p>
+  </section>
+  <section aria-labelledby="editor">
+    <div class="row"><h2 id="editor">Bit inspector</h2><span id="coords"></span></div>
+    <div aria-live="polite" aria-atomic="true">
+      <div id="value"></div>
+      <p id="change" class="hint"></p>
+    </div>
+    <div id="bits" role="group" aria-label="Toggle bits, most significant first"></div>
+    <div class="fields">
+      <span class="sign">Sign · 1</span>
+      <span class="exponent" id="expLabel"></span>
+      <span class="fraction" id="fracLabel"></span>
+    </div>
+    <div class="detail">
+      <div class="row"><span class="hint">Bytes · little-endian</span><output id="bytes"></output></div>
+      <div class="row"><span class="hint">Representation</span><output id="kind"></output></div>
+    </div>
+    <p id="tip" aria-live="polite">Try the first bit. It controls the sign. Exponent bits change the scale, while fraction bits tune the value.</p>
+    <form id="edit">
+      <label for="number">Set this weight from a decimal</label>
+      <div class="row">
+        <input id="number" type="text" required autocomplete="off" maxlength="48" placeholder="e.g. 0.1">
+        <button>Apply</button><button type="button" id="undo">Restore</button>
+      </div>
+    </form>
+    <p id="special" role="status"></p>
+  </section>
+</main>
+<footer>
+  <span>Each precision keeps its own edits. Save the active matrix to open in WeightLab.</span>
+  <a href="https://github.com/rajwardhanspimple/WeightLab" target="_blank" rel="noopener noreferrer">Full workbench on GitHub</a>
+</footer>
+<noscript>Enable JavaScript to explore the matrix offline.</noscript>
+<script id="model">
+'use strict';
+const rows = 14, cols = 20;
+const layout = { F16: [5, 10], BF16: [8, 7], F32: [8, 23] };
+const scratch = new DataView(new ArrayBuffer(4));
+
+// Start from F32 as in the workbench. Handle exact midpoints without
+// relying on Float16Array, which is absent in older browsers.
+function encode(value, type) {
+  scratch.setFloat32(0, value);
+  const word = scratch.getUint32(0);
+  if (type === 'F32') return word;
+  if (Number.isNaN(value)) return type === 'F16' ? 0x7e00 : 0x7fc0;
+  if (type === 'BF16') return (word + 0x7fff + ((word >>> 16) & 1)) >>> 16;
+  const sign = (word >>> 16) & 0x8000;
+  const x = Math.abs(scratch.getFloat32(0));
+  if (x >= 65520) return sign | 0x7c00;
+  const exponent = Math.max(-14, ((word >>> 23) & 255) - 127);
+  const scaled = x * 2 ** (10 - exponent);
+  const floor = Math.floor(scaled);
+  const nearest = scaled - floor === 0.5 ? floor + (floor & 1) : Math.round(scaled);
+  return sign | ((exponent + 14) * 1024 + nearest);
+}
+
+function decode(word, type) {
+  if (type !== 'F16') {
+    scratch.setUint32(0, type === 'BF16' ? word << 16 : word);
+    return scratch.getFloat32(0);
+  }
+  const sign = word & 0x8000 ? -1 : 1;
+  const e = (word >>> 10) & 31, f = word & 1023;
+  if (e === 31) return f ? NaN : sign * Infinity;
+  return sign * (e ? (1024 + f) * 2 ** (e - 25) : f * 2 ** -24);
+}
+
+function fixture(type) {
+  return Array.from({ length: rows * cols }, (_, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    const wave = Math.sin(0.64 * c - 0.8 * r) * Math.cos(0.71 * r + 0.13 * c);
+    const detail = Math.sin(i * 429.47 + r * c * 2.1);
+    return encode(i === 128 ? 0.375 : 0.76 * wave + 0.24 * detail, type);
+  });
+}
+
+function pack(words, type) {
+  const width = type === 'F32' ? 4 : 2;
+  const bytes = new Uint8Array(words.length * width);
+  const view = new DataView(bytes.buffer);
+  words.forEach((word, i) => {
+    if (width === 2) view.setUint16(i * width, word, true);
+    else view.setUint32(i * width, word, true);
+  });
+  return bytes;
+}
+
+function checkpoint(words, type) {
+  const data = pack(words, type);
+  const json = JSON.stringify({
+    __metadata__: { source: 'WeightLab synthetic bit exercise' },
+    'demo.weight': { dtype: type, shape: [rows, cols], data_offsets: [0, data.length] },
+  });
+  const header = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 8) * 8));
+  const file = new Uint8Array(8 + header.length + data.length);
+  new DataView(file.buffer).setBigUint64(0, BigInt(header.length), true);
+  file.set(header, 8);
+  file.set(data, 8 + header.length);
+  return file;
+}
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const original = {}, edits = {};
+let type = 'F16', selected = 128;
+
+function reset() {
+  for (const key of Object.keys(layout)) {
+    original[key] = fixture(key);
+    edits[key] = original[key].slice();
+  }
+  selected = 128;
+  changeType('F16');
+}
+
+function display(x) {
+  return Object.is(x, -0) ? '-0' : String(x);
+}
+
+function address(i) {
+  return '[' + Math.floor(i / cols) + ', ' + (i % cols) + ']';
+}
+
+const tip = $('tip').textContent;
+
+const cells = Array.from({ length: rows * cols }, (_, i) => {
+  const cell = document.createElement('button');
+  cell.addEventListener('click', () => select(i));
+  $('matrix').append(cell);
+  return cell;
+});
+
+function select(i) {
+  selected = i;
+  $('number').value = '';
+  render();
+}
+
+$('matrix').addEventListener('keydown', event => {
+  const r = Math.floor(selected / cols), c = selected % cols;
+  const moves = {
+    ArrowRight: c < cols - 1 ? 1 : 0, ArrowLeft: c ? -1 : 0,
+    ArrowDown: r < rows - 1 ? cols : 0, ArrowUp: r ? -cols : 0,
+  };
+  if (!Object.hasOwn(moves, event.key)) return;
+  event.preventDefault();
+  select(selected + moves[event.key]);
+  cells[selected].focus();
+});
+
+function changeType(next) {
+  type = next;
+  for (const tab of document.querySelectorAll('[data-type]')) {
+    tab.setAttribute('aria-pressed', tab.dataset.type === type);
+  }
+  const [exp, fraction] = layout[type];
+  $('expLabel').textContent = 'Exponent · ' + exp;
+  $('fracLabel').textContent = 'Fraction · ' + fraction;
+  $('bits').replaceChildren();
+  for (let bit = exp + fraction; bit >= 0; bit--) {
+    const button = document.createElement('button');
+    const field = bit === exp + fraction ? 'sign' : bit >= fraction ? 'exponent' : 'fraction';
+    button.className = field;
+    button.title = 'Toggle ' + field + ' bit ' + bit;
+    button.setAttribute('aria-label', button.title);
+    button.addEventListener('click', () => {
+      edits[type][selected] = (edits[type][selected] ^ (1 << bit)) >>> 0;
+      select(selected);
+      $('tip').textContent = field === 'sign'
+        ? 'Flipping the sign bit changes the sign without changing the magnitude. The other bits stay the same.'
+        : field === 'exponent'
+        ? 'The exponent sets the scale. All ones here represent infinity or NaN, depending on the fraction.'
+        : 'The fraction sets the finer steps within one exponent. The last bit has the smallest step.';
+    });
+    $('bits').append(button);
+  }
+  select(selected);
+}
+
+function color(x) {
+  if (!Number.isFinite(x)) return '#ffbe82';
+  const target = x < 0 ? [173, 138, 255] : [86, 239, 209];
+  const t = Math.min(1, Math.abs(x)) ** 0.75;
+  return 'rgb(' + [32, 40, 55].map((v, i) => Math.round(v + t * (target[i] - v))).join(',') + ')';
+}
+
+function render() {
+  $('tip').textContent = tip;
+  const words = edits[type], word = words[selected];
+  const x = decode(word, type), start = decode(original[type][selected], type);
+  const [exp, fraction] = layout[type];
+  let invalid = 0;
+  cells.forEach((cell, i) => {
+    const n = decode(words[i], type);
+    if (!Number.isFinite(n)) invalid++;
+    cell.tabIndex = i === selected ? 0 : -1;
+    const changed = words[i] !== original[type][i];
+    cell.classList.toggle('changed', changed);
+    cell.classList.toggle('special', !Number.isFinite(n));
+    cell.style.backgroundColor = color(n);
+    cell.title = address(i) + ' ' + display(n) + (changed ? ' (edited)' : '');
+    cell.setAttribute('aria-label', cell.title);
+    cell.setAttribute('aria-pressed', i === selected);
+  });
+  $('coords').textContent = 'demo.weight ' + address(selected);
+  $('value').textContent = display(x);
+  $('value').classList.toggle('long', display(x).length > 13);
+  $('change').textContent = 'Original ' + display(start) +
+    (Number.isFinite(x) ? '  ·  Δ ' + Number((x - start).toPrecision(6)) : '');
+  const bits = word.toString(2).padStart(exp + fraction + 1, '0');
+  Array.from($('bits').children).forEach((button, i) => {
+    button.textContent = bits[i];
+    button.setAttribute('aria-pressed', bits[i] === '1');
+  });
+  $('bytes').textContent = Array.from(pack([word], type), b =>
+    b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+  $('kind').textContent = !Number.isFinite(x) ? display(x) : x === 0 ? 'Zero'
+    : /^0+$/.test(bits.slice(1, exp + 1)) ? 'Subnormal' : 'Normal';
+  $('undo').disabled = original[type][selected] === word;
+  $('save').disabled = invalid > 0;
+  $('special').textContent = invalid
+    ? 'Save paused. Restore cells marked × or reset the demo. Nonfinite values: ' + invalid : '';
+}
+
+for (const tab of document.querySelectorAll('[data-type]')) {
+  tab.addEventListener('click', () => changeType(tab.dataset.type));
+}
+$('edit').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('number').value.trim();
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(input) || !Number.isFinite(Number(input))) {
+    $('special').textContent = 'Enter a finite decimal, such as 0.1 or -2e-5.';
+    return;
+  }
+  edits[type][selected] = encode(Number(input), type);
+  render();
+  $('tip').textContent = 'Same input via FP32, rounded for display: ' +
+    Object.keys(layout).map(key => {
+      const rounded = decode(encode(Number(input), key), key);
+      return (key === 'BF16' ? key : key.replace('F', 'FP')) + ' ' +
+        (Object.is(rounded, -0) ? '-0' : Number(rounded.toPrecision(9)));
+    }).join(' · ');
+});
+$('reset').addEventListener('click', reset);
+$('undo').addEventListener('click', () => {
+  edits[type][selected] = original[type][selected];
+  select(selected);
+  $('bits').firstChild.focus();
+});
+$('save').addEventListener('click', () => {
+  const blob = new Blob([checkpoint(edits[type], type)], { type: 'application/octet-stream' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'weightlab-demo-' + type.toLowerCase() + '.safetensors';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+});
+reset();
+</script>
+</body>
+</html>

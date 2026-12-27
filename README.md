@@ -1,10 +1,22 @@
 # WeightLab
 
-**A local visual workbench for understanding model weights, tensor structure, and expert-format evidence.** WeightLab combines an interactive browser workbench with a standalone native C++17/Qt desktop Studio for Windows and Linux. Inspect stored layers and weights with explicit provenance, distinguish missing information from measured values, and compare only the supported, independently verified format and research scopes.
+**Inspect model weights down to a single bit.** Open a SafeTensors or GGUF checkpoint locally, explore its tensors in 3D, and trace a value back to the bytes that store it. The browser workbench supports individual edits and verified exports. Native Studio runs offline on Windows and Linux.
+
+### Try it without installing anything
+
+[**Download the weight microscope**](docs/weight-microscope.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, use **Download raw file**. The demo runs offline with a tiny synthetic matrix. No model download, account or GPU required.
+
+[![WeightLab microscope showing a 14 by 20 heatmap and the FP16 sign bit changing 0.375 to −0.375](docs/weight-microscope.png)](docs/weight-microscope.html?raw=true)
+
+1. Flip the first bit of the selected FP16 weight. At row 6, column 8, `0.375` becomes `-0.375`. The stored bytes change from `00 36` to `00 B6`.
+2. Enter `0.1` and press **Apply** to compare FP16, BF16 and FP32 rounding. Each precision keeps separate edits.
+3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)** and select the saved file. Look for `demo.weight` in the grid.
+
+The demo illustrates stored values. It does not run inference or read your files. For your own checkpoints, choose a workbench below.
 
 **Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). CI builds are time-limited previews, not durable releases. Arbitrary cross-model transfer and useful router acceptance are not established.
 
-The project integrates the historical WeightSmith workbench and newer W8SMITH2- implementation with the native Studio. Both active entry points live in this repository; their formats and verification scopes are not interchangeable.
+The project integrates the historical WeightSmith workbench and newer W8SMITH2- implementation with the native Studio. Each entry point has its own supported formats and verification scope.
 
 | Start here | Choose this when… |
 |---|---|
