@@ -583,6 +583,18 @@ export interface PatchRecord {
   semanticDeps?: string[];
 }
 
+export interface SparseByteDelta {
+  byteOffset: number;
+  before: Uint8Array;
+  after: Uint8Array;
+}
+
+export interface SparseFloatDelta {
+  elementOffset: number;
+  before: Float32Array;
+  after: Float32Array;
+}
+
 export interface JournalEntry {
   id: string;
   seq: number;
@@ -597,6 +609,8 @@ export interface JournalEntry {
   afterFloat?: Float32Array;
   beforeRaw?: Uint8Array;
   afterRaw?: Uint8Array;
+  rawDelta?: SparseByteDelta;
+  floatDelta?: SparseFloatDelta;
   beforePromotedDtype?: string | null;
   afterPromotedDtype?: string | null;
   beforeMetadata?: MetadataEntry[];
