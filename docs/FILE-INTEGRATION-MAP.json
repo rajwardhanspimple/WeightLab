@@ -12168,8 +12168,8 @@
     {
       "path": "docs/ARCHITECTURE-EVIDENCE-INDEX.md",
       "mode": "100644",
-      "size": 7926,
-      "sha": "0d098f7a02c824821ba5c02049184be3dccc78f1"
+      "size": 8139,
+      "sha": "18c96f18b94b1a1dec41dda3be40e279419343b9"
     },
     {
       "path": "docs/ARCHIVE-PROVENANCE.md",
@@ -12326,6 +12326,12 @@
       "mode": "100644",
       "size": 6643,
       "sha": "41c8d6d759a98a765930b8168b65e036dd4b4e73"
+    },
+    {
+      "path": "docs/TIED-EMBEDDING-EVIDENCE.md",
+      "mode": "100644",
+      "size": 5082,
+      "sha": "aeb8fa485c6d02de8b496b8006bdd0a7d5963594"
     },
     {
       "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
