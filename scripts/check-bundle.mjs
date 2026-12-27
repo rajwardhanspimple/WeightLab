@@ -19,8 +19,8 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 655 kB after upstream
-  // main features #139/#150/#151/#152 and MOEX v1 transfer preflight; ~642 kB actual)
+  // Total JS payload across all emitted chunks (raised from 648 kB to 655 kB after SharedLabelAtlas,
+  // batched plates/rims, spatial chunk LOD, virtualized MoE roster, and MOEX v1 transfer preflight)
   totalJsMaxGzipKb: 655,
 };
 

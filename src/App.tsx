@@ -907,23 +907,39 @@ function AppShell() {
         </Suspense>
       )}
 
-      {/* Non-intrusive bottom-right Toast notification (announced via centralized LiveAnnouncer) */}
-      {toast && (
-        <div
-          data-testid="app-toast"
-          className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
-            toast.kind ==='error'
-              ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
-              : toast.kind === 'warn'
-                ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
-                : toast.kind === 'success'
-                  ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
-                  : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]'
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
+      {/* Non-intrusive Toast notification (top on mobile to clear byte grid, bottom-right on desktop; announced via LiveAnnouncer) */}
+      {toast && <AppToast toast={toast} />}
+    </div>
+  );
+}
+
+function AppToast({ toast }: { toast: { kind: 'info' | 'success' | 'warn' | 'error'; text: string } }) {
+  const [dismissed, setDismissed] = useState<typeof toast | null>(null);
+  if (dismissed === toast) return null;
+  const tone =
+    toast.kind === 'error'
+      ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
+      : toast.kind === 'warn'
+        ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
+        : toast.kind === 'success'
+          ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
+          : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]';
+
+  return (
+    <div
+      data-testid="app-toast"
+      className={`fixed top-14 inset-x-3 z-50 lg:top-auto lg:left-auto lg:bottom-4 lg:right-4 lg:max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg flex items-start justify-between gap-2 ${tone}`}
+    >
+      <span className="min-w-0 break-words">{toast.text}</span>
+      <button
+        type="button"
+        aria-label="Dismiss notification"
+        data-testid="app-toast-dismiss"
+        onClick={() => setDismissed(toast)}
+        className="shrink-0 p-0.5 rounded opacity-75 hover:opacity-100 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
     </div>
   );
 }
