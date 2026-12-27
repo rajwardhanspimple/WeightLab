@@ -134,6 +134,7 @@ import {
   registerPatchRecords,
   type PatchAlgebraLike,
 } from '../core/patchEditGuard';
+import { computeUnsavedEditSummary } from '../core/unsavedEdits';
 import {
   getLoadedByotTelemetry,
   getLoadedHopeSolver,
@@ -161,6 +162,22 @@ const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
 const MAX_RAW_LRU_BYTES = 192 * 1024 * 1024; // Bounded 192 MB LRU cache for disk-backed raw bytes
 const MAX_FLOAT_LRU_BYTES = 256 * 1024 * 1024; // Bounded 256 MB LRU cache for decoded Float32Arrays
 
+function patchMap<V>(prev: Map<string, V>, patch: Map<string, V | undefined>): Map<string, V> {
+  const next = new Map(prev);
+  for (const [k, v] of patch.entries()) {
+    if (v === undefined) next.delete(k);
+    else next.set(k, v);
+  }
+  return next;
+}
+
+function dropMapKey<V>(prev: Map<string, V>, key: string): Map<string, V> {
+  if (!prev.has(key)) return prev;
+  const next = new Map(prev);
+  next.delete(key);
+  return next;
+}
+
 export interface ExportArtifactResult {
   bytes?: Uint8Array;
   blob?: Blob;
@@ -172,6 +189,10 @@ export interface ExportArtifactResult {
 
 export type WorkspaceTab = 'studio' | 'moe' | 'gradients' | 'ablation' | 'diff' | 'metadata';
 export type StudioLens = 'binary' | '3d-model' | '3d-neurons' | '3d-heightmap' | 'dag' | 'heatmap' | 'distribution' | 'grid';
+export interface PendingDiscardAction {
+  description: string;
+  proceed: () => void;
+}
 
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
@@ -185,6 +206,29 @@ export function useWeightLabStore() {
   const loadSeqRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
   const [toast, setToast] = useState<{ kind: 'info' | 'success' | 'warn' | 'error'; text: string } | null>(null);
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<PendingDiscardAction | null>(null);
+  const hasUnsavedEditsRef = useRef(false);
+
+  const deferIfDirty = useCallback((description: string, bypassConfirm: boolean, proceed: () => void): boolean => {
+    if (!bypassConfirm && hasUnsavedEditsRef.current) {
+      setPendingDiscardAction({ description, proceed });
+      return true;
+    }
+    return false;
+  }, []);
+
+  const cancelPendingDiscard = useCallback(() => {
+    setPendingDiscardAction(null);
+  }, []);
+
+  const confirmPendingDiscard = useCallback(() => {
+    setPendingDiscardAction((current) => {
+      if (current) {
+        queueMicrotask(() => current.proceed());
+      }
+      return null;
+    });
+  }, []);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('studio');
   const [studioLens, setStudioLens] = useState<StudioLens>('binary');
@@ -507,13 +551,16 @@ export function useWeightLabStore() {
   }, [showToast]);
 
   const switchDemo = useCallback(
-    async (id: DemoModelId, forceRetry = false) => {
+    async (id: DemoModelId, forceRetry = false, bypassConfirm = false): Promise<boolean> => {
+      const fixtureInfo = DEMO_FIXTURES.find((f) => f.id === id);
+      if (deferIfDirty(`switch checkpoint to ${fixtureInfo?.label ?? id}`, bypassConfirm, () => void switchDemo(id, forceRetry, true))) {
+        return false;
+      }
       const seq = ++loadSeqRef.current;
       if (loadAbortRef.current) loadAbortRef.current.abort();
       const controller = new AbortController();
       loadAbortRef.current = controller;
 
-      const fixtureInfo = DEMO_FIXTURES.find((f) => f.id === id);
       setErrorMessage(null);
       setLastFailedLoad(null);
       setLoadingPercent(null);
@@ -534,9 +581,9 @@ export function useWeightLabStore() {
             if (pct !== undefined) setLoadingPercent(pct);
           },
         });
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) return false;
         const preloaded = await prehydratePreferredTensor(loaded);
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) return false;
         activateModel(loaded, id, preloaded);
         if (loaded.format === 'wmap') {
           setStudioLens('3d-model');
@@ -547,11 +594,13 @@ export function useWeightLabStore() {
             ? `Live HF connected: ${fixtureInfo.hfRepoId} (${loaded.tensors.length} tensors)`
             : `Loaded ${loaded.fileName} (${loaded.tensors.length} tensors)`,
         );
+        return true;
       } catch (err) {
-        if (seq !== loadSeqRef.current) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (seq !== loadSeqRef.current) return false;
+        if (err instanceof DOMException && err.name === 'AbortError') return false;
         setErrorMessage(err instanceof Error ? err.message : String(err));
         setLastFailedLoad({ kind: 'demo', id });
+        return false;
       } finally {
         if (seq === loadSeqRef.current) {
           loadAbortRef.current = null;
@@ -564,9 +613,12 @@ export function useWeightLabStore() {
   );
 
   const loadHuggingFaceRepo = useCallback(
-    async (repoId: string, forceRetry = false) => {
+    async (repoId: string, forceRetry = false, bypassConfirm = false): Promise<boolean> => {
       const trimmed = repoId.trim();
-      if (!trimmed) return;
+      if (!trimmed) return false;
+      if (deferIfDirty(`stream ${trimmed} from Hugging Face`, bypassConfirm, () => void loadHuggingFaceRepo(trimmed, forceRetry, true))) {
+        return false;
+      }
       const seq = ++loadSeqRef.current;
       if (loadAbortRef.current) loadAbortRef.current.abort();
       const controller = new AbortController();
@@ -587,19 +639,21 @@ export function useWeightLabStore() {
             if (pct !== undefined) setLoadingPercent(pct);
           },
         });
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) return false;
         const preloaded = await prehydratePreferredTensor(loaded);
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) return false;
         const matchedPreset = DEMO_FIXTURES.find(
           (f) => f.hfRepoId?.toLowerCase() === trimmed.toLowerCase(),
         );
         activateModel(loaded, matchedPreset ? matchedPreset.id : 'custom', preloaded);
         showToast('success', `Live HF connected: ${trimmed} (${loaded.tensors.length} tensors)`);
+        return true;
       } catch (err) {
-        if (seq !== loadSeqRef.current) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (seq !== loadSeqRef.current) return false;
+        if (err instanceof DOMException && err.name === 'AbortError') return false;
         setErrorMessage(err instanceof Error ? err.message : String(err));
         setLastFailedLoad({ kind: 'hf', repoId: trimmed });
+        return false;
       } finally {
         if (seq === loadSeqRef.current) {
           loadAbortRef.current = null;
@@ -733,9 +787,14 @@ export function useWeightLabStore() {
   }, [model]);
 
   const loadLocalFiles = useCallback(
-    async (fileList: File[] | FileList) => {
+    async (fileList: File[] | FileList, bypassConfirm = false, onProceed?: () => void): Promise<boolean> => {
       const files = Array.from(fileList);
-      if (files.length === 0) return;
+      if (files.length === 0) return false;
+      const label = files.length === 1 ? files[0].name : `${files.length} local files`;
+      if (deferIfDirty(`open ${label}`, bypassConfirm, () => void loadLocalFiles(files, true, onProceed))) {
+        return false;
+      }
+      onProceed?.();
       try {
         setErrorMessage(null);
         const stFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
@@ -751,7 +810,7 @@ export function useWeightLabStore() {
             'success',
             `Streamed ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`,
           );
-          return;
+          return true;
         }
 
         const file = files[0];
@@ -785,7 +844,7 @@ export function useWeightLabStore() {
             ]);
             setLoadingMessage(null);
             showToast('success', `Parsed ${file.name} as ${parsed.formatVersion}`);
-            return;
+            return true;
           } else if (fmt === 'safetensors') parsed = parseSafetensors(bytes, file.name);
           else if (fmt === 'onnx') parsed = parseONNX(bytes, file.name);
           else if (fmt === 'npy') parsed = parseNpy(bytes, file.name);
@@ -803,11 +862,13 @@ export function useWeightLabStore() {
             ? `Streamed ${file.name} (${parsed.tensors.length} tensors · disk-backed zero-RAM mode)`
             : `Parsed ${file.name} as ${parsed.formatVersion}`,
         );
+        return true;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setErrorMessage(`Failed to open model: ${msg}`);
         setLoadingMessage(null);
         showToast('error', msg);
+        return false;
       }
     },
     [activateModel, showToast],
@@ -821,13 +882,17 @@ export function useWeightLabStore() {
   );
 
   const loadWmapBytesStandalone = useCallback(
-    async (bytes: Uint8Array, fileName: string) => {
+    async (bytes: Uint8Array, fileName: string, bypassConfirm = false): Promise<boolean> => {
+      if (deferIfDirty(`load ${fileName} standalone in 3D`, bypassConfirm, () => void loadWmapBytesStandalone(bytes, fileName, true))) {
+        return false;
+      }
       const { parseWmap } = await loadWmapCodec();
       const parsed = await parseWmap(bytes, fileName);
       activateModel(parsed, 'custom');
       setWorkspaceTab('studio');
       setStudioLens('3d-model');
       showToast('success', `Loaded standalone .wmap 3D topography (${parsed.tensors.length} tensors, zero raw weights)`);
+      return true;
     },
     [activateModel, showToast],
   );
@@ -1011,6 +1076,19 @@ export function useWeightLabStore() {
     }
     return set;
   }, [floatOverlays, rawOverlays, promotedDtypes, layerBinaryOverrides, expertSliceOverlays]);
+
+  const unsavedEditSummary = useMemo(
+    () =>
+      computeUnsavedEditSummary({
+        isReadOnly: model?.isReadOnly,
+        modifiedTensorCount: modifiedTensorNames.size,
+        metadata: metadataState,
+        gradientOverlayCount: gradOverlays.size,
+      }),
+    [model?.isReadOnly, modifiedTensorNames.size, metadataState, gradOverlays.size],
+  );
+  const hasUnsavedEdits = unsavedEditSummary.hasUnsavedEdits;
+  hasUnsavedEditsRef.current = hasUnsavedEdits;
 
   const hasAnyNonFinite=useMemo(()=>{for(const [name,arr] of floatOverlays){const dtype=getResolvedDtype(name).toUpperCase();if(dtype==="F64"){const raw=rawOverlays.get(name);if(raw){const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);for(let k=0;k+8<=raw.length;k+=8)if(!Number.isFinite(dv.getFloat64(k,true)))return true;continue;}}else if(isWideSourceScalar(dtype))continue;for(const v of arr)if(!Number.isFinite(v))return true;}return false;},[floatOverlays,rawOverlays,getResolvedDtype]);
 
@@ -3252,7 +3330,10 @@ export function useWeightLabStore() {
   );
 
   const openMoexArchiveInStudio = useCallback(
-    (archive: ParsedMoEXArchive) => {
+    (archive: ParsedMoEXArchive, bypassConfirm = false) => {
+      if (deferIfDirty(`open ${archive.fileName} in Studio`, bypassConfirm, () => openMoexArchiveInStudio(archive, true))) {
+        return;
+      }
       const openWith = (moexMod: Awaited<ReturnType<typeof loadMoexCodec>>) => {
         const studioModel = moexMod.moexArchiveToUnifiedModel(archive);
         activateModel(studioModel, 'custom');
@@ -3512,46 +3593,12 @@ export function useWeightLabStore() {
           setPromotedDtypes((prev) => new Map(prev).set(top.tensorName, top.beforePromotedDtype!));
         }
       }
-      if (top.beforeExpertSlices) {
-        setExpertSliceOverlays((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeExpertSlices!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.beforeLayerOverrides) {
-        setLayerBinaryOverrides((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeLayerOverrides!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.beforeModifiedExperts) {
-        setModifiedExperts((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeModifiedExperts!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
+      if (top.beforeExpertSlices) setExpertSliceOverlays((prev) => patchMap(prev, top.beforeExpertSlices!));
+      if (top.beforeLayerOverrides) setLayerBinaryOverrides((prev) => patchMap(prev, top.beforeLayerOverrides!));
+      if (top.beforeModifiedExperts) setModifiedExperts((prev) => patchMap(prev, top.beforeModifiedExperts!));
       // UB-010: restore exact MoE expertBinaryDiffs & moeTransfers snapshots on undo
       if (top.beforeExpertBinaryDiffs) {
-        setExpertBinaryDiffs((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.beforeExpertBinaryDiffs!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v as MoEExpertBinaryDiff);
-          }
-          return next;
-        });
+        setExpertBinaryDiffs((prev) => patchMap(prev, top.beforeExpertBinaryDiffs as Map<string, MoEExpertBinaryDiff | undefined>));
       } else if (top.beforeModifiedExperts) {
         setExpertBinaryDiffs((prev) => {
           const next = new Map(prev);
@@ -3567,21 +3614,22 @@ export function useWeightLabStore() {
       setLastMoeWmapValidation(null);
       setHydrationRevision((r) => r + 1);
     } else {
-      if (top.beforeFloat) {
-        floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(top.tensorName, top.beforeFloat);
-        setFloatOverlays((prev) => {
-          const next = new Map(prev);
-          next.set(top.tensorName, top.beforeFloat!);
-          return next;
-        });
-      }
-      if (top.beforeRaw) {
-        rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(top.tensorName, top.beforeRaw);
-        setRawOverlays((prev) => {
-          const next = new Map(prev);
-          next.set(top.tensorName, top.beforeRaw!);
-          return next;
-        });
+      const prevForTensor = rest.find((e) => e.tensorName === top.tensorName);
+      const restoredClean = !prevForTensor || prevForTensor.editMode === 'revert_tensor';
+      if (restoredClean) {
+        floatOverlaysRef.current = dropMapKey(floatOverlaysRef.current, top.tensorName);
+        rawOverlaysRef.current = dropMapKey(rawOverlaysRef.current, top.tensorName);
+        setFloatOverlays((prev) => dropMapKey(prev, top.tensorName));
+        setRawOverlays((prev) => dropMapKey(prev, top.tensorName));
+      } else {
+        if (top.beforeFloat) {
+          floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(top.tensorName, top.beforeFloat);
+          setFloatOverlays((prev) => new Map(prev).set(top.tensorName, top.beforeFloat!));
+        }
+        if (top.beforeRaw) {
+          rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(top.tensorName, top.beforeRaw);
+          setRawOverlays((prev) => new Map(prev).set(top.tensorName, top.beforeRaw!));
+        }
       }
       if (top.editMode === 'promote_dtype') {
         setPromotedDtypes((prev) => {
@@ -3609,72 +3657,18 @@ export function useWeightLabStore() {
       setMetadataState(top.afterMetadata);
     } else if (top.editMode === 'moe_edit' || top.editMode === 'moe_paste' || top.editMode === 'revert_tensor') {
       if (top.editMode === 'revert_tensor') {
-        if (floatOverlaysRef.current.has(top.tensorName)) {
-          const next = new Map(floatOverlaysRef.current);
-          next.delete(top.tensorName);
-          floatOverlaysRef.current = next;
-        }
-        if (rawOverlaysRef.current.has(top.tensorName)) {
-          const next = new Map(rawOverlaysRef.current);
-          next.delete(top.tensorName);
-          rawOverlaysRef.current = next;
-        }
-        setFloatOverlays((prev) => {
-          const next = new Map(prev);
-          next.delete(top.tensorName);
-          return next;
-        });
-        setRawOverlays((prev) => {
-          const next = new Map(prev);
-          next.delete(top.tensorName);
-          return next;
-        });
-        setPromotedDtypes((prev) => {
-          const next = new Map(prev);
-          next.delete(top.tensorName);
-          return next;
-        });
+        floatOverlaysRef.current = dropMapKey(floatOverlaysRef.current, top.tensorName);
+        rawOverlaysRef.current = dropMapKey(rawOverlaysRef.current, top.tensorName);
+        setFloatOverlays((prev) => dropMapKey(prev, top.tensorName));
+        setRawOverlays((prev) => dropMapKey(prev, top.tensorName));
+        setPromotedDtypes((prev) => dropMapKey(prev, top.tensorName));
       }
-      if (top.afterExpertSlices) {
-        setExpertSliceOverlays((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterExpertSlices!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.afterLayerOverrides) {
-        setLayerBinaryOverrides((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterLayerOverrides!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
-      if (top.afterModifiedExperts) {
-        setModifiedExperts((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterModifiedExperts!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        });
-      }
+      if (top.afterExpertSlices) setExpertSliceOverlays((prev) => patchMap(prev, top.afterExpertSlices!));
+      if (top.afterLayerOverrides) setLayerBinaryOverrides((prev) => patchMap(prev, top.afterLayerOverrides!));
+      if (top.afterModifiedExperts) setModifiedExperts((prev) => patchMap(prev, top.afterModifiedExperts!));
       // UB-010: restore exact MoE expertBinaryDiffs & moeTransfers snapshots on redo
       if (top.afterExpertBinaryDiffs) {
-        setExpertBinaryDiffs((prev) => {
-          const next = new Map(prev);
-          for (const [k, v] of top.afterExpertBinaryDiffs!.entries()) {
-            if (v === undefined) next.delete(k);
-            else next.set(k, v as MoEExpertBinaryDiff);
-          }
-          return next;
-        });
+        setExpertBinaryDiffs((prev) => patchMap(prev, top.afterExpertBinaryDiffs as Map<string, MoEExpertBinaryDiff | undefined>));
       }
       if (top.afterMoeTransfers) {
         setMoeTransfers(top.afterMoeTransfers as MoETransferProvenance[]);
@@ -4379,6 +4373,11 @@ export function useWeightLabStore() {
     heightSource,
     setHeightSource,
     modifiedTensorNames,
+    hasUnsavedEdits,
+    unsavedEditSummary,
+    pendingDiscardAction,
+    cancelPendingDiscard,
+    confirmPendingDiscard,
     promotedDtypes,
     metadataState,
     moeArchitecture,

@@ -25,6 +25,7 @@ import { ProgressBar } from './components/ProgressBar';
 import { RightInspector } from './components/RightInspector';
 import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
+import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
 import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
@@ -154,6 +155,11 @@ function AppShell() {
     heightSource,
     setHeightSource,
     modifiedTensorNames,
+    hasUnsavedEdits,
+    unsavedEditSummary,
+    pendingDiscardAction,
+    cancelPendingDiscard,
+    confirmPendingDiscard,
     promotedDtypes,
     metadataState,
     journal,
@@ -198,10 +204,20 @@ function AppShell() {
   } = store;
 
   const openFiles = (files: FileList) => {
-    setWorkspaceTab('studio');
-    setCompactPanel(null);
-    void store.loadLocalFiles(files);
+    void store.loadLocalFiles(files, false, () => {
+      setWorkspaceTab('studio');
+      setCompactPanel(null);
+    });
   };
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedEdits]);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
@@ -906,6 +922,23 @@ function AppShell() {
           />
         </Suspense>
       )}
+
+      {/* Unsaved edits confirmation dialog for destructive model replacements */}
+      <UnsavedEditsDialog
+        isOpen={Boolean(pendingDiscardAction)}
+        actionDescription={pendingDiscardAction?.description ?? 'load another model'}
+        summary={unsavedEditSummary}
+        onCancel={cancelPendingDiscard}
+        onExportFirst={() => {
+          cancelPendingDiscard();
+          if (readOnlyLocalMoE) setWorkspaceTab('studio');
+          setExportOpen(true);
+        }}
+        onDiscardAndContinue={() => {
+          setExportOpen(false);
+          confirmPendingDiscard();
+        }}
+      />
 
       {/* Non-intrusive bottom-right Toast notification (announced via centralized LiveAnnouncer) */}
       {toast && (
