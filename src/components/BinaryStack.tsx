@@ -5,7 +5,7 @@ import {
 } from '../core/binaryStack';
 import { byteIndexForPhysicalCell, describeTensorByte } from '../core/tensorEditor3DLayout';
 import { physicalStorageGroups, STORED_ROLE_ORDER } from '../core/storageTopology';
-import { buildPhysicalMoEInventory, type PhysicalMoERow } from '../core/physicalMoEInventory';
+import { buildPhysicalMoEIndex, type PhysicalMoERow } from '../core/physicalMoEInventory';
 import type { TensorRecord } from '../core/types';
 import { formatBytes } from '../core/colormaps';
 import { getBitFieldInfo, getBitLegendForDtype } from '../core/bitFieldLayout';
@@ -27,7 +27,17 @@ export default function BinaryStack({ store, synthetic }: Props) {
   const [layerKey, setLayerKey] = useState('');
   const [slot, setSlot] = useState(0);
   const [projection, setProjection] = useState<PhysicalMoERow>();
-  const inventory = useMemo(() => mode === 'Experts' && model ? buildPhysicalMoEInventory(model) : null, [mode, model]);
+  const expertIndex = useMemo(() => mode === 'Experts' && model ? buildPhysicalMoEIndex(model) : null, [mode, model]);
+  const tensorByName = useMemo(() => {
+    const map = new Map<string, TensorRecord>();
+    if (model) {
+      for (let i = 0; i < model.tensors.length; i++) {
+        const t = model.tensors[i];
+        map.set(t.name, t);
+      }
+    }
+    return map;
+  }, [model]);
   const [opened, setOpened] = useState<string | null>(null);
   const [angle, setAngle] = useState(-26);
   const [pitch, setPitch] = useState(58);
@@ -54,10 +64,13 @@ export default function BinaryStack({ store, synthetic }: Props) {
   const tensors = scoped ? currentLayer.members : model.tensors;
   const whole = mode === 'Layers';
   const experts = mode === 'Experts';
-  const expertLayer = inventory?.layers.find(l => l.ordinal === currentLayer.ordinal) ?? inventory?.layers[0];
-  const available = expertLayer?.rows.filter(r => r.slot === slot || r.slot === null) ?? [];
+  const expertLayer = expertIndex
+    ? ((currentLayer.ordinal !== null ? expertIndex.getLayerSummary(currentLayer.ordinal) : undefined) ?? expertIndex.layers[0])
+    : undefined;
+  const clampedSlot = expertLayer ? Math.min(slot, Math.max(0, expertLayer.slots - 1)) : slot;
+  const available = expertLayer ? expertIndex!.getSlotRows(expertLayer.ordinal, clampedSlot) : [];
   const entries = whole ? groups.map(g => g.members[0]) : experts ?
-    available.map(row => model.tensors.find(t => t.name === row.name)!) : tensors;
+    available.map(row => tensorByName.get(row.name)!).filter(Boolean) : tensors;
   const selected = whole ? groups.indexOf(currentLayer) : Math.max(0,
     experts ? available.findIndex(r => r.name === activeTensor.name && (!projection || r.role === projection.role))
       : entries.indexOf(activeTensor));
@@ -125,11 +138,12 @@ export default function BinaryStack({ store, synthetic }: Props) {
         {scoped && <span>{currentLayer.label}</span>}
         {experts && expertLayer && <>
           <select aria-label="Expert layer" value={expertLayer.ordinal} onChange={e => {
-            const layer = inventory!.layers.find(l => l.ordinal === Number(e.target.value))!;
-            if (layer.rows.length) selectTensor(layer.rows[0].name);
+            const nextOrdinal = Number(e.target.value);
+            const firstRow = expertIndex!.getSlotRows(nextOrdinal, 0)[0] ?? expertIndex!.getLayerRows(nextOrdinal)[0];
+            if (firstRow) selectTensor(firstRow.name);
             setSlot(0);
-          }}>{inventory!.layers.map(l => <option key={l.ordinal} value={l.ordinal}>Layer {l.ordinal}</option>)}</select>
-          <input aria-label="Expert slot" type="number" min="0" max={expertLayer.slots - 1} value={slot}
+          }}>{expertIndex!.layers.map(l => <option key={l.ordinal} value={l.ordinal}>Layer {l.ordinal}</option>)}</select>
+          <input aria-label="Expert slot" type="number" min="0" max={expertLayer.slots - 1} value={clampedSlot}
             onChange={e => {if (e.target.validity.valid) setSlot(Number(e.target.value));}} />
           <span>of {expertLayer.slots} slots</span>
         </>}
@@ -166,7 +180,7 @@ export default function BinaryStack({ store, synthetic }: Props) {
           const layer = whole ? groups[index] : null;
           const row = experts ? available[index] : null;
           const active = index === selected;
-          const label = layer ? layer.label : row ? row.role + ' · ' + (row.slot === null ? 'shared' : 'expert ' + slot) : t.name;
+          const label = layer ? layer.label : row ? row.role + ' · ' + (row.slot === null ? 'shared' : 'expert ' + clampedSlot) : t.name;
           const highlighted = hover ? hover === label : active;
           const raw = getResolvedRawBytes(t.name);
           const rows = row && t.dtype !== getResolvedDtype(t.name) ? [] : row ? binaryRows(expertPreview(t, raw, row)) : binaryRows(raw, t.previewBytes);
