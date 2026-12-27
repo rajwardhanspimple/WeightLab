@@ -253,13 +253,23 @@ Model moexModel(QFile&f,Model m,const Progress&progress,QCryptographicHash*fullF
       Tensor t;t.name=s.role;t.dtype=s.dtype;t.role=s.role.endsWith(".weight")?"Expert":"Scale";t.scope="Portable expert";t.roleEvidence="Verified MOEX manifest role";t.shape=s.shape;t.layer=b.layer;t.expert=slot;t.unitBytes=safeType(t.dtype).unit;t.elements=product(t.shape);t.offset=absolute;t.bytes=s.size;m.tensors<<t;offset=add(offset,s.size,"archive payload");
     }require(base+offset==m.fileBytes,"Trailing MOEX payload");m.format="MOEX v2";m.architecture=b.source["profile"]==ArchiveOnlyProfile?"Export-only SwiGLU expert":"Bound SwiGLU expert";if(b.source["profile"]==ArchiveOnlyProfile)m.provenance="Verified archive payload · export-only source · no router/target edit";m.verifiedArchive=true;m.manifestHash=sha;m.archiveManifest=o;return m;
 }
+QString canonicalFilePathOrAbs(const QString& path){
+    QFileInfo info(path);
+    const QString canon=info.canonicalFilePath();
+    return canon.isEmpty()?info.absoluteFilePath():canon;
+}
+qint64 fileMetadataChangeMs(const QFile& f){
+    const QDateTime dt=f.fileTime(QFileDevice::FileMetadataChangeTime);
+    return dt.isValid()?dt.toMSecsSinceEpoch():std::numeric_limits<qint64>::min();
+}
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress,QCryptographicHash*fullFileSha=nullptr){
-    require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.provenance="Local file · no runtime inference";
-    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress,fullFileSha);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during inspection");
-    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
+    require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.canonicalPath=canonicalFilePathOrAbs(path);m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.metadataChangeMs=fileMetadataChangeMs(f);m.provenance="Local file · no runtime inference";
+    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress,fullFileSha);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");
+    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");m.verifiedMetadata=!m.headerHash.isEmpty();m.verifiedArchiveChunks=m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
 void setIoMetrics(IoMetrics*sink){gIoMetrics=sink;}
+IoMetrics* ioMetrics(){return gIoMetrics;}
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
@@ -270,30 +280,75 @@ Model loadModel(const QString&path,const Progress&progress){
     if(path.endsWith(".safetensors.index.json",Qt::CaseInsensitive))return readShardedModel(path,progress);
     QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));return readModelOpen(f,path,progress);
 }
-Sample sample(const Model&m,int i,int limit,const Progress&progress){
+Sample sample(const Model&m,int i,int limit,const Progress&progress,SampleVerifyMode mode){
     require(!m.stale,"Source changed; reopen before sampling");require(i>=0&&i<m.tensors.size(),"No selected tensor");limit=qBound(1,limit,16384);const auto&t=m.tensors[i];
     if(!m.shards.isEmpty()){
         require(t.shard>=0&&t.shard<m.shards.size(),"Invalid shard selection");
-        QFile index(m.path);require(index.open(QIODevice::ReadOnly)&&U64(index.size())==m.indexBytes&&
-            hashSegment(index,0,m.indexBytes,nullptr,nullptr,progress,"Rechecking local index")==m.headerHash,"Shard index changed; reopen");
-        const auto&part=m.shards[t.shard];require(localShardPath(m.path,part.name)==part.path,"Shard path changed; reopen");
-        Model one;one.path=part.path;one.format="SafeTensors";one.headerHash=part.headerHash;one.headerBytes=part.headerBytes;
-        one.fileBytes=part.bytes;one.modifiedMs=part.modifiedMs;one.tensors.append(t);return sample(one,0,limit,progress);
+        QFile index(m.path);
+        const bool indexCanonOk=m.canonicalPath.isEmpty()||canonicalFilePathOrAbs(m.path)==m.canonicalPath;
+        const bool indexStatOk=index.open(QIODevice::ReadOnly)&&indexCanonOk&&U64(index.size())==m.indexBytes
+            &&index.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs
+            &&fileMetadataChangeMs(index)==m.metadataChangeMs;
+        if(!indexStatOk){m.clearVerificationCache();throw Error("Shard index changed; reopen");}
+        const bool useCache=(mode==SampleVerifyMode::CachedStat)&&m.verifiedMetadata&&!m.headerHash.isEmpty();
+        if(!useCache){
+            if(hashSegment(index,0,m.indexBytes,nullptr,nullptr,progress,"Rechecking local index")!=m.headerHash){
+                m.clearVerificationCache();throw Error("Shard index changed; reopen");
+            }
+        }
+        const auto&part=m.shards[t.shard];
+        try{
+            require(localShardPath(m.path,part.name)==part.path,"Shard path changed; reopen");
+        }catch(...){m.clearVerificationCache();throw;}
+        Model one;one.path=part.path;one.canonicalPath=part.path;one.format="SafeTensors";one.headerHash=part.headerHash;one.headerBytes=part.headerBytes;
+        one.fileBytes=part.bytes;one.modifiedMs=part.modifiedMs;one.metadataChangeMs=part.metadataChangeMs;one.verifiedMetadata=useCache&&part.verifiedMetadata;
+        one.tensors.append(t);
+        try{
+            Sample s=sample(one,0,limit,progress,mode);
+            if((!m.canonicalPath.isEmpty()&&canonicalFilePathOrAbs(m.path)!=m.canonicalPath)
+                ||U64(index.size())!=m.indexBytes
+                ||index.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()!=m.modifiedMs
+                ||fileMetadataChangeMs(index)!=m.metadataChangeMs){
+                m.clearVerificationCache();throw Error("Shard index changed; reopen");
+            }
+            return s;
+        }catch(...){m.clearVerificationCache();throw;}
     }
-    QFile f(m.path);require(f.open(QIODevice::ReadOnly),readError(m.path));
-    require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed; reopen");
-    require(hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Checking source header")==m.headerHash,"Source header changed; reopen");
+    QFile f(m.path);
+    if(!f.open(QIODevice::ReadOnly)){m.clearVerificationCache();throw Error(readError(m.path));}
+    const bool canonicalOk=m.canonicalPath.isEmpty()||canonicalFilePathOrAbs(m.path)==m.canonicalPath;
+    if(!canonicalOk||U64(f.size())!=m.fileBytes
+        ||f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()!=m.modifiedMs
+        ||fileMetadataChangeMs(f)!=m.metadataChangeMs){
+        m.clearVerificationCache();throw Error("Source changed; reopen");
+    }
+    const bool isArchive=m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;
+    const bool useCachedHeader=(mode==SampleVerifyMode::CachedStat)&&m.verifiedMetadata&&!m.headerHash.isEmpty();
+    const bool useCachedChunk=useCachedHeader&&m.verifiedArchiveChunks;
+    if(!useCachedHeader){
+        if(hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Checking source header")!=m.headerHash){
+            m.clearVerificationCache();throw Error("Source header changed; reopen");
+        }
+    }
     Sample s;s.rawBytes=m.kimiLatentCapsule||((m.kimiResidualWrapper||m.kimiMixture)&&t.dtype=="U8")||t.blockElements!=1||!nativeScalar(t.dtype);
+    s.rehashed=!useCachedHeader||(isArchive&&!useCachedChunk);
     int unit=s.rawBytes?1:t.unitBytes;
     U64 count=qMin<U64>(U64(limit),t.bytes/U64(unit));
     QByteArray b;
-    if(m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){
+    if(isArchive&&!useCachedChunk){
         const auto chunks=m.archiveManifest["chunks"].toArray();require(i<chunks.size(),"Missing original chunk manifest");
         QString expected=hexHash(chunks[i].toObject()["sha256"]);
         // Capture the preview prefix from the exact same stream that is hashed, never reread unverified bytes.
-        require(hashSegment(f,t.offset,t.bytes,nullptr,nullptr,progress,"Rechecking expert chunk",&b,count*unit)==expected,"MOEX payload changed; reopen");
+        if(hashSegment(f,t.offset,t.bytes,nullptr,nullptr,progress,"Rechecking expert chunk",&b,count*unit)!=expected){
+            m.clearVerificationCache();throw Error("MOEX payload changed; reopen");
+        }
     }else b=exact(f,t.offset,count*unit);
-    require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs,"Source changed during preview; reopen");
+    if((!m.canonicalPath.isEmpty()&&canonicalFilePathOrAbs(m.path)!=m.canonicalPath)
+        ||U64(f.size())!=m.fileBytes
+        ||f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()!=m.modifiedMs
+        ||fileMetadataChangeMs(f)!=m.metadataChangeMs){
+        m.clearVerificationCache();throw Error("Source changed during preview; reopen");
+    }
     s.values.reserve(int(count));
     for(U64 j=0;j<count;j++){auto p=reinterpret_cast<const uchar*>(b.constData()+j*unit);double v=s.rawBytes?double(*p):decode(p,t.dtype);if(!std::isfinite(v))s.nonFinite++;s.values<<v;}
     s.description=QString("%1 exact %2 of %3 (prefix; not full statistics)").arg(count).arg(s.rawBytes?"raw bytes":"scalar values").arg(s.rawBytes?t.bytes:t.elements);return s;
