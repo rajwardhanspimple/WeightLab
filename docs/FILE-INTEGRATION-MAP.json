@@ -2865,8 +2865,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 40361,
+        "sha": "83857faafc888c03eb2f5df1e54ba614bc3a3972"
       }
     },
     {
@@ -2878,8 +2878,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8742,
-        "sha": "1d5c82ded875de479e4af69595ac887097e9e5fb"
+        "size": 9201,
+        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
       }
     },
     {
@@ -3239,8 +3239,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 72621,
-        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
+        "size": 81068,
+        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
       }
     },
     {
@@ -3646,7 +3646,13 @@
       "sha": "491a65025a7b6e02fd5120dbe24ccf11c86329be",
       "mode": "100644",
       "size": 4491,
-      "decision": "preserve-exact"
+      "decision": "accepted-native-descendant; cache verified metadata hashes in sample() and run binding/export on worker jobs.",
+      "current": {
+        "path": "studio-native/src/shard-inspection.inc",
+        "mode": "100644",
+        "size": 4799,
+        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052"
+      }
     },
     {
       "path": "studio-native/src/shard-tests.inc",
@@ -3664,8 +3670,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 86325,
-        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
+        "size": 87013,
+        "sha": "f9bce8a399c70fd524f0515a31ad3079a12b75da"
       }
     },
     {
@@ -3677,8 +3683,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11704,
-        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
+        "size": 11967,
+        "sha": "719516d13b660bf118567127e9848b73e2381462"
       }
     },
     {
@@ -5558,8 +5564,8 @@
       "current": {
         "path": "studio-native/src/core.cpp",
         "mode": "100644",
-        "size": 37127,
-        "sha": "baab0ca1ef04eebbefc5a486f6609ec4c0ae509e"
+        "size": 40361,
+        "sha": "83857faafc888c03eb2f5df1e54ba614bc3a3972"
       }
     },
     {
@@ -5571,8 +5577,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 8742,
-        "sha": "1d5c82ded875de479e4af69595ac887097e9e5fb"
+        "size": 9201,
+        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
       }
     },
     {
@@ -6068,8 +6074,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 72621,
-        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
+        "size": 81068,
+        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
       }
     },
     {
@@ -6473,7 +6479,13 @@
       "sha": "491a65025a7b6e02fd5120dbe24ccf11c86329be",
       "mode": "100644",
       "size": 4491,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; cache verified metadata hashes in sample() and run binding/export on worker jobs.",
+      "current": {
+        "path": "studio-native/src/shard-inspection.inc",
+        "mode": "100644",
+        "size": 4799,
+        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052"
+      }
     },
     {
       "path": "studio-native/src/shard-tests.inc",
@@ -6491,8 +6503,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 86325,
-        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
+        "size": 87013,
+        "sha": "f9bce8a399c70fd524f0515a31ad3079a12b75da"
       }
     },
     {
@@ -6504,8 +6516,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11704,
-        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
+        "size": 11967,
+        "sha": "719516d13b660bf118567127e9848b73e2381462"
       }
     },
     {
@@ -12912,8 +12924,8 @@
     {
       "path": "studio-native/src/io-metrics.hpp",
       "mode": "100644",
-      "size": 231,
-      "sha": "e2b42900f77432a7a273d7d9ad9859de01fa5506"
+      "size": 255,
+      "sha": "6cffec5176333107fbfc1619d9c47df1595f0d61"
     },
     {
       "path": "studio-native/src/streaming-tests.inc",
