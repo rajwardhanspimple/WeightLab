@@ -2186,8 +2186,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 4445,
+        "sha": "2c9404746d23160424da740a7b8863818e677aba"
       }
     },
     {
@@ -2627,8 +2627,8 @@
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1194,
-        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+        "size": 1224,
+        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
       }
     },
     {
@@ -4680,8 +4680,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 4445,
+        "sha": "2c9404746d23160424da740a7b8863818e677aba"
       }
     },
     {
@@ -5317,8 +5317,8 @@
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1194,
-        "sha": "3485cf3d4e78ad92dc1b6306496edc01c9d99f8a"
+        "size": 1224,
+        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
       }
     },
     {
@@ -12159,6 +12159,18 @@
     }
   ],
   "newIntegrationFiles": [
+    {
+      "path": ".github/workflows/release-freshness.yml",
+      "mode": "100644",
+      "size": 5474,
+      "sha": "4b23eee5c517d7a7738020e2e29e5776de364e09"
+    },
+    {
+      "path": ".github/workflows/ubuntu-arm64.yml",
+      "mode": "100644",
+      "size": 2967,
+      "sha": "4fd3ec26a6a32a975049c3c0a0b3cd13e425192e"
+    },
     {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
