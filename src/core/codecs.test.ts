@@ -27,6 +27,8 @@ import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
   encodeFloat32ToTensorBytes,
+  f16ToF32,
+  f32ToF16,
   getDtypeSpecForName,
   inspectTensorBlock,
   patchQuantizedBlockField,
@@ -66,6 +68,34 @@ function assertOwnOverview(scene:ReturnType<typeof buildBinary3DSceneData>,model
 test('LogicalShape reverses GGUF ne[] consistently', () => {
   assert.deepEqual(ggufNeToLogicalShape([256, 64]), [64, 256]);
   assert.deepEqual(logicalShapeToGgufNe([64, 256]), [256, 64]);
+});
+
+test('F32 → F16 rounds both signs to even at every finite midpoint', () => {
+  // Every midpoint is exact in F32. Probe its two immediate F32 neighbours
+  // too, including the subnormal/normal boundary and carries into an exponent.
+  const probe = new Float32Array(1);
+  const bits = new Uint32Array(probe.buffer);
+  for (let lo = 0; lo < 0x7bff; lo++) {
+    probe[0] = (f16ToF32(lo) + f16ToF32(lo + 1)) / 2;
+    const middle = bits[0];
+    for (let step = -1; step <= 1; step++) {
+      bits[0] = middle + step;
+      const expected = step === 0 ? lo + (lo & 1) : step < 0 ? lo : lo + 1;
+      assert.equal(f32ToF16(probe[0]), expected);
+      assert.equal(f32ToF16(-probe[0]), expected | 0x8000);
+    }
+  }
+});
+
+test('F16 tensor bytes preserve signed zero, ties, overflow and special values', () => {
+  const values = new Float32Array([
+    2 ** -25, -(2 ** -25), 1 + 2 ** -11, 1 + 3 * 2 ** -11,
+    65519, 65520, -65520, Infinity, -Infinity, NaN,
+  ]);
+  assert.deepEqual(encodeFloat32ToTensorBytes(values, 'F16'), Uint8Array.of(
+    0, 0, 0, 0x80, 0, 0x3c, 2, 0x3c,
+    0xff, 0x7b, 0, 0x7c, 0, 0xfc, 0, 0x7c, 0, 0xfc, 0, 0x7e,
+  ));
 });
 
 test('IEEE-754 bit toggling detects NaN/Inf on F16 exponent saturation', () => {

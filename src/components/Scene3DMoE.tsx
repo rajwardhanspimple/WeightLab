@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   buildMoE3DSceneData,
+  buildMoERoutingLines,
+  getMoESelectedScaleXZ,
   makeExpertIdKey,
   MoEArchitectureInfo,
   MoEColorMode,
@@ -23,6 +25,10 @@ import {
   MoEHealthReport,
   MoELayoutMode,
 } from '../core/moeEngine';
+import { Accessible3DViewport } from './Accessible3DViewport';
+import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
+import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -108,6 +114,7 @@ export function Scene3DMoE({
     healthGrade?: string;
   } | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const onSelectExpertRef = useRef(onSelectExpert);
@@ -115,22 +122,30 @@ export function Scene3DMoE({
     onSelectExpertRef.current = onSelectExpert;
   }, [onSelectExpert]);
 
+  const effectiveSelectedLayer = layoutMode === 'layer-focus' ? selectedLayer : -1;
+
   const sceneData = useMemo(
     () =>
       buildMoE3DSceneData(architecture, {
         layoutMode,
         colorMode,
-        selectedLayer,
-        selectedExpert,
-        showRoutingArcs,
+        selectedLayer: effectiveSelectedLayer,
+        selectedExpert: -1,
+        showRoutingArcs: false,
         modifiedExperts,
         healthReport,
       }),
-    [architecture, layoutMode, colorMode, selectedLayer, selectedExpert, showRoutingArcs, modifiedExperts, healthReport, editRevision],
+    [architecture, layoutMode, colorMode, effectiveSelectedLayer, modifiedExperts, healthReport, editRevision],
   );
 
   const sceneDataRef = useRef(sceneData);
   sceneDataRef.current = sceneData;
+
+  const selectedLayerRef = useRef(selectedLayer);
+  selectedLayerRef.current = selectedLayer;
+
+  const selectedExpertRef = useRef(selectedExpert);
+  selectedExpertRef.current = selectedExpert;
 
   const archRef = useRef(architecture);
   archRef.current = architecture;
@@ -152,7 +167,11 @@ export function Scene3DMoE({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     dynamicGroup: THREE.Group;
+    selectionGroup: THREE.Group;
     expertMesh: THREE.InstancedMesh | null;
+    hubMesh: THREE.InstancedMesh | null;
+    beaconMesh: THREE.InstancedMesh | null;
+    appliedSelection: { expertIdx: number; hubIdx: number };
     requestRender: () => void;
     fitCamera: (mode: 'iso' | 'top' | 'focus') => void;
   } | null>(null);
@@ -182,6 +201,7 @@ export function Scene3DMoE({
     renderer.domElement.style.cursor = 'grab';
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
+    setCanvasElement(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#07090E');
@@ -215,6 +235,9 @@ export function Scene3DMoE({
 
     const dynamicGroup = new THREE.Group();
     scene.add(dynamicGroup);
+
+    const selectionGroup = new THREE.Group();
+    scene.add(selectionGroup);
 
     let rafId: number | null = null;
     let disposed = false;
@@ -257,13 +280,13 @@ export function Scene3DMoE({
         let fx = cx;
         let fy = cy;
         let fz = cz;
-        for (let i = 0; i < sd.visibleExperts; i++) {
-          if (sd.layerIndices[i] === sd.selectedLayer && sd.expertIndices[i] === sd.selectedExpert) {
-            fx = sd.positions[i * 3];
-            fy = sd.positions[i * 3 + 1];
-            fz = sd.positions[i * 3 + 2];
-            break;
-          }
+        const focusIdx = sd.expertInstanceLookup.get(
+          makeExpertIdKey(selectedLayerRef.current, selectedExpertRef.current),
+        );
+        if (focusIdx !== undefined) {
+          fx = sd.positions[focusIdx * 3];
+          fy = sd.positions[focusIdx * 3 + 1];
+          fz = sd.positions[focusIdx * 3 + 2];
         }
         const dist = sd.layoutMode === 'layer-focus' ? 11 : 13;
         controls.target.set(fx, fy, fz);
@@ -403,7 +426,11 @@ export function Scene3DMoE({
       camera,
       controls,
       dynamicGroup,
+      selectionGroup,
       expertMesh: null,
+      hubMesh: null,
+      beaconMesh: null,
+      appliedSelection: { expertIdx: -1, hubIdx: -1 },
       requestRender,
       fitCamera,
     };
@@ -421,15 +448,20 @@ export function Scene3DMoE({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
-      dynamicGroup.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
+      const disposeGroupChildren = (grp: THREE.Group) => {
+        grp.traverse((obj) => {
+          if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else if (mat) mat.dispose();
+        });
+      };
+      disposeGroupChildren(dynamicGroup);
+      disposeGroupChildren(selectionGroup);
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
+      setCanvasElement(null);
       handlesRef.current = null;
     };
   }, []);
@@ -437,13 +469,13 @@ export function Scene3DMoE({
   // Track layout / model identity so we only auto-reframe camera on layout/model switch, not every click
   const lastCameraKeyRef = useRef<string>('');
 
-  // Rebuild instanced MoE meshes whenever sceneData updates
+  // 1. Base instanced MoE meshes: rebuilds expertMesh, hubMesh, and beaconMesh ONLY when base sceneData changes
   useEffect(() => {
     const h = handlesRef.current;
     if (!h) return;
 
     const { dynamicGroup } = h;
-    // Dispose previous dynamic children cleanly
+    // Dispose previous base children cleanly
     while (dynamicGroup.children.length > 0) {
       const child = dynamicGroup.children[0];
       dynamicGroup.remove(child);
@@ -454,6 +486,10 @@ export function Scene3DMoE({
         else if (mat) mat.dispose();
       });
     }
+    h.expertMesh = null;
+    h.hubMesh = null;
+    h.beaconMesh = null;
+    h.appliedSelection = { expertIdx: -1, hubIdx: -1 };
 
     const count = sceneData.visibleExperts;
     const expertGeo =
@@ -470,9 +506,20 @@ export function Scene3DMoE({
 
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    let selectedPos: [number, number, number] | null = null;
-    let selectedScale: [number, number, number] | null = null;
-    let selectedLayerY: number | null = null;
+
+    // Group indices for non-color 3D silhouette caps & collar overlays
+    type CapEntry = { x: number; y: number; z: number; sx: number; sy: number; sz: number };
+    const capBuckets: Record<string, CapEntry[]> = {
+      best: [],
+      healthy: [],
+      redundant: [],
+      degrading: [],
+      edited: [],
+      pasted: [],
+      cross_arch: [],
+      ablated: [],
+      topk: [],
+    };
 
     for (let i = 0; i < count; i++) {
       const px = sceneData.positions[i * 3];
@@ -490,13 +537,24 @@ export function Scene3DMoE({
 
       color.setRGB(sceneData.colors[i * 3], sceneData.colors[i * 3 + 1], sceneData.colors[i * 3 + 2]);
       expertMesh.setColorAt(i, color);
+      const layerIdx = sceneData.layerIndices[i];
+      const expertIdx = sceneData.expertIndices[i];
+      const idKey = makeExpertIdKey(layerIdx, expertIdx);
+      const entry: CapEntry = { x: px, y: py, z: pz, sx, sy, sz };
 
-      if (sceneData.layerIndices[i] === selectedLayer) {
-        if (selectedLayerY === null) selectedLayerY = py - sy * 0.5;
-        if (sceneData.expertIndices[i] === selectedExpert) {
-          selectedPos = [px, py, pz];
-          selectedScale = [sx, sy, sz];
-        }
+      if (colorMode === 'health') {
+        const grade = healthReport?.expertMap.get(idKey)?.grade;
+        if (grade === 'best') capBuckets.best.push(entry);
+        else if (grade === 'healthy') capBuckets.healthy.push(entry);
+        else if (grade === 'redundant') capBuckets.redundant.push(entry);
+        else if (grade === 'degrading') capBuckets.degrading.push(entry);
+      } else {
+        const mod = modifiedExperts.get(idKey);
+        if (mod === 'edited') capBuckets.edited.push(entry);
+        else if (mod === 'pasted') capBuckets.pasted.push(entry);
+        else if (mod === 'cross_arch_mixed') capBuckets.cross_arch.push(entry);
+        else if (mod === 'ablated') capBuckets.ablated.push(entry);
+        else if (sceneData.isActiveTopK[i]) capBuckets.topk.push(entry);
       }
     }
     expertMesh.instanceMatrix.needsUpdate = true;
@@ -504,6 +562,142 @@ export function Scene3DMoE({
     expertMesh.computeBoundingSphere();
     dynamicGroup.add(expertMesh);
     h.expertMesh = expertMesh;
+
+    // Helper to add instanced non-color silhouette caps/collars for a category
+    const addInstancedCue = (
+      entries: CapEntry[],
+      geo: THREE.BufferGeometry,
+      hexColor: string,
+      place: (e: CapEntry, obj: THREE.Object3D) => void,
+    ) => {
+      if (entries.length === 0) {
+        geo.dispose();
+        return;
+      }
+      const mat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        roughness: 0.3,
+        metalness: 0.25,
+      });
+      const inst = new THREE.InstancedMesh(geo, mat, entries.length);
+      inst.frustumCulled = false;
+      for (let idx = 0; idx < entries.length; idx++) {
+        place(entries[idx], dummy);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      dynamicGroup.add(inst);
+    };
+
+    if (colorMode === 'health') {
+      // Best Core: octahedral star/crown cap
+      addInstancedCue(
+        capBuckets.best,
+        new THREE.OctahedronGeometry(0.28, 0),
+        VISUAL_ENCODING_TOKENS.health_best.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.16, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.85, 0.9, e.sz * 0.85);
+        },
+      );
+      // Healthy: smooth circular dome/cylinder cap
+      addInstancedCue(
+        capBuckets.healthy,
+        new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10),
+        VISUAL_ENCODING_TOKENS.health_healthy.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
+        },
+      );
+      // Redundant: 3-sided triangular wedge cap
+      addInstancedCue(
+        capBuckets.redundant,
+        new THREE.ConeGeometry(0.32, 0.32, 3),
+        VISUAL_ENCODING_TOKENS.health_redundant.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.17, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
+        },
+      );
+      // Degrading: inverted spike + collar silhouette
+      addInstancedCue(
+        capBuckets.degrading,
+        new THREE.ConeGeometry(0.28, 0.36, 4),
+        VISUAL_ENCODING_TOKENS.health_degrading.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.2, e.z);
+          obj.rotation.set(Math.PI, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
+        },
+      );
+    } else {
+      // Top-K: triangular crown peak
+      addInstancedCue(
+        capBuckets.topk,
+        new THREE.ConeGeometry(0.24, 0.26, 3),
+        VISUAL_ENCODING_TOKENS.moe_topk.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
+        },
+      );
+      // Edited: square bevel collar around monolith
+      const editCollarGeo = new THREE.TorusGeometry(0.46, 0.06, 4, 4);
+      editCollarGeo.rotateX(Math.PI / 2);
+      editCollarGeo.rotateY(Math.PI / 4);
+      addInstancedCue(
+        capBuckets.edited,
+        editCollarGeo,
+        VISUAL_ENCODING_TOKENS.moe_edited.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.35, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
+        },
+      );
+      // Pasted: circular ring collar
+      const pastedCollarGeo = new THREE.TorusGeometry(0.45, 0.065, 6, 12);
+      pastedCollarGeo.rotateX(Math.PI / 2);
+      addInstancedCue(
+        capBuckets.pasted,
+        pastedCollarGeo,
+        VISUAL_ENCODING_TOKENS.moe_pasted.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.4, e.z);
+          obj.rotation.set(0, 0, 0);
+          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
+        },
+      );
+      // Cross-Arch: diamond octahedral cap
+      addInstancedCue(
+        capBuckets.cross_arch,
+        new THREE.OctahedronGeometry(0.28, 0),
+        VISUAL_ENCODING_TOKENS.moe_cross_arch.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.18, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx * 0.9, 1.15, e.sz * 0.9);
+        },
+      );
+      // Ablated: flat bar cap
+      addInstancedCue(
+        capBuckets.ablated,
+        new THREE.BoxGeometry(0.76, 0.1, 0.18),
+        VISUAL_ENCODING_TOKENS.moe_ablated.color,
+        (e, obj) => {
+          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
+          obj.rotation.set(0, Math.PI / 4, 0);
+          obj.scale.set(e.sx, 1, e.sz);
+        },
+      );
+    }
 
     // Per-layer Router Gate Hubs (octahedral metallic gate nodes)
     const hubCount = sceneData.routerHubLayers.length;
@@ -519,24 +713,23 @@ export function Scene3DMoE({
       const hubMesh = new THREE.InstancedMesh(hubGeo, hubMat, hubCount);
       hubMesh.frustumCulled = false;
 
+      color.set('#22D3EE');
       for (let hi = 0; hi < hubCount; hi++) {
         const hx = sceneData.routerHubPositions[hi * 3];
         const hy = sceneData.routerHubPositions[hi * 3 + 1];
         const hz = sceneData.routerHubPositions[hi * 3 + 2];
-        const isSelHub = sceneData.routerHubLayers[hi] === selectedLayer;
         dummy.position.set(hx, hy, hz);
-        const s = isSelHub ? 1.45 : 1.0;
-        dummy.scale.set(s, s, s);
+        dummy.scale.set(1.0, 1.0, 1.0);
         dummy.rotation.set(0, Math.PI / 4, 0);
         dummy.updateMatrix();
         hubMesh.setMatrixAt(hi, dummy.matrix);
-        color.set(isSelHub ? '#F59E0B' : '#22D3EE');
         hubMesh.setColorAt(hi, color);
       }
       hubMesh.instanceMatrix.needsUpdate = true;
       if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
       hubMesh.computeBoundingSphere();
       dynamicGroup.add(hubMesh);
+      h.hubMesh = hubMesh;
     }
 
     // 3D Binary-Changed Delta Beacons floating directly above every expert modified vs. original model base
@@ -573,13 +766,142 @@ export function Scene3DMoE({
       if (beaconMesh.instanceColor) beaconMesh.instanceColor.needsUpdate = true;
       beaconMesh.computeBoundingSphere();
       dynamicGroup.add(beaconMesh);
+      h.beaconMesh = beaconMesh;
+    }
+
+    const camKey = `${architecture.modelId}:${layoutMode}`;
+    if (lastCameraKeyRef.current !== camKey) {
+      lastCameraKeyRef.current = camKey;
+      h.fitCamera('iso');
+    } else {
+      h.requestRender();
+    }
+  }, [sceneData, architecture.modelId, layoutMode, colorMode, healthReport, modifiedExperts]);
+
+  // 2. Lightweight selection sync: updates only affected expert/hub instances and lightweight selectionGroup overlays
+  useEffect(() => {
+    const h = handlesRef.current;
+    if (!h) return;
+
+    const { expertMesh, hubMesh, selectionGroup, appliedSelection } = h;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    const nextExpertIdx = sceneData.expertInstanceLookup.get(makeExpertIdKey(selectedLayer, selectedExpert)) ?? -1;
+    const nextHubIdx = sceneData.layerHubLookup.get(selectedLayer) ?? -1;
+
+    // A. Update ONLY previous and newly selected expert instances
+    if (expertMesh) {
+      let expertDirty = false;
+      const prevIdx = appliedSelection.expertIdx;
+      if (prevIdx >= 0 && prevIdx < sceneData.visibleExperts && prevIdx !== nextExpertIdx) {
+        dummy.position.set(
+          sceneData.positions[prevIdx * 3],
+          sceneData.positions[prevIdx * 3 + 1],
+          sceneData.positions[prevIdx * 3 + 2],
+        );
+        dummy.scale.set(
+          sceneData.scales[prevIdx * 3],
+          sceneData.scales[prevIdx * 3 + 1],
+          sceneData.scales[prevIdx * 3 + 2],
+        );
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        expertMesh.setMatrixAt(prevIdx, dummy.matrix);
+        color.setRGB(
+          sceneData.colors[prevIdx * 3],
+          sceneData.colors[prevIdx * 3 + 1],
+          sceneData.colors[prevIdx * 3 + 2],
+        );
+        expertMesh.setColorAt(prevIdx, color);
+        expertDirty = true;
+      }
+
+      if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
+        const px = sceneData.positions[nextExpertIdx * 3];
+        const py = sceneData.positions[nextExpertIdx * 3 + 1];
+        const pz = sceneData.positions[nextExpertIdx * 3 + 2];
+        const baseSx = sceneData.scales[nextExpertIdx * 3];
+        const sy = sceneData.scales[nextExpertIdx * 3 + 1];
+        const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
+
+        dummy.position.set(px, py, pz);
+        dummy.scale.set(selXZ, sy, selXZ);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        expertMesh.setMatrixAt(nextExpertIdx, dummy.matrix);
+        color.setRGB(0.16, 0.92, 1.0);
+        expertMesh.setColorAt(nextExpertIdx, color);
+        expertDirty = true;
+      }
+
+      if (expertDirty) {
+        expertMesh.instanceMatrix.needsUpdate = true;
+        if (expertMesh.instanceColor) expertMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // B. Update ONLY previous and newly selected router hub instances
+    if (hubMesh) {
+      let hubDirty = false;
+      const prevHubIdx = appliedSelection.hubIdx;
+      const hubCount = sceneData.routerHubLayers.length;
+      if (prevHubIdx >= 0 && prevHubIdx < hubCount && prevHubIdx !== nextHubIdx) {
+        dummy.position.set(
+          sceneData.routerHubPositions[prevHubIdx * 3],
+          sceneData.routerHubPositions[prevHubIdx * 3 + 1],
+          sceneData.routerHubPositions[prevHubIdx * 3 + 2],
+        );
+        dummy.scale.set(1.0, 1.0, 1.0);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.updateMatrix();
+        hubMesh.setMatrixAt(prevHubIdx, dummy.matrix);
+        color.set('#22D3EE');
+        hubMesh.setColorAt(prevHubIdx, color);
+        hubDirty = true;
+      }
+
+      if (nextHubIdx >= 0 && nextHubIdx < hubCount) {
+        dummy.position.set(
+          sceneData.routerHubPositions[nextHubIdx * 3],
+          sceneData.routerHubPositions[nextHubIdx * 3 + 1],
+          sceneData.routerHubPositions[nextHubIdx * 3 + 2],
+        );
+        dummy.scale.set(1.45, 1.45, 1.45);
+        dummy.rotation.set(0, Math.PI / 4, 0);
+        dummy.updateMatrix();
+        hubMesh.setMatrixAt(nextHubIdx, dummy.matrix);
+        color.set('#F59E0B');
+        hubMesh.setColorAt(nextHubIdx, color);
+        hubDirty = true;
+      }
+
+      if (hubDirty) {
+        hubMesh.instanceMatrix.needsUpdate = true;
+        if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    h.appliedSelection = { expertIdx: nextExpertIdx, hubIdx: nextHubIdx };
+
+    // C. Dispose and rebuild ONLY lightweight selectionGroup overlays (routing arcs, wireframe halo, layer guide plate)
+    while (selectionGroup.children.length > 0) {
+      const child = selectionGroup.children[0];
+      selectionGroup.remove(child);
+      child.traverse((obj) => {
+        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
+        const mat = (obj as THREE.Mesh).material;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else if (mat) mat.dispose();
+      });
     }
 
     // Active Top-K Routing Pathway Arcs
-    if (sceneData.routeLinePositions.length > 0) {
+    const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
+    if (routing.positions.length > 0) {
       const lineGeo = new THREE.BufferGeometry();
-      lineGeo.setAttribute('position', new THREE.BufferAttribute(sceneData.routeLinePositions, 3));
-      lineGeo.setAttribute('color', new THREE.BufferAttribute(sceneData.routeLineColors, 3));
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(routing.positions, 3));
+      lineGeo.setAttribute('color', new THREE.BufferAttribute(routing.colors, 3));
       const lineMat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
@@ -587,25 +909,29 @@ export function Scene3DMoE({
       });
       const lines = new THREE.LineSegments(lineGeo, lineMat);
       lines.frustumCulled = false;
-      dynamicGroup.add(lines);
+      selectionGroup.add(lines);
     }
 
     // Selected Expert Wireframe Halo
-    if (selectedPos && selectedScale) {
-      const selBoxGeo = new THREE.BoxGeometry(
-        selectedScale[0] * 1.24,
-        selectedScale[1] * 1.18 + 0.14,
-        selectedScale[2] * 1.24,
-      );
+    if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
+      const px = sceneData.positions[nextExpertIdx * 3];
+      const py = sceneData.positions[nextExpertIdx * 3 + 1];
+      const pz = sceneData.positions[nextExpertIdx * 3 + 2];
+      const baseSx = sceneData.scales[nextExpertIdx * 3];
+      const sy = sceneData.scales[nextExpertIdx * 3 + 1];
+      const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
+
+      const selBoxGeo = new THREE.BoxGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
       const selEdges = new THREE.EdgesGeometry(selBoxGeo);
       selBoxGeo.dispose();
       const selMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
       const selFrame = new THREE.LineSegments(selEdges, selMat);
-      selFrame.position.set(selectedPos[0], selectedPos[1], selectedPos[2]);
-      dynamicGroup.add(selFrame);
+      selFrame.position.set(px, py, pz);
+      selectionGroup.add(selFrame);
     }
 
     // Selected Layer Spatial Guide Plate / Ring
+    const selectedLayerY = sceneData.layerBaseY.get(selectedLayer) ?? null;
     if (selectedLayerY !== null) {
       if (layoutMode === 'cylinder') {
         const outerR = Math.max(14.3, (sceneData.bounds.max[0] - sceneData.bounds.min[0]) * 0.52);
@@ -620,7 +946,7 @@ export function Scene3DMoE({
         });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.position.set(0, selectedLayerY - 0.04, 0);
-        dynamicGroup.add(ring);
+        selectionGroup.add(ring);
       } else if (layoutMode === 'stack') {
         const plateW = Math.max(24, sceneData.bounds.max[0] - sceneData.bounds.min[0] + 2);
         const plateD = Math.max(11.5, sceneData.bounds.max[2] - sceneData.bounds.min[2] + 2);
@@ -635,22 +961,16 @@ export function Scene3DMoE({
         });
         const plate = new THREE.Mesh(plateGeo, plateMat);
         plate.position.set(sceneData.bounds.center[0], selectedLayerY - 0.05, sceneData.bounds.center[2]);
-        dynamicGroup.add(plate);
+        selectionGroup.add(plate);
       } else {
         const grid = new THREE.GridHelper(34, 34, '#1E293B', '#0F172A');
         grid.position.set(0, -0.02, 0);
-        dynamicGroup.add(grid);
+        selectionGroup.add(grid);
       }
     }
 
-    const camKey = `${architecture.modelId}:${layoutMode}`;
-    if (lastCameraKeyRef.current !== camKey) {
-      lastCameraKeyRef.current = camKey;
-      h.fitCamera('iso');
-    } else {
-      h.requestRender();
-    }
-  }, [sceneData, architecture.modelId, layoutMode, selectedLayer, selectedExpert]);
+    h.requestRender();
+  }, [sceneData, layoutMode, selectedLayer, selectedExpert, showRoutingArcs]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;
@@ -659,25 +979,91 @@ export function Scene3DMoE({
   const selectedDiff = expertBinaryDiffs.get(selectedIdKey);
   const selectedHealth = healthReport?.expertMap.get(selectedIdKey);
 
+  const accessibleSummary = useMemo(() => {
+    const score = activeLayerRec?.routerScores[selectedExpert];
+    const scoreText = score !== undefined ? `, router score ${score.toFixed(3)}` : '';
+    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
+  }, [
+    architecture.modelId,
+    architecture.totalExperts,
+    architecture.layerCount,
+    layoutMode,
+    colorMode,
+    showRoutingArcs,
+    sceneData.visibleExperts,
+    selectedLayer,
+    selectedExpert,
+    activeLayerRec,
+  ]);
+
+  const liveExpertAnnouncement = useMemo(() => {
+    return `${layoutMode} layout, ${colorMode} coloring. Selected Layer ${selectedLayer}, Expert ${selectedExpert}.`;
+  }, [layoutMode, colorMode, selectedLayer, selectedExpert]);
+
+  const accessibleControls = useAccessibleOrbitControls({
+    canvasElement,
+    getController: () => {
+      const h = handlesRef.current;
+      return h ? { camera: h.camera, controls: h.controls, requestRender: h.requestRender } : null;
+    },
+    label: `3D Mixture-of-Experts viewport for ${architecture.modelId}`,
+    liveAnnouncement: liveExpertAnnouncement,
+    onResetView: () => handlesRef.current?.fitCamera('iso'),
+    onStepItem: (delta) => {
+      const sd = sceneDataRef.current;
+      if (sd.visibleExperts <= 0) return 'No experts available';
+      let curIdx = -1;
+      for (let i = 0; i < sd.visibleExperts; i++) {
+        if (sd.layerIndices[i] === selectedLayer && sd.expertIndices[i] === selectedExpert) {
+          curIdx = i;
+          break;
+        }
+      }
+      const nextIdx =
+        curIdx < 0
+          ? delta > 0
+            ? 0
+            : sd.visibleExperts - 1
+          : (curIdx + delta + sd.visibleExperts) % sd.visibleExperts;
+      const nextLayer = sd.layerIndices[nextIdx];
+      const nextExpert = sd.expertIndices[nextIdx];
+      onSelectExpertRef.current(nextLayer, nextExpert);
+      return `Selected Layer ${nextLayer}, Expert ${nextExpert} (${nextIdx + 1} of ${sd.visibleExperts})`;
+    },
+    onActivateItem: () => {
+      handlesRef.current?.fitCamera('focus');
+      return `Focused camera on Layer ${selectedLayer}, Expert ${selectedExpert}`;
+    },
+  });
+
   return (
-    <div className="relative flex-1 min-h-0 w-full h-full bg-[#07090E] overflow-hidden select-none">
+    <Accessible3DViewport
+      summary={accessibleSummary}
+      controlsApi={accessibleControls}
+      className="relative flex-1 min-h-0 w-full h-full bg-[#07090E] overflow-hidden select-none"
+      dataTestId="scene-3d-moe"
+      canStepItems={sceneData.visibleExperts > 0}
+      canActivateItem={sceneData.visibleExperts > 0}
+      activateLabel="Focus"
+      itemNoun="expert"
+    >
       {/* Isolated WebGL canvas mount — zero React children inside */}
       <div ref={canvasMountRef} className="absolute inset-0" />
 
       {/* Minimal unboxed top-left telemetry strip with subtle top gradient scrim for crisp legibility */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-[#07090E]/95 via-[#07090E]/70 to-transparent flex items-start justify-between gap-4">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 pt-3 pb-6 px-4 bg-gradient-to-b from-[#07090E]/95 via-[#07090E]/70 to-transparent flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2 lg:gap-4">
         <div className="font-mono text-[11px] leading-relaxed">
           <div className="text-[#F8FAFC] font-semibold tracking-tight">
             <span>All-Experts 3D</span>
-            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
             <span className="text-[#22D3EE] tabular-nums">
               {sceneData.visibleExperts.toLocaleString()} / {architecture.totalExperts.toLocaleString()} Experts
             </span>
-            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
             <span className="text-[#94A3B8] tabular-nums">
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
-            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
             <span
               className={
                 architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
@@ -687,7 +1073,7 @@ export function Scene3DMoE({
             </span>
             {sceneData.changedExpertCount > 0 && (
               <>
-                <span className="mx-1.5 text-text-muted">·</span>
+                <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                 <span className="text-[#FDE68A] tabular-nums">
                   Δ {sceneData.changedExpertCount} Binary Changed
                 </span>
@@ -700,11 +1086,11 @@ export function Scene3DMoE({
             </span>
             {activeLayerRec && (
               <>
-                <span className="mx-1.5 text-text-muted">·</span>
+                <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                 <span>
                   Router {(activeLayerRec.routerScores[selectedExpert] ?? 0).toFixed(3)}
                 </span>
-                <span className="mx-1.5 text-text-muted">·</span>
+                <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                 <span>
                   RMS {(activeLayerRec.expertRms[selectedExpert] ?? 0).toFixed(4)}
                 </span>
@@ -712,7 +1098,7 @@ export function Scene3DMoE({
             )}
             {selectedHealth && (
               <>
-                <span className="mx-1.5 text-text-muted">·</span>
+                <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                 <span
                   className={
                     selectedHealth.grade === 'best'
@@ -734,7 +1120,7 @@ export function Scene3DMoE({
             )}
             {selectedDiff && (
               <>
-                <span className="mx-1.5 text-text-muted">·</span>
+                <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                 <span className="text-[#E879F9]">
                   Δ {selectedDiff.byteDiffPct.toFixed(1)}% B vs Base
                 </span>
@@ -742,7 +1128,7 @@ export function Scene3DMoE({
             )}
             {hoveredExpert && (
               <>
-                <span className="mx-2 text-text-muted">|</span>
+                <span className="mx-2 text-text-muted" aria-hidden="true">|</span>
                 <span className="text-[#FDE68A]">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
@@ -762,46 +1148,17 @@ export function Scene3DMoE({
           </div>
         </div>
 
-        {/* Compact unboxed color legend */}
-        <div className="hidden xl:flex items-center gap-3 font-mono text-[10px] text-[#94A3B8] shrink-0 whitespace-nowrap">
-          {colorMode === 'health' ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#10B981] shrink-0" /> Best Core
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#38BDF8] shrink-0" /> Healthy
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#F59E0B] shrink-0" /> Redundant
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-xs bg-[#F43F5E] shrink-0" /> Degrading
-              </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rotate-45 bg-[#A855F7] shrink-0" /> Binary Δ
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#22D3EE]" /> Selected
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#34D399]" /> Top-K
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#F59E0B]" /> Edited
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#E879F9]" /> Pasted
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-[#A855F7]" /> Cross-Arch
-              </span>
-            </>
-          )}
-        </div>
+        {/* Shared shape + label legend (always visible including below xl viewports) */}
+        <EncodingLegend
+          compact
+          ariaLabel={colorMode === 'health' ? 'MoE expert health grade legend' : 'MoE expert state legend'}
+          className="shrink-0"
+          items={
+            colorMode === 'health'
+              ? ['health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
+              : ['moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
+          }
+        />
       </div>
 
       {/* WebGL Context Lost Banner */}
@@ -832,7 +1189,7 @@ export function Scene3DMoE({
                     onClick={() => setLayoutMode(m.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       layoutMode === m.id
-                        ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
+                        ?'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                     }`}
                   >
@@ -857,7 +1214,7 @@ export function Scene3DMoE({
                     onClick={() => onColorModeChange(c.id)}
                     className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                       colorMode === c.id
-                        ? 'bg-[#1E293B] text-[#F8FAFC]'
+                        ?'bg-[#1E293B] text-[#F8FAFC]'
                         : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
@@ -897,7 +1254,7 @@ export function Scene3DMoE({
                 onClick={() => setShowRoutingArcs((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors cursor-pointer ${
                   showRoutingArcs
-                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
+                    ?'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FDE68A]'
                     : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
@@ -952,6 +1309,6 @@ export function Scene3DMoE({
           </button>
         </div>
       </div>
-    </div>
+    </Accessible3DViewport>
   );
 }

@@ -3,6 +3,15 @@ import { BookOpen, Download, FileText, History, KeyRound, Plus, Redo2, RotateCcw
 import { JournalEntry, MetadataEntry, UnifiedModel } from '../core/types';
 import { ProjectDocsViewer } from './ProjectDocsViewer';
 import { ExpertEvidenceWorkspace } from './ExpertEvidenceWorkspace';
+import { InlineAlert } from './InlineAlert';
+import { useAnnounce } from './LiveAnnouncer';
+import { ActionButton, IconButton } from './ui';
+import { FormField } from './ui/FormField';
+import { TabList, TabPanel, useTabGroup } from './ui/TabList';
+import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+import { WorkspaceHeader } from './WorkspaceHeader';
+
+const META_ERROR_ID = 'metadata-ledger-validation-error';
 
 interface MetadataLedgerWorkspaceProps {
   model: UnifiedModel;
@@ -29,7 +38,9 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   onRedo,
   onRevertTensor,
 }) => {
+  const announce = useAnnounce();
   const [activeView, setActiveView] = useState<'ledger' | 'progress' | 'development' | 'research'>('ledger');
+  const viewTabs = useTabGroup();
   const [search, setSearch] = useState('');
   const [metaCategory, setMetaCategory] = useState<'all' | 'arch' | 'attn_moe' | 'quant' | 'modified'>('all');
   const [journalSearch, setJournalSearch] = useState('');
@@ -39,6 +50,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   const [newType, setNewType] = useState<'STRING' | 'UINT32' | 'FLOAT32' | 'BOOL'>('STRING');
   const [newValue, setNewValue] = useState('');
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'newKey' | 'newValue' | 'editDraft' | null>(null);
 
   const visibleMeta = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -109,13 +121,28 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
-  const validateAndCoerce = (key: string, valueType: string, raw: string): string | number | boolean | null => {
+  const reportValidationError = (field: 'newKey' | 'newValue' | 'editDraft', message: string) => {
+    setMetaError(message);
+    setInvalidField(field);
+    announce(message, 'assertive');
+  };
+
+  const validateAndCoerce = (
+    key: string,
+    valueType: string,
+    raw: string,
+    field: 'newValue' | 'editDraft',
+  ): string | number | boolean | null => {
     setMetaError(null);
+    setInvalidField(null);
     if (key === 'general.alignment') {
       const trimmed = raw.trim();
       const n = Number(trimmed);
       if (!trimmed || !Number.isInteger(n) || n <= 0 || (n & (n - 1)) !== 0) {
-        setMetaError('GGUF C-reader rule: general.alignment must be a positive power of two (e.g. 32, 64).');
+        reportValidationError(
+          field,
+          'GGUF C-reader rule: general.alignment must be a positive power of two (e.g. 32, 64).',
+        );
         return null;
       }
       return n;
@@ -123,19 +150,19 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
     if (valueType.startsWith('UINT') || valueType.startsWith('INT')) {
       const trimmed = raw.trim();
       if((model.format==='gguf'||(model.format==='onnx'&&key==='onnx.model_version')) && /^(?:U?INT)(?:8|16|32|64)$/.test(valueType)){
-        if(!/^-?\d+$/.test(trimmed)){setMetaError('Enter an exact decimal integer.');return null;}
+        if(!/^-?\d+$/.test(trimmed)){reportValidationError(field, 'Enter an exact decimal integer.');return null;}
         const bits=Number(valueType.match(/\d+$/)![0]);const signed=valueType.startsWith('INT');
         const num=BigInt(trimmed),limit=1n<<BigInt(signed?bits-1:bits);
-        if(num<(signed?-limit:0n)||num>=limit){setMetaError(valueType+' value is outside its stored range.');return null;}
+        if(num<(signed?-limit:0n)||num>=limit){reportValidationError(field, valueType+' value is outside its stored range.');return null;}
         return num>=BigInt(Number.MIN_SAFE_INTEGER)&&num<=BigInt(Number.MAX_SAFE_INTEGER)?Number(num):num.toString();
       }
       const n = Number(trimmed);
       if (!trimmed || !Number.isSafeInteger(n)) {
-        setMetaError(`Key "${key}" requires an integer value (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires an integer value (${valueType}).`);
         return null;
       }
       if (valueType.startsWith('UINT') && n < 0) {
-        setMetaError(`Key "${key}" requires a non-negative integer (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires a non-negative integer (${valueType}).`);
         return null;
       }
       return n;
@@ -144,7 +171,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
       const trimmed = raw.trim();
       const n = Number(trimmed);
       if (!trimmed || !Number.isFinite(n) || (model.format==='gguf'&&valueType==='FLOAT32'&&!Number.isFinite(Math.fround(n)))) {
-        setMetaError(`Key "${key}" requires a finite float value (${valueType}).`);
+        reportValidationError(field, `Key "${key}" requires a finite float value (${valueType}).`);
         return null;
       }
       return n;
@@ -156,87 +183,99 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
   };
 
   const handleSaveEdit = (entry: MetadataEntry) => {
-    const coerced = validateAndCoerce(entry.key, entry.valueType, editDraft);
+    const coerced = validateAndCoerce(entry.key, entry.valueType, editDraft, 'editDraft');
     if (coerced === null) return;
     onUpdateMetadata(entry.key, coerced, entry.valueType);
     setEditingKey(null);
+    setInvalidField(null);
   };
 
   const handleAddKey = (e: React.FormEvent) => {
     e.preventDefault();
     const k = newKey.trim();
-    if (!k) return;
-    const coerced = validateAndCoerce(k, newType, newValue);
+    if (!k) {
+      reportValidationError('newKey', 'Metadata key name is required.');
+      return;
+    }
+    const coerced = validateAndCoerce(k, newType, newValue, 'newValue');
     if (coerced === null) return;
     onUpdateMetadata(k, coerced, newType);
     setNewKey('');
     setNewValue('');
+    setInvalidField(null);
   };
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#07090E] p-5" data-testid="metadata-ledger-workspace">
       <div className="max-w-6xl mx-auto space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
-          <div className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-border-subtle rounded p-1">
-            <button
-              type="button"
-              onClick={() => setActiveView('ledger')}
-              data-testid="tab-metadata-ledger"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'ledger'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              Metadata & Ledger
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('progress')}
-              data-testid="tab-doc-progress"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'progress'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Progress.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('development')}
-              data-testid="tab-doc-development"
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'development'
-                  ? 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Development.md
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('research')}
-              data-testid="tab-expert-evidence"
-              aria-pressed={activeView === 'research'}
-              className={`px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5 ${
-                activeView === 'research'
-                  ? 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              Expert evidence
-            </button>
-          </div>
-          <span className="text-[11px] font-mono text-text-muted">
-            Local ledger, project documentation and read-only research evidence
-          </span>
-        </div>
+        <WorkspaceHeader
+          title="Metadata & Ledger"
+          icon={<KeyRound className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />}
+          subtitle="Local ledger, project documentation and read-only research evidence"
+          className="pb-3"
+          actions={
+            <TabList
+              idPrefix={viewTabs.idPrefix}
+              ariaLabel="Metadata and documentation views"
+              activeId={activeView}
+              onChange={setActiveView}
+              className="flex flex-wrap items-center gap-1 bg-[#0E131D] border border-border-subtle rounded p-1"
+              tabClassName="px-3 py-1.5 rounded text-xs font-mono transition-colors flex items-center gap-1.5"
+              items={[
+                {
+                  id: 'ledger',
+                  testId: 'tab-metadata-ledger',
+                  activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                  inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                  label: (
+                    <>
+                      <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                      Metadata & Ledger
+                    </>
+                  ),
+                },
+                {
+                  id: 'progress',
+                  testId: 'tab-doc-progress',
+                  activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                  inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                  label: (
+                    <>
+                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                      Progress.md
+                    </>
+                  ),
+                },
+                {
+                  id: 'development',
+                  testId: 'tab-doc-development',
+                  activeClassName: 'bg-[#141B29] text-[#A78BFA] border border-[#8B5CF6]/40',
+                  inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                  label: (
+                    <>
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      Development.md
+                    </>
+                  ),
+                },
+                {
+                  id: 'research',
+                  testId: 'tab-expert-evidence',
+                  activeClassName: 'bg-[#141B29] text-[#22D3EE] border border-[#06B6D4]/40',
+                  inactiveClassName: 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent',
+                  label: (
+                    <>
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      Expert evidence
+                    </>
+                  ),
+                },
+              ]}
+            />
+          }
+        />
 
+        <TabPanel idPrefix={viewTabs.idPrefix} tabId={activeView}>
         {activeView === 'progress' ? (
           <ProjectDocsViewer docKind="progress" />
         ) : activeView === 'development' ? (
@@ -257,20 +296,31 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 {visibleMeta.length} keys · {model.formatVersion} · GGUF C-reader invariants enforced
               </p>
             </div>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter keys..."
-                className="bg-[#07090E] border border-border-subtle rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:outline-none focus:border-[#06B6D4]"
-              />
-            </div>
+            <FormField label="Filter metadata keys" srOnlyLabel className="relative">
+              {(id) => (
+                <>
+                  <Search
+                    className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id={id}
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter keys..."
+                    className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1 text-xs font-mono text-[#F8FAFC] w-48 focus:border-[#06B6D4]"
+                  />
+                </>
+              )}
+            </FormField>
           </div>
 
           {/* Metadata Category Filter Bar */}
-          <div className="px-4 py-2 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <ToggleGroup
+            ariaLabel="Filter metadata by category"
+            className="px-4 py-2 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center gap-1.5 text-[10px] font-mono"
+          >
             {(
               [
                 { id: 'all', label: 'All' },
@@ -280,26 +330,32 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 { id: 'modified', label: 'Modified' },
               ] as const
             ).map((cat) => (
-              <button
+              <ToggleChip
                 key={cat.id}
-                type="button"
+                pressed={metaCategory === cat.id}
                 data-testid={`meta-cat-${cat.id}`}
                 onClick={() => setMetaCategory(cat.id)}
-                className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                className={`px-2 py-1 rounded border text-[10px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
                   metaCategory === cat.id
                     ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-border-subtle text-[#94A3B8] hover:text-[#F8FAFC]'
+                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]'
                 }`}
               >
                 {cat.label}
-              </button>
+              </ToggleChip>
             ))}
-          </div>
+          </ToggleGroup>
 
           {metaError && (
-            <div className="mx-4 mt-3 px-3 py-2 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 text-xs font-mono text-[#FDA4AF]">
+            <InlineAlert
+              id={META_ERROR_ID}
+              severity="error"
+              announceMode="none"
+              className="mx-4 mt-3 px-3 py-2 text-xs font-mono"
+              data-testid="metadata-validation-error"
+            >
               {metaError}
-            </div>
+            </InlineAlert>
           )}
 
           {/* Add new metadata key form */}
@@ -308,16 +364,24 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               <input
                 type="text"
                 value={newKey}
-                onChange={(e) => setNewKey(e.target.value)}
+                onChange={(e) => {
+                  setNewKey(e.target.value);
+                  if (invalidField === 'newKey') {
+                    setInvalidField(null);
+                    setMetaError(null);
+                  }
+                }}
                 placeholder="new.metadata.key"
                 aria-label="New metadata key"
-                className="flex-1 min-w-[140px] bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                aria-invalid={invalidField === 'newKey' ? 'true' : undefined}
+                aria-describedby={invalidField === 'newKey' && metaError ? META_ERROR_ID : undefined}
+                className="flex-1 min-w-[140px] bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <select
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as 'STRING' | 'UINT32' | 'FLOAT32' | 'BOOL')}
                 aria-label="New metadata value type"
-                className="bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#22D3EE]"
+                className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#22D3EE]"
               >
                 <option value="STRING">STRING</option>
                 <option value="UINT32">UINT32</option>
@@ -327,10 +391,18 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
               <input
                 type="text"
                 value={newValue}
-                onChange={(e) => setNewValue(e.target.value)}
+                onChange={(e) => {
+                  setNewValue(e.target.value);
+                  if (invalidField === 'newValue') {
+                    setInvalidField(null);
+                    setMetaError(null);
+                  }
+                }}
                 placeholder="value"
                 aria-label="New metadata value"
-                className="w-36 bg-[#07090E] border border-border-subtle rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
+                aria-invalid={invalidField === 'newValue' ? 'true' : undefined}
+                aria-describedby={invalidField === 'newValue' && metaError ? META_ERROR_ID : undefined}
+                className="w-36 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC]"
               />
               <button
                 type="submit"
@@ -354,7 +426,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 <div
                   key={entry.key}
                   className={`px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-mono ${
-                    entry.isModified ? 'bg-[#F59E0B]/8' : 'hover:bg-[#141B29]/50'
+                    entry.isModified ?'bg-[#F59E0B]/8' : 'hover:bg-[#141B29]/50'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -365,24 +437,47 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                     </div>
                     {isEditing ? (
                       <div className="mt-1.5 flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={editDraft}
-                          onChange={(e) => setEditDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSaveEdit(entry);
-                            else if (e.key === 'Escape') setEditingKey(null);
-                          }}
-                          autoFocus
-                          className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                        />
-                        <button
-                          type="button"
+                        <FormField
+                          label={`Edit value for ${entry.key}`}
+                          srOnlyLabel
+                          className="flex-1 min-w-0 flex"
+                        >
+                          {(id) => (
+                            <input
+                              id={id}
+                              type="text"
+                              value={editDraft}
+                              aria-invalid={invalidField === 'editDraft' ? 'true' : undefined}
+                              aria-describedby={invalidField === 'editDraft' && metaError ? META_ERROR_ID : undefined}
+                              onChange={(e) => {
+                                setEditDraft(e.target.value);
+                                if (invalidField === 'editDraft') {
+                                  setInvalidField(null);
+                                  setMetaError(null);
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveEdit(entry);
+                                else if (e.key === 'Escape') {
+                                  setEditingKey(null);
+                                  if (invalidField === 'editDraft') {
+                                    setInvalidField(null);
+                                    setMetaError(null);
+                                  }
+                                }
+                              }}
+                              autoFocus
+                              className="flex-1 bg-[#07090E] border border-[#06B6D4] rounded px-2 py-1 text-xs text-[#F8FAFC]"
+                            />
+                          )}
+                        </FormField>
+                        <ActionButton
+                          variant="primary"
                           onClick={() => handleSaveEdit(entry)}
-                          className="px-2 py-1 rounded bg-[#06B6D4] text-[#07090E] text-[11px] font-semibold"
+                          className="text-[11px]"
                         >
                           Save
-                        </button>
+                        </ActionButton>
                       </div>
                     ) : (
                       <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">{displayVal}</div>
@@ -392,26 +487,25 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   {!model.isReadOnly && !isEditing && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isArray && (
-                        <button
-                          type="button"
+                        <ActionButton
                           onClick={() => {
                             setEditingKey(entry.key);
                             setEditDraft(String(entry.value));
                             setMetaError(null);
+                            setInvalidField(null);
                           }}
-                          className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-[10px] text-[#CBD5E1]"
+                          className="text-[10px] font-mono"
                         >
                           Edit
-                        </button>
+                        </ActionButton>
                       )}
-                      <button
-                        type="button"
+                      <IconButton
                         onClick={() => onDeleteMetadata(entry.key)}
-                        className="p-1 rounded bg-[#141B29] hover:bg-[#F43F5E]/20 border border-border-subtle text-[#94A3B8] hover:text-[#FDA4AF]"
+                        className="bg-[#141B29] hover:bg-[#F43F5E]/20 border border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#FDA4AF]"
                         aria-label={`Delete metadata key ${entry.key}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </IconButton>
                     </div>
                   )}
                 </div>
@@ -438,7 +532,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 type="button"
                 disabled={journal.length === 0}
                 onClick={onUndo}
-                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1"
+                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1"
               >
                 <Undo2 className="w-3.5 h-3.5" />
                 Undo
@@ -447,7 +541,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 type="button"
                 disabled={redoStack.length === 0}
                 onClick={onRedo}
-                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#E2E8F0] disabled:opacity-35 flex items-center gap-1 cursor-pointer"
               >
                 <Redo2 className="w-3.5 h-3.5" />
                 Redo
@@ -457,7 +551,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onClick={handleExportLedgerJson}
                 data-testid="btn-export-ledger-json"
                 title="Download Copy-on-Write Edit Ledger as JSON"
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-border-subtle text-xs font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-xs font-mono text-[#22D3EE] flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 JSON
@@ -475,7 +569,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                 onChange={(e) => setJournalSearch(e.target.value)}
                 placeholder="Search edit journal by tensor or action..."
                 aria-label="Search overlay edit journal"
-                className="w-full bg-[#07090E] border border-border-subtle rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-text-muted focus:outline-none focus:border-[#06B6D4]"
+                className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-7 pr-2.5 py-1 text-[11px] font-mono text-[#F8FAFC] placeholder:text-text-muted focus:border-[#06B6D4]"
               />
             </div>
           </div>
@@ -536,14 +630,14 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                       {Number.isFinite(item.maxAbsDelta) ? item.maxAbsDelta.toExponential(2) : 'Non-finite'}
                     </span>
                     {item.tensorName !== '(metadata)' && modifiedTensorNames.has(item.tensorName) && (
-                      <button
-                        type="button"
+                      <ActionButton
+                        variant="ghost"
                         onClick={() => onRevertTensor(item.tensorName)}
-                        className="text-[#F59E0B] hover:underline flex items-center gap-1"
+                        className="px-1.5 text-[10px] font-mono text-[#F59E0B] hover:text-[#FBBF24] hover:underline gap-1"
                       >
-                        <RotateCcw className="w-3 h-3" />
+                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
                         Revert
-                      </button>
+                      </ActionButton>
                     )}
                   </div>
                 </div>
@@ -553,6 +647,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
         </section>
       </div>
         )}
+        </TabPanel>
       </div>
     </div>
   );
