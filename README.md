@@ -2,6 +2,10 @@
 
 **Inspect model weights down to a single bit.** Open a SafeTensors or GGUF checkpoint locally, explore its tensors in 3D, and trace a value back to the bytes that store it. The browser workbench supports individual edits and verified exports. Native Studio runs offline on Windows and Linux.
 
+[**Download Studio Preview 2**](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) · [**Try the offline demo**](#try-it-without-installing-anything)
+
+**Preview 2 downloads:** [Windows x64 portable ZIP](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/WeightLabStudio-0.1.0-preview.2-Windows-x64.zip) · [Ubuntu 24.04 amd64 DEB](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/weightlab-studio_0.1.0-preview.2_ubuntu24.04_amd64.deb) · [SHA-256 checksums](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/SHA256SUMS.txt). See the [installation guide](studio-native/docs/INSTALLING.md) for verification, platform limits, and the older Preview 1 MSI.
+
 ### Explore and edit the binary stack
 
 ![WeightLab browser workbench showing five exploded layer plates with attention, normalization and feedforward lanes](docs/binary-stack.webp)
@@ -32,7 +36,7 @@ In **Native Studio**, select a layer or tensor in a single SafeTensors checkpoin
 
 The demo illustrates stored values. It does not run inference or read your files. For your own checkpoints, choose a workbench below.
 
-**Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). CI builds are time-limited previews, not durable releases. Arbitrary cross-model transfer and useful router acceptance are not established.
+**Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). [Public preview downloads](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) are separate from time-limited CI artifacts. Arbitrary cross-model transfer and useful router acceptance are not established.
 
 The project integrates the historical WeightSmith workbench and newer W8SMITH2- implementation with the native Studio. Each entry point has its own supported formats and verification scope.
 
@@ -47,7 +51,7 @@ The project integrates the historical WeightSmith workbench and newer W8SMITH2- 
 
 ## 1. Run the native desktop application (Windows and Linux)
 
-Install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
+For a prebuilt copy, start with [Studio Preview 2](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) and the [installation guide](studio-native/docs/INSTALLING.md). If you prefer to build from source, install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
 
 From the repository root:
 
@@ -58,7 +62,7 @@ cmake --build build --config Release --parallel 2
 
 Linux (single-config): `./build/weightlab-studio`.
 
-Windows (Visual Studio): `build\Release\WeightLabStudio.exe` for GUI, or `build\Release\weightlab-studio.exe --help` for console. With a single-config generator, look directly in `build\`. Use matching Qt DLLs/plugins for local builds, or the [native CI previews](studio-native/docs/INSTALLING.md) (Ubuntu 24.04 amd64 .deb and Windows x64 portable bundle, verified in hosted clean environments; expiring, unsigned previews, not a public release or physical-user-PC test).
+Windows (Visual Studio): `build\Release\WeightLabStudio.exe` for GUI, or `build\Release\weightlab-studio.exe --help` for console. With a single-config generator, look directly in `build\`. Use matching Qt DLLs/plugins for local builds, or the [native CI previews](studio-native/docs/INSTALLING.md) (expiring Ubuntu 24.04 amd64 and Windows x64 CI packages, separate from the public preview and not a physical-user-PC test).
 
 If Bun is installed for the browser tools, root conveniences `bun run native:configure`, `bun run native:build` and `bun run native:launch` invoke the same native build and executable. These commands are optional; native itself has no Bun dependency.
 
@@ -232,4 +236,4 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 
 [Current-tree archive provenance](docs/ARCHIVE-PROVENANCE.md) · [Release-readiness checklist](docs/RELEASE-READINESS.md).
 
-The WeightLab repository is public. Original project-owned source is available under [Apache-2.0](LICENSE) within the [documented license scope](LICENSING.md). No durable binary release, hosted model training, physical-machine test, checkpoint redistribution rights or general compatibility claim is implied by this source publication.
+The WeightLab repository is public. Original project-owned source is available under [Apache-2.0](LICENSE) within the [documented license scope](LICENSING.md). The [public preview packages](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) are separate from this source grant. Neither the source license nor the public preview implies hosted model training, physical-machine testing, checkpoint redistribution rights or general compatibility.
