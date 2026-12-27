@@ -237,6 +237,8 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const pad = useRef<HTMLDivElement>(null);
   const current = cursor < length * 8 ? cursor : lower * 8;
   const offset = Math.floor(current / 8);
+  const [jumpOffset, setJumpOffset] = useState(String(offset));
+  useEffect(() => setJumpOffset(String(offset)), [offset]);
   const start = lower + pageStart(offset - lower, length - lower);
   const end = Math.min(length, start + EDIT_BYTES);
   const locked = !!conflict || !!model?.isReadOnly || store.layerBinaryOverrides.has(t.name) || store.expertSliceOverlays.size > 0 || t.isRawOnly || !!t.wmapTile || hydratingTensorName === t.name;
@@ -322,7 +324,8 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
           e.preventDefault();
           go(Number(new FormData(e.currentTarget).get('byte')));
         }}>
-          <input key={start} name="byte" type="number" aria-label="Byte offset" required min={lower} max={length - 1} defaultValue={offset} />
+          <input name="byte" type="number" aria-label="Byte offset" required min={lower} max={length - 1}
+            value={jumpOffset} onChange={e => setJumpOffset(e.target.value)} />
           <button type="submit">Go</button>
         </form>
       </div>

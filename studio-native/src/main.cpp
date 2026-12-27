@@ -43,10 +43,12 @@ void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
 void settleSample(MainWindow&w,int timeoutMs=10000){QElapsedTimer t;t.start();while(w.samplePending()&&t.elapsed()<timeoutMs){QApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(1);}assertTest(!w.samplePending(),"async sample worker settled before timeout");QApplication::processEvents();}
 void screenshot(MainWindow&w,const QString&dir,const QString&name){settleSample(w);w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
+#include "binary-retry-tests.inc"
 void verifyBinaryEdit(const Model&m,const QString&dir){
     int index=0;
     while(index<m.tensors.size() && !binaryWritable(m,m.tensors[index]))++index;
     assertTest(index<m.tensors.size(),"editable floating-point fixture");
+    verifyBinaryRetry(m,index,dir);
     BinaryPage page;
     page.index=index;
     page.before=binaryPageBytes(m,index,0);

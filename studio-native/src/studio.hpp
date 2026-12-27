@@ -25,6 +25,7 @@
 #include <QtGui/QVector3D>
 #include <functional>
 namespace wl {
+struct BinaryPage;
 enum class ViewMode { Stack, Exploded, Layer };
 struct AtlasCamera {float yaw=-.65f,pitch=.43f,zoom=1.f;};
 class AtlasViewport final:public QWidget {
@@ -215,6 +216,7 @@ private:
     void chooseAction();
     void chooseTensorFocus();
     QPushButton* focusTensor_=nullptr;
+    void editBinaryPage(std::shared_ptr<const Model>,int layer,int tensor,const BinaryPage&draft);
     void chooseFile();
     void chooseBinding();
     void chooseExport();

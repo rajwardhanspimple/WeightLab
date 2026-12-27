@@ -3239,8 +3239,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 72621,
-        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
+        "size": 72691,
+        "sha": "b9f5bcf4ef64d63ecd09c18a2724d624481fae95"
       }
     },
     {
@@ -3664,8 +3664,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 86325,
-        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
+        "size": 86574,
+        "sha": "50858553ac74d5febf31a31ebabfaaab6bc4177d"
       }
     },
     {
@@ -3677,8 +3677,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11704,
-        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
+        "size": 11822,
+        "sha": "3dd63b4f79de46170acde2db76d7811e78f5f816"
       }
     },
     {
@@ -6068,8 +6068,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 72621,
-        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
+        "size": 72691,
+        "sha": "b9f5bcf4ef64d63ecd09c18a2724d624481fae95"
       }
     },
     {
@@ -6491,8 +6491,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 86325,
-        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
+        "size": 86574,
+        "sha": "50858553ac74d5febf31a31ebabfaaab6bc4177d"
       }
     },
     {
@@ -6504,8 +6504,8 @@
       "current": {
         "path": "studio-native/src/studio.hpp",
         "mode": "100644",
-        "size": 11704,
-        "sha": "3caa21b4a0c69f8c67ff23aa1d0e2dbaa1519a9b"
+        "size": 11822,
+        "sha": "3dd63b4f79de46170acde2db76d7811e78f5f816"
       }
     },
     {
@@ -12160,6 +12160,12 @@
   ],
   "newIntegrationFiles": [
     {
+      "path": ".github/workflows/release-freshness.yml",
+      "mode": "100644",
+      "size": 5474,
+      "sha": "4b23eee5c517d7a7738020e2e29e5776de364e09"
+    },
+    {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
       "size": 3177,
@@ -12420,8 +12426,8 @@
     {
       "path": "src/components/BinaryStack.tsx",
       "mode": "100644",
-      "size": 19468,
-      "sha": "13d48ad77056ee727b768ec3c2cc8e00efcd26fe"
+      "size": 19635,
+      "sha": "6e5f4e0bd92d5ef4c3c397d069dcb96dc6f454ec"
     },
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
@@ -12634,10 +12640,16 @@
       "sha": "853e64277906b12ad24962130ec3600a1f44c430"
     },
     {
+      "path": "studio-native/src/binary-retry-tests.inc",
+      "mode": "100644",
+      "size": 3279,
+      "sha": "021e4445701509f9a313ba24917cd842f9e652a7"
+    },
+    {
       "path": "studio-native/src/binary-stack.inc",
       "mode": "100644",
-      "size": 7200,
-      "sha": "a063557d272efc92a9cd7e7a72f0cc33d9649635"
+      "size": 7453,
+      "sha": "60276ae3535766cef649f0d232202016503403d3"
     },
     {
       "path": "studio-native/src/kimi-mixture-core.inc",
