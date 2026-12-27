@@ -10,7 +10,7 @@ const PAGE=24;
 export function PhysicalLayerGrid({modelId,tensors,selectedTensorName,selectTensor,modifiedTensorNames}:{modelId:string;tensors:TensorRecord[];selectedTensorName:string;selectTensor:(name:string)=>void;modifiedTensorNames:Set<string>}){
   const groups=useMemo(()=>physicalStorageGroups(tensors),[tensors]);
   const roles=useMemo(()=>STORED_ROLE_ORDER.filter(r=>groups.some(g=>g.byRole.has(r))),[groups]);
-  const [open,setOpen]=useState(true),[active,setActive]=useState<{key:string;role:StoredRole}|null>(null),[filter,setFilter]=useState(''),[page,setPage]=useState(0);
+  const [open,setOpen]=useState(false),[active,setActive]=useState<{key:string;role:StoredRole}|null>(null),[filter,setFilter]=useState(''),[page,setPage]=useState(0);
   useEffect(()=>{setActive(null);setFilter('');setPage(0);},[modelId]);
   const activeGroup=active?groups.find(g=>g.key===active.key):undefined;
   const activeMembers=active&&activeGroup?(activeGroup.byRole.get(active.role)??[]):[];

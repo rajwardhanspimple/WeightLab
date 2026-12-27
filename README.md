@@ -2,6 +2,24 @@
 
 **Inspect model weights down to a single bit.** Open a SafeTensors or GGUF checkpoint locally, explore its tensors in 3D, and trace a value back to the bytes that store it. The browser workbench supports individual edits and verified exports. Native Studio runs offline on Windows and Linux.
 
+### Explore and edit the binary stack
+
+![WeightLab browser workbench showing five exploded layer plates with attention, normalization and feedforward lanes](docs/binary-stack.webp)
+
+1. In the [browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)**. Drag the stack to rotate it. **Layers** shows one plate per stored group, with a short binary sample from the first tensor in each role. Page through larger models five plates at a time.
+2. Pick a plate to inspect its tensors. Pick a tensor to isolate eight bytes at a time. Hover over a digit to preview the byte change. Click to flip, or use the arrow keys and Space. Amber digits differ from the original. **Stack** or **Esc** returns to the model.
+3. For supported MoE layouts, choose **Experts**, a layer and a zero-based slot. Inspect individual projections or router rows. Offsets are relative to the physical tensor, even for a slice. Use **MoE 3D** for the wider expert map, **Neurons** for weight connections and **DAG** for architecture. Stored names and shapes alone cannot establish runtime routing.
+4. Use **Undo**, **Redo** and **Export & Verify** to check your work. Editing requires loaded, writable bytes. Partial loads expose only the loaded window. Conflicting or strided expert layouts cannot be edited through the expert view. Raw bit flips can invalidate weights. Keep the original and test any saved copy separately.
+
+<details>
+<summary>See a sign bit changed on a packed expert projection</summary>
+
+![A SafeTensors fixture with the high bit of byte 195 highlighted and the F32 value changed to minus one](docs/binary-edit.webp)
+
+</details>
+
+In **Native Studio**, select a layer or tensor in a single SafeTensors checkpoint and press **Binary** (Alt+6). Pick a tensor, jump to a byte and click the raised digits. **Save copy** writes one edited eight-byte page into a new checkpoint, verifies the copy and leaves the original open. The final page can be shorter. Native edits support F32, F16 and BF16, reject new infinities and NaNs, and preserve restrictions on pinned shards and expert archives. Reset or save before changing pages. Original bindings do not carry over to the changed file.
+
 ### Try it without installing anything
 
 [**Download the weight microscope**](docs/weight-microscope.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, use **Download raw file**. The demo runs offline with a tiny synthetic matrix. No model download, account or GPU required.
@@ -10,7 +28,7 @@
 
 1. Flip the first bit of the selected FP16 weight. At row 6, column 8, `0.375` becomes `-0.375`. The stored bytes change from `00 36` to `00 B6`.
 2. Enter `0.1` and press **Apply** to compare FP16, BF16 and FP32 rounding. Each precision keeps separate edits.
-3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)** and select the saved file. Look for `demo.weight` in the grid.
+3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)** and select the saved file. Pick `demo.weight` in the binary stack.
 
 The demo illustrates stored values. It does not run inference or read your files. For your own checkpoints, choose a workbench below.
 

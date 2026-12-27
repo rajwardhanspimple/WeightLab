@@ -3239,8 +3239,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 71194,
-        "sha": "95ba91ca62bb8113e509571e0bf08009032d6ab1"
+        "size": 72621,
+        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
       }
     },
     {
@@ -3664,8 +3664,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 86325,
+        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
       }
     },
     {
@@ -4326,8 +4326,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 28669,
-        "sha": "e7095057f58ee2500617fa7fc1993981a00ba9d6"
+        "size": 30871,
+        "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
       }
     },
     {
@@ -6068,8 +6068,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 71194,
-        "sha": "95ba91ca62bb8113e509571e0bf08009032d6ab1"
+        "size": 72621,
+        "sha": "82d03d0868948ec436d0bdf0eb171b8e6f8faf51"
       }
     },
     {
@@ -6491,8 +6491,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 85373,
-        "sha": "ad093b1e02e5b86930b6338d11e04bbaaec4688b"
+        "size": 86325,
+        "sha": "114fe9c4d1a8ea243f3b0ec58e3dd4c22e9187ca"
       }
     },
     {
@@ -9698,8 +9698,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 28669,
-          "sha": "e7095057f58ee2500617fa7fc1993981a00ba9d6"
+          "size": 30871,
+          "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
         }
       ]
     },
@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 41888,
-          "sha": "ece793ca7ee094dddf20c5d8d338b991d58fa592"
+          "size": 42016,
+          "sha": "ad70d069c7a84b60e4bcc59c057c00ab3035e53e"
         }
       ]
     },
@@ -10599,8 +10599,8 @@
         {
           "path": "src/components/LeftExplorer.tsx",
           "mode": "100644",
-          "size": 22050,
-          "sha": "6b21649a94b067cfea0a77217d61fac0cfe6b43e"
+          "size": 21526,
+          "sha": "c170bb601da60e2e831ef0a5ec02e63e0c2b40f9"
         }
       ]
     },
@@ -10854,8 +10854,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 6975,
-          "sha": "0deccba00557c659550e25e3d937f40510c5b49b"
+          "size": 8061,
+          "sha": "e30e7162848320b92c51a195761e79b75628498f"
         }
       ]
     },
@@ -12044,8 +12044,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 3750,
-          "sha": "e9a72996eea1b148e71d8ff4feed34e1162e0289"
+          "size": 9560,
+          "sha": "f27aa3a1497b80f33c739146b1869852bb422442"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178693,
-          "sha": "85d247b4f18d2049cb79d91b3385179489eb40da"
+          "size": 178773,
+          "sha": "66cf1251e0bd76430cf0326bebb8d8ae8d06dd27"
         }
       ]
     },
@@ -12334,6 +12334,18 @@
       "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
     },
     {
+      "path": "docs/binary-edit.webp",
+      "mode": "100644",
+      "size": 63974,
+      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
+    },
+    {
+      "path": "docs/binary-stack.webp",
+      "mode": "100644",
+      "size": 89398,
+      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
+    },
+    {
       "path": "docs/history/weightsmith-browser/README.md",
       "mode": "100644",
       "size": 2550,
@@ -12406,6 +12418,12 @@
       "sha": "84eb5eb3a57920e104d1162e42e2218e12d519c3"
     },
     {
+      "path": "src/components/BinaryStack.tsx",
+      "mode": "100644",
+      "size": 19468,
+      "sha": "13d48ad77056ee727b768ec3c2cc8e00efcd26fe"
+    },
+    {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
       "size": 10874,
@@ -12420,8 +12438,8 @@
     {
       "path": "src/components/PhysicalLayerGrid.tsx",
       "mode": "100644",
-      "size": 7009,
-      "sha": "54a4bdf05384d00167f2dcd38b49b37d66440c6e"
+      "size": 7010,
+      "sha": "55435998c2549ae583ad361ce5212992dd624fc5"
     },
     {
       "path": "src/components/PhysicalMoEWorkspace.tsx",
@@ -12430,10 +12448,28 @@
       "sha": "80edc2bb30c77876adf112b642784e9bd4ccd1f5"
     },
     {
+      "path": "src/components/binaryStack.css",
+      "mode": "100644",
+      "size": 12988,
+      "sha": "c7a96b731c631ec2ce34887d58f8b8e4fe556904"
+    },
+    {
       "path": "src/components/byteMapPresentation.ts",
       "mode": "100644",
       "size": 3938,
       "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
+    },
+    {
+      "path": "src/core/binaryStack.test.ts",
+      "mode": "100644",
+      "size": 1297,
+      "sha": "5ed20e641506a2580b26818976c678798074f795"
+    },
+    {
+      "path": "src/core/binaryStack.ts",
+      "mode": "100644",
+      "size": 1378,
+      "sha": "60b48cc089252b76881a5b14d87e5ba125509598"
     },
     {
       "path": "src/core/byteMapPresentation.test.ts",
@@ -12590,6 +12626,18 @@
       "mode": "100644",
       "size": 35980,
       "sha": "f07e369a8bf7688e4b5dc5177fb4f5a86d6ed47f"
+    },
+    {
+      "path": "studio-native/src/binary-page.hpp",
+      "mode": "100644",
+      "size": 4939,
+      "sha": "853e64277906b12ad24962130ec3600a1f44c430"
+    },
+    {
+      "path": "studio-native/src/binary-stack.inc",
+      "mode": "100644",
+      "size": 7200,
+      "sha": "a063557d272efc92a9cd7e7a72f0cc33d9649635"
     },
     {
       "path": "studio-native/src/kimi-mixture-core.inc",
