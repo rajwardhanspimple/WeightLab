@@ -30,9 +30,10 @@ import {
 } from '../core/neuron3DLayout';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
+import { createBatchedPlatesAndRims, LabelAtlasItem, LabelAtlasTheme, SharedLabelAtlas } from './labelAtlas3D';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 import { EncodingLegend } from './EncodingLegend';
-import { createStageLabelSprite, disposeObject3D, setRaycasterFromPointer, useWebGLStage } from './webglStageContext';
+import { disposeObject3D, setRaycasterFromPointer, useWebGLStage } from './webglStageContext';
 
 interface Scene3DNeuronsProps {
   model: UnifiedModel;
@@ -101,26 +102,12 @@ const EXACT_NEURON_POINT_FRAG = /* glsl */ `
   }
 `;
 
-function createTextLabelSprite(
-  title: string,
-  subtitle: string,
-  isHighlight: boolean,
-  maxAnisotropy: number,
-  scaleFactor = 1.0,
-): THREE.Sprite {
-  return createStageLabelSprite({
-    title,
-    subtitle,
-    isHighlight,
-    maxAnisotropy,
-    width: 640,
-    titleColor: '#E2E8F0',
-    highlightSubColor: '#BAE6FD',
-    titleSize: 38,
-    subtitleSize: 24,
-    scale: [5.8 * scaleFactor, 1.02 * scaleFactor],
-  });
-}
+const NEURON_LABEL_THEME: LabelAtlasTheme = {
+  titleColor: '#E2E8F0',
+  subtitleColor: '#94A3B8',
+  highlightTitleColor: '#22D3EE',
+  highlightSubtitleColor: '#BAE6FD',
+};
 
 function getCameraForNeurons(
   layoutMode: NeuronLayoutMode,
@@ -290,6 +277,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   // Scene-owned Three.js group & interactive meshes attached to the persistent stage
   const sceneRef = useRef<{
     rootGroup: THREE.Group;
+    labelAtlas: SharedLabelAtlas;
     neuronMesh: THREE.InstancedMesh | null;
     neuronPoints: THREE.Points | null;
     pulseMesh: THREE.InstancedMesh | null;
@@ -470,8 +458,12 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       }
     });
 
+    const labelAtlas = new SharedLabelAtlas(stage.maxAnisotropy);
+    stage.scene.add(labelAtlas.mesh);
+
     sceneRef.current = {
       rootGroup,
+      labelAtlas,
       neuronMesh: null,
       neuronPoints: null,
       pulseMesh: null,
@@ -489,7 +481,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       stage.canvasElement.style.cursor = 'grab';
       stage.scene.remove(rootGroup);
       stage.scene.remove(selectionRing);
+      stage.scene.remove(labelAtlas.mesh);
       disposeObject3D(rootGroup);
+      labelAtlas.dispose();
       ringGeo.dispose();
       ringMat.dispose();
       sceneRef.current = null;
@@ -515,8 +509,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   useEffect(() => {
     const state = sceneRef.current;
     if (!stage || !state) return;
-    const { rootGroup, selectionRing } = state;
-    const maxAnisotropy = stage.maxAnisotropy;
+    const { rootGroup, labelAtlas, selectionRing } = state;
 
     while (rootGroup.children.length > 0) {
       const child = rootGroup.children[0];
@@ -544,6 +537,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     if (neuronCount === 0) {
       selectionRing.visible = false;
+      labelAtlas.setLabels([], NEURON_LABEL_THEME);
       stage.requestRender();
       return;
     }
@@ -909,55 +903,45 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     addEdgeSegments(highlightSolidCount, highlightSolidPos, highlightSolidCol, highlightOpacity, false);
     addEdgeSegments(highlightDashedCount, highlightDashedPos, highlightDashedCol, Math.min(1, highlightOpacity * 1.15), true);
 
-    // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
-    for (let i = 0; i < decks.length; i++) {
-      const d = decks[i];
-      const hw = d.width * 0.5;
-      const hd = d.depth * 0.5;
-      const y = d.y - 0.22;
-
-      const framePts = new Float32Array([
-        -hw, y, -hd, hw, y, -hd,
-        hw, y, -hd, hw, y, hd,
-        hw, y, hd, -hw, y, hd,
-        -hw, y, hd, -hw, y, -hd,
-      ]);
-      const fGeo = new THREE.BufferGeometry();
-      fGeo.setAttribute('position', new THREE.BufferAttribute(framePts, 3));
-      const fMat = new THREE.LineBasicMaterial({
-        color: d.isHighlight ? 0x22d3ee : d.accentHex,
-        transparent: true,
-        opacity: layoutMode === 'exploded' ? (d.isHighlight ? 0.65 : 0.34) : d.isHighlight ? 0.48 : 0.18,
-        depthWrite: false,
+    // ---- 3. Batched Horizontal Layer Decks (1 merged LineSegments + 1 InstancedMesh = <= 2 draw calls) ----
+    if (decks.length > 0) {
+      const baseOpacity = layoutMode === 'exploded' ? 0.65 : 0.48;
+      const batched = createBatchedPlatesAndRims({
+        specs: decks.map((d) => ({
+          y: d.y - 0.22,
+          width: d.width,
+          depth: d.depth,
+          fillHex: d.isHighlight ? 0x0e2a3a : 0x0f172a,
+          rimHex: d.isHighlight ? 0x22d3ee : d.accentHex,
+          rimScale: d.isHighlight
+            ? 1.0
+            : layoutMode === 'exploded'
+              ? 0.34 / baseOpacity
+              : 0.18 / baseOpacity,
+          includePlate: layoutMode === 'exploded' || d.isHighlight,
+        })),
+        plateOpacity: layoutMode === 'exploded' ? 0.22 : 0.12,
+        rimOpacity: baseOpacity,
+        plateYOffset: -0.02,
       });
-      rootGroup.add(new THREE.LineSegments(fGeo, fMat));
-
-      if (layoutMode === 'exploded' || d.isHighlight) {
-        const plateGeo = new THREE.PlaneGeometry(d.width, d.depth);
-        plateGeo.rotateX(-Math.PI / 2);
-        const plateMat = new THREE.MeshBasicMaterial({
-          color: d.isHighlight ? 0x0e2a3a : 0x0f172a,
-          transparent: true,
-          opacity: layoutMode === 'exploded' ? 0.22 : 0.12,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const plate = new THREE.Mesh(plateGeo, plateMat);
-        plate.position.set(0, y - 0.02, 0);
-        rootGroup.add(plate);
-      }
+      rootGroup.add(batched.rimLines);
+      if (batched.plateMesh) rootGroup.add(batched.plateMesh);
     }
 
-    // ---- 4. Crisp Transparent Text-Only Layer Margin Labels ----
+    // ---- 4. Shared Dynamic WebGL Label Atlas (1 draw call, 1 CanvasTexture) ----
     const spanY = Math.max(14, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY);
     const labelScale = Math.min(2.2, Math.max(1.0, spanY / 18.0));
-    for (let i = 0; i < labels.length; i++) {
-      const lb = labels[i];
-      const sprite = createTextLabelSprite(lb.text, lb.subtext, lb.isHighlight, maxAnisotropy, labelScale);
-      const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
-      sprite.position.set(lb.position[0] + xShift, lb.position[1], lb.position[2]);
-      rootGroup.add(sprite);
-    }
+    const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
+    const labelItems: LabelAtlasItem[] = labels.map((lb) => ({
+      title: lb.text,
+      subtitle: lb.subtext,
+      position: [lb.position[0] + xShift, lb.position[1], lb.position[2]],
+      worldWidth: 5.8 * labelScale,
+      worldHeight: 1.02 * labelScale,
+      isHighlight: lb.isHighlight,
+      centered: false,
+    }));
+    labelAtlas.setLabels(labelItems, NEURON_LABEL_THEME);
 
     // ---- 5. Signal Pulse Particles InstancedMesh (only when Pulse toggle is ON) ----
     if (pulseActive && pulseCollected > 0) {
