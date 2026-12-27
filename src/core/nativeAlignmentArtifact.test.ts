@@ -12,6 +12,11 @@ import {
 } from './nativeAlignmentArtifact';
 import { parseSafetensors, serializeSafetensors } from './formatsCodec';
 import { extractMoEArchitecture, transplantCrossArchExpert } from './moeEngine';
+import {
+  checkMoexInjectionCompatibility,
+  moexArchiveToUnifiedModel,
+  parseMoex,
+} from './moexCodec';
 import { decodeTensorBytesToFloat32 } from './quantCodecs';
 import type { SerializableTensor } from './ggufCodec';
 
@@ -409,125 +414,114 @@ test('End-to-end native C++ -> browser workbench artifact parity within float32 
     const svdBrowserGate = decodeTensorBytesToFloat32(svdBrowserRes.nextProjectionBytes.gate!, 'F32', Ftgt * Htgt);
     assert.ok(maxDiff(svdBrowserGate, svdNativeGate) < 1e-5, `svd gate maxDiff=${maxDiff(svdBrowserGate, svdNativeGate)}`);
 
-    // Verify native MOEX v7 archive produced by --align-expert parses read-only in browser moexCodec.ts
-    const { parseMoex, moexArchiveToUnifiedModel, checkMoexInjectionCompatibility } = await import('./moexCodec');
+    // Verify native MOEX v7 read-only alignment in browser moexCodec.ts (v2-v7 read-only, staging blocked)
     const moexBytes = new Uint8Array(readFileSync(outMoexPath));
     const parsedMoexV7 = await parseMoex(moexBytes, 'aligned-native.moex');
-    assert.equal(parsedMoexV7.verification.valid, true);
+    assert.equal(parsedMoexV7.majorVersion, 7);
+    assert.equal(parsedMoexV7.readOnly, true);
+    assert.equal(parsedMoexV7.canStage, false);
     assert.equal(parsedMoexV7.nativeFormat?.version, 7);
     assert.equal(parsedMoexV7.nativeFormat?.schema, 'weightlab.moex/7');
     assert.equal(parsedMoexV7.nativeFormat?.readOnly, true);
-    const unifiedMoexV7 = moexArchiveToUnifiedModel(parsedMoexV7);
-    assert.equal(unifiedMoexV7.isReadOnly, true);
-    assert.equal(unifiedMoexV7.tensors.length, 3);
-    const compat = checkMoexInjectionCompatibility(
+    assert.equal(parsedMoexV7.verification.valid, true);
+    assert.equal(parsedMoexV7.verification.bitExactVerified, true);
+    const moexModelV7 = moexArchiveToUnifiedModel(parsedMoexV7);
+    assert.equal(moexModelV7.isReadOnly, true);
+    assert.equal(moexModelV7.tensors.length, 3);
+    const moexCompat = checkMoexInjectionCompatibility(
       parsedMoexV7,
       parsedMoexV7.manifest.experts[0]!,
       targetMoe,
       0,
     );
-    assert.equal(compat.bitExactPossible, false);
-    assert.match(compat.reason, /read-only/i);
+    assert.equal(moexCompat.bitExactPossible, false);
+    assert.equal(moexCompat.mode, 'incompatible');
+    assert.match(moexCompat.reason, /read-only|canStage: false/i);
+
+    // Verify MOEX v8+ is rejected
+    const v8Bytes = new Uint8Array(moexBytes);
+    v8Bytes[4] = 8;
+    await assert.rejects(() => parseMoex(v8Bytes, 'unsupported-v8.moex'), /Unsupported \.moex specification version 8/);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
 });
 
-test('parseNativeBasisAlignmentArtifact and transplantCrossArchExpert support asymmetric low_rank (outputRank=6, inputRank=4) without truncation', async () => {
-  const srcHidden = 12;
-  const tgtHidden = 8;
-  const srcIntermediate = 4;
-  const tgtIntermediate = 4;
-  const outputRank = 6;
-  const inputRank = 4;
+test('parseNativeBasisAlignmentArtifact and applyNativeBasisAlignmentToExpert support asymmetric outputRank=6, inputRank=4 without signal truncation', async () => {
+  const Hsrc = 8;
+  const Htgt = 8;
+  const Fsrc = 4;
+  const Ftgt = 4;
+  const outRank = 6;
+  const inRank = 4;
 
-  // Build deterministic full-rank factor matrices:
-  // inputLeft [12 x 4], inputRight [8 x 4], outputLeft [12 x 6], outputRight [8 x 6]
-  const inputLeftVals: number[] = [];
-  for (let s = 0; s < srcHidden; s++) {
-    for (let r = 0; r < inputRank; r++) {
-      inputLeftVals.push(s === r ? 1 : 0);
-    }
+  // Build exact asymmetric low-rank factors:
+  // inputMap  = inputLeft  [8 x 4] * inputRight^T  [4 x 8] -> identity on coordinates 0..3
+  // outputMap = outputLeft [8 x 6] * outputRight^T [6 x 8] -> identity on coordinates 0..5
+  const inLeft = new Array<number>(Hsrc * inRank).fill(0);
+  const inRight = new Array<number>(Htgt * inRank).fill(0);
+  for (let r = 0; r < inRank; r++) {
+    inLeft[r * inRank + r] = 1;
+    inRight[r * inRank + r] = 1;
   }
-  const inputRightVals: number[] = [];
-  for (let t = 0; t < tgtHidden; t++) {
-    for (let r = 0; r < inputRank; r++) {
-      inputRightVals.push(t === r ? 1 : 0);
-    }
-  }
-  const outputLeftVals: number[] = [];
-  for (let s = 0; s < srcHidden; s++) {
-    for (let r = 0; r < outputRank; r++) {
-      outputLeftVals.push(s === r ? 1 : 0);
-    }
-  }
-  const outputRightVals: number[] = [];
-  for (let t = 0; t < tgtHidden; t++) {
-    for (let r = 0; r < outputRank; r++) {
-      outputRightVals.push(t === r ? 1 : 0);
-    }
+  const outLeft = new Array<number>(Hsrc * outRank).fill(0);
+  const outRight = new Array<number>(Htgt * outRank).fill(0);
+  for (let r = 0; r < outRank; r++) {
+    outLeft[r * outRank + r] = 1;
+    outRight[r * outRank + r] = 1;
   }
 
-  const inLBytes = encodeF32LE(inputLeftVals);
-  const inRBytes = encodeF32LE(inputRightVals);
-  const outLBytes = encodeF32LE(outputLeftVals);
-  const outRBytes = encodeF32LE(outputRightVals);
+  const inLeftBytes = encodeF32LE(inLeft);
+  const inRightBytes = encodeF32LE(inRight);
+  const outLeftBytes = encodeF32LE(outLeft);
+  const outRightBytes = encodeF32LE(outRight);
 
   const asymArtifact: NativeBasisAlignmentArtifact = {
     schema: NATIVE_BASIS_ALIGNMENT_SCHEMA,
     mode: 'whitened_ridge',
-    basisCorrespondence: 'verified-whitened-ridge',
+    basisCorrespondence: 'verified-tikhonov-ridge',
     calibrated: true,
-    srcHidden,
-    tgtHidden,
-    srcIntermediate,
-    tgtIntermediate,
+    srcHidden: Hsrc,
+    tgtHidden: Htgt,
+    srcIntermediate: Fsrc,
+    tgtIntermediate: Ftgt,
     representation: 'low_rank',
-    rank: Math.min(outputRank, inputRank),
-    outputRank,
-    inputRank,
+    rank: Math.min(outRank, inRank),
+    outputRank: outRank,
+    inputRank: inRank,
     matrixDtype: 'F32',
     neuronMap: [0, 1, 2, 3],
     operators: {
-      inputLeftB64: toBase64(inLBytes),
-      inputRightB64: toBase64(inRBytes),
-      outputLeftB64: toBase64(outLBytes),
-      outputRightB64: toBase64(outRBytes),
-      inputLeftSHA256: sha256(inLBytes),
-      inputRightSHA256: sha256(inRBytes),
-      outputLeftSHA256: sha256(outLBytes),
-      outputRightSHA256: sha256(outRBytes),
+      inputLeftB64: toBase64(inLeftBytes),
+      inputRightB64: toBase64(inRightBytes),
+      outputLeftB64: toBase64(outLeftBytes),
+      outputRightB64: toBase64(outRightBytes),
+      inputLeftSHA256: sha256(inLeftBytes),
+      inputRightSHA256: sha256(inRightBytes),
+      outputLeftSHA256: sha256(outLeftBytes),
+      outputRightSHA256: sha256(outRightBytes),
     },
   };
 
-  const parsed = await parseNativeBasisAlignmentArtifact(asymArtifact);
+  const parsed = await parseNativeBasisAlignmentArtifact(JSON.stringify(asymArtifact));
   assert.equal(parsed.rank, 4);
   assert.equal(parsed.outputRank, 6);
   assert.equal(parsed.inputRank, 4);
-  assert.equal(parsed.inputLeft?.length, srcHidden * inputRank);
-  assert.equal(parsed.inputRight?.length, tgtHidden * inputRank);
-  assert.equal(parsed.outputLeft?.length, srcHidden * outputRank);
-  assert.equal(parsed.outputRight?.length, tgtHidden * outputRank);
 
-  // Verify signal in coordinates 4 and 5 is preserved in output (down) projection and zeroed in input (gate/up)
-  const srcGate = new Array<number>(srcIntermediate * srcHidden).fill(0);
-  const srcUp = new Array<number>(srcIntermediate * srcHidden).fill(0);
-  const srcDown = new Array<number>(srcHidden * srcIntermediate).fill(0);
-  for (let s = 0; s < 6; s++) {
-    srcGate[s] = s + 1;
-    srcUp[s] = (s + 1) * 0.5;
-    srcDown[s * srcIntermediate + 0] = (s + 1) * 2;
+  // Source weights with distinct non-zero signal on coordinates 0..7
+  const srcGate = new Array<number>(Fsrc * Hsrc).fill(0);
+  const srcUp = new Array<number>(Fsrc * Hsrc).fill(0);
+  const srcDown = new Array<number>(Hsrc * Fsrc).fill(0);
+  for (let f = 0; f < Fsrc; f++) {
+    for (let h = 0; h < Hsrc; h++) {
+      srcGate[f * Hsrc + h] = (f + 1) * 10 + (h + 1);
+      srcUp[f * Hsrc + h] = -((f + 1) * 10 + (h + 1));
+      srcDown[h * Fsrc + f] = (h + 1) * 100 + (f + 1);
+    }
   }
-
-  const donorModel = buildMoEModel('asym-donor.safetensors', srcHidden, srcIntermediate, srcGate, srcUp, srcDown);
-  const targetModel = buildMoEModel(
-    'asym-target.safetensors',
-    tgtHidden,
-    tgtIntermediate,
-    new Array<number>(tgtIntermediate * tgtHidden).fill(0),
-    new Array<number>(tgtIntermediate * tgtHidden).fill(0),
-    new Array<number>(tgtHidden * tgtIntermediate).fill(0),
-  );
+  const zeros = new Array<number>(Ftgt * Htgt).fill(0);
+  const donorModel = buildMoEModel('asym-donor.safetensors', Hsrc, Fsrc, srcGate, srcUp, srcDown);
+  const targetModel = buildMoEModel('asym-target.safetensors', Htgt, Ftgt, zeros, zeros, zeros);
   const targetMoe = extractMoEArchitecture(targetModel)!;
 
   const res = await transplantCrossArchExpert({
@@ -542,20 +536,111 @@ test('parseNativeBasisAlignmentArtifact and transplantCrossArchExpert support as
     nativeAlignmentArtifact: parsed,
   });
 
-  const outGate = decodeTensorBytesToFloat32(res.nextProjectionBytes.gate!, 'F32', tgtIntermediate * tgtHidden);
-  const outDown = decodeTensorBytesToFloat32(res.nextProjectionBytes.down!, 'F32', tgtHidden * tgtIntermediate);
+  const outGate = decodeTensorBytesToFloat32(res.nextProjectionBytes.gate!, 'F32', Ftgt * Htgt);
+  const outDown = decodeTensorBytesToFloat32(res.nextProjectionBytes.down!, 'F32', Htgt * Ftgt);
 
-  // Gate uses inputRank=4 -> coords 0..3 preserved, coords 4..7 zero
-  assert.deepEqual(Array.from(outGate.slice(0, 8)), [1, 2, 3, 4, 0, 0, 0, 0]);
-  // Down uses outputRank=6 -> rows 0..5 col 0 preserved (no truncation of coords 4, 5!)
-  assert.deepEqual(
-    [0, 1, 2, 3, 4, 5, 6, 7].map((r) => outDown[r * tgtIntermediate + 0]),
-    [2, 4, 6, 8, 10, 12, 0, 0],
-  );
+  // inputRank = 4 -> gate preserves coordinates 0..3 and zeros 4..7
+  assert.deepEqual(Array.from(outGate.slice(0, 8)), [11, 12, 13, 14, 0, 0, 0, 0]);
+  // outputRank = 6 -> down preserves rows 0..5 (including rows 4 and 5, ZERO truncation!) and zeros rows 6..7
+  assert.equal(outDown[4 * Ftgt + 0], 501);
+  assert.equal(outDown[5 * Ftgt + 0], 601);
+  assert.equal(outDown[6 * Ftgt + 0], 0);
+  assert.equal(outDown[7 * Ftgt + 0], 0);
 
   // Reject mismatched outputRank byte lengths
   await assert.rejects(
     () => parseNativeBasisAlignmentArtifact({ ...asymArtifact, outputRank: 5 }),
     /outputLeft byte length/,
   );
+
+  // Backward compatibility: omitting outputRank/inputRank falls back to rank
+  const legacySymArtifact: NativeBasisAlignmentArtifact = {
+    ...asymArtifact,
+    outputRank: undefined,
+    inputRank: undefined,
+    rank: inRank,
+    operators: {
+      inputLeftB64: toBase64(inLeftBytes),
+      inputRightB64: toBase64(inRightBytes),
+      outputLeftB64: toBase64(inLeftBytes),
+      outputRightB64: toBase64(inRightBytes),
+      inputLeftSHA256: sha256(inLeftBytes),
+      inputRightSHA256: sha256(inRightBytes),
+      outputLeftSHA256: sha256(inLeftBytes),
+      outputRightSHA256: sha256(inRightBytes),
+    },
+  };
+  const parsedLegacy = await parseNativeBasisAlignmentArtifact(legacySymArtifact);
+  assert.equal(parsedLegacy.rank, 4);
+  assert.equal(parsedLegacy.outputRank, 4);
+  assert.equal(parsedLegacy.inputRank, 4);
+});
+
+test('Browser UI and store wire native_basis_alignment bridge and weightlab.basis-alignment/1 import handler', async () => {
+  const workspaceSrc = readFileSync(resolve(process.cwd(), 'src/components/MoEWorkspace.tsx'), 'utf8');
+  const strategySrc = readFileSync(resolve(process.cwd(), 'src/components/MoEStrategyPanel.tsx'), 'utf8');
+  const storeSrc = readFileSync(resolve(process.cwd(), 'src/state/useWeightLabStore.ts'), 'utf8');
+
+  assert.match(workspaceSrc, /id:\s*'native_basis_alignment'/);
+  assert.match(workspaceSrc, /native-alignment-artifact-panel/);
+  assert.match(workspaceSrc, /importNativeAlignmentArtifactFile/);
+  assert.match(strategySrc, /id:\s*'native_basis_alignment'/);
+  assert.match(storeSrc, /parseNativeBasisAlignmentArtifact/);
+  assert.match(storeSrc, /importNativeAlignmentArtifactFile/);
+  assert.match(storeSrc, /importNativeAlignmentArtifactJson/);
+
+  // Render MoEStrategyPanel with a parsed asymmetric artifact and verify native_basis_alignment option renders
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { MoEStrategyPanel } = await import('../components/MoEStrategyPanel');
+  const targetModel = buildMoEModel(
+    'ui-target.safetensors',
+    8,
+    4,
+    new Array<number>(32).fill(0.1),
+    new Array<number>(32).fill(0.1),
+    new Array<number>(32).fill(0.1),
+  );
+  const moeArch = extractMoEArchitecture(targetModel)!;
+  const matBytes = encodeF32LE(new Array<number>(64).fill(0.25));
+  const parsedArt = await parseNativeBasisAlignmentArtifact({
+    schema: NATIVE_BASIS_ALIGNMENT_SCHEMA,
+    mode: 'whitened_ridge',
+    basisCorrespondence: 'verified-whitened-ridge',
+    calibrated: true,
+    srcHidden: 8,
+    tgtHidden: 8,
+    srcIntermediate: 4,
+    tgtIntermediate: 4,
+    representation: 'dense',
+    rank: 4,
+    outputRank: 6,
+    inputRank: 4,
+    matrixDtype: 'F32',
+    neuronMap: [0, 1, 2, 3],
+    operators: {
+      inputMapB64: toBase64(matBytes),
+      outputMapB64: toBase64(matBytes),
+      inputMapSHA256: sha256(matBytes),
+      outputMapSHA256: sha256(matBytes),
+    },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(MoEStrategyPanel, {
+      moeArchitecture: moeArch,
+      moeHealthReport: null,
+      selectedLayer: 0,
+      selectedExpert: 0,
+      editRevision: 0,
+      isReadOnly: false,
+      busyLabel: null,
+      nativeAlignmentArtifact: { fileName: 'asym-align.json', parsed: parsedArt },
+      onSelectExpert: () => {},
+      buildMoeLayerAlignmentMap: async () => null,
+      evaluateMoeAlignedLayerExperts: async () => [],
+      onExecuteStrategy: async () => {},
+    }),
+  );
+  assert.match(html, /value="native_basis_alignment"/);
+  assert.match(html, /Native Basis Alignment \(weightlab\.basis-alignment\/1\)/);
 });

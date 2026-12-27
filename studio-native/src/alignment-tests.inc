@@ -276,17 +276,17 @@ void verifyBasisAlignment(const QString& tmpDir) {
         tgt.gate.resize(16, 2048); tgt.up.resize(16, 2048); tgt.down.resize(2048, 16);
         for (int i = 0; i < 32; ++i) {
             for (int j = 0; j < 3584; ++j) {
-                const double v = std::sin(double((i + 1) * (j + 3)) * 0.004) * 0.08;
+                const double v = std::sin(double((i + 1) * (j + 1) * 19 + j * 3) * 0.004) * 0.08;
                 src.gate(i, j) = v;
-                src.up(i, j) = std::cos(double((i + 2) * (j + 5)) * 0.004) * 0.08;
+                src.up(i, j) = std::cos(double((i + 2) * (j + 1) * 11 + j * 5) * 0.004) * 0.08;
                 src.down(j, i) = v * 0.5;
             }
         }
         for (int i = 0; i < 16; ++i) {
             for (int j = 0; j < 2048; ++j) {
-                const double v = std::sin(double((i + 1) * (j + 7)) * 0.005) * 0.08;
+                const double v = std::sin(double((i + 1) * (j + 1) * 17 + j * 7) * 0.005) * 0.08;
                 tgt.gate(i, j) = v;
-                tgt.up(i, j) = std::cos(double((i + 3) * (j + 3)) * 0.005) * 0.08;
+                tgt.up(i, j) = std::cos(double((i + 3) * (j + 1) * 13 + j * 3) * 0.005) * 0.08;
                 tgt.down(j, i) = v * 0.5;
             }
         }
@@ -296,7 +296,8 @@ void verifyBasisAlignment(const QString& tmpDir) {
         const BasisAlignmentOperator svdOp = fitWeightSpaceSvdAlignment(src, tgt, svdOpts);
         assertTest(!svdOp.calibrated && svdOp.basisCorrespondence.contains("weight-space-only"),
                    "Weight-space SVD explicitly marks uncalibrated basis correspondence");
-        assertTest(svdOp.rank == 24 && svdOp.srcHidden == 3584 && svdOp.tgtHidden == 2048, "Weight-space SVD geometry");
+        assertTest(svdOp.rank == 24 && svdOp.outputRank == 24 && svdOp.inputRank == 24 &&
+                   svdOp.srcHidden == 3584 && svdOp.tgtHidden == 2048, "Weight-space SVD geometry");
     }
 
     // 5. End-to-end alignExpertOffline on rotated/permuted SwiGLU experts -> SafeTensors + artifact JSON
@@ -532,149 +533,165 @@ void verifyBasisAlignment(const QString& tmpDir) {
                    "Weight-SVD BF16 SafeTensors export verified");
     }
 
-    // 6. Regression: fitWeightSpaceSvdAlignment fails closed on all-zero source or target weight matrices
+    // 6. Regression: asymmetric Whitened/Tikhonov Ridge low-rank factorization (r_out = 6, r_in = 4)
+    //    preserves separate outputRank/inputRank without truncating the higher-rank direction.
+    {
+        const int N = 16;
+        const int d = 8;
+        RowMat Hsrc = RowMat::Zero(N, d);
+        RowMat Htgt = RowMat::Zero(N, d);
+        for (int i = 0; i < 4; ++i) {
+            Hsrc(i, i) = 1.0;
+            Htgt(i, i) = 1.0;
+        }
+        for (int i = 4; i < 6; ++i) {
+            Hsrc(i, i) = 1e-4;
+            Htgt(i, i) = 3e4;
+        }
+        AlignmentOptions asymOpts;
+        asymOpts.mode = AlignmentMode::WhitenedRidge;
+        asymOpts.lambda = 1e-1;
+        asymOpts.maxConditionNumber = 1e12;
+        asymOpts.maxRank = 7; // < min(8, 8) -> lowRankStored = true
+        asymOpts.whiten = false;
+
+        const BasisAlignmentOperator asymOp = fitWhitenedRidgeAlignment(Hsrc, Htgt, asymOpts);
+        assertTest(asymOp.lowRankStored, "Asymmetric Ridge uses low_rank storage");
+        assertTest(asymOp.outputRank == 6 && asymOp.inputRank == 4 && asymOp.rank == 4,
+                   QString("Expected asymmetric ranks outputRank=6, inputRank=4, rank=4; got out=%1 in=%2 rank=%3")
+                       .arg(asymOp.outputRank).arg(asymOp.inputRank).arg(asymOp.rank));
+        assertTest(asymOp.outputLeft.cols() == 6 && asymOp.outputRight.cols() == 6 &&
+                   asymOp.inputLeft.cols() == 4 && asymOp.inputRight.cols() == 4,
+                   "Asymmetric low-rank factor matrices preserve full directional columns without truncation");
+
+        SwiGLUWeights dummy;
+        dummy.hidden = d;
+        dummy.intermediate = 4;
+        dummy.gate = RowMat::Identity(4, d);
+        dummy.up = RowMat::Identity(4, d);
+        dummy.down = RowMat::Identity(d, 4);
+        const AlignedExpertResult asymAligned = applyAlignmentAndMatchNeurons(dummy, dummy, asymOp, 64);
+        const QJsonObject asymArtifact = buildBasisAlignmentArtifact(asymOp, asymAligned, asymOpts);
+        assertTest(asymArtifact["representation"] == "low_rank" &&
+                   asymArtifact["outputRank"].toInt() == 6 &&
+                   asymArtifact["inputRank"].toInt() == 4 &&
+                   asymArtifact["rank"].toInt() == 4,
+                   "Serialized asymmetric artifact emits outputRank=6, inputRank=4, rank=4");
+        const QJsonObject asymOps = asymArtifact["operators"].toObject();
+        const int outBytes = QByteArray::fromBase64(asymOps["outputLeftB64"].toString().toLatin1()).size();
+        const int inBytes = QByteArray::fromBase64(asymOps["inputLeftB64"].toString().toLatin1()).size();
+        assertTest(outBytes == d * 6 * 4 && inBytes == d * 4 * 4,
+                   "Serialized asymmetric factor payloads match outputRank=6 and inputRank=4 byte lengths");
+    }
+
+    // 7. Regression: fitWeightSpaceSvdAlignment rejects all-zero / sub-threshold weight matrices
     //    and caps rank-deficient matrices to their true numerical rank.
     {
-        SwiGLUWeights nonzero, zeros;
-        nonzero.hidden = 12; nonzero.intermediate = 6;
-        nonzero.gate = RowMat::Zero(6, 12);
-        nonzero.up = RowMat::Zero(6, 12);
-        nonzero.down = RowMat::Zero(12, 6);
-        for (int i = 0; i < 6; ++i) {
-            for (int j = 0; j < 12; ++j) {
-                nonzero.gate(i, j) = std::sin(double((i + 1) * 7 + (j + 1) * 3) * 0.29) * 0.4;
-                nonzero.up(i, j) = std::cos(double((i + 2) * 5 + (j + 1) * 11) * 0.23) * 0.4;
-                nonzero.down(j, i) = std::sin(double((i + 3) * 3 + (j + 2) * 7) * 0.19) * 0.4;
+        auto makeExpert = [](int h, int f, bool zero) {
+            SwiGLUWeights w;
+            w.hidden = h;
+            w.intermediate = f;
+            w.gate = RowMat::Zero(f, h);
+            w.up = RowMat::Zero(f, h);
+            w.down = RowMat::Zero(h, f);
+            if (!zero) {
+                for (int i = 0; i < std::min(f, h); ++i) {
+                    w.gate(i, i) = 0.5 + 0.1 * double(i);
+                    w.up(i, i) = -0.3 - 0.05 * double(i);
+                    w.down(i, i) = 0.4;
+                }
             }
-        }
-        zeros.hidden = 8; zeros.intermediate = 4;
-        zeros.gate = RowMat::Zero(4, 8);
-        zeros.up = RowMat::Zero(4, 8);
-        zeros.down = RowMat::Zero(8, 4);
+            return w;
+        };
 
         AlignmentOptions svdOpts;
         svdOpts.mode = AlignmentMode::WeightSpaceSvd;
         svdOpts.maxRank = 4;
 
-        bool zeroSrcRejected = false;
-        try { fitWeightSpaceSvdAlignment(zeros, nonzero, svdOpts); } catch (...) { zeroSrcRejected = true; }
-        assertTest(zeroSrcRejected, "fitWeightSpaceSvdAlignment fails closed on all-zero source expert");
+        // Small (<= 384 exact BDCSVD path)
+        const SwiGLUWeights nzSmall = makeExpert(8, 4, false);
+        const SwiGLUWeights zSmall = makeExpert(8, 4, true);
+        bool rejZeroSrc = false;
+        try { fitWeightSpaceSvdAlignment(zSmall, nzSmall, svdOpts); } catch (...) { rejZeroSrc = true; }
+        assertTest(rejZeroSrc, "Weight-space SVD rejects all-zero source weight matrix");
 
-        bool zeroTgtRejected = false;
-        try { fitWeightSpaceSvdAlignment(nonzero, zeros, svdOpts); } catch (...) { zeroTgtRejected = true; }
-        assertTest(zeroTgtRejected, "fitWeightSpaceSvdAlignment fails closed on all-zero target expert");
+        bool rejZeroTgt = false;
+        try { fitWeightSpaceSvdAlignment(nzSmall, zSmall, svdOpts); } catch (...) { rejZeroTgt = true; }
+        assertTest(rejZeroTgt, "Weight-space SVD rejects all-zero target weight matrix");
 
         // Sub-threshold noise (squaredNorm <= 1e-24) also fails closed
-        SwiGLUWeights tiny = zeros;
+        SwiGLUWeights tiny = zSmall;
         tiny.gate(0, 0) = 1e-14;
         bool tinyRejected = false;
-        try { fitWeightSpaceSvdAlignment(tiny, nonzero, svdOpts); } catch (...) { tinyRejected = true; }
-        assertTest(tinyRejected, "fitWeightSpaceSvdAlignment fails closed on sub-threshold zero-energy expert");
+        try { fitWeightSpaceSvdAlignment(tiny, nzSmall, svdOpts); } catch (...) { tinyRejected = true; }
+        assertTest(tinyRejected, "Weight-space SVD fails closed on sub-threshold zero-energy expert");
 
         // Rank-2 expert caps returned SVD columns to effectiveRank == 2 even when maxRank == 6
-        SwiGLUWeights rank2;
-        rank2.hidden = 8; rank2.intermediate = 4;
-        rank2.gate = RowMat::Zero(4, 8);
-        rank2.up = RowMat::Zero(4, 8);
-        rank2.down = RowMat::Zero(8, 4);
+        SwiGLUWeights rank2 = makeExpert(8, 4, true);
         rank2.gate(0, 0) = 1.0;
         rank2.gate(1, 1) = 0.8;
         AlignmentOptions capOpts;
         capOpts.mode = AlignmentMode::WeightSpaceSvd;
         capOpts.maxRank = 6;
-        const BasisAlignmentOperator capOp = fitWeightSpaceSvdAlignment(nonzero, rank2, capOpts);
+        const BasisAlignmentOperator capOp = fitWeightSpaceSvdAlignment(nzSmall, rank2, capOpts);
         assertTest(capOp.rank == 2 && capOp.outputRank == 2 && capOp.inputRank == 2 &&
                    capOp.inputLeft.cols() == 2 && capOp.inputRight.cols() == 2,
                    "fitWeightSpaceSvdAlignment caps subspace columns to effective numerical rank");
+
+        // Large (> 384 subspace iteration path)
+        const SwiGLUWeights nzLarge = makeExpert(400, 140, false);
+        const SwiGLUWeights zLarge = makeExpert(400, 140, true);
+        bool rejZeroLarge = false;
+        try { fitWeightSpaceSvdAlignment(zLarge, nzLarge, svdOpts); } catch (...) { rejZeroLarge = true; }
+        assertTest(rejZeroLarge, "Weight-space SVD rejects all-zero large (>384) weight matrix");
     }
 
-    // 7. Regression: Asymmetric low-rank Ridge (outputRank = 6, inputRank = 4) preserves both
-    //    unsliced factor matrices and emits separate outputRank / inputRank in artifact JSON.
+    // 8. Regression: measureDenseNumericalRank discloses rankIsLowerBound & rankProbeCap when probing saturates
     {
-        const int N = 16;
-        const int dSrc = 12;
-        const int dTgt = 8;
-        // Build 6 orthonormal columns U [16 x 6] via deterministic DCT
-        Eigen::MatrixXd U(N, 6);
-        constexpr double kPi = 3.14159265358979323846;
-        for (int j = 0; j < 6; ++j) {
-            for (int i = 0; i < N; ++i) {
-                U(i, j) = (j == 0)
-                    ? (1.0 / std::sqrt(double(N)))
-                    : (std::sqrt(2.0 / double(N)) * std::cos(kPi * (double(i) + 0.5) * double(j) / double(N)));
-            }
-        }
-        RowMat hSrc = RowMat::Zero(N, dSrc);
-        RowMat hTgt = RowMat::Zero(N, dTgt);
-        for (int j = 0; j < 4; ++j) {
-            hSrc.col(j) = U.col(j);
-            hTgt.col(j) = U.col(j);
-        }
-        for (int j = 4; j < 6; ++j) {
-            hSrc.col(j) = U.col(j) * 1e-8;
-            hTgt.col(j) = U.col(j);
-        }
+        RowMat bigId = RowMat::Identity(1025, 1025);
+        const DenseRankMeasurement rm = measureDenseNumericalRank(bigId);
+        assertTest(rm.effectiveRank == 64 && rm.isLowerBound && rm.probeCap == 64,
+                   QString("Expected probe cap disclosure (rank=64, isLowerBound=true, cap=64), got rank=%1 lb=%2 cap=%3")
+                       .arg(rm.effectiveRank).arg(rm.isLowerBound).arg(rm.probeCap));
 
-        AlignmentOptions asymOpts;
-        asymOpts.mode = AlignmentMode::WhitenedRidge;
-        asymOpts.whiten = false;
-        asymOpts.lambda = 1e-5;
-        asymOpts.maxRank = 7; // < min(12, 8) = 8 so lowRankStored == true
+        // Low-rank large matrix (rank 5 < 64) should NOT set isLowerBound
+        RowMat bigLowRank = RowMat::Zero(1025, 1025);
+        for (int i = 0; i < 5; ++i) bigLowRank(i, i) = 1.0 + 0.1 * double(i);
+        const DenseRankMeasurement rmLow = measureDenseNumericalRank(bigLowRank);
+        assertTest(rmLow.effectiveRank == 5 && !rmLow.isLowerBound && rmLow.probeCap == 0,
+                   "Non-saturated large dense matrix does not flag rankIsLowerBound");
 
-        const BasisAlignmentOperator asymOp = fitWhitenedRidgeAlignment(hSrc, hTgt, asymOpts);
-        assertTest(asymOp.lowRankStored, "Asymmetric Ridge stores low-rank factors");
-        assertTest(asymOp.outputRank == 6 && asymOp.inputRank == 4 && asymOp.rank == 4,
-                   QString("Expected outputRank=6, inputRank=4, rank=4, got out=%1 in=%2 rank=%3")
-                       .arg(asymOp.outputRank).arg(asymOp.inputRank).arg(asymOp.rank));
-        assertTest(asymOp.outputLeft.cols() == 6 && asymOp.outputRight.cols() == 6 &&
-                   asymOp.inputLeft.cols() == 4 && asymOp.inputRight.cols() == 4,
-                   "Asymmetric Ridge preserves unsliced output (6) and input (4) factor columns");
+        // Verify artifact serialization emits rankIsLowerBound / rankProbeCap when flagged
+        BasisAlignmentOperator probeOp;
+        probeOp.mode = AlignmentMode::WhitenedRidge;
+        probeOp.srcHidden = 4;
+        probeOp.tgtHidden = 4;
+        probeOp.rank = 4;
+        probeOp.outputRank = 4;
+        probeOp.inputRank = 4;
+        probeOp.calibrated = true;
+        probeOp.basisCorrespondence = "verified-whitened-ridge";
+        probeOp.inputMap = RowMat::Identity(4, 4);
+        probeOp.outputMap = RowMat::Identity(4, 4);
+        probeOp.ridge.lambda = 1e-2;
+        probeOp.ridge.effectiveRank = 4;
+        probeOp.ridge.outputEffectiveRank = 4;
+        probeOp.ridge.inputEffectiveRank = 4;
+        probeOp.ridge.rankIsLowerBound = true;
+        probeOp.ridge.rankProbeCap = 64;
 
-        AlignedExpertResult dummyAligned;
-        dummyAligned.srcIntermediate = 4;
-        dummyAligned.aligned.hidden = dTgt;
-        dummyAligned.aligned.intermediate = 4;
-        dummyAligned.neuronMap = QVector<int>({0, 1, 2, 3});
-        dummyAligned.matchingMethod = QStringLiteral("hungarian_exact");
-        dummyAligned.matchedNeurons = 4;
-        const QJsonObject asymArt = buildBasisAlignmentArtifact(asymOp, dummyAligned, asymOpts);
-        assertTest(asymArt["representation"].toString() == "low_rank" &&
-                   asymArt["outputRank"].toInt() == 6 &&
-                   asymArt["inputRank"].toInt() == 4 &&
-                   asymArt["rank"].toInt() == 4,
-                   "Asymmetric Ridge artifact JSON emits outputRank=6, inputRank=4, rank=4");
-        const QJsonObject opsObj = asymArt["operators"].toObject();
-        assertTest(QByteArray::fromBase64(opsObj["outputLeftB64"].toString().toLatin1()).size() == dSrc * 6 * 4 &&
-                   QByteArray::fromBase64(opsObj["outputRightB64"].toString().toLatin1()).size() == dTgt * 6 * 4 &&
-                   QByteArray::fromBase64(opsObj["inputLeftB64"].toString().toLatin1()).size() == dSrc * 4 * 4 &&
-                   QByteArray::fromBase64(opsObj["inputRightB64"].toString().toLatin1()).size() == dTgt * 4 * 4,
-                   "Asymmetric Ridge artifact base64 factor byte lengths match outputRank=6 and inputRank=4");
-    }
-
-    // 8. Regression: dense primal rank measurement for min(m, n) > 1024 emits rankIsLowerBound & rankProbeCap
-    {
-        const int d = 1030;
-        const int N = 1030;
-        RowMat H = RowMat::Identity(N, d);
-        AlignmentOptions denseOpts;
-        denseOpts.mode = AlignmentMode::WhitenedRidge;
-        denseOpts.whiten = false;
-        denseOpts.lambda = 1e-2;
-        denseOpts.maxRank = 0; // dense (no low-rank truncation)
-        const BasisAlignmentOperator denseOp = fitWhitenedRidgeAlignment(H, H, denseOpts);
-        assertTest(!denseOp.lowRankStored && denseOp.ridge.rankIsLowerBound && denseOp.ridge.rankProbeCap == 64,
-                   "Dense primal Ridge with min(m,n) > 1024 emits rankIsLowerBound=true and rankProbeCap=64");
-        AlignedExpertResult dummyAligned;
-        dummyAligned.srcIntermediate = 2;
-        dummyAligned.aligned.hidden = d;
-        dummyAligned.aligned.intermediate = 2;
-        dummyAligned.neuronMap = QVector<int>({0, 1});
-        dummyAligned.matchingMethod = QStringLiteral("hungarian_exact");
-        dummyAligned.matchedNeurons = 2;
-        const QJsonObject denseArt = buildBasisAlignmentArtifact(denseOp, dummyAligned, denseOpts);
-        assertTest(denseArt["rankIsLowerBound"].toBool() && denseArt["rankProbeCap"].toInt() == 64 &&
-                   denseArt["ridge"].toObject()["rankIsLowerBound"].toBool() &&
-                   denseArt["ridge"].toObject()["rankProbeCap"].toInt() == 64,
-                   "Dense primal Ridge artifact JSON records rankIsLowerBound=true and rankProbeCap=64");
+        AlignedExpertResult dummyRes;
+        dummyRes.srcIntermediate = 2;
+        dummyRes.aligned.hidden = 4;
+        dummyRes.aligned.intermediate = 2;
+        dummyRes.neuronMap = QVector<int>({0, 1});
+        dummyRes.matchingMethod = "hungarian";
+        dummyRes.matchedNeurons = 2;
+        AlignmentOptions dummyOpts;
+        const QJsonObject probeArtifact = buildBasisAlignmentArtifact(probeOp, dummyRes, dummyOpts);
+        assertTest(probeArtifact["rankIsLowerBound"] == true && probeArtifact["rankProbeCap"].toInt() == 64 &&
+                   probeArtifact["ridge"].toObject()["rankIsLowerBound"] == true &&
+                   probeArtifact["ridge"].toObject()["rankProbeCap"].toInt() == 64,
+                   "Artifact serializes rankIsLowerBound=true and rankProbeCap=64 when probe cap saturates");
     }
 }

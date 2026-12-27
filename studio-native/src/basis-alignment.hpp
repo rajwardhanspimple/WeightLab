@@ -41,6 +41,12 @@ struct RidgeDiagnostics {
     QString tgtActivationsSHA256;
 };
 
+struct DenseRankMeasurement {
+    int effectiveRank = 0;
+    bool isLowerBound = false;
+    int probeCap = 0;
+};
+
 struct SwiGLUWeights {
     int hidden = 0;
     int intermediate = 0;
@@ -69,8 +75,8 @@ struct BasisAlignmentOperator {
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> outputMap;
 
     // Optional low-rank factors when lowRankStored == true:
-    //   inputMap  = inputLeft  * inputRight.transpose()   ([srcHidden x rank] * [rank x tgtHidden])
-    //   outputMap = outputLeft * outputRight.transpose()  ([srcHidden x rank] * [rank x tgtHidden])
+    //   inputMap  = inputLeft  * inputRight.transpose()   ([srcHidden x inputRank] * [inputRank x tgtHidden])
+    //   outputMap = outputLeft * outputRight.transpose()  ([srcHidden x outputRank] * [outputRank x tgtHidden])
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> inputLeft;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> inputRight;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> outputLeft;
@@ -138,6 +144,10 @@ ProbeComparisonMetrics evaluateAlignmentProbes(
     const SwiGLUWeights& baseline,
     const SwiGLUWeights& target,
     const QVector<Eigen::VectorXd>& probes);
+
+// Measure numerical rank of a dense matrix M, disclosing lower-bound probe cap when min(m,n) > 1024.
+DenseRankMeasurement measureDenseNumericalRank(
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& M);
 
 // Serialize versioned compact projection artifact (schema "weightlab.basis-alignment/1").
 QJsonObject buildBasisAlignmentArtifact(

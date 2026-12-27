@@ -192,6 +192,8 @@ export function useWeightLabStore() {
   const [studioLens, setStudioLens] = useState<StudioLens>('3d-model');
   const [colormap, setColormap] = useState<ColormapName>('cyan_amber');
   const [selectedTensorName, setSelectedTensorName] = useState<string>('');
+  const selectedTensorNameRef = useRef<string>(selectedTensorName);
+  selectedTensorNameRef.current = selectedTensorName;
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [selectedRegion, setSelectedRegion] = useState<SliceRegion>({
     rowStart: 0,
@@ -847,10 +849,10 @@ export function useWeightLabStore() {
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
       if (!raw || raw.byteLength === 0) return new Float32Array(0);
       const decoded = decodeTensorBytesToFloat32(raw, rec.dtype, rec.elementCount);
-      putBaseFloatLru(tensorName, decoded, selectedTensorName);
+      putBaseFloatLru(tensorName, decoded, selectedTensorNameRef.current);
       return decoded;
     },
-    [model, modelTensorByName, hydrationRevision, putBaseFloatLru, selectedTensorName],
+    [model, modelTensorByName, hydrationRevision, putBaseFloatLru],
   );
 
   const getResolvedFloats = useCallback(
@@ -1286,11 +1288,16 @@ export function useWeightLabStore() {
           rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
 
           // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
-          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype);
+          const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype, {
+            includeDecoded: targetDecodeCount === nextFloats.length,
+          });
           rawAfter = encoded.bytes;
           encodedCertificates = encoded.certificates;
           certSummary = summarizeQuantCertificates(encoded.certificates);
-          reDecoded = decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
+          reDecoded =
+            encoded.decoded && encoded.decoded.length === targetDecodeCount
+              ? encoded.decoded
+              : decodeTensorBytesToFloat32(rawAfter, dtype, targetDecodeCount);
 
           // Register bounding byte interval of changed elements (block-aligned over-approximation).
           const blockBytes = Math.max(1, spec.bytesPerBlock);
@@ -2386,7 +2393,30 @@ export function useWeightLabStore() {
     [getOrLoadDonorModel],
   );
 
-  const importNativeAlignmentArtifact = useCallback(
+  const importNativeAlignmentArtifactJson = useCallback(
+    async (
+      jsonText: string,
+      fileName = 'basis-alignment.json',
+    ): Promise<ParsedNativeBasisAlignment | null> => {
+      try {
+        const { parseNativeBasisAlignmentArtifact } = await import('../core/nativeAlignmentArtifact');
+        const parsed = await parseNativeBasisAlignmentArtifact(jsonText);
+        setNativeAlignmentArtifact({ fileName, parsed });
+        showToast(
+          'success',
+          `Loaded ${fileName} (${parsed.artifact.basisCorrespondence} · outRank=${parsed.outputRank}, inRank=${parsed.inputRank})`,
+        );
+        return parsed;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Invalid native basis alignment artifact: ${msg}`);
+        return null;
+      }
+    },
+    [showToast],
+  );
+
+  const importNativeAlignmentArtifactFile = useCallback(
     async (file: File): Promise<ParsedNativeBasisAlignment | null> => {
       const MAX_JSON_BYTES = 256 * 1024 * 1024;
       if (file.size > MAX_JSON_BYTES) {
@@ -2394,26 +2424,16 @@ export function useWeightLabStore() {
         return null;
       }
       try {
-        const [rawText, { parseNativeBasisAlignmentArtifact }] = await Promise.all([
-          file.text(),
-          import('../core/nativeAlignmentArtifact'),
-        ]);
-        const parsed = await parseNativeBasisAlignmentArtifact(rawText);
-        setNativeAlignmentArtifact({ fileName: file.name, parsed });
-        showToast(
-          'success',
-          `Loaded ${file.name}: ${parsed.artifact.mode} (${parsed.representation}, outputRank=${parsed.outputRank}, inputRank=${parsed.inputRank}, ${parsed.srcHidden}→${parsed.tgtHidden})`,
-        );
-        return parsed;
+        const text = await file.text();
+        return await importNativeAlignmentArtifactJson(text, file.name);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        showToast('error', `Invalid native alignment artifact: ${msg}`);
+        showToast('error', `Failed to read alignment artifact ${file.name}: ${msg}`);
         return null;
       }
     },
-    [showToast],
+    [importNativeAlignmentArtifactJson, showToast],
   );
-
   const clearNativeAlignmentArtifact = useCallback(() => {
     setNativeAlignmentArtifact(null);
   }, []);
@@ -2438,6 +2458,19 @@ export function useWeightLabStore() {
         return null;
       }
 
+      const resolvedNativeArtifact =
+        options.nativeAlignmentArtifact ??
+        (options.alignmentMethod === 'native_basis_alignment'
+          ? nativeAlignmentArtifact?.parsed
+          : undefined);
+      if (options.alignmentMethod === 'native_basis_alignment' && !resolvedNativeArtifact) {
+        showToast(
+          'error',
+          'Import a weightlab.basis-alignment/1 JSON artifact before running Native Basis Alignment.',
+        );
+        return null;
+      }
+
       const donorModel =
         options.donorModelOverride ??
         (options.donorDemoId ? await getOrLoadDonorModel(options.donorDemoId) : null);
@@ -2449,10 +2482,6 @@ export function useWeightLabStore() {
       const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
         await loadMoeEngine();
 
-      const resolvedNativeArtifact =
-        options.nativeAlignmentArtifact ??
-        (options.alignmentMethod === 'native_basis_alignment' ? nativeAlignmentArtifact?.parsed : undefined);
-
       const result = await transplantCrossArchExpert({
         donorModel,
         donorLayerIndex: options.donorLayerIndex,
@@ -2462,10 +2491,10 @@ export function useWeightLabStore() {
         alignmentMethod: options.alignmentMethod,
         blendAlpha: options.blendAlpha,
         tiesTrimPercent: options.tiesTrimPercent,
+        nativeAlignmentArtifact: resolvedNativeArtifact,
         expertSliceOverlays,
         layerBinaryOverrides,
         rawOverlays,
-        nativeAlignmentArtifact: resolvedNativeArtifact,
       });
 
       const beforeSlices = new Map<string, Uint8Array | undefined>();
@@ -2562,6 +2591,7 @@ export function useWeightLabStore() {
       modifiedExperts,
       expertBinaryDiffs,
       moeTransfers,
+      nativeAlignmentArtifact,
       pushJournal,
       showToast,
     ],
@@ -2873,6 +2903,13 @@ export function useWeightLabStore() {
       for (const op of plan.operations) {
         const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
         if (!targetLayer) continue;
+        if (op.alignmentMethod === 'native_basis_alignment' && !nativeAlignmentArtifact?.parsed) {
+          showToast(
+            'error',
+            'Import a weightlab.basis-alignment/1 JSON artifact before executing a Native Basis Alignment strategy rule.',
+          );
+          return null;
+        }
 
         const donorModel = await getOrLoadDonorModel(op.donorDemoId);
         const result = await transplantCrossArchExpert({
@@ -2890,11 +2927,13 @@ export function useWeightLabStore() {
           },
           rmsEnergyMatch: op.rmsEnergyMatch,
           tiesTrimPercent: op.tiesTrimPercent,
+          nativeAlignmentArtifact:
+            op.alignmentMethod === 'native_basis_alignment'
+              ? nativeAlignmentArtifact?.parsed
+              : undefined,
           expertSliceOverlays: nextSlices,
           layerBinaryOverrides,
           rawOverlays,
-          nativeAlignmentArtifact:
-            op.alignmentMethod === 'native_basis_alignment' ? nativeAlignmentArtifact?.parsed : undefined,
         });
 
         for (const proj of projections) {
@@ -3005,6 +3044,7 @@ export function useWeightLabStore() {
       moeTransfers,
       layerBinaryOverrides,
       rawOverlays,
+      nativeAlignmentArtifact,
       getOrLoadDonorModel,
       pushJournal,
       showToast,
@@ -4420,7 +4460,9 @@ export function useWeightLabStore() {
     findBestProfileDonorSlot,
     moexSessionVault,
     nativeAlignmentArtifact,
-    importNativeAlignmentArtifact,
+    importNativeAlignmentArtifact: importNativeAlignmentArtifactFile,
+    importNativeAlignmentArtifactFile,
+    importNativeAlignmentArtifactJson,
     clearNativeAlignmentArtifact,
     extractMoeExpertsToMoex,
     importLocalMoexFile,

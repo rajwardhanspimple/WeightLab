@@ -490,6 +490,10 @@ QJsonObject alignExpertOffline(const QString& sourcePath,
         {"runtimeWrapperRequired", false},
         {"training", false}
     };
+    if (artifact.contains("rankIsLowerBound")) {
+        receipt["rankIsLowerBound"] = artifact["rankIsLowerBound"];
+        receipt["rankProbeCap"] = artifact["rankProbeCap"];
+    }
     if (artifact.contains("ridge")) receipt["ridge"] = artifact["ridge"];
     if (artifact.contains("verification")) receipt["verification"] = artifact["verification"];
     return receipt;
@@ -623,6 +627,10 @@ QJsonObject alignKimiQwen36Offline(const QString& capsulePath,
         {"runtimeWrapperRequired", false},
         {"training", false}
     };
+    if (artifact.contains("rankIsLowerBound")) {
+        receipt["rankIsLowerBound"] = artifact["rankIsLowerBound"];
+        receipt["rankProbeCap"] = artifact["rankProbeCap"];
+    }
     if (artifact.contains("ridge")) receipt["ridge"] = artifact["ridge"];
     if (artifact.contains("verification")) receipt["verification"] = artifact["verification"];
     return receipt;

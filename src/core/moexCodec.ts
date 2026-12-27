@@ -646,6 +646,10 @@ export interface ParsedMoEXArchive {
   fileName: string;
   fileSize: number;
   flags: number;
+  majorVersion?: number;
+  readOnly?: boolean;
+  canStage?: boolean;
+  nativeManifest?: Record<string, unknown>;
   manifest: MoEXManifest;
   payloadOffsetInFile: number;
   payloadBytes: Uint8Array;
@@ -2044,6 +2048,25 @@ async function parseNativeMoexV2Plus(
     throw new Error(`Invalid .moex file: expected schema "${expectedSchema}", got "${declaredSchema || '(missing)'}".`);
   }
 
+  if (majorVer === 7 && rawManifest.profile === 'basis-aligned-swiglu/1') {
+    const modeStr = String(rawManifest.alignmentMode ?? '');
+    const basis = String(rawManifest.basisCorrespondence ?? '');
+    const validModeBasisPair =
+      (modeStr === 'whitened_ridge' &&
+        (basis === 'verified-whitened-ridge' || basis === 'verified-tikhonov-ridge')) ||
+      (modeStr === 'weight_space_svd' &&
+        basis === 'weight-space-only (uncalibrated basis rotation ambiguity)');
+    if (
+      rawManifest.canStage !== false ||
+      rawManifest.training !== false ||
+      rawManifest.router !== 'not included' ||
+      rawManifest.runtimeWrapperRequired !== false ||
+      !validModeBasisPair
+    ) {
+      throw new Error('Invalid .moex v7 aligned-expert capsule: unsupported or tampered contract metadata.');
+    }
+  }
+
   const rawChunks = rawManifest.chunks;
   if (!Array.isArray(rawChunks) || rawChunks.length === 0) {
     throw new Error(`Invalid .moex file: native MOEX v${majorVer} manifest contains no chunks.`);
@@ -2288,6 +2311,10 @@ async function parseNativeMoexV2Plus(
     fileName,
     fileSize: bytes.byteLength,
     flags: 0,
+    majorVersion: majorVer,
+    readOnly: true,
+    canStage: false,
+    nativeManifest: rawManifest,
     manifest,
     payloadOffsetInFile,
     payloadBytes,
@@ -2309,6 +2336,8 @@ async function parseNativeMoexV2Plus(
  * Parses and cryptographically verifies any `.moex` archive, checking magic header,
  * 64-byte alignment (v1) or native 64-byte manifest SHA-256 (v2-v7), full payload SHA-256,
  * and every single extracted tensor's SHA-256 to guarantee 100% bit-exact lossless integrity.
+ * Supports MOEX v1 (writable/stageable) and native MOEX v2-v7 capsules (read-only inspect-only;
+ * writable staging blocked); rejects v0 and v8+.
  */
 export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'): Promise<ParsedMoEXArchive> {
   if (bytes.byteLength < MOEX_HEADER_BYTES) {
@@ -2319,7 +2348,7 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
       throw new Error('Invalid .moex file: magic signature mismatch (expected "MOEX").');
     }
   }
-  const majorVer = bytes[4];
+  const majorVer = bytes[4]!;
   if (majorVer >= 2 && majorVer <= 7) {
     return parseNativeMoexV2Plus(bytes, fileName, majorVer as 2 | 3 | 4 | 5 | 6 | 7);
   }
@@ -2455,6 +2484,9 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
     fileName,
     fileSize: bytes.byteLength,
     flags,
+    majorVersion: 1,
+    readOnly: false,
+    canStage: true,
     manifest,
     payloadOffsetInFile,
     payloadBytes,
@@ -2476,11 +2508,17 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
-  if (archive.nativeFormat?.readOnly) {
+  if (
+    archive.nativeFormat?.readOnly ||
+    archive.readOnly ||
+    archive.canStage === false ||
+    (archive.majorVersion !== undefined && archive.majorVersion >= 2)
+  ) {
+    const ver = archive.nativeFormat?.version ?? archive.majorVersion ?? '2+';
     return {
       mode: 'incompatible',
       bitExactPossible: false,
-      reason: `Native MOEX v${archive.nativeFormat.version} (${archive.nativeFormat.schema}) is read-only and blocked from writable staging/injection.`,
+      reason: `Native MOEX v${ver} capsule is read-only (canStage: false); writable staging and injection are blocked.`,
       matchedTensorCount: 0,
       sourceHiddenDim,
       targetHiddenDim: 0,
@@ -2597,8 +2635,7 @@ export function moexArchiveToUnifiedModel(archive: ParsedMoEXArchive): UnifiedMo
     },
   };
 
-  const isNativeReadOnly = Boolean(archive.nativeFormat?.readOnly);
-  const nativeVer = archive.nativeFormat?.version;
+  const nativeVer = archive.nativeFormat?.version ?? archive.majorVersion;
   const metadata: MetadataEntry[] = [
     { key: 'moex.spec_version', valueType: 'STRING', value: manifest.specVersion },
     { key: 'moex.lossless_guarantee', valueType: 'STRING', value: manifest.losslessGuarantee },
@@ -2678,25 +2715,43 @@ export function moexArchiveToUnifiedModel(archive: ParsedMoEXArchive): UnifiedMo
     }
   }
 
+  const isReadOnlyCapsule = Boolean(
+    archive.nativeFormat?.readOnly ||
+      archive.readOnly ||
+      archive.canStage === false ||
+      (archive.majorVersion !== undefined && archive.majorVersion >= 2),
+  );
+  const majorVer = archive.nativeFormat?.version ?? archive.majorVersion ?? 1;
+
   return {
     id: `moex_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     fileName,
     format: 'moex',
-    formatVersion: nativeVer
-      ? `MOEX v${nativeVer} (Native Read-Only)`
+    formatVersion: isReadOnlyCapsule
+      ? `MOEX v${majorVer} (Native Read-Only)`
       : `MOEX v${manifest.specVersion} (${familySpec.shortLabel})`,
     byteSize: fileSize,
     arch: `${manifest.sourceModel.arch} · ${manifest.moeFamily}`,
-    alignment: isNativeReadOnly ? 1 : MOEX_ALIGNMENT,
+    alignment: isReadOnlyCapsule ? 1 : MOEX_ALIGNMENT,
     endianness: 'le',
-    isReadOnly: isNativeReadOnly,
-    warnings: archive.verification.bitExactVerified
-      ? []
-      : ['MOEX SHA-256 verification detected payload corruption.'],
-    layoutFlags: nativeVer
-      ? [`MOEX_V${nativeVer}`, 'NATIVE_READ_ONLY', '0_BIT_LOSS']
-      : ['MOEX_V1', '64B_ALIGNED', '0_BIT_LOSS', manifest.moeFamily.toUpperCase()],
-    metadata,
+    isReadOnly: isReadOnlyCapsule,
+    warnings: [
+      ...(archive.verification.bitExactVerified
+        ? []
+        : ['MOEX SHA-256 verification detected payload corruption.']),
+      ...(isReadOnlyCapsule
+        ? [`MOEX v${majorVer} native capsule opened read-only (canStage: false; writable staging blocked).`]
+        : []),
+    ],
+    layoutFlags: [
+      `MOEX_V${majorVer}`,
+      ...(isReadOnlyCapsule ? ['NATIVE_READ_ONLY', 'INSPECT_ONLY'] : ['64B_ALIGNED', '0_BIT_LOSS']),
+      manifest.moeFamily.toUpperCase(),
+    ],
+    metadata: [
+      ...metadata,
+      { key: 'moex.can_stage', valueType: 'BOOL', value: !isReadOnlyCapsule },
+    ],
     tensors,
     byteMapSegments,
     graph: {
