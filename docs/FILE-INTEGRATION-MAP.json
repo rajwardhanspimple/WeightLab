@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 34713,
-          "sha": "ee176edfa21fdd62626e87cc10ecfa4a66ce60f3"
+          "size": 35124,
+          "sha": "8568b30ab93127d01af833bc9b6ec888c625f48e"
         }
       ]
     },
@@ -10531,8 +10531,8 @@
         {
           "path": "src/components/GradientsWorkspace.tsx",
           "mode": "100644",
-          "size": 23154,
-          "sha": "9904d8bae9bb5350a120462cfb4eb6841d4b7464"
+          "size": 25996,
+          "sha": "8f563ccdab475ce6de83a56a83c2b3e8513e2e97"
         }
       ]
     },
@@ -10718,8 +10718,8 @@
         {
           "path": "src/components/NumericGrid.tsx",
           "mode": "100644",
-          "size": 19826,
-          "sha": "1ed11e105cf7aa38c67f89f0c03813e6af5317c1"
+          "size": 20981,
+          "sha": "3e08767e41d286e7b08a16e7c531ccfe84a07f02"
         }
       ]
     },
@@ -12312,14 +12312,20 @@
     {
       "path": "docs/README.md",
       "mode": "100644",
-      "size": 7594,
-      "sha": "047564039b7b4bfd64b88e9c28bb6aab56f7d4f1"
+      "size": 7774,
+      "sha": "140906732deea1699c5434481407334121e1d948"
     },
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
       "size": 4453,
       "sha": "2aa4ef79b5e26e82bf7c0feee32a8e1d3ea04f4b"
+    },
+    {
+      "path": "docs/RUN-CAPTURE.md",
+      "mode": "100644",
+      "size": 6643,
+      "sha": "41c8d6d759a98a765930b8168b65e036dd4b4e73"
     },
     {
       "path": "docs/VIEW-AND-EDIT-CAPABILITY-MATRIX.md",
@@ -12338,6 +12344,12 @@
       "mode": "100644",
       "size": 781,
       "sha": "055b9fcb2f151ee17103fb397184a299dd6e604b"
+    },
+    {
+      "path": "scripts/test_weightlab_capture.py",
+      "mode": "100644",
+      "size": 8488,
+      "sha": "9a7fa978078072da509a7cf033605609d292518e"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
@@ -12374,6 +12386,12 @@
       "mode": "100644",
       "size": 10178,
       "sha": "a9c741cf2aa45e1ab30ae5b3508b7959d5665654"
+    },
+    {
+      "path": "scripts/weightlab_capture.py",
+      "mode": "100644",
+      "size": 15381,
+      "sha": "84eb5eb3a57920e104d1162e42e2218e12d519c3"
     },
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
@@ -12440,6 +12458,18 @@
       "mode": "100644",
       "size": 11193,
       "sha": "0af4b135f705f16402a2b63ea73925cb40a459bd"
+    },
+    {
+      "path": "src/core/gradientReview.test.ts",
+      "mode": "100644",
+      "size": 2051,
+      "sha": "8838da502634fc00bcefeade1ecb744abefb4a06"
+    },
+    {
+      "path": "src/core/gradientReview.ts",
+      "mode": "100644",
+      "size": 2087,
+      "sha": "5bf766e44a02eb06b9b0eb4b1a3105e62b5cda29"
     },
     {
       "path": "src/core/graphLayout.ts",

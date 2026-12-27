@@ -632,6 +632,14 @@ export default function App() {
                     onEditGradientTensor={editGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
                     onExportPatchedGradients={exportPatchedGradients}
+                    onReviewWeight={(name, { outerIndex, row, col }) => {
+                      selectTensor(name);
+                      setSelectedRegion(region => ({ ...region, outerIndex }));
+                      setSelectedCell({ row, col });
+                      setCompactPanel(null);
+                      setWorkspaceTab('studio');
+                      setStudioLens('grid');
+                    }}
                     onInspectIn3D={(tensorName, src, eta) => {
                       selectTensor(tensorName);
                       if (eta !== undefined && Number.isFinite(eta)) {
