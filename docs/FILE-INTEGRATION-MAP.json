@@ -2186,8 +2186,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 6287,
+        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
       }
     },
     {
@@ -4293,8 +4293,8 @@
       "current": {
         "path": ".github/workflows/combined-source.yml",
         "mode": "100644",
-        "size": 4281,
-        "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75"
+        "size": 4433,
+        "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
       }
     },
     {
@@ -4326,8 +4326,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 30871,
-        "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
+        "size": 32054,
+        "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
       }
     },
     {
@@ -4680,8 +4680,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 4199,
-        "sha": "854c2e8e8ebf7c502529146443cbb71f1e722af8"
+        "size": 6287,
+        "sha": "6095e783f8103aac30daf9b4f92d96c80b6fe634"
       }
     },
     {
@@ -9331,8 +9331,8 @@
         {
           "path": ".github/workflows/combined-source.yml",
           "mode": "100644",
-          "size": 4281,
-          "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75"
+          "size": 4433,
+          "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
         },
         {
           "path": ".github/workflows/native-studio.yml",
@@ -9698,8 +9698,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 30871,
-          "sha": "d37f5e7267e2dcff4ffce2e76b9e16d5e6d4ef7d"
+          "size": 32054,
+          "sha": "9e9e6301dd04774762463027da01c6d9a2da6659"
         }
       ]
     },
@@ -12318,8 +12318,8 @@
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 4453,
-      "sha": "2aa4ef79b5e26e82bf7c0feee32a8e1d3ea04f4b"
+      "size": 5450,
+      "sha": "aa615aef5cf6e68940e43d9d91c934010c097338"
     },
     {
       "path": "docs/RUN-CAPTURE.md",
@@ -13100,6 +13100,24 @@
       "mode": "100644",
       "size": 40079,
       "sha": "d7f67741cf328166e5a3ed775544ac7ae6dc2263"
+    },
+    {
+      "path": ".github/workflows/release-freshness.yml",
+      "mode": "100644",
+      "size": 5588,
+      "sha": "300511947a260522289fada64fd84198f752ef70"
+    },
+    {
+      "path": "scripts/release-freshness-git.sh",
+      "mode": "100644",
+      "size": 315,
+      "sha": "03d09aebea49898548ed7d5ff9dac2709a2afce4"
+    },
+    {
+      "path": "scripts/test-release-freshness-git.sh",
+      "mode": "100644",
+      "size": 1680,
+      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
     },
     {
       "path": "src/core/neuronPagePresentation.test.ts",
