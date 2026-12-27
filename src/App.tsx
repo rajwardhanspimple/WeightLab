@@ -100,6 +100,8 @@ function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
+  const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
+  const missingShardsInputRef = useRef<HTMLInputElement>(null);
   // View-only panel preferences. The active model, tensor, editor selection,
   // and canvas instance remain owned by the existing Studio/store.
   const [compactStudio,setCompactStudio]=useState(()=>window.innerWidth<1180);
@@ -195,6 +197,7 @@ function AppShell() {
     buildVerifiedExport,
     generateWmapSnapshot,
     loadWmapBytesStandalone,
+    addMissingShards,
   } = store;
 
   const openFiles = (files: FileList) => {
@@ -402,11 +405,12 @@ function AppShell() {
         <InlineAlert
           severity="error"
           announceMode="none"
+          data-testid="model-error-banner"
           className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
-            <span className="truncate">{errorMessage}</span>
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="break-words leading-relaxed">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasRetryableLoad && (
@@ -422,6 +426,61 @@ function AppShell() {
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
               className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        </InlineAlert>
+      )}
+
+      {/* Persistent Model Warnings Banner */}
+      {model && model.warnings.length > 0 && dismissedWarningModelId !== model.id && (
+        <InlineAlert
+          severity="warning"
+          announceMode="none"
+          data-testid="model-warning-banner"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              {model.warnings.map((warning, idx) => (
+                <div key={`${idx}-${warning}`} className="break-words leading-relaxed">
+                  {warning}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {model.missingShards && model.missingShards.length > 0 && (
+              <>
+                <input
+                  hidden
+                  ref={missingShardsInputRef}
+                  type="file"
+                  multiple
+                  accept=".safetensors,.json"
+                  data-testid="add-missing-shards-input"
+                  onChange={(event) => {
+                    const files = event.currentTarget.files;
+                    if (files?.length) void addMissingShards(files);
+                    event.currentTarget.value = '';
+                  }}
+                />
+                <ActionButton
+                  variant="warning"
+                  data-testid="btn-add-missing-shards"
+                  onClick={() => missingShardsInputRef.current?.click()}
+                  className="px-2.5 text-[11px]"
+                >
+                  Add Missing Shards
+                </ActionButton>
+              </>
+            )}
+            <IconButton
+              onClick={() => setDismissedWarningModelId(model.id)}
+              aria-label="Dismiss warning"
+              className="text-[#FDE68A] hover:text-[#F8FAFC] hover:bg-[#F59E0B]/20"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </IconButton>

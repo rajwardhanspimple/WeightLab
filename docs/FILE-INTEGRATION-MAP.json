@@ -10412,8 +10412,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 42016,
-          "sha": "ad70d069c7a84b60e4bcc59c057c00ab3035e53e"
+          "size": 44542,
+          "sha": "82b7f88dcb2cf8d6794e6f7d03634bec5059c2af"
         }
       ]
     },
@@ -10939,8 +10939,8 @@
         {
           "path": "src/core/codecs.test.ts",
           "mode": "100644",
-          "size": 55095,
-          "sha": "0601534711b2954c018d922ee658fa0b4cf04255"
+          "size": 59722,
+          "sha": "9a61486c52b031b10a0cf6a94d64bac3c97ce491"
         }
       ]
     },
@@ -11109,8 +11109,8 @@
         {
           "path": "src/core/formatsCodec.ts",
           "mode": "100644",
-          "size": 45897,
-          "sha": "3dd3d3373ed5dd0a66001a123cd858a417cd8c78"
+          "size": 49536,
+          "sha": "15d2af50a9a1010490cf2181eeed59525625fbcc"
         }
       ]
     },
@@ -11993,8 +11993,8 @@
         {
           "path": "src/core/types.ts",
           "mode": "100644",
-          "size": 28810,
-          "sha": "ffc9ee4bfb1c55ac3d5b484b46d6870d36fa0563"
+          "size": 28924,
+          "sha": "941de12ab14791f6183e7a4a64029af0f13b575e"
         }
       ]
     },
@@ -12078,8 +12078,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178773,
-          "sha": "66cf1251e0bd76430cf0326bebb8d8ae8d06dd27"
+          "size": 181395,
+          "sha": "482743ce26958f1e45153e743996c44f824f256c"
         }
       ]
     },
@@ -12112,8 +12112,8 @@
         {
           "path": "vite.config.ts",
           "mode": "100644",
-          "size": 2201,
-          "sha": "e2ea3b66bef7fce8bfe123aa44d0523fb7ec03e1"
+          "size": 2454,
+          "sha": "c0a46557a6858ed201b9428711aa573bb6742205"
         }
       ]
     },

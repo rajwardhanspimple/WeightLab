@@ -1,4 +1,5 @@
 export type ModelFormat = 'gguf' | 'safetensors' | 'onnx' | 'npy' | 'wmap' | 'moex';
+export type DetectedModelFormat = ModelFormat | 'unknown';
 
 export enum GGMLType {
   F32 = 0,
@@ -504,6 +505,8 @@ export interface UnifiedModel {
   isDiskBacked?: boolean;
   realMoEMetrics?: RealMoEMetricsBundle;
   sourceFiles?: { name: string; size: number; source: ByteSliceSource }[];
+  missingShards?: string[];
+  shardIndexJson?: string;
   dataSectionOffset?: number;
   rawSource?: {
     onnxUnknownFields?: Uint8Array[];

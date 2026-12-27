@@ -40,8 +40,10 @@ import type {
   ParsedMoEXArchive,
 } from '../core/moexCodec';
 import {
+  describeStandaloneJsonError,
   detectModelFormat,
   detectModelFormatFromFile,
+  formatUnsupportedModelError,
   parseGGUF,
   parseGGUFStreaming,
   parseNpy,
@@ -49,6 +51,7 @@ import {
   parseSafetensors,
   parseSafetensorsStreaming,
   parseShardedSafetensorsFiles,
+  parseShardedSafetensorsStreaming,
   serializeNpy,
   serializeONNX,
   serializeSafetensors,
@@ -732,31 +735,56 @@ export function useWeightLabStore() {
     };
   }, [model]);
 
+  const finishLocalLoad = useCallback(
+    (parsed: UnifiedModel, okText: string) => {
+      activateModel(parsed, 'custom');
+      setLoadingMessage(null);
+      showToast(
+        parsed.warnings.length > 0 ? 'warn' : 'success',
+        parsed.warnings.length > 0
+          ? `Loaded ${parsed.fileName} with warnings (${parsed.tensors.length} tensors): ${parsed.warnings[0]}`
+          : okText,
+      );
+    },
+    [activateModel, showToast],
+  );
+
+  const failLocalLoad = useCallback((prefix: string, err: unknown) => {
+    setErrorMessage(`${prefix}: ${err instanceof Error ? err.message : String(err)}`);
+    setLastFailedLoad(null);
+    setLoadingMessage(null);
+    setToast(null);
+  }, []);
+
   const loadLocalFiles = useCallback(
     async (fileList: File[] | FileList) => {
       const files = Array.from(fileList);
       if (files.length === 0) return;
       try {
         setErrorMessage(null);
+        setLastFailedLoad(null);
         const stFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
-        const hasIndex = files.some((f) => f.name.toLowerCase().endsWith('.index.json'));
+        const indexFile = files.find((f) => f.name.toLowerCase().endsWith('.index.json'));
 
         // Multi-shard SafeTensors selection (e.g. model-00001-of-00004.safetensors + index.json)
-        if (stFiles.length > 1 || (stFiles.length === 1 && hasIndex)) {
+        if (stFiles.length > 1 || (stFiles.length === 1 && indexFile)) {
           setLoadingMessage(`Streaming headers across ${stFiles.length} SafeTensors shard(s)...`);
           const parsed = await parseShardedSafetensorsFiles(files);
-          activateModel(parsed, 'custom');
-          setLoadingMessage(null);
-          showToast(
-            'success',
-            `Streamed ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`,
-          );
+          finishLocalLoad(parsed, `Streamed ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
           return;
+        }
+
+        // Standalone .index.json or generic .json selected without .safetensors shards
+        const standaloneJson = indexFile ?? files.find((f) => f.name.toLowerCase().endsWith('.json'));
+        if (stFiles.length === 0 && standaloneJson) {
+          setLoadingMessage(`Inspecting ${standaloneJson.name}...`);
+          throw new Error(describeStandaloneJsonError(standaloneJson.name, await standaloneJson.text()));
         }
 
         const file = files[0];
         setLoadingMessage(`Inspecting ${file.name}...`);
         const fmt = await detectModelFormatFromFile(file);
+        if (fmt === 'unknown') throw new Error(formatUnsupportedModelError(file.name));
 
         let parsed: UnifiedModel;
         if (fmt === 'gguf' && file.size > STREAMING_THRESHOLD_BYTES) {
@@ -771,8 +799,7 @@ export function useWeightLabStore() {
           );
         } else {
           setLoadingMessage(`Parsing ${file.name}...`);
-          const buf = await file.arrayBuffer();
-          const bytes = new Uint8Array(buf);
+          const bytes = new Uint8Array(await file.arrayBuffer());
           if (fmt === 'gguf') parsed = parseGGUF(bytes, file.name);
           else if (fmt === 'moex') {
             const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
@@ -789,28 +816,47 @@ export function useWeightLabStore() {
           } else if (fmt === 'safetensors') parsed = parseSafetensors(bytes, file.name);
           else if (fmt === 'onnx') parsed = parseONNX(bytes, file.name);
           else if (fmt === 'npy') parsed = parseNpy(bytes, file.name);
-          else {
-            const { parseWmap } = await loadWmapCodec();
-            parsed = await parseWmap(bytes, file.name);
-          }
+          else parsed = await (await loadWmapCodec()).parseWmap(bytes, file.name);
         }
 
-        activateModel(parsed, 'custom');
-        setLoadingMessage(null);
-        showToast(
-          'success',
+        finishLocalLoad(
+          parsed,
           parsed.isDiskBacked
             ? `Streamed ${file.name} (${parsed.tensors.length} tensors · disk-backed zero-RAM mode)`
             : `Parsed ${file.name} as ${parsed.formatVersion}`,
         );
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setErrorMessage(`Failed to open model: ${msg}`);
-        setLoadingMessage(null);
-        showToast('error', msg);
+        failLocalLoad('Failed to open model', err);
       }
     },
-    [activateModel, showToast],
+    [activateModel, finishLocalLoad, failLocalLoad, showToast],
+  );
+
+  const addMissingShards = useCallback(
+    async (fileList: File[] | FileList) => {
+      const files = Array.from(fileList);
+      if (!model || files.length === 0) return;
+      try {
+        setErrorMessage(null);
+        setLastFailedLoad(null);
+        const newStFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
+        const newIndexFile = files.find((f) => f.name.toLowerCase().endsWith('.index.json'));
+        if (newStFiles.length === 0) {
+          throw new Error('Select one or more .safetensors shard files to add.');
+        }
+
+        const merged = new Map((model.sourceFiles ?? []).map((sf) => [sf.name, sf.source] as const));
+        for (const f of newStFiles) merged.set(f.name, createFileByteSource(f));
+
+        const indexText = newIndexFile ? await newIndexFile.text() : model.shardIndexJson;
+        setLoadingMessage(`Streaming headers across ${merged.size} SafeTensors shard(s)...`);
+        const parsed = await parseShardedSafetensorsStreaming(Array.from(merged.values()), indexText);
+        finishLocalLoad(parsed, `All shards loaded for ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
+      } catch (err) {
+        failLocalLoad('Failed to add shards', err);
+      }
+    },
+    [model, finishLocalLoad, failLocalLoad],
   );
 
   const loadLocalFile = useCallback(
@@ -1584,7 +1630,8 @@ export function useWeightLabStore() {
         if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
         else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
         else if (fmt === 'gguf') parsed = parseGGUF(buf, file.name);
-        else parsed = parseONNX(buf, file.name);
+        else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
+        else throw new Error(formatUnsupportedModelError(file.name));
 
         gradFloatCacheRef.current.clear();
         setGradModel(parsed);
@@ -1666,6 +1713,9 @@ export function useWeightLabStore() {
     async (file: File) => {
       try {
         const fmt = await detectModelFormatFromFile(file);
+        if (fmt === 'unknown') {
+          throw new Error(formatUnsupportedModelError(file.name));
+        }
         let parsed: UnifiedModel;
         if (fmt === 'gguf' && file.size > STREAMING_THRESHOLD_BYTES) {
           parsed = await parseGGUFStreaming(createFileByteSource(file), file.name);
@@ -1677,9 +1727,11 @@ export function useWeightLabStore() {
           else if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
           else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
           else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-          else {
+          else if (fmt === 'wmap') {
             const { parseWmap } = await loadWmapCodec();
             parsed = await parseWmap(buf, file.name);
+          } else {
+            throw new Error(formatUnsupportedModelError(file.name));
           }
         }
 
@@ -4400,6 +4452,7 @@ export function useWeightLabStore() {
     loadHuggingFaceRepo,
     loadLocalFile,
     loadLocalFiles,
+    addMissingShards,
     loadWmapBytesStandalone,
     getBaseFloats,
     getBaseRawBytes,
