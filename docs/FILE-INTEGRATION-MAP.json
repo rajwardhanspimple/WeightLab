@@ -4311,8 +4311,8 @@
       "current": {
         "path": ".github/workflows/combined-source.yml",
         "mode": "100644",
-        "size": 4281,
-        "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75"
+        "size": 4433,
+        "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
       }
     },
     {
@@ -9367,8 +9367,8 @@
         {
           "path": ".github/workflows/combined-source.yml",
           "mode": "100644",
-          "size": 4281,
-          "sha": "da4dd93fce0c71f0c8ea5fb828f5a8fcad393a75"
+          "size": 4433,
+          "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
         },
         {
           "path": ".github/workflows/native-studio.yml",
@@ -12196,6 +12196,12 @@
   ],
   "newIntegrationFiles": [
     {
+      "path": ".github/workflows/release-freshness.yml",
+      "mode": "100644",
+      "size": 5588,
+      "sha": "300511947a260522289fada64fd84198f752ef70"
+    },
+    {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
       "size": 3177,
@@ -12424,10 +12430,22 @@
       "sha": "055b9fcb2f151ee17103fb397184a299dd6e604b"
     },
     {
+      "path": "scripts/release-freshness-git.sh",
+      "mode": "100644",
+      "size": 315,
+      "sha": "03d09aebea49898548ed7d5ff9dac2709a2afce4"
+    },
+    {
       "path": "scripts/test_weightlab_capture.py",
       "mode": "100644",
       "size": 8488,
       "sha": "9a7fa978078072da509a7cf033605609d292518e"
+    },
+    {
+      "path": "scripts/test-release-freshness-git.sh",
+      "mode": "100644",
+      "size": 1680,
+      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
