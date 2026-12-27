@@ -4,7 +4,7 @@ Windows x64: extract the complete archive to a writable folder before opening
 WeightLabStudio.exe. The optional weightlab-studio.exe is the console entry.
 Do not launch from inside the archive. A manifest records exact bundled DLLs.
 
-Ubuntu 24.04 amd64 (CI package): sudo apt install ./weightlab-studio_*.deb
+Ubuntu 24.04 amd64 or arm64 (match dpkg --print-architecture): sudo apt install ./weightlab-studio_*.deb
 Open WeightLab Studio from your applications menu, or run weightlab-studio.
 Other Linux distributions/ABIs require an appropriate native build.
 
