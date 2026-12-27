@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Binary, ChevronLeft, ChevronRight, Code2, Compass, Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
   Binary3DGlyphSliceBackup,
@@ -169,13 +170,13 @@ function getCameraForMode(
     };
   }
 
-  // Scale camera gracefully for tall 24-93 layer models while keeping MicroLlama-4L (spanY <= 22) exact
+  // Scale camera gracefully for tall 24-93 layer models while keeping default overview bold and legible
   const tallScale =
     layoutMode === 'tensor-cube'
       ? 1.0
       : layoutMode === 'exploded'
-        ? Math.max(1.0, spanY / 16.5)
-        : Math.max(1.0, spanY / 13.0);
+        ? Math.max(1.0, Math.pow(Math.max(1.0, spanY / 18.5), 0.76))
+        : Math.max(1.0, Math.pow(Math.max(1.0, spanY / 16.5), 0.74));
 
   if (layoutMode === 'tensor-cube') {
     if (preset === 'top') return { pos: [0.01, 18.5 * s, 0.01], target: [0, 0, 0] };
@@ -183,19 +184,19 @@ function getCameraForMode(
     return { pos: [9.4 * s, 5.6 * s, 15.6 * s], target: [0, 0.2, 0] };
   }
   if (layoutMode === 'exploded') {
-    if (preset === 'top') return { pos: [0.01, 33 * s * tallScale, 0.01], target: [-0.6, centerY, 0] };
-    if (preset === 'side') return { pos: [-0.6, centerY + 1.5, 30 * s * tallScale], target: [-0.6, centerY, 0] };
-    return { pos: [15.8 * s * tallScale, centerY + 12.2 * s * tallScale, 21.8 * s * tallScale], target: [-0.7, centerY, 0] };
+    if (preset === 'top') return { pos: [0.01, 30 * s * tallScale, 0.01], target: [-0.6, centerY, 0] };
+    if (preset === 'side') return { pos: [-0.6, centerY + 1.5, 27 * s * tallScale], target: [-0.6, centerY, 0] };
+    return { pos: [14.2 * s * tallScale, centerY + 10.8 * s * tallScale, 19.6 * s * tallScale], target: [-0.7, centerY, 0] };
   }
   if (layoutMode === 'bytestream') {
-    if (preset === 'top') return { pos: [0.01, 29 * s * tallScale, 0.01], target: [-1.2 * s, centerY, 0] };
-    if (preset === 'side') return { pos: [-1.2 * s, centerY + 0.4, 28 * s * tallScale], target: [-1.2 * s, centerY, 0] };
-    return { pos: [5.2 * s * tallScale, centerY + 4.8 * s * tallScale, 27.5 * s * tallScale], target: [-1.2 * s, centerY, 0] };
+    if (preset === 'top') return { pos: [0.01, 27 * s * tallScale, 0.01], target: [-1.2 * s, centerY, 0] };
+    if (preset === 'side') return { pos: [-1.2 * s, centerY + 0.4, 25.5 * s * tallScale], target: [-1.2 * s, centerY, 0] };
+    return { pos: [4.8 * s * tallScale, centerY + 4.4 * s * tallScale, 25.0 * s * tallScale], target: [-1.2 * s, centerY, 0] };
   }
-  // architecture stack (exact 3D text weights, or scaled 24-80L streaming stack)
-  if (preset === 'top') return { pos: [0.01, 29 * s * tallScale, 0.01], target: [-0.8 * s, centerY, 0] };
-  if (preset === 'side') return { pos: [-0.8 * s, centerY + 1.0, 26.5 * s * tallScale], target: [-0.8 * s, centerY + 0.2, 0] };
-  return { pos: [15.8 * s * tallScale, centerY + 8.6 * s * tallScale, 21.6 * s * tallScale], target: [-0.8 * s, centerY + 0.2, 0] };
+  // architecture stack (lit PBR tensor volumes + 3D binary glyph surfaces)
+  if (preset === 'top') return { pos: [0.01, 26.5 * s * tallScale, 0.01], target: [-0.6 * s, centerY, 0] };
+  if (preset === 'side') return { pos: [-0.6 * s, centerY + 1.0, 23.5 * s * tallScale], target: [-0.6 * s, centerY + 0.1, 0] };
+  return { pos: [12.8 * s * tallScale, centerY + 7.2 * s * tallScale, 17.8 * s * tallScale], target: [-0.6 * s, centerY + 0.1, 0] };
 }
 
 // Zero-matrix-overhead GPU instanced billboard vertex shader:
@@ -233,10 +234,10 @@ const GLYPH_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec4 tex = texture2D(uAtlas, vUv);
-    if (tex.a < 0.24) discard;
+    if (tex.a < 0.12) discard;
 
     // Gentle spatial depth cue toward obsidian #07090E so layered 3D volumes separate cleanly
-    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.34);
+    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.18);
     vec3 bg = vec3(0.027, 0.035, 0.055);
     vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
     gl_FragColor = vec4(col, tex.a);
@@ -280,7 +281,7 @@ const GLYPH_POINTS_FRAGMENT_SHADER = /* glsl */ `
   varying float vPointSize;
 
   void main() {
-    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.34);
+    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.18);
     vec3 bg = vec3(0.027, 0.035, 0.055);
 
     // At far macro overview (< 3.6 px per glyph), skip texture fetch for 8x faster software/GPU fill
@@ -292,7 +293,7 @@ const GLYPH_POINTS_FRAGMENT_SHADER = /* glsl */ `
 
     vec2 uv = vec2((gl_PointCoord.x + vCharIdx) / uGlyphCount, 1.0 - gl_PointCoord.y);
     vec4 tex = texture2D(uAtlas, uv);
-    if (tex.a < 0.24) discard;
+    if (tex.a < 0.12) discard;
     vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
     gl_FragColor = vec4(col, tex.a);
   }
@@ -415,6 +416,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     controls: OrbitControls;
     atlasTex: THREE.CanvasTexture;
     glyphMesh: THREE.Mesh | THREE.Points | null;
+    prismMesh: THREE.InstancedMesh | null;
+    prismRimLines: THREE.LineSegments | null;
+    prismInstanceByName: Map<string, { instanceId: number; baseColor: THREE.Color }>;
+    selectedPrismName: string | null;
     proxyMesh: THREE.InstancedMesh | null;
     wireHighlight: THREE.LineSegments | null;
     conduitGroup: THREE.Group;
@@ -424,7 +429,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     grid: THREE.GridHelper;
     plateEntries: Array<{
       frame: ExplodedPlateFrame;
-      plateMat: THREE.MeshBasicMaterial;
+      plateMat: THREE.MeshStandardMaterial;
       rimMat: THREE.LineBasicMaterial;
       isHighlighted: boolean;
     }>;
@@ -483,6 +488,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     }
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
@@ -490,6 +497,26 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
     setCanvasElement(renderer.domElement);
+
+    // Procedural studio PBR environment & 3-point lighting matching Scene3DMoE and Scene3DHeightmap
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(envScene, 0.04);
+    envScene.dispose();
+    pmrem.dispose();
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = isSoftwareGl ? 0.28 : 0.48;
+
+    const hemiLight = new THREE.HemisphereLight('#94A3B8', '#0B1220', 0.68);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#FFF7ED', 1.38);
+    keyLight.position.set(28, 46, 34);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#22D3EE', 0.62);
+    rimLight.position.set(-30, 18, -26);
+    scene.add(rimLight);
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     const atlasTex = createGlyphAtlasTexture(maxAnisotropy);
@@ -572,6 +599,26 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       drawing = true;
       needsRender = false;
       controls.update();
+
+      const api = sceneApiRef.current;
+      if (api?.prismMesh) {
+        const d = camera.position.distanceTo(controls.target);
+        const m = layoutModeRef.current;
+        const hi = m === 'tensor-cube' ? 0.08 : m === 'exploded' ? 0.56 : 0.64;
+        const lo = m === 'tensor-cube' ? 0 : 0.03;
+        const t0 = THREE.MathUtils.clamp((d - (m === 'tensor-cube' ? 5 : 2.6)) / (m === 'tensor-cube' ? 9 : 10), 0, 1);
+        const st = t0 * t0 * (3 - 2 * t0);
+        const op = lo + (hi - lo) * st;
+        const pm = api.prismMesh.material as THREE.MeshStandardMaterial;
+        if (Math.abs(pm.opacity - op) > 0.002) pm.opacity = op;
+        api.prismMesh.visible = op > 0.015;
+        if (api.prismRimLines) {
+          const rm = api.prismRimLines.material as THREE.LineBasicMaterial;
+          const ro = m === 'tensor-cube' ? 0.22 * st : 0.24 + 0.58 * st;
+          if (Math.abs(rm.opacity - ro) > 0.002) rm.opacity = ro;
+        }
+      }
+
       renderer.render(scene, camera);
       afterDraw(() => {
         drawing = false;
@@ -715,6 +762,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       controls,
       atlasTex,
       glyphMesh: null,
+      prismMesh: null,
+      prismRimLines: null,
+      prismInstanceByName: new Map(),
+      selectedPrismName: null,
       proxyMesh: null,
       wireHighlight: null,
       conduitGroup,
@@ -744,33 +795,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       const curApi = sceneApiRef.current;
       if (curApi) {
-        if (curApi.glyphMesh) {
-          curApi.glyphMesh.geometry.dispose();
-          (curApi.glyphMesh.material as THREE.Material).dispose();
-        }
-        if (curApi.proxyMesh) {
-          curApi.proxyMesh.geometry.dispose();
-          (curApi.proxyMesh.material as THREE.Material).dispose();
-        }
-        if (curApi.wireHighlight) {
-          curApi.wireHighlight.geometry.dispose();
-          (curApi.wireHighlight.material as THREE.Material).dispose();
+        for (const obj of [curApi.glyphMesh, curApi.prismMesh, curApi.prismRimLines, curApi.proxyMesh, curApi.wireHighlight]) {
+          if (obj) {
+            obj.geometry.dispose();
+            (obj.material as THREE.Material).dispose();
+          }
         }
       }
-      while (conduitGroup.children.length > 0) {
-        const child = conduitGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (tickGroup.children.length > 0) {
-        const child = tickGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (plateGroup.children.length > 0) {
-        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
+      for (const grp of [conduitGroup, tickGroup, plateGroup]) {
+        while (grp.children.length > 0) {
+          const ch = grp.children.pop() as THREE.Mesh | THREE.LineSegments;
+          ch.geometry?.dispose();
+          (ch.material as THREE.Material)?.dispose();
+        }
       }
       while (labelGroup.children.length > 0) {
         const child = labelGroup.children.pop() as THREE.Sprite;
@@ -780,6 +817,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       }
       controls.dispose();
       atlasTex.dispose();
+      envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -802,38 +840,23 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     if (!api) return;
     const { scene, atlasTex, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
 
-    if (api.glyphMesh) {
-      scene.remove(api.glyphMesh);
-      api.glyphMesh.geometry.dispose();
-      (api.glyphMesh.material as THREE.Material).dispose();
-      api.glyphMesh = null;
+    for (const k of ['glyphMesh', 'prismMesh', 'prismRimLines', 'proxyMesh', 'wireHighlight'] as const) {
+      const obj = api[k];
+      if (obj) {
+        scene.remove(obj);
+        obj.geometry.dispose();
+        (obj.material as THREE.Material).dispose();
+        api[k] = null;
+      }
     }
-    if (api.proxyMesh) {
-      scene.remove(api.proxyMesh);
-      api.proxyMesh.geometry.dispose();
-      (api.proxyMesh.material as THREE.Material).dispose();
-      api.proxyMesh = null;
-    }
-    if (api.wireHighlight) {
-      scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
-      api.wireHighlight = null;
-    }
-    while (conduitGroup.children.length > 0) {
-      const child = conduitGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (tickGroup.children.length > 0) {
-      const child = tickGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (plateGroup.children.length > 0) {
-      const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
+    api.prismInstanceByName = new Map();
+    api.selectedPrismName = null;
+    for (const grp of [conduitGroup, tickGroup, plateGroup]) {
+      while (grp.children.length > 0) {
+        const ch = grp.children.pop() as THREE.Mesh | THREE.LineSegments;
+        ch.geometry?.dispose();
+        (ch.material as THREE.Material)?.dispose();
+      }
     }
     api.plateEntries = [];
     api.volumeByName = new Map();
@@ -916,8 +939,99 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     for(const v of sceneData.volumes){if(v.glyphCount!==0)continue;const [x,y,z]=v.center,[w,h,d]=v.size;const corners:number[][]=[];for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])corners.push([x+a*w/2,y+b*h/2,z+c*d/2]);for(let i=0;i<8;i++)for(const j of [i^1,i^2,i^4])if(i<j){missingPoints.push(...corners[i],...corners[j]);}}
     if(missingPoints.length){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(missingPoints,3));const material=new THREE.LineDashedMaterial({color:0x8798AC,dashSize:.12,gapSize:.10,transparent:true,opacity:.8});const lines=new THREE.LineSegments(geometry,material);lines.computeLineDistances();tickGroup.add(lines);}
 
-    // 2. Invisible proxy hitboxes for instant click/hover selection
     const dummy = new THREE.Object3D();
+    const loadedVolumes = sceneData.volumes.filter((v) => v.evidence !== 'unavailable' && v.glyphCount > 0);
+    if (loadedVolumes.length > 0) {
+      const prismMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0x0b1526,
+        emissiveIntensity: 0.28,
+        roughness: 0.36,
+        metalness: 0.22,
+        transparent: true,
+        opacity: layoutMode === 'tensor-cube' ? 0.08 : layoutMode === 'exploded' ? 0.56 : 0.64,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+      const prismMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), prismMat, loadedVolumes.length);
+      prismMesh.frustumCulled = false;
+      prismMesh.renderOrder = -1;
+
+      const rimPos: number[] = [];
+      const rimCol: number[] = [];
+      const tmpColor = new THREE.Color();
+
+      loadedVolumes.forEach((vol, idx) => {
+        const [cx, cy, cz] = vol.center;
+        const sx = Math.max(0.08, vol.size[0] * 0.94);
+        const sy = Math.max(0.06, vol.size[1] * 0.92);
+        const sz = Math.max(0.08, vol.size[2] * 0.94);
+        dummy.position.set(cx, cy, cz);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        prismMesh.setMatrixAt(idx, dummy.matrix);
+
+        const isDerived = vol.evidence === 'derived-wmap';
+        const gain = (isDerived ? 0.54 : vol.evidence === 'own-prefix' ? 0.68 : 0.72) + vol.dataActivity * 0.32;
+        tmpColor.setRGB(
+          Math.min(1, (vol.prismRgb[0] / 255) * gain),
+          Math.min(1, (vol.prismRgb[1] / 255) * gain),
+          Math.min(1, (vol.prismRgb[2] / 255) * gain),
+        );
+        prismMesh.setColorAt(idx, tmpColor);
+        api.prismInstanceByName.set(vol.tensor.name, { instanceId: idx, baseColor: tmpColor.clone() });
+
+        const hx = sx * 0.5;
+        const hy = sy * 0.5;
+        const hz = sz * 0.5;
+        const c: [number, number, number][] = [];
+        for (const a of [-1, 1]) for (const b of [-1, 1]) for (const g of [-1, 1]) c.push([cx + a * hx, cy + b * hy, cz + g * hz]);
+        const rb = isDerived ? 0.88 : 1.08;
+        const r0 = Math.min(1, (vol.prismRgb[0] / 255) * rb);
+        const g0 = Math.min(1, (vol.prismRgb[1] / 255) * rb);
+        const b0 = Math.min(1, (vol.prismRgb[2] / 255) * rb);
+        for (let i = 0; i < 8; i++) {
+          for (const j of [i ^ 1, i ^ 2, i ^ 4]) {
+            if (i < j) {
+              rimPos.push(...c[i], ...c[j]);
+              rimCol.push(r0, g0, b0, r0, g0, b0);
+            }
+          }
+        }
+        if (isDerived) {
+          const ty = cy + hy + 0.005;
+          const fz = cz + hz + 0.005;
+          rimPos.push(
+            cx - hx, ty, cz - hz, cx + hx, ty, cz + hz,
+            cx + hx, ty, cz - hz, cx - hx, ty, cz + hz,
+            cx - hx, cy - hy, fz, cx + hx, cy + hy, fz,
+            cx + hx, cy - hy, fz, cx - hx, cy + hy, fz,
+          );
+          for (let k = 0; k < 8; k++) rimCol.push(0.96, 0.78, 0.32);
+        }
+      });
+
+      prismMesh.instanceMatrix.needsUpdate = true;
+      if (prismMesh.instanceColor) prismMesh.instanceColor.needsUpdate = true;
+      scene.add(prismMesh);
+      api.prismMesh = prismMesh;
+
+      const rimGeo = new THREE.BufferGeometry();
+      rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+      rimGeo.setAttribute('color', new THREE.Float32BufferAttribute(rimCol, 3));
+      const rimLines = new THREE.LineSegments(
+        rimGeo,
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: layoutMode === 'tensor-cube' ? 0.22 : 0.82 }),
+      );
+      rimLines.frustumCulled = false;
+      scene.add(rimLines);
+      api.prismRimLines = rimLines;
+    }
+
+    // 2. Invisible proxy hitboxes for instant click/hover selection
     if (sceneData.volumes.length > 0) {
       const proxyGeo = new THREE.BoxGeometry(1, 1, 1);
       const proxyMat = new THREE.MeshBasicMaterial({
@@ -965,15 +1079,19 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       conduitGroup.add(new THREE.LineSegments(lineGeo, lineMat));
     }
 
-    // 4B. Distinct vertically stacked horizontal architectural plates in 'exploded' mode
+    // 4B. Vertically stacked horizontal architectural PBR layer decks (both Stack and Explode modes)
     if (sceneData.plateFrames.length > 0) {
       for (const pf of sceneData.plateFrames) {
-        // Translucent dark-glass CAD plate deck rendered behind glyphs (zero washout)
+        // Lit translucent PBR glass deck rendered beneath tensor prisms and glyphs
         const plateGeo = new THREE.PlaneGeometry(pf.width, pf.depth);
-        const plateMat = new THREE.MeshBasicMaterial({
-          color: pf.isHighlight ? 0x0c2438 : 0x0b1220,
+        const plateMat = new THREE.MeshStandardMaterial({
+          color: pf.isHighlight ? 0x173c5e : 0x121e33,
+          emissive: new THREE.Color(pf.isHighlight ? 0x0b2c44 : 0x091324),
+          emissiveIntensity: pf.isHighlight ? 0.55 : 0.32,
+          roughness: 0.44,
+          metalness: 0.34,
           transparent: true,
-          opacity: pf.isHighlight ? 0.14 : 0.08,
+          opacity: pf.isHighlight ? 0.44 : 0.28,
           depthWrite: false,
           side: THREE.DoubleSide,
           polygonOffset: true,
@@ -986,7 +1104,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         plateMesh.position.set(0, pf.y, 0);
         plateGroup.add(plateMesh);
 
-        // Crisp glowing perimeter rim + subtle central spine crosshair on each horizontal plate
+        // Crisp glowing perimeter rim + physical storage lane dividers separating Attention, Norm, and FFN storage
         const hw = pf.width * 0.5;
         const hd = pf.depth * 0.5;
         const rimPts = [
@@ -998,15 +1116,22 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           new THREE.Vector3(-hw, pf.y + 0.01, hd),
           new THREE.Vector3(-hw, pf.y + 0.01, hd),
           new THREE.Vector3(-hw, pf.y + 0.01, -hd),
-          // Internal horizontal section divider separating Attention front deck from FFN back deck
-          new THREE.Vector3(-hw, pf.y + 0.01, 0.35),
-          new THREE.Vector3(hw, pf.y + 0.01, 0.35),
         ];
+        if (pf.hasRoleLanes) {
+          const zAttnDiv = pf.attnDividerZ ?? 1.05;
+          const zFfnDiv = pf.ffnDividerZ ?? -0.95;
+          rimPts.push(
+            new THREE.Vector3(-hw, pf.y + 0.01, zAttnDiv),
+            new THREE.Vector3(hw, pf.y + 0.01, zAttnDiv),
+            new THREE.Vector3(-hw, pf.y + 0.01, zFfnDiv),
+            new THREE.Vector3(hw, pf.y + 0.01, zFfnDiv),
+          );
+        }
         const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
         const rimMat = new THREE.LineBasicMaterial({
           color: pf.accentHex,
           transparent: true,
-          opacity: pf.isHighlight ? 0.85 : 0.48,
+          opacity: pf.isHighlight ? 0.92 : 0.62,
         });
         plateGroup.add(new THREE.LineSegments(rimGeo, rimMat));
         api.plateEntries.push({
@@ -1152,16 +1277,45 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         }
       }
 
-      // C. Toggle material color & opacity on ONLY changed exploded plate meshes
+      // B2. In-place instanceColor update on ONLY previous and newly selected PBR prism instances
+      if (api.prismMesh) {
+        let prismDirty = false;
+        if (api.selectedPrismName && api.selectedPrismName !== selectedTensorName) {
+          const prev = api.prismInstanceByName.get(api.selectedPrismName);
+          if (prev) {
+            api.prismMesh.setColorAt(prev.instanceId, prev.baseColor);
+            prismDirty = true;
+          }
+          api.selectedPrismName = null;
+        }
+        if (selectedVol) {
+          const next = api.prismInstanceByName.get(selectedVol.tensor.name);
+          if (next) {
+            const hlColor = new THREE.Color(
+              modifiedTensorNames.has(selectedVol.tensor.name) ? 0xf59e0b : 0x2ee8fa,
+            );
+            api.prismMesh.setColorAt(next.instanceId, hlColor);
+            api.selectedPrismName = selectedVol.tensor.name;
+            prismDirty = true;
+          }
+        }
+        if (prismDirty && api.prismMesh.instanceColor) {
+          api.prismMesh.instanceColor.needsUpdate = true;
+        }
+      }
+
+      // C. Toggle material color & opacity on ONLY changed layer deck meshes
       const selectedLayerTag = selectedVol?.layerTag ?? '';
       for (const entry of api.plateEntries) {
         const shouldHighlight = Boolean(selectedLayerTag) && entry.frame.layerTag === selectedLayerTag;
         if (entry.isHighlighted !== shouldHighlight) {
           entry.isHighlighted = shouldHighlight;
-          entry.plateMat.color.setHex(shouldHighlight ? 0x0c2438 : 0x0b1220);
-          entry.plateMat.opacity = shouldHighlight ? 0.14 : 0.08;
+          entry.plateMat.color.setHex(shouldHighlight ? 0x173c5e : 0x121e33);
+          entry.plateMat.emissive.setHex(shouldHighlight ? 0x0b2c44 : 0x091324);
+          entry.plateMat.emissiveIntensity = shouldHighlight ? 0.55 : 0.32;
+          entry.plateMat.opacity = shouldHighlight ? 0.44 : 0.28;
           entry.rimMat.color.setHex(shouldHighlight ? 0x22d3ee : entry.frame.baseAccentHex);
-          entry.rimMat.opacity = shouldHighlight ? 0.85 : 0.48;
+          entry.rimMat.opacity = shouldHighlight ? 0.92 : 0.62;
         }
       }
 

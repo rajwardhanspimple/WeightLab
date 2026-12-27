@@ -45,6 +45,10 @@ export interface TensorVolumeBox {
   elemStartOffset: number;
   elemStride: number;
   gridDims: [number, number, number];
+  /** Unselected base RGB (0..255) for PBR tensor prism and rim tinting (role, RMS magnitude, dtype, or modified amber). */
+  prismRgb: [number, number, number];
+  /** Honest 0..1 activity metric derived from actual resolved tensor RMS and observed glyph density. */
+  dataActivity: number;
 }
 
 export interface LayerLabelAnchor {
@@ -67,6 +71,12 @@ export interface ExplodedPlateFrame {
   isHighlight: boolean;
   accentHex: number;
   baseAccentHex: number;
+  /** True when the layer deck separates Attention, Norm, and FFN storage lanes. */
+  hasRoleLanes?: boolean;
+  /** Z coordinate dividing Attention front lane from Norm center lane. */
+  attnDividerZ?: number;
+  /** Z coordinate dividing Norm center lane from FFN back lane. */
+  ffnDividerZ?: number;
 }
 
 export interface Binary3DSceneData {
@@ -119,24 +129,40 @@ export interface Binary3DSceneData {
   };
 }
 
+// Six distinct high-contrast hue families aligned with BinaryStack lane separation:
+// Embedding (orange), Attention (cyan/sky), Norm (warm gold), FFN (vivid emerald), Output (violet), MoE Router (rose)
 const ROLE_RGB: Record<string, [number, number, number]> = {
-  embedding: [56, 189, 248], // sky-400
-  attn_q: [6, 206, 232], // cyan-400
-  attn_k: [14, 165, 233], // sky-500
-  attn_v: [34, 211, 238], // cyan-300
-  attn_output: [129, 140, 248], // indigo-400
-  attn_q_norm: [186, 230, 253], // sky-200
-  attn_k_norm: [186, 230, 253], // sky-200
-  ffn_router: [251, 191, 36], // amber-400 (MoE Top-K router)
+  embedding: [251, 113, 48], // vivid coral-orange
+  attn_q: [34, 211, 238], // electric cyan-400
+  attn_k: [56, 189, 248], // sky-400
+  attn_v: [6, 228, 212], // bright aqua
+  attn_output: [96, 165, 250], // blue-400
+  attn_q_norm: [165, 243, 252], // pale cyan-200
+  attn_k_norm: [165, 243, 252], // pale cyan-200
+  ffn_router: [244, 114, 182], // rose-magenta (MoE Top-K router)
   ffn_gate: [52, 211, 153], // emerald-400
-  ffn_up: [16, 185, 129], // emerald-500
-  ffn_down: [20, 184, 166], // teal-500
-  attn_norm: [168, 185, 208], // slate-300
-  ffn_norm: [168, 185, 208],
-  output_norm: [168, 185, 208],
-  output: [167, 139, 250], // violet-400
-  other: [96, 174, 212],
+  ffn_up: [34, 229, 136], // vivid mint-emerald
+  ffn_down: [74, 222, 128], // green-400
+  attn_norm: [250, 220, 92], // bright warm gold
+  ffn_norm: [245, 212, 82], // warm gold
+  output_norm: [253, 232, 128], // bright champagne gold
+  output: [192, 132, 252], // vivid violet-400
+  other: [148, 163, 184], // clean slate-400
 };
+
+function getGlyphLuminanceParams(isExploded: boolean): {
+  brightBase: number;
+  brightGain: number;
+  dimBase: number;
+  dimGain: number;
+} {
+  return {
+    brightBase: isExploded ? 0.88 : 0.82,
+    brightGain: isExploded ? 0.42 : 0.44,
+    dimBase: isExploded ? 0.48 : 0.44,
+    dimGain: isExploded ? 0.26 : 0.24,
+  };
+}
 
 
 function getHeaderBytesForDtype(dtype: string): {
@@ -577,6 +603,8 @@ export function buildBinary3DSceneData(params: {
         elemStartOffset: 0,
         elemStride: 1,
         gridDims: [64, rowsPerSlice, slices],
+        prismRgb: getBaseColorForTensor(target, rms, maxRms, false, isModified, colorMode, colormap),
+        dataActivity: Math.min(1, rms / Math.max(maxRms, 1e-4)),
       });
 
       labels.push({
@@ -708,6 +736,8 @@ export function buildBinary3DSceneData(params: {
       elemStartOffset: 0,
       elemStride: stride,
       gridDims: [nx, ny, nz],
+      prismRgb: getBaseColorForTensor(target, rms, maxRms, false, isModified, colorMode, colormap),
+      dataActivity: Math.min(1, rms / Math.max(maxRms, 1e-4)),
     });
     labels.push({
       text: `${target.name} · ${isHex ? 'HEX' : 'WEIGHT MAGNITUDE'} [${target.logicalShape.join('×')}]`,
@@ -839,28 +869,45 @@ export function buildBinary3DSceneData(params: {
       const isLayerSelected = highlightSelection && list.some((t) => t.name === selectedTensorName);
       const layerParams = list.reduce((acc, item) => acc + item.elementCount, 0);
 
-      if (isExploded) {
-        const baseAccentHex =
-          layerKey === 'global-embedding' || layerKey === 'global-output-norm'
-            ? 0xa78bfa
-            : 0x334155;
-        const accentHex = isLayerSelected ? 0x22d3ee : baseAccentHex;
-        plateFrames.push({
-          layerTag,
-          y: y - 0.14,
-          width: plateW,
-          depth: plateD,
-          tensorCount: list.length,
-          weightCount: layerParams,
-          isHighlight: isLayerSelected,
-          accentHex,
-          baseAccentHex,
-        });
-      }
-
       const attnList=list.filter(t=>identities.get(t.name)?.role==='Attention');
       const ffnList=list.filter(t=>['Feedforward','Router','Expert','Shared expert projection','Shared gate'].includes(identities.get(t.name)?.role??'Other'));
       const spineList = list.filter((t) => !attnList.includes(t) && !ffnList.includes(t));
+
+      const hasRoleLanes = attnList.length > 0 || ffnList.length > 0;
+      const zScale = isExploded ? Math.max(0.92, Math.min(1.25, spread)) : spread;
+      const zAttn = (isExploded ? 2.75 : 2.85) * zScale;
+      const zFfn = (isExploded ? -2.45 : -2.95) * zScale;
+      const maxLayerVolH = isExploded
+        ? 0.12
+        : list.reduce((maxH, t) => {
+            const isNorm = t.role.includes('norm') || t.logicalShape.length === 1;
+            const isLargeFfn = t.elementCount >= 12000;
+            const isEmbdOrOut = t.role === 'embedding' || t.role === 'output';
+            const vh = (isNorm ? 0.24 : isEmbdOrOut ? 1.15 : isLargeFfn ? 1.42 : 0.92) * stackHeightScale;
+            return vh > maxH ? vh : maxH;
+          }, 0.24 * stackHeightScale);
+
+      const baseAccentHex =
+        layerKey === 'global-embedding'
+          ? 0xfb923c
+          : layerKey === 'global-output-norm'
+            ? 0xc084fc
+            : 0x3b6088;
+      const accentHex = isLayerSelected ? 0x22d3ee : baseAccentHex;
+      plateFrames.push({
+        layerTag,
+        y: isExploded ? y - 0.14 : y - maxLayerVolH * 0.5 - 0.06,
+        width: plateW,
+        depth: plateD,
+        tensorCount: list.length,
+        weightCount: layerParams,
+        isHighlight: isLayerSelected,
+        accentHex,
+        baseAccentHex,
+        hasRoleLanes,
+        attnDividerZ: hasRoleLanes ? (isExploded ? 0.95 : 1.15) * zScale : undefined,
+        ffnDividerZ: hasRoleLanes ? (isExploded ? -0.35 : -1.05) * zScale : undefined,
+      });
 
       const scheduleRow = (items: TensorRecord[], zPos: number, xOffset: number, baseSpacing: number) => {
         const rawSpacing = baseSpacing * (isExploded ? Math.max(0.95, Math.min(1.25, spread)) : spread);
@@ -931,9 +978,7 @@ export function buildBinary3DSceneData(params: {
         });
       };
 
-      const zAttn = (isExploded ? 2.75 : 2.85) * (isExploded ? Math.max(0.92, Math.min(1.25, spread)) : spread);
-      const zFfn = (isExploded ? -2.45 : -2.95) * (isExploded ? Math.max(0.92, Math.min(1.25, spread)) : spread);
-      if (attnList.length > 0 || ffnList.length > 0) {
+      if (hasRoleLanes) {
         if (attnList.length > 0) scheduleRow(attnList, zAttn, 0, isExploded ? 3.85 : 3.05);
         if (spineList.length > 0) scheduleRow(spineList, isExploded ? 0.35 : 0, 0, isExploded ? 3.4 : 2.55);
         if (ffnList.length > 0) scheduleRow(ffnList, zFfn, 0, isExploded ? 5.15 : 3.85);
@@ -1107,11 +1152,11 @@ export function buildBinary3DSceneData(params: {
     const dz = nz > 1 ? volD / (nz - 1) : 0;
     const minPitch = Math.min(dx || 0.18, dy || 0.18, dz || 0.18);
     const unselectedBaseScale = isExploded
-      ? Math.max(0.115, Math.min(0.185, Math.min(dx || 0.15, dz || 0.15) * 1.85))
-      : Math.max(0.068, Math.min(0.155, minPitch * 0.9));
+      ? Math.max(0.12, Math.min(0.19, Math.min(dx || 0.15, dz || 0.15) * 1.85))
+      : Math.max(0.095, Math.min(0.185, minPitch * 1.15));
     const selectedBaseScale = isExploded
-      ? Math.max(0.115, Math.min(0.185, Math.min(dx || 0.15, dz || 0.15) * 2.1))
-      : Math.max(0.068, Math.min(0.155, minPitch * 1.02));
+      ? Math.max(0.12, Math.min(0.19, Math.min(dx || 0.15, dz || 0.15) * 2.1))
+      : Math.max(0.105, Math.min(0.2, minPitch * 1.28));
     const baseScale = isSelected ? selectedBaseScale : unselectedBaseScale;
     const reliefAmp = isExploded ? 0.62 : Math.min(0.085, (dy || 0.1) * 0.42);
     const elemStride =
@@ -1134,12 +1179,11 @@ export function buildBinary3DSceneData(params: {
     const baseB = baseRgb[2];
 
     const glyphModeCode = glyphMode === 'bits' ? 0 : glyphMode === 'hex' ? 1 : 2;
-    const brightBase = isExploded ? 0.82 : 0.62;
-    const brightGain = isExploded ? 0.48 : 0.52;
-    const dimBase = isExploded ? 0.42 : 0.24;
-    const dimGain = isExploded ? 0.28 : 0.16;
+    const { brightBase, brightGain, dimBase, dimGain } = getGlyphLuminanceParams(isExploded);
 
     const startCursor = cursor;
+    let brightGlyphCount = 0;
+    let nonZeroGlyphCount = 0;
     for (let i = 0; i < targetCount; i++) {
       let elemIdx = elemStride === 1 ? elemStartOffset + i : Math.floor(i * elemStride);
       if (elemIdx > maxElemIdx) continue;
@@ -1235,6 +1279,8 @@ export function buildBinary3DSceneData(params: {
           ? baseScale * 0.65
           : baseScale * (isBright ? 0.92 + magNorm * 0.3 : 0.78 + magNorm * 0.16);
 
+      if (isBright) brightGlyphCount++;
+      if (!isZeroed) nonZeroGlyphCount++;
       const p3 = cursor * 3;
       const p2 = cursor * 2;
       positions[p3] = x;
@@ -1253,6 +1299,12 @@ export function buildBinary3DSceneData(params: {
     const boxD = volD + 0.18;
     appendCornerTicks(cornerTickPoints, cx, cy, cz, boxW, boxH, boxD);
 
+    const emittedGlyphs = cursor - startCursor;
+    const rmsNorm = Math.min(1, rms / Math.max(maxRms, 1e-4));
+    const observedDensity = emittedGlyphs > 0 ? (brightGlyphCount * 0.65 + nonZeroGlyphCount * 0.35) / emittedGlyphs : 0;
+    const dataActivity = emittedGlyphs > 0 ? Math.min(1, rmsNorm * 0.55 + observedDensity * 0.45) : 0;
+    const prismRgb = getBaseColorForTensor(tensor, rms, maxRms, false, isModified, colorMode, colormap);
+
     volumes.push({
       tensor,
       center: [cx, cy, cz],
@@ -1261,12 +1313,14 @@ export function buildBinary3DSceneData(params: {
       layerTag,
       ...sourceEvidence(tensor,bytes,isDerived),
       glyphStart: startCursor,
-      glyphCount: cursor - startCursor,
+      glyphCount: emittedGlyphs,
       baseScale: unselectedBaseScale,
       selectedScale: selectedBaseScale,
       elemStartOffset,
       elemStride,
       gridDims,
+      prismRgb,
+      dataActivity,
     });
   }
 
@@ -1475,10 +1529,7 @@ export function patchBinary3DGlyphSelection(params: {
 
   const isExploded = layoutMode === 'exploded';
   const glyphModeCode = glyphMode === 'bits' ? 0 : glyphMode === 'hex' ? 1 : 2;
-  const brightBase = isExploded ? 0.82 : 0.62;
-  const brightGain = isExploded ? 0.48 : 0.52;
-  const dimBase = isExploded ? 0.42 : 0.24;
-  const dimGain = isExploded ? 0.28 : 0.16;
+  const { brightBase, brightGain, dimBase, dimGain } = getGlyphLuminanceParams(isExploded);
 
   const scaleRatio = baseScale > 0 ? selectedScale / baseScale : 1;
   const applyCyanTint = !isModified && glyphModeCode !== 2;
