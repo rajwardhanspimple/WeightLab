@@ -10378,8 +10378,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 4521,
-          "sha": "e09935de11c9f0b055e213f3f48ae2d3cfe6c51f"
+          "size": 4553,
+          "sha": "d46aac051a12bba79f72886a749cb72e05a3178f"
         }
       ]
     },
@@ -12420,8 +12420,8 @@
     {
       "path": "src/components/BinaryStack.tsx",
       "mode": "100644",
-      "size": 19468,
-      "sha": "13d48ad77056ee727b768ec3c2cc8e00efcd26fe"
+      "size": 20250,
+      "sha": "f12d5166011a0a87547e7901759efb543fd16326"
     },
     {
       "path": "src/components/ExpertEvidenceWorkspace.tsx",
@@ -12462,14 +12462,14 @@
     {
       "path": "src/core/binaryStack.test.ts",
       "mode": "100644",
-      "size": 1297,
-      "sha": "5ed20e641506a2580b26818976c678798074f795"
+      "size": 4816,
+      "sha": "c676666049a9a3e477a94b87daa9e9861e505828"
     },
     {
       "path": "src/core/binaryStack.ts",
       "mode": "100644",
-      "size": 1378,
-      "sha": "60b48cc089252b76881a5b14d87e5ba125509598"
+      "size": 2458,
+      "sha": "815b89a2b0641a26455050ee606e8b0e19792d6b"
     },
     {
       "path": "src/core/byteMapPresentation.test.ts",
