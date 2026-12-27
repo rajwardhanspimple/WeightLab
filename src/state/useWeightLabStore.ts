@@ -113,6 +113,7 @@ import type {
   CrossArchAlignmentMethod,
   CrossArchDonorSummary,
   CrossArchRouterCalibrationInput,
+  ExecuteMoeStrategyOptions,
   MoEArchitectureInfo,
   MoEClipboardPayload,
   MoEExpertBinaryDiff,
@@ -2846,6 +2847,7 @@ export function useWeightLabStore() {
   const executeMoeExpertStrategy = useCallback(
     async (
       plan: CompiledExpertStrategyPlan,
+      options?: ExecuteMoeStrategyOptions,
     ): Promise<{ executedCount: number; totalBytes: number; layersTouched: number[] } | null> => {
       if (!model || !moeArchitecture || model.isReadOnly) return null;
       if (plan.operations.length === 0) {
@@ -2853,109 +2855,45 @@ export function useWeightLabStore() {
         return null;
       }
 
-      const { transplantCrossArchExpert, resolveMoEProjectionTensor, computeExpertBinaryDiff } =
-        await loadMoeEngine();
+      const { executeCompiledStrategyOperations } = await loadMoeEngine();
 
-      const beforeSlices = new Map<string, Uint8Array | undefined>();
-      const afterSlices = new Map<string, Uint8Array | undefined>();
-      const beforeMod = new Map<string, MoEExpertStatus | undefined>();
-      const afterMod = new Map<string, MoEExpertStatus | undefined>();
-
-      const nextSlices = new Map(expertSliceOverlays);
-      const nextMod = new Map(modifiedExperts);
-      const nextDiffs = new Map(expertBinaryDiffs);
-      const newTransfers: MoETransferProvenance[] = [];
-
-      const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
-      let totalBytes = 0;
-      let totalAffected = 0;
-      let maxDelta = 0;
-      let primaryTensorName = `blk.${plan.operations[0].targetLayerIndex}.ffn_gate_exps.weight`;
-      const touchedLayerSet = new Set<number>();
-
-      for (const op of plan.operations) {
-        const targetLayer = moeArchitecture.layers.find((l) => l.layerIndex === op.targetLayerIndex);
-        if (!targetLayer) continue;
-
-        const donorModel = await getOrLoadDonorModel(op.donorDemoId);
-        const result = await transplantCrossArchExpert({
-          donorModel,
-          donorLayerIndex: op.donorLayerIndex,
-          donorSlotIndex: op.donorSlotIndex,
-          targetLayer,
-          targetExpertIndex: op.targetExpertIndex,
-          alignmentMethod: op.alignmentMethod,
-          blendAlpha: op.effectiveAlpha,
-          projectionAlphas: {
-            gate: op.gateRatio,
-            up: op.upRatio,
-            down: op.downRatio,
-          },
-          rmsEnergyMatch: op.rmsEnergyMatch,
-          tiesTrimPercent: op.tiesTrimPercent,
-          expertSliceOverlays: nextSlices,
+      let execResult;
+      try {
+        execResult = await executeCompiledStrategyOperations({
+          plan,
+          moeArchitecture,
+          getOrLoadDonorModel,
+          expertSliceOverlays,
+          modifiedExperts,
+          expertBinaryDiffs,
           layerBinaryOverrides,
           rawOverlays,
+          seqRefCurrent: seqRef.current,
+          options,
         });
-
-        const opProjections: MoEProjectionKey[] = result.nextProjectionBytes.router
-          ? ['gate', 'up', 'down', 'router']
-          : projections;
-        for (const proj of opProjections) {
-          const bytes = result.nextProjectionBytes[proj];
-          const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
-          if (!bytes || !res) continue;
-          if (proj !== 'router') {
-            primaryTensorName = res.tensor.name;
-          }
-          const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
-          if (!beforeSlices.has(sliceKey)) {
-            beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
-          }
-          afterSlices.set(sliceKey, bytes);
-          nextSlices.set(sliceKey, bytes);
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          showToast('warn', `Strategy "${plan.strategyName}" cancelled.`);
+          return null;
         }
-
-        const eid = makeExpertIdKey(op.targetLayerIndex, op.targetExpertIndex);
-        if (!beforeMod.has(eid)) {
-          beforeMod.set(eid, modifiedExperts.get(eid));
-        }
-        afterMod.set(eid, 'cross_arch_mixed');
-        nextMod.set(eid, 'cross_arch_mixed');
-
-        const diff = await computeExpertBinaryDiff(
-          targetLayer,
-          op.targetExpertIndex,
-          'cross_arch_mixed',
-          nextSlices,
-          layerBinaryOverrides,
-          rawOverlays,
-        );
-        nextDiffs.set(eid, diff);
-
-        newTransfers.push({
-          id: `tr_strat_${Date.now()}_${seqRef.current}_${op.targetLayerIndex}_${op.targetExpertIndex}`,
-          kind: 'cross_arch_mix',
-          sourceModelFileName: donorModel.fileName,
-          sourceArch: donorModel.arch,
-          sourceLayerIndex: op.donorLayerIndex,
-          sourceSlotIndex: op.donorSlotIndex,
-          targetLayerIndex: op.targetLayerIndex,
-          targetExpertIndex: op.targetExpertIndex,
-          alignmentMethod: op.alignmentMethod,
-          blendAlpha: op.effectiveAlpha,
-          projections,
-          byteLength: result.totalBytes,
-          sha256: result.combinedSha256,
-          validated: true,
-          recordedAt: Date.now(),
-        });
-
-        totalBytes += result.totalBytes;
-        totalAffected += result.affectedCount;
-        if (result.maxAbsDelta > maxDelta) maxDelta = result.maxAbsDelta;
-        touchedLayerSet.add(op.targetLayerIndex);
+        throw err;
       }
+
+      const {
+        beforeSlices,
+        afterSlices,
+        beforeMod,
+        afterMod,
+        nextSlices,
+        nextMod,
+        nextDiffs,
+        newTransfers,
+        totalBytes,
+        totalAffected,
+        maxDelta,
+        primaryTensorName,
+        layersTouched,
+      } = execResult;
 
       const beforeDiffs = new Map<string, unknown>();
       const afterDiffs = new Map<string, unknown>();
@@ -2973,7 +2911,6 @@ export function useWeightLabStore() {
       setLastMoeWmapValidation(null);
       setHydrationRevision((r) => r + 1);
 
-      const layersTouched = Array.from(touchedLayerSet).sort((a, b) => a - b);
       pushJournal({
         tensorName: primaryTensorName,
         editMode: 'moe_paste',
