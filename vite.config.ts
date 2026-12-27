@@ -33,6 +33,9 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    worker: {
+      format: 'es' as const,
+    },
     build: {
       rolldownOptions: {
         output: {
@@ -41,6 +44,24 @@ export default defineConfig(() => {
               {name: 'vendor-three', test: /node_modules[\\/]three[\\/]/, priority: 30},
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
+              {
+                name: 'moe-analytics',
+                test: /src[\\/]core[\\/](moeHealthEngine|expertEvaluator|expertStrategy|expertProfile|hopeSolver|byotTelemetry|computeKernels)\.ts$/,
+                includeDependenciesRecursively: false,
+                priority: 5,
+              },
+              {
+                name: 'lazy-workspaces',
+                test: /src[\\/]components[\\/](AblationWorkspace|DiffMergeWorkspace|GradientsWorkspace|PhysicalMoEWorkspace|ArchitectureGraph|EncodingLegend)\.tsx$/,
+                includeDependenciesRecursively: false,
+                priority: 4,
+              },
+              {
+                name: 'lazy-3d-lenses',
+                test: /src[\\/](components[\\/](Scene3DHeightmap|Scene3DTensorEditor|Scene3DNeurons)|core[\\/](binary3DLayout|tensorEditor3DLayout))\.(ts|tsx)$/,
+                includeDependenciesRecursively: false,
+                priority: 3,
+              },
             ],
           },
         },

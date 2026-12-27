@@ -184,6 +184,38 @@ export function useWeightLabStore() {
   >(null);
   const loadSeqRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
+  const klEvalAbortRef = useRef<AbortController | null>(null);
+  const deepHealthAbortRef = useRef<AbortController | null>(null);
+  const exportVerifyAbortRef = useRef<AbortController | null>(null);
+
+  const cancelMoeLayerKL = useCallback(() => {
+    if (klEvalAbortRef.current) {
+      klEvalAbortRef.current.abort();
+      klEvalAbortRef.current = null;
+    }
+  }, []);
+
+  const cancelMoeLayerDeepHealth = useCallback(() => {
+    if (deepHealthAbortRef.current) {
+      deepHealthAbortRef.current.abort();
+      deepHealthAbortRef.current = null;
+    }
+  }, []);
+
+  const cancelExportVerification = useCallback(() => {
+    if (exportVerifyAbortRef.current) {
+      exportVerifyAbortRef.current.abort();
+      exportVerifyAbortRef.current = null;
+    }
+  }, []);
+
+  const abortActiveCompute = useCallback(() => {
+    cancelMoeLayerKL();
+    cancelMoeLayerDeepHealth();
+    cancelExportVerification();
+  }, [cancelMoeLayerKL, cancelMoeLayerDeepHealth, cancelExportVerification]);
+
+  useEffect(() => () => abortActiveCompute(), [abortActiveCompute]);
   const [toast, setToast] = useState<{ kind: 'info' | 'success' | 'warn' | 'error'; text: string } | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('studio');
@@ -388,6 +420,7 @@ export function useWeightLabStore() {
       rawLruCacheRef.current.clear();
       rawLruBytesRef.current = 0;
       gradFloatCacheRef.current.clear();
+      abortActiveCompute();
 
       const initialWindowed = new Set<string>();
       if (preloadedRaw) {
@@ -2577,26 +2610,37 @@ export function useWeightLabStore() {
       baselineId: 'self_base' | StrategyDonorId,
     ): Promise<LayerKLEvaluationReport | null> => {
       if (!model || !moeArchitecture) return null;
-      const [baselineModel, { evaluateLayerExpertsKL }] = await Promise.all([
-        baselineId === 'self_base' ? Promise.resolve(null) : getOrLoadDonorModel(baselineId),
-        loadExpertEvaluator(),
-      ]);
-      const fixtureLabel =
-        baselineId === 'self_base'
-          ? `${model.fileName} (Original Untouched Base)`
-          : (DEMO_FIXTURES.find((f) => f.id === baselineId)?.label ?? baselineModel?.fileName ?? baselineId);
+      if (klEvalAbortRef.current) klEvalAbortRef.current.abort();
+      const controller = new AbortController();
+      klEvalAbortRef.current = controller;
+      try {
+        const [baselineModel, { evaluateLayerExpertsKL }] = await Promise.all([
+          baselineId === 'self_base' ? Promise.resolve(null) : getOrLoadDonorModel(baselineId),
+          loadExpertEvaluator(),
+        ]);
+        if (controller.signal.aborted) return null;
+        const fixtureLabel =
+          baselineId === 'self_base'
+            ? `${model.fileName} (Original Untouched Base)`
+            : (DEMO_FIXTURES.find((f) => f.id === baselineId)?.label ?? baselineModel?.fileName ?? baselineId);
 
-      return evaluateLayerExpertsKL({
-        activeModel: model,
-        moeArch: moeArchitecture,
-        layerIndex,
-        baselineModel,
-        baselineLabel: fixtureLabel,
-        modifiedExperts,
-        expertSliceOverlays,
-        layerBinaryOverrides,
-        rawOverlays,
-      });
+        return await evaluateLayerExpertsKL({
+          activeModel: model,
+          moeArch: moeArchitecture,
+          layerIndex,
+          baselineModel,
+          baselineLabel: fixtureLabel,
+          modifiedExperts,
+          expertSliceOverlays,
+          layerBinaryOverrides,
+          rawOverlays,
+          signal: controller.signal,
+        });
+      } finally {
+        if (klEvalAbortRef.current === controller) {
+          klEvalAbortRef.current = null;
+        }
+      }
     },
     [
       model,
@@ -2708,18 +2752,29 @@ export function useWeightLabStore() {
       onProgress?: (completed: number, total: number) => void,
     ): Promise<LayerDeepScanReport | null> => {
       if (!moeArchitecture || !moeHealthReport) return null;
-      const { scanLayerExpertsDeepHealth } = await loadMoeHealthEngine();
-      return scanLayerExpertsDeepHealth({
-        arch: moeArchitecture,
-        healthReport: moeHealthReport,
-        layerIndex,
-        maxExperts: model?.formatVersion === 'SafeTensors · Live HF' ? 8 : 12,
-        modifiedExperts,
-        expertSliceOverlays,
-        layerBinaryOverrides,
-        rawOverlays,
-        onProgress,
-      });
+      if (deepHealthAbortRef.current) deepHealthAbortRef.current.abort();
+      const controller = new AbortController();
+      deepHealthAbortRef.current = controller;
+      try {
+        const { scanLayerExpertsDeepHealth } = await loadMoeHealthEngine();
+        if (controller.signal.aborted) return null;
+        return await scanLayerExpertsDeepHealth({
+          arch: moeArchitecture,
+          healthReport: moeHealthReport,
+          layerIndex,
+          maxExperts: model?.formatVersion === 'SafeTensors · Live HF' ? 8 : 12,
+          modifiedExperts,
+          expertSliceOverlays,
+          layerBinaryOverrides,
+          rawOverlays,
+          onProgress,
+          signal: controller.signal,
+        });
+      } finally {
+        if (deepHealthAbortRef.current === controller) {
+          deepHealthAbortRef.current = null;
+        }
+      }
     },
     [
       model?.formatVersion,
@@ -3915,9 +3970,15 @@ export function useWeightLabStore() {
         throw new Error('.wmap files are visual pattern snapshots with zero runnable weights and cannot be exported as runnable checkpoints.');
       }
 
+      if (exportVerifyAbortRef.current) exportVerifyAbortRef.current.abort();
+      const exportController = new AbortController();
+      exportVerifyAbortRef.current = exportController;
+      const exportSignal = exportController.signal;
+
       const baseName = model.fileName.replace(/\.[^.]+$/, '');
       const outFileName = `${baseName}.patched.${targetFormat}`;
 
+      try {
       // Zero-RAM streaming export path for disk-backed multi-GB GGUF & SafeTensors checkpoints
       if (model.isDiskBacked) {
         if (targetFormat === 'npy') {
@@ -3951,6 +4012,8 @@ export function useWeightLabStore() {
             new Set(promotedDtypes.keys()),
             hasAnyNonFinite,
             allowNonFinite,
+            undefined,
+            exportSignal,
           );
           const copy = new Uint8Array(npyBytes.byteLength);
           copy.set(npyBytes);
@@ -4163,6 +4226,7 @@ export function useWeightLabStore() {
           hasAnyNonFinite,
           allowNonFinite,
           metadataState,
+          exportSignal,
         );
 
         return {
@@ -4288,6 +4352,7 @@ export function useWeightLabStore() {
         hasAnyNonFinite,
         allowNonFinite,
         metadataState,
+        exportSignal,
       );
 
       const copy = new Uint8Array(exportedBytes.byteLength);
@@ -4300,6 +4365,11 @@ export function useWeightLabStore() {
         report,
         isStreamingExport: false,
       };
+      } finally {
+        if (exportVerifyAbortRef.current === exportController) {
+          exportVerifyAbortRef.current = null;
+        }
+      }
     },
     [
       model,
@@ -4422,11 +4492,13 @@ export function useWeightLabStore() {
     loadCrossArchDonorSummary,
     mixCrossArchExpert,
     evaluateMoeLayerKL,
+    cancelMoeLayerKL,
     evaluateMoeCrossLayerKLTrend,
     checkMoeStructuralCompatibility,
     generateMoeSwapConfidence,
     inspectMoeExpertDeepHealth,
     scanMoeLayerDeepHealth,
+    cancelMoeLayerDeepHealth,
     buildMoeLayerAlignmentMap,
     evaluateMoeAlignedLayerExperts,
     executeMoeExpertStrategy,
@@ -4462,6 +4534,7 @@ export function useWeightLabStore() {
     redo,
     revertTensor,
     buildVerifiedExport,
+    cancelExportVerification,
     generateWmapSnapshot,
     showToast,
   };

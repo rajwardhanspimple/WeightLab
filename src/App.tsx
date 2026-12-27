@@ -193,6 +193,7 @@ function AppShell() {
     redo,
     revertTensor,
     buildVerifiedExport,
+    cancelExportVerification,
     generateWmapSnapshot,
     loadWmapBytesStandalone,
   } = store;
@@ -901,6 +902,7 @@ function AppShell() {
             hasAnyNonFinite={hasAnyNonFinite}
             getResolvedFloats={getResolvedFloats}
             onBuildVerifiedExport={buildVerifiedExport}
+            onCancelExportVerification={cancelExportVerification}
             onGenerateWmap={generateWmapSnapshot}
             onLoadWmapStandalone={loadWmapBytesStandalone}
           />

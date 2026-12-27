@@ -1,3 +1,4 @@
+import { runComputeTask, throwIfAborted } from './computeWorkerPool';
 import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
 import { equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
 import { decodeTensorBytesToFloat32 } from './quantCodecs';
@@ -732,9 +733,11 @@ export function mergeTensorArrays(a: Float32Array, b: Float32Array, method: Merg
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
+  const input: BufferSource =
+    typeof SharedArrayBuffer !== 'undefined' && bytes.buffer instanceof SharedArrayBuffer
+      ? bytes.slice()
+      : (bytes as Uint8Array<ArrayBuffer>);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', input);
   return new Uint8Array(digest);
 }
 
@@ -743,6 +746,15 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(digest)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+async function hashTensorBytesOffThread(bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
+  return runComputeTask<string>(
+    { type: 'hashBytesHex', bytes },
+    () => (typeof globalThis.crypto?.subtle?.digest === 'function' ? sha256Hex(bytes) : sha256BytesHex(bytes)),
+    { signal },
+  );
 }
 
 /** Same-format GGUF export compares every key, value and type, not only tensor hashes.
@@ -820,7 +832,9 @@ export async function verifyExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
@@ -904,65 +918,82 @@ export async function verifyExportIntegrity(
   let modifiedIntegrityPassed = true;
 
   const sameFormat = originalModel.format === targetFormat;
+  const HASH_BATCH = 4;
 
-  for (const orig of originalModel.tensors) {
-    const exp = reparsedMap.get(orig.name);
-    if (!exp) {
-      if (targetFormat !== 'npy') {
-        modifiedIntegrityPassed = false;
-        tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: 'present', sha256After: 'missing' });
+  for (let i = 0; i < originalModel.tensors.length; i += HASH_BATCH) {
+    throwIfAborted(signal);
+    const batch = originalModel.tensors.slice(i, i + HASH_BATCH);
+    const hashedBatch = await Promise.all(
+      batch.map(async (orig) => {
+        const exp = reparsedMap.get(orig.name);
+        if (!exp || !orig.rawBytes || !exp.rawBytes) {
+          return { orig, exp, beforeHash: '', afterHash: '' };
+        }
+        const [beforeHash, afterHash] = await Promise.all([
+          hashTensorBytesOffThread(orig.rawBytes, signal),
+          hashTensorBytesOffThread(exp.rawBytes, signal),
+        ]);
+        return { orig, exp, beforeHash, afterHash };
+      }),
+    );
+    throwIfAborted(signal);
+
+    for (const { orig, exp, beforeHash, afterHash } of hashedBatch) {
+      if (!exp) {
+        if (targetFormat !== 'npy') {
+          modifiedIntegrityPassed = false;
+          tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: 'present', sha256After: 'missing' });
+        }
+        continue;
       }
-      continue;
-    }
-    if (!orig.rawBytes || !exp.rawBytes) continue;
-    const beforeHash = sha256BytesHex(orig.rawBytes);
-    const afterHash = sha256BytesHex(exp.rawBytes);
+      if (!orig.rawBytes || !exp.rawBytes) continue;
 
-    if (promotedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'promoted' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else if (modifiedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'modified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else {
-      untouchedTensorCount++;
-      let matched = false;
-      if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
-        matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
-      } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
-        // Cross-format with dtype promotion/re-encoding: verify decoded float parity
-        const aVals = decodeTensorBytesToFloat32(orig.rawBytes, orig.dtype, orig.elementCount);
-        const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
-        matched = aVals.length === bVals.length;
-        for (let i = 0; matched && i < aVals.length; i++) {
-          const av = aVals[i];
-          const bv = bVals[i];
-          if (Number.isNaN(av) !== Number.isNaN(bv)) {
-            matched = false;
-          } else if (Number.isFinite(av) && Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
-            matched = false;
+      if (promotedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'promoted' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else if (modifiedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'modified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else {
+        untouchedTensorCount++;
+        let matched = false;
+        if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
+          matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
+        } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
+          // Cross-format with dtype promotion/re-encoding: verify decoded float parity
+          const aVals = decodeTensorBytesToFloat32(orig.rawBytes, orig.dtype, orig.elementCount);
+          const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
+          matched = aVals.length === bVals.length;
+          for (let j = 0; matched && j < aVals.length; j++) {
+            const av = aVals[j];
+            const bv = bVals[j];
+            if (Number.isNaN(av) !== Number.isNaN(bv)) {
+              matched = false;
+            } else if (Number.isFinite(av) && Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
+              matched = false;
+            }
           }
         }
+        if (matched) verifiedUntouchedCount++;
+        tensorDigests.push({
+          name: orig.name,
+          status: matched ? 'untouched_verified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
       }
-      if (matched) verifiedUntouchedCount++;
-      tensorDigests.push({
-        name: orig.name,
-        status: matched ? 'untouched_verified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
     }
   }
 
@@ -1003,7 +1034,9 @@ export async function verifyStreamingExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
@@ -1126,10 +1159,12 @@ export async function verifyStreamingExportIntegrity(
 
   let sampledVerified = 0;
   for (const orig of sampled) {
+    throwIfAborted(signal);
     const exp = reparsedMap.get(orig.name);
     if (!exp) continue;
     const beforeHash = await readHeadTailHash(orig);
     const afterHash = await readHeadTailHash(exp);
+    throwIfAborted(signal);
     const matched = beforeHash !== 'unavailable' && beforeHash === afterHash && orig.byteLength === exp.byteLength;
     if (matched) sampledVerified++;
     tensorDigests.push({
@@ -1143,6 +1178,7 @@ export async function verifyStreamingExportIntegrity(
   // Record all modified / promoted tensors with byteLength validation
   let modifiedLenOk = true;
   for (const orig of originalModel.tensors) {
+    throwIfAborted(signal);
     if (!modifiedTensorNames.has(orig.name) && !promotedTensorNames.has(orig.name)) continue;
     const exp = reparsedMap.get(orig.name);
     if (!exp || exp.byteLength <= 0 || exp.elementCount !== orig.elementCount) {

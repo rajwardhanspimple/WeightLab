@@ -175,14 +175,27 @@ export async function sha256ByteSourceRange(
   start = 0,
   end = source.size,
   chunkBytes = 1024 * 1024,
+  signal?: AbortSignal,
 ): Promise<string> {
+  const checkAborted = () => {
+    if (!signal?.aborted) return;
+    const reason = signal.reason;
+    if (reason instanceof DOMException && reason.name === 'AbortError') throw reason;
+    throw new DOMException(
+      typeof reason === 'string' && reason.length > 0 ? reason : 'Operation aborted',
+      'AbortError',
+    );
+  };
+  checkAborted();
   const s = Math.max(0, Math.min(source.size, start));
   const e = Math.max(s, Math.min(source.size, end));
   const step = Math.max(4096, chunkBytes);
   const hasher = new Sha256();
   for (let pos = s; pos < e; pos += step) {
+    checkAborted();
     const chunkEnd = Math.min(e, pos + step);
     const slice = await source.readSlice(pos, chunkEnd);
+    checkAborted();
     hasher.update(slice);
   }
   return hasher.toHex();
