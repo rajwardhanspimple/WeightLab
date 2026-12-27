@@ -339,15 +339,7 @@ void MainWindow::build(){
     binary->setShortcut(QKeySequence("Alt+6"));
     connect(binary,&QPushButton::clicked,this,[this]{
         if(!model_||jobThread_)return;
-        const auto page=inspectBinaryPage(this,*model_,selectedLayer_,selectedTensor_);
-        if(page.destination.isEmpty())return;
-        runJob("Saving binary edit",[snapshot=*model_,page](const Progress&progress){
-            exportBinaryPage(snapshot,page,progress);
-        },[this,page](const QString&error){
-            if(!error.isEmpty()){fail(error,true);return;}
-            QMessageBox::information(this,"Verified copy","Saved and verified "+page.destination+
-                "\nThe original is still open. Existing bindings apply only to their original files.");
-        });
+        editBinaryPage(std::make_shared<Model>(*model_),selectedLayer_,selectedTensor_,{});
     });
     metricRow->addWidget(binary);
     focusTensor_=button("Focus tensor","mode");focusTensor_->setAccessibleName("Focus selected tensor");focusTensor_->setToolTip("Focus a tensor chosen in the hierarchy or Layer view (Alt+4). Return to the original model camera.");focusTensor_->setShortcut(QKeySequence("Alt+4"));focusTensor_->setEnabled(false);connect(focusTensor_,&QPushButton::clicked,this,[this]{chooseTensorFocus();});metricRow->addWidget(focusTensor_);focusActions_=button("Actions…","mode");focusActions_->setAccessibleName("Focused atlas local actions");focusActions_->setShortcut(QKeySequence("Ctrl+K"));connect(focusActions_,&QPushButton::clicked,this,[this]{chooseAction();});metricRow->addWidget(focusActions_);focusActions_->hide();canvasFocusButton_=button("Focus canvas","mode");canvasFocusButton_->setCheckable(true);auto*canvasShortcut=new QShortcut(QKeySequence("Alt+5"),this);canvasShortcut->setObjectName("canvasFocusShortcut");canvasShortcut->setContext(Qt::WindowShortcut);canvasShortcut->setAutoRepeat(false);connect(canvasShortcut,&QShortcut::activated,this,[this]{setCanvasFocus(!canvasFocus_);});canvasFocusButton_->setAccessibleName("Toggle full atlas focus");canvasFocusButton_->setToolTip("Maximize actual atlas (Alt+5)");connect(canvasFocusButton_,&QPushButton::clicked,this,[this]{setCanvasFocus(!canvasFocus_);});metricRow->addWidget(canvasFocusButton_);ml->addLayout(metricRow);
@@ -432,6 +424,21 @@ void MainWindow::runJob(const QString&title,std::function<void(const Progress&)>
     });jobThread_=thread;
     connect(thread,&QThread::finished,this,[this,thread,dialog,failure,finish=std::move(finish)](){jobThread_=nullptr;jobCancel_.reset();dialog->close();dialog->deleteLater();thread->deleteLater();finish(*failure);});
     thread->start();
+}
+void MainWindow::editBinaryPage(std::shared_ptr<const Model> model,int layer,int tensor,const BinaryPage&draft){
+    const auto page=inspectBinaryPage(this,*model,layer,tensor,draft);
+    if(page.destination.isEmpty())return;
+    runJob("Saving binary edit",[model,page](const Progress&progress){
+        exportBinaryPage(*model,page,progress);
+    },[this,model,layer,page](const QString&error){
+        if(!error.isEmpty()){
+            fail(error,true);
+            editBinaryPage(model,layer,page.index,page);
+            return;
+        }
+        QMessageBox::information(this,"Verified copy","Saved and verified "+page.destination+
+            "\nThe original is still open. Existing bindings apply only to their original files.");
+    });
 }
 void MainWindow::installModel(std::unique_ptr<Model> next){cancelSample();model_=std::move(next);workspacePages_->setCurrentIndex(1);workspaceHeading_->setText("Inspect architecture");bindButton_->show();exportButton_->show();paneSwitch_->setVisible(narrow_&&!canvasFocus_);regularHero_->setVisible(!narrow_);binding_.reset();fixture_=false;selectedLayer_=model_->layers.firstKey();for(int l:model_->layers.keys())if(l>=0){selectedLayer_=l;break;}selectedTensor_=-1;error_.clear();viewport_->setModel(model_.get());viewport_->setMode(ViewMode::Stack);stack_->setChecked(true);treeRebuild();renderDetails();updateStatus();annotateSelection();footer_->setText(QString("Opened %1 · %2 tensors · original unchanged").arg(model_->filename).arg(model_->tensors.size()));}
 bool MainWindow::openModel(const QString&path,bool dialog){
