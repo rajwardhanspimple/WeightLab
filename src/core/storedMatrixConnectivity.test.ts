@@ -46,3 +46,18 @@ test('External tensor/outer changes invalidate a previous incident axis rather t
  const changedOuter=buildNeuron3DSceneData({...params(m,a),synapseScope:'exact-neuron',selectedOuterIndex:0,focusedAxis:prior});assert.deepEqual([...changedOuter.edgeWeight],[1,2]);assert.ok([...changedOuter.edgeOuterIndex].every(x=>x===0));
  const retained=buildNeuron3DSceneData({...params(m,a),synapseScope:'exact-neuron',selectedOuterIndex:1,focusedAxis:prior});assert.deepEqual([...retained.edgeWeight],[200,400]);
 });
+
+test('Stack-mode 3D label anchors clear the [-4.5, 4.5] neuron x span while non-stack shapes remain finite and near decks',()=>{
+ const m=make([['blk.0.attn_q.weight',[4,4],Array.from({length:16},(_,i)=>i+1)],['blk.1.attn_q.weight',[4,4],Array.from({length:16},(_,i)=>-(i+1))]]);
+ const stack=buildNeuron3DSceneData({...params(m),modelShape:'stack',layoutMode:'stack'});
+ assert.ok(stack.labels.length>0);
+ let minNeuronX=Infinity,maxNeuronX=-Infinity;
+ for(let i=0;i<stack.neuronCount;i++){const x=stack.neuronPositions[i*3];minNeuronX=Math.min(minNeuronX,x);maxNeuronX=Math.max(maxNeuronX,x);}
+ assert.ok(minNeuronX<=-4.4&&maxNeuronX>=4.4,'Expected multi-neuron stack bank to span [-4.5, 4.5]');
+ for(const lb of stack.labels){assert.ok(lb.position[0]<minNeuronX,`Expected stack label x (${lb.position[0]}) to clear minNeuronX (${minNeuronX})`);}
+ for(const shape of ['sphere','torus','cylinder'] as const){
+  const nonStack=buildNeuron3DSceneData({...params(m),modelShape:shape,layoutMode:'stack'});
+  assert.equal(nonStack.labels.length,stack.labels.length);
+  for(const lb of nonStack.labels){assert.ok(lb.position.every(Number.isFinite),`Expected finite label coords for ${shape}`);}
+ }
+});

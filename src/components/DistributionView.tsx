@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
+import { layoutQuantileLabels } from '../core/quantileLabelLayout';
 import { TensorRecord, TensorStats } from '../core/types';
 import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 import { getNamespacedPatternId, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
@@ -42,13 +43,13 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
     return 44 + t * 536;
   };
 
-  const quantileList: { label: string; val: number; color: string }[] = [
-    { label: 'P1', val: stats.quantiles.p1, color: '#64748B' },
-    { label: 'P5', val: stats.quantiles.p5, color: '#94A3B8' },
-    { label: 'P50', val: stats.quantiles.p50, color: '#22D3EE' },
-    { label: 'P95', val: stats.quantiles.p95, color: '#94A3B8' },
-    { label: 'P99', val: stats.quantiles.p99, color: '#F59E0B' },
-  ];
+  const placedQuantiles = layoutQuantileLabels([
+    { label: 'P1', x: xForValue(stats.quantiles.p1), color: '#64748B' },
+    { label: 'P5', x: xForValue(stats.quantiles.p5), color: '#94A3B8' },
+    { label: 'P50', x: xForValue(stats.quantiles.p50), color: '#22D3EE' },
+    { label: 'P95', x: xForValue(stats.quantiles.p95), color: '#94A3B8' },
+    { label: 'P99', x: xForValue(stats.quantiles.p99), color: '#F59E0B' },
+  ]);
 
   const kurtosis = stats.excessKurtosis ?? 0;
   const outlierPct = stats.outlier4SigmaPct ?? 0;
@@ -114,27 +115,22 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
     },
   ];
 
+  const verdictMeta = {
+    critical: { cls: 'bg-[#1F0F16] border-[#F43F5E]/50', Icon: ShieldAlert, iconCls: 'text-[#F43F5E]' },
+    warn: { cls: 'bg-[#1A150B] border-[#F59E0B]/45', Icon: AlertTriangle, iconCls: 'text-[#F59E0B]' },
+    nominal: { cls: 'bg-[#0C1915] border-[#10B981]/35', Icon: CheckCircle2, iconCls: 'text-[#34D399]' },
+  }[healthVerdict.status];
+  const VerdictIcon = verdictMeta.Icon;
+
   return (
     <div className="w-full h-full overflow-y-auto bg-[#07090E] p-4 space-y-4" data-testid="distribution-view">
       {/* Tensor Weight Health Verdict Bar */}
       <div
         data-testid="tensor-health-verdict"
-        className={`rounded-md border px-3.5 py-2.5 flex items-start justify-between gap-3 ${
-          healthVerdict.status ==='critical'
-            ? 'bg-[#1F0F16] border-[#F43F5E]/50'
-            : healthVerdict.status === 'warn'
-              ? 'bg-[#1A150B] border-[#F59E0B]/45'
-              : 'bg-[#0C1915] border-[#10B981]/35'
-        }`}
+        className={`rounded-md border px-3.5 py-2.5 flex items-start justify-between gap-3 ${verdictMeta.cls}`}
       >
         <div className="flex items-start gap-2.5 min-w-0">
-          {healthVerdict.status === 'critical' ? (
-            <ShieldAlert className="w-4 h-4 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
-          ) : healthVerdict.status === 'warn' ? (
-            <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
-          )}
+          <VerdictIcon className={`w-4 h-4 ${verdictMeta.iconCls} shrink-0 mt-0.5`} aria-hidden="true" />
           <div className="min-w-0">
             <div className="text-xs font-mono font-semibold text-[#F8FAFC]">{healthVerdict.label}</div>
             <div className="text-[11px] text-[#CBD5E1] leading-snug mt-0.5">{healthVerdict.detail}</div>
@@ -157,36 +153,27 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             </p>
           </div>
           <div className="flex items-center gap-1 text-[11px] font-mono" role="group" aria-label="Histogram vertical scale">
-            <button
-              type="button"
-              aria-pressed={!logScale}
-              onClick={() => setLogScale(false)}
-              className={`px-2 py-1 rounded border cursor-pointer ${
-                !logScale
-                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                  : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
-              }`}
-            >
-              Linear
-            </button>
-            <button
-              type="button"
-              aria-pressed={logScale}
-              onClick={() => setLogScale(true)}
-              className={`px-2 py-1 rounded border cursor-pointer ${
-                logScale
-                  ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                  : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
-              }`}
-            >
-              Log10
-            </button>
+            {([['Linear', false], ['Log10', true]] as const).map(([label, isLog]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={logScale === isLog}
+                onClick={() => setLogScale(isLog)}
+                className={`px-2 py-1 rounded border cursor-pointer ${
+                  logScale === isLog
+                    ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
+                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
         <svg
           viewBox="0 0 600 220"
-          className="w-full h-56 block"
+          className="w-full h-56 block font-mono"
           role="img"
           aria-labelledby={histTitleId}
           aria-describedby={histDescId}
@@ -263,27 +250,24 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
           })}
 
           {/* Quantile reference lines */}
-          {quantileList.map((q) => {
-            const x = xForValue(q.val);
-            return (
-              <g key={q.label}>
-                <line x1={x} x2={x} y1={24} y2={188} stroke={q.color} strokeWidth={1} strokeDasharray="2 2" />
-                <text x={x} y={18} textAnchor="middle" fill={q.color} fontSize={9} fontFamily="JetBrains Mono, monospace">
-                  {q.label}
-                </text>
-              </g>
-            );
-          })}
+          {placedQuantiles.map((q) => (
+            <g key={q.label}>
+              <line x1={q.lineX} x2={q.lineX} y1={24} y2={188} stroke={q.color} strokeWidth={1} strokeDasharray="2 2" />
+              <text x={q.labelX} y={q.labelY} textAnchor="middle" fill={q.color} fontSize={9}>
+                {q.label}
+              </text>
+            </g>
+          ))}
 
           {/* X-axis */}
           <line x1={44} x2={580} y1={188} y2={188} stroke="#334155" strokeWidth={1} />
-          <text x={44} y={206} fill="#94A3B8" fontSize={10} fontFamily="JetBrains Mono, monospace">
+          <text x={44} y={206} fill="#94A3B8" fontSize={10}>
             {formatNumber(stats.histMin, 3)}
           </text>
-          <text x={312} y={206} textAnchor="middle" fill="#94A3B8" fontSize={10} fontFamily="JetBrains Mono, monospace">
+          <text x={312} y={206} textAnchor="middle" fill="#94A3B8" fontSize={10}>
             {formatNumber((stats.histMin + stats.histMax) / 2, 3)}
           </text>
-          <text x={580} y={206} textAnchor="end" fill="#94A3B8" fontSize={10} fontFamily="JetBrains Mono, monospace">
+          <text x={580} y={206} textAnchor="end" fill="#94A3B8" fontSize={10}>
             {formatNumber(stats.histMax, 3)}
           </text>
         </svg>
