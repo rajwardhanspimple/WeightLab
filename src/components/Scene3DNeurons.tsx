@@ -1087,7 +1087,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
       {/* Top-Right Selected Neuron Circuit Inspector */}
       {selectedNode && pathTrace && (
-        <div className="pointer-events-auto absolute top-3 right-3 z-10 w-[276px] rounded bg-[#0B0F17]/95 border border-border-subtle text-[11px] font-mono text-[#E2E8F0] shadow-xl">
+        <div className="pointer-events-auto absolute top-3 right-3 z-10 rounded bg-[#0E131D]/95 border border-border-subtle text-[11px] font-mono text-[#E2E8F0] shadow-xl" style={{ width: 276 }}>
           <div className="px-3 py-2 border-b border-border-subtle flex items-center justify-between gap-2">
             <div className="truncate">
               <div className="text-[#22D3EE] font-semibold truncate">
@@ -1191,7 +1191,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
       {/* Hover Readout */}
       {hoveredNeuron && (
-        <div className="pointer-events-none absolute bottom-14 left-3 z-10 px-2.5 py-1.5 rounded bg-[#0B0F17]/95 border border-[#06B6D4]/45 text-[11px] font-mono text-[#E2E8F0] tabular-nums">
+        <div className="pointer-events-none absolute bottom-14 left-3 z-10 px-2.5 py-1.5 rounded bg-[#0E131D]/95 border border-[#06B6D4]/45 text-[11px] font-mono text-[#E2E8F0] tabular-nums">
           <span className="text-[#22D3EE] font-semibold">
             {hoveredNeuron.layerTag} · {hoveredNeuron.bankLabel} #{hoveredNeuron.neuronIndex.toLocaleString()}
           </span>
@@ -1207,18 +1207,18 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       )}
 
       {/* Compact Collapsible Bottom Control Dock (Zero Clipping at 1440×900, Zero Backdrop-Blur) */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-20px)]">
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-24px)]">
         {!dockExpanded ? (
           <button
             type="button"
             onClick={() => setDockExpanded(true)}
-            className="px-3 py-1.5 rounded bg-[#0B0F17]/95 border border-control-border hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded bg-[#0E131D]/95 border border-control-border hover:border-[#06B6D4]/50 text-[11px] font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
           >
             <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" />
             <span>Matrix controls</span>
           </button>
         ) : (
-          <div className="px-1.5 py-1 rounded bg-[#0B0F17]/95 border border-border-subtle flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] overflow-x-auto no-scrollbar shadow-xl">
+          <div className="px-1.5 py-1 rounded bg-[#0E131D]/95 border border-border-subtle flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] overflow-x-auto no-scrollbar shadow-xl">
             {/* Layout Mode: Stack vs Exploded */}
             <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
               {([['stack', 'Stack'], ['exploded', 'Explode']] as const).map(([mode, label]) => (
