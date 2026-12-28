@@ -26,10 +26,12 @@ import { ResponsiveToolbar, ResponsiveToolbarItem } from './components/Responsiv
 import { RightInspector } from './components/RightInspector';
 import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
+import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
 import { TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
+import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
@@ -101,6 +103,8 @@ function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
+  const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
+  const missingShardsInputRef = useRef<HTMLInputElement>(null);
   // View-only panel preferences. The active model, tensor, editor selection,
   // and canvas instance remain owned by the existing Studio/store.
   const [compactStudio,setCompactStudio]=useState(()=>window.innerWidth<1180);
@@ -155,6 +159,11 @@ function AppShell() {
     heightSource,
     setHeightSource,
     modifiedTensorNames,
+    hasUnsavedEdits,
+    unsavedEditSummary,
+    pendingDiscardAction,
+    cancelPendingDiscard,
+    confirmPendingDiscard,
     promotedDtypes,
     metadataState,
     journal,
@@ -196,13 +205,24 @@ function AppShell() {
     buildVerifiedExport,
     generateWmapSnapshot,
     loadWmapBytesStandalone,
+    addMissingShards,
   } = store;
 
   const openFiles = (files: FileList) => {
-    setWorkspaceTab('studio');
-    setCompactPanel(null);
-    void store.loadLocalFiles(files);
+    void store.loadLocalFiles(files, false, () => {
+      setWorkspaceTab('studio');
+      setCompactPanel(null);
+    });
   };
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedEdits]);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
@@ -329,14 +349,13 @@ function AppShell() {
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
+      if(shouldLeaveNavigationKeyToTarget(e.defaultPrevented,e.isComposing,e.target as HTMLElement|null))return;
       if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
         if(document.querySelector('dialog[open]'))return;
         e.preventDefault();
         setCompactPanel(null);
         return;
       }
-      const t=e.target as HTMLElement|null;
-      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
@@ -566,11 +585,12 @@ function AppShell() {
         <InlineAlert
           severity="error"
           announceMode="none"
+          data-testid="model-error-banner"
           className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
-            <span className="truncate">{errorMessage}</span>
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="break-words leading-relaxed">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasRetryableLoad && (
@@ -586,6 +606,61 @@ function AppShell() {
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
               className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        </InlineAlert>
+      )}
+
+      {/* Persistent Model Warnings Banner */}
+      {model && model.warnings.length > 0 && dismissedWarningModelId !== model.id && (
+        <InlineAlert
+          severity="warning"
+          announceMode="none"
+          data-testid="model-warning-banner"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              {model.warnings.map((warning, idx) => (
+                <div key={`${idx}-${warning}`} className="break-words leading-relaxed">
+                  {warning}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {model.missingShards && model.missingShards.length > 0 && (
+              <>
+                <input
+                  hidden
+                  ref={missingShardsInputRef}
+                  type="file"
+                  multiple
+                  accept=".safetensors,.json"
+                  data-testid="add-missing-shards-input"
+                  onChange={(event) => {
+                    const files = event.currentTarget.files;
+                    if (files?.length) void addMissingShards(files);
+                    event.currentTarget.value = '';
+                  }}
+                />
+                <ActionButton
+                  variant="warning"
+                  data-testid="btn-add-missing-shards"
+                  onClick={() => missingShardsInputRef.current?.click()}
+                  className="px-2.5 text-[11px]"
+                >
+                  Add Missing Shards
+                </ActionButton>
+              </>
+            )}
+            <IconButton
+              onClick={() => setDismissedWarningModelId(model.id)}
+              aria-label="Dismiss warning"
+              className="text-[#FDE68A] hover:text-[#F8FAFC] hover:bg-[#F59E0B]/20"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </IconButton>
@@ -692,7 +767,7 @@ function AppShell() {
                   </button>
                 </nav>
                 <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
-                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-full max-w-[292px]':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
                     <LeftExplorer store={store} onPick={() => setCompactPanel(null)} />
                   </div>
                 <section
@@ -891,7 +966,7 @@ function AppShell() {
                   </TabPanel>
                 </section>
 
-                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-[min(100%,336px)] max-w-full':'shrink-0 w-[336px]'} min-h-0 focus:outline-none`}>
+                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-full max-w-[336px]':'shrink-0 w-[336px]'} min-h-0 focus:outline-none`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
@@ -935,7 +1010,16 @@ function AppShell() {
               >
                 {/* Mixture of Experts 3D & Cross-Model Binary Transfer Workspace */}
                 {workspaceTab === 'moe' && (readOnlyLocalMoE?
-                  <LocalPhysicalMoEEntry model={model} onOpenFiles={store.loadLocalFiles} onReturn={()=>setWorkspaceTab('studio')}/> :
+                  <LocalPhysicalMoEEntry
+                    model={model}
+                    onOpenFiles={store.loadLocalFiles}
+                    onReturn={()=>setWorkspaceTab('studio')}
+                    onOpenTensorInStudio={(tensorName) => {
+                      selectTensor(tensorName);
+                      setWorkspaceTab('studio');
+                      setStudioLens('3d-model');
+                    }}
+                  /> :
                   <MoEWorkspace
                     store={store}
                     onOpenExport={() => setExportOpen(true)}
@@ -1046,6 +1130,23 @@ function AppShell() {
           />
         </Suspense>
       )}
+
+      {/* Unsaved edits confirmation dialog for destructive model replacements */}
+      <UnsavedEditsDialog
+        isOpen={Boolean(pendingDiscardAction)}
+        actionDescription={pendingDiscardAction?.description ?? 'load another model'}
+        summary={unsavedEditSummary}
+        onCancel={cancelPendingDiscard}
+        onExportFirst={() => {
+          cancelPendingDiscard();
+          if (readOnlyLocalMoE) setWorkspaceTab('studio');
+          setExportOpen(true);
+        }}
+        onDiscardAndContinue={() => {
+          setExportOpen(false);
+          confirmPendingDiscard();
+        }}
+      />
 
       {/* Non-intrusive Toast notification (top on mobile to clear byte grid, bottom-right on desktop; announced via LiveAnnouncer) */}
       {toast && <AppToast toast={toast} />}

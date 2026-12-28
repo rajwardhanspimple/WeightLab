@@ -18,12 +18,19 @@ import {
   TensorStats,
 } from '../core/types';
 import { BulkOpSpec } from '../core/weightMath';
+import {
+  type BulkInputField,
+  parseStrictFiniteNumber,
+  validateBulkOpInputs,
+} from '../core/numericInputValidation';
 import {matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 import { InlineAlert } from './InlineAlert';
 import { useAnnounce } from './LiveAnnouncer';
 import { ActionButton } from './ui';
 import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip } from './ui/ToggleChip';
+import { resolveGlossaryTerm } from '../core/glossary';
+import { TermPopover } from './TermPopover';
 
 interface RightInspectorProps {
   tensor: TensorRecord | null;
@@ -80,20 +87,25 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   const [tab, setTab] = useState<InspectorTab>('binary');
   const inspectorTabs = useTabGroup();
   const [cellDraft, setCellDraft] = useState('0');
+  const [cellError, setCellError] = useState<string | null>(null);
   const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
 
   // Bulk op state
   const [bulkKind, setBulkKind] = useState<BulkOpSpec['kind']>('scale');
   const [bulkScope, setBulkScope] = useState<'slice' | 'tensor'>('tensor');
-  const [bulkFactor, setBulkFactor] = useState('1.1');
-  const [bulkDelta, setBulkDelta] = useState('0.01');
-  const [bulkClampMin, setBulkClampMin] = useState('-0.5');
-  const [bulkClampMax, setBulkClampMax] = useState('0.5');
-  const [bulkPruneThresh, setBulkPruneThresh] = useState('0.05');
-  const [bulkPrunePct, setBulkPrunePct] = useState('20');
-  const [bulkNoiseSigma, setBulkNoiseSigma] = useState('0.02');
-  const [bulkNoiseSeed, setBulkNoiseSeed] = useState('42');
-  const [bulkSetVal, setBulkSetVal] = useState('0');
+  const [bulkDrafts, setBulkDrafts] = useState<Record<BulkInputField, string>>({
+    factor: '1.1',
+    delta: '0.01',
+    clampMin: '-0.5',
+    clampMax: '0.5',
+    pruneThresh: '0.05',
+    prunePct: '20',
+    noiseSigma: '0.02',
+    noiseSeed: '42',
+    setVal: '0',
+  });
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkInvalidFields, setBulkInvalidFields] = useState<BulkInputField[]>([]);
 
   const dims = tensor ? getMatrixDims(tensor.logicalShape) : { rows: 1, cols: 1, outerDims: [] };
   const flatIdx = selectedRegion.outerIndex * dims.rows * dims.cols + selectedCell.row * dims.cols + selectedCell.col;
@@ -111,7 +123,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   useEffect(() => {
     setCellDraft(wide?(exact?.label??"Unavailable"):Number.isFinite(currentVal)?String(Number(currentVal.toFixed(6))):String(currentVal));
+    setCellError(null);
   }, [currentVal, selectedCell.row, selectedCell.col, tensor?.name]);
+
+  useEffect(() => {
+    setBulkError(null);
+    setBulkInvalidFields([]);
+  }, [tensor?.name]);
 
   useEffect(() => {
     if (!blockInspection) return;
@@ -155,33 +173,41 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   }
 
   if(tensor.wmapTile){const tile=tensor.wmapTile,r=Math.min(tile.rows-1,selectedCell.row),c=Math.min(tile.cols-1,selectedCell.col),i=r*tile.cols+c,valid=tile.patternScope?.kind!=="unavailable";return <aside id="studio-inspector" tabIndex={-1} aria-label="Tensor Inspector" data-testid="right-inspector" className="w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] p-4 text-xs text-[#94A3B8] font-mono space-y-3 overflow-auto focus:outline-none"><h2 className="text-[#F8FAFC] break-all font-mono">{tensor.name}</h2><div className="text-[#22D3EE]">DERIVED WMAP · NO ORIGINAL RAW SCALAR</div><p>{patternScopeLabel(tile)}</p><p>Tile [{r}, {c}] · {tile.rows} × {tile.cols}</p><p>Signed mean: {matrixEvidenceText(valid?valueAt(tile.signedMean,i):undefined,formatNumber)}</p><p>Absolute peak: {matrixEvidenceText(valid?valueAt(tile.absMax,i):undefined,formatNumber)}</p><p>Standard deviation: {matrixEvidenceText(valid?valueAt(tile.stdDev,i):undefined,formatNumber)}</p><p>Read-only pooled pattern; no raw bit or scalar editing.</p></aside>;}
-  const parseFiniteOr = (raw: string, fallback: number): number => {
-    const trimmed = raw.trim();
-    if (trimmed === '') return fallback;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) ? parsed : fallback;
+  const clearBulkError = () => {
+    if (bulkError !== null) setBulkError(null);
+    if (bulkInvalidFields.length > 0) setBulkInvalidFields([]);
+  };
+
+  const bulkInputProps = (field: BulkInputField) => {
+    const invalid = bulkInvalidFields.includes(field);
+    return {
+      value: bulkDrafts[field],
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = e.target.value;
+        setBulkDrafts((prev) => ({ ...prev, [field]: val }));
+        clearBulkError();
+      },
+      'aria-invalid': invalid ? ('true' as const) : undefined,
+      'aria-describedby': bulkError && invalid ? 'bulk-transform-error' : undefined,
+      className: `w-full bg-[#07090E] border rounded px-2 py-1 text-xs text-[#F8FAFC] ${
+        invalid
+          ? 'border-[#F43F5E] focus:border-[#F43F5E]'
+          : 'border-control-border hover:border-control-border-hover focus:border-[#06B6D4]'
+      }`,
+    };
   };
 
   const handleBulkApply = () => {
-    if(wide)return;
-    let op: BulkOpSpec;
-    if (bulkKind === 'scale') op = { kind: 'scale', factor: parseFiniteOr(bulkFactor, 1) };
-    else if (bulkKind === 'shift') op = { kind: 'shift', delta: parseFiniteOr(bulkDelta, 0) };
-    else if (bulkKind === 'clamp')
-      op = { kind: 'clamp', min: parseFiniteOr(bulkClampMin, -1), max: parseFiniteOr(bulkClampMax, 1) };
-    else if (bulkKind === 'prune_threshold')
-      op = { kind: 'prune_threshold', threshold: Math.abs(parseFiniteOr(bulkPruneThresh, 0)) };
-    else if (bulkKind === 'prune_percent')
-      op = { kind: 'prune_percent', percent: parseFiniteOr(bulkPrunePct, 0) };
-    else if (bulkKind === 'gaussian_noise')
-      op = {
-        kind: 'gaussian_noise',
-        sigma: Math.abs(parseFiniteOr(bulkNoiseSigma, 0.01)),
-        seed: parseFiniteOr(bulkNoiseSeed, 42),
-      };
-    else op = { kind: 'set', value: parseFiniteOr(bulkSetVal, 0) };
-
-    onRunBulkTransform(op, bulkScope);
+    if (wide) return;
+    const validation = validateBulkOpInputs({ kind: bulkKind, ...bulkDrafts });
+    if (!validation.ok) {
+      setBulkError(validation.error);
+      setBulkInvalidFields(validation.invalidFields);
+      return;
+    }
+    setBulkError(null);
+    setBulkInvalidFields([]);
+    onRunBulkTransform(validation.op, bulkScope);
   };
 
   return (
@@ -199,11 +225,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <h2 className="text-xs font-semibold text-[#F8FAFC] font-mono truncate" title={tensor.name}>
               {tensor.name}
             </h2>
-            <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
-              <span className={isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}>{resolvedDtype}</span>
-              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
+            <div className="text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span className={`inline-flex items-center gap-1 ${isPromoted ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'}`}>
+                <span>{resolvedDtype}</span>
+                {(() => {
+                  const dtypeTerm = resolveGlossaryTerm(resolvedDtype);
+                  return dtypeTerm ? <TermPopover term={dtypeTerm.id} /> : null;
+                })()}
+              </span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span>[{tensor.logicalShape.join('×')}]</span>
-              <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
+              <span className="text-text-muted" aria-hidden="true">·</span>
               <span>{formatBytes(tensor.byteLength)}</span>
             </div>
           </div>
@@ -305,12 +337,24 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               data-testid="inspector-health-strip"
               className="mt-2 flex items-center justify-between text-[10px] font-mono tabular-nums px-2 py-1 rounded bg-[#0B0F17] border border-border-subtle text-[#94A3B8]"
             >
-              <span>
-                RMS <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
-                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>κ{' '}
-                <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
-                <span className="mx-1 text-text-muted" aria-hidden="true">·</span>&gt;4σ{' '}
-                <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
+              <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <span>RMS</span>
+                  <TermPopover term="RMS" />
+                  <span className="text-[#E2E8F0]">{formatNumber(stats.rms, 3)}</span>
+                </span>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <span>κ</span>
+                  <TermPopover term="κ" />
+                  <span className={k > 6 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{k.toFixed(1)}</span>
+                </span>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <span>&gt;4σ</span>
+                  <TermPopover term=">4σ" />
+                  <span className={outPct > 0.35 ? 'text-[#FDE68A]' : 'text-[#E2E8F0]'}>{outPct.toFixed(2)}%</span>
+                </span>
               </span>
               <span className={`font-semibold ${stateColor}`}>{stateLabel}</span>
             </div>
@@ -388,7 +432,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {blockInspection && ieee754 && (
               <div className="space-y-3" data-testid="ieee754-bit-editor">
                 <div className="flex items-center justify-between text-[11px] font-mono">
-                  <h3 className="text-[#94A3B8] font-mono">IEEE-754 {resolvedDtype} Layout</h3>
+                  <h3 className="text-[#94A3B8] font-mono inline-flex items-center gap-1.5">
+                    <span>IEEE-754 {resolvedDtype} Layout</span>
+                    <TermPopover term="IEEE-754" />
+                  </h3>
                   <span className="text-[#22D3EE] tabular-nums">{ieee754.rawHex}</span>
                 </div>
 
@@ -490,8 +537,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <div className="bg-[#141B29] border border-border-subtle rounded p-2.5 text-[11px] font-mono tabular-nums space-y-1">
                   <div className="flex justify-between">
                     <span className="text-[#94A3B8]">Quant Block</span>
-                    <span className="text-[#F8FAFC]">
-                      #{blockInspection.blockIndex} ({blockInspection.dtype})
+                    <span className="text-[#F8FAFC] inline-flex items-center gap-1">
+                      <span>#{blockInspection.blockIndex} ({blockInspection.dtype})</span>
+                      {(() => {
+                        const blockTerm = resolveGlossaryTerm(blockInspection.dtype);
+                        return blockTerm ? <TermPopover term={blockTerm.id} /> : null;
+                      })()}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -538,7 +589,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         className="bg-[#141B29] border border-border-subtle rounded p-2.5 space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="text-[#F8FAFC] font-medium">{field.name}</span>
+                          <span className="text-[#F8FAFC] font-medium inline-flex items-center gap-1">
+                            <span>{field.name}</span>
+                            {(() => {
+                              const fieldTerm = resolveGlossaryTerm(field.name);
+                              return fieldTerm ? <TermPopover term={fieldTerm.id} /> : null;
+                            })()}
+                          </span>
                           <span className="text-[10px] text-text-muted">
                             {field.affectsSingleElement
                               ? '1 weight (zero bleed)'
@@ -602,24 +659,47 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   type="text"
                   disabled={isReadOnly||ownCurrent===undefined||wide}
                   value={cellDraft}
-                  onChange={(e) => setCellDraft(e.target.value)}
+                  onChange={(e) => {
+                    setCellDraft(e.target.value);
+                    if (cellError !== null) setCellError(null);
+                  }}
                   aria-label="Direct cell float value"
-                  className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
+                  aria-invalid={cellError ? 'true' : undefined}
+                  aria-describedby={cellError ? 'direct-cell-float-error' : undefined}
+                  className={`flex-1 bg-[#07090E] border rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC] ${
+                    cellError
+                      ? 'border-[#F43F5E] focus:border-[#F43F5E]'
+                      : 'border-control-border hover:border-control-border-hover focus:border-[#06B6D4]'
+                  }`}
                 />
                 <button
                   type="button"
                   disabled={isReadOnly||ownCurrent===undefined||wide}
                   onClick={() => {
-                    const v = Number(cellDraft);
-                    if (Number.isFinite(v)) {
-                      onEditSingleCellFloat(selectedCell.row, selectedCell.col, v);
+                    const res = parseStrictFiniteNumber(cellDraft, 'Cell value');
+                    if (!res.ok) {
+                      setCellError(res.error);
+                      return;
                     }
+                    setCellError(null);
+                    onEditSingleCellFloat(selectedCell.row, selectedCell.col, res.value);
                   }}
                   className="px-3 py-1.5 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40"
                 >
                   Set
                 </button>
               </div>
+              {cellError && (
+                <InlineAlert
+                  id="direct-cell-float-error"
+                  severity="error"
+                  announceMode="live"
+                  data-testid="direct-cell-float-error"
+                  className="px-2 py-1 text-[11px] font-mono"
+                >
+                  {cellError}
+                </InlineAlert>
+              )}
             </div>
 
             {/* Active Slice Coordinates */}
@@ -643,58 +723,31 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </ActionButton>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                <label className="space-y-1">
-                  <span className="text-[10px] text-text-muted">Row Start</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={dims.rows - 1}
-                    value={selectedRegion.rowStart}
-                    onChange={(e) =>
-                      onSelectRegion({ ...selectedRegion, rowStart: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
-                    }
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[10px] text-text-muted">Row End</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={dims.rows - 1}
-                    value={selectedRegion.rowEnd}
-                    onChange={(e) =>
-                      onSelectRegion({ ...selectedRegion, rowEnd: Math.max(0, Math.min(dims.rows - 1, Number(e.target.value) || 0)) })
-                    }
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[10px] text-text-muted">Col Start</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={dims.cols - 1}
-                    value={selectedRegion.colStart}
-                    onChange={(e) =>
-                      onSelectRegion({ ...selectedRegion, colStart: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
-                    }
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[10px] text-text-muted">Col End</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={dims.cols - 1}
-                    value={selectedRegion.colEnd}
-                    onChange={(e) =>
-                      onSelectRegion({ ...selectedRegion, colEnd: Math.max(0, Math.min(dims.cols - 1, Number(e.target.value) || 0)) })
-                    }
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
-                  />
-                </label>
+                {(
+                  [
+                    ['Row Start', 'rowStart', dims.rows - 1],
+                    ['Row End', 'rowEnd', dims.rows - 1],
+                    ['Col Start', 'colStart', dims.cols - 1],
+                    ['Col End', 'colEnd', dims.cols - 1],
+                  ] as const
+                ).map(([label, key, max]) => (
+                  <label key={key} className="space-y-1">
+                    <span className="text-[10px] text-text-muted">{label}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={max}
+                      value={selectedRegion[key]}
+                      onChange={(e) =>
+                        onSelectRegion({
+                          ...selectedRegion,
+                          [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)),
+                        })
+                      }
+                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC]"
+                    />
+                  </label>
+                ))}
               </div>
             </div>
 
@@ -716,7 +769,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <select
                 aria-label="Bulk mathematical operation"
                 value={bulkKind}
-                onChange={(e) => setBulkKind(e.target.value as BulkOpSpec['kind'])}
+                onChange={(e) => {
+                  setBulkKind(e.target.value as BulkOpSpec['kind']);
+                  clearBulkError();
+                }}
                 className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
               >
                 <option value="scale">Scale (w × factor)</option>
@@ -731,111 +787,68 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               {bulkKind === 'scale' && (
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Scale Factor</span>
-                  <input
-                    type="number"
-                    step="0.05"
-                    value={bulkFactor}
-                    onChange={(e) => setBulkFactor(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                  />
+                  <input type="number" step="0.05" {...bulkInputProps('factor')} />
                 </label>
               )}
               {bulkKind === 'shift' && (
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Additive Delta</span>
-                  <input
-                    type="number"
-                    step="0.005"
-                    value={bulkDelta}
-                    onChange={(e) => setBulkDelta(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                  />
+                  <input type="number" step="0.005" {...bulkInputProps('delta')} />
                 </label>
               )}
               {bulkKind === 'clamp' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                   <label className="space-y-1">
                     <span className="text-[#94A3B8]">Min</span>
-                    <input
-                      type="number"
-                      step="0.05"
-                      value={bulkClampMin}
-                      onChange={(e) => setBulkClampMin(e.target.value)}
-                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                    />
+                    <input type="number" step="0.05" {...bulkInputProps('clampMin')} />
                   </label>
                   <label className="space-y-1">
                     <span className="text-[#94A3B8]">Max</span>
-                    <input
-                      type="number"
-                      step="0.05"
-                      value={bulkClampMax}
-                      onChange={(e) => setBulkClampMax(e.target.value)}
-                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                    />
+                    <input type="number" step="0.05" {...bulkInputProps('clampMax')} />
                   </label>
                 </div>
               )}
               {bulkKind === 'prune_threshold' && (
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Threshold τ (zero if |w| &lt; τ)</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={bulkPruneThresh}
-                    onChange={(e) => setBulkPruneThresh(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                  />
+                  <input type="number" step="0.01" min="0" {...bulkInputProps('pruneThresh')} />
                 </label>
               )}
               {bulkKind === 'prune_percent' && (
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Sparsity Target (%)</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="99"
-                    value={bulkPrunePct}
-                    onChange={(e) => setBulkPrunePct(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                  />
+                  <input type="number" min="1" max="99" {...bulkInputProps('prunePct')} />
                 </label>
               )}
               {bulkKind === 'gaussian_noise' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                   <label className="space-y-1">
                     <span className="text-[#94A3B8]">Sigma (σ)</span>
-                    <input
-                      type="number"
-                      step="0.005"
-                      value={bulkNoiseSigma}
-                      onChange={(e) => setBulkNoiseSigma(e.target.value)}
-                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                    />
+                    <input type="number" step="0.005" {...bulkInputProps('noiseSigma')} />
                   </label>
                   <label className="space-y-1">
                     <span className="text-[#94A3B8]">PRNG Seed</span>
-                    <input
-                      type="number"
-                      value={bulkNoiseSeed}
-                      onChange={(e) => setBulkNoiseSeed(e.target.value)}
-                      className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                    />
+                    <input type="number" {...bulkInputProps('noiseSeed')} />
                   </label>
                 </div>
               )}
               {bulkKind === 'set' && (
                 <label className="block text-[11px] font-mono space-y-1">
                   <span className="text-[#94A3B8]">Constant Value</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={bulkSetVal}
-                    onChange={(e) => setBulkSetVal(e.target.value)}
-                    className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs text-[#F8FAFC]"
-                  />
+                  <input type="number" step="0.01" {...bulkInputProps('setVal')} />
                 </label>
+              )}
+
+              {bulkError && (
+                <InlineAlert
+                  id="bulk-transform-error"
+                  severity="error"
+                  announceMode="live"
+                  data-testid="bulk-transform-error"
+                  className="px-2 py-1 text-[11px] font-mono"
+                >
+                  {bulkError}
+                </InlineAlert>
               )}
 
               <button

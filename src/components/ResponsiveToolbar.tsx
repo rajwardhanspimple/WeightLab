@@ -654,9 +654,15 @@ export function ResponsiveToolbar({
   const overflowTrailing = trailingItems.filter((i) => split.overflowTrailingIds.includes(i.id));
 
   const popoverPositionClasses =
-    popoverPlacement === 'top'
-      ? 'bottom-full mb-1.5 max-h-[min(280px,calc(100vh-205px))]'
-      : 'top-full mt-1.5 max-h-[min(320px,calc(100vh-110px))]';
+    popoverPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5';
+  const popoverSizeStyle = {
+    minWidth: 180,
+    maxHeight:
+      popoverPlacement === 'top'
+        ? 'min(280px, calc(100vh - 205px))'
+        : 'min(320px, calc(100vh - 110px))',
+    maxWidth: 'min(280px, calc(100vw - 16px))',
+  };
   const popoverAlignClasses = popoverAlign === 'left' ? 'left-0' : 'right-0';
 
   const resolvedMoreAriaLabel =
@@ -672,7 +678,8 @@ export function ResponsiveToolbar({
       <span
         ref={fontProbeRef}
         aria-hidden="true"
-        className="pointer-events-none invisible fixed -top-96 left-0 whitespace-nowrap select-none text-xs"
+        style={{ top: -9999, visibility: 'hidden' }}
+        className="pointer-events-none fixed left-0 whitespace-nowrap select-none text-xs"
       >
         FontScaleProbe
       </span>
@@ -681,7 +688,8 @@ export function ResponsiveToolbar({
       <span
         ref={moreProbeRef}
         aria-hidden="true"
-        className={`pointer-events-none invisible fixed -top-96 left-0 inline-flex items-center gap-1 whitespace-nowrap select-none px-2 py-1 rounded border text-xs font-medium ${triggerClassName}`}
+        style={{ top: -9999, visibility: 'hidden' }}
+        className={`pointer-events-none fixed left-0 inline-flex items-center gap-1 whitespace-nowrap select-none px-2 py-1 rounded border text-xs font-medium ${triggerClassName}`}
       >
         <MoreHorizontal className="w-3.5 h-3.5 shrink-0" />
         <span>{moreLabel}</span>
@@ -728,7 +736,7 @@ export function ResponsiveToolbar({
           <span>{moreLabel}</span>
           <span
             aria-hidden="true"
-            className="px-1 py-0.2 rounded bg-[#07090E]/80 text-[10px] font-mono tabular-nums text-[#22D3EE]"
+            className="px-1 rounded bg-[#07090E]/90 text-[10px] font-mono tabular-nums text-[#22D3EE]"
           >
             {overflowCount}
           </span>
@@ -758,7 +766,8 @@ export function ResponsiveToolbar({
           aria-label={moreAriaLabel ?? `${moreLabel} controls`}
           data-testid={popoverTestId}
           onKeyDown={handlePopoverKeyDown}
-          className={`absolute ${popoverPositionClasses} ${popoverAlignClasses} z-50 min-w-[180px] max-w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-md border border-[#334155] bg-[#0E131D] p-1.5 shadow-2xl flex flex-col gap-1 ${popoverClassName}`}
+          style={popoverSizeStyle}
+          className={`absolute ${popoverPositionClasses} ${popoverAlignClasses} z-50 overflow-y-auto rounded-md border border-[#334155] bg-[#0E131D] p-1.5 shadow-2xl flex flex-col gap-1 ${popoverClassName}`}
         >
           {overflowPrimary.map((item) => (
             <div key={item.id} className="w-full">
@@ -766,7 +775,7 @@ export function ResponsiveToolbar({
             </div>
           ))}
           {overflowPrimary.length > 0 && overflowTrailing.length > 0 && (
-            <div role="separator" className="my-0.5 h-px bg-[#1E293B]" />
+            <div role="separator" className="border-t border-border-subtle" />
           )}
           {overflowTrailing.map((item) => (
             <div key={item.id} className="w-full">

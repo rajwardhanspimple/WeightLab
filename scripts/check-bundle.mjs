@@ -19,9 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 620 kB -> 640 kB after Waves 1-3 a11y PRs,
-  // 640 kB -> 648 kB for SharedLabelAtlas/batched plates/spatial chunk LOD, and 655 kB with shared ResponsiveToolbar)
-  totalJsMaxGzipKb: 655,
+  // All workspaces, including the physical expert orbit, bit previews, edit recovery, and shared ResponsiveToolbar.
+  // The combined build is ~673 kB gzip, with ~303 kB on the first load.
+  totalJsMaxGzipKb: 678,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

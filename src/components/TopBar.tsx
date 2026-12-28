@@ -271,7 +271,7 @@ export function TopBar({
   }, [isHighContrast, onOpenExport, onToggleContrast, readOnlyAtlas]);
 
   return (
-    <header className="relative z-40 min-h-13 shrink-0 bg-[#0E131D] border-b border-border-subtle px-3 sm:px-5 py-0.5 flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-5 gap-y-1">
+    <header style={{ minHeight: 52 }} className="relative z-30 shrink-0 bg-[#0E131D] border-b border-border-subtle px-4 py-0.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       {/* Zone 1: Single-element display wordmark */}
       <a
         href="#studio"
@@ -279,7 +279,7 @@ export function TopBar({
           e.preventDefault();
           onSelectTab('studio');
         }}
-        className="inline-flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2.5 text-sm font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         <i className="wl-symbol" aria-hidden="true" />
@@ -300,7 +300,7 @@ export function TopBar({
       />
 
       {/* Zone 2 & 3: Priority-plus workspace navigation + secondary/primary actions */}
-      <nav aria-label="Workspace views" className="flex-1 min-w-[160px]">
+      <nav aria-label="Workspace views" style={{ minWidth: 160 }} className="flex-1">
         <ResponsiveToolbar
           items={primaryItems}
           trailingItems={trailingItems}
