@@ -10448,8 +10448,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 45094,
-          "sha": "744784c0a4976146026c09b9fe5a3c2fbc1ad8f8"
+          "size": 45134,
+          "sha": "e57e5c12fa273f9d9034423c01b3bb4033d2ff31"
         }
       ]
     },
@@ -13040,6 +13040,18 @@
       "mode": "100644",
       "size": 9395,
       "sha": "5eebe3f0856701341b0a6ceb3bf8601d5f5e37e4"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.test.ts",
+      "mode": "100644",
+      "size": 1859,
+      "sha": "7a7e2f26995be08304e0bfae970dc9df283ddad5"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.ts",
+      "mode": "100644",
+      "size": 464,
+      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
     },
     {
       "path": "src/core/studioUiState.test.ts",
