@@ -77,7 +77,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
         target.setFileName(targetPath);
         require(target.open(QIODevice::ReadOnly),readError(targetPath));
         m=readModelOpen(target,targetPath,progress);
-        require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Only a single bound SafeTensors target up to 4 GiB is supported");
+        require(m.format=="SafeTensors"&&m.fileBytes<=MaxExactJson,"Only a single bound SafeTensors target within 64-bit JSON limits is supported");
         totalTargetBytes=m.fileBytes;
     }
     p.sharded=isSharded;

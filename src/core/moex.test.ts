@@ -473,7 +473,7 @@ test('BUG-016 & BUG-017: parseWmap, parseNpy v2, and parseONNX packed int64/unpa
 });
 
 // ============================================================================
-// 3. Read-Only Native MOEX v2–v6 Reader Bridge
+// 3. Read-Only Native MOEX v2–v7 Reader Bridge
 // ============================================================================
 
 async function buildSyntheticNativeMoex(
@@ -585,7 +585,7 @@ test('parseMoex validates native MOEX v3, v4, v5, v6, and v7 archives and detect
     if (version === 7) {
       assert.equal(archive.nativeFormat?.schema, 'weightlab.moex/7');
       assert.equal(archive.nativeFormat?.profile, 'basis-aligned-swiglu/1');
-      assert.equal(archive.nativeFormat?.rawManifest.canStage, false);
+      assert.equal(archive.nativeFormat?.rawManifest?.canStage, false);
     }
     assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[0]), payloadA);
     assert.deepEqual(archive.getTensorBytes(archive.manifest.experts[0].tensors[1]), payloadB);
@@ -642,8 +642,9 @@ test('read-only native MOEX v2, derived v3-v6, and v7 archives are blocked from 
     targetMoE,
     0,
   );
-  assert.equal(v2Compat.mode, 'incompatible');
+  assert.equal(v2Compat.mode, 'read_only_native');
   assert.equal(v2Compat.bitExactPossible, false);
+  assert.equal(v2Compat.preflight.verified, false);
   assert.match(v2Compat.reason, /read-only|cannot be staged/i);
 
   const v2StageGuard = checkMoexStagingAllowed(v2Archive, targetModel);
@@ -698,8 +699,9 @@ test('read-only native MOEX v2, derived v3-v6, and v7 archives are blocked from 
     assert.equal(archive.verification.valid, true, `matching v${version} should verify`);
 
     const compat = checkMoexInjectionCompatibility(archive, archive.manifest.experts[0], targetMoE, 0);
-    assert.equal(compat.mode, 'incompatible', `v${version} must be incompatible for browser staging`);
+    assert.equal(compat.mode, 'read_only_native', `v${version} must be read_only_native for browser staging`);
     assert.equal(compat.bitExactPossible, false, `v${version} must never report bitExactPossible=true`);
+    assert.equal(compat.preflight.verified, false);
     assert.match(compat.reason, /read-only|canStage=false|cannot be staged/i);
 
     const guard = checkMoexStagingAllowed(archive, targetModel);
@@ -717,3 +719,198 @@ test('read-only native MOEX v2, derived v3-v6, and v7 archives are blocked from 
   assert.equal(checkMoexStagingAllowed(v1Archive, { isReadOnly: true }).allowed, false);
 });
 
+// ============================================================================
+// 4. Verified MOEX v1 Transfer Preflight & Read-Only Native MOEX v2-v6 Guard
+// ============================================================================
+
+test('checkMoexInjectionCompatibility allows verified MOEX v1 staging and blocks unverified v1 archives with exact missing evidence', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const qwenMoE = extractMoEArchitecture(qwen)!;
+  assert.ok(qwenMoE && qwenMoE.layers.length > 0);
+
+  // 1) Verified MOEX v1 archive (same checkpoint, router witness, layout fingerprints, topology) -> allowed
+  const verifiedOut = await extractExpertsToMoex({
+    model: qwen,
+    moeArch: qwenMoE,
+    options: { layerIndex: 0, expertIndices: [2], includeRouterRow: true },
+  });
+  const verifiedArchive = await parseMoex(verifiedOut.bytes, verifiedOut.fileName);
+  const verifiedCompat = checkMoexInjectionCompatibility(
+    verifiedArchive,
+    verifiedArchive.manifest.experts[0],
+    qwenMoE,
+    0,
+  );
+  assert.equal(verifiedCompat.mode, 'lossless_direct_splice');
+  assert.equal(verifiedCompat.bitExactPossible, true);
+  assert.equal(verifiedCompat.preflight.verified, true);
+  assert.equal(verifiedCompat.preflight.missingEvidence.length, 0);
+  assert.equal(verifiedCompat.matchedTensorCount, 3);
+  assert.ok(verifiedCompat.preflight.checks.every((c) => c.passed));
+
+  // 2) Unverified MOEX v1: same-size foreign checkpoint fileName -> blocked with source_identity failure
+  const foreignFileArchive = {
+    ...verifiedArchive,
+    manifest: {
+      ...verifiedArchive.manifest,
+      sourceModel: {
+        ...verifiedArchive.manifest.sourceModel,
+        fileName: 'other-checkpoint.safetensors',
+      },
+    },
+  };
+  const foreignCompat = checkMoexInjectionCompatibility(
+    foreignFileArchive,
+    foreignFileArchive.manifest.experts[0],
+    qwenMoE,
+    0,
+  );
+  assert.equal(foreignCompat.mode, 'layout_match_unverified');
+  assert.equal(foreignCompat.bitExactPossible, false);
+  assert.equal(foreignCompat.preflight.verified, false);
+  assert.ok(
+    foreignCompat.preflight.checks.some((c) => c.id === 'source_identity' && !c.passed),
+    'source_identity check must fail on foreign checkpoint',
+  );
+  assert.match(foreignCompat.reason, /source identity/i);
+
+  // 3) Unverified MOEX v1: extracted without router row witness -> blocked with router_policy_witness failure
+  const noRouterOut = await extractExpertsToMoex({
+    model: qwen,
+    moeArch: qwenMoE,
+    options: { layerIndex: 0, expertIndices: [2], includeRouterRow: false },
+  });
+  const noRouterArchive = await parseMoex(noRouterOut.bytes, noRouterOut.fileName);
+  const noRouterCompat = checkMoexInjectionCompatibility(
+    noRouterArchive,
+    noRouterArchive.manifest.experts[0],
+    qwenMoE,
+    0,
+  );
+  assert.equal(noRouterCompat.mode, 'layout_match_unverified');
+  assert.equal(noRouterCompat.bitExactPossible, false);
+  assert.equal(noRouterCompat.preflight.verified, false);
+  assert.ok(
+    noRouterCompat.preflight.checks.some((c) => c.id === 'router_policy_witness' && !c.passed),
+    'router_policy_witness check must fail when router row is omitted',
+  );
+  assert.match(noRouterCompat.reason, /router witness/i);
+
+  // 4) Unverified MOEX v1: missing/tampered layout fingerprint -> blocked with tensor_axes_and_fingerprints failure
+  const missingFpExpert = {
+    ...verifiedArchive.manifest.experts[0],
+    tensors: verifiedArchive.manifest.experts[0].tensors.map((t, idx) =>
+      idx === 0 ? { ...t, fingerprint: undefined, layoutFingerprint: undefined } : t,
+    ),
+  };
+  const missingFpArchive = {
+    ...verifiedArchive,
+    manifest: {
+      ...verifiedArchive.manifest,
+      experts: [missingFpExpert],
+    },
+  };
+  const missingFpCompat = checkMoexInjectionCompatibility(
+    missingFpArchive,
+    missingFpExpert,
+    qwenMoE,
+    0,
+  );
+  assert.equal(missingFpCompat.mode, 'layout_match_unverified');
+  assert.equal(missingFpCompat.bitExactPossible, false);
+  assert.equal(missingFpCompat.preflight.verified, false);
+  assert.ok(
+    missingFpCompat.preflight.checks.some((c) => c.id === 'tensor_axes_and_fingerprints' && !c.passed),
+  );
+
+  // 5) Unverified MOEX v1: topology mismatch (topK differs) -> blocked with topology_witness failure
+  const wrongTopologyArchive = {
+    ...verifiedArchive,
+    manifest: {
+      ...verifiedArchive.manifest,
+      familyConfig: {
+        ...verifiedArchive.manifest.familyConfig,
+        topK: qwenMoE.expertsUsed + 1,
+      },
+    },
+  };
+  const wrongTopologyCompat = checkMoexInjectionCompatibility(
+    wrongTopologyArchive,
+    wrongTopologyArchive.manifest.experts[0],
+    qwenMoE,
+    0,
+  );
+  assert.equal(wrongTopologyCompat.mode, 'layout_match_unverified');
+  assert.equal(wrongTopologyCompat.bitExactPossible, false);
+  assert.ok(
+    wrongTopologyCompat.preflight.checks.some((c) => c.id === 'topology_witness' && !c.passed),
+  );
+
+  // 6) Missing target layer -> incompatible (no silent fallback to layer 0)
+  const missingLayerCompat = checkMoexInjectionCompatibility(
+    verifiedArchive,
+    verifiedArchive.manifest.experts[0],
+    qwenMoE,
+    999,
+  );
+  assert.equal(missingLayerCompat.mode, 'incompatible');
+  assert.equal(missingLayerCompat.bitExactPossible, false);
+  assert.match(missingLayerCompat.reason, /not present/);
+
+  // 7) Unlisted expert record & corrupt archive -> incompatible
+  const unlistedExpert = { ...verifiedArchive.manifest.experts[0] };
+  assert.equal(
+    checkMoexInjectionCompatibility(verifiedArchive, unlistedExpert, qwenMoE, 0).mode,
+    'incompatible',
+  );
+  const tampered = verifiedOut.bytes.slice();
+  tampered[tampered.length - 1] ^= 0x01;
+  const corruptArchive = await parseMoex(tampered, 'corrupt.moex');
+  assert.equal(corruptArchive.verification.valid, false);
+  const corruptCompat = checkMoexInjectionCompatibility(
+    corruptArchive,
+    corruptArchive.manifest.experts[0],
+    qwenMoE,
+    0,
+  );
+  assert.equal(corruptCompat.mode, 'incompatible');
+  assert.equal(corruptCompat.bitExactPossible, false);
+});
+
+test('checkMoexInjectionCompatibility strictly rejects native MOEX v2-v6 archives as read-only', async () => {
+  const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const qwenMoE = extractMoEArchitecture(qwen)!;
+  const v1Out = await extractExpertsToMoex({
+    model: qwen,
+    moeArch: qwenMoE,
+    options: { layerIndex: 0, expertIndices: [0], includeRouterRow: true },
+  });
+  const baseArchive = await parseMoex(v1Out.bytes, v1Out.fileName);
+
+  for (const version of [2, 3, 4, 5, 6] as const) {
+    const nativeArchive = {
+      ...baseArchive,
+      manifest: {
+        ...baseArchive.manifest,
+        specVersion: `${version}.0` as const,
+      },
+      nativeFormat: {
+        version,
+        schema: `weightlab.moex/${version}`,
+        profile: version === 2 ? 'swiglu-v1' : `native-v${version}`,
+        manifestSha256: baseArchive.manifest.integrity.payloadSha256,
+        readOnly: true as const,
+      },
+    };
+    const compat = checkMoexInjectionCompatibility(
+      nativeArchive,
+      nativeArchive.manifest.experts[0],
+      qwenMoE,
+      0,
+    );
+    assert.equal(compat.mode, 'read_only_native', `MOEX v${version} must be read_only_native`);
+    assert.equal(compat.bitExactPossible, false, `MOEX v${version} must never be stageable`);
+    assert.equal(compat.preflight.verified, false);
+    assert.match(compat.reason, new RegExp(`MOEX v${version}.*read-only`, 'i'));
+  }
+});

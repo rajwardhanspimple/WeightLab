@@ -62,6 +62,24 @@ protected:
     friend BinaryPage inspectBinaryPage(QWidget*,const Model&,int,int);
 };
 
+class BinaryStackDialog final : public QDialog {
+    bool closing_=false;
+public:
+    std::function<bool()> canDiscard;
+    explicit BinaryStackDialog(QWidget*parent):QDialog(parent){}
+    void reject()override{
+        if(!closing_ && canDiscard && !canDiscard())return;
+        QDialog::reject();
+    }
+protected:
+    void closeEvent(QCloseEvent*e)override{
+        if(!closing_ && canDiscard && !canDiscard()){e->ignore();return;}
+        closing_=true;
+        QDialog::closeEvent(e);
+        closing_=false;
+    }
+};
+
 BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
     BinaryPage page;
     if(!m.layers.contains(layer)||m.layers[layer].isEmpty()||m.format!="SafeTensors"||
@@ -69,7 +87,7 @@ BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
         QMessageBox::information(parent,"Binary stack","Select a layer in a single local SafeTensors checkpoint.");
         return page;
     }
-    QDialog dlg(parent);dlg.resize(790,570);
+    BinaryStackDialog dlg(parent);dlg.resize(790,570);
     dlg.setWindowTitle("Binary stack · "+m.groupLabel(layer));
     auto*layout=new QVBoxLayout(&dlg);
     auto*pick=new QComboBox(&dlg);
@@ -81,6 +99,16 @@ BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
     layout->addWidget(pick);
     auto*info=new QLabel(&dlg);info->setWordWrap(true);layout->addWidget(info);
     auto*planes=new BinaryPlates(&dlg);layout->addWidget(planes,1);
+    dlg.canDiscard=[&]{
+        if(planes->bytes==planes->original)return true;
+        return QMessageBox::question(
+            &dlg,
+            "Discard unsaved bit edits?",
+            "You have unsaved bit edits on this binary page. Discard them and close?",
+            QMessageBox::Discard|QMessageBox::Cancel,
+            QMessageBox::Cancel
+        )==QMessageBox::Discard;
+    };
     auto*nav=new QHBoxLayout;layout->addLayout(nav);
     auto*offset=new QLineEdit("0",&dlg);offset->setAccessibleName("Tensor byte offset");offset->setMaximumWidth(116);
     auto add=[&](QString title){

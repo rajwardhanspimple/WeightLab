@@ -42,7 +42,7 @@ ReindexPlan reindexSlots(const QString&path,const Binding&binding,int a,int b,co
     }else{
         src.setFileName(path);require(src.open(QIODevice::ReadOnly),readError(path));m=readModelOpen(src,path,pg);
         require(!m.readOnlySourceShard&&binding.source["profile"]!=ArchiveOnlyProfile,"Router editing is disabled for export-only sources and partial checkpoints");
-        require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Reindex requires a single bound SafeTensors file up to 4 GiB");
+        require(m.format=="SafeTensors"&&m.fileBytes<=MaxExactJson,"Reindex requires a single bound SafeTensors file within 64-bit JSON limits");
         if(destination.isEmpty())require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router edit identity")==binding.sha,"Target bytes do not match trusted binding");
         totalBytes=m.fileBytes;
     }
@@ -183,8 +183,8 @@ RouterRowStagePlan stageCalibratedRouterRow(const QString&path,const Binding&bin
             "Calibration receipt must confirm routerUpdated=true");
     QFile src(path);require(src.open(QIODevice::ReadOnly),readError(path));auto m=readModelOpen(src,path,pg);
     require(!m.readOnlySourceShard&&binding.source["profile"]!=ArchiveOnlyProfile,"Router editing is disabled for export-only sources and partial checkpoints");
-    require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Router staging requires a single bound SafeTensors file up to 4 GiB");
-    require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router staging identity")==binding.sha,"Target bytes do not match trusted binding");
+    require(m.format=="SafeTensors"&&m.fileBytes<=MaxExactJson,"Router staging requires a single bound SafeTensors file within 64-bit JSON limits");
+    if(destination.isEmpty())require(hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Checking router staging identity")==binding.sha,"Target bytes do not match trusted binding");
     // Validate bound slot topology against checkpoint before locating router.
     (void)boundSlot(m,binding,slot);
     const QString gate=QString("model.layers.%1.mlp.gate.weight").arg(binding.layer);
@@ -282,26 +282,30 @@ RouterRowStagePlan stageCalibratedRouterRow(const QString&path,const Binding&bin
     require(destination.endsWith(".safetensors",Qt::CaseInsensitive)&&!QFileInfo::exists(destination),"Choose a new SafeTensors output, never an existing file");
     QTemporaryFile stage(QFileInfo(destination).absolutePath()+"/.weightlab-router-row-XXXXXX");
     require(stage.open(),"Cannot create private router row stage");
-    struct Gap{U64 pos,len;QString digest;};QVector<Gap> gaps;
-    auto keep=[&](U64 start,U64 length){if(length)gaps<<Gap{start,length,hashSegment(src,start,length,nullptr,&stage,pg,"Copying unmodified tensor bytes")};};
+    QCryptographicHash srcFullSha(QCryptographicHash::Sha256),expectedOutputSha(QCryptographicHash::Sha256);
+    auto keep=[&](U64 start,U64 length){if(length)streamSegment(src,start,length,nullptr,&stage,pg,"Copying unmodified tensor bytes",&srcFullSha,&expectedOutputSha);};
     keep(0,targetOffset);
+    require(hashSegment(src,targetOffset,rowBytes,nullptr,nullptr,pg,"Reading replaced router row",nullptr,0,&srcFullSha)==beforeSha,"Source changed during router row staging");
     require(stage.write(calibratedRowBytes)==calibratedRowBytes.size(),"Cannot write calibrated router row bytes");
+    noteWrite(U64(calibratedRowBytes.size()));
+    expectedOutputSha.addData(calibratedRowBytes);
+    noteSha(U64(calibratedRowBytes.size()));
     keep(targetOffset+rowBytes,m.fileBytes-(targetOffset+rowBytes));
-    require(U64(src.size())==m.fileBytes&&hashSegment(src,0,m.fileBytes,nullptr,nullptr,pg,"Rechecking original checkpoint")==binding.sha,"Checkpoint changed during router row staging");
+    require(U64(src.size())==m.fileBytes&&QString::fromLatin1(srcFullSha.result().toHex())==binding.sha,"Checkpoint changed during router row staging");
+    const QString expectedSha=QString::fromLatin1(expectedOutputSha.result().toHex());
     require(stage.flush()&&U64(stage.size())==m.fileBytes,"Incomplete router row stage output");
     const auto stagedPath=stage.fileName();stage.close();
     {
         QFile verify(stagedPath);require(verify.open(QIODevice::ReadOnly),"Cannot reopen calibrated router stage");
         auto parsed=readModelOpen(verify,stagedPath,pg);
         require(parsed.headerHash==m.headerHash&&parsed.format==m.format,"Staged router file header changed");
-        for(const auto&g:gaps){
-            require(hashSegment(verify,g.pos,g.len,nullptr,nullptr,pg,"Verifying untouched bytes")==g.digest&&
-                    hashSegment(src,g.pos,g.len,nullptr,nullptr,pg,"Comparing original untouched bytes")==g.digest,
-                    "Unrelated tensor or header changed");
-        }
-        require(hashSegment(verify,targetOffset,rowBytes,&rowSpec,nullptr,pg,"Verifying calibrated router row readback")==afterSha,
+        QCryptographicHash outputSha(QCryptographicHash::Sha256);
+        if(targetOffset>0)streamSegment(verify,0,targetOffset,nullptr,nullptr,pg,"Verifying untouched bytes",&outputSha);
+        require(hashSegment(verify,targetOffset,rowBytes,&rowSpec,nullptr,pg,"Verifying calibrated router row readback",nullptr,0,&outputSha)==afterSha,
                 "Incorrect calibrated router row bytes");
-        p.outputSha=hashSegment(verify,0,m.fileBytes,nullptr,nullptr,pg,"Hashing staged router checkpoint");
+        if(m.fileBytes>targetOffset+rowBytes)streamSegment(verify,targetOffset+rowBytes,m.fileBytes-(targetOffset+rowBytes),nullptr,nullptr,pg,"Verifying untouched bytes",&outputSha);
+        p.outputSha=QString::fromLatin1(outputSha.result().toHex());
+        require(U64(verify.size())==m.fileBytes&&p.outputSha==expectedSha,"Unrelated tensor or header changed");
     }
     report(pg,"Committing calibrated router checkpoint",1,1);
     require(!QFileInfo::exists(destination)&&stage.rename(destination),"Cannot commit a new router output without overwriting");
