@@ -68,6 +68,7 @@ test('target-element guards block Ctrl+Z, Ctrl+Y, ?, /, Ctrl+O, Ctrl+S, Ctrl+K, 
     { key: '1', altKey: true },
     { key: '5', altKey: true },
     { key: 'f', altKey: true },
+    { key: 'Escape' },
   ];
 
   for (const target of editableTargets) {
@@ -78,6 +79,14 @@ test('target-element guards block Ctrl+Z, Ctrl+Y, ?, /, Ctrl+O, Ctrl+S, Ctrl+K, 
         `Expected ${JSON.stringify(ev)} on ${target.tagName} to be ignored`,
       );
     }
+  }
+
+  for (const ev of events) {
+    assert.equal(
+      resolveShortcutAction({ ...ev, isComposing: true }, DEFAULT_CTX),
+      null,
+      `Expected ${JSON.stringify(ev)} during IME composition to be ignored`,
+    );
   }
 });
 

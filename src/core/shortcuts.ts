@@ -1,4 +1,5 @@
 import type { WorkspaceTab } from '../state/useWeightLabStore';
+import { shouldLeaveNavigationKeyToTarget } from './studioNavigationKeys';
 
 export type ShortcutId =
   | 'open-command-palette'
@@ -287,6 +288,7 @@ export interface KeyEventLike {
   altKey?: boolean;
   shiftKey?: boolean;
   defaultPrevented?: boolean;
+  isComposing?: boolean;
   target?: ShortcutTargetLike | EventTarget | null;
 }
 
@@ -339,7 +341,7 @@ export function resolveShortcutAction(
   event: KeyEventLike,
   context: ShortcutResolutionContext,
 ): ShortcutId | null {
-  if (event.defaultPrevented) return null;
+  if (event.defaultPrevented || event.isComposing) return null;
 
   const editable = isEditableTarget(event.target);
 
@@ -359,12 +361,21 @@ export function resolveShortcutAction(
     return null;
   }
 
-  if (event.key === 'Escape') {
-    return 'close-overlay';
+  // Respect native control, IME, and earlier handler ownership before Escape
+  // or any other navigation/editing shortcuts.
+  if (
+    shouldLeaveNavigationKeyToTarget(
+      Boolean(event.defaultPrevented),
+      Boolean(event.isComposing),
+      (event.target as ShortcutTargetLike | null) ?? null,
+    ) ||
+    editable
+  ) {
+    return null;
   }
 
-  if (editable) {
-    return null;
+  if (event.key === 'Escape') {
+    return 'close-overlay';
   }
 
   for (const def of SHORTCUT_REGISTRY) {
