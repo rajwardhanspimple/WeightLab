@@ -682,7 +682,7 @@ export function MoEStrategyPanel({
                               <button
                                 type="button"
                                 onClick={onClearNativeAlignmentArtifact}
-                                className="text-[#94A3B8] hover:text-[#F87171] cursor-pointer"
+                                className="text-[#94A3B8] hover:text-[#FDA4AF] cursor-pointer"
                                 aria-label="Clear native alignment artifact"
                               >
                                 <X className="w-3 h-3" aria-hidden="true" />

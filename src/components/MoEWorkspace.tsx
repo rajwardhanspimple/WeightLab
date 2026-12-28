@@ -1812,7 +1812,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                           <button
                             type="button"
                             onClick={clearNativeAlignmentArtifact}
-                            className="text-[#94A3B8] hover:text-[#F87171] cursor-pointer shrink-0"
+                            className="text-[#94A3B8] hover:text-[#FDA4AF] cursor-pointer shrink-0"
                             aria-label="Clear native alignment artifact"
                           >
                             <X className="w-3 h-3" aria-hidden="true" />
