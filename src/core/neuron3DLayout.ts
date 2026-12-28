@@ -264,7 +264,8 @@ export function buildNeuron3DSceneData(p:BuildNeuron3DParams):Neuron3DSceneData{
    const short=m.tensor.name.length>42?m.tensor.name.slice(0,18)+"…"+m.tensor.name.slice(-22):m.tensor.name;
    const center=projectPointToShape(0,order*gap+1.1,0,bounds,shape,p.layoutMode==="exploded");
    decks.push({layerTag:m.groupLabel,layerOrder:order,y:center[1],width:11,depth:6,renderedNeurons:rowMap.size+colMap.size,totalNeurons:m.rows+m.cols,accentHex:0x22d3ee,isHighlight:m.tensor.name===p.selectedTensorName,subtitle:short+" · outer "+seg.outer});
-   labels.push({text:m.groupLabel,subtext:short+" · outer "+seg.outer,position:[center[0]-3.5,center[1]+.85,center[2]+3.1],isHighlight:m.tensor.name===p.selectedTensorName});
+   const labelOffsetX=shape==="stack"?7.2:3.5;
+   labels.push({text:m.groupLabel,subtext:short+" · outer "+seg.outer,position:[center[0]-labelOffsetX,center[1]+.85,center[2]+3.1],isHighlight:m.tensor.name===p.selectedTensorName});
    const cap=counts.get(m.tensor.name)??0,base=seg.outer*m.plane,dtype=p.getResolvedDtype?.(m.tensor.name)??m.tensor.dtype;
    // Decoding reads only enough own complete raw blocks for the last selected coordinate, never a foreign tensor or repeated prefix.
    const last=seg.incident?(seg.incident.axis==="row"?seg.incident.index*m.cols+seg.start+seg.count-1:(seg.start+seg.count-1)*m.cols+seg.incident.index):seg.start+seg.count-1;

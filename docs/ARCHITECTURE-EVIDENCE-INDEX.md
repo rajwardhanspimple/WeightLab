@@ -12,6 +12,8 @@ This guide separates original storage structure, declared graph topology, decode
 | What happens under a declared mathematical input or controlled routing intervention? | Explicit native probes, first-block and original 24-layer Granite receiver experiments, matched-policy evaluation. | Fresh mathematical calculation under stated source/operator assumptions; fixed literal IDs, paired controls and provenance. Not the actual general behavior of all models. |
 | Can a real edit be saved? | Exact local binding-supported clone/fold/redirect/materialize/exchange plan; browser byte-level editor and complete verified export. | Explicit supported source/target and address, protected bytes checked, new file only for staged native edit. General target compatibility not established. |
 
+For the distinction between a declared logical parameter and an observed storage record, see [tied embedding declarations](TIED-EMBEDDING-EVIDENCE.md). This is a research reference, not an implemented inspector.
+
 ## Independently checked original architecture families and ranges
 The [native architecture coverage record](../studio-native/docs/ARCHITECTURE-COVERAGE.md) details 1,435 complete descriptor tuples across eight actual stored layouts: SmolLM2 original and split, Granite Instruct and sharded Base, T5 Small dense encoder/decoder, FLAN-T5 gated encoder/decoder, Pythia GPT-NeoX, TinyStories Q4_0 GGUF. 22,256 true scalar-prefix values and 704 raw encoded bytes independently matched. A physical layer role does not imply an operation sequence.
 
