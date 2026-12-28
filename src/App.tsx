@@ -30,6 +30,7 @@ import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
+import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
 import { DEMO_FIXTURES } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
@@ -347,14 +348,13 @@ function AppShell() {
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
       if(workspaceTab!=='studio')return;
+      if(shouldLeaveNavigationKeyToTarget(e.defaultPrevented,e.isComposing,e.target as HTMLElement|null))return;
       if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
         if(document.querySelector('dialog[open]'))return;
         e.preventDefault();
         setCompactPanel(null);
         return;
       }
-      const t=e.target as HTMLElement|null;
-      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
