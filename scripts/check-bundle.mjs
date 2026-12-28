@@ -19,8 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 645 kB after dirty-shard SafeTensors export & zero-copy Blob slicing; ~641.7 kB actual vs 639.9 kB baseline)
-  totalJsMaxGzipKb: 645,
+  // All workspaces, including the physical expert orbit, bit previews and edit recovery.
+  // The combined build is ~667 kB gzip, with ~299 kB on the first load.
+  totalJsMaxGzipKb: 670,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

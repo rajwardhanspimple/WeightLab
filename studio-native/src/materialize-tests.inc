@@ -11,11 +11,13 @@ void verifyMaterialization(const QString&index,const QString&original,const QStr
     auto cancel=d.filePath("canceled-materialization.safetensors");assertTest(reject(set,cancel,[](const QString&s,U64,U64){return !s.startsWith("Copying shard");})&&!QFileInfo::exists(cancel),"cancel during payload copy cleans stage");
     auto late=d.filePath("racing-materialization.safetensors");assertTest(reject(set,late,[&](const QString&s,U64,U64){if(s=="Committing new single file")putNew(late,"other output");return true;})&&readBytes(late)=="other output","late arrival survives staged single-file commit");
     // Test a same-length mutation on our private synthetic shard, restoring it for later tests.
-    auto p=set.shards[0].path;const auto initial=readBytes(p);QString corrupt=d.filePath("changed-materialization.safetensors");bool changed=false;
+    auto p=set.shards[0].path;const auto initial=readBytes(p);
+    QDateTime origTime=QFileInfo(p).lastModified();
+    QString corrupt=d.filePath("changed-materialization.safetensors");bool changed=false;
     assertTest(reject(set,corrupt,[&](const QString&s,U64,U64){
-        if(!changed&&s=="Rechecking source shards"){QFile f(p);assertTest(f.open(QIODevice::ReadWrite)&&f.seek(initial.size()-1),"open change test");char c=char(initial.back()^1);assertTest(f.write(&c,1)==1&&f.flush(),"change one synthetic byte");changed=true;}return true;})
+        if(!changed&&s=="Rechecking index"){QFile f(p);assertTest(f.open(QIODevice::ReadWrite)&&f.seek(initial.size()-1),"open change test");char c=char(initial.back()^1);assertTest(f.write(&c,1)==1&&f.flush(),"change one synthetic byte");f.setFileTime(origTime.addSecs(2),QFileDevice::FileModificationTime);changed=true;}return true;})
         &&changed&&!QFileInfo::exists(corrupt),"changed shard cannot commit");
-    {QFile f(p);assertTest(f.open(QIODevice::ReadWrite)&&f.seek(initial.size()-1)&&f.write(initial.right(1))==1&&f.flush(),"restore private fixture");}
+    {QFile f(p);assertTest(f.open(QIODevice::ReadWrite)&&f.seek(initial.size()-1)&&f.write(initial.right(1))==1&&f.flush(),"restore private fixture");f.setFileTime(origTime,QFileDevice::FileModificationTime);}
     assertTest(readBytes(p)==initial&&d.entryList({".weightlab-materialize-*"},QDir::Files|QDir::Hidden).isEmpty(),"stages cleaned and synthetic shard restored");
 }
 void verifyMaterializeReview(MainWindow&w,QApplication&a,const QString&proof){

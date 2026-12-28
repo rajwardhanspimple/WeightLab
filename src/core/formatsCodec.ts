@@ -12,11 +12,11 @@ import {
   ByteSliceSource,
   computeElementCount,
   createFileByteSource,
+  DetectedModelFormat,
   GraphEdge,
   GraphNode,
   inferTensorLayerAndRole,
   MetadataEntry,
-  ModelFormat,
   TensorRecord,
   UnifiedModel,
 } from './types';
@@ -250,6 +250,7 @@ export async function parseShardedSafetensorsStreaming(
   }
 
   const warnings: string[] = [];
+  let missingShardsList: string[] = [];
   if (indexJsonText) {
     const idx = JSON.parse(indexJsonText) as { weight_map?: Record<string, string> };
     if (idx.weight_map && typeof idx.weight_map === 'object') {
@@ -263,8 +264,11 @@ export async function parseShardedSafetensorsStreaming(
         if (!presentNames.has(shardName)) missingShards.add(shardName);
       }
       if (missingShards.size > 0) {
+        missingShardsList = Array.from(missingShards).sort((a, b) => a.localeCompare(b));
+        const preview = missingShardsList.slice(0, 3).join(', ');
+        const more = missingShardsList.length > 3 ? `, +${missingShardsList.length - 3} more` : '';
         warnings.push(
-          `Index references ${missingShards.size} shard(s) not selected (${Array.from(missingShards).slice(0, 3).join(', ')}). Showing loaded shards.`,
+          `Index references ${missingShardsList.length} shard(s) not selected (${preview}${more}). Showing loaded shards.`,
         );
       }
     }
@@ -335,6 +339,8 @@ export async function parseShardedSafetensorsStreaming(
     totalParams,
     isDiskBacked: true,
     sourceFiles: orderedSources.map((s) => ({ name: s.name, size: s.size, source: s })),
+    ...(missingShardsList.length > 0 ? { missingShards: missingShardsList } : {}),
+    ...(indexJsonText ? { shardIndexJson: indexJsonText } : {}),
   };
 }
 
@@ -1181,7 +1187,64 @@ export function serializeNpy(tensor: SerializableTensor): Uint8Array {
   return out;
 }
 
-export function detectModelFormat(bytes: Uint8Array, fileName: string, totalFileSize = bytes.byteLength): ModelFormat {
+export const SUPPORTED_MODEL_FORMATS_LABEL = '.gguf, .safetensors, .onnx, .npy, .wmap, .moex';
+
+export function formatUnsupportedModelError(fileName: string): string {
+  return `Unsupported format for "${fileName}". Supported: ${SUPPORTED_MODEL_FORMATS_LABEL}.`;
+}
+
+export function describeStandaloneJsonError(fileName: string, jsonText: string): string {
+  const isIndex = fileName.toLowerCase().endsWith('.index.json');
+  const lead = `"${fileName}" is a SafeTensors shard index and cannot be opened alone. Select`;
+  try {
+    const wm = (JSON.parse(jsonText) as { weight_map?: Record<string, unknown> })?.weight_map;
+    if (wm && typeof wm === 'object' && !Array.isArray(wm)) {
+      const shards = Array.from(new Set(Object.values(wm).filter((v): v is string => typeof v === 'string' && v.trim().length > 0))).sort();
+      const list = shards.length ? ` the referenced .safetensors shard(s) (${shards.slice(0, 5).join(', ')}${shards.length > 5 ? `, +${shards.length - 5} more` : ''})` : ' the corresponding .safetensors shards';
+      return `${lead}${list} together with this index file.`;
+    }
+  } catch {
+    if (isIndex) return `"${fileName}" is malformed SafeTensors index JSON. Select a valid .index.json with its .safetensors shards.`;
+  }
+  return isIndex
+    ? `${lead} the corresponding .safetensors shards together with this index file.`
+    : `Standalone JSON "${fileName}" is not a supported model checkpoint. Supported: ${SUPPORTED_MODEL_FORMATS_LABEL} (or .index.json with .safetensors shards).`;
+}
+
+const ONNX_LEN_TAGS = new Set([2, 3, 4, 6, 7, 8, 14, 20, 21, 22]);
+
+function looksLikeOnnxProtobufHeader(bytes: Uint8Array, totalFileSize: number): boolean {
+  if (bytes.byteLength < 2 || totalFileSize < 2) return false;
+  let pos = 0, fields = 0, sawIr = false, sawGraph = false, trunc = false;
+  const nextV = () => { try { return readVarint(bytes, pos); } catch { return null; } };
+  while (pos < bytes.byteLength) {
+    const k = nextV();
+    if (!k) { if (pos > 0 && bytes.byteLength < totalFileSize) { trunc = true; break; } return false; }
+    pos = k.next;
+    const tag = Number(k.value >> 3n), wire = Number(k.value & 7n);
+    if (tag <= 0 || tag > 100) return false;
+    if (tag === 1 || tag === 5) {
+      if (wire !== 0) return false;
+      const v = nextV();
+      if (!v) { if (bytes.byteLength < totalFileSize) { trunc = true; break; } return false; }
+      if (tag === 1) { if (v.value < 1n || v.value > 1000n) return false; sawIr = true; }
+      pos = v.next;
+    } else if (ONNX_LEN_TAGS.has(tag)) {
+      if (wire !== 2) return false;
+      const l = nextV();
+      if (!l) { if (bytes.byteLength < totalFileSize) { trunc = true; break; } return false; }
+      pos = l.next;
+      if (l.value < 0n || BigInt(pos) + l.value > BigInt(totalFileSize)) return false;
+      if (tag === 7 && l.value > 0n) sawGraph = true;
+      if (pos + Number(l.value) > bytes.byteLength) { fields++; trunc = true; break; }
+      pos += Number(l.value);
+    } else return false;
+    fields++;
+  }
+  return sawGraph || (sawIr && (trunc || fields >= 2));
+}
+
+export function detectModelFormat(bytes: Uint8Array, fileName: string, totalFileSize = bytes.byteLength): DetectedModelFormat {
   if (bytes.byteLength >= 4) {
     if (bytes[0] === 0x47 && bytes[1] === 0x47 && bytes[2] === 0x55 && bytes[3] === 0x46) return 'gguf';
     if (bytes[0] === 0x4d && bytes[1] === 0x4f && bytes[2] === 0x45 && bytes[3] === 0x58) return 'moex';
@@ -1201,13 +1264,15 @@ export function detectModelFormat(bytes: Uint8Array, fileName: string, totalFile
   if (lower.endsWith('.safetensors')) return 'safetensors';
   if (lower.endsWith('.npy')) return 'npy';
   if (lower.endsWith('.wmap')) return 'wmap';
-  return 'onnx';
+  if (lower.endsWith('.onnx')) return 'onnx';
+  if (looksLikeOnnxProtobufHeader(bytes, totalFileSize)) return 'onnx';
+  return 'unknown';
 }
 
 /**
  * Sniffs file format by reading ONLY the first 64 bytes via File.slice (zero-RAM for multi-GB files).
  */
-export async function detectModelFormatFromFile(file: File): Promise<ModelFormat> {
+export async function detectModelFormatFromFile(file: File): Promise<DetectedModelFormat> {
   const head = new Uint8Array(await file.slice(0, Math.min(64, file.size)).arrayBuffer());
   return detectModelFormat(head, file.name, file.size);
 }
