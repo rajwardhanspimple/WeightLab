@@ -114,10 +114,10 @@ export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceip
     >
       {isIdentityVerified ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#10B981]/50 bg-[#064E3B]/25 px-3 py-2 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-600/60 bg-emerald-950/50 px-3 py-2 text-xs"
           data-testid="sidecar-receipt-verified-badge"
         >
-          <div className="flex items-center gap-2 font-semibold text-[#A7F3D0]">
+          <div className="flex items-center gap-2 font-semibold text-emerald-200">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
             <span>
               Verified {receipt.format} · {receipt.dataset} ({receipt.runtime})
@@ -131,14 +131,14 @@ export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceip
         <div
           role="alert"
           data-testid="sidecar-receipt-identity-unavailable"
-          className="flex items-start gap-2 rounded border border-[#F59E0B]/60 bg-[#422006]/40 px-3 py-2 text-xs text-[#FDE68A]"
+          className="flex items-start gap-2 rounded border border-[#F59E0B]/45 bg-[#422006]/40 px-3 py-2 text-xs text-[#FDE68A]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">
             <div className="font-semibold text-[#FCD34D]">
               Identity Control Skipped/Unavailable — contrasts withheld
             </div>
-            <div className="text-[11px] text-[#FDE68A]/90">
+            <div className="text-[11px] text-[#FDE68A]">
               {receipt.format} · {receipt.dataset} ({receipt.runtime}) · Identity arm was not evaluated independently ({receipt.identityGroups} groups). Paired contrasts and layer telemetry are withheld.
             </div>
           </div>
@@ -147,14 +147,14 @@ export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceip
         <div
           role="alert"
           data-testid="sidecar-receipt-identity-failed"
-          className="flex items-start gap-2 rounded border border-[#EF4444]/60 bg-[#450A0A]/40 px-3 py-2 text-xs text-[#FECACA]"
+          className="flex items-start gap-2 rounded border border-[#F43F5E]/50 bg-[#F43F5E]/15 px-3 py-2 text-xs text-[#FDA4AF]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">
-            <div className="font-semibold text-[#FCA5A5]">
+            <div className="font-semibold text-[#FDA4AF]">
               Identity Control Failed — contrasts withheld
             </div>
-            <div className="text-[11px] text-[#FECACA]/90">
+            <div className="text-[11px] text-[#FDA4AF]">
               {receipt.format} · {receipt.dataset} ({receipt.runtime}) · {receipt.identityMismatches}/{receipt.identityGroups} mismatching groups. Paired contrasts and layer telemetry are withheld.
             </div>
           </div>
@@ -279,7 +279,7 @@ export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceip
           <summary className="cursor-pointer font-semibold text-[#CBD5E1]">
             Per-layer telemetry summary ({receipt.layerTelemetry.length} layers)
           </summary>
-          <div className="mt-2 max-h-48 overflow-auto space-y-1 font-mono text-[11px]">
+          <div className="mt-2 max-h-36 overflow-auto space-y-1 font-mono text-[11px]">
             {receipt.layerTelemetry.map(lt => (
               <div key={lt.layerIndex} className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#080E18] px-2.5 py-1">
                 <span className="text-[#E2E8F0]">Layer {lt.layerIndex}</span>
@@ -334,7 +334,7 @@ function SidecarReceiptSection() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#22D3EE]/50 bg-[#164E63]/20 px-3 py-1.5 text-xs font-medium text-[#E0F2FE] hover:border-[#22D3EE]">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[#06B6D4]/50 bg-[#06B6D4]/15 px-3 py-1.5 text-xs font-medium text-[#E2E8F0] hover:border-[#22D3EE]">
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Import receipt JSON</span>
             <input
@@ -361,11 +361,11 @@ function SidecarReceiptSection() {
         <div
           role="alert"
           data-testid="sidecar-receipt-error"
-          className="flex items-start gap-2 rounded border border-[#EF4444]/60 bg-[#450A0A]/40 p-3 text-xs text-[#FECACA]"
+          className="flex items-start gap-2 rounded border border-[#F43F5E]/50 bg-[#F43F5E]/15 p-3 text-xs text-[#FDA4AF]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]" aria-hidden="true" />
           <div className="min-w-0 space-y-1">
-            <div className="font-semibold text-[#FCA5A5]">
+            <div className="font-semibold text-[#FDA4AF]">
               Receipt rejected{fileName ? ` (${fileName})` : ''}
             </div>
             <p className="break-words font-mono text-[11px]">{error}</p>

@@ -1,29 +1,42 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw, Undo2 } from 'lucide-react';
 import {
-  binary, binaryRows, canFlipByte, EDIT_BYTES, pageStart, STACK_SIZE, stackStart,
+  availableStackModes, binary, binaryRows, canFlipByte, EDIT_BYTES,
+  resolveRelativeByteOffset, scopedByteLength, slicePagerBounds, STACK_SIZE, stackStart,
+  type BinaryStackMode,
+  getBitPlaneLockReason, hasExpertSliceOverlayForTensor, resolveSyncedBitCursor,
+  previewBitFlip, type NonFiniteKind,
 } from '../core/binaryStack';
 import { byteIndexForPhysicalCell, describeTensorByte } from '../core/tensorEditor3DLayout';
 import { physicalStorageGroups, STORED_ROLE_ORDER } from '../core/storageTopology';
 import { buildPhysicalMoEIndex, type PhysicalMoERow } from '../core/physicalMoEInventory';
 import type { TensorRecord } from '../core/types';
 import { formatBytes } from '../core/colormaps';
+import { getBitFieldInfo, getBitLegendForDtype } from '../core/bitFieldLayout';
+import { resolveGlossaryTerm } from '../core/glossary';
 import type { WeightLabStore } from '../state/useWeightLabStore';
+import { InlineAlert } from './InlineAlert';
+import { EncodingLegend } from './EncodingLegend';
+import { TermPopover } from './TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
 type Props = { store: WeightLabStore; synthetic: boolean };
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
+const nonFiniteLabel = (kind: NonFiniteKind) =>
+  kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
 export default function BinaryStack({ store, synthetic }: Props) {
   const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
-  const [mode, setMode] = useState<'Layers' | 'Tensors' | 'Experts'>(groups.length > 1 ? 'Layers' : 'Tensors');
+  const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
+  const hasExperts = (expertIndex?.layers.length ?? 0) > 0;
+  const modes = availableStackModes(hasExperts);
+  const [mode, setMode] = useState<BinaryStackMode>(groups.length > 1 ? 'Layers' : 'Tensors');
   const [layerKey, setLayerKey] = useState('');
   const [slot, setSlot] = useState(0);
   const [projection, setProjection] = useState<PhysicalMoERow>();
-  const expertIndex = useMemo(() => mode === 'Experts' && model ? buildPhysicalMoEIndex(model) : null, [mode, model]);
   const tensorByName = useMemo(() => {
     const map = new Map<string, TensorRecord>();
     if (model) {
@@ -41,26 +54,33 @@ export default function BinaryStack({ store, synthetic }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; angle: number; pitch: number; moved: boolean } | null>(null);
   const isolated = !!activeTensor && opened === activeTensor.name;
+  const currentLayer = activeTensor ? groups.find(g => g.members.includes(activeTensor)) : undefined;
+  const scoped = mode === 'Tensors' && !!currentLayer && currentLayer.key === layerKey;
+  const focusActive = () => requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-label.is-active')?.focus());
+  const isBlocked = () => !!document.querySelector('dialog[open]') || !!root.current?.closest('[inert]');
+  function close() { setOpened(null); focusActive(); }
+  function leave(nextMode: BinaryStackMode = 'Layers') {
+    setOpened(null); setLayerKey(''); setProjection(undefined); setHover(undefined);
+    setMode(nextMode); focusActive();
+  }
+  function stepOut() { if (isolated) close(); else if (scoped) leave('Layers'); }
   useEffect(() => {
     if (!isolated) setOpened(null);
   }, [isolated]);
   useEffect(() => {
-    if (!isolated) return;
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]') &&
-          !root.current?.closest('[inert]')) close();
+    if (!isolated && !scoped) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !isBlocked()) { e.preventDefault(); stepOut(); }
     };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [isolated]);
-  if (!model || !activeTensor) return <p className="p-6">No tensors in this file.</p>;
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [isolated, scoped]);
+  if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
 
-  const currentLayer = groups.find(g => g.members.includes(activeTensor))!;
-  const scoped = mode === 'Tensors' && currentLayer.key === layerKey;
   const tensors = scoped ? currentLayer.members : model.tensors;
   const whole = mode === 'Layers';
-  const experts = mode === 'Experts';
-  const expertLayer = expertIndex
+  const experts = mode === 'Experts' && hasExperts;
+  const expertLayer = experts && expertIndex
     ? ((currentLayer.ordinal !== null ? expertIndex.getLayerSummary(currentLayer.ordinal) : undefined) ?? expertIndex.layers[0])
     : undefined;
   const clampedSlot = expertLayer ? Math.min(slot, Math.max(0, expertLayer.slots - 1)) : slot;
@@ -93,37 +113,77 @@ export default function BinaryStack({ store, synthetic }: Props) {
     setOpened(name);
     requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-back')?.focus());
   };
-  function close() {
-    setOpened(null);
-    requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-label.is-active')?.focus());
-  };
+
+  const displayByteSize = scoped ? scopedByteLength(currentLayer.members) : model.byteSize;
+  const headingTitle = isolated ? activeTensor.name : scoped ? currentLayer.label : model.fileName;
+  const parentCrumb = isolated
+    ? experts && projection
+      ? { label: `Layer ${projection.layer} · ${projection.slot === null ? 'shared' : 'expert ' + projection.slot}`, onClick: close }
+      : groups.length > 1
+        ? { label: currentLayer.label, onClick: () => { setOpened(null); setProjection(undefined); setMode('Tensors'); setLayerKey(currentLayer.key); setHover(undefined); focusActive(); } }
+        : null
+    : null;
+
+  const activeDtype = getResolvedDtype(activeTensor.name);
+  const headingGlossaryTerm = isolated
+    ? resolveGlossaryTerm(activeDtype)
+    : resolveGlossaryTerm(model.formatVersion) ?? resolveGlossaryTerm(activeDtype);
 
   return (
-    <div ref={root} className="bs-view" data-isolated={isolated} data-testid="binary-stack"
+    <div ref={root} className="bs-view" data-isolated={isolated} data-scoped={scoped} data-testid="binary-stack"
       onKeyDown={e => {
-        if (e.key === 'Escape' && isolated) { e.preventDefault(); close(); }
+        if (e.key === 'Escape' && !e.defaultPrevented && (isolated || scoped) && !isBlocked()) {
+          e.preventDefault(); stepOut();
+        }
       }}>
       <div className="bs-heading">
-        {isolated && <button className="bs-back" onClick={close} title="Return to stack (Esc)">
-          <ArrowLeft size={16} /> Stack
-        </button>}
+        {(isolated || scoped) && (
+          <button type="button" className="bs-back" onClick={stepOut}
+            title={isolated ? 'Return to stack (Esc)' : 'Return to layers (Esc)'}>
+            <ArrowLeft size={16} /> {isolated ? 'Stack' : 'Layers'}
+          </button>
+        )}
         <div>
-          <h2 title={isolated ? activeTensor.name : model.fileName}>
-            {isolated ? activeTensor.name : model.fileName}
+          {(isolated || scoped) && (
+            <nav className="bs-breadcrumbs" aria-label="Breadcrumb">
+              <button type="button" onClick={() => leave(groups.length > 1 ? 'Layers' : 'Tensors')}>{model.fileName}</button>
+              <span className="bs-crumb-sep" aria-hidden="true">/</span>
+              {parentCrumb && <>
+                <button type="button" onClick={parentCrumb.onClick}>{parentCrumb.label}</button>
+                <span className="bs-crumb-sep" aria-hidden="true">/</span>
+              </>}
+              <span aria-current="location">{headingTitle}</span>
+            </nav>
+          )}
+          <h2 title={headingTitle}>
+            {headingTitle}
           </h2>
-          <p>
-            {isolated ? [getResolvedDtype(activeTensor.name), activeTensor.logicalShape.join(' × ') || 'Scalar',
-              projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
-              : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(model.byteSize),
-                synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+          <p className="bs-subtitle">
+            <span>
+              {isolated ? [activeDtype, activeTensor.logicalShape.join(' × ') || 'Scalar',
+                projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
+                : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(displayByteSize),
+                  synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+            </span>
+            {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>
         </div>
       </div>
       {!isolated && <div className="bs-modes">
-        {(['Layers', 'Tensors', 'Experts'] as const).map(value => <button key={value}
-          aria-pressed={mode === value} onClick={() => {setMode(value); setLayerKey(''); setSlot(0); setProjection(undefined); setHover(undefined);}}>
+        {modes.map(value => <button key={value} type="button"
+          aria-pressed={mode === value} onClick={() => {
+            if (value === mode) return;
+            setMode(value); setLayerKey(''); setSlot(0); setProjection(undefined); setHover(undefined);
+          }}>
           {value}</button>)}
-        {scoped && <span>{currentLayer.label}</span>}
+        {scoped && <>
+          <span className="bs-scope-label">{currentLayer.label}</span>
+          <button type="button" className="bs-clear-scope"
+            onClick={() => { setLayerKey(''); setHover(undefined); }}
+            title="Clear layer filter and show all tensors">
+            All tensors ×
+          </button>
+        </>}
         {experts && expertLayer && <>
           <select aria-label="Expert layer" value={expertLayer.ordinal} onChange={e => {
             const nextOrdinal = Number(e.target.value);
@@ -171,13 +231,16 @@ export default function BinaryStack({ store, synthetic }: Props) {
           const label = layer ? layer.label : row ? row.role + ' · ' + (row.slot === null ? 'shared' : 'expert ' + clampedSlot) : t.name;
           const highlighted = hover ? hover === label : active;
           const raw = getResolvedRawBytes(t.name);
-          const rows = row && t.dtype !== getResolvedDtype(t.name) ? [] : row ? binaryRows(expertPreview(t, raw, row)) : binaryRows(raw, t.previewBytes);
+          const td = getResolvedDtype(t.name);
+          const rows = row && t.dtype !== td ? [] : row ? binaryRows(expertPreview(t, raw, row)) : binaryRows(raw, t.previewBytes);
           const level = i - (group.length - 1) / 2;
+          const focusLabel = () => setHover(label);
+          const clearLabel = () => setHover(undefined);
           return (
             <div className={'bs-level' + (highlighted ? ' is-lit' : '')} key={label}
               style={{ '--i': i, '--level': level, '--away': i < selected - start ? -1 : 1 } as Style}>
               <div className={'bs-plane' + (active ? ' is-active' : '')} aria-hidden="true" data-plane={t.name} data-index={index}
-                onPointerEnter={() => setHover(label)} onPointerLeave={() => setHover(undefined)}>
+                onPointerEnter={focusLabel} onPointerLeave={clearLabel}>
                 {layer ? <div className="bs-lanes">{STORED_ROLE_ORDER.map((role, lane) => {
                   const members = layer.byRole.get(role);
                   if (!members) return null;
@@ -192,11 +255,11 @@ export default function BinaryStack({ store, synthetic }: Props) {
                 </div>}
               </div>
               <button type="button" className={'bs-label' + (active ? ' is-active' : '')}
-                onPointerEnter={() => setHover(label)} onPointerLeave={() => setHover(undefined)}
-                onFocus={() => setHover(label)} onBlur={() => setHover(undefined)}
+                onPointerEnter={focusLabel} onPointerLeave={clearLabel}
+                onFocus={focusLabel} onBlur={clearLabel}
                 aria-label={(layer ? 'Inspect ' : 'Isolate ') + label} title={label} onClick={() => inspect(index)}>
                 <strong>{label}</strong>
-                <small>{layer ? layer.members.length + ' tensors · ' + formatBytes(layer.members.reduce((n,t) => n + t.byteLength, 0)) : getResolvedDtype(t.name) + ' · ' + ((row?.shape ?? t.logicalShape).join(' × ') || 'Scalar')}
+                <small>{layer ? layer.members.length + ' tensors · ' + formatBytes(layer.members.reduce((n,t) => n + t.byteLength, 0)) : td + ' · ' + ((row?.shape ?? t.logicalShape).join(' × ') || 'Scalar')}
                   {(layer ? layer.members.some(member => modifiedTensorNames.has(member.name)) : modifiedTensorNames.has(t.name)) && <em> Edited</em>}
                 </small>
                 <ChevronRight size={16} />
@@ -223,7 +286,7 @@ export default function BinaryStack({ store, synthetic }: Props) {
             <button className="bs-primary" disabled={!entries.length} onClick={() => inspect(selected)}><Layers size={15} /> {whole ? "Inspect layer" : "Isolate tensor"}</button>
           </div>
         </>
-      ) : <BitPlanes key={activeTensor.name + ':' + getResolvedDtype(activeTensor.name)} store={store} projection={projection} conflict={expertLayer?.conflicting} />}
+      ) : <BitPlanes key={activeTensor.name + ':' + getResolvedDtype(activeTensor.name) + ':' + (projection ? projection.role + ':' + (projection.slot ?? 'shared') : '')} store={store} projection={projection} conflict={expertLayer?.conflicting} />}
     </div>
   );
 }
@@ -249,11 +312,31 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const [hover, setHover] = useState<number>();
   const [flat, setFlat] = useState(false);
   const pad = useRef<HTMLDivElement>(null);
-  const current = cursor < length * 8 ? cursor : lower * 8;
+  const token = `${selectedRegion.outerIndex}:${selectedCell.row}:${selectedCell.col}`;
+  const emittedCell = useRef<string | null>(projection ? token : null);
+  useEffect(() => {
+    const prev = emittedCell.current;
+    emittedCell.current = null;
+    if (prev === token) return;
+    const nextCursor = resolveSyncedBitCursor(initial, lower, length);
+    if (nextCursor !== null) {
+      setHover(undefined);
+      setCursor(nextCursor);
+    }
+  }, [token, initial, lower, length]);
+  const current = cursor >= lower * 8 && cursor < length * 8 ? cursor : lower * 8;
   const offset = Math.floor(current / 8);
-  const start = lower + pageStart(offset - lower, length - lower);
-  const end = Math.min(length, start + EDIT_BYTES);
-  const locked = !!conflict || !!model?.isReadOnly || store.layerBinaryOverrides.has(t.name) || store.expertSliceOverlays.size > 0 || t.isRawOnly || !!t.wmapTile || hydratingTensorName === t.name;
+  const { start, end, relStart, relEnd, relOffset, sliceLength } = slicePagerBounds(offset, lower, length);
+  const lockReason = getBitPlaneLockReason(
+    !!conflict,
+    !!model?.isReadOnly,
+    store.layerBinaryOverrides.has(t.name),
+    hasExpertSliceOverlayForTensor(store.expertSliceOverlays.keys(), t.name),
+    !!t.isRawOnly,
+    !!t.wmapTile,
+    hydratingTensorName === t.name,
+  );
+  const locked = lockReason !== null;
   if (projection && (projection.address.kind !== 'contiguous' || dtype !== t.dtype)) {
     return <div className="bs-empty">Non-contiguous or converted layout. Inspect the source in MoE 3D.</div>;
   }
@@ -263,31 +346,125 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const describe = (index: number) => describeTensorByte(t, dtype, raw, base, activeFloats, index);
   const focus = hover !== undefined && hover >= start * 8 && hover < end * 8 ? hover : current;
   const byte = Math.floor(focus / 8);
-  const bit = 7 - (focus % 8);
+  const msbBitIndex = focus % 8;
+  const bit = 7 - msbBitIndex;
   const info = describe(byte);
+  const focusedField = getBitFieldInfo(dtype, byte, msbBitIndex);
+  const legendConfig = getBitLegendForDtype(dtype);
   const editable = (i: number) => canFlipByte(i, length, info.blockBytes, locked);
+  const canEditFocused = editable(byte);
+  const preview = previewBitFlip(
+    t, dtype, raw, byte, bit, canEditFocused, info.elementIndex, info.isHeaderByte,
+  );
+  const cursorBit = 7 - (current % 8);
+  const cursorInfo = offset === byte ? info : describe(offset);
+  const cursorPreview = focus === current
+    ? preview
+    : previewBitFlip(
+        t, dtype, raw, offset, cursorBit, editable(offset), cursorInfo.elementIndex, cursorInfo.isHeaderByte,
+      );
+  const activeNonFinite = preview.currentNonFinite ?? cursorPreview.currentNonFinite;
+  const activeNonFiniteByte = preview.currentNonFinite ? byte : offset;
   const select = (position: number) => {
     setCursor(position);
     const d = describe(Math.floor(position / 8));
     if (d.decodedAvailable) {
+      emittedCell.current = `${d.outerIndex}:${d.row}:${d.col}`;
       store.setSelectedRegion(prev => ({ ...prev, outerIndex: d.outerIndex }));
       store.setSelectedCell({ row: d.row, col: d.col });
     }
   };
   function go(index: number) {
-    if (!Number.isInteger(index) || index < lower || index >= length) return;
+    const next = resolveSyncedBitCursor(index, lower, length);
+    if (next === null) return;
     setHover(undefined);
-    select(index * 8);
+    select(next);
   }
   return (
     <div className="bs-detail" data-testid="binary-detail">
       <button className="bs-flat" aria-pressed={flat} onClick={() => setFlat(!flat)}>{flat ? '3D view' : 'Flat view'}</button>
-      <div className="bs-readout" role="status">
-        <span>Byte {byte} · b{bit}</span>
-        <strong>{hex(raw[byte])}{editable(byte) && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
-        <span>{info.representativeSharedBlock ? 'Shared block ' + info.blockIndex : info.roleLabel}</span>
-        {info.decodedAvailable && <span>Value {info.decodedLabel}</span>}
+      <div className="bs-readout" role="status" data-testid="binary-readout">
+        <span>{projection ? `Byte ${byte} (slice +${byte - lower}) · b${bit}` : `Byte ${byte} · b${bit}`}{focusedField ? ' · ' + focusedField.label : ''}</span>
+        <strong>{hex(raw[byte])}{canEditFocused && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
+        <span data-testid="binary-role">{info.roleLabel}</span>
+        <span className="bs-blast" data-testid="binary-blast-radius">
+          Affects {info.blastRadiusCount} {info.blastRadiusCount === 1 ? 'weight' : 'weights'}
+        </span>
+        {preview.available ? (
+          <span className="bs-preview" data-testid="binary-decoded-preview">
+            {preview.entries.map((entry, idx) => (
+              <span key={entry.label} className={entry.targeted ? 'is-targeted' : undefined}>
+                {idx > 0 && <span className="bs-sep" aria-hidden="true"> · </span>}
+                {entry.label} {entry.beforeText}
+                {entry.afterText !== null && (entry.changed || entry.targeted) && <> → {entry.afterText}</>}
+              </span>
+            ))}
+          </span>
+        ) : info.decodedAvailable ? (
+          <span>Value {info.decodedLabel}</span>
+        ) : null}
+        {preview.currentNonFinite && (
+          <span className="bs-readout-warn is-error" data-testid="binary-readout-nonfinite">
+            <AlertTriangle size={14} aria-hidden="true" />
+            Non-finite {nonFiniteLabel(preview.currentNonFinite)}
+          </span>
+        )}
+        {!preview.currentNonFinite && preview.projectedNonFinite && (
+          <span className="bs-readout-warn is-warning" data-testid="binary-readout-projected-nonfinite">
+            <AlertTriangle size={14} aria-hidden="true" />
+            Warning: flip produces {nonFiniteLabel(preview.projectedNonFinite)}
+          </span>
+        )}
       </div>
+      {activeNonFinite && (
+        <InlineAlert
+          severity="error"
+          announceMode="live"
+          data-testid="binary-nonfinite-alert"
+          className="bs-alert"
+        >
+          <div className="bs-alert-body">
+            <AlertTriangle size={15} aria-hidden="true" className="bs-alert-icon" />
+            <span>
+              Non-finite {nonFiniteLabel(activeNonFinite)} detected at Byte {activeNonFiniteByte}. Export guard will warn.
+            </span>
+          </div>
+          {store.journal.length > 0 && (
+            <button
+              type="button"
+              className="bs-alert-undo"
+              data-testid="binary-nonfinite-undo"
+              onClick={() => store.undo()}
+            >
+              <Undo2 size={14} aria-hidden="true" />
+              Undo
+            </button>
+          )}
+        </InlineAlert>
+      )}
+      {legendConfig && (
+        <div className="bs-legend-bar" data-testid="binary-bit-legend">
+          <span className="bs-legend-title">
+            <span>{legendConfig.title}</span>
+            {legendConfig.glossaryTerms[0] && <TermPopover term={legendConfig.glossaryTerms[0]} />}
+          </span>
+          <EncodingLegend
+            items={legendConfig.items}
+            ariaLabel={`${legendConfig.title} bit group legend`}
+            compact
+          />
+          {legendConfig.glossaryTerms.length > 1 && (
+            <span className="bs-legend-terms">
+              {legendConfig.glossaryTerms.slice(1).map((termId) => (
+                <span key={termId} className="bs-legend-term-item">
+                  <span>{termId}</span>
+                  <TermPopover term={termId} />
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
       <div className="bs-board" ref={pad} data-flat={flat} onPointerLeave={() => setHover(undefined)}
         onKeyDown={e => {
           const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
@@ -302,16 +479,26 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
         {Array.from({ length: end - start }, (_, index) => {
           const address = start + index;
           const bits = binary(raw[address]);
-          return <div key={address} className="bs-byte" style={{ '--delay': Math.floor(index / 2) * 30 + 'ms' } as Style}>
-            <div><span>+{address}</span><span>{hex(raw[address])}</span></div>
-            <div className="bs-bits">
+          const byteField = getBitFieldInfo(dtype, address, 0);
+          const isNibbleByte = byteField?.role === 'nibble';
+          return <div key={address} className="bs-byte" data-byte-role={byteField?.role}
+            style={{ '--delay': Math.floor(index / 2) * 30 + 'ms' } as Style}>
+            <div className="bs-byte-head">
+              <span className="bs-byte-addr">+{address}</span>
+              {byteField && <span className="bs-byte-tag" data-field={byteField.role}>{byteField.byteTag}</span>}
+              <span className="bs-byte-hex">{hex(raw[address])}</span>
+            </div>
+            <div className="bs-bits" data-nibble={isNibbleByte || undefined}>
               {Array.from(bits, (value, i) => {
                 const position = address * 8 + i;
                 const changed = base && address < base.length && ((base[address] ^ raw[address]) & (128 >> i)) !== 0;
+                const bitField = getBitFieldInfo(dtype, address, i);
                 return <button key={i} className="bs-bit" data-on={value} data-changed={!!changed}
+                  data-field={bitField?.role}
                   data-cursor={position === current} data-address={address} data-bit={7 - i}
                   tabIndex={position === current ? 0 : -1} aria-disabled={!editable(address)}
-                  aria-label={'Byte ' + address + ', bit ' + (7 - i) + ', ' + value + (changed ? ', changed' : '')}
+                  aria-label={'Byte ' + address + ', bit ' + (7 - i) + (bitField ? ', ' + bitField.label : '') + ', ' + value + (changed ? ', changed' : '')}
+                  title={bitField ? `${bitField.label} bit (byte +${address}, b${7 - i})` : undefined}
                   onPointerEnter={() => setHover(position)}
                   onFocus={() => { setHover(undefined); setCursor(position); }}
                   onClick={() => {
@@ -323,20 +510,26 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
           </div>;
         })}
       </div>
+      {(focusedField || legendConfig) && (
+        <p className="bs-tip" aria-live="polite" data-testid="binary-bit-tip">
+          {focusedField?.tip ?? legendConfig?.defaultTip}
+        </p>
+      )}
       <div className="bs-footer">
         <div><b>{locked ? 'Read only' : 'Click a digit to flip it'}</b>
-          <small>{windowedTensors.has(t.name) ? 'Loaded window only · ' : ''}{locked ? 'Inspect stored bytes' : 'Changes stay local until export'}</small>
+          <small>{windowedTensors.has(t.name) ? 'Loaded window only · ' : ''}{lockReason ?? 'Changes stay local until export'}</small>
         </div>
         <div className="bs-pager">
           <button aria-label="Previous bytes" disabled={start === lower} onClick={() => go(start - EDIT_BYTES)}><ChevronLeft size={16} /></button>
-          <span>{start}–{end - 1} / {(length-lower).toLocaleString()} B</span>
+          <span>{relStart}–{relEnd} / {sliceLength.toLocaleString()} B</span>
           <button aria-label="Next bytes" disabled={end === length} onClick={() => go(end)}><ChevronRight size={16} /></button>
         </div>
         <form onSubmit={e => {
           e.preventDefault();
-          go(Number(new FormData(e.currentTarget).get('byte')));
+          const target = resolveRelativeByteOffset(Number(new FormData(e.currentTarget).get('byte')), lower, length);
+          if (target !== null) go(target);
         }}>
-          <input key={start} name="byte" type="number" aria-label="Byte offset" required min={lower} max={length - 1} defaultValue={offset} />
+          <input key={lower + ':' + offset} name="byte" type="number" aria-label={projection ? 'Slice byte offset' : 'Byte offset'} required min={0} max={Math.max(0, sliceLength - 1)} defaultValue={relOffset} />
           <button type="submit">Go</button>
         </form>
       </div>

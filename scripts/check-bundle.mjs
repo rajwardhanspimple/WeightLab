@@ -19,9 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 665 kB to 670 kB after merging SharedLabelAtlas,
-  // batched plates/rims, spatial chunk LOD, and virtualized MoE roster alongside lazy BYOT v2 + eval receipt chunks; ~664.6 kB actual)
-  totalJsMaxGzipKb: 670,
+  // All workspaces, including the physical expert orbit, bit previews, edit recovery,
+  // and lazy BYOT v2 + eval receipt chunks (~683 kB total gzip, ~299 kB first-load).
+  totalJsMaxGzipKb: 685,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

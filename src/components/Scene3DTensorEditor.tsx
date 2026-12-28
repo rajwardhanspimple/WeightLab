@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { GLYPH_ATLAS_CHARS, GLYPH_ATLAS_COUNT } from '../core/binary3DLayout';
 import { formatBytes } from '../core/colormaps';
+import { parseStrictFiniteNumber } from '../core/numericInputValidation';
 import {
   buildTensorEditor3DData,
   describeTensorByte,
@@ -22,6 +23,13 @@ import {
   TensorEditorViewMode,
 } from '../core/tensorEditor3DLayout';
 import { TensorRecord } from '../core/types';
+import {
+  createBoxEdgesGeometry,
+  createInstancedPlaneGeometry,
+  disposeGroupChildren,
+  disposeObject3D,
+  probeSoftwareWebGL,
+} from '../core/threeDispose';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
@@ -198,6 +206,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   const [selectedBitIndex, setSelectedBitIndex] = useState<number>(0);
   const [hexDraft, setHexDraft] = useState<string>('00');
   const [floatDraft, setFloatDraft] = useState<string>('0');
+  const [floatError, setFloatError] = useState<string | null>(null);
   const [hoveredInfo, setHoveredInfo] = useState<{ byteIndex: number; bitIndex: number } | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
@@ -220,6 +229,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   useEffect(() => {
     setHexDraft(byteDesc.hex);
     const initial=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);const flat=selectedOuterIndex*(tensor.logicalShape.at(-2)??1)*(tensor.logicalShape.at(-1)??1)+selectedCell.row*(tensor.logicalShape.at(-1)??1)+selectedCell.col;setFloatDraft(initial===null?"":byteDesc.representativeSharedBlock?(flat<floats.length?String(floats[flat]):""):byteDesc.decodedAvailable?byteDesc.decodedLabel:"");
+    setFloatError(null);
   }, [byteDesc.byteIndex,byteDesc.hex,byteDesc.decodedFloat,selectedOuterIndex,selectedCell.row,selectedCell.col]);
 
   const sceneData = useMemo(
@@ -293,21 +303,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
     camera.position.set(7.4, 3.8, 25.8);
 
-    const probeCanvas = document.createElement('canvas');
-    let isSoftwareGl = false;
-    try {
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    let isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -577,6 +573,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
@@ -593,41 +590,26 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     const api = sceneApiRef.current;
     if (!api) return;
     const { scene, atlasTex, frameGroup, labelGroup, cursorGroup, requestRender, maxAnisotropy } = api;
+    const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
     if (api.glyphMesh) {
       scene.remove(api.glyphMesh);
-      api.glyphMesh.geometry.dispose();
-      (api.glyphMesh.material as THREE.Material).dispose();
+      disposeObject3D(api.glyphMesh, { skipTextures });
       api.glyphMesh = null;
     }
     if (api.pickProxyMesh) {
       scene.remove(api.pickProxyMesh);
-      api.pickProxyMesh.geometry.dispose();
-      (api.pickProxyMesh.material as THREE.Material).dispose();
+      disposeObject3D(api.pickProxyMesh, { skipTextures });
       api.pickProxyMesh = null;
     }
     if (api.sliceProxyMesh) {
       scene.remove(api.sliceProxyMesh);
-      api.sliceProxyMesh.geometry.dispose();
-      (api.sliceProxyMesh.material as THREE.Material).dispose();
+      disposeObject3D(api.sliceProxyMesh, { skipTextures });
       api.sliceProxyMesh = null;
     }
-    while (frameGroup.children.length > 0) {
-      const child = frameGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (cursorGroup.children.length > 0) {
-      const child = cursorGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (labelGroup.children.length > 0) {
-      const child = labelGroup.children.pop() as THREE.Sprite;
-      const mat = child.material as THREE.SpriteMaterial;
-      mat.map?.dispose();
-      mat.dispose();
-    }
+    disposeGroupChildren(frameGroup, { skipTextures });
+    disposeGroupChildren(cursorGroup, { skipTextures });
+    disposeGroupChildren(labelGroup, { skipTextures });
 
     if (sceneData.glyphCount === 0) {
       requestRender();
@@ -635,11 +617,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     }
 
     // 1. Single zero-matrix-overhead GPU draw call for all 3D binary bits & hex bytecode
-    const basePlane = new THREE.PlaneGeometry(1, 1);
-    const instGeo = new THREE.InstancedBufferGeometry();
-    instGeo.index = basePlane.index;
-    instGeo.setAttribute('position', basePlane.attributes.position);
-    instGeo.setAttribute('uv', basePlane.attributes.uv);
+    const instGeo = createInstancedPlaneGeometry();
     instGeo.instanceCount = sceneData.glyphCount;
     instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(sceneData.positions, 3));
     instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(sceneData.scaleChar, 2));
@@ -665,7 +643,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
 
     // 2. Crisp wireframe frames for each 3D memory slice (bright cyan on active editing slice)
     for (const sf of sceneData.sliceFrames) {
-      const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(sf.width, sf.height, 0.02));
+      const edgeGeo = createBoxEdgesGeometry(sf.width, sf.height, 0.02);
       const edgeMat = new THREE.LineBasicMaterial({
         color: sf.isActiveSlice ? 0x22d3ee : 0x1e2d44,
         transparent: true,
@@ -694,7 +672,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     // 3. Highlighted selection cursors around active byte (cyan) and active bit (bright amber/white)
     if (sceneData.selectedByteBox) {
       const b = sceneData.selectedByteBox;
-      const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]));
+      const boxEdges = createBoxEdgesGeometry(b.size[0], b.size[1], b.size[2]);
       const wire = new THREE.LineSegments(
         boxEdges,
         new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95 }),
@@ -704,7 +682,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     }
     if (sceneData.selectedBitBox) {
       const b = sceneData.selectedBitBox;
-      const bitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]));
+      const bitEdges = createBoxEdgesGeometry(b.size[0], b.size[1], b.size[2]);
       const wire = new THREE.LineSegments(
         bitEdges,
         new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 1.0 }),
@@ -787,12 +765,22 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     }
   };
 
+  const floatEditDisabled =
+    isReadOnly ||
+    !byteDesc.decodedAvailable ||
+    !Number.isFinite(byteDesc.decodedFloat) ||
+    ['F64', 'I64', 'U64', 'I32', 'U32'].includes(resolvedDtype.toUpperCase());
+
   const handleApplyFloat = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())) return;
-    const parsed = Number(floatDraft);
-    if (!Number.isFinite(parsed)) return;
-    onEditSingleCellFloat(selectedCell.row,selectedCell.col,parsed);
+    if (floatEditDisabled) return;
+    const res = parseStrictFiniteNumber(floatDraft, 'Value');
+    if (!res.ok) {
+      setFloatError(res.error);
+      return;
+    }
+    setFloatError(null);
+    onEditSingleCellFloat(selectedCell.row,selectedCell.col,res.value);
   };
 
   const jumpSlice = (delta: number) => {
@@ -1098,25 +1086,45 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
 
           <span className="w-px h-5 bg-[#1E293B] shrink-0" />
 
-          <form onSubmit={handleApplyFloat} className="flex items-center gap-1">
+          <form onSubmit={handleApplyFloat} className="flex items-center gap-1 flex-wrap">
             <label className="text-[#94A3B8]" htmlFor="editor-3d-float-input">
               Selected w[{selectedOuterIndex},{selectedCell.row},{selectedCell.col}]
             </label>
             <input
               id="editor-3d-float-input"
               type="text"
-              disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
+              disabled={floatEditDisabled}
               value={floatDraft}
-              onChange={(e) => setFloatDraft(e.target.value)}
-              className="w-20 px-1.5 py-0.5 rounded bg-[#07090E] border border-control-border hover:border-control-border-hover text-[#E2E8F0] tabular-nums focus:border-[#06B6D4] disabled:opacity-40"
+              onChange={(e) => {
+                setFloatDraft(e.target.value);
+                if (floatError !== null) setFloatError(null);
+              }}
+              aria-invalid={floatError ? 'true' : undefined}
+              aria-describedby={floatError ? 'editor-3d-float-error' : undefined}
+              className={`w-20 px-1.5 py-0.5 rounded bg-[#07090E] border text-[#E2E8F0] tabular-nums disabled:opacity-40 ${
+                floatError
+                  ? 'border-[#F43F5E] focus:border-[#F43F5E]'
+                  : 'border-control-border hover:border-control-border-hover focus:border-[#06B6D4]'
+              }`}
             />
             <button
               type="submit"
-              disabled={isReadOnly||!byteDesc.decodedAvailable||!Number.isFinite(byteDesc.decodedFloat)||["F64","I64","U64","I32","U32"].includes(resolvedDtype.toUpperCase())}
+              disabled={floatEditDisabled}
               className="px-1.5 py-0.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] cursor-pointer disabled:opacity-40"
             >
               Set
             </button>
+            {floatError && (
+              <span
+                id="editor-3d-float-error"
+                role="alert"
+                aria-live="assertive"
+                data-testid="editor-3d-float-error"
+                className="text-[10px] font-mono text-[#FDA4AF] bg-[#F43F5E]/15 border border-[#F43F5E]/50 rounded px-1.5 py-0.5"
+              >
+                {floatError}
+              </span>
+            )}
           </form>
         </div>
       </div>

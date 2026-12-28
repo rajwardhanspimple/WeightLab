@@ -750,7 +750,7 @@ export function MoEExpertEvaluatorPanel({
                       <span>{copiedCmd ? 'Copied' : 'Copy'}</span>
                     </button>
                   </div>
-                  <pre className="p-2 rounded bg-[#080E18] border border-[#263449] text-[10px] font-mono text-[#7DD3FC] overflow-x-auto whitespace-pre-wrap break-all">
+                  <pre className="p-2 rounded bg-[#080E18] border border-[#263449] text-[10px] font-mono text-[#7DD3FC] overflow-x-auto break-all">
                     {authenticGateError.command}
                   </pre>
                 </div>

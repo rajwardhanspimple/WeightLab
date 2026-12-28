@@ -187,3 +187,27 @@ test('PL-5: model switch (cleared journal) and revert_tensor clear prior ledger 
   // Model switch clears journal => empty ledger
   assert.deepEqual(rebuildPatchLedger([]), []);
 });
+
+test('PL-6: revert_moe_expert with revertedSemanticDeps clears only that expert and restores on undo', () => {
+  const tensor = 'blk.0.ffn_gate_exps.weight';
+  const pE0 = makePatchRecord('p_e0', tensor, 0, makeBytes(32, 1), makeBytes(32, 0), ['expert:0:0']);
+  const pE1 = makePatchRecord('p_e1', tensor, 32, makeBytes(32, 2), makeBytes(32, 0), ['expert:0:1']);
+
+  const journal: PatchLedgerJournalEntryLike[] = [
+    { seq: 3, tensorName: 'blk.0.E0', editMode: 'revert_moe_expert', revertedSemanticDeps: ['expert:0:0'] },
+    { seq: 2, tensorName: tensor, editMode: 'moe_edit', patchRecords: [pE1] },
+    { seq: 1, tensorName: tensor, editMode: 'moe_edit', patchRecords: [pE0] },
+  ];
+
+  // After reverting L0:E0, only L0:E1 remains active in ledger
+  assert.deepEqual(
+    rebuildPatchLedger(journal).map((p) => p.id),
+    ['p_e1'],
+  );
+
+  // Undoing the expert revert restores L0:E0
+  assert.deepEqual(
+    rebuildPatchLedger(journal.slice(1)).map((p) => p.id),
+    ['p_e0', 'p_e1'],
+  );
+});

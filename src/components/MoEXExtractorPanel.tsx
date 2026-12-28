@@ -737,21 +737,76 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                     ))}
                   </div>
 
-                  {/* Compatibility & Direct Lossless Splice */}
+                  {/* Transfer Preflight Verdict & Direct Lossless Staging */}
                   {injectionCompat && (
                     <InlineAlert
-                      severity={injectionCompat.bitExactPossible ? 'info' : 'warning'}
+                      severity={
+                        injectionCompat.bitExactPossible && injectionCompat.preflight.verified
+                          ? 'info'
+                          : injectionCompat.mode === 'read_only_native' || injectionCompat.mode === 'incompatible'
+                            ? 'error'
+                            : 'warning'
+                      }
                       announceMode="none"
-                      className="p-2 text-[10px] font-mono"
+                      data-testid="moex-preflight-verdict"
+                      className="p-2 text-[10px] font-mono space-y-1.5"
                     >
-                      {injectionCompat.reason}
+                      <div data-preflight-mode={injectionCompat.mode} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 font-semibold">
+                          <span className="flex items-center gap-1">
+                            {injectionCompat.bitExactPossible && injectionCompat.preflight.verified ? (
+                              <ShieldCheck className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" aria-hidden="true" />
+                            ) : injectionCompat.mode === 'read_only_native' ? (
+                              <Lock className="w-3.5 h-3.5 text-[#FDA4AF] shrink-0" aria-hidden="true" />
+                            ) : (
+                              <ShieldAlert className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" aria-hidden="true" />
+                            )}
+                            <span>
+                              {injectionCompat.mode === 'lossless_direct_splice'
+                                ? 'Transfer Preflight Verified'
+                                : injectionCompat.mode === 'layout_match_unverified'
+                                  ? 'Preflight Unverified — Staging Blocked'
+                                  : injectionCompat.mode === 'read_only_native'
+                                    ? 'Native MOEX Read-Only — Staging Blocked'
+                                    : injectionCompat.mode === 'cross_arch_subspace_required'
+                                      ? 'Layout Mismatch — Raw Staging Blocked'
+                                      : 'Incompatible Archive'}
+                            </span>
+                          </span>
+                          <span className="text-[9px] opacity-80 shrink-0">
+                            {injectionCompat.preflight.checks.filter((c) => c.passed).length}/
+                            {injectionCompat.preflight.checks.length} checks
+                          </span>
+                        </div>
+                        <div className="leading-relaxed">{injectionCompat.reason}</div>
+                        {injectionCompat.preflight.checks.length > 0 && (
+                          <div className="space-y-0.5 pt-1 border-t border-white/10" data-testid="moex-preflight-checklist">
+                            {injectionCompat.preflight.checks.map((chk) => (
+                              <div key={chk.id} className="flex items-start gap-1.5 text-[9.5px]">
+                                <span className={chk.passed ? 'text-[#34D399] shrink-0' : 'text-[#FDA4AF] shrink-0'}>
+                                  {chk.passed ? '✓' : '✗'}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="font-semibold">{chk.label}:</span>{' '}
+                                  <span className="opacity-90">{chk.detail}</span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </InlineAlert>
                   )}
 
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      disabled={injecting || !injectionCompat?.bitExactPossible}
+                      disabled={
+                        injecting ||
+                        Boolean(model.isReadOnly) ||
+                        !injectionCompat?.bitExactPossible ||
+                        !injectionCompat?.preflight.verified
+                      }
                       onClick={() => void handleInject()}
                       data-testid="btn-inject-moex"
                       className="col-span-2 px-3 py-1.5 rounded bg-[#10B981] hover:bg-[#34D399] text-[#07090E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
@@ -760,7 +815,15 @@ export const MoEXExtractorPanel: React.FC<MoEXExtractorPanelProps> = ({
                       <span>
                         {injecting
                           ? 'Splicing…'
-                          : `Inject Losslessly into blk.${selectedLayer} · E${selectedExpert}`}
+                          : model.isReadOnly
+                            ? 'Active Model Read-Only'
+                            : injectionCompat?.mode === 'read_only_native'
+                              ? 'Native MOEX Read-Only (Staging Disabled)'
+                              : injectionCompat?.mode === 'layout_match_unverified'
+                                ? 'Preflight Unverified — Staging Blocked'
+                                : injectionCompat?.bitExactPossible && injectionCompat?.preflight.verified
+                                  ? `Stage Verified Expert into blk.${selectedLayer} · E${selectedExpert}`
+                                  : 'Staging Unavailable'}
                       </span>
                     </button>
                     <button
