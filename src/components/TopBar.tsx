@@ -1,5 +1,6 @@
-import { Contrast, Download, Monitor, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Contrast, Download, Keyboard, Monitor, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { formatShortcutLabel, getWorkspaceShortcutId } from '../core/shortcuts';
 import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ModalDialog } from './ModalDialog';
 
@@ -8,6 +9,8 @@ interface TopBarProps {
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenExport: () => void;
   onOpenFiles: (files: FileList) => void;
+  onOpenShortcutHelp?: () => void;
+  fileInputRef?: React.RefObject<HTMLInputElement | null>;
   editCount: number;
   readOnlyAtlas?:boolean;
   isHighContrast: boolean;
@@ -28,12 +31,15 @@ export function TopBar({
   onSelectTab,
   onOpenExport,
   onOpenFiles,
+  onOpenShortcutHelp,
+  fileInputRef,
   editCount,
   readOnlyAtlas = false,
   isHighContrast,
   onToggleContrast,
 }: TopBarProps) {
-  const fileInput = useRef<HTMLInputElement>(null);
+  const localFileInput = useRef<HTMLInputElement>(null);
+  const fileInput = fileInputRef ?? localFileInput;
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   return (
@@ -55,11 +61,13 @@ export function TopBar({
       <nav aria-label="Workspace views" className="flex items-center gap-6 overflow-x-auto no-scrollbar">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
+          const shortcutLabel = formatShortcutLabel(getWorkspaceShortcutId(item.id));
           return (
             <button
               key={item.id}
               type="button"
               data-testid={`nav-tab-${item.id}`}
+              title={`${item.label} (${shortcutLabel})`}
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
               className={`relative py-3.5 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
@@ -88,8 +96,21 @@ export function TopBar({
         {NAV_ITEMS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
 
-      {/* Zone 3: Appearance contrast switch, native hand-off, and primary export action */}
+      {/* Zone 3: Appearance contrast switch, keyboard help, native hand-off, and primary export action */}
       <div className="shrink-0 flex items-center gap-2">
+        {onOpenShortcutHelp && (
+          <button
+            type="button"
+            data-testid="shortcut-help-trigger"
+            aria-label="Keyboard shortcuts"
+            title={`Keyboard shortcuts (${formatShortcutLabel('open-shortcut-help')})`}
+            onClick={onOpenShortcutHelp}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Keyboard className="w-4 h-4" aria-hidden="true" />
+            <span>Shortcuts</span>
+          </button>
+        )}
         <button
           type="button"
           data-testid="contrast-mode-toggle"
@@ -114,12 +135,19 @@ export function TopBar({
             if (files?.length) onOpenFiles(files);
             event.currentTarget.value = '';
           }} />
-        <button type="button" aria-label="Open File(s)" title="Open model files or shards and their index" onClick={() => fileInput.current?.click()}>
+        <button
+          type="button"
+          aria-label="Open File(s)"
+          title={`Open model files or shards and their index (${formatShortcutLabel('open-files')})`}
+          onClick={() => fileInput.current?.click()}
+        >
           <Upload size={15} aria-hidden="true" /><span>Open File(s)</span>
         </button>
         {readOnlyAtlas?<span data-testid="readonly-atlas-status" className="text-xs px-3 py-2 rounded-md border border-slate-600 text-slate-300 whitespace-nowrap">Read-only atlas</span>:<button
           type="button"
-          aria-label="Export & Verify" title="Export & Verify" data-testid="btn-open-export"
+          aria-label="Export & Verify"
+          title={`Export & Verify (${formatShortcutLabel('open-export')})`}
+          data-testid="btn-open-export"
           onClick={onOpenExport}
           className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#07090E] bg-[#06B6D4] hover:bg-[#22D3EE] rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
         >

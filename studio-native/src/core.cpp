@@ -13,6 +13,7 @@
 #include "causal-prefix.hpp"
 #include "score-math.hpp"
 #include "quant-lens.hpp"
+#include "calibrated-alignment.hpp"
 #include <QtEndian>
 #include <algorithm>
 #include <limits>

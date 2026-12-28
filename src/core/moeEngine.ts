@@ -1,4 +1,15 @@
 import {
+  byotPairedActivationsForTensor,
+  type ByotTelemetry,
+  type DecodedByotPairedActivations,
+} from './byotTelemetry';
+import { applyNeuronPermutation, hungarianAssignment } from './expertMatching';
+import {
+  rectangularProcrustes,
+  transportTaskVector,
+  type ProcrustesTransportMode,
+} from './procrustesTransport';
+import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
   encodeFloat32ToTensorBytes,
@@ -23,6 +34,11 @@ import {
   type CrossArchRouterCalibrationInput,
   type CrossArchRouterCalibrationReceipt,
 } from './routerCalibration';
+import type {
+  CompiledExpertStrategyPlan,
+  ResolvedStrategyOperation,
+  StrategyDonorId,
+} from './expertStrategy';
 
 export type { CrossArchRouterCalibrationInput, CrossArchRouterCalibrationReceipt };
 
@@ -53,9 +69,44 @@ export type MoELayoutMode = 'stack' | 'cylinder' | 'layer-focus';
 export type MoEColorMode = 'router' | 'health' | 'edits' | 'rms';
 export type MoEExpertHealthGrade = 'best' | 'healthy' | 'redundant' | 'degrading' | 'n-a';
 export type CrossArchAlignmentMethod =
+  | 'calibrated_procrustes_hungarian'
   | 'coupled_svd_procrustes'
   | 'ties_sign_consensus'
   | 'salience_subspace_fold';
+
+export interface CrossArchAlignmentReceipt {
+  method: CrossArchAlignmentMethod;
+  transportMode?: ProcrustesTransportMode;
+  basisCorrespondence:
+    | 'verified_calibrated_procrustes_hungarian'
+    | 'unverified_degenerate_calibration'
+    | 'uncalibrated_legacy';
+  rankUsed?: number;
+  outputRankUsed?: number;
+  verificationRefusalReason?: string;
+  alignmentResidual?: number;
+  orthogonalityError?: number;
+  outputAlignmentResidual?: number;
+  outputOrthogonalityError?: number;
+  hungarianTotalCost?: number;
+  matchedNeurons?: number;
+  calibrationDataset?: string;
+  sourceCheckpoint?: string;
+  targetCheckpoint?: string;
+  tokenCount?: number;
+  tensorSha256: {
+    gate: string;
+    up: string;
+    down: string;
+    combined: string;
+  };
+  targetShapes: {
+    gate: [number, number];
+    up: [number, number];
+    down: [number, number];
+  };
+  targetDtype: string;
+}
 
 export interface MoEExpertBinaryDiff {
   layerIndex: number;
@@ -90,6 +141,7 @@ export interface MoETransferProvenance {
   sha256: string;
   validated: boolean;
   recordedAt: number;
+  alignmentReceipt?: CrossArchAlignmentReceipt;
 }
 
 export interface MoEExpertHealthMetric {
@@ -749,6 +801,59 @@ async function readSliceFromSegments(
   return out;
 }
 
+export async function readFullTensorBytes(
+  tensor: TensorRecord,
+  layerBinaryOverrides?: Map<string, CompositeByteSegment[]>,
+  rawOverlays?: Map<string, Uint8Array>,
+): Promise<Uint8Array | null> {
+  const layerOver = layerBinaryOverrides?.get(tensor.name);
+  if (layerOver) return readSliceFromSegments(layerOver, 0, tensor.byteLength);
+  const fullRawOver = rawOverlays?.get(tensor.name);
+  if (fullRawOver && fullRawOver.byteLength >= tensor.byteLength) return fullRawOver;
+  if (tensor.rawBytes && tensor.rawBytes.byteLength >= tensor.byteLength) return tensor.rawBytes;
+  if (tensor.source) return tensor.source.readSlice(tensor.byteOffset, tensor.byteOffset + tensor.byteLength);
+  return null;
+}
+
+export function gatherTransposedRouterColumn(
+  fullMatrixBytes: Uint8Array,
+  H: number,
+  E: number,
+  elemBytes: number,
+  expertIndex: number,
+): Uint8Array {
+  const clampedExp = Math.max(0, Math.min(E - 1, expertIndex));
+  const rowStrideBytes = E * elemBytes;
+  const gathered = new Uint8Array(H * elemBytes);
+  for (let h = 0; h < H; h++) {
+    const srcOff = h * rowStrideBytes + clampedExp * elemBytes;
+    if (srcOff + elemBytes <= fullMatrixBytes.byteLength) {
+      gathered.set(fullMatrixBytes.subarray(srcOff, srcOff + elemBytes), h * elemBytes);
+    }
+  }
+  return gathered;
+}
+
+export async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results: R[] = new Array(items.length);
+  const n = Math.max(1, Math.min(concurrency, items.length));
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor++;
+        results[idx] = await worker(items[idx], idx);
+      }
+    }),
+  );
+  return results;
+}
+
 /**
  * Read the exact raw binary bytes for a single expert's projection (gate / up / down / router),
  * checking sparse expert overlays -> full-layer binary overrides -> rawOverlays -> disk stream.
@@ -799,33 +904,12 @@ export async function readExpertProjectionBytes(
     const spec = getDtypeSpecForName(tensor.dtype);
     const elemBytes = Math.max(1, spec.bytesPerBlock);
     if (spec.blockElements === 1) {
-      let fullMatrixBytes: Uint8Array | null = null;
-      const layerOver = layerBinaryOverrides?.get(tensor.name);
-      if (layerOver) {
-        fullMatrixBytes = await readSliceFromSegments(layerOver, 0, tensor.byteLength);
-      } else {
-        const fullRawOver = rawOverlays?.get(tensor.name);
-        if (fullRawOver && fullRawOver.byteLength >= tensor.byteLength) {
-          fullMatrixBytes = fullRawOver;
-        } else if (tensor.rawBytes && tensor.rawBytes.byteLength >= tensor.byteLength) {
-          fullMatrixBytes = tensor.rawBytes;
-        } else if (tensor.source) {
-          fullMatrixBytes = await tensor.source.readSlice(tensor.byteOffset, tensor.byteOffset + tensor.byteLength);
-        }
-      }
+      const fullMatrixBytes = await readFullTensorBytes(tensor, layerBinaryOverrides, rawOverlays);
       if (!fullMatrixBytes) return null;
       const clampedExp = Math.max(0, Math.min(E - 1, expertIndex));
-      const rowStrideBytes = E * elemBytes;
-      const gathered = new Uint8Array(H * elemBytes);
-      for (let h = 0; h < H; h++) {
-        const srcOff = h * rowStrideBytes + clampedExp * elemBytes;
-        if (srcOff + elemBytes <= fullMatrixBytes.byteLength) {
-          gathered.set(fullMatrixBytes.subarray(srcOff, srcOff + elemBytes), h * elemBytes);
-        }
-      }
       return {
         tensor,
-        rawBytes: gathered,
+        rawBytes: gatherTransposedRouterColumn(fullMatrixBytes, H, E, elemBytes, clampedExp),
         sliceShape: [H],
         elementCount: H,
         relativeByteOffset: clampedExp * elemBytes,
@@ -2120,9 +2204,17 @@ export function buildMoE3DSceneData(
   };
 }
 
-/**
- * Compare an expert's current resolved binary bytes against the untouched original base checkpoint.
- */
+export interface PreReadExpertProjection {
+  tensor: TensorRecord;
+  rawBytes: Uint8Array;
+  elementCount: number;
+}
+
+export interface ComputeExpertBinaryDiffPreRead {
+  base?: Partial<Record<MoEProjectionKey, PreReadExpertProjection | Uint8Array | null>>;
+  current?: Partial<Record<MoEProjectionKey, PreReadExpertProjection | Uint8Array | null>>;
+}
+
 export async function computeExpertBinaryDiff(
   layer: MoELayerRecord,
   expertIndex: number,
@@ -2130,8 +2222,101 @@ export async function computeExpertBinaryDiff(
   expertSliceOverlays?: Map<string, Uint8Array>,
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>,
   rawOverlays?: Map<string, Uint8Array>,
+  preRead?: ComputeExpertBinaryDiffPreRead,
 ): Promise<MoEExpertBinaryDiff> {
   const projections: MoEProjectionKey[] = ['gate', 'up', 'down', 'router'];
+  const sumSqFinite = (a: Float32Array): [number, number] => {
+    let s = 0;
+    let c = 0;
+    for (let i = 0; i < a.length; i++) {
+      const v = a[i];
+      if (Number.isFinite(v)) {
+        s += v * v;
+        c++;
+      }
+    }
+    return [s, c];
+  };
+
+  const projResults = await Promise.all(
+    projections.map(async (proj) => {
+      const resolved = resolveMoEProjectionTensor(layer, proj, expertIndex);
+      const norm = (entry: PreReadExpertProjection | Uint8Array | null | undefined): PreReadExpertProjection | null | undefined => {
+        if (!(entry instanceof Uint8Array)) return entry;
+        if (!resolved) return null;
+        const { tensor, isPacked } = resolved;
+        const isT = proj === 'router' && tensor.logicalShape.length === 2 && tensor.logicalShape[1] === layer.expertCount && tensor.logicalShape[0] !== layer.expertCount;
+        return {
+          tensor,
+          rawBytes: entry,
+          elementCount: isT ? tensor.logicalShape[0] : getExpertSliceByteRange(tensor, expertIndex, isPacked ? layer.expertCount : 1).elementCount,
+        };
+      };
+      const preBase = norm(preRead?.base?.[proj]);
+      const preCur = norm(preRead?.current?.[proj]);
+      const tName = resolved?.tensor.name;
+      const hasOver = Boolean(
+        tName && (expertSliceOverlays?.has(makeExpertSliceKey(tName, expertIndex)) || layerBinaryOverrides?.has(tName) || rawOverlays?.has(tName)),
+      );
+
+      let baseRead: PreReadExpertProjection | null;
+      let curRead: PreReadExpertProjection | null;
+      if (preCur === undefined && !hasOver) {
+        baseRead = preBase !== undefined ? preBase : await readExpertProjectionBytes(layer, proj, expertIndex);
+        curRead = baseRead;
+      } else {
+        [baseRead, curRead] = await Promise.all([
+          preBase !== undefined ? Promise.resolve(preBase) : readExpertProjectionBytes(layer, proj, expertIndex),
+          preCur !== undefined ? Promise.resolve(preCur) : readExpertProjectionBytes(layer, proj, expertIndex, expertSliceOverlays, layerBinaryOverrides, rawOverlays),
+        ]);
+      }
+      if (!baseRead || !curRead) return null;
+
+      const baseBytes = baseRead.rawBytes;
+      const curBytes = curRead.rawBytes;
+      const len = Math.min(baseBytes.byteLength, curBytes.byteLength);
+      const projTotalBytes = Math.max(baseBytes.byteLength, curBytes.byteLength);
+      let projDiff = Math.abs(baseBytes.byteLength - curBytes.byteLength);
+      if (baseBytes !== curBytes) {
+        for (let i = 0; i < len; i++) if (baseBytes[i] !== curBytes[i]) projDiff++;
+      }
+
+      const sampleElems = Math.min(16384, baseRead.elementCount);
+      const spec = getDtypeSpecForName(baseRead.tensor.dtype);
+      const sampleBytes = Math.min(len, Math.ceil(sampleElems / Math.max(1, spec.blockElements)) * Math.max(1, spec.bytesPerBlock));
+      const canDecodeFloat = curRead.tensor.dtype !== 'U8';
+      const cf = (projDiff > 0 || proj !== 'router') && canDecodeFloat
+        ? decodeTensorBytesToFloat32(curBytes.subarray(0, sampleBytes), curRead.tensor.dtype, sampleElems)
+        : new Float32Array(0);
+
+      const [ffnSumSq, ffnCount] = proj !== 'router' ? sumSqFinite(cf) : [0, 0];
+      let sumSqDiff = 0;
+      let sampleCount = 0;
+      let routerSumSq = 0;
+      let routerCount = 0;
+      if (projDiff > 0 && canDecodeFloat) {
+        const bf = decodeTensorBytesToFloat32(baseBytes.subarray(0, sampleBytes), baseRead.tensor.dtype, sampleElems);
+        for (let i = 0, n = Math.min(bf.length, cf.length); i < n; i++) {
+          const d = cf[i] - bf[i];
+          if (Number.isFinite(d)) {
+            sumSqDiff += d * d;
+            sampleCount++;
+          }
+        }
+        if (proj === 'router') [routerSumSq, routerCount] = sumSqFinite(cf);
+      }
+
+      const basePrefix = baseBytes.subarray(0, Math.min(65536, baseBytes.byteLength));
+      const curPrefix = curBytes.subarray(0, Math.min(65536, curBytes.byteLength));
+      const [baseHex, curHex] =
+        baseBytes === curBytes
+          ? await sha256Hex(basePrefix).then((h) => [h, h] as const)
+          : await Promise.all([sha256Hex(basePrefix), sha256Hex(curPrefix)]);
+
+      return { proj, projTotalBytes, projDiff, ffnSumSq, ffnCount, sumSqDiff, sampleCount, routerSumSq, routerCount, baseHash: `${proj}:${baseHex}`, curHash: `${proj}:${curHex}` };
+    }),
+  );
+
   let changedBytes = 0;
   let totalBytes = 0;
   let sumSqDiff = 0;
@@ -2145,79 +2330,28 @@ export async function computeExpertBinaryDiff(
   let routerSumSq = 0;
   let routerCount = 0;
 
-  for (const proj of projections) {
-    const baseRead = await readExpertProjectionBytes(layer, proj, expertIndex);
-    const curRead = await readExpertProjectionBytes(
-      layer,
-      proj,
-      expertIndex,
-      expertSliceOverlays,
-      layerBinaryOverrides,
-      rawOverlays,
-    );
-    if (!baseRead || !curRead) continue;
-
-    const len = Math.min(baseRead.rawBytes.byteLength, curRead.rawBytes.byteLength);
-    totalBytes += Math.max(baseRead.rawBytes.byteLength, curRead.rawBytes.byteLength);
-    let projDiff = Math.abs(baseRead.rawBytes.byteLength - curRead.rawBytes.byteLength);
-    for (let i = 0; i < len; i++) {
-      if (baseRead.rawBytes[i] !== curRead.rawBytes[i]) projDiff++;
+  for (const r of projResults) {
+    if (!r) continue;
+    totalBytes += r.projTotalBytes;
+    ffnSumSq += r.ffnSumSq;
+    ffnCount += r.ffnCount;
+    if (r.projDiff > 0) {
+      changedBytes += r.projDiff;
+      touchedProjections.push(r.proj);
+      sumSqDiff += r.sumSqDiff;
+      sampleCount += r.sampleCount;
+      routerSumSq += r.routerSumSq;
+      routerCount += r.routerCount;
     }
-
-    // Measure actual post-edit float RMS directly from the current expert bytes (no fake 1.18x or 0.65+0.35 multipliers)
-    const sampleElems = Math.min(16384, baseRead.elementCount);
-    const spec = getDtypeSpecForName(baseRead.tensor.dtype);
-    const sampleBytes = Math.min(
-      len,
-      Math.ceil(sampleElems / Math.max(1, spec.blockElements)) * Math.max(1, spec.bytesPerBlock),
-    );
-    const canDecodeFloat = curRead.tensor.dtype !== 'U8';
-    const cf =
-      (projDiff > 0 || proj !== 'router') && canDecodeFloat
-        ? decodeTensorBytesToFloat32(curRead.rawBytes.subarray(0, sampleBytes), curRead.tensor.dtype, sampleElems)
-        : new Float32Array(0);
-
-    if (proj !== 'router' && cf.length > 0) {
-      for (let i = 0; i < cf.length; i++) {
-        const v = cf[i];
-        if (Number.isFinite(v)) {
-          ffnSumSq += v * v;
-          ffnCount++;
-        }
-      }
-    }
-
-    if (projDiff > 0) {
-      changedBytes += projDiff;
-      touchedProjections.push(proj);
-      if (canDecodeFloat) {
-        const bf = decodeTensorBytesToFloat32(baseRead.rawBytes.subarray(0, sampleBytes), baseRead.tensor.dtype, sampleElems);
-        const n = Math.min(bf.length, cf.length);
-        for (let i = 0; i < n; i++) {
-          const d = cf[i] - bf[i];
-          if (Number.isFinite(d)) {
-            sumSqDiff += d * d;
-            sampleCount++;
-          }
-        }
-        if (proj === 'router' && cf.length > 0) {
-          for (let i = 0; i < cf.length; i++) {
-            const v = cf[i];
-            if (Number.isFinite(v)) {
-              routerSumSq += v * v;
-              routerCount++;
-            }
-          }
-        }
-      }
-    }
-    baseHashes.push(`${proj}:${await sha256Hex(baseRead.rawBytes.subarray(0, Math.min(65536, baseRead.rawBytes.byteLength)))}`);
-    curHashes.push(`${proj}:${await sha256Hex(curRead.rawBytes.subarray(0, Math.min(65536, curRead.rawBytes.byteLength)))}`);
+    baseHashes.push(r.baseHash);
+    curHashes.push(r.curHash);
   }
 
   const enc = new TextEncoder();
-  const baseSha256 = await sha256Hex(enc.encode(baseHashes.join(';')));
-  const currentSha256 = await sha256Hex(enc.encode(curHashes.join(';')));
+  const [baseSha256, currentSha256] = await Promise.all([
+    sha256Hex(enc.encode(baseHashes.join(';'))),
+    sha256Hex(enc.encode(curHashes.join(';'))),
+  ]);
   const byteDiffPct = totalBytes > 0 ? (changedBytes / totalBytes) * 100 : 0;
   const l2Delta = sampleCount > 0 ? Math.sqrt(sumSqDiff / sampleCount) : 0;
   const measuredRms = origin === 'ablated' ? 0 : ffnCount > 0 ? Math.sqrt(ffnSumSq / ffnCount) : undefined;
@@ -2782,10 +2916,238 @@ function projectHiddenVectorOrthonormal(
  * TIES Sign-Consensus, or Salience Folding, matches Frobenius RMS energy to prevent perplexity shock,
  * and re-encodes bit-exact into the target model's native dtype (NVFP4, Q4_K, F16, etc.)!
  */
+/**
+ * Linear-time O(n) in-place k-th order statistic selection (3-way Dutch National Flag
+ * Quickselect with median-of-three pivot). Matches `Float64Array.prototype.sort()[k]`
+ * bit-for-bit, including duplicate-heavy arrays and NaN ordering (NaN sorts last).
+ */
+export function selectKthSmallest(arr: Float64Array, k: number): number {
+  const n = arr.length;
+  if (n === 0) return NaN;
+  const target = Math.max(0, Math.min(n - 1, k));
+  const swap = (a: number, b: number) => {
+    const t = arr[a];
+    arr[a] = arr[b];
+    arr[b] = t;
+  };
+  let validEnd = n;
+  for (let i = 0; i < validEnd; ) {
+    if (Number.isNaN(arr[i])) swap(i, --validEnd);
+    else i++;
+  }
+  if (target >= validEnd) return NaN;
+
+  let left = 0;
+  let right = validEnd - 1;
+  while (left < right) {
+    const mid = (left + right) >>> 1;
+    if (arr[mid] < arr[left]) swap(left, mid);
+    if (arr[right] < arr[left]) swap(left, right);
+    if (arr[right] < arr[mid]) swap(mid, right);
+    const pivot = arr[mid];
+    let lt = left;
+    let i = left;
+    let gt = right;
+    while (i <= gt) {
+      const v = arr[i];
+      if (v < pivot) swap(i++, lt++);
+      else if (v > pivot) swap(i, gt--);
+      else i++;
+    }
+    if (target < lt) right = lt - 1;
+    else if (target > gt) left = gt + 1;
+    else return pivot;
+  }
+  return arr[left];
+}
+
 export interface CrossArchProjectionAlphas {
   gate?: number;
   up?: number;
   down?: number;
+}
+
+export interface CrossArchCalibrationInput {
+  srcAct: Float32Array;
+  tgtAct: Float32Array;
+  tokens: number;
+  dSrc: number;
+  dTgt: number;
+  srcOutAct?: Float32Array;
+  tgtOutAct?: Float32Array;
+  dSrcOut?: number;
+  dTgtOut?: number;
+  calibrationDataset?: string;
+  sourceCheckpoint?: string;
+  targetCheckpoint?: string;
+  layerIndex?: number;
+}
+
+export interface PairedActivationBinding {
+  expectedLayerIndex?: number;
+  expectedSourceCheckpointIds?: readonly string[];
+  expectedTargetCheckpointIds?: readonly string[];
+}
+
+export const HUNGARIAN_NEURON_MAX_DIM = 2048;
+
+function checkpointMatchesAny(actual: string, expectedIds: readonly string[]): boolean {
+  const norm = actual.trim();
+  return expectedIds.some((id) => id.trim() === norm);
+}
+
+export function resolveValidatedPairedActivations(
+  srcHiddenDim: number,
+  targetHiddenDim: number,
+  byotTelemetry?: ByotTelemetry | null,
+  pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null,
+  binding?: PairedActivationBinding,
+): CrossArchCalibrationInput {
+  let resolved: CrossArchCalibrationInput | null = null;
+  if (pairedActivations) {
+    resolved = pairedActivations;
+  } else if (byotTelemetry) {
+    const decoded = byotPairedActivationsForTensor(byotTelemetry);
+    if (decoded) resolved = decoded;
+  }
+  if (!resolved) {
+    throw new Error(
+      'Calibrated Procrustes + Hungarian alignment requires authentic paired source and target BYOT activations ' +
+        '(sourceSamples & targetSamples). Silent fallback to legacy stride folding is disabled.',
+    );
+  }
+  if (binding?.expectedLayerIndex !== undefined && resolved.layerIndex !== undefined) {
+    if (resolved.layerIndex !== binding.expectedLayerIndex) {
+      throw new Error(
+        `Paired calibration layerIndex (${resolved.layerIndex}) does not match target layerIndex (${binding.expectedLayerIndex}).`,
+      );
+    }
+  }
+  if (
+    binding?.expectedSourceCheckpointIds &&
+    binding.expectedSourceCheckpointIds.length > 0 &&
+    resolved.sourceCheckpoint !== undefined &&
+    resolved.sourceCheckpoint.trim().length > 0
+  ) {
+    if (!checkpointMatchesAny(resolved.sourceCheckpoint, binding.expectedSourceCheckpointIds)) {
+      throw new Error(
+        `Paired calibration sourceCheckpoint (${JSON.stringify(resolved.sourceCheckpoint)}) does not match donor checkpoint (${binding.expectedSourceCheckpointIds.join(' | ')}).`,
+      );
+    }
+  }
+  if (
+    binding?.expectedTargetCheckpointIds &&
+    binding.expectedTargetCheckpointIds.length > 0 &&
+    resolved.targetCheckpoint !== undefined &&
+    resolved.targetCheckpoint.trim().length > 0
+  ) {
+    if (!checkpointMatchesAny(resolved.targetCheckpoint, binding.expectedTargetCheckpointIds)) {
+      throw new Error(
+        `Paired calibration targetCheckpoint (${JSON.stringify(resolved.targetCheckpoint)}) does not match target checkpoint (${binding.expectedTargetCheckpointIds.join(' | ')}).`,
+      );
+    }
+  }
+  const { srcAct, tgtAct, tokens, dSrc, dTgt } = resolved;
+  if (!Number.isInteger(tokens) || tokens < 1) {
+    throw new Error(`Calibrated alignment requires at least 1 paired calibration token, got ${tokens}.`);
+  }
+  if (dSrc !== srcHiddenDim) {
+    throw new Error(
+      `Paired calibration source width (${dSrc}) does not match donor hidden width (${srcHiddenDim}).`,
+    );
+  }
+  if (dTgt !== targetHiddenDim) {
+    throw new Error(
+      `Paired calibration target width (${dTgt}) does not match target hidden width (${targetHiddenDim}).`,
+    );
+  }
+  if (srcAct.length !== tokens * dSrc || tgtAct.length !== tokens * dTgt) {
+    throw new Error(
+      `Paired calibration tensor lengths (${srcAct.length}, ${tgtAct.length}) disagree with [${tokens}x${dSrc}] / [${tokens}x${dTgt}].`,
+    );
+  }
+  for (let i = 0; i < srcAct.length; i++) {
+    if (!Number.isFinite(srcAct[i]!)) {
+      throw new Error(`Paired calibration source activation contains non-finite value at index ${i}.`);
+    }
+  }
+  for (let i = 0; i < tgtAct.length; i++) {
+    if (!Number.isFinite(tgtAct[i]!)) {
+      throw new Error(`Paired calibration target activation contains non-finite value at index ${i}.`);
+    }
+  }
+  if (resolved.srcOutAct || resolved.tgtOutAct) {
+    if (!resolved.srcOutAct || !resolved.tgtOutAct) {
+      throw new Error('Paired calibration output activations must provide both source and target arrays.');
+    }
+    const dSrcOut = resolved.dSrcOut ?? srcHiddenDim;
+    const dTgtOut = resolved.dTgtOut ?? targetHiddenDim;
+    if (dSrcOut !== srcHiddenDim || dTgtOut !== targetHiddenDim) {
+      throw new Error(
+        `Paired calibration output widths (${dSrcOut} -> ${dTgtOut}) must match hidden widths (${srcHiddenDim} -> ${targetHiddenDim}).`,
+      );
+    }
+    if (resolved.srcOutAct.length !== tokens * dSrcOut || resolved.tgtOutAct.length !== tokens * dTgtOut) {
+      throw new Error('Paired calibration output activation lengths do not match token count and hidden widths.');
+    }
+    for (let i = 0; i < resolved.srcOutAct.length; i++) {
+      if (!Number.isFinite(resolved.srcOutAct[i]!)) {
+        throw new Error(`Paired calibration source output activation contains non-finite value at index ${i}.`);
+      }
+    }
+    for (let i = 0; i < resolved.tgtOutAct.length; i++) {
+      if (!Number.isFinite(resolved.tgtOutAct[i]!)) {
+        throw new Error(`Paired calibration target output activation contains non-finite value at index ${i}.`);
+      }
+    }
+  }
+  return resolved;
+}
+
+/**
+ * Computes coupled SwiGLU neuron cosine distance between donor neuron `sIdx`
+ * and target neuron `tIdx` using the concatenated (gate_row, up_row, down_col)
+ * signature so gate, up, and down remain strictly coupled.
+ */
+function hasNonZeroEnergy(arr: ArrayLike<number>): boolean {
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i]!;
+    if (v !== 0 && Number.isFinite(v)) return true;
+  }
+  return false;
+}
+
+function coupledNeuronCost(
+  srcGate: Float32Array,
+  srcUp: Float32Array,
+  srcDownT: Float32Array,
+  sIdx: number,
+  tgtGate: Float32Array,
+  tgtUp: Float32Array,
+  tgtDownT: Float32Array,
+  tIdx: number,
+  hiddenDim: number,
+): number {
+  const sOff = sIdx * hiddenDim;
+  const tOff = tIdx * hiddenDim;
+  let dot = 0;
+  let nS = 0;
+  let nT = 0;
+  for (let j = 0; j < hiddenDim; j++) {
+    const sg = srcGate[sOff + j]!;
+    const su = srcUp[sOff + j]!;
+    const sd = srcDownT[sOff + j]!;
+    const tg = tgtGate[tOff + j]!;
+    const tu = tgtUp[tOff + j]!;
+    const td = tgtDownT[tOff + j]!;
+    dot += sg * tg + su * tu + sd * td;
+    nS += sg * sg + su * su + sd * sd;
+    nT += tg * tg + tu * tu + td * td;
+  }
+  if (nS === 0 && nT === 0) return 0;
+  if (nS === 0 || nT === 0) return 1;
+  const cos = Math.max(-1, Math.min(1, dot / (Math.sqrt(nS) * Math.sqrt(nT))));
+  return 1 - cos;
 }
 
 export async function transplantCrossArchExpert(options: {
@@ -2803,15 +3165,23 @@ export async function transplantCrossArchExpert(options: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   scaleSearch?: ScaleSearchTier;
+  byotTelemetry?: ByotTelemetry | null;
+  pairedActivations?: CrossArchCalibrationInput | DecodedByotPairedActivations | null;
+  transportMode?: ProcrustesTransportMode;
+  targetModel?: UnifiedModel | null;
+  targetCheckpointId?: string;
+  neuronMatching?: 'hungarian' | 'identity';
   routerCalibration?: CrossArchRouterCalibrationInput;
   targetSourceSHA256?: string;
 }): Promise<{
   nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>>;
+  targetBeforeBytes?: Partial<Record<MoEProjectionKey, Uint8Array>>;
   affectedCount: number;
   maxAbsDelta: number;
   totalBytes: number;
   combinedSha256: string;
   bridgeLabel: string;
+  alignmentReceipt: CrossArchAlignmentReceipt;
   routerCalibration: CrossArchRouterCalibrationReceipt;
 }> {
   const {
@@ -2829,6 +3199,12 @@ export async function transplantCrossArchExpert(options: {
     layerBinaryOverrides,
     rawOverlays,
     scaleSearch,
+    byotTelemetry,
+    pairedActivations,
+    transportMode,
+    targetModel,
+    targetCheckpointId,
+    neuronMatching,
     routerCalibration: routerCalibrationInput,
     targetSourceSHA256,
   } = options;
@@ -2853,30 +3229,50 @@ export async function transplantCrossArchExpert(options: {
   const upAlpha = clampAlpha(projectionAlphas?.up, baseAlpha);
   const downAlpha = clampAlpha(projectionAlphas?.down, baseAlpha);
 
-  // Step 1: Extract coupled SwiGLU donor rows (gate, up, down) without loading 14 GB into RAM!
+  // Step 1 & 2: Extract coupled SwiGLU donor rows (gate, up, down) and target expert's
+  // existing Gate, Up, Down matrices concurrently without loading 14 GB into RAM!
   let srcGate: Float32Array;
   let srcUp: Float32Array;
   let srcDownT: Float32Array; // Stored as [ffnSlice, srcHiddenDim] for coupled neuron alignment
   let srcFfnRows = targetFfnDim;
   let donorRouterRow: Float32Array | null = null;
 
+  const targetReadsPromise = Promise.all(
+    (['gate', 'up', 'down'] as const).map((p) =>
+      readExpertProjectionBytes(targetLayer, p, targetExpertIndex, expertSliceOverlays, layerBinaryOverrides, rawOverlays),
+    ),
+  );
+
+  let targetGateRead: Awaited<ReturnType<typeof readExpertProjectionBytes>>;
+  let targetUpRead: Awaited<ReturnType<typeof readExpertProjectionBytes>>;
+  let targetDownRead: Awaited<ReturnType<typeof readExpertProjectionBytes>>;
+
   if (!donorLayer.isDenseFFN) {
-    // Donor is an MoE checkpoint -> read exact single expert slice
+    // Donor is an MoE checkpoint -> read exact single expert slice concurrently with target reads
     const donorMoe = extractMoEArchitecture(donorModel)!;
     const dLayer =
       donorMoe.layers.find((l) => l.layerIndex === donorLayer.layerIndex) ?? donorMoe.layers[0];
     const safeSlot = Math.max(0, Math.min(dLayer.expertCount - 1, donorSlotIndex));
-    const gRead = await readExpertProjectionBytes(dLayer, 'gate', safeSlot);
-    const uRead = await readExpertProjectionBytes(dLayer, 'up', safeSlot);
-    const dRead = await readExpertProjectionBytes(dLayer, 'down', safeSlot);
+    const shouldReadDonorRouter = Boolean(
+      routerCalibrationInput && dLayer.routerTensor && dLayer.routerTensor.logicalShape.length === 2,
+    );
+    const [[gRead, uRead, dRead, rRead], [tGate, tUp, tDown]] = await Promise.all([
+      Promise.all([
+        readExpertProjectionBytes(dLayer, 'gate', safeSlot),
+        readExpertProjectionBytes(dLayer, 'up', safeSlot),
+        readExpertProjectionBytes(dLayer, 'down', safeSlot),
+        shouldReadDonorRouter ? readExpertProjectionBytes(dLayer, 'router', safeSlot) : Promise.resolve(null),
+      ]),
+      targetReadsPromise,
+    ]);
     if (!gRead || !uRead || !dRead) {
       throw new Error(`Failed to read donor MoE expert L${donorLayer.layerIndex}·E${safeSlot}`);
     }
-    if (routerCalibrationInput && dLayer.routerTensor && dLayer.routerTensor.logicalShape.length === 2) {
-      const rRead = await readExpertProjectionBytes(dLayer, 'router', safeSlot);
-      if (rRead && rRead.elementCount === srcHiddenDim) {
-        donorRouterRow = decodeTensorBytesToFloat32(rRead.rawBytes, rRead.tensor.dtype, rRead.elementCount);
-      }
+    targetGateRead = tGate;
+    targetUpRead = tUp;
+    targetDownRead = tDown;
+    if (rRead && rRead.elementCount === srcHiddenDim) {
+      donorRouterRow = decodeTensorBytesToFloat32(rRead.rawBytes, rRead.tensor.dtype, rRead.elementCount);
     }
     srcFfnRows = dLayer.expertGateShape[0];
     srcGate = decodeTensorBytesToFloat32(gRead.rawBytes, gRead.tensor.dtype, gRead.elementCount);
@@ -2898,14 +3294,21 @@ export async function transplantCrossArchExpert(options: {
     const rowStart = Math.min(donorLayer.ffnDim - clusterSize, safeSlot * clusterSize);
     srcFfnRows = clusterSize;
 
-    srcGate = await readTensorRowWindowFloats(donorLayer.gateTensor, rowStart, clusterSize);
-    srcUp = await readTensorRowWindowFloats(donorLayer.upTensor, rowStart, clusterSize);
-
     // Dense down [srcHiddenDim x ffnDim]: read the coupled neuron COLUMNS across all
-    // hidden rows. (Previously only the first downRowsToRead rows were read and hidden
-    // indices wrapped modulo that count, silently repeating rows as fabricated weights
-    // for every hidden channel past the window.)
-    const downColWindow = await readTensorColumnWindowFloats(donorLayer.downTensor, rowStart, clusterSize);
+    // hidden rows concurrently with gate, up, and target reads.
+    const [[gFloats, uFloats, downColWindow], [tGate, tUp, tDown]] = await Promise.all([
+      Promise.all([
+        readTensorRowWindowFloats(donorLayer.gateTensor, rowStart, clusterSize),
+        readTensorRowWindowFloats(donorLayer.upTensor, rowStart, clusterSize),
+        readTensorColumnWindowFloats(donorLayer.downTensor, rowStart, clusterSize),
+      ]),
+      targetReadsPromise,
+    ]);
+    srcGate = gFloats;
+    srcUp = uFloats;
+    targetGateRead = tGate;
+    targetUpRead = tUp;
+    targetDownRead = tDown;
     srcDownT = new Float32Array(srcFfnRows * srcHiddenDim);
     for (let k = 0; k < srcFfnRows; k++) {
       const dstOff = k * srcHiddenDim;
@@ -2915,31 +3318,6 @@ export async function transplantCrossArchExpert(options: {
     }
   }
 
-  // Step 2: Read target expert's existing Gate, Up, Down matrices for RMS matching & blending
-  const targetGateRead = await readExpertProjectionBytes(
-    targetLayer,
-    'gate',
-    targetExpertIndex,
-    expertSliceOverlays,
-    layerBinaryOverrides,
-    rawOverlays,
-  );
-  const targetUpRead = await readExpertProjectionBytes(
-    targetLayer,
-    'up',
-    targetExpertIndex,
-    expertSliceOverlays,
-    layerBinaryOverrides,
-    rawOverlays,
-  );
-  const targetDownRead = await readExpertProjectionBytes(
-    targetLayer,
-    'down',
-    targetExpertIndex,
-    expertSliceOverlays,
-    layerBinaryOverrides,
-    rawOverlays,
-  );
   if (!targetGateRead || !targetUpRead || !targetDownRead) {
     throw new Error(`Target MoE expert L${targetLayer.layerIndex}·E${targetExpertIndex} tensors unavailable.`);
   }
@@ -2960,54 +3338,302 @@ export async function transplantCrossArchExpert(options: {
     targetDownRead.elementCount,
   );
 
-  // Compute coupled SwiGLU neuron importance ranking if srcFfnRows !== targetFfnDim
-  const neuronOrder: number[] = [];
-  if (srcFfnRows > targetFfnDim) {
-    const scored: { k: number; imp: number }[] = [];
-    for (let k = 0; k < srcFfnRows; k++) {
-      let gNorm = 0;
-      let uNorm = 0;
-      const off = k * srcHiddenDim;
-      const step = Math.max(1, Math.floor(srcHiddenDim / 64));
-      for (let h = 0; h < srcHiddenDim; h += step) {
-        gNorm += srcGate[off + h] * srcGate[off + h];
-        uNorm += srcUp[off + h] * srcUp[off + h];
-      }
-      scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
-    }
-    scored.sort((a, b) => b.imp - a.imp);
-    for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
-  } else {
-    // Shape adaptation by zero-pad only (matching adaptOrSpliceExpertBytes):
-    // rows k >= srcFfnRows stay zero instead of wrapping modulo srcFfnRows.
-    for (let i = 0; i < srcFfnRows; i++) neuronOrder.push(i);
-  }
-
   // Step 3: Project each coupled SwiGLU neuron (gate_k, up_k, down_k) into target hiddenDim
-  const alignedGate = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedUp = new Float32Array(targetFfnDim * targetHiddenDim);
-  const alignedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedGate: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedUp: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
+  let alignedDownT: Float32Array = new Float32Array(targetFfnDim * targetHiddenDim);
 
-  for (let k = 0; k < neuronOrder.length; k++) {
-    const sk = neuronOrder[k];
-    const srcOff = sk * srcHiddenDim;
-    const dstOff = k * targetHiddenDim;
-    projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
-    projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
-
-    // SwiGLU-preserving sign alignment: SiLU(g·x) * (u·x) * d is invariant under
-    // negating (up, down) together, whereas SiLU(-z) !== -SiLU(z) so gate must
-    // remain unnegated. Choose the sign from the alignedUp dot product with target.
-    if (alignmentMethod === 'coupled_svd_procrustes') {
-      let dot = 0;
-      for (let j = 0; j < targetHiddenDim; j++) {
-        dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+  let calibratedReceiptMeta:
+    | {
+        transportMode: ProcrustesTransportMode;
+        rankUsed: number;
+        outputRankUsed?: number;
+        verificationRefusalReason?: string;
+        alignmentResidual: number;
+        orthogonalityError: number;
+        outputAlignmentResidual?: number;
+        outputOrthogonalityError?: number;
+        hungarianTotalCost: number;
+        matchedNeurons: number;
+        calibrationDataset?: string;
+        sourceCheckpoint?: string;
+        targetCheckpoint?: string;
+        tokenCount: number;
       }
-      if (dot < 0) {
+    | undefined;
+  let calibrationVerified = false;
+
+  if (alignmentMethod === 'calibrated_procrustes_hungarian') {
+    const expectedSourceCheckpointIds = [donorModel.id, donorModel.fileName, donorModel.arch].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0,
+    );
+    const expectedTargetCheckpointIds = [
+      targetCheckpointId,
+      targetModel?.id,
+      targetModel?.fileName,
+      targetModel?.arch,
+    ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    const cal = resolveValidatedPairedActivations(
+      srcHiddenDim,
+      targetHiddenDim,
+      byotTelemetry,
+      pairedActivations,
+      {
+        expectedLayerIndex: targetLayer.layerIndex,
+        expectedSourceCheckpointIds,
+        expectedTargetCheckpointIds,
+      },
+    );
+    const effectiveMode: ProcrustesTransportMode =
+      transportMode ?? (srcHiddenDim > targetHiddenDim ? 'whitened' : 'orthogonal');
+
+    const inFit = rectangularProcrustes(cal.srcAct, cal.tgtAct, cal.tokens, srcHiddenDim, targetHiddenDim, {
+      mode: effectiveMode,
+    });
+    const outFit =
+      cal.srcOutAct && cal.tgtOutAct
+        ? rectangularProcrustes(cal.srcOutAct, cal.tgtOutAct, cal.tokens, srcHiddenDim, targetHiddenDim, {
+            mode: effectiveMode,
+          })
+        : inFit;
+
+    // Transport donor gate/up [srcFfnRows x srcHiddenDim] -> [srcFfnRows x targetHiddenDim]
+    // and donor downT [srcFfnRows x srcHiddenDim] -> [srcFfnRows x targetHiddenDim] using
+    // the direct 'identity' bypass on the FFN neuron axis (never allocating an N x N matrix):
+    //   W_gate_tgt = W_gate_src @ T_in
+    //   W_up_tgt   = W_up_src   @ T_in
+    //   W_down_tgt^T = (T_out^T @ W_down_src)^T = W_down_src^T @ T_out = srcDownT @ T_out
+    const projGate64 = transportTaskVector(srcGate, srcFfnRows, srcHiddenDim, inFit.T, 'identity');
+    const projUp64 = transportTaskVector(srcUp, srcFfnRows, srcHiddenDim, inFit.T, 'identity');
+    const projDownT64 = transportTaskVector(srcDownT, srcFfnRows, srcHiddenDim, outFit.T, 'identity');
+
+    const projGateF32 = Float32Array.from(projGate64);
+    const projUpF32 = Float32Array.from(projUp64);
+    const projDownTF32 = Float32Array.from(projDownT64);
+
+    // Transpose tgtDownF [targetHiddenDim x targetFfnDim] -> [targetFfnDim x targetHiddenDim].
+    const tgtDownTF32 = new Float32Array(targetFfnDim * targetHiddenDim);
+    for (let h = 0; h < targetHiddenDim; h++) {
+      const hOff = h * targetFfnDim;
+      for (let k = 0; k < targetFfnDim; k++) {
+        tgtDownTF32[k * targetHiddenDim + h] = tgtDownF[hOff + k]!;
+      }
+    }
+
+    // Coupled SwiGLU neuron matching: ONE shared permutation across gate rows, up rows,
+    // and down columns. Bypass dense O(N^2) Hungarian cost allocation when identity mode
+    // is explicitly requested or FFN width exceeds HUNGARIAN_NEURON_MAX_DIM (2048).
+    const useIdentityMatching =
+      neuronMatching === 'identity' || Math.max(srcFfnRows, targetFfnDim) > HUNGARIAN_NEURON_MAX_DIM;
+
+    let colToRow: number[];
+    let hungarianTotalCost = 0;
+    if (useIdentityMatching) {
+      const matched = Math.min(srcFfnRows, targetFfnDim);
+      colToRow = new Array<number>(targetFfnDim);
+      for (let t = 0; t < targetFfnDim; t++) {
+        if (t < matched) {
+          colToRow[t] = t;
+          hungarianTotalCost += coupledNeuronCost(
+            projGateF32,
+            projUpF32,
+            projDownTF32,
+            t,
+            tgtGateF,
+            tgtUpF,
+            tgtDownTF32,
+            t,
+            targetHiddenDim,
+          );
+        } else {
+          colToRow[t] = -1;
+        }
+      }
+    } else {
+      const cost = new Float64Array(srcFfnRows * targetFfnDim);
+      for (let s = 0; s < srcFfnRows; s++) {
+        for (let t = 0; t < targetFfnDim; t++) {
+          cost[s * targetFfnDim + t] = coupledNeuronCost(
+            projGateF32,
+            projUpF32,
+            projDownTF32,
+            s,
+            tgtGateF,
+            tgtUpF,
+            tgtDownTF32,
+            t,
+            targetHiddenDim,
+          );
+        }
+      }
+      const assignment = hungarianAssignment(cost, srcFfnRows, targetFfnDim);
+      colToRow = assignment.colToRow;
+      hungarianTotalCost = assignment.totalCost;
+    }
+
+    let matchedNeurons = 0;
+
+    if (useIdentityMatching && srcFfnRows === targetFfnDim) {
+      // Direct zero-copy identity bypass for equal-width identity matching.
+      matchedNeurons = targetFfnDim;
+      alignedGate = projGateF32;
+      alignedUp = projUpF32;
+      alignedDownT = projDownTF32;
+    } else if (srcFfnRows === targetFfnDim) {
+      // Full bijection: perm[t] = matched source neuron index for target slot t.
+      const perm = colToRow.slice();
+      matchedNeurons = targetFfnDim;
+      alignedGate = applyNeuronPermutation(projGateF32, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(projUpF32, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(projDownTF32, targetFfnDim, targetHiddenDim, perm);
+    } else if (srcFfnRows > targetFfnDim) {
+      // Every target slot is matched to a distinct source neuron.
+      // Gather the matched source subset in ascending source order, then apply
+      // ONE shared permutation via applyNeuronPermutation to place each into its
+      // assigned target slot.
+      const selectedSrc = colToRow.slice().sort((a, b) => a - b);
+      const srcToLocal = new Map<number, number>();
+      selectedSrc.forEach((sIdx, localIdx) => srcToLocal.set(sIdx, localIdx));
+      const subGate = new Float32Array(targetFfnDim * targetHiddenDim);
+      const subUp = new Float32Array(targetFfnDim * targetHiddenDim);
+      const subDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+      for (let i = 0; i < targetFfnDim; i++) {
+        const sIdx = selectedSrc[i]!;
+        subGate.set(projGateF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+        subUp.set(projUpF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+        subDownT.set(projDownTF32.subarray(sIdx * targetHiddenDim, (sIdx + 1) * targetHiddenDim), i * targetHiddenDim);
+      }
+      const perm = colToRow.map((sIdx) => srcToLocal.get(sIdx)!);
+      matchedNeurons = targetFfnDim;
+      alignedGate = applyNeuronPermutation(subGate, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(subUp, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(subDownT, targetFfnDim, targetHiddenDim, perm);
+    } else {
+      // Fewer source neurons than target slots: build a target-sized buffer where
+      // matched slots receive their assigned source neuron via ONE shared permutation,
+      // and unmatched target slots retain their existing target weights (zero delta).
+      const paddedGate = new Float32Array(targetFfnDim * targetHiddenDim);
+      const paddedUp = new Float32Array(targetFfnDim * targetHiddenDim);
+      const paddedDownT = new Float32Array(targetFfnDim * targetHiddenDim);
+      paddedGate.set(projGateF32, 0);
+      paddedUp.set(projUpF32, 0);
+      paddedDownT.set(projDownTF32, 0);
+      let nextFill = srcFfnRows;
+      const perm = new Array<number>(targetFfnDim);
+      for (let t = 0; t < targetFfnDim; t++) {
+        const sIdx = colToRow[t]!;
+        if (sIdx >= 0) {
+          perm[t] = sIdx;
+          matchedNeurons++;
+        } else {
+          const fillSlot = nextFill++;
+          paddedGate.set(tgtGateF.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim), fillSlot * targetHiddenDim);
+          paddedUp.set(tgtUpF.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim), fillSlot * targetHiddenDim);
+          paddedDownT.set(
+            tgtDownTF32.subarray(t * targetHiddenDim, (t + 1) * targetHiddenDim),
+            fillSlot * targetHiddenDim,
+          );
+          perm[t] = fillSlot;
+        }
+      }
+      alignedGate = applyNeuronPermutation(paddedGate, targetFfnDim, targetHiddenDim, perm);
+      alignedUp = applyNeuronPermutation(paddedUp, targetFfnDim, targetHiddenDim, perm);
+      alignedDownT = applyNeuronPermutation(paddedDownT, targetFfnDim, targetHiddenDim, perm);
+    }
+
+    const inRank = inFit.rankUsed ?? 0;
+    const outRank = outFit.rankUsed ?? 0;
+    const hasInputEnergy = hasNonZeroEnergy(cal.srcAct) && hasNonZeroEnergy(cal.tgtAct);
+    const hasOutputEnergy =
+      cal.srcOutAct && cal.tgtOutAct
+        ? hasNonZeroEnergy(cal.srcOutAct) && hasNonZeroEnergy(cal.tgtOutAct)
+        : true;
+    const hasFiniteResiduals = Number.isFinite(inFit.residual) && Number.isFinite(outFit.residual);
+    const hasPositiveRank = inRank > 0 && outRank > 0;
+    calibrationVerified = hasInputEnergy && hasOutputEnergy && hasFiniteResiduals && hasPositiveRank;
+
+    let verificationRefusalReason: string | undefined;
+    if (!calibrationVerified) {
+      if (!hasInputEnergy) {
+        verificationRefusalReason =
+          'Degenerate all-zero paired input calibration activations cannot verify basis correspondence.';
+      } else if (!hasOutputEnergy) {
+        verificationRefusalReason =
+          'Degenerate all-zero paired output calibration activations cannot verify basis correspondence.';
+      } else if (!hasPositiveRank) {
+        verificationRefusalReason =
+          `Zero-rank calibrated Procrustes fit (rankUsed=${inRank}${outFit !== inFit ? `, outputRankUsed=${outRank}` : ''}) cannot verify basis correspondence.`;
+      } else {
+        verificationRefusalReason = 'Non-finite calibrated Procrustes residual cannot verify basis correspondence.';
+      }
+    }
+
+    calibratedReceiptMeta = {
+      transportMode: effectiveMode,
+      rankUsed: inRank,
+      ...(outFit !== inFit ? { outputRankUsed: outRank } : {}),
+      ...(verificationRefusalReason ? { verificationRefusalReason } : {}),
+      alignmentResidual: inFit.residual,
+      orthogonalityError: inFit.orthogonalityError,
+      ...(outFit !== inFit
+        ? {
+            outputAlignmentResidual: outFit.residual,
+            outputOrthogonalityError: outFit.orthogonalityError,
+          }
+        : {}),
+      hungarianTotalCost,
+      matchedNeurons,
+      calibrationDataset: cal.calibrationDataset,
+      sourceCheckpoint: cal.sourceCheckpoint,
+      targetCheckpoint: cal.targetCheckpoint,
+      tokenCount: cal.tokens,
+    };
+  } else {
+    // Legacy uncalibrated path: compute coupled SwiGLU neuron importance ranking
+    // if srcFfnRows !== targetFfnDim and project via projectHiddenVectorOrthonormal.
+    const neuronOrder: number[] = [];
+    if (srcFfnRows > targetFfnDim) {
+      const scored: { k: number; imp: number }[] = [];
+      for (let k = 0; k < srcFfnRows; k++) {
+        let gNorm = 0;
+        let uNorm = 0;
+        const off = k * srcHiddenDim;
+        const step = Math.max(1, Math.floor(srcHiddenDim / 64));
+        for (let h = 0; h < srcHiddenDim; h += step) {
+          gNorm += srcGate[off + h] * srcGate[off + h];
+          uNorm += srcUp[off + h] * srcUp[off + h];
+        }
+        scored.push({ k, imp: Math.sqrt(gNorm * uNorm) });
+      }
+      scored.sort((a, b) => b.imp - a.imp);
+      for (let i = 0; i < targetFfnDim; i++) neuronOrder.push(scored[i].k);
+    } else {
+      // Shape adaptation by zero-pad only (matching adaptOrSpliceExpertBytes):
+      // rows k >= srcFfnRows stay zero instead of wrapping modulo srcFfnRows.
+      for (let i = 0; i < srcFfnRows; i++) neuronOrder.push(i);
+    }
+
+    for (let k = 0; k < neuronOrder.length; k++) {
+      const sk = neuronOrder[k];
+      const srcOff = sk * srcHiddenDim;
+      const dstOff = k * targetHiddenDim;
+      projectHiddenVectorOrthonormal(srcGate, srcOff, srcHiddenDim, alignedGate, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcUp, srcOff, srcHiddenDim, alignedUp, dstOff, targetHiddenDim, alignmentMethod);
+      projectHiddenVectorOrthonormal(srcDownT, srcOff, srcHiddenDim, alignedDownT, dstOff, targetHiddenDim, alignmentMethod);
+
+      // SwiGLU-preserving sign alignment: SiLU(g·x) * (u·x) * d is invariant under
+      // negating (up, down) together, whereas SiLU(-z) !== -SiLU(z) so gate must
+      // remain unnegated. Choose the sign from the alignedUp dot product with target.
+      if (alignmentMethod === 'coupled_svd_procrustes') {
+        let dot = 0;
         for (let j = 0; j < targetHiddenDim; j++) {
-          alignedUp[dstOff + j] = -alignedUp[dstOff + j];
-          alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          dot += alignedUp[dstOff + j] * tgtUpF[dstOff + j];
+        }
+        if (dot < 0) {
+          for (let j = 0; j < targetHiddenDim; j++) {
+            alignedUp[dstOff + j] = -alignedUp[dstOff + j];
+            alignedDownT[dstOff + j] = -alignedDownT[dstOff + j];
+          }
         }
       }
     }
@@ -3052,20 +3678,21 @@ export async function transplantCrossArchExpert(options: {
       if (nKeep >= n) {
         tiesKeep.fill(1);
       } else if (nKeep > 0) {
-        const mags = new Float64Array(n);
-        for (let i = 0; i < n; i++) mags[i] = Math.abs(donorF[i] * rmsScale - targetF[i]);
-        const sorted = Float64Array.from(mags).sort();
-        const thr = sorted[n - nKeep];
+        const work = new Float64Array(n);
+        for (let i = 0; i < n; i++) work[i] = Math.abs(donorF[i] * rmsScale - targetF[i]);
+        const thr = selectKthSmallest(work, n - nKeep);
         let greater = 0;
         for (let i = 0; i < n; i++) {
-          if (mags[i] > thr) {
+          const m = Math.abs(donorF[i] * rmsScale - targetF[i]);
+          if (m > thr) {
             tiesKeep[i] = 1;
             greater++;
           }
         }
         let quota = nKeep - greater;
         for (let i = 0; i < n && quota > 0; i++) {
-          if (mags[i] === thr) {
+          const m = Math.abs(donorF[i] * rmsScale - targetF[i]);
+          if (m === thr) {
             tiesKeep[i] = 1;
             quota--;
           }
@@ -3128,40 +3755,79 @@ export async function transplantCrossArchExpert(options: {
 
   let targetSlotRawBytes: Uint8Array | null = null;
   let targetRouterRows: Float32Array[] | null = null;
-  if (routerOrientation !== 'unavailable') {
-    const slotRead = await readExpertProjectionBytes(
-      targetLayer,
-      'router',
-      targetExpertIndex,
-      expertSliceOverlays,
-      layerBinaryOverrides,
-      rawOverlays,
-    );
-    if (slotRead && slotRead.elementCount === targetHiddenDim) {
-      targetSlotRawBytes = slotRead.rawBytes;
-    }
-    if (routerCalibrationInput && targetSlotRawBytes) {
-      const rows: Float32Array[] = [];
-      let allRowsOk = true;
-      for (let e = 0; e < targetLayer.expertCount; e++) {
-        const rRead =
-          e === targetExpertIndex
-            ? slotRead
-            : await readExpertProjectionBytes(
-                targetLayer,
-                'router',
-                e,
-                expertSliceOverlays,
-                layerBinaryOverrides,
-                rawOverlays,
-              );
-        if (!rRead || rRead.elementCount !== targetHiddenDim) {
-          allRowsOk = false;
+  if (routerOrientation !== 'unavailable' && targetRouterTensor) {
+    if (!routerCalibrationInput) {
+      const slotRead = await readExpertProjectionBytes(
+        targetLayer,
+        'router',
+        targetExpertIndex,
+        expertSliceOverlays,
+        layerBinaryOverrides,
+        rawOverlays,
+      );
+      if (slotRead && slotRead.elementCount === targetHiddenDim) {
+        targetSlotRawBytes = slotRead.rawBytes;
+      }
+    } else {
+      // Single contiguous read of the full router tensor, applying active overlays in memory
+      // and slicing all E rows for both [E, H] and transposed [H, E] layouts.
+      const E = targetLayer.expertCount;
+      let needsFullRead = false;
+      for (let e = 0; e < E; e++) {
+        if (!expertSliceOverlays?.has(makeExpertSliceKey(targetRouterTensor.name, e))) {
+          needsFullRead = true;
           break;
         }
-        rows.push(decodeTensorBytesToFloat32(rRead.rawBytes, rRead.tensor.dtype, rRead.elementCount));
       }
-      if (allRowsOk) targetRouterRows = rows;
+
+      let fullRouterBytes: Uint8Array | null = null;
+      if (needsFullRead) {
+        fullRouterBytes = await readFullTensorBytes(targetRouterTensor, layerBinaryOverrides, rawOverlays);
+      }
+
+      const spec = getDtypeSpecForName(targetRouterTensor.dtype);
+      const elemBytes = Math.max(1, spec.bytesPerBlock);
+      const isTransposedDirect = routerOrientation === 'transposed-expert' && spec.blockElements === 1;
+      const H = targetRouterTensor.logicalShape[0];
+
+      const rows: Float32Array[] = [];
+      let allRowsOk = true;
+      for (let e = 0; e < E; e++) {
+        let rowBytes: Uint8Array | null = null;
+        let rowElems = targetHiddenDim;
+
+        const sparseOver = expertSliceOverlays?.get(makeExpertSliceKey(targetRouterTensor.name, e));
+        if (sparseOver) {
+          rowBytes = new Uint8Array(sparseOver);
+        } else if (fullRouterBytes) {
+          if (isTransposedDirect) {
+            rowBytes = gatherTransposedRouterColumn(fullRouterBytes, H, E, elemBytes, e);
+            rowElems = H;
+          } else {
+            const range = getExpertSliceByteRange(targetRouterTensor, e, E);
+            rowElems = range.elementCount;
+            if (range.relativeByteOffset + range.byteLength <= fullRouterBytes.byteLength) {
+              rowBytes = fullRouterBytes.slice(range.relativeByteOffset, range.relativeByteOffset + range.byteLength);
+            }
+          }
+        }
+
+        if (!rowBytes || rowElems !== targetHiddenDim) {
+          allRowsOk = false;
+          if (e === targetExpertIndex && rowBytes && rowElems === targetHiddenDim) {
+            targetSlotRawBytes = rowBytes;
+          }
+          break;
+        }
+        if (e === targetExpertIndex) {
+          targetSlotRawBytes = rowBytes;
+        }
+        rows.push(decodeTensorBytesToFloat32(rowBytes, targetRouterTensor.dtype, rowElems));
+      }
+
+      if (allRowsOk && targetSlotRawBytes) {
+        targetRouterRows = rows;
+      }
     }
   }
 
@@ -3190,33 +3856,70 @@ export async function transplantCrossArchExpert(options: {
 
   // Full-payload provenance digests (previously only the first 64 KiB of each
   // projection was hashed, so tail corruption went undetected in transfer records).
-  const gHash = await sha256Hex(nextGateBytes);
-  const uHash = await sha256Hex(nextUpBytes);
-  const dHash = await sha256Hex(nextDownBytes);
+  const [gHash, uHash, dHash, computedRouterHash] = await Promise.all([
+    sha256Hex(nextGateBytes),
+    sha256Hex(nextUpBytes),
+    sha256Hex(nextDownBytes),
+    routerCalResult.nextRouterBytes && !routerCalResult.receipt.afterRowSha256
+      ? sha256Hex(routerCalResult.nextRouterBytes)
+      : Promise.resolve(undefined),
+  ]);
   const nextProjectionBytes: Partial<Record<MoEProjectionKey, Uint8Array>> = {
     gate: nextGateBytes,
     up: nextUpBytes,
     down: nextDownBytes,
   };
+  const targetBeforeBytes: Partial<Record<MoEProjectionKey, Uint8Array>> = {
+    gate: targetGateRead.rawBytes,
+    up: targetUpRead.rawBytes,
+    down: targetDownRead.rawBytes,
+  };
+  if (targetSlotRawBytes) {
+    targetBeforeBytes.router = targetSlotRawBytes;
+  }
   let totalBytes = nextGateBytes.byteLength + nextUpBytes.byteLength + nextDownBytes.byteLength;
   let combinedPayload = `${gHash}:${uHash}:${dHash}`;
   if (routerCalResult.nextRouterBytes) {
     nextProjectionBytes.router = routerCalResult.nextRouterBytes;
     totalBytes += routerCalResult.nextRouterBytes.byteLength;
-    const rHash = routerCalResult.receipt.afterRowSha256 ?? (await sha256Hex(routerCalResult.nextRouterBytes));
+    const rHash = routerCalResult.receipt.afterRowSha256 ?? computedRouterHash!;
     combinedPayload += `:${rHash}`;
   }
   const combinedSha256 = await sha256Hex(new TextEncoder().encode(combinedPayload));
 
   const bridgeLabel = `${donorSummary.arch} [${donorLayer.ffnDim}×${srcHiddenDim}] → ${targetLayer.dtype} [${targetFfnDim}×${targetHiddenDim}] (${alignmentMethod})`;
 
+  const alignmentReceipt: CrossArchAlignmentReceipt = {
+    method: alignmentMethod,
+    basisCorrespondence: calibratedReceiptMeta
+      ? calibrationVerified
+        ? 'verified_calibrated_procrustes_hungarian'
+        : 'unverified_degenerate_calibration'
+      : 'uncalibrated_legacy',
+    ...(calibratedReceiptMeta ?? {}),
+    tensorSha256: {
+      gate: gHash,
+      up: uHash,
+      down: dHash,
+      combined: combinedSha256,
+    },
+    targetShapes: {
+      gate: [targetFfnDim, targetHiddenDim],
+      up: [targetFfnDim, targetHiddenDim],
+      down: [targetHiddenDim, targetFfnDim],
+    },
+    targetDtype: targetGateRead.tensor.dtype,
+  };
+
   return {
     nextProjectionBytes,
+    targetBeforeBytes,
     affectedCount,
     maxAbsDelta,
     totalBytes,
     combinedSha256,
     bridgeLabel,
+    alignmentReceipt,
     routerCalibration: routerCalResult.receipt,
   };
 }
@@ -3298,6 +4001,223 @@ export function stageCrossArchTransplantOverlays(params: {
     projections,
     primaryTensorName,
     toastType: 'success',
+  };
+}
+
+export interface ExecuteMoeStrategyProgress {
+  completed: number;
+  total: number;
+  targetLayerIndex: number;
+  targetExpertIndex: number;
+}
+
+export interface ExecuteMoeStrategyOptions {
+  concurrency?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: ExecuteMoeStrategyProgress) => void;
+}
+
+export interface ExecuteCompiledStrategyResult {
+  beforeSlices: Map<string, Uint8Array | undefined>;
+  afterSlices: Map<string, Uint8Array | undefined>;
+  beforeMod: Map<string, MoEExpertStatus | undefined>;
+  afterMod: Map<string, MoEExpertStatus | undefined>;
+  nextSlices: Map<string, Uint8Array>;
+  nextMod: Map<string, MoEExpertStatus>;
+  nextDiffs: Map<string, MoEExpertBinaryDiff>;
+  newTransfers: MoETransferProvenance[];
+  totalBytes: number;
+  totalAffected: number;
+  maxDelta: number;
+  primaryTensorName: string;
+  layersTouched: number[];
+}
+
+export async function executeCompiledStrategyOperations(params: {
+  plan: CompiledExpertStrategyPlan;
+  moeArchitecture: MoEArchitectureInfo;
+  getOrLoadDonorModel: (donorDemoId: StrategyDonorId) => Promise<UnifiedModel>;
+  expertSliceOverlays: Map<string, Uint8Array>;
+  modifiedExperts: Map<string, MoEExpertStatus>;
+  expertBinaryDiffs: Map<string, MoEExpertBinaryDiff>;
+  layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
+  rawOverlays?: Map<string, Uint8Array>;
+  seqRefCurrent?: number;
+  options?: ExecuteMoeStrategyOptions;
+}): Promise<ExecuteCompiledStrategyResult> {
+  const {
+    plan,
+    moeArchitecture,
+    getOrLoadDonorModel,
+    expertSliceOverlays,
+    modifiedExperts,
+    expertBinaryDiffs,
+    layerBinaryOverrides,
+    rawOverlays,
+    seqRefCurrent = 0,
+    options,
+  } = params;
+
+  const signal = options?.signal;
+  const checkAbort = () => {
+    if (signal?.aborted) {
+      const err = new Error('Strategy execution aborted.');
+      err.name = 'AbortError';
+      throw err;
+    }
+  };
+  checkAbort();
+
+  const projections: MoEProjectionKey[] = ['gate', 'up', 'down'];
+  const allProjs: MoEProjectionKey[] = ['gate', 'up', 'down', 'router'];
+  const layerByIndex = new Map(moeArchitecture.layers.map((l) => [l.layerIndex, l]));
+
+  type ExecItem = { op: ResolvedStrategyOperation; opIndex: number; targetLayer: MoELayerRecord; slotKey: string };
+  const executableOps: ExecItem[] = [];
+  const slotGroups = new Map<string, ExecItem[]>();
+  for (const op of plan.operations) {
+    const targetLayer = layerByIndex.get(op.targetLayerIndex);
+    if (!targetLayer) continue;
+    const slotKey = makeExpertIdKey(op.targetLayerIndex, op.targetExpertIndex);
+    const entry: ExecItem = { op, opIndex: executableOps.length, targetLayer, slotKey };
+    executableOps.push(entry);
+    const g = slotGroups.get(slotKey);
+    if (g) g.push(entry);
+    else slotGroups.set(slotKey, [entry]);
+  }
+
+  const beforeSlices = new Map<string, Uint8Array | undefined>();
+  const afterSlices = new Map<string, Uint8Array | undefined>();
+  const beforeMod = new Map<string, MoEExpertStatus | undefined>();
+  const afterMod = new Map<string, MoEExpertStatus | undefined>();
+  const nextSlices = new Map(expertSliceOverlays);
+  const nextMod = new Map(modifiedExperts);
+  const nextDiffs = new Map(expertBinaryDiffs);
+  const donorCache = new Map<StrategyDonorId, Promise<UnifiedModel>>();
+  const loadDonor = (id: StrategyDonorId) => {
+    let p = donorCache.get(id);
+    if (!p) donorCache.set(id, (p = getOrLoadDonorModel(id)));
+    return p;
+  };
+
+  const orderedTransfers: (MoETransferProvenance | undefined)[] = new Array(executableOps.length);
+  const orderedPrimaryNames: (string | undefined)[] = new Array(executableOps.length);
+  const touchedLayerSet = new Set<number>();
+  let totalBytes = 0;
+  let totalAffected = 0;
+  let maxDelta = 0;
+  let completed = 0;
+
+  const hasOverlay = (layer: MoELayerRecord, proj: MoEProjectionKey, idx: number) => {
+    const n = resolveMoEProjectionTensor(layer, proj, idx)?.tensor.name;
+    return Boolean(n && (nextSlices.has(makeExpertSliceKey(n, idx)) || layerBinaryOverrides?.has(n) || rawOverlays?.has(n)));
+  };
+
+  await runWithConcurrency(Array.from(slotGroups.values()), Math.max(1, Math.min(8, Math.floor(options?.concurrency ?? 6))), async (group) => {
+    for (const { op, opIndex, targetLayer, slotKey } of group) {
+      checkAbort();
+      const donorModel = await loadDonor(op.donorDemoId);
+      checkAbort();
+
+      const hadPrior: Partial<Record<MoEProjectionKey, boolean>> = {};
+      for (const p of allProjs) hadPrior[p] = hasOverlay(targetLayer, p, op.targetExpertIndex);
+
+      const result = await transplantCrossArchExpert({
+        donorModel,
+        donorLayerIndex: op.donorLayerIndex,
+        donorSlotIndex: op.donorSlotIndex,
+        targetLayer,
+        targetExpertIndex: op.targetExpertIndex,
+        alignmentMethod: op.alignmentMethod,
+        blendAlpha: op.effectiveAlpha,
+        projectionAlphas: { gate: op.gateRatio, up: op.upRatio, down: op.downRatio },
+        rmsEnergyMatch: op.rmsEnergyMatch,
+        tiesTrimPercent: op.tiesTrimPercent,
+        expertSliceOverlays: nextSlices,
+        layerBinaryOverrides,
+        rawOverlays,
+      });
+      checkAbort();
+
+      for (const proj of result.nextProjectionBytes.router ? allProjs : projections) {
+        const bytes = result.nextProjectionBytes[proj];
+        const res = resolveMoEProjectionTensor(targetLayer, proj, op.targetExpertIndex);
+        if (!bytes || !res) continue;
+        if (proj !== 'router') orderedPrimaryNames[opIndex] = res.tensor.name;
+        const sliceKey = makeExpertSliceKey(res.tensor.name, op.targetExpertIndex);
+        if (!beforeSlices.has(sliceKey)) beforeSlices.set(sliceKey, expertSliceOverlays.get(sliceKey));
+        afterSlices.set(sliceKey, bytes);
+        nextSlices.set(sliceKey, bytes);
+      }
+      if (!beforeMod.has(slotKey)) beforeMod.set(slotKey, modifiedExperts.get(slotKey));
+      afterMod.set(slotKey, 'cross_arch_mixed');
+      nextMod.set(slotKey, 'cross_arch_mixed');
+
+      const basePre: NonNullable<ComputeExpertBinaryDiffPreRead['base']> = {};
+      for (const proj of allProjs) {
+        if (!hadPrior[proj] && result.targetBeforeBytes?.[proj]) basePre[proj] = result.targetBeforeBytes[proj];
+      }
+      const diff = await computeExpertBinaryDiff(
+        targetLayer,
+        op.targetExpertIndex,
+        'cross_arch_mixed',
+        nextSlices,
+        layerBinaryOverrides,
+        rawOverlays,
+        { base: basePre, current: result.nextProjectionBytes },
+      );
+      checkAbort();
+      nextDiffs.set(slotKey, diff);
+
+      orderedTransfers[opIndex] = {
+        id: `tr_strat_${Date.now()}_${seqRefCurrent}_${op.targetLayerIndex}_${op.targetExpertIndex}`,
+        kind: 'cross_arch_mix',
+        sourceModelFileName: donorModel.fileName,
+        sourceArch: donorModel.arch,
+        sourceLayerIndex: op.donorLayerIndex,
+        sourceSlotIndex: op.donorSlotIndex,
+        targetLayerIndex: op.targetLayerIndex,
+        targetExpertIndex: op.targetExpertIndex,
+        alignmentMethod: op.alignmentMethod,
+        blendAlpha: op.effectiveAlpha,
+        projections,
+        byteLength: result.totalBytes,
+        sha256: result.combinedSha256,
+        validated: true,
+        recordedAt: Date.now(),
+      };
+      totalBytes += result.totalBytes;
+      totalAffected += result.affectedCount;
+      if (result.maxAbsDelta > maxDelta) maxDelta = result.maxAbsDelta;
+      touchedLayerSet.add(op.targetLayerIndex);
+
+      options?.onProgress?.({
+        completed: ++completed,
+        total: executableOps.length,
+        targetLayerIndex: op.targetLayerIndex,
+        targetExpertIndex: op.targetExpertIndex,
+      });
+    }
+  });
+  checkAbort();
+
+  let primaryTensorName = `blk.${plan.operations[0]?.targetLayerIndex ?? 0}.ffn_gate_exps.weight`;
+  for (const name of orderedPrimaryNames) if (name) primaryTensorName = name;
+
+  return {
+    beforeSlices,
+    afterSlices,
+    beforeMod,
+    afterMod,
+    nextSlices,
+    nextMod,
+    nextDiffs,
+    newTransfers: orderedTransfers.filter((t): t is MoETransferProvenance => Boolean(t)),
+    totalBytes,
+    totalAffected,
+    maxDelta,
+    primaryTensorName,
+    layersTouched: Array.from(touchedLayerSet).sort((a, b) => a - b),
   };
 }
 
