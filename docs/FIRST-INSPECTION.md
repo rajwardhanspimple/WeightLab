@@ -21,7 +21,7 @@ Keep the downloaded fixture unchanged. No pretrained-model download, account sig
 
 **Browser workbench**
 
-1. Choose **Open File(s)** and open the same file.
+1. Choose **Open model**, open the same file and switch to **Advanced studio**.
 2. Select a layer plate or tensor, then a specific named tensor. In the inspector, record the descriptor's name, shape and dtype; consult the displayed source/availability labels. In a view showing an aggregate or a sampled prefix, treat it as such, rather than as a full tensor.
 3. For a single-file SafeTensors map, distinguish its declared file-relative positions from shown/loaded bytes. The segment map is schematic, not proportional to the physical file. Do not infer a missing value from an empty glyph or label.
 

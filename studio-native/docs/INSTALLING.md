@@ -1,6 +1,14 @@
 # Install WeightLab Studio
 
-## Public downloads: Preview 2
+## Preview 3
+
+Choose the [Preview 3 release](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) and compare the download with its `SHA256SUMS.txt`.
+
+- For the browser app, save `WeightLab.html` and open it in a modern desktop browser. Explore includes a synthetic sample and needs no installation.
+- On Windows x64, check the portable ZIP with `Get-FileHash .\WeightLabStudio-0.1.0-preview.3-Windows-x64.zip -Algorithm SHA256`, extract the whole folder and open `WeightLabStudio.exe`. Keep all runtime files together.
+- On Ubuntu 24.04, check `dpkg --print-architecture` and choose the matching amd64 or arm64 DEB. For example, on amd64 run `sha256sum weightlab-studio_0.1.0-preview.3_ubuntu24.04_amd64.deb`, compare the digest and install with `sudo apt install ./weightlab-studio_0.1.0-preview.3_ubuntu24.04_amd64.deb`. Launch `weightlab-studio`. The internal package version contains the build commit, so check the release notes if apt reports a downgrade.
+
+## Earlier downloads for Preview 2
 
 [Studio 0.1.0 Preview 2](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) is a prerelease from [source revision `1ec3a0e1d4`](https://github.com/rajwardhanspimple/WeightLab/commit/1ec3a0e1d40e0ecbb01b5b884b9b284a5a9520db). Download the package for your platform and compare its SHA-256 digest with [`SHA256SUMS.txt`](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/SHA256SUMS.txt) before opening it.
 
