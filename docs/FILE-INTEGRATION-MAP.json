@@ -12661,7 +12661,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "ae63f143452f582d66b4f1cd2d29ed289d26cc09"
+      "sha": "f80b198185c25879d99ea0ef46b2d6674c1993ba"
     },
     {
       "path": "src/core/numericInputValidation.test.ts",
