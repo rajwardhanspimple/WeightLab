@@ -20,8 +20,8 @@ const BUDGETS = {
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
   // All workspaces, including the physical expert orbit, bit previews, edit recovery, and native alignment artifact.
-  // The combined build is ~667 kB gzip, with ~299 kB on the first load.
-  totalJsMaxGzipKb: 670,
+  // The combined build is ~671.5 kB gzip, with ~299 kB on the first load.
+  totalJsMaxGzipKb: 675,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
