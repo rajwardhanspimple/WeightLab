@@ -42,6 +42,7 @@ test('non-color cues are unique within each semantic visual encoding group', () 
     'kl_marker',
     'alignment_suitability',
     'alignment_verdict',
+    'bit_field',
   ];
 
   for (const group of groupsWithUniquePattern) {

@@ -1348,49 +1348,41 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
           <div className="p-3 space-y-2.5">
             <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">PAGE RMS</div>
-                <div className="text-[#F8FAFC] font-semibold">{selectedNode.inDegree+selectedNode.outDegree>0?selectedNode.activationNorm.toPrecision(5):"n/a"}</div>
-              </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">COLUMN LINKS</div>
-                <div className="text-[#22D3EE] font-semibold">
-                  {pathTrace.totalIncomingCount.toLocaleString()}
+              {([
+                ['PAGE RMS', 'text-[#F8FAFC]', selectedNode.inDegree + selectedNode.outDegree > 0 ? selectedNode.activationNorm.toPrecision(5) : 'n/a'],
+                ['COLUMN LINKS', 'text-[#22D3EE]', pathTrace.totalIncomingCount.toLocaleString()],
+                ['ROW LINKS', 'text-[#34D399]', pathTrace.totalOutgoingCount.toLocaleString()],
+              ] as const).map(([label, cls, val]) => (
+                <div key={label} className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
+                  <div className="text-text-muted">{label}</div>
+                  <div className={`${cls} font-semibold`}>{val}</div>
                 </div>
-              </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">ROW LINKS</div>
-                <div className="text-[#34D399] font-semibold">
-                  {pathTrace.totalOutgoingCount.toLocaleString()}
-                </div>
-              </div>
+              ))}
             </div>
 
             <div className="text-[10px] text-[#94A3B8] truncate">
               Tensor: <span className="text-[#E2E8F0]">{selectedNode.tensorName} · outer {selectedNode.outerIndex} · {selectedNode.axis} {selectedNode.neuronIndex} · declared {selectedNode.declaredIncidentCount} incident positions</span>
             </div>
 
-            {(
-              [
-                { edges: pathTrace.incomingEdges, total: pathTrace.totalIncomingCount, incoming: true },
-                { edges: pathTrace.outgoingEdges, total: pathTrace.totalOutgoingCount, incoming: false },
-              ] as const
-            ).map(({ edges, total, incoming }) =>
+            {([
+              ['column', pathTrace.incomingEdges, pathTrace.totalIncomingCount, true],
+              ['row', pathTrace.outgoingEdges, pathTrace.totalOutgoingCount, false],
+            ] as const).map(([kind, edges, total, isIn]) =>
               edges.length > 0 ? (
-                <div key={incoming ? 'in' : 'out'}>
+                <div key={kind}>
                   <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
-                    {incoming ? (
+                    {isIn ? (
                       <ArrowDownRight className="w-3 h-3 text-[#22D3EE]" />
                     ) : (
                       <ArrowUpRight className="w-3 h-3 text-[#34D399]" />
                     )}
                     <span>
-                      Strongest page {incoming ? 'column' : 'row'} coefficients ({total.toLocaleString()} total)
+                      Strongest page {kind} coefficients ({total.toLocaleString()} total)
                     </span>
                   </div>
                   <div className="space-y-1">
                     {edges.slice(0, 3).map((e) => {
-                      const peer = getNeuronMeta(sceneData, incoming ? e.fromId : e.toId);
+                      const peer = getNeuronMeta(sceneData, isIn ? e.fromId : e.toId);
                       if (!peer) return null;
                       return (
                         <button
@@ -1468,29 +1460,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <div className="px-1.5 py-1 rounded bg-[#0B0F17]/95 border border-border-subtle flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] overflow-x-auto no-scrollbar shadow-xl">
             {/* Layout Mode: Stack vs Exploded */}
             <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('stack')}
-                className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode ==='stack'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                <Layers className="w-2.5 h-2.5" />
-                <span>Stack</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('exploded')}
-                className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode ==='exploded'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                Explode
-              </button>
+              {([['stack', 'Stack'], ['exploded', 'Explode']] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setLayoutMode(mode)}
+                  className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    layoutMode === mode
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {mode === 'stack' && <Layers className="w-2.5 h-2.5" />}
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
 
             {/* 3D Model Shape Selector */}
