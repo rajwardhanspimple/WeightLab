@@ -45,7 +45,7 @@ interface ExportVerifyModalProps {
     resolution: 32 | 64 | 128,
     includeGradients: boolean,
   ) => Promise<{ bytes: Uint8Array; tensorCount: number; compressionRatio: number }>;
-  onLoadWmapStandalone: (bytes: Uint8Array, fileName: string) => Promise<void>;
+  onLoadWmapStandalone: (bytes: Uint8Array, fileName: string) => Promise<boolean | void>;
 }
 
 type ExportTab = 'checkpoint' | 'wmap' | 'mesh3d';
@@ -639,8 +639,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        await onLoadWmapStandalone(wmapArtifact.bytes, wmapArtifact.fileName);
-                        onClose();
+                        const loaded = await onLoadWmapStandalone(wmapArtifact.bytes, wmapArtifact.fileName);
+                        if (loaded !== false) onClose();
                       }}
                       className="px-3.5 py-2 rounded bg-surface-elevated hover:bg-surface-hover border border-accent-cyan/50 text-accent-cyan-bright text-xs font-mono"
                     >

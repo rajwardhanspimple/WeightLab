@@ -12,6 +12,8 @@ import { useAnnounce } from './LiveAnnouncer';
 import { AccessibleListbox } from './ui/AccessibleListbox';
 import { ActionButton, IconButton } from './ui';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
+import { resolveGlossaryTerm } from '../core/glossary';
+import { TermPopover } from './TermPopover';
 
 interface LeftExplorerProps {
   store: WeightLabStore;
@@ -34,10 +36,15 @@ function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: bool
   return '#334155';
 }
 
+const COMPACT_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'compact');
+const LARGE_OFFLINE_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'large');
+const LIVE_HF_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'live_hf');
+
 export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
   const {
     model,
     activeDemoId,
+    hfEnabled,
     selectedTensorName,
     selectTensor,
     modifiedTensorNames,
@@ -158,10 +165,20 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           }}
           className="w-full bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-text-primary focus:border-accent-cyan"
         >
-          {DEMO_FIXTURES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
+          {(
+            [
+              ['Compact Offline', COMPACT_FIXTURES],
+              ['Large Virtual & MoE (Offline)', LARGE_OFFLINE_FIXTURES],
+              ...(hfEnabled ? ([['Live Hugging Face', LIVE_HF_FIXTURES]] as const) : []),
+            ] as const
+          ).map(([label, list]) => (
+            <optgroup key={label} label={label}>
+              {list.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
           {activeDemoId === 'custom' && model && (
             <option value="custom">{model.fileName}</option>
@@ -172,7 +189,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (hfRepoInput.trim()) {
+            if (hfEnabled && hfRepoInput.trim()) {
               void loadHuggingFaceRepo(hfRepoInput.trim());
             }
           }}
@@ -180,60 +197,87 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
         >
           <div className="relative flex-1 min-w-0">
             <Globe
-              className="w-3 h-3 text-status-nominal-bright absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+              className={`w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none ${hfEnabled ? 'text-status-nominal-bright' : 'text-text-muted'}`}
               aria-hidden="true"
             />
             <input
               type="text"
               value={hfRepoInput}
               onChange={(e) => setHfRepoInput(e.target.value)}
-              placeholder="HF repo: owner/model"
+              disabled={!hfEnabled}
+              placeholder={hfEnabled ? 'HF repo: owner/model' : 'Set WEIGHTLAB_ENABLE_HF=1'}
               aria-label="Stream Hugging Face SafeTensors repository (explicit server opt-in)"
               title="Remote reads require WEIGHTLAB_ENABLE_HF=1 on the local server. The native Studio remains offline."
-              className="w-full bg-obsidian border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] font-mono text-text-primary placeholder:text-text-muted focus:border-accent-cyan"
+              className="w-full bg-obsidian border border-control-border hover:border-control-border-hover rounded pl-6 pr-2 py-1 text-[11px] font-mono text-text-primary placeholder:text-text-muted focus:border-accent-cyan disabled:opacity-50"
             />
           </div>
           <ActionButton
             type="submit"
-            disabled={!hfRepoInput.trim()}
+            disabled={!hfEnabled || !hfRepoInput.trim()}
             className="text-[11px] font-mono text-status-nominal-bright hover:text-status-nominal-bright shrink-0"
           >
             Stream
           </ActionButton>
-        </form></details>
+        </form>
+        {!hfEnabled && (
+          <p data-testid="hf-disabled-hint" className="mt-1.5 text-[11px] text-text-muted">
+            Opt-in required: set <code className="font-mono text-text-primary">WEIGHTLAB_ENABLE_HF=1</code> on server.
+          </p>
+        )}</details>
 
-        {model && (
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-text-muted">
-            <span className={model.formatVersion === 'SafeTensors · Live HF' ? 'text-status-nominal-bright' : 'text-text-primary'}>
-              {model.formatVersion}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{formatParams(model.totalParams)} params</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
-            {syntheticFixture&&<span className="basis-full text-accent-amber font-semibold" data-testid="synthetic-source-badge">Synthetic offline fixture · no downloaded weights</span>}
-            {model.isDiskBacked && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-accent-cyan-bright">
-                  {model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : syntheticFixture ? 'Virtual Stream' : 'Disk Stream'}
-                </span>
-              </>
-            )}
-            {hydratingTensorName && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-accent-amber">Reading slice…</span>
-              </>
-            )}
-            {model.isReadOnly && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-accent-amber">Read-Only Snapshot</span>
-              </>
-            )}
-          </div>
-        )}
+        {model && (() => {
+          const formatTerm = resolveGlossaryTerm(model.formatVersion);
+          const activeDtypeTerm =
+            resolveGlossaryTerm(dtypeFilter !== 'ALL' ? dtypeFilter : undefined) ??
+            resolveGlossaryTerm(selectedTensorName ? getResolvedDtype(selectedTensorName) : undefined) ??
+            dtypes.map((d) => resolveGlossaryTerm(d)).find((e) => e !== null) ??
+            null;
+          return (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-text-muted">
+              <span className={`inline-flex items-center gap-1 ${model.formatVersion === 'SafeTensors · Live HF' ? 'text-status-nominal-bright' : 'text-text-primary'}`}>
+                <span>{model.formatVersion}</span>
+                {formatTerm && <TermPopover term={formatTerm.id} />}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{formatParams(model.totalParams)} params</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+              {activeDtypeTerm && activeDtypeTerm.id !== formatTerm?.id && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-text-on-tint">
+                    <span>{activeDtypeTerm.shortLabel}</span>
+                    <TermPopover term={activeDtypeTerm.id} />
+                  </span>
+                </>
+              )}
+              {syntheticFixture&&<span className="basis-full text-accent-amber font-semibold" data-testid="synthetic-source-badge">Synthetic offline fixture · no downloaded weights</span>}
+              {model.isDiskBacked && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-accent-cyan-bright">
+                    <span>{model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : syntheticFixture ? 'Virtual Stream' : 'Disk Stream'}</span>
+                    {syntheticFixture && model.formatVersion !== 'SafeTensors · Live HF' && (
+                      <TermPopover term="Virtual Stream" />
+                    )}
+                  </span>
+                </>
+              )}
+              {hydratingTensorName && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-accent-amber">Reading slice…</span>
+                </>
+              )}
+              {model.isReadOnly && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-accent-amber">Read-Only Snapshot</span>
+                </>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Read-only stored segment map */}

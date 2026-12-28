@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "./";
+@source not "./core/**/*.test.ts";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Self-hosted subsetted Latin webfonts (local-first, zero external CDN requests). */

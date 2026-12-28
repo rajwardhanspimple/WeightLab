@@ -89,23 +89,16 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
       let sq = 0;
       let zeros = 0;
       let cnt = 0;
-      if (axis === 'rows') {
-        for (let r = start; r < end; r++) {
-          for (let c = 0; c < cols; c++) {
-            const v = vals[r * cols + c] ?? 0;
-            sq += v * v;
-            if (Math.abs(v) < 1e-8) zeros++;
-            cnt++;
-          }
-        }
-      } else {
-        for (let r = 0; r < rows; r++) {
-          for (let c = start; c < end; c++) {
-            const v = vals[r * cols + c] ?? 0;
-            sq += v * v;
-            if (Math.abs(v) < 1e-8) zeros++;
-            cnt++;
-          }
+      const r0 = axis === 'rows' ? start : 0;
+      const r1 = axis === 'rows' ? end : rows;
+      const c0 = axis === 'rows' ? 0 : start;
+      const c1 = axis === 'rows' ? cols : end;
+      for (let r = r0; r < r1; r++) {
+        for (let c = c0; c < c1; c++) {
+          const v = vals[r * cols + c] ?? 0;
+          sq += v * v;
+          if (Math.abs(v) < 1e-8) zeros++;
+          cnt++;
         }
       }
       totalSq += sq;
@@ -143,26 +136,19 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
           actions={
             <div className="flex items-center gap-2.5 text-xs font-mono">
               <ToggleGroup ariaLabel="Ablation slice axis" className="flex items-center gap-0.5 rounded border border-border-subtle bg-surface-elevated p-0.5">
-                <ToggleChip
-                  pressed={axis === 'rows'}
-                  data-testid="ablation-axis-rows"
-                  onClick={() => setAxis('rows')}
-                  className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                    axis === 'rows' ? 'bg-accent-cyan/20 text-accent-cyan-bright' : 'text-text-muted hover:text-text-bright'
-                  }`}
-                >
-                  Rows (Out)
-                </ToggleChip>
-                <ToggleChip
-                  pressed={axis === 'cols'}
-                  data-testid="ablation-axis-cols"
-                  onClick={() => setAxis('cols')}
-                  className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
-                    axis === 'cols' ? 'bg-accent-cyan/20 text-accent-cyan-bright' : 'text-text-muted hover:text-text-bright'
-                  }`}
-                >
-                  Cols (In)
-                </ToggleChip>
+                {([['rows', 'Rows (Out)'], ['cols', 'Cols (In)']] as const).map(([val, label]) => (
+                  <ToggleChip
+                    key={val}
+                    pressed={axis === val}
+                    data-testid={`ablation-axis-${val}`}
+                    onClick={() => setAxis(val)}
+                    className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
+                      axis === val ? 'bg-accent-cyan/20 text-accent-cyan-bright' : 'text-text-muted hover:text-text-bright'
+                    }`}
+                  >
+                    {label}
+                  </ToggleChip>
+                ))}
               </ToggleGroup>
               <label className="flex items-center gap-1.5 text-text-muted">
                 Slices
@@ -196,7 +182,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                   <h3 className="text-[11px] font-mono text-text-muted font-semibold">
                     {layerIdx < 0 ? 'Global / Non-Block Matrices' : `Block blk.${layerIdx}`}
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
                     {tensors.map((t) => {
                       const active = t.name === activeTensorName;
                       const modified = modifiedTensorNames.has(t.name);
@@ -206,7 +192,7 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                           key={t.name}
                           pressed={active}
                           onClick={() => setActiveTensorName(t.name)}
-                          className={`px-2 py-1.5 rounded text-left font-mono text-[11px] border transition-colors ${
+                          className={`flex-col items-stretch justify-start gap-0.5 min-w-0 px-2 py-1.5 rounded text-left font-mono text-[11px] border transition-colors ${
                             active
                               ?'bg-accent-cyan/20 border-accent-cyan text-text-bright'
                               : modified
@@ -295,20 +281,20 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                     {headEnergies.map((h) => {
                       const sel = selectedHeads.includes(h.head);
                       const isZeroed = h.health === 'ablated';
-                      const healthColor =
+                      const [healthColor, healthLabel] =
                         h.health === 'ablated'
-                          ? 'text-status-hazard-soft'
+                          ? ['text-status-hazard-soft', 'Ablated']
                           : h.health === 'low'
-                            ? 'text-accent-amber-soft'
+                            ? ['text-accent-amber-soft', 'Low Energy']
                             : h.health === 'dominant'
-                              ? 'text-accent-cyan-bright'
-                              : 'text-status-nominal-bright';
+                              ? ['text-accent-cyan-bright', 'Dominant']
+                              : ['text-status-nominal-bright', 'Nominal'];
                       return (
                         <ToggleChip
                           key={h.head}
                           pressed={sel}
                           onClick={() => toggleHead(h.head)}
-                          className={`p-2 rounded border text-left font-mono transition-colors cursor-pointer ${
+                          className={`flex-col items-stretch justify-start gap-1 min-w-0 p-2 rounded border text-left font-mono transition-colors cursor-pointer ${
                             sel
                               ?'bg-accent-cyan/20 border-accent-cyan text-text-bright'
                               : isZeroed
@@ -316,23 +302,15 @@ export const AblationWorkspace: React.FC<AblationWorkspaceProps> = ({
                                 : 'bg-surface-elevated border-control-border text-text-on-tint hover:border-control-border-hover'
                           }`}
                         >
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex w-full items-center justify-between gap-2 text-[11px]">
                             <span className="font-semibold">H{h.head}</span>
                             <span className={`text-[10px] ${healthColor}`}>{h.sharePct.toFixed(1)}%</span>
                           </div>
-                          <div className="flex items-center justify-between text-[9.5px] text-text-muted tabular-nums mt-0.5">
+                          <div className="flex w-full items-center justify-between gap-2 text-[11px] text-text-muted tabular-nums mt-0.5">
                             <span>‖W‖₂ {formatNumber(h.l2, 2)}</span>
-                            <span className={healthColor}>
-                              {h.health === 'ablated'
-                                ? 'Ablated'
-                                : h.health === 'low'
-                                  ? 'Low Energy'
-                                  : h.health === 'dominant'
-                                    ? 'Dominant'
-                                    : 'Nominal'}
-                            </span>
+                            <span className={healthColor}>{healthLabel}</span>
                           </div>
-                          <div className="mt-1.5 h-1.5 bg-obsidian rounded overflow-hidden">
+                          <div className="mt-1.5 w-full h-1.5 bg-obsidian rounded overflow-hidden">
                             <div
                               className={`h-full ${
                                 isZeroed ?'bg-status-hazard' : h.health === 'low' ? 'bg-accent-amber' : 'bg-accent-cyan'

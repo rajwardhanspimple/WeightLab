@@ -120,7 +120,7 @@ export function TabList<T extends string>({
             role="tab"
             id={`${prefix}-tab-${item.id}`}
             aria-selected={active}
-            aria-controls={`${prefix}-panel-${item.id}`}
+            aria-controls={active && idPrefix !== undefined ? `${prefix}-panel-${item.id}` : undefined}
             tabIndex={isTabStop ? 0 : -1}
             disabled={item.disabled}
             title={item.title}

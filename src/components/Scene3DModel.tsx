@@ -26,6 +26,12 @@ import {
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
+import {
+  createBoxEdgesGeometry,
+  disposeGroupChildren,
+  disposeObject3D,
+  probeSoftwareWebGL,
+} from '../core/threeDispose';
 import { UnifiedModel } from '../core/types';
 import { useContrastRevision, useFontReadyRevision } from '../state/useContrastMode';
 import { Accessible3DViewport } from './Accessible3DViewport';
@@ -492,21 +498,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const initCam = getCameraForMode('architecture', 'iso', 1.0);
     camera.position.set(...initCam.pos);
 
-    const probeCanvas = document.createElement('canvas');
-    let isSoftwareGl = false;
-    try {
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    let isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -927,38 +919,21 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const curApi = sceneApiRef.current;
       if (curApi) {
         for (const chunk of curApi.chunks) {
-          chunk.quadMesh?.geometry.dispose();
-          chunk.pointsMesh?.geometry.dispose();
           chunk.proxyMesh.dispose();
           chunk.coarseMesh.dispose();
         }
+        curApi.plateInstancedMesh?.dispose();
         curApi.sharedQuadBasePlane?.dispose();
-        curApi.sharedQuadMat?.dispose();
-        curApi.sharedPointsMat?.dispose();
-        curApi.sharedProxyGeo?.dispose();
-        curApi.sharedProxyMat?.dispose();
-        curApi.sharedCoarseMat?.dispose();
-        if (curApi.wireHighlight) {
-          curApi.wireHighlight.geometry.dispose();
-          (curApi.wireHighlight.material as THREE.Material).dispose();
+        if (curApi.chunks.every((c) => !c.quadMesh)) {
+          curApi.sharedQuadMat?.dispose();
+        }
+        if (curApi.chunks.every((c) => !c.pointsMesh)) {
+          curApi.sharedPointsMat?.dispose();
         }
       }
-      while (conduitGroup.children.length > 0) {
-        const child = conduitGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (tickGroup.children.length > 0) {
-        const child = tickGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (plateGroup.children.length > 0) {
-        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
+      labelGroup.remove(labelAtlas.mesh);
       labelAtlas.dispose();
+      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
@@ -982,6 +957,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const api = sceneApiRef.current;
     if (!api) return;
     const { scene, atlasTex, chunkGroup, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
     for (const chunk of api.chunks) {
       if (chunk.quadMesh) {
@@ -1014,25 +990,13 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight, { skipTextures });
       api.wireHighlight = null;
     }
-    while (conduitGroup.children.length > 0) {
-      const child = conduitGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (tickGroup.children.length > 0) {
-      const child = tickGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (plateGroup.children.length > 0) {
-      const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
+    disposeGroupChildren(conduitGroup, { skipTextures });
+    disposeGroupChildren(tickGroup, { skipTextures });
+    api.plateInstancedMesh?.dispose();
+    disposeGroupChildren(plateGroup, { skipTextures });
     api.plateInstancedMesh = null;
     api.plateRimLines = null;
     api.plateRimColors = null;
@@ -1302,20 +1266,17 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     // A. Wireframe bounding outline on ONLY the selected tensor volume
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight);
       api.wireHighlight = null;
     }
 
     const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
     if (selectedVol) {
-      const boxGeo = new THREE.BoxGeometry(
+      const edges = createBoxEdgesGeometry(
         selectedVol.size[0] + 0.08,
         selectedVol.size[1] + 0.08,
         selectedVol.size[2] + 0.08,
       );
-      const edges = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
       const wire = new THREE.LineSegments(
         edges,
         new THREE.LineBasicMaterial({
