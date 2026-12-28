@@ -15,6 +15,7 @@ import {
   ExplodedPlateFrame,
   GLYPH_ATLAS_CHARS,
   GLYPH_ATLAS_COUNT,
+  hasBinary3DVolumeFill,
   hydrateBinary3DChunkFloats,
   LayerLabelAnchor,
   patchBinary3DGlyphSelection,
@@ -121,16 +122,9 @@ function getLabelAtlasTheme(): LabelAtlasTheme {
   };
 }
 
-function getCoarseVolumeColorHex(vol: TensorVolumeBox, isModified: boolean): number {
-  if (isModified) return 0xf59e0b;
-  const role = vol.tensor.role ?? 'other';
-  if (role === 'embedding') return 0x38bdf8;
-  if (role.startsWith('attn_q') || role.startsWith('attn_k') || role.startsWith('attn_v')) return 0x06b6d4;
-  if (role === 'attn_output') return 0x818cf8;
-  if (role === 'ffn_router') return 0xfbbf24;
-  if (role.startsWith('ffn_')) return 0x10b981;
-  if (role === 'output') return 0xa78bfa;
-  return 0x64748b;
+// Share the prism's unselected display RGB at coarse LOD (same linear RGB input).
+function setVolumeBaseColor(color: THREE.Color, rgb: [number, number, number]): void {
+  color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
 }
 
 const PLATE_RIM_VERTICES_PER_FRAME = 12;
@@ -144,7 +138,7 @@ interface SpatialChunkEntry {
   pointsMesh: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null;
   activeTier: SpatialChunkLodTier | null;
   hydratedFloats: boolean;
-  coarseBaseColors: number[];
+  coarseBaseColors: [number, number, number][];
 }
 
 function getCameraForMode(
@@ -1126,7 +1120,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
-    const loadedVolumes = sceneData.volumes.filter((v) => v.evidence !== 'unavailable' && v.glyphCount > 0);
+    const loadedVolumes = sceneData.volumes.filter(hasBinary3DVolumeFill);
     if (loadedVolumes.length > 0) {
       const prismMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -1253,7 +1247,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         coarseMesh.frustumCulled = true;
         coarseMesh.visible = false;
 
-        const coarseBaseColors: number[] = [];
+        const coarseBaseColors: [number, number, number][] = [];
 
         for (let localIdx = 0; localIdx < range.volumeCount; localIdx++) {
           const globalIdx = range.volumeStart + localIdx;
@@ -1262,11 +1256,15 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           dummy.scale.set(vol.size[0], vol.size[1], vol.size[2]);
           dummy.updateMatrix();
           proxyMesh.setMatrixAt(localIdx, dummy.matrix);
+          // Keep the full hitbox; never fill an unavailable or undrawn descriptor in a mixed chunk.
+          if (!hasBinary3DVolumeFill(vol)) {
+            dummy.scale.set(0, 0, 0);
+            dummy.updateMatrix();
+          }
           coarseMesh.setMatrixAt(localIdx, dummy.matrix);
 
-          const baseHex = getCoarseVolumeColorHex(vol, modifiedTensorNamesRef.current.has(vol.tensor.name));
-          coarseBaseColors.push(baseHex);
-          tmpColor.setHex(baseHex);
+          coarseBaseColors.push(vol.prismRgb);
+          setVolumeBaseColor(tmpColor, vol.prismRgb);
           coarseMesh.setColorAt(localIdx, tmpColor);
 
           api.volumeByName.set(vol.tensor.name, vol);
@@ -1510,7 +1508,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         const prevChunk = api.chunks[api.appliedCoarseHighlight.chunkIdx];
         const prevLocal = api.appliedCoarseHighlight.localVolIdx;
         if (prevChunk && prevLocal < prevChunk.coarseBaseColors.length) {
-          coarseColor.setHex(prevChunk.coarseBaseColors[prevLocal]);
+          setVolumeBaseColor(coarseColor, prevChunk.coarseBaseColors[prevLocal]);
           prevChunk.coarseMesh.setColorAt(prevLocal, coarseColor);
           if (prevChunk.coarseMesh.instanceColor) prevChunk.coarseMesh.instanceColor.needsUpdate = true;
         }

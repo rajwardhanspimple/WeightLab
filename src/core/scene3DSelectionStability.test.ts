@@ -7,6 +7,7 @@ import {
   BinaryLayoutMode,
   buildBinary3DSceneData,
   buildTensorMacroKeyMap,
+  hasBinary3DVolumeFill,
   patchBinary3DGlyphSelection,
   restoreBinary3DGlyphSelection,
 } from './binary3DLayout';
@@ -338,4 +339,28 @@ test('architecture mode generates layer plateFrames with role lane dividers, dis
       `Expected ffn_router to be visually distinct from ${name} (>= 75 RGB distance), got ${dist.toFixed(1)}`,
     );
   }
+});
+
+test('3D Model coarse and prism fills share evidence and base color source', () => {
+  // Metadata-only display probes: a populated chunk may also contain missing or undrawn descriptors.
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'own-full', glyphCount: 4 }), true);
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'own-prefix', glyphCount: 1 }), true);
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'derived-wmap', glyphCount: 1 }), true);
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'unavailable', glyphCount: 0 }), false);
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'unavailable', glyphCount: 4 }), false);
+  assert.equal(hasBinary3DVolumeFill({ evidence: 'own-full', glyphCount: 0 }), false);
+
+  // Source wiring, not a WebGL screenshot or interactive test.
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Scene3DModel.tsx'), 'utf8');
+  assert.ok(source.includes('sceneData.volumes.filter(hasBinary3DVolumeFill)'));
+  const hitbox = source.indexOf('proxyMesh.setMatrixAt(localIdx, dummy.matrix);');
+  const fillGuard = source.indexOf('if (!hasBinary3DVolumeFill(vol))', hitbox);
+  const coarse = source.indexOf('coarseMesh.setMatrixAt(localIdx, dummy.matrix);', fillGuard);
+  assert.ok(hitbox >= 0 && fillGuard > hitbox && coarse > fillGuard);
+  assert.ok(source.slice(fillGuard, coarse).includes('dummy.scale.set(0, 0, 0);'));
+  assert.ok(source.includes('coarseBaseColors.push(vol.prismRgb);'));
+  assert.ok(source.includes('setVolumeBaseColor(tmpColor, vol.prismRgb);'));
+  assert.ok(source.includes('setVolumeBaseColor(coarseColor, prevChunk.coarseBaseColors[prevLocal]);'));
+  assert.ok(source.includes('color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);'));
+  assert.ok(!source.includes('getCoarseVolumeColorHex'));
 });

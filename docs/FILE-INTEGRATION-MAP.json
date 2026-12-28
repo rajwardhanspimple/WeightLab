@@ -10839,8 +10839,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 76713,
-          "sha": "83ab526cbf861122daabaa2c35a0d8383ea46545"
+          "size": 76606,
+          "sha": "ee941c7517904c8e7415b6f65eb9139a489bb9b2"
         }
       ]
     },
@@ -10924,8 +10924,8 @@
         {
           "path": "src/core/binary3DLayout.ts",
           "mode": "100644",
-          "size": 82040,
-          "sha": "d2ccca90501d7a85cbbf88c6e34c4f9190f91ab5"
+          "size": 82281,
+          "sha": "a6a6d2ebd4361648760e0deced56eb638c257926"
         }
       ]
     },
@@ -13104,8 +13104,8 @@
     {
       "path": "src/core/scene3DSelectionStability.test.ts",
       "mode": "100644",
-      "size": 13408,
-      "sha": "06220eca4d3c136648c31fa4b8e1d2dda2cc3f45"
+      "size": 15219,
+      "sha": "dddcaa84f7155a4ff0fcfc76358d1e8ca38bdfb9"
     },
     {
       "path": "src/components/Accessible3DViewport.tsx",

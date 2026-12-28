@@ -63,8 +63,13 @@ export interface TensorVolumeBox {
   gridDims: [number, number, number];
   /** Unselected base RGB (0..255) for PBR tensor prism and rim tinting (role, RMS magnitude, dtype, or modified amber). */
   prismRgb: [number, number, number];
-  /** Honest 0..1 activity metric derived from actual resolved tensor RMS and observed glyph density. */
+  /** Display brightness proxy combining stored RMS and glyph density, not runtime activity. */
   dataActivity: number;
+}
+
+/** Solid 3D display fill needs source evidence and emitted glyphs. */
+export function hasBinary3DVolumeFill(volume: Pick<TensorVolumeBox, 'evidence' | 'glyphCount'>): boolean {
+  return volume.evidence !== 'unavailable' && volume.glyphCount > 0;
 }
 
 export interface LayerLabelAnchor {
