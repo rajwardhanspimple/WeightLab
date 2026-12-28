@@ -34,6 +34,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      cssCodeSplit: false,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -41,6 +42,8 @@ export default defineConfig(() => {
               {name: 'vendor-three', test: /node_modules[\\/]three[\\/]/, priority: 30},
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
+              {name: 'moeEngine', test: /src[\\/]core[\\/]moeEngine\./, priority: 8},
+              {name: 'moe-analysis', test: /src[\\/]core[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
             ],
           },
         },

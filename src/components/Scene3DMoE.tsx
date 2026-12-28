@@ -3,19 +3,23 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  Binary,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Compass,
   Crosshair,
+  ExternalLink,
   GitBranch,
   Layers,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import {
   buildMoE3DSceneData,
   buildMoERoutingLines,
+  getExpertSliceByteRange,
   getMoESelectedScaleXZ,
   makeExpertIdKey,
   MoEArchitectureInfo,
@@ -24,11 +28,18 @@ import {
   MoEExpertStatus,
   MoEHealthReport,
   MoELayoutMode,
+  MoEProjectionKey,
+  MoESharedRoleKey,
+  resolveMoEProjectionTensor,
 } from '../core/moeEngine';
+import type { TensorRecord } from '../core/types';
+import { physicalRoleLabel } from '../core/physicalMoEPreview';
+import { formatBytes } from '../core/colormaps';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { createCameraTween, detectSoftwareWebGL } from '../core/cameraTween';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
+import { createBoxEdgesGeometry, disposeGroupChildren } from '../core/threeDispose';
 import { EncodingLegend } from './EncodingLegend';
 
 interface Scene3DMoEProps {
@@ -42,6 +53,7 @@ interface Scene3DMoEProps {
   onColorModeChange: (mode: MoEColorMode) => void;
   editRevision: number;
   onSelectExpert: (layerIndex: number, expertIndex: number) => void;
+  onOpenTensorInStudio?: (tensorName: string) => void;
 }
 
 /**
@@ -86,10 +98,25 @@ export function Scene3DMoE({
   onColorModeChange,
   editRevision,
   onSelectExpert,
+  onOpenTensorInStudio,
 }: Scene3DMoEProps) {
   const [layoutMode, setLayoutMode] = useState<MoELayoutMode>('stack');
   const [showRoutingArcs, setShowRoutingArcs] = useState<boolean>(true);
   const [controlsExpanded, setControlsExpanded] = useState<boolean>(true);
+  const [drilldown, setDrilldown] = useState<
+    | { kind: 'routed'; layerIndex: number; expertIndex: number; proj: MoEProjectionKey }
+    | { kind: 'shared'; layerIndex: number; role: MoESharedRoleKey; tensor: TensorRecord }
+    | null
+  >(null);
+  const [drillBytes, setDrillBytes] = useState<{
+    bytes: Uint8Array;
+    tensorName: string;
+    dtype: string;
+    shape: number[];
+    byteStart: number;
+    byteLength: number;
+  } | null>(null);
+  const [drillLoading, setDrillLoading] = useState(false);
   const [hoveredExpert, setHoveredExpert] = useState<{
     layerIndex: number;
     expertIndex: number;
@@ -158,6 +185,7 @@ export function Scene3DMoE({
     selectionGroup: THREE.Group;
     expertMesh: THREE.InstancedMesh | null;
     hubMesh: THREE.InstancedMesh | null;
+    sharedPillarMesh: THREE.InstancedMesh | null;
     beaconMesh: THREE.InstancedMesh | null;
     appliedSelection: { expertIdx: number; hubIdx: number };
     requestRender: () => void;
@@ -197,7 +225,9 @@ export function Scene3DMoE({
 
     // Procedural studio PBR environment so metallic/specular monolith edges read clearly on all GPUs
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     scene.environment = envTarget.texture;
     scene.environmentIntensity = 0.38;
 
@@ -330,17 +360,27 @@ export function Scene3DMoE({
     let pointerDownPos = { x: 0, y: 0 };
     let lastHoverTime = 0;
 
-    const getHitInstance = (clientX: number, clientY: number): number | null => {
+    const getHitInstance = (
+      clientX: number,
+      clientY: number,
+    ): { kind: 'expert' | 'shared'; instanceId: number } | null => {
       const h = handlesRef.current;
-      if (!h || !h.expertMesh) return null;
+      if (!h) return null;
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObject(h.expertMesh, false);
+      const targets: THREE.Object3D[] = [];
+      if (h.sharedPillarMesh) targets.push(h.sharedPillarMesh);
+      if (h.expertMesh) targets.push(h.expertMesh);
+      if (targets.length === 0) return null;
+      const hits = raycaster.intersectObjects(targets, false);
       if (hits.length > 0 && hits[0].instanceId !== undefined) {
-        return hits[0].instanceId;
+        return {
+          kind: hits[0].object === h.sharedPillarMesh ? 'shared' : 'expert',
+          instanceId: hits[0].instanceId,
+        };
       }
       return null;
     };
@@ -354,14 +394,28 @@ export function Scene3DMoE({
       renderer.domElement.style.cursor = 'grab';
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > 5) return; // Dragged orbit, not click
-      const id = getHitInstance(e.clientX, e.clientY);
-      if (id !== null) {
-        const sd = sceneDataRef.current;
-        const layerIdx = sd.layerIndices[id];
-        const expertIdx = sd.expertIndices[id];
-        if (layerIdx !== undefined && expertIdx !== undefined) {
-          onSelectExpertRef.current(layerIdx, expertIdx);
+      const hit = getHitInstance(e.clientX, e.clientY);
+      if (!hit) return;
+      const sd = sceneDataRef.current;
+      if (hit.kind === 'shared') {
+        const layerIdx = sd.sharedPillarLayers[hit.instanceId];
+        const role = sd.sharedPillarRoles[hit.instanceId];
+        const tensor = sd.sharedPillarTensors[hit.instanceId];
+        if (layerIdx !== undefined && role && tensor) {
+          setDrilldown({ kind: 'shared', layerIndex: layerIdx, role, tensor });
         }
+        return;
+      }
+      const layerIdx = sd.layerIndices[hit.instanceId];
+      const expertIdx = sd.expertIndices[hit.instanceId];
+      if (layerIdx !== undefined && expertIdx !== undefined) {
+        onSelectExpertRef.current(layerIdx, expertIdx);
+        setDrilldown((prev) => ({
+          kind: 'routed',
+          layerIndex: layerIdx,
+          expertIndex: expertIdx,
+          proj: prev?.kind === 'routed' ? prev.proj : 'gate',
+        }));
       }
     };
 
@@ -369,13 +423,18 @@ export function Scene3DMoE({
       const now = performance.now();
       if (now - lastHoverTime < (isSoftwareGl ? 140 : 48)) return;
       lastHoverTime = now;
-      const id = getHitInstance(e.clientX, e.clientY);
-      if (id === null) {
+      const hit = getHitInstance(e.clientX, e.clientY);
+      if (hit === null) {
         renderer.domElement.style.cursor = 'grab';
         setHoveredExpert((prev) => (prev === null ? null : null));
         return;
       }
       renderer.domElement.style.cursor = 'pointer';
+      if (hit.kind === 'shared') {
+        setHoveredExpert(null);
+        return;
+      }
+      const id = hit.instanceId;
       const sd = sceneDataRef.current;
       const layerIndex = sd.layerIndices[id];
       const expertIndex = sd.expertIndices[id];
@@ -430,6 +489,7 @@ export function Scene3DMoE({
       selectionGroup,
       expertMesh: null,
       hubMesh: null,
+      sharedPillarMesh: null,
       beaconMesh: null,
       appliedSelection: { expertIdx: -1, hubIdx: -1 },
       requestRender,
@@ -450,16 +510,9 @@ export function Scene3DMoE({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
-      const disposeGroupChildren = (grp: THREE.Group) => {
-        grp.traverse((obj) => {
-          if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-          const mat = (obj as THREE.Mesh).material;
-          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-          else if (mat) mat.dispose();
-        });
-      };
       disposeGroupChildren(dynamicGroup);
       disposeGroupChildren(selectionGroup);
+      scene.environment = null;
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -478,16 +531,7 @@ export function Scene3DMoE({
 
     const { dynamicGroup } = h;
     // Dispose previous base children cleanly
-    while (dynamicGroup.children.length > 0) {
-      const child = dynamicGroup.children[0];
-      dynamicGroup.remove(child);
-      child.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
-    }
+    disposeGroupChildren(dynamicGroup);
     h.expertMesh = null;
     h.hubMesh = null;
     h.beaconMesh = null;
@@ -734,6 +778,47 @@ export function Scene3DMoE({
       h.hubMesh = hubMesh;
     }
 
+    // Distinct central core pillars for always-active shared experts (slot === null)
+    const sharedCount = sceneData.sharedPillarLayers.length;
+    h.sharedPillarMesh = null;
+    if (sharedCount > 0 && sceneData.sharedPillarPositions.length >= sharedCount * 3) {
+      const pillarH = layoutMode === 'layer-focus' ? 1.85 : 1.05;
+      const pillarGeo = new THREE.CylinderGeometry(
+        layoutMode === 'layer-focus' ? 0.36 : 0.24,
+        layoutMode === 'layer-focus' ? 0.42 : 0.28,
+        pillarH,
+        6,
+      );
+      const pillarMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.22,
+        metalness: 0.55,
+        emissive: new THREE.Color('#581c87'),
+        emissiveIntensity: 0.5,
+      });
+      const sharedMesh = new THREE.InstancedMesh(pillarGeo, pillarMat, sharedCount);
+      sharedMesh.frustumCulled = false;
+
+      color.set('#C084FC');
+      for (let si = 0; si < sharedCount; si++) {
+        dummy.position.set(
+          sceneData.sharedPillarPositions[si * 3],
+          sceneData.sharedPillarPositions[si * 3 + 1],
+          sceneData.sharedPillarPositions[si * 3 + 2],
+        );
+        dummy.scale.set(1, 1, 1);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        sharedMesh.setMatrixAt(si, dummy.matrix);
+        sharedMesh.setColorAt(si, color);
+      }
+      sharedMesh.instanceMatrix.needsUpdate = true;
+      if (sharedMesh.instanceColor) sharedMesh.instanceColor.needsUpdate = true;
+      sharedMesh.computeBoundingSphere();
+      dynamicGroup.add(sharedMesh);
+      h.sharedPillarMesh = sharedMesh;
+    }
+
     // 3D Binary-Changed Delta Beacons floating directly above every expert modified vs. original model base
     const beaconCount = sceneData.changedExpertCount;
     if (beaconCount > 0 && sceneData.changedBeaconPositions.length >= beaconCount * 3) {
@@ -888,16 +973,7 @@ export function Scene3DMoE({
     h.appliedSelection = { expertIdx: nextExpertIdx, hubIdx: nextHubIdx };
 
     // C. Dispose and rebuild ONLY lightweight selectionGroup overlays (routing arcs, wireframe halo, layer guide plate)
-    while (selectionGroup.children.length > 0) {
-      const child = selectionGroup.children[0];
-      selectionGroup.remove(child);
-      child.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const mat = (obj as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else if (mat) mat.dispose();
-      });
-    }
+    disposeGroupChildren(selectionGroup);
 
     // Active Top-K Routing Pathway Arcs
     const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
@@ -924,9 +1000,7 @@ export function Scene3DMoE({
       const sy = sceneData.scales[nextExpertIdx * 3 + 1];
       const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
 
-      const selBoxGeo = new THREE.BoxGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
-      const selEdges = new THREE.EdgesGeometry(selBoxGeo);
-      selBoxGeo.dispose();
+      const selEdges = createBoxEdgesGeometry(selXZ * 1.24, sy * 1.18 + 0.14, selXZ * 1.24);
       const selMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
       const selFrame = new THREE.LineSegments(selEdges, selMat);
       selFrame.position.set(px, py, pz);
@@ -974,6 +1048,89 @@ export function Scene3DMoE({
 
     h.requestRender();
   }, [sceneData, layoutMode, selectedLayer, selectedExpert, showRoutingArcs]);
+
+  // Bounded 64-byte on-demand binary drill-down loader for clicked expert monolith or shared pillar
+  useEffect(() => {
+    let cancelled = false;
+    if (!drilldown) {
+      setDrillBytes(null);
+      setDrillLoading(false);
+      return;
+    }
+
+    const loadSlice = async () => {
+      setDrillLoading(true);
+      if (drilldown.kind === 'shared') {
+        const t = drilldown.tensor;
+        const len = Math.min(64, t.byteLength);
+        let bytes: Uint8Array = new Uint8Array(0);
+        if (len > 0) {
+          if (t.source) {
+            bytes = await t.source.readSlice(t.byteOffset, t.byteOffset + len);
+          } else if (t.rawBytes) {
+            bytes = t.rawBytes.slice(0, len);
+          }
+        }
+        return {
+          bytes,
+          tensorName: t.name,
+          dtype: t.dtype,
+          shape: t.logicalShape,
+          byteStart: t.byteOffset,
+          byteLength: t.byteLength,
+        };
+      }
+
+      const layerRec = architecture.layers.find((l) => l.layerIndex === drilldown.layerIndex);
+      if (!layerRec) return null;
+      const resolved = resolveMoEProjectionTensor(layerRec, drilldown.proj, drilldown.expertIndex);
+      if (!resolved) return null;
+      const range = getExpertSliceByteRange(
+        resolved.tensor,
+        drilldown.expertIndex,
+        resolved.isPacked ? layerRec.expertCount : 1,
+      );
+      const start = resolved.tensor.byteOffset + range.relativeByteOffset;
+      const len = Math.min(64, range.byteLength);
+      let bytes: Uint8Array = new Uint8Array(0);
+      if (len > 0) {
+        if (resolved.tensor.source) {
+          bytes = await resolved.tensor.source.readSlice(start, start + len);
+        } else if (resolved.tensor.rawBytes) {
+          bytes = resolved.tensor.rawBytes.slice(
+            range.relativeByteOffset,
+            range.relativeByteOffset + len,
+          );
+        }
+      }
+      return {
+        bytes,
+        tensorName: resolved.tensor.name,
+        dtype: resolved.tensor.dtype,
+        shape: range.sliceShape,
+        byteStart: start,
+        byteLength: range.byteLength,
+      };
+    };
+
+    loadSlice()
+      .then((res) => {
+        if (!cancelled) {
+          setDrillBytes(res);
+          setDrillLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDrillBytes(null);
+          setDrillLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [drilldown, architecture]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;
@@ -1312,6 +1469,96 @@ export function Scene3DMoE({
           </button>
         </div>
       </div>
+
+      {/* Click-to-drill-down bounded 64-byte binary drawer */}
+      {drilldown && (
+        <div
+          className="absolute bottom-14 left-3 z-30 w-[340px] max-w-[calc(100%-24px)] rounded-lg border border-cyan-500/50 bg-[#0B111D]/95 p-3 shadow-2xl font-mono text-[11px] text-slate-200 space-y-2"
+          data-testid="scene-3d-moe-binary-drilldown"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-cyan-300 font-semibold">
+              <Binary className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {drilldown.kind === 'shared'
+                  ? `L${drilldown.layerIndex} · ${physicalRoleLabel(drilldown.role)}`
+                  : `L${drilldown.layerIndex} · E${drilldown.expertIndex} · ${drilldown.proj}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDrilldown(null)}
+              aria-label="Close binary drill-down"
+              className="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {drilldown.kind === 'routed' && (
+            <div className="flex gap-1">
+              {(['gate', 'up', 'down', 'router'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setDrilldown({ ...drilldown, proj: p })}
+                  className={`px-2 py-0.5 rounded text-[10px] uppercase cursor-pointer border ${
+                    drilldown.proj === p
+                      ? 'border-cyan-400 bg-cyan-950/70 text-cyan-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {drillLoading ? (
+            <div className="text-slate-400 text-[10px]">Reading bounded 64-byte slice…</div>
+          ) : drillBytes ? (
+            <>
+              <div className="text-[10px] text-slate-300 space-y-0.5">
+                <div className="truncate" title={drillBytes.tensorName}>
+                  {drillBytes.tensorName}
+                </div>
+                <div className="text-slate-400">
+                  {drillBytes.shape.join(' × ')} · {drillBytes.dtype} · {formatBytes(drillBytes.byteLength)}
+                </div>
+                <div className="text-teal-300">
+                  [{drillBytes.byteStart.toLocaleString('en-US')},{' '}
+                  {(drillBytes.byteStart + drillBytes.byteLength).toLocaleString('en-US')})
+                </div>
+              </div>
+              {drillBytes.bytes.byteLength > 0 ? (
+                <div className="p-1.5 rounded bg-[#07090E] border border-slate-800 text-[10px] leading-4 tracking-tight text-slate-200 break-all tabular-nums">
+                  {Array.from(drillBytes.bytes)
+                    .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
+                    .join(' ')}
+                </div>
+              ) : (
+                <div className="text-[10px] text-amber-300">
+                  Byte payload not mounted for this tensor.
+                </div>
+              )}
+              {onOpenTensorInStudio && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTensorInStudio(drillBytes.tensorName)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-1 rounded border border-cyan-500/60 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-[10px] cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  <span>Open tensor in Studio</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="text-[10px] text-amber-300">
+              No projection tensor available for this selection.
+            </div>
+          )}
+        </div>
+      )}
     </Accessible3DViewport>
   );
 }

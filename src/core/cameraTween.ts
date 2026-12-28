@@ -89,10 +89,20 @@ export function createDemandRenderLoop(options: {
   camera: THREE.Camera;
   controls: CameraTweenControls;
   isSoftwareGl: boolean;
+  onBeforeRender?: () => void;
   timeoutMs?: number;
   pollMs?: number;
 }) {
-  const { renderer, scene, camera, controls, isSoftwareGl, timeoutMs = 450, pollMs = 12 } = options;
+  const {
+    renderer,
+    scene,
+    camera,
+    controls,
+    isSoftwareGl,
+    onBeforeRender,
+    timeoutMs = 450,
+    pollMs = 12,
+  } = options;
   let pendingRaf = 0;
   let needsRender = false;
   let drawing = false;
@@ -111,6 +121,7 @@ export function createDemandRenderLoop(options: {
     needsRender = false;
     const tweenActive = cameraTween.step();
     controls.update();
+    onBeforeRender?.();
     renderer.render(scene, camera);
     afterDraw(() => {
       drawing = false;

@@ -1,5 +1,7 @@
 @import "tailwindcss" source(none);
 @source "./";
+@source not "./core";
+@source not "./state";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -300,12 +302,8 @@
 }
 
 @keyframes wl-progress-slide {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(300%);
-  }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
 }
 
 .wl-progress-indeterminate {
@@ -322,119 +320,39 @@
     transform var(--motion-base) var(--ease-out-quart),
     opacity var(--motion-fast) var(--ease-out-quart),
     max-width var(--motion-base) var(--ease-out-quart),
-    visibility 0s linear 0s;
+    visibility 0s linear;
 }
-
-.wl-drawer[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateX(0);
-}
-
-.wl-drawer[data-open="false"] {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    transform var(--motion-base) var(--ease-out-quart),
-    opacity var(--motion-fast) var(--ease-out-quart),
-    max-width var(--motion-base) var(--ease-out-quart),
-    visibility 0s linear var(--motion-base);
-}
-
-.wl-drawer-desktop[data-open="true"] {
-  max-width: 360px;
-}
-
-.wl-drawer-desktop[data-open="false"] {
-  max-width: 0;
-}
-
-.wl-drawer-left[data-open="false"] {
-  transform: translateX(-14px);
-}
-
-.wl-drawer-right[data-open="false"] {
-  transform: translateX(14px);
-}
-
-.wl-drawer-compact.wl-drawer-left[data-open="false"] {
-  transform: translateX(-100%);
-}
-
-.wl-drawer-compact.wl-drawer-right[data-open="false"] {
-  transform: translateX(100%);
-}
+.wl-drawer[data-open="true"] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+.wl-drawer[data-open="false"] { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, 0s, var(--motion-base); }
+.wl-drawer-desktop[data-open="true"] { max-width: 360px; }
+.wl-drawer-desktop[data-open="false"] { max-width: 0; }
+.wl-drawer-left[data-open="false"] { transform: translateX(-14px); }
+.wl-drawer-right[data-open="false"] { transform: translateX(14px); }
+.wl-drawer-compact.wl-drawer-left[data-open="false"] { transform: translateX(-100%); }
+.wl-drawer-compact.wl-drawer-right[data-open="false"] { transform: translateX(100%); }
 
 /* Native <dialog> enter & exit choreography */
 @keyframes wl-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
 }
-
-@keyframes wl-dialog-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-
 @keyframes wl-backdrop-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
-@keyframes wl-backdrop-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-.wl-modal-dialog[open] {
-  animation: wl-dialog-in var(--motion-base) var(--ease-out-quart) both;
-}
-
-.wl-modal-dialog[open]::backdrop {
-  animation: wl-backdrop-in var(--motion-fast) ease-out both;
-}
-
-.wl-modal-dialog[data-state="closing"] {
-  animation: wl-dialog-out var(--motion-fast) ease-in forwards;
-}
-
-.wl-modal-dialog[data-state="closing"]::backdrop {
-  animation: wl-backdrop-out var(--motion-fast) ease-in forwards;
-}
+.wl-modal-dialog[open] { animation: wl-dialog-in var(--motion-base) var(--ease-out-quart) both; }
+.wl-modal-dialog[open]::backdrop { animation: wl-backdrop-in var(--motion-fast) ease-out both; }
+.wl-modal-dialog[data-state="closing"] { animation: wl-dialog-in var(--motion-fast) ease-in reverse forwards; }
+.wl-modal-dialog[data-state="closing"]::backdrop { animation: wl-backdrop-in var(--motion-fast) ease-in reverse forwards; }
 
 /* Global reduced-motion guard */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  .animate-spin {
-    animation: none !important;
-  }
-
-  .wl-progress-indeterminate {
-    animation: none !important;
-    transform: none !important;
-    width: 100% !important;
-    opacity: 0.55;
-  }
+  .animate-spin { animation: none !important; }
+  .wl-progress-indeterminate { animation: none !important; transform: none !important; width: 100% !important; opacity: 0.55; }
 }

@@ -39,6 +39,7 @@ import {
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import { UnifiedModel,getMatrixDims } from '../core/types';
 import { Accessible3DViewport } from './Accessible3DViewport';
+import { createBatchedPlatesAndRims, LabelAtlasItem, LabelAtlasTheme, SharedLabelAtlas } from './labelAtlas3D';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
 import { EncodingLegend } from './EncodingLegend';
@@ -62,91 +63,16 @@ const INSTANCED_SPHERE_THRESHOLD = 8_000;
 
 // Analytical 3D lit-sphere GLSL shader: renders ALL 425,984+ exact neurons in ONE single draw call
 // with crisp spherical shading, directional specular highlight, and zero truncation!
-const EXACT_NEURON_POINT_VERT = /* glsl */ `
-  attribute vec3 aColor;
-  attribute float aRadius;
-  uniform float uPixelRatio;
-  uniform float uViewportHeight;
-  varying vec3 vColor;
-  varying float vDepth;
+const EXACT_NEURON_POINT_VERT = `attribute vec3 aColor;attribute float aRadius;uniform float uPixelRatio,uViewportHeight;varying vec3 vColor;varying float vDepth;void main(){vColor=aColor;vec4 m=modelViewMatrix*vec4(position,1.);float d=max(1.2,-m.z);vDepth=d;gl_PointSize=clamp(aRadius*2.*(uViewportHeight*.92/d)*uPixelRatio,1.75*uPixelRatio,24.*uPixelRatio);gl_Position=projectionMatrix*m;}`;
 
-  void main() {
-    vColor = aColor;
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    float dist = max(1.2, -mvPos.z);
-    vDepth = dist;
-    // Perspective-correct pixel diameter for an analytical sphere of radius aRadius
-    float pxSize = (aRadius * 2.0) * (uViewportHeight * 0.92 / dist) * uPixelRatio;
-    gl_PointSize = clamp(pxSize, 1.75 * uPixelRatio, 24.0 * uPixelRatio);
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
+const EXACT_NEURON_POINT_FRAG = `uniform float uFogStart,uFogRange;varying vec3 vColor;varying float vDepth;void main(){vec2 p=gl_PointCoord*2.-1.;float r2=dot(p,p);if(r2>1.)discard;vec3 n=vec3(p.x,-p.y,sqrt(max(0.,1.-r2))),k=normalize(vec3(.45,.65,.62)),r=normalize(vec3(-.55,-.25,.78));float df=max(dot(n,k),0.),sp=pow(max(dot(n,normalize(k+vec3(0.,0.,1.))),0.),18.),rm=pow(1.-max(n.z,0.),2.4)*max(dot(n,r),0.);vec3 l=vColor*(.38+df*.76)+vec3(.85,.94,1.)*sp*.34+vec3(.22,.78,.96)*rm*.28;gl_FragColor=vec4(mix(l,vec3(.027,.035,.055),clamp((vDepth-uFogStart)/uFogRange,0.,.42)),1.);}`;
 
-const EXACT_NEURON_POINT_FRAG = /* glsl */ `
-  uniform float uFogStart;
-  uniform float uFogRange;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  void main() {
-    vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float r2 = dot(p, p);
-    if (r2 > 1.0) discard;
-
-    // Analytical 3D hemisphere normal for realistic sphere lighting
-    vec3 normal = vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - r2)));
-    vec3 keyDir = normalize(vec3(0.45, 0.65, 0.62));
-    vec3 rimDir = normalize(vec3(-0.55, -0.25, 0.78));
-
-    float diff = max(dot(normal, keyDir), 0.0);
-    float spec = pow(max(dot(normal, normalize(keyDir + vec3(0.0, 0.0, 1.0))), 0.0), 18.0);
-    float rim = pow(1.0 - max(normal.z, 0.0), 2.4) * max(dot(normal, rimDir), 0.0);
-
-    vec3 lit = vColor * (0.38 + diff * 0.76) + vec3(0.85, 0.94, 1.0) * spec * 0.34 + vec3(0.22, 0.78, 0.96) * rim * 0.28;
-
-    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.42);
-    vec3 bg = vec3(0.027, 0.035, 0.055);
-    gl_FragColor = vec4(mix(lit, bg, fogFactor), 1.0);
-  }
-`;
-
-function createTextLabelSprite(
-  title: string,
-  subtitle: string,
-  isHighlight: boolean,
-  maxAnisotropy: number,
-  scaleFactor = 1.0,
-): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 112;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 38px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#22D3EE' : '#E2E8F0';
-    ctx.fillText(title, 10, 36, canvas.width - 20);
-
-    ctx.font = '600 24px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#BAE6FD' : '#94A3B8';
-    ctx.fillText(subtitle, 10, 78, canvas.width - 20);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
-
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(5.8 * scaleFactor, 1.02 * scaleFactor, 1);
-  return sprite;
-}
+const NEURON_LABEL_THEME: LabelAtlasTheme = {
+  titleColor: '#E2E8F0',
+  subtitleColor: '#94A3B8',
+  highlightTitleColor: '#22D3EE',
+  highlightSubtitleColor: '#BAE6FD',
+};
 
 function getCameraForNeurons(
   layoutMode: NeuronLayoutMode,
@@ -322,6 +248,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     rootGroup: THREE.Group;
+    labelAtlas: SharedLabelAtlas;
     neuronMesh: THREE.InstancedMesh | null;
     neuronPoints: THREE.Points | null;
     pulseMesh: THREE.InstancedMesh | null;
@@ -642,18 +569,23 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     });
     resizeObserver.observe(container);
 
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const labelAtlas = new SharedLabelAtlas(maxAnisotropy);
+    scene.add(labelAtlas.mesh);
+
     threeRef.current = {
       renderer,
       scene,
       camera,
       controls,
       rootGroup,
+      labelAtlas,
       neuronMesh: null,
       neuronPoints: null,
       pulseMesh: null,
       pulseEdgeIndices: new Int32Array(0),
       selectionRing,
-      maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+      maxAnisotropy,
       isSoftwareWebGL: isSoftware,
       requestRender,
       afterDraw,
@@ -675,6 +607,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      while (rootGroup.children.length > 0) {
+        const child = rootGroup.children[0];
+        rootGroup.remove(child);
+        child.traverse((obj) => {
+          const meshLike = obj as THREE.Mesh;
+          if (meshLike.geometry) meshLike.geometry.dispose();
+          const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => m.dispose());
+          } else if (mat) {
+            mat.dispose();
+          }
+        });
+      }
+      labelAtlas.dispose();
       controls.dispose();
       ringGeo.dispose();
       ringMat.dispose();
@@ -708,7 +655,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   useEffect(() => {
     const state = threeRef.current;
     if (!state) return;
-    const { rootGroup, maxAnisotropy, selectionRing } = state;
+    const { rootGroup, labelAtlas, selectionRing } = state;
 
     while (rootGroup.children.length > 0) {
       const child = rootGroup.children[0];
@@ -751,6 +698,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     if (neuronCount === 0) {
       selectionRing.visible = false;
+      labelAtlas.setLabels([], NEURON_LABEL_THEME);
       state.requestRender();
       return;
     }
@@ -952,28 +900,19 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       posArr: Float32Array,
       colArr: Float32Array,
       cursor: number,
-      ax: number,
-      ay: number,
-      az: number,
-      bx: number,
-      by: number,
-      bz: number,
-      cr: number,
-      cg: number,
-      cb: number,
+      f3: number,
+      t3: number,
+      rgb: [number, number, number],
     ) => {
-      posArr[cursor] = ax;
-      posArr[cursor + 1] = ay;
-      posArr[cursor + 2] = az;
-      posArr[cursor + 3] = bx;
-      posArr[cursor + 4] = by;
-      posArr[cursor + 5] = bz;
-      colArr[cursor] = cr;
-      colArr[cursor + 1] = cg;
-      colArr[cursor + 2] = cb;
-      colArr[cursor + 3] = cr;
-      colArr[cursor + 4] = cg;
-      colArr[cursor + 5] = cb;
+      posArr[cursor] = neuronPositions[f3];
+      posArr[cursor + 1] = neuronPositions[f3 + 1];
+      posArr[cursor + 2] = neuronPositions[f3 + 2];
+      posArr[cursor + 3] = neuronPositions[t3];
+      posArr[cursor + 4] = neuronPositions[t3 + 1];
+      posArr[cursor + 5] = neuronPositions[t3 + 2];
+      colArr[cursor] = colArr[cursor + 3] = rgb[0];
+      colArr[cursor + 1] = colArr[cursor + 4] = rgb[1];
+      colArr[cursor + 2] = colArr[cursor + 5] = rgb[2];
       return cursor + 6;
     };
 
@@ -981,67 +920,39 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       const kind = edgeKind[i];
       const norm = edgeAbsNorm[i];
       const isNeg = kind === EDGE_KIND_INHIBITORY;
-      const f3 = edgeFrom[i] * 3;
-      const t3 = edgeTo[i] * 3;
-      const ax = neuronPositions[f3];
-      const ay = neuronPositions[f3 + 1];
-      const az = neuronPositions[f3 + 2];
-      const bx = neuronPositions[t3];
-      const by = neuronPositions[t3 + 1];
-      const bz = neuronPositions[t3 + 2];
+      let isHighlight = false;
+      let rgb: [number, number, number] | null = null;
 
       if (hasTrace) {
         if (pathTrace.directEdgeIndices.has(i)) {
-          const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 1.24);
-          if (isNeg) {
-            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          } else {
-            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          }
-          if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
-            pulseIndicesTmp[pulseCollected++] = i;
-          }
-          hSeen++;
+          isHighlight = true;
+          rgb = getEdgeColorComponents(kind, norm, 1.24);
         } else if (pathTrace.cascadeEdgeIndices.has(i)) {
-          const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.78);
-          if (isNeg) {
-            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          } else {
-            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          }
+          rgb = getEdgeColorComponents(kind, norm, 0.78);
         } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
-          const isRes = kind === EDGE_KIND_RESIDUAL;
-          const cr = isRes ? 0.32 : 0.14;
-          const cg = isRes ? 0.36 : 0.2;
-          const cb = isRes ? 0.68 : 0.3;
-          if (isNeg) {
-            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          } else {
-            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          }
+          rgb = kind === EDGE_KIND_RESIDUAL ? [0.32, 0.36, 0.68] : [0.14, 0.2, 0.3];
         }
-      } else {
-        if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
-        const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
-        if (isStrong) {
-          const [cr, cg, cb] = getEdgeColorComponents(kind, norm, kind === EDGE_KIND_RESIDUAL ? 0.92 : 1.05);
-          if (isNeg) {
-            hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          } else {
-            hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          }
-          if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) {
-            pulseIndicesTmp[pulseCollected++] = i;
-          }
-          hSeen++;
+      } else if (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL) {
+        if (norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL) {
+          isHighlight = true;
+          rgb = getEdgeColorComponents(kind, norm, kind === EDGE_KIND_RESIDUAL ? 0.92 : 1.05);
         } else if (connFilter !== 'strongest') {
-          const [cr, cg, cb] = getEdgeColorComponents(kind, norm, 0.72);
-          if (isNeg) {
-            aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          } else {
-            aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, ax, ay, az, bx, by, bz, cr, cg, cb);
-          }
+          rgb = getEdgeColorComponents(kind, norm, 0.72);
         }
+      }
+
+      if (!rgb) continue;
+      const f3 = edgeFrom[i] * 3;
+      const t3 = edgeTo[i] * 3;
+      if (isHighlight) {
+        if (isNeg) hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, f3, t3, rgb);
+        else hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, f3, t3, rgb);
+        if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) pulseIndicesTmp[pulseCollected++] = i;
+        hSeen++;
+      } else if (isNeg) {
+        aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, f3, t3, rgb);
+      } else {
+        aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, f3, t3, rgb);
       }
     }
 
@@ -1064,35 +975,27 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           ? 0.065
           : 0.14;
 
-    if (ambientSolidCount > 0) {
+    const addLineBatch = (
+      count: number,
+      pos: Float32Array,
+      col: Float32Array,
+      opacity: number,
+      dashed: boolean,
+    ) => {
+      if (count <= 0) return;
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientSolidPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientSolidCol, 3));
-      const mat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: ambientOpacity,
-        depthWrite: false,
-      });
-      rootGroup.add(new THREE.LineSegments(geo, mat));
-    }
-
-    if (ambientDashedCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(ambientDashedPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(ambientDashedCol, 3));
-      const mat = new THREE.LineDashedMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: Math.min(1, ambientOpacity * 1.25),
-        depthWrite: false,
-        dashSize,
-        gapSize,
-      });
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, dashSize, gapSize })
+        : new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false });
       const segs = new THREE.LineSegments(geo, mat);
-      segs.computeLineDistances();
+      if (dashed) segs.computeLineDistances();
       rootGroup.add(segs);
-    }
+    };
+
+    addLineBatch(ambientSolidCount, ambientSolidPos, ambientSolidCol, ambientOpacity, false);
+    addLineBatch(ambientDashedCount, ambientDashedPos, ambientDashedCol, Math.min(1, ambientOpacity * 1.25), true);
 
     const highlightOpacity = hasTrace
       ? highlightCount > 6_000
@@ -1108,85 +1011,48 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           ? 0.15
           : 0.34;
 
-    if (highlightSolidCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightSolidPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightSolidCol, 3));
-      const mat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: highlightOpacity,
-        depthWrite: false,
+    addLineBatch(highlightSolidCount, highlightSolidPos, highlightSolidCol, highlightOpacity, false);
+    addLineBatch(highlightDashedCount, highlightDashedPos, highlightDashedCol, Math.min(1, highlightOpacity * 1.15), true);
+
+    // ---- 3. Batched Horizontal Layer Decks (1 merged LineSegments + 1 InstancedMesh = <= 2 draw calls) ----
+    if (decks.length > 0) {
+      const baseOpacity = layoutMode === 'exploded' ? 0.65 : 0.48;
+      const batched = createBatchedPlatesAndRims({
+        specs: decks.map((d) => ({
+          y: d.y - 0.22,
+          width: d.width,
+          depth: d.depth,
+          fillHex: d.isHighlight ? 0x0e2a3a : 0x0f172a,
+          rimHex: d.isHighlight ? 0x22d3ee : d.accentHex,
+          rimScale: d.isHighlight
+            ? 1.0
+            : layoutMode === 'exploded'
+              ? 0.34 / baseOpacity
+              : 0.18 / baseOpacity,
+          includePlate: layoutMode === 'exploded' || d.isHighlight,
+        })),
+        plateOpacity: layoutMode === 'exploded' ? 0.22 : 0.12,
+        rimOpacity: baseOpacity,
+        plateYOffset: -0.02,
       });
-      rootGroup.add(new THREE.LineSegments(geo, mat));
+      rootGroup.add(batched.rimLines);
+      if (batched.plateMesh) rootGroup.add(batched.plateMesh);
     }
 
-    if (highlightDashedCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(highlightDashedPos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(highlightDashedCol, 3));
-      const mat = new THREE.LineDashedMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: Math.min(1, highlightOpacity * 1.15),
-        depthWrite: false,
-        dashSize,
-        gapSize,
-      });
-      const segs = new THREE.LineSegments(geo, mat);
-      segs.computeLineDistances();
-      rootGroup.add(segs);
-    }
-
-    // ---- 3. Subtle Horizontal Layer Decks (Stack & Pyramid shapes) ----
-    for (let i = 0; i < decks.length; i++) {
-      const d = decks[i];
-      const hw = d.width * 0.5;
-      const hd = d.depth * 0.5;
-      const y = d.y - 0.22;
-
-      const framePts = new Float32Array([
-        -hw, y, -hd, hw, y, -hd,
-        hw, y, -hd, hw, y, hd,
-        hw, y, hd, -hw, y, hd,
-        -hw, y, hd, -hw, y, -hd,
-      ]);
-      const fGeo = new THREE.BufferGeometry();
-      fGeo.setAttribute('position', new THREE.BufferAttribute(framePts, 3));
-      const fMat = new THREE.LineBasicMaterial({
-        color: d.isHighlight ? 0x22d3ee : d.accentHex,
-        transparent: true,
-        opacity: layoutMode === 'exploded' ? (d.isHighlight ? 0.65 : 0.34) : d.isHighlight ? 0.48 : 0.18,
-        depthWrite: false,
-      });
-      rootGroup.add(new THREE.LineSegments(fGeo, fMat));
-
-      if (layoutMode === 'exploded' || d.isHighlight) {
-        const plateGeo = new THREE.PlaneGeometry(d.width, d.depth);
-        plateGeo.rotateX(-Math.PI / 2);
-        const plateMat = new THREE.MeshBasicMaterial({
-          color: d.isHighlight ? 0x0e2a3a : 0x0f172a,
-          transparent: true,
-          opacity: layoutMode === 'exploded' ? 0.22 : 0.12,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const plate = new THREE.Mesh(plateGeo, plateMat);
-        plate.position.set(0, y - 0.02, 0);
-        rootGroup.add(plate);
-      }
-    }
-
-    // ---- 4. Crisp Transparent Text-Only Layer Margin Labels ----
+    // ---- 4. Shared Dynamic WebGL Label Atlas (1 draw call, 1 CanvasTexture) ----
     const spanY = Math.max(14, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY);
     const labelScale = Math.min(2.2, Math.max(1.0, spanY / 18.0));
-    for (let i = 0; i < labels.length; i++) {
-      const lb = labels[i];
-      const sprite = createTextLabelSprite(lb.text, lb.subtext, lb.isHighlight, maxAnisotropy, labelScale);
-      const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
-      sprite.position.set(lb.position[0] + xShift, lb.position[1], lb.position[2]);
-      rootGroup.add(sprite);
-    }
+    const xShift = modelShape === 'stack' ? -(labelScale - 1) * 1.4 : 0;
+    const labelItems: LabelAtlasItem[] = labels.map((lb) => ({
+      title: lb.text,
+      subtitle: lb.subtext,
+      position: [lb.position[0] + xShift, lb.position[1], lb.position[2]],
+      worldWidth: 5.8 * labelScale,
+      worldHeight: 1.02 * labelScale,
+      isHighlight: lb.isHighlight,
+      centered: false,
+    }));
+    labelAtlas.setLabels(labelItems, NEURON_LABEL_THEME);
 
     // ---- 5. Signal Pulse Particles InstancedMesh (only when Pulse toggle is ON) ----
     if (pulseActive && pulseCollected > 0) {
@@ -1471,86 +1337,62 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
           <div className="p-3 space-y-2.5">
             <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">PAGE RMS</div>
-                <div className="text-[#F8FAFC] font-semibold">{selectedNode.inDegree+selectedNode.outDegree>0?selectedNode.activationNorm.toPrecision(5):"n/a"}</div>
-              </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">COLUMN LINKS</div>
-                <div className="text-[#22D3EE] font-semibold">
-                  {pathTrace.totalIncomingCount.toLocaleString()}
+              {([
+                ['PAGE RMS', 'text-[#F8FAFC]', selectedNode.inDegree + selectedNode.outDegree > 0 ? selectedNode.activationNorm.toPrecision(5) : 'n/a'],
+                ['COLUMN LINKS', 'text-[#22D3EE]', pathTrace.totalIncomingCount.toLocaleString()],
+                ['ROW LINKS', 'text-[#34D399]', pathTrace.totalOutgoingCount.toLocaleString()],
+              ] as const).map(([label, cls, val]) => (
+                <div key={label} className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
+                  <div className="text-text-muted">{label}</div>
+                  <div className={`${cls} font-semibold`}>{val}</div>
                 </div>
-              </div>
-              <div className="px-2 py-1 rounded bg-[#0E131D] border border-border-subtle">
-                <div className="text-text-muted">ROW LINKS</div>
-                <div className="text-[#34D399] font-semibold">
-                  {pathTrace.totalOutgoingCount.toLocaleString()}
-                </div>
-              </div>
+              ))}
             </div>
 
             <div className="text-[10px] text-[#94A3B8] truncate">
               Tensor: <span className="text-[#E2E8F0]">{selectedNode.tensorName} · outer {selectedNode.outerIndex} · {selectedNode.axis} {selectedNode.neuronIndex} · declared {selectedNode.declaredIncidentCount} incident positions</span>
             </div>
 
-            {pathTrace.incomingEdges.length > 0 && (
-              <div>
-                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <ArrowDownRight className="w-3 h-3 text-[#22D3EE]" />
-                  <span>Strongest page column coefficients ({pathTrace.totalIncomingCount.toLocaleString()} total)</span>
+            {([
+              ['column', pathTrace.incomingEdges, pathTrace.totalIncomingCount, true],
+              ['row', pathTrace.outgoingEdges, pathTrace.totalOutgoingCount, false],
+            ] as const).map(([kind, edges, total, isIn]) =>
+              edges.length > 0 ? (
+                <div key={kind}>
+                  <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
+                    {isIn ? (
+                      <ArrowDownRight className="w-3 h-3 text-[#22D3EE]" />
+                    ) : (
+                      <ArrowUpRight className="w-3 h-3 text-[#34D399]" />
+                    )}
+                    <span>
+                      Strongest page {kind} coefficients ({total.toLocaleString()} total)
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {edges.slice(0, 3).map((e) => {
+                      const peer = getNeuronMeta(sceneData, isIn ? e.fromId : e.toId);
+                      if (!peer) return null;
+                      return (
+                        <button
+                          key={e.index}
+                          type="button"
+                          title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact ? '' : ' (visual magnitude approximated)'}`}
+                          onClick={() => selectNeuronAndSync(peer.id, { row: e.row, col: e.col, outer: e.outerIndex })}
+                          className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
+                        >
+                          <span className="truncate text-[#CBD5E1]">
+                            {peer.layerTag} {peer.bank.toUpperCase()} #{peer.neuronIndex}
+                          </span>
+                          <span className={e.weight >= 0 ? 'text-[#22D3EE]' : 'text-[#F59E0B]'}>
+                            <span title={e.exactValue}>{e.exactValue}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  {pathTrace.incomingEdges.slice(0, 3).map((e) => {
-                    const src = getNeuronMeta(sceneData, e.fromId);
-                    if (!src) return null;
-                    return (
-                      <button
-                        key={e.index}
-                        type="button"
-                        title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(src.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
-                      >
-                        <span className="truncate text-[#CBD5E1]">
-                          {src.layerTag} {src.bank.toUpperCase()} #{src.neuronIndex}
-                        </span>
-                        <span className={e.weight >= 0 ? 'text-[#22D3EE]' : 'text-[#F59E0B]'}>
-                          <span title={e.exactValue}>{e.exactValue}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {pathTrace.outgoingEdges.length > 0 && (
-              <div>
-                <div className="text-[10px] text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <ArrowUpRight className="w-3 h-3 text-[#34D399]" />
-                  <span>Strongest page row coefficients ({pathTrace.totalOutgoingCount.toLocaleString()} total)</span>
-                </div>
-                <div className="space-y-1">
-                  {pathTrace.outgoingEdges.slice(0, 3).map((e) => {
-                    const dst = getNeuronMeta(sceneData, e.toId);
-                    if (!dst) return null;
-                    return (
-                      <button
-                        key={e.index}
-                        type="button"
-                        title={`${e.tensorName} [outer ${e.outerIndex}, row ${e.row}, col ${e.col}] = ${e.exactValue}${e.numericProjectionExact?"":" (visual magnitude approximated)"}`} onClick={() => selectNeuronAndSync(dst.id,{row:e.row,col:e.col,outer:e.outerIndex})}
-                        className="w-full px-2 py-1 rounded bg-[#0E131D] hover:bg-[#141B29] border border-control-border hover:border-control-border-hover flex items-center justify-between text-[10px] cursor-pointer transition-colors"
-                      >
-                        <span className="truncate text-[#CBD5E1]">
-                          {dst.layerTag} {dst.bank.toUpperCase()} #{dst.neuronIndex}
-                        </span>
-                        <span className={e.weight >= 0 ? 'text-[#22D3EE]' : 'text-[#F59E0B]'}>
-                          <span title={e.exactValue}>{e.exactValue}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              ) : null,
             )}
 
             <div className="pt-1 flex items-center gap-1.5">
@@ -1607,29 +1449,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
           <div className="px-1.5 py-1 rounded bg-[#0B0F17]/95 border border-border-subtle flex items-center gap-1 text-[10px] font-mono text-[#CBD5E1] overflow-x-auto no-scrollbar shadow-xl">
             {/* Layout Mode: Stack vs Exploded */}
             <div className="flex items-center rounded bg-[#111827] border border-border-subtle p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('stack')}
-                className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode ==='stack'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                <Layers className="w-2.5 h-2.5" />
-                <span>Stack</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('exploded')}
-                className={`px-1 py-0.5 rounded whitespace-nowrap cursor-pointer transition-colors ${
-                  layoutMode ==='exploded'
-                    ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                }`}
-              >
-                Explode
-              </button>
+              {([['stack', 'Stack'], ['exploded', 'Explode']] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setLayoutMode(mode)}
+                  className={`px-1 py-0.5 rounded flex items-center gap-0.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    layoutMode === mode
+                      ? 'bg-[#06B6D4]/20 text-[#22D3EE]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {mode === 'stack' && <Layers className="w-2.5 h-2.5" />}
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
 
             {/* 3D Model Shape Selector */}
