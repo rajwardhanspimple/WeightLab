@@ -10839,8 +10839,8 @@
         {
           "path": "src/components/Scene3DModel.tsx",
           "mode": "100644",
-          "size": 68446,
-          "sha": "a0bc25bcebebf5d6ece3b575d0941c1d1bd76105"
+          "size": 76606,
+          "sha": "ee941c7517904c8e7415b6f65eb9139a489bb9b2"
         }
       ]
     },
@@ -10924,8 +10924,8 @@
         {
           "path": "src/core/binary3DLayout.ts",
           "mode": "100644",
-          "size": 79424,
-          "sha": "521a90dd89cdc8376f95b69aecdc772fea73756a"
+          "size": 82281,
+          "sha": "a6a6d2ebd4361648760e0deced56eb638c257926"
         }
       ]
     },
@@ -13104,8 +13104,8 @@
     {
       "path": "src/core/scene3DSelectionStability.test.ts",
       "mode": "100644",
-      "size": 9867,
-      "sha": "9a801ea016acf68cd0905d1b75f48abf94e9acd2"
+      "size": 15219,
+      "sha": "dddcaa84f7155a4ff0fcfc76358d1e8ca38bdfb9"
     },
     {
       "path": "src/components/Accessible3DViewport.tsx",
@@ -13332,8 +13332,8 @@
     {
       "path": "src/components/labelAtlas3D.ts",
       "mode": "100644",
-      "size": 14677,
-      "sha": "fb7dbf2b44fa47815967ce4de9a96a99143a41c7"
+      "size": 15240,
+      "sha": "b87059c9f10145f84a552ef22fe0d3dd17965353"
     },
     {
       "path": "src/core/binary3DBatchingLod.test.ts",
