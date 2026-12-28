@@ -8,7 +8,8 @@ export type VisualEncodingGroup =
   | 'alignment_suitability'
   | 'alignment_verdict'
   | 'distribution_series'
-  | 'provenance';
+  | 'provenance'
+  | 'bit_field';
 
 export type VisualEncodingKey =
   | 'unavailable'
@@ -51,7 +52,12 @@ export type VisualEncodingKey =
   | 'provenance_synthetic_demo'
   | 'provenance_structural_inference'
   | 'provenance_measured_runtime_telemetry'
-  | 'provenance_unavailable_bytes';
+  | 'provenance_unavailable_bytes'
+  | 'bit_sign'
+  | 'bit_exponent'
+  | 'bit_mantissa'
+  | 'bit_scale'
+  | 'bit_nibble';
 
 export type VisualPatternKind =
   | 'diagonal-hatch'
@@ -203,6 +209,12 @@ const TOKEN_TABLE: Record<VisualEncodingKey, TokenTuple> = {
   provenance_structural_inference: ['provenance', 'Structural prior', 'STRC', '#22D3EE', 'prov-structural', 'dashed-line', [6, 4], '◎', 'line-dashed', 'dashed-line', 'Dashed arcs · ringed crown'],
   provenance_measured_runtime_telemetry: ['provenance', 'Measured runtime', 'LIVE', '#34D399', 'prov-runtime', 'solid-line', [], '▲', 'line-solid', 'tall-crown', 'Solid arcs · solid crown'],
   provenance_unavailable_bytes: ['provenance', 'Unavailable', 'NONE', '#64748B', 'prov-unavailable', 'diagonal-hatch', [4, 4], '∅', 'hatch', 'flat-hatch', 'Hatched border · unmeasured / no arcs'],
+  // BinaryStack bit-field groups (WCAG 2.2 SC 1.4.1 non-color cues)
+  bit_sign: ['bit_field', 'Sign', 'S', '#FFBE82', 'bit-sign', 'solid-top-stroke', [], '±', 'diamond', 'none', 'Solid border and diamond swatch'],
+  bit_exponent: ['bit_field', 'Exponent', 'E', '#BCABFF', 'bit-exponent', 'dashed-line', [5, 3], '×2', 'triangle', 'none', 'Dashed border and triangle swatch'],
+  bit_mantissa: ['bit_field', 'Fraction', 'F', '#6AEFCF', 'bit-mantissa', 'dotted-line', [2, 2], '.f', 'circle', 'none', 'Dotted border and circle swatch'],
+  bit_scale: ['bit_field', 'Scale', 'SC', '#FBBF24', 'bit-scale', 'horizontal-stripe', [4, 2], '×s', 'square', 'none', 'Double border and square swatch'],
+  bit_nibble: ['bit_field', 'Nibble', 'Q4', '#38BDF8', 'bit-nibble', 'dot-grid', [3, 2], '4b', 'bracket', 'none', 'Split nibble pair and bracket swatch'],
 };
 
 export const VISUAL_ENCODING_TOKENS = Object.fromEntries(

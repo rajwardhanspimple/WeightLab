@@ -19,8 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 648 kB after unified provenance taxonomy & 2D/3D visual encoding; baseline was 639.9 kB)
-  totalJsMaxGzipKb: 648,
+  // All workspaces, including the physical expert orbit, bit previews, edit recovery,
+  // and unified provenance taxonomy & 2D/3D visual encoding.
+  totalJsMaxGzipKb: 670,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
