@@ -1,4 +1,5 @@
 export type ModelFormat = 'gguf' | 'safetensors' | 'onnx' | 'npy' | 'wmap' | 'moex';
+export type DetectedModelFormat = ModelFormat | 'unknown';
 
 export enum GGMLType {
   F32 = 0,
@@ -504,6 +505,8 @@ export interface UnifiedModel {
   isDiskBacked?: boolean;
   realMoEMetrics?: RealMoEMetricsBundle;
   sourceFiles?: { name: string; size: number; source: ByteSliceSource }[];
+  missingShards?: string[];
+  shardIndexJson?: string;
   dataSectionOffset?: number;
   rawSource?: {
     onnxUnknownFields?: Uint8Array[];
@@ -535,12 +538,14 @@ export type EditModeKind =
   | 'float_op'
   | 'ablation'
   | 'gradient_step'
+  | 'gradient_edit'
   | 'promote_dtype'
   | 'merge'
   | 'meta_kv'
   | 'moe_edit'
   | 'moe_paste'
-  | 'revert_tensor';
+  | 'revert_tensor'
+  | 'revert_moe_expert';
 
 export type ScaleSearchTier = 'fast' | 'exhaustive';
 
@@ -605,12 +610,19 @@ export interface JournalEntry {
   affectedCount: number;
   maxAbsDelta: number;
   hasNonFinite: boolean;
+  /** Prior float overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeFloat?: Float32Array;
   afterFloat?: Float32Array;
+  /** Prior raw byte overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeRaw?: Uint8Array;
   afterRaw?: Uint8Array;
   rawDelta?: SparseByteDelta;
   floatDelta?: SparseFloatDelta;
+  /** Whether a raw/float overlay existed on this tensor before a sparse point edit (false -> undo clears overlay). */
+  beforeHadOverlay?: boolean;
+  /** Prior gradient overlay snapshot, or `undefined` when no gradient overlay existed before this edit. */
+  beforeGrad?: Float32Array;
+  afterGrad?: Float32Array;
   beforePromotedDtype?: string | null;
   afterPromotedDtype?: string | null;
   beforeMetadata?: MetadataEntry[];
@@ -628,6 +640,8 @@ export interface JournalEntry {
   quantCertificates?: BlockQuantCertificate[];
   quantCertificateSummary?: QuantCertificateSummary;
   patchRecords?: PatchRecord[];
+  /** Semantic dependency tags (e.g. `expert:<layer>:<expert>`) cleared by a `revert_moe_expert` entry. */
+  revertedSemanticDeps?: string[];
 }
 
 export interface IEEE754BitBreakdown {

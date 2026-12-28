@@ -9,21 +9,39 @@ import {
   BinaryLayoutMode,
   BinaryLodScope,
   buildBinary3DSceneData,
+  buildSpatialChunks,
   buildTensorMacroKeyMap,
   ExplodedPlateFrame,
   GLYPH_ATLAS_CHARS,
   GLYPH_ATLAS_COUNT,
+  hydrateBinary3DChunkFloats,
   LayerLabelAnchor,
   patchBinary3DGlyphSelection,
   restoreBinary3DGlyphSelection,
+  selectChunkLodTier,
+  SpatialChunkLodTier,
+  SpatialChunkRange,
   TensorVolumeBox,
 } from '../core/binary3DLayout';
 import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
+import {
+  createBoxEdgesGeometry,
+  disposeGroupChildren,
+  disposeObject3D,
+  probeSoftwareWebGL,
+} from '../core/threeDispose';
 import { UnifiedModel } from '../core/types';
 import { useContrastRevision } from '../state/useContrastMode';
 import { Accessible3DViewport } from './Accessible3DViewport';
+import {
+  createBatchedPlatesAndRims,
+  LabelAtlasItem,
+  LabelAtlasTheme,
+  SharedLabelAtlas,
+  writeRimColorSlice,
+} from './labelAtlas3D';
 import { ActionButton, ChipButton, IconButton } from './ui';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 
@@ -91,49 +109,41 @@ function createGlyphAtlasTexture(maxAnisotropy: number): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Generates a crisp transparent text-only Sprite (no solid card box) for layer/offset anchors.
- */
-function createTextLabelSprite(
-  title: string,
-  subtitle: string,
-  isHighlight: boolean,
-  maxAnisotropy: number,
-  centered = false,
-  mutedColor = '#94A3B8',
-  onTintColor = '#CBD5E1',
-): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 112;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = centered ? 'center' : 'left';
-    ctx.textBaseline = 'middle';
-    const x = centered ? canvas.width * 0.5 : 14;
-    const titleSize = title.length > 34 ? 26 : 32;
-    ctx.font = `700 ${titleSize}px ui-monospace, "JetBrains Mono", Consolas, monospace`;
-    ctx.fillStyle = isHighlight ? '#22D3EE' : mutedColor;
-    ctx.fillText(title, x, 36, canvas.width - 28);
+function getLabelAtlasTheme(): LabelAtlasTheme {
+  const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
+  const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
+  return {
+    titleColor: mutedColor,
+    subtitleColor: mutedColor,
+    highlightTitleColor: '#22D3EE',
+    highlightSubtitleColor: onTintColor,
+  };
+}
 
-    ctx.font = '500 22px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? onTintColor : mutedColor;
-    ctx.fillText(subtitle, x, 76, canvas.width - 28);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
+function getCoarseVolumeColorHex(vol: TensorVolumeBox, isModified: boolean): number {
+  if (isModified) return 0xf59e0b;
+  const role = vol.tensor.role ?? 'other';
+  if (role === 'embedding') return 0x38bdf8;
+  if (role.startsWith('attn_q') || role.startsWith('attn_k') || role.startsWith('attn_v')) return 0x06b6d4;
+  if (role === 'attn_output') return 0x818cf8;
+  if (role === 'ffn_router') return 0xfbbf24;
+  if (role.startsWith('ffn_')) return 0x10b981;
+  if (role === 'output') return 0xa78bfa;
+  return 0x64748b;
+}
 
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(5.8, 0.85, 1);
-  return sprite;
+const PLATE_RIM_VERTICES_PER_FRAME = 10;
+
+interface SpatialChunkEntry {
+  range: SpatialChunkRange;
+  boundingSphere: THREE.Sphere;
+  proxyMesh: THREE.InstancedMesh;
+  coarseMesh: THREE.InstancedMesh;
+  quadMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null;
+  pointsMesh: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null;
+  activeTier: SpatialChunkLodTier | null;
+  hydratedFloats: boolean;
+  coarseBaseColors: number[];
 }
 
 function getCameraForMode(
@@ -399,14 +409,32 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
   const volumesRef = useRef<TensorVolumeBox[]>(sceneData.volumes);
   volumesRef.current = sceneData.volumes;
+  const sceneDataRef = useRef(sceneData);
+  sceneDataRef.current = sceneData;
   const boundsRef = useRef(sceneData.sceneBounds);
   boundsRef.current = sceneData.sceneBounds;
   const layoutModeRef = useRef<BinaryLayoutMode>(layoutMode);
   layoutModeRef.current = layoutMode;
+  const glyphModeRef = useRef<BinaryGlyphMode>(glyphMode);
+  glyphModeRef.current = glyphMode;
+  const colorModeRef = useRef<BinaryColorMode>(colorMode);
+  colorModeRef.current = colorMode;
+  const colormapRef = useRef<ColormapName>(colormap);
+  colormapRef.current = colormap;
+  const lodScopeRef = useRef<BinaryLodScope>(lodScope);
+  lodScopeRef.current = lodScope;
   const modelShapeRef = useRef<Model3DShape>(modelShape);
   modelShapeRef.current = modelShape;
   const spreadRef = useRef<number>(spread);
   spreadRef.current = spread;
+  const selectedTensorNameRef = useRef<string>(selectedTensorName);
+  selectedTensorNameRef.current = selectedTensorName;
+  const modifiedTensorNamesRef = useRef<Set<string>>(modifiedTensorNames);
+  modifiedTensorNamesRef.current = modifiedTensorNames;
+  const getResolvedRawBytesRef = useRef(getResolvedRawBytes);
+  getResolvedRawBytesRef.current = getResolvedRawBytes;
+  const getResolvedFloatsRef = useRef(getResolvedFloats);
+  getResolvedFloatsRef.current = getResolvedFloats;
 
   const sceneApiRef = useRef<{
     renderer: THREE.WebGLRenderer;
@@ -414,28 +442,36 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     atlasTex: THREE.CanvasTexture;
-    glyphMesh: THREE.Mesh | THREE.Points | null;
-    proxyMesh: THREE.InstancedMesh | null;
+    labelAtlas: SharedLabelAtlas;
+    chunkGroup: THREE.Group;
+    chunks: SpatialChunkEntry[];
+    proxyMeshes: THREE.InstancedMesh[];
+    sharedQuadBasePlane: THREE.PlaneGeometry | null;
+    sharedQuadMat: THREE.ShaderMaterial | null;
+    sharedPointsMat: THREE.ShaderMaterial | null;
+    sharedProxyGeo: THREE.BoxGeometry | null;
+    sharedProxyMat: THREE.MeshBasicMaterial | null;
+    sharedCoarseMat: THREE.MeshBasicMaterial | null;
     wireHighlight: THREE.LineSegments | null;
     conduitGroup: THREE.Group;
     tickGroup: THREE.Group;
     plateGroup: THREE.Group;
     labelGroup: THREE.Group;
     grid: THREE.GridHelper;
+    plateInstancedMesh: THREE.InstancedMesh | null;
+    plateRimLines: THREE.LineSegments | null;
+    plateRimColors: Float32Array | null;
     plateEntries: Array<{
       frame: ExplodedPlateFrame;
-      plateMat: THREE.MeshBasicMaterial;
-      rimMat: THREE.LineBasicMaterial;
+      index: number;
       isHighlighted: boolean;
     }>;
-    labelEntries: Array<{
-      anchor: LayerLabelAnchor;
-      sprite: THREE.Sprite;
-      isCentered: boolean;
-      isHighlighted: boolean;
-    }>;
+    labelAnchors: LayerLabelAnchor[];
     volumeByName: Map<string, TensorVolumeBox>;
+    volumeIndexByName: Map<string, number>;
     appliedGlyphSlice: Binary3DGlyphSliceBackup | null;
+    appliedCoarseHighlight: { chunkIdx: number; localVolIdx: number } | null;
+    updateChunkLods: () => void;
     requestRender: () => void;
     setCameraPreset: (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => void;
     focusVolume: (vol: TensorVolumeBox) => void;
@@ -456,21 +492,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const initCam = getCameraForMode('architecture', 'iso', 1.0);
     camera.position.set(...initCam.pos);
 
-    const probeCanvas = document.createElement('canvas');
-    let isSoftwareGl = false;
-    try {
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`.toLowerCase();
-          isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
-        }
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
+    let isSoftwareGl = probeSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -493,11 +515,15 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     const atlasTex = createGlyphAtlasTexture(maxAnisotropy);
+    const labelAtlas = new SharedLabelAtlas(maxAnisotropy);
 
     // Subtle spatial calibration grid far beneath the floating binary text sculpture
     const grid = new THREE.GridHelper(34, 34, 0x162033, 0x0d1422);
     grid.position.y = -9.4;
     scene.add(grid);
+
+    const chunkGroup = new THREE.Group();
+    scene.add(chunkGroup);
 
     const conduitGroup = new THREE.Group();
     scene.add(conduitGroup);
@@ -509,6 +535,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     scene.add(plateGroup);
 
     const labelGroup = new THREE.Group();
+    labelGroup.add(labelAtlas.mesh);
     scene.add(labelGroup);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -562,6 +589,125 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       setTimeout(poll, 12);
     };
 
+    const ensureChunkQuadMesh = (api: NonNullable<typeof sceneApiRef.current>, entry: SpatialChunkEntry) => {
+      if (entry.quadMesh || entry.range.glyphCount <= 0 || !api.sharedQuadMat || !api.sharedQuadBasePlane) return;
+      const data = sceneDataRef.current;
+      const start = entry.range.glyphStart;
+      const count = entry.range.glyphCount;
+      const instGeo = new THREE.InstancedBufferGeometry();
+      instGeo.index = api.sharedQuadBasePlane.index;
+      instGeo.setAttribute('position', api.sharedQuadBasePlane.attributes.position);
+      instGeo.setAttribute('uv', api.sharedQuadBasePlane.attributes.uv);
+      instGeo.instanceCount = count;
+      instGeo.setAttribute(
+        'aPos',
+        new THREE.InstancedBufferAttribute(data.positions.subarray(start * 3, (start + count) * 3), 3),
+      );
+      instGeo.setAttribute(
+        'aScaleChar',
+        new THREE.InstancedBufferAttribute(data.scaleChar.subarray(start * 2, (start + count) * 2), 2),
+      );
+      instGeo.setAttribute(
+        'aColor',
+        new THREE.InstancedBufferAttribute(data.colorsU8.subarray(start * 3, (start + count) * 3), 3, true),
+      );
+      instGeo.boundingSphere = entry.boundingSphere.clone();
+      const mesh = new THREE.Mesh(instGeo, api.sharedQuadMat);
+      mesh.frustumCulled = true;
+      mesh.visible = false;
+      api.chunkGroup.add(mesh);
+      entry.quadMesh = mesh;
+    };
+
+    const ensureChunkPointsMesh = (api: NonNullable<typeof sceneApiRef.current>, entry: SpatialChunkEntry) => {
+      if (entry.pointsMesh || entry.range.glyphCount <= 0 || !api.sharedPointsMat) return;
+      const data = sceneDataRef.current;
+      const start = entry.range.glyphStart;
+      const count = entry.range.glyphCount;
+      const ptGeo = new THREE.BufferGeometry();
+      ptGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(data.positions.subarray(start * 3, (start + count) * 3), 3),
+      );
+      ptGeo.setAttribute(
+        'aScaleChar',
+        new THREE.BufferAttribute(data.scaleChar.subarray(start * 2, (start + count) * 2), 2),
+      );
+      ptGeo.setAttribute(
+        'aColor',
+        new THREE.BufferAttribute(data.colorsU8.subarray(start * 3, (start + count) * 3), 3, true),
+      );
+      ptGeo.boundingSphere = entry.boundingSphere.clone();
+      const pts = new THREE.Points(ptGeo, api.sharedPointsMat);
+      pts.frustumCulled = true;
+      pts.visible = false;
+      api.chunkGroup.add(pts);
+      entry.pointsMesh = pts;
+    };
+
+    const updateChunkLods = () => {
+      const api = sceneApiRef.current;
+      if (!api || api.chunks.length === 0) return;
+      const camPos = api.camera.position;
+      const data = sceneDataRef.current;
+      const isSingleDetailScope =
+        layoutModeRef.current === 'tensor-cube' ||
+        lodScopeRef.current === 'exact-tensor' ||
+        (api.chunks.length <= 2 && data.glyphCount <= 24_000);
+
+      for (let i = 0; i < api.chunks.length; i++) {
+        const entry = api.chunks[i];
+        const dist = camPos.distanceTo(entry.boundingSphere.center);
+        const nextTier = selectChunkLodTier({
+          distanceToCenter: dist,
+          chunkRadius: entry.boundingSphere.radius,
+          chunkGlyphCount: entry.range.glyphCount,
+          currentTier: entry.activeTier,
+          forceDetailed: isSingleDetailScope,
+        });
+
+        if (nextTier === 'quads') {
+          if (!entry.hydratedFloats && glyphModeRef.current !== 'float') {
+            entry.hydratedFloats = true;
+            const changed = hydrateBinary3DChunkFloats({
+              chunk: entry.range,
+              volumes: data.volumes,
+              colorsU8: data.colorsU8,
+              scaleChar: data.scaleChar,
+              layoutMode: layoutModeRef.current,
+              glyphMode: glyphModeRef.current,
+              colorMode: colorModeRef.current,
+              colormap: colormapRef.current,
+              modifiedTensorNames: modifiedTensorNamesRef.current,
+              selectedTensorName: selectedTensorNameRef.current,
+              getResolvedRawBytes: getResolvedRawBytesRef.current,
+              getResolvedFloats: getResolvedFloatsRef.current,
+            });
+            if (changed) {
+              if (entry.quadMesh) {
+                (entry.quadMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute).needsUpdate = true;
+                (entry.quadMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute).needsUpdate = true;
+              }
+              if (entry.pointsMesh) {
+                (entry.pointsMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute).needsUpdate = true;
+                (entry.pointsMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute).needsUpdate = true;
+              }
+            }
+          }
+          ensureChunkQuadMesh(api, entry);
+        } else if (nextTier === 'points') {
+          ensureChunkPointsMesh(api, entry);
+        }
+
+        if (entry.activeTier !== nextTier) {
+          entry.activeTier = nextTier;
+          if (entry.quadMesh) entry.quadMesh.visible = nextTier === 'quads';
+          if (entry.pointsMesh) entry.pointsMesh.visible = nextTier === 'points';
+          entry.coarseMesh.visible = nextTier === 'proxy' && entry.range.glyphCount > 0;
+        }
+      }
+    };
+
     const doRender = () => {
       pendingRaf = 0;
       if (disposed) return;
@@ -572,6 +718,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       drawing = true;
       needsRender = false;
       controls.update();
+      updateChunkLods();
       renderer.render(scene, camera);
       afterDraw(() => {
         drawing = false;
@@ -627,14 +774,15 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     const pickVolume = (clientX: number, clientY: number): TensorVolumeBox | null => {
       const api = sceneApiRef.current;
-      if (!api || !api.proxyMesh) return null;
+      if (!api || api.proxyMeshes.length === 0) return null;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(api.proxyMesh, false);
+      const hits = raycaster.intersectObjects(api.proxyMeshes, false);
       if (hits.length > 0 && hits[0].instanceId !== undefined) {
-        return volumesRef.current[hits[0].instanceId] ?? null;
+        const volStart = Number(hits[0].object.userData.volumeStart ?? 0);
+        return volumesRef.current[volStart + hits[0].instanceId] ?? null;
       }
       return null;
     };
@@ -696,13 +844,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
-      const gm = sceneApiRef.current?.glyphMesh;
-      if (gm && gm instanceof THREE.Points) {
-        const mat = gm.material as THREE.ShaderMaterial;
-        if (mat.uniforms?.uPointScale) {
-          mat.uniforms.uPointScale.value =
-            renderer.domElement.height / (2.0 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
-        }
+      const ptMat = sceneApiRef.current?.sharedPointsMat;
+      if (ptMat && ptMat.uniforms?.uPointScale) {
+        ptMat.uniforms.uPointScale.value =
+          renderer.domElement.height / (2.0 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
       }
       requestRender();
     });
@@ -714,18 +859,32 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       camera,
       controls,
       atlasTex,
-      glyphMesh: null,
-      proxyMesh: null,
+      labelAtlas,
+      chunkGroup,
+      chunks: [],
+      proxyMeshes: [],
+      sharedQuadBasePlane: null,
+      sharedQuadMat: null,
+      sharedPointsMat: null,
+      sharedProxyGeo: null,
+      sharedProxyMat: null,
+      sharedCoarseMat: null,
       wireHighlight: null,
       conduitGroup,
       tickGroup,
       plateGroup,
       labelGroup,
       grid,
+      plateInstancedMesh: null,
+      plateRimLines: null,
+      plateRimColors: null,
       plateEntries: [],
-      labelEntries: [],
+      labelAnchors: [],
       volumeByName: new Map(),
+      volumeIndexByName: new Map(),
       appliedGlyphSlice: null,
+      appliedCoarseHighlight: null,
+      updateChunkLods,
       requestRender,
       setCameraPreset,
       focusVolume,
@@ -744,40 +903,22 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       const curApi = sceneApiRef.current;
       if (curApi) {
-        if (curApi.glyphMesh) {
-          curApi.glyphMesh.geometry.dispose();
-          (curApi.glyphMesh.material as THREE.Material).dispose();
+        for (const chunk of curApi.chunks) {
+          chunk.proxyMesh.dispose();
+          chunk.coarseMesh.dispose();
         }
-        if (curApi.proxyMesh) {
-          curApi.proxyMesh.geometry.dispose();
-          (curApi.proxyMesh.material as THREE.Material).dispose();
+        curApi.plateInstancedMesh?.dispose();
+        curApi.sharedQuadBasePlane?.dispose();
+        if (curApi.chunks.every((c) => !c.quadMesh)) {
+          curApi.sharedQuadMat?.dispose();
         }
-        if (curApi.wireHighlight) {
-          curApi.wireHighlight.geometry.dispose();
-          (curApi.wireHighlight.material as THREE.Material).dispose();
+        if (curApi.chunks.every((c) => !c.pointsMesh)) {
+          curApi.sharedPointsMat?.dispose();
         }
       }
-      while (conduitGroup.children.length > 0) {
-        const child = conduitGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (tickGroup.children.length > 0) {
-        const child = tickGroup.children.pop() as THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (plateGroup.children.length > 0) {
-        const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-        child.geometry?.dispose();
-        (child.material as THREE.Material)?.dispose();
-      }
-      while (labelGroup.children.length > 0) {
-        const child = labelGroup.children.pop() as THREE.Sprite;
-        const mat = child.material as THREE.SpriteMaterial;
-        mat.map?.dispose();
-        mat.dispose();
-      }
+      labelGroup.remove(labelAtlas.mesh);
+      labelAtlas.dispose();
+      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
       controls.dispose();
       atlasTex.dispose();
       renderer.dispose();
@@ -796,48 +937,59 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     sceneApiRef.current?.setCameraPreset('iso', layoutMode);
   }, [layoutMode, modelShape, lodScope, model.id]);
 
-  // 1. Base WebGL scene sync: rebuilds heavy glyph/proxy/conduit/tick/plate/label meshes ONLY when sceneData changes
+  // 1. Base WebGL scene sync: rebuilds spatial chunks, ticks, and batched plates ONLY when sceneData changes
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, atlasTex, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    const { scene, atlasTex, chunkGroup, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
-    if (api.glyphMesh) {
-      scene.remove(api.glyphMesh);
-      api.glyphMesh.geometry.dispose();
-      (api.glyphMesh.material as THREE.Material).dispose();
-      api.glyphMesh = null;
+    for (const chunk of api.chunks) {
+      if (chunk.quadMesh) {
+        chunkGroup.remove(chunk.quadMesh);
+        chunk.quadMesh.geometry.dispose();
+      }
+      if (chunk.pointsMesh) {
+        chunkGroup.remove(chunk.pointsMesh);
+        chunk.pointsMesh.geometry.dispose();
+      }
+      chunkGroup.remove(chunk.proxyMesh);
+      chunk.proxyMesh.dispose();
+      chunkGroup.remove(chunk.coarseMesh);
+      chunk.coarseMesh.dispose();
     }
-    if (api.proxyMesh) {
-      scene.remove(api.proxyMesh);
-      api.proxyMesh.geometry.dispose();
-      (api.proxyMesh.material as THREE.Material).dispose();
-      api.proxyMesh = null;
-    }
+    api.chunks = [];
+    api.proxyMeshes = [];
+    api.sharedQuadBasePlane?.dispose();
+    api.sharedQuadBasePlane = null;
+    api.sharedQuadMat?.dispose();
+    api.sharedQuadMat = null;
+    api.sharedPointsMat?.dispose();
+    api.sharedPointsMat = null;
+    api.sharedProxyGeo?.dispose();
+    api.sharedProxyGeo = null;
+    api.sharedProxyMat?.dispose();
+    api.sharedProxyMat = null;
+    api.sharedCoarseMat?.dispose();
+    api.sharedCoarseMat = null;
+
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight, { skipTextures });
       api.wireHighlight = null;
     }
-    while (conduitGroup.children.length > 0) {
-      const child = conduitGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (tickGroup.children.length > 0) {
-      const child = tickGroup.children.pop() as THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
-    while (plateGroup.children.length > 0) {
-      const child = plateGroup.children.pop() as THREE.Mesh | THREE.LineSegments;
-      child.geometry?.dispose();
-      (child.material as THREE.Material)?.dispose();
-    }
+    disposeGroupChildren(conduitGroup, { skipTextures });
+    disposeGroupChildren(tickGroup, { skipTextures });
+    api.plateInstancedMesh?.dispose();
+    disposeGroupChildren(plateGroup, { skipTextures });
+    api.plateInstancedMesh = null;
+    api.plateRimLines = null;
+    api.plateRimColors = null;
     api.plateEntries = [];
     api.volumeByName = new Map();
+    api.volumeIndexByName = new Map();
     api.appliedGlyphSlice = null;
+    api.appliedCoarseHighlight = null;
 
     const bnd = sceneData.sceneBounds;
     api.camera.far = Math.max(260, bnd.radius * 9);
@@ -848,50 +1000,16 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       layoutMode === 'tensor-cube' ? -4.6 * spread : -9.4 * spread,
     );
 
-    // Even with zero available glyphs, render and pick the declared hollow geometry below.
-    // 1. Single draw call for ALL weights:
-    //    - High-density 350K-1M+ glyph models (Inkling-2-Mini 2B) use 1-vertex THREE.Points point-sprite glyph atlas
-    //    - <=350K glyph models use crisp billboarded InstancedBufferGeometry quads
+    // 1. Spatial layer chunks with computed bounding spheres, frustumCulled = true,
+    //    and 3-tier camera-distance progressive LOD (coarse proxy bounds / point sprites / billboard quads).
     const fogStart = Math.max(24.0, bnd.radius * 1.4);
     const fogRange = Math.max(68.0, bnd.radius * 3.8);
-    if (sceneData.glyphCount > 350_000) {
-      const ptGeo = new THREE.BufferGeometry();
-      ptGeo.setAttribute('position', new THREE.BufferAttribute(sceneData.positions, 3));
-      ptGeo.setAttribute('aScaleChar', new THREE.BufferAttribute(sceneData.scaleChar, 2));
-      ptGeo.setAttribute('aColor', new THREE.BufferAttribute(sceneData.colorsU8, 3, true));
+    if (sceneData.glyphCount > 0) {
       const pointScale =
         api.renderer.domElement.height /
         (2.0 * Math.tan(THREE.MathUtils.degToRad(api.camera.fov * 0.5)));
-      const ptMat = new THREE.ShaderMaterial({
-        uniforms: {
-          uAtlas: { value: atlasTex },
-          uGlyphCount: { value: GLYPH_ATLAS_COUNT },
-          uFogStart: { value: fogStart },
-          uFogRange: { value: fogRange },
-          uPointScale: { value: pointScale },
-        },
-        vertexShader: GLYPH_POINTS_VERTEX_SHADER,
-        fragmentShader: GLYPH_POINTS_FRAGMENT_SHADER,
-        transparent: false,
-        depthWrite: true,
-        depthTest: true,
-      });
-      const glyphPoints = new THREE.Points(ptGeo, ptMat);
-      glyphPoints.frustumCulled = false;
-      scene.add(glyphPoints);
-      api.glyphMesh = glyphPoints;
-    } else if(sceneData.glyphCount>0) {
-      const basePlane = new THREE.PlaneGeometry(1, 1);
-      const instGeo = new THREE.InstancedBufferGeometry();
-      instGeo.index = basePlane.index;
-      instGeo.setAttribute('position', basePlane.attributes.position);
-      instGeo.setAttribute('uv', basePlane.attributes.uv);
-      instGeo.instanceCount = sceneData.glyphCount;
-      instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(sceneData.positions, 3));
-      instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(sceneData.scaleChar, 2));
-      instGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(sceneData.colorsU8, 3, true));
-
-      const glyphMat = new THREE.ShaderMaterial({
+      api.sharedQuadBasePlane = new THREE.PlaneGeometry(1, 1);
+      api.sharedQuadMat = new THREE.ShaderMaterial({
         uniforms: {
           uAtlas: { value: atlasTex },
           uGlyphCount: { value: GLYPH_ATLAS_COUNT },
@@ -905,20 +1023,47 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         depthTest: true,
         side: THREE.DoubleSide,
       });
-
-      const glyphMesh = new THREE.Mesh(instGeo, glyphMat);
-      glyphMesh.frustumCulled = false;
-      scene.add(glyphMesh);
-      api.glyphMesh = glyphMesh;
+      api.sharedPointsMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uAtlas: { value: atlasTex },
+          uGlyphCount: { value: GLYPH_ATLAS_COUNT },
+          uFogStart: { value: fogStart },
+          uFogRange: { value: fogRange },
+          uPointScale: { value: pointScale },
+        },
+        vertexShader: GLYPH_POINTS_VERTEX_SHADER,
+        fragmentShader: GLYPH_POINTS_FRAGMENT_SHADER,
+        transparent: false,
+        depthWrite: true,
+        depthTest: true,
+      });
     }
 
-    const missingPoints:number[]=[];
-    for(const v of sceneData.volumes){if(v.glyphCount!==0)continue;const [x,y,z]=v.center,[w,h,d]=v.size;const corners:number[][]=[];for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])corners.push([x+a*w/2,y+b*h/2,z+c*d/2]);for(let i=0;i<8;i++)for(const j of [i^1,i^2,i^4])if(i<j){missingPoints.push(...corners[i],...corners[j]);}}
-    if(missingPoints.length){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(missingPoints,3));const material=new THREE.LineDashedMaterial({color:0x8798AC,dashSize:.12,gapSize:.10,transparent:true,opacity:.8});const lines=new THREE.LineSegments(geometry,material);lines.computeLineDistances();tickGroup.add(lines);}
+    const missingPoints: number[] = [];
+    for (const v of sceneData.volumes) {
+      if (v.glyphCount !== 0) continue;
+      const [x, y, z] = v.center;
+      const [w, h, d] = v.size;
+      const corners: number[][] = [];
+      for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) corners.push([x + a * w / 2, y + b * h / 2, z + c * d / 2]);
+      for (let i = 0; i < 8; i++) for (const j of [i ^ 1, i ^ 2, i ^ 4]) if (i < j) { missingPoints.push(...corners[i], ...corners[j]); }
+    }
+    if (missingPoints.length) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(missingPoints, 3));
+      geometry.computeBoundingSphere();
+      const material = new THREE.LineDashedMaterial({ color: 0x8798ac, dashSize: 0.12, gapSize: 0.1, transparent: true, opacity: 0.8 });
+      const lines = new THREE.LineSegments(geometry, material);
+      lines.computeLineDistances();
+      lines.frustumCulled = true;
+      tickGroup.add(lines);
+    }
 
-    // 2. Invisible proxy hitboxes for instant click/hover selection
+    const spatialChunks = buildSpatialChunks(sceneData.volumes, sceneData.positions, layoutMode, modelShape);
     const dummy = new THREE.Object3D();
-    if (sceneData.volumes.length > 0) {
+    const tmpColor = new THREE.Color();
+
+    if (spatialChunks.length > 0) {
       const proxyGeo = new THREE.BoxGeometry(1, 1, 1);
       const proxyMat = new THREE.MeshBasicMaterial({
         colorWrite: false,
@@ -926,170 +1071,197 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         transparent: true,
         opacity: 0,
       });
-      const proxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, sceneData.volumes.length);
-      proxyMesh.frustumCulled = false;
-
-      sceneData.volumes.forEach((vol, idx) => {
-        dummy.position.set(vol.center[0], vol.center[1], vol.center[2]);
-        dummy.scale.set(vol.size[0], vol.size[1], vol.size[2]);
-        dummy.updateMatrix();
-        proxyMesh.setMatrixAt(idx, dummy.matrix);
-        api.volumeByName.set(vol.tensor.name, vol);
+      const coarseMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
       });
-      proxyMesh.instanceMatrix.needsUpdate = true;
-      scene.add(proxyMesh);
-      api.proxyMesh = proxyMesh;
+      api.sharedProxyGeo = proxyGeo;
+      api.sharedProxyMat = proxyMat;
+      api.sharedCoarseMat = coarseMat;
+
+      for (let cIdx = 0; cIdx < spatialChunks.length; cIdx++) {
+        const range = spatialChunks[cIdx];
+        const boundingSphere = new THREE.Sphere(
+          new THREE.Vector3(range.center[0], range.center[1], range.center[2]),
+          range.radius,
+        );
+
+        const proxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, range.volumeCount);
+        proxyMesh.userData.volumeStart = range.volumeStart;
+        proxyMesh.frustumCulled = true;
+
+        const coarseMesh = new THREE.InstancedMesh(proxyGeo, coarseMat, range.volumeCount);
+        coarseMesh.frustumCulled = true;
+        coarseMesh.visible = false;
+
+        const coarseBaseColors: number[] = [];
+
+        for (let localIdx = 0; localIdx < range.volumeCount; localIdx++) {
+          const globalIdx = range.volumeStart + localIdx;
+          const vol = sceneData.volumes[globalIdx];
+          dummy.position.set(vol.center[0], vol.center[1], vol.center[2]);
+          dummy.scale.set(vol.size[0], vol.size[1], vol.size[2]);
+          dummy.updateMatrix();
+          proxyMesh.setMatrixAt(localIdx, dummy.matrix);
+          coarseMesh.setMatrixAt(localIdx, dummy.matrix);
+
+          const baseHex = getCoarseVolumeColorHex(vol, modifiedTensorNamesRef.current.has(vol.tensor.name));
+          coarseBaseColors.push(baseHex);
+          tmpColor.setHex(baseHex);
+          coarseMesh.setColorAt(localIdx, tmpColor);
+
+          api.volumeByName.set(vol.tensor.name, vol);
+          api.volumeIndexByName.set(vol.tensor.name, globalIdx);
+        }
+
+        proxyMesh.instanceMatrix.needsUpdate = true;
+        proxyMesh.boundingSphere = boundingSphere.clone();
+        coarseMesh.instanceMatrix.needsUpdate = true;
+        if (coarseMesh.instanceColor) coarseMesh.instanceColor.needsUpdate = true;
+        coarseMesh.boundingSphere = boundingSphere.clone();
+
+        chunkGroup.add(proxyMesh);
+        chunkGroup.add(coarseMesh);
+        api.proxyMeshes.push(proxyMesh);
+        api.chunks.push({
+          range,
+          boundingSphere,
+          proxyMesh,
+          coarseMesh,
+          quadMesh: null,
+          pointsMesh: null,
+          activeTier: null,
+          hydratedFloats: false,
+          coarseBaseColors,
+        });
+      }
     }
 
-    // 3. Delicate 3D CAD corner ticks framing each volumetric tensor prism (zero opaque faces)
-    if (sceneData.cornerTickPoints.length >= 2) {
-      const pts = sceneData.cornerTickPoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
-      const tickGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    // 3. Delicate 3D CAD corner ticks uploaded directly from flat Float32Array (zero Vector3 allocations)
+    if (sceneData.cornerTickPoints.length >= 6) {
+      const tickGeo = new THREE.BufferGeometry();
+      tickGeo.setAttribute('position', new THREE.BufferAttribute(sceneData.cornerTickPoints, 3));
+      tickGeo.computeBoundingSphere();
       const tickMat = new THREE.LineBasicMaterial({
         color: 0x2b3e58,
         transparent: true,
         opacity: 0.55,
       });
-      tickGroup.add(new THREE.LineSegments(tickGeo, tickMat));
+      const tickLines = new THREE.LineSegments(tickGeo, tickMat);
+      tickLines.frustumCulled = true;
+      tickGroup.add(tickLines);
     }
 
     // 4. Reserved physical geometry guides (not computation or routing edges)
     if (sceneData.conduitPoints.length >= 2) {
-      const pts = sceneData.conduitPoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const flatConduit = new Float32Array(sceneData.conduitPoints.length * 3);
+      for (let i = 0; i < sceneData.conduitPoints.length; i++) {
+        const pt = sceneData.conduitPoints[i];
+        flatConduit[i * 3] = pt[0];
+        flatConduit[i * 3 + 1] = pt[1];
+        flatConduit[i * 3 + 2] = pt[2];
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(flatConduit, 3));
+      lineGeo.computeBoundingSphere();
       const lineMat = new THREE.LineBasicMaterial({
         color: layoutMode === 'exploded' ? 0x253b56 : 0x1e334a,
         transparent: true,
         opacity: layoutMode === 'exploded' ? 0.65 : 0.75,
       });
-      conduitGroup.add(new THREE.LineSegments(lineGeo, lineMat));
+      const conduitLines = new THREE.LineSegments(lineGeo, lineMat);
+      conduitLines.frustumCulled = true;
+      conduitGroup.add(conduitLines);
     }
 
-    // 4B. Distinct vertically stacked horizontal architectural plates in 'exploded' mode
+    // 4B. Batched vertically stacked horizontal architectural plates in 'exploded' mode:
+    //     1 InstancedMesh for all glass decks + 1 merged LineSegments for all perimeter rims (2 draw calls total).
     if (sceneData.plateFrames.length > 0) {
-      for (const pf of sceneData.plateFrames) {
-        // Translucent dark-glass CAD plate deck rendered behind glyphs (zero washout)
-        const plateGeo = new THREE.PlaneGeometry(pf.width, pf.depth);
-        const plateMat = new THREE.MeshBasicMaterial({
-          color: pf.isHighlight ? 0x0c2438 : 0x0b1220,
-          transparent: true,
-          opacity: pf.isHighlight ? 0.14 : 0.08,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          polygonOffset: true,
-          polygonOffsetFactor: 2,
-          polygonOffsetUnits: 2,
-        });
-        const plateMesh = new THREE.Mesh(plateGeo, plateMat);
-        plateMesh.renderOrder = -2;
-        plateMesh.rotation.x = -Math.PI / 2;
-        plateMesh.position.set(0, pf.y, 0);
-        plateGroup.add(plateMesh);
-
-        // Crisp glowing perimeter rim + subtle central spine crosshair on each horizontal plate
-        const hw = pf.width * 0.5;
-        const hd = pf.depth * 0.5;
-        const rimPts = [
-          new THREE.Vector3(-hw, pf.y + 0.01, -hd),
-          new THREE.Vector3(hw, pf.y + 0.01, -hd),
-          new THREE.Vector3(hw, pf.y + 0.01, -hd),
-          new THREE.Vector3(hw, pf.y + 0.01, hd),
-          new THREE.Vector3(hw, pf.y + 0.01, hd),
-          new THREE.Vector3(-hw, pf.y + 0.01, hd),
-          new THREE.Vector3(-hw, pf.y + 0.01, hd),
-          new THREE.Vector3(-hw, pf.y + 0.01, -hd),
-          // Internal horizontal section divider separating Attention front deck from FFN back deck
-          new THREE.Vector3(-hw, pf.y + 0.01, 0.35),
-          new THREE.Vector3(hw, pf.y + 0.01, 0.35),
-        ];
-        const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
-        const rimMat = new THREE.LineBasicMaterial({
-          color: pf.accentHex,
-          transparent: true,
-          opacity: pf.isHighlight ? 0.85 : 0.48,
-        });
-        plateGroup.add(new THREE.LineSegments(rimGeo, rimMat));
-        api.plateEntries.push({
-          frame: pf,
-          plateMat,
-          rimMat,
-          isHighlighted: pf.isHighlight,
-        });
+      const batched = createBatchedPlatesAndRims({
+        specs: sceneData.plateFrames.map((pf) => ({
+          y: pf.y,
+          width: pf.width,
+          depth: pf.depth,
+          fillHex: pf.isHighlight ? 0x143a56 : 0x080f1c,
+          rimHex: pf.isHighlight ? 0x22d3ee : pf.baseAccentHex,
+          rimScale: pf.isHighlight ? 1.0 : 0.56,
+        })),
+        plateOpacity: 0.14,
+        rimOpacity: 0.85,
+        rimYOffset: 0.01,
+        includeDividerZ: 0.35,
+        polygonOffset: true,
+        renderOrder: -2,
+      });
+      if (batched.plateMesh) {
+        plateGroup.add(batched.plateMesh);
+        api.plateInstancedMesh = batched.plateMesh;
       }
+      plateGroup.add(batched.rimLines);
+      api.plateRimLines = batched.rimLines;
+      api.plateRimColors = batched.rimColors;
+      api.plateEntries = sceneData.plateFrames.map((pf, index) => ({
+        frame: pf,
+        index,
+        isHighlighted: pf.isHighlight,
+      }));
     }
 
+    api.updateChunkLods();
     requestRender();
-  }, [sceneData, layoutMode, spread]);
+  }, [sceneData, layoutMode, modelShape, spread]);
 
-  // 2. Floating text-only margin & section headers (re-renders immediately on contrast mode change)
+  // 2. Shared dynamic WebGL label atlas (1 draw call, 1 CanvasTexture, in-place contrast updates)
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { labelGroup, maxAnisotropy, requestRender } = api;
+    const { labelAtlas, requestRender } = api;
 
-    while (labelGroup.children.length > 0) {
-      const child = labelGroup.children.pop() as THREE.Sprite;
-      const mat = child.material as THREE.SpriteMaterial;
-      mat.map?.dispose();
-      mat.dispose();
-    }
-    api.labelEntries = [];
-
-    const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
-    const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
-
-    for (const lbl of sceneData.labels) {
+    const theme = getLabelAtlasTheme();
+    const items: LabelAtlasItem[] = sceneData.labels.map((lbl) => {
       const isCentered = layoutMode === 'tensor-cube' || Boolean(lbl.scale);
-      const sprite = createTextLabelSprite(
-        lbl.text,
-        lbl.subtext,
-        Boolean(lbl.isHighlight),
-        maxAnisotropy,
-        isCentered,
-        mutedColor,
-        onTintColor,
-      );
-      sprite.position.set(lbl.position[0], lbl.position[1], lbl.position[2]);
-      if (layoutMode === 'tensor-cube') {
-        sprite.scale.set(9.4, 1.38, 1);
-      } else if (lbl.scale) {
-        sprite.scale.set(5.6 * lbl.scale, 0.85 * lbl.scale, 1);
-      }
-      labelGroup.add(sprite);
-      api.labelEntries.push({
-        anchor: lbl,
-        sprite,
-        isCentered,
-        isHighlighted: Boolean(lbl.isHighlight),
-      });
-    }
+      const worldWidth =
+        layoutMode === 'tensor-cube' ? 9.4 : lbl.scale ? 5.6 * lbl.scale : 5.8;
+      const worldHeight =
+        layoutMode === 'tensor-cube' ? 1.38 : lbl.scale ? 0.85 * lbl.scale : 0.85;
+      return {
+        title: lbl.text,
+        subtitle: lbl.subtext,
+        position: lbl.position,
+        worldWidth,
+        worldHeight,
+        isHighlight: Boolean(lbl.isHighlight),
+        centered: isCentered,
+      };
+    });
 
+    api.labelAnchors = sceneData.labels;
+    labelAtlas.setLabels(items, theme);
     requestRender();
   }, [sceneData.labels, layoutMode, contrastRevision]);
 
-  // 3. Lightweight selection sync: patches only wireframe, changed plates, changed label sprites, and affected glyph slices
+  // 3. Lightweight selection sync: patches wireframe, batched plates, shared label atlas slots, and affected chunk glyph slices
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, labelGroup, requestRender, maxAnisotropy } = api;
+    const { scene, labelAtlas, requestRender } = api;
 
     // A. Wireframe bounding outline on ONLY the selected tensor volume
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight);
       api.wireHighlight = null;
     }
 
     const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
     if (selectedVol) {
-      const boxGeo = new THREE.BoxGeometry(
+      const edges = createBoxEdgesGeometry(
         selectedVol.size[0] + 0.08,
         selectedVol.size[1] + 0.08,
         selectedVol.size[2] + 0.08,
       );
-      const edges = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
       const wire = new THREE.LineSegments(
         edges,
         new THREE.LineBasicMaterial({
@@ -1104,103 +1276,132 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     }
 
     if (layoutMode !== 'tensor-cube') {
-      // B. In-place BufferAttribute slice patch for previous and newly selected tensors
-      if (api.glyphMesh) {
-        const aColorAttr = api.glyphMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute | undefined;
-        const aScaleCharAttr = api.glyphMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute | undefined;
-        if (aColorAttr && aScaleCharAttr) {
-          aColorAttr.clearUpdateRanges();
-          aScaleCharAttr.clearUpdateRanges();
-          let dirty = false;
+      // B. In-place BufferAttribute slice patch on ONLY the affected spatial chunk(s)
+      const markChunkRangeDirty = (globalStart: number, count: number) => {
+        if (count <= 0) return;
+        const globalEnd = globalStart + count;
+        for (const chunk of api.chunks) {
+          const cStart = chunk.range.glyphStart;
+          const cEnd = cStart + chunk.range.glyphCount;
+          if (globalEnd <= cStart || globalStart >= cEnd) continue;
+          const localStart = Math.max(0, globalStart - cStart);
+          const localEnd = Math.min(chunk.range.glyphCount, globalEnd - cStart);
+          const localCount = localEnd - localStart;
+          if (localCount <= 0) continue;
 
-          if (api.appliedGlyphSlice) {
-            const restored = restoreBinary3DGlyphSelection(
-              sceneData.colorsU8,
-              sceneData.scaleChar,
-              api.appliedGlyphSlice,
-            );
-            if (restored.count > 0) {
-              aColorAttr.addUpdateRange(restored.start * 3, restored.count * 3);
-              aScaleCharAttr.addUpdateRange(restored.start * 2, restored.count * 2);
-              dirty = true;
-            }
-            api.appliedGlyphSlice = null;
-          }
-
-          if (selectedVol && selectedVol.glyphCount > 0) {
-            const backup = patchBinary3DGlyphSelection({
-              colorsU8: sceneData.colorsU8,
-              scaleChar: sceneData.scaleChar,
-              volume: selectedVol,
-              layoutMode,
-              glyphMode,
-              isModified: modifiedTensorNames.has(selectedVol.tensor.name),
-              blastRadiusCoords,
-            });
-            if (backup) {
-              api.appliedGlyphSlice = backup;
-              aColorAttr.addUpdateRange(backup.glyphStart * 3, backup.glyphCount * 3);
-              aScaleCharAttr.addUpdateRange(backup.glyphStart * 2, backup.glyphCount * 2);
-              dirty = true;
+          for (const obj of [chunk.quadMesh, chunk.pointsMesh]) {
+            if (!obj) continue;
+            const aColorAttr = obj.geometry.getAttribute('aColor') as THREE.BufferAttribute | undefined;
+            const aScaleCharAttr = obj.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute | undefined;
+            if (aColorAttr && aScaleCharAttr) {
+              aColorAttr.clearUpdateRanges();
+              aScaleCharAttr.clearUpdateRanges();
+              aColorAttr.addUpdateRange(localStart * 3, localCount * 3);
+              aScaleCharAttr.addUpdateRange(localStart * 2, localCount * 2);
+              aColorAttr.needsUpdate = true;
+              aScaleCharAttr.needsUpdate = true;
             }
           }
+        }
+      };
 
-          if (dirty) {
-            aColorAttr.needsUpdate = true;
-            aScaleCharAttr.needsUpdate = true;
+      if (api.appliedGlyphSlice) {
+        const restored = restoreBinary3DGlyphSelection(
+          sceneData.colorsU8,
+          sceneData.scaleChar,
+          api.appliedGlyphSlice,
+        );
+        markChunkRangeDirty(restored.start, restored.count);
+        api.appliedGlyphSlice = null;
+      }
+
+      if (selectedVol && selectedVol.glyphCount > 0) {
+        const backup = patchBinary3DGlyphSelection({
+          colorsU8: sceneData.colorsU8,
+          scaleChar: sceneData.scaleChar,
+          volume: selectedVol,
+          layoutMode,
+          glyphMode,
+          isModified: modifiedTensorNames.has(selectedVol.tensor.name),
+          blastRadiusCoords,
+        });
+        if (backup) {
+          api.appliedGlyphSlice = backup;
+          markChunkRangeDirty(backup.glyphStart, backup.glyphCount);
+        }
+      }
+
+      // B2. Update coarse proxy highlight for far-LOD chunks
+      const coarseColor = new THREE.Color();
+      if (api.appliedCoarseHighlight) {
+        const prevChunk = api.chunks[api.appliedCoarseHighlight.chunkIdx];
+        const prevLocal = api.appliedCoarseHighlight.localVolIdx;
+        if (prevChunk && prevLocal < prevChunk.coarseBaseColors.length) {
+          coarseColor.setHex(prevChunk.coarseBaseColors[prevLocal]);
+          prevChunk.coarseMesh.setColorAt(prevLocal, coarseColor);
+          if (prevChunk.coarseMesh.instanceColor) prevChunk.coarseMesh.instanceColor.needsUpdate = true;
+        }
+        api.appliedCoarseHighlight = null;
+      }
+      if (selectedVol) {
+        const globalVolIdx = api.volumeIndexByName.get(selectedVol.tensor.name);
+        if (globalVolIdx !== undefined) {
+          for (let cIdx = 0; cIdx < api.chunks.length; cIdx++) {
+            const chunk = api.chunks[cIdx];
+            if (globalVolIdx >= chunk.range.volumeStart && globalVolIdx < chunk.range.volumeStart + chunk.range.volumeCount) {
+              const localVolIdx = globalVolIdx - chunk.range.volumeStart;
+              coarseColor.setHex(modifiedTensorNames.has(selectedVol.tensor.name) ? 0xf59e0b : 0x22d3ee);
+              chunk.coarseMesh.setColorAt(localVolIdx, coarseColor);
+              if (chunk.coarseMesh.instanceColor) chunk.coarseMesh.instanceColor.needsUpdate = true;
+              api.appliedCoarseHighlight = { chunkIdx: cIdx, localVolIdx };
+              break;
+            }
           }
         }
       }
 
-      // C. Toggle material color & opacity on ONLY changed exploded plate meshes
+      // C. Patch ONLY changed exploded plate instance colors & merged rim vertex colors
       const selectedLayerTag = selectedVol?.layerTag ?? '';
-      for (const entry of api.plateEntries) {
-        const shouldHighlight = Boolean(selectedLayerTag) && entry.frame.layerTag === selectedLayerTag;
-        if (entry.isHighlighted !== shouldHighlight) {
-          entry.isHighlighted = shouldHighlight;
-          entry.plateMat.color.setHex(shouldHighlight ? 0x0c2438 : 0x0b1220);
-          entry.plateMat.opacity = shouldHighlight ? 0.14 : 0.08;
-          entry.rimMat.color.setHex(shouldHighlight ? 0x22d3ee : entry.frame.baseAccentHex);
-          entry.rimMat.opacity = shouldHighlight ? 0.85 : 0.48;
-        }
-      }
+      if (api.plateInstancedMesh && api.plateRimLines && api.plateRimColors) {
+        let platesDirty = false;
+        const pCol = new THREE.Color();
+        const rCol = new THREE.Color();
+        for (const entry of api.plateEntries) {
+          const shouldHighlight = Boolean(selectedLayerTag) && entry.frame.layerTag === selectedLayerTag;
+          if (entry.isHighlighted !== shouldHighlight) {
+            entry.isHighlighted = shouldHighlight;
+            pCol.setHex(shouldHighlight ? 0x143a56 : 0x080f1c);
+            api.plateInstancedMesh.setColorAt(entry.index, pCol);
 
-      // D. Swap ONLY changed margin label sprites (disposing replaced canvas textures cleanly)
-      const mutedColor = getCssColorToken('--color-text-muted', '#94A3B8');
-      const onTintColor = getCssColorToken('--color-text-on-tint', '#CBD5E1');
-      for (const entry of api.labelEntries) {
-        if (!entry.anchor.layerTag && !entry.anchor.tensorName) continue;
-        const shouldHighlight = entry.anchor.tensorName
-          ? entry.anchor.tensorName === selectedTensorName
-          : Boolean(selectedLayerTag) && entry.anchor.layerTag === selectedLayerTag;
-        if (entry.isHighlighted !== shouldHighlight) {
-          labelGroup.remove(entry.sprite);
-          const oldMat = entry.sprite.material as THREE.SpriteMaterial;
-          oldMat.map?.dispose();
-          oldMat.dispose();
-
-          const nextSprite = createTextLabelSprite(
-            entry.anchor.text,
-            entry.anchor.subtext,
-            shouldHighlight,
-            maxAnisotropy,
-            entry.isCentered,
-            mutedColor,
-            onTintColor,
-          );
-          nextSprite.position.set(
-            entry.anchor.position[0],
-            entry.anchor.position[1],
-            entry.anchor.position[2],
-          );
-          if (entry.anchor.scale) {
-            nextSprite.scale.set(5.6 * entry.anchor.scale, 0.85 * entry.anchor.scale, 1);
+            writeRimColorSlice(
+              api.plateRimColors,
+              entry.index,
+              PLATE_RIM_VERTICES_PER_FRAME,
+              shouldHighlight ? 0x22d3ee : entry.frame.baseAccentHex,
+              shouldHighlight ? 1.0 : 0.56,
+              rCol,
+            );
+            platesDirty = true;
           }
-          labelGroup.add(nextSprite);
-          entry.sprite = nextSprite;
-          entry.isHighlighted = shouldHighlight;
+        }
+        if (platesDirty) {
+          if (api.plateInstancedMesh.instanceColor) api.plateInstancedMesh.instanceColor.needsUpdate = true;
+          const rimColorAttr = api.plateRimLines.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+          if (rimColorAttr) rimColorAttr.needsUpdate = true;
         }
       }
+
+      // D. Update ONLY changed slots in the shared label atlas (zero CanvasTexture allocations)
+      const theme = getLabelAtlasTheme();
+      const anchors = api.labelAnchors;
+      labelAtlas.updateHighlights((idx) => {
+        const anchor = anchors[idx];
+        if (!anchor) return false;
+        if (!anchor.layerTag && !anchor.tensorName) return Boolean(anchor.isHighlight);
+        return anchor.tensorName
+          ? anchor.tensorName === selectedTensorName
+          : Boolean(selectedLayerTag) && anchor.layerTag === selectedLayerTag;
+      }, theme);
     }
 
     requestRender();
