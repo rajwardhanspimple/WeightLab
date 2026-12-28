@@ -1,7 +1,9 @@
+import { runComputeTask, throwIfAborted } from './computeWorkerPool';
+import { toBlobPart } from './byteSource';
 import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
 import { equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
 import { decodeTensorBytesToFloat32 } from './quantCodecs';
-import { Sha256, sha256BytesHex } from './sha256';
+import { Sha256, sha256BytesHex, sha256BytesHexAsync } from './sha256';
 import {
   ByteSliceSource,
   DiffTensorSummary,
@@ -563,29 +565,48 @@ export function applyOfflineGradientStep(
   };
 }
 
-export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
+export interface PairwiseDiffStats {
   cosineSimilarity: number;
   l2Delta: number;
   meanAbsDiff: number;
   maxAbsDiff: number;
   rmsA: number;
   rmsB: number;
-  diffArray: Float32Array;
-} {
-  const n = Math.min(a.length, b.length);
-  const diffArray = new Float32Array(n);
-  let dot = 0;
-  let normASq = 0;
-  let normBSq = 0;
-  let l2Sq = 0;
-  let absSum = 0;
-  let maxAbsDiff = 0;
+}
 
+export interface PairwiseDiffAccumulator {
+  dot: number;
+  normASq: number;
+  normBSq: number;
+  l2Sq: number;
+  absSum: number;
+  maxAbsDiff: number;
+  count: number;
+}
+
+export function createPairwiseDiffAccumulator(): PairwiseDiffAccumulator {
+  return {
+    dot: 0,
+    normASq: 0,
+    normBSq: 0,
+    l2Sq: 0,
+    absSum: 0,
+    maxAbsDiff: 0,
+    count: 0,
+  };
+}
+
+export function accumulatePairwiseDiffChunk(
+  acc: PairwiseDiffAccumulator,
+  a: Float32Array,
+  b: Float32Array,
+): void {
+  const n = Math.min(a.length, b.length);
+  let { dot, normASq, normBSq, l2Sq, absSum, maxAbsDiff } = acc;
   for (let i = 0; i < n; i++) {
     const va = Number.isFinite(a[i]) ? a[i] : 0;
     const vb = Number.isFinite(b[i]) ? b[i] : 0;
     const d = vb - va;
-    diffArray[i] = d;
     dot += va * vb;
     normASq += va * va;
     normBSq += vb * vb;
@@ -594,7 +615,17 @@ export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
     absSum += ad;
     if (ad > maxAbsDiff) maxAbsDiff = ad;
   }
+  acc.dot = dot;
+  acc.normASq = normASq;
+  acc.normBSq = normBSq;
+  acc.l2Sq = l2Sq;
+  acc.absSum = absSum;
+  acc.maxAbsDiff = maxAbsDiff;
+  acc.count += n;
+}
 
+export function finalizePairwiseDiff(acc: PairwiseDiffAccumulator): PairwiseDiffStats {
+  const { dot, normASq, normBSq, l2Sq, absSum, maxAbsDiff, count: n } = acc;
   const denom = Math.sqrt(normASq) * Math.sqrt(normBSq);
   const cosineSimilarity =
     denom > 1e-12
@@ -610,8 +641,39 @@ export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
     maxAbsDiff,
     rmsA: n > 0 ? Math.sqrt(normASq / n) : 0,
     rmsB: n > 0 ? Math.sqrt(normBSq / n) : 0,
-    diffArray,
   };
+}
+
+/**
+ * Scalar-only pairwise diff metrics without allocating a full-tensor diffArray.
+ */
+export function computePairwiseDiffStats(a: Float32Array, b: Float32Array): PairwiseDiffStats {
+  const acc = createPairwiseDiffAccumulator();
+  accumulatePairwiseDiffChunk(acc, a, b);
+  return finalizePairwiseDiff(acc);
+}
+
+export function computePairwiseDiff(a: Float32Array, b: Float32Array): PairwiseDiffStats & {
+  diffArray: Float32Array;
+} {
+  const n = Math.min(a.length, b.length);
+  const diffArray = new Float32Array(n);
+  const acc = createPairwiseDiffAccumulator();
+  for (let i = 0; i < n; i++) {
+    const va = Number.isFinite(a[i]) ? a[i] : 0;
+    const vb = Number.isFinite(b[i]) ? b[i] : 0;
+    const d = vb - va;
+    diffArray[i] = d;
+    acc.dot += va * vb;
+    acc.normASq += va * va;
+    acc.normBSq += vb * vb;
+    acc.l2Sq += d * d;
+    const ad = Math.abs(d);
+    acc.absSum += ad;
+    if (ad > acc.maxAbsDiff) acc.maxAbsDiff = ad;
+  }
+  acc.count = n;
+  return { ...finalizePairwiseDiff(acc), diffArray };
 }
 
 export function computeModelDiffSummary(
@@ -629,7 +691,7 @@ export function computeModelDiffSummary(
     if (ta.logicalShape.join('x') !== tb.logicalShape.join('x')) continue;
     const fa = getA(ta.name);
     const fb = getB(tb.name);
-    const diff = computePairwiseDiff(fa, fb);
+    const diff = computePairwiseDiffStats(fa, fb);
     summaries.push({
       name: ta.name,
       shape: ta.logicalShape,
@@ -732,17 +794,20 @@ export function mergeTensorArrays(a: Float32Array, b: Float32Array, method: Merg
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
-  return new Uint8Array(digest);
+  return new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', toBlobPart(bytes)));
 }
 
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await sha256Bytes(bytes);
-  return Array.from(digest)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+export function sha256Hex(bytes: Uint8Array): Promise<string> {
+  return sha256BytesHexAsync(bytes);
+}
+
+async function hashTensorBytesOffThread(bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
+  return runComputeTask<string>(
+    { type: 'hashBytesHex', bytes },
+    () => (typeof globalThis.crypto?.subtle?.digest === 'function' ? sha256Hex(bytes) : sha256BytesHex(bytes)),
+    { signal },
+  );
 }
 
 /** Same-format GGUF export compares every key, value and type, not only tensor hashes.
@@ -807,6 +872,47 @@ function verifyONNXMetadataIntegrity(original:UnifiedModel,actual:UnifiedModel,i
   return {name:'ONNX Framed Metadata and Declared Graph Preservation',passed:failures.length===0,detail:checked+'/'+desired.length+' intended metadata entries; '+nFrames+' retained original graph/model frames compared.'+(failures.length?' '+failures.slice(0,3).join('; '):'')};
 }
 
+function makeFailedReport(
+  format: VerificationReport['format'],
+  exportedBytes: number,
+  invariantChecks: VerificationReport['invariantChecks'],
+  modifiedTensorCount: number,
+  hasNonFiniteBlocked: boolean,
+  isStreamingExport?: boolean,
+): VerificationReport {
+  return {
+    passed: false,
+    format,
+    exportedBytes,
+    ...(isStreamingExport ? { isStreamingExport: true } : {}),
+    invariantChecks,
+    untouchedTensorCount: 0,
+    verifiedUntouchedCount: 0,
+    modifiedTensorCount,
+    hasNonFiniteBlocked,
+    tensorDigests: [],
+  };
+}
+
+function pushGGUFInvariants(
+  invariantChecks: VerificationReport['invariantChecks'],
+  originalModel: UnifiedModel,
+  reparsed: UnifiedModel,
+  intendedMetadata?: MetadataEntry[],
+) {
+  invariantChecks.push(
+    { name: 'GGUF Power-of-Two Alignment', passed: isPowerOfTwo(reparsed.alignment), detail: `general.alignment = ${reparsed.alignment} bytes.` },
+    { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64), detail: 'All tensor names satisfy GGML_MAX_NAME.' },
+    { name: 'GGUF No Nested Arrays', passed: reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v))), detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
+  );
+  if (originalModel.format === 'gguf') {
+    if (originalModel.endianness === 'be') {
+      invariantChecks.push({ name: 'GGUF source endianness', passed: false, detail: 'Big-endian source is read-only; no little-endian checkpoint save authority.' });
+    }
+    invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel, reparsed, intendedMetadata));
+  }
+}
+
 /**
  * Re-parses exported bytes, enforces GGUF/SafeTensors/ONNX structural invariants,
  * and checks per-tensor SHA-256 hashes on 100% of untouched tensors.
@@ -820,27 +926,19 @@ export async function verifyExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedBytes.byteLength,
-      invariantChecks: [
-        {
-          name: 'Finite Weights Guard (NaN / ±Inf)',
-          passed: false,
-          detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.',
-        },
-      ],
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: true,
-      tensorDigests: [],
-    };
+    return makeFailedReport(
+      targetFormat,
+      exportedBytes.byteLength,
+      [{ name: 'Finite Weights Guard (NaN / ±Inf)', passed: false, detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.' }],
+      modifiedTensorNames.size,
+      true,
+    );
   }
 
   invariantChecks.push({
@@ -868,33 +966,10 @@ export async function verifyExportIntegrity(
       passed: false,
       detail: err instanceof Error ? err.message : String(err),
     });
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedBytes.byteLength,
-      invariantChecks,
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: false,
-      tensorDigests: [],
-    };
+    return makeFailedReport(targetFormat, exportedBytes.byteLength, invariantChecks, modifiedTensorNames.size, false);
   }
 
-  if (targetFormat === 'gguf') {
-    const alignOk = isPowerOfTwo(reparsed.alignment);
-    const namesOk = reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64);
-    const nestedOk = reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v)));
-    invariantChecks.push(
-      { name: 'GGUF Power-of-Two Alignment', passed: alignOk, detail: `general.alignment = ${reparsed.alignment} bytes.` },
-      { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
-      { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
-    );
-    if(originalModel.format==='gguf'){
-      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
-      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
-    }
-  }
+  if (targetFormat === 'gguf') pushGGUFInvariants(invariantChecks, originalModel, reparsed, intendedMetadata);
   if(targetFormat==='onnx'&&originalModel.format==='onnx')invariantChecks.push(verifyONNXMetadataIntegrity(originalModel,reparsed,intendedMetadata));
 
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
@@ -904,65 +979,82 @@ export async function verifyExportIntegrity(
   let modifiedIntegrityPassed = true;
 
   const sameFormat = originalModel.format === targetFormat;
+  const HASH_BATCH = 4;
 
-  for (const orig of originalModel.tensors) {
-    const exp = reparsedMap.get(orig.name);
-    if (!exp) {
-      if (targetFormat !== 'npy') {
-        modifiedIntegrityPassed = false;
-        tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: 'present', sha256After: 'missing' });
+  for (let i = 0; i < originalModel.tensors.length; i += HASH_BATCH) {
+    throwIfAborted(signal);
+    const batch = originalModel.tensors.slice(i, i + HASH_BATCH);
+    const hashedBatch = await Promise.all(
+      batch.map(async (orig) => {
+        const exp = reparsedMap.get(orig.name);
+        if (!exp || !orig.rawBytes || !exp.rawBytes) {
+          return { orig, exp, beforeHash: '', afterHash: '' };
+        }
+        const [beforeHash, afterHash] = await Promise.all([
+          hashTensorBytesOffThread(orig.rawBytes, signal),
+          hashTensorBytesOffThread(exp.rawBytes, signal),
+        ]);
+        return { orig, exp, beforeHash, afterHash };
+      }),
+    );
+    throwIfAborted(signal);
+
+    for (const { orig, exp, beforeHash, afterHash } of hashedBatch) {
+      if (!exp) {
+        if (targetFormat !== 'npy') {
+          modifiedIntegrityPassed = false;
+          tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: 'present', sha256After: 'missing' });
+        }
+        continue;
       }
-      continue;
-    }
-    if (!orig.rawBytes || !exp.rawBytes) continue;
-    const beforeHash = sha256BytesHex(orig.rawBytes);
-    const afterHash = sha256BytesHex(exp.rawBytes);
+      if (!orig.rawBytes || !exp.rawBytes) continue;
 
-    if (promotedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'promoted' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else if (modifiedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'modified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else {
-      untouchedTensorCount++;
-      let matched = false;
-      if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
-        matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
-      } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
-        // Cross-format with dtype promotion/re-encoding: verify decoded float parity
-        const aVals = decodeTensorBytesToFloat32(orig.rawBytes, orig.dtype, orig.elementCount);
-        const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
-        matched = aVals.length === bVals.length;
-        for (let i = 0; matched && i < aVals.length; i++) {
-          const av = aVals[i];
-          const bv = bVals[i];
-          if (Number.isNaN(av) !== Number.isNaN(bv)) {
-            matched = false;
-          } else if (Number.isFinite(av) && Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
-            matched = false;
+      if (promotedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'promoted' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else if (modifiedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'modified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else {
+        untouchedTensorCount++;
+        let matched = false;
+        if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
+          matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
+        } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
+          // Cross-format with dtype promotion/re-encoding: verify decoded float parity
+          const aVals = decodeTensorBytesToFloat32(orig.rawBytes, orig.dtype, orig.elementCount);
+          const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
+          matched = aVals.length === bVals.length;
+          for (let j = 0; matched && j < aVals.length; j++) {
+            const av = aVals[j];
+            const bv = bVals[j];
+            if (Number.isNaN(av) !== Number.isNaN(bv)) {
+              matched = false;
+            } else if (Number.isFinite(av) && Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
+              matched = false;
+            }
           }
         }
+        if (matched) verifiedUntouchedCount++;
+        tensorDigests.push({
+          name: orig.name,
+          status: matched ? 'untouched_verified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
       }
-      if (matched) verifiedUntouchedCount++;
-      tensorDigests.push({
-        name: orig.name,
-        status: matched ? 'untouched_verified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
     }
   }
 
@@ -1003,28 +1095,20 @@ export async function verifyStreamingExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedSource.size,
-      isStreamingExport: true,
-      invariantChecks: [
-        {
-          name: 'Finite Weights Guard (NaN / ±Inf)',
-          passed: false,
-          detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.',
-        },
-      ],
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: true,
-      tensorDigests: [],
-    };
+    return makeFailedReport(
+      targetFormat,
+      exportedSource.size,
+      [{ name: 'Finite Weights Guard (NaN / ±Inf)', passed: false, detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.' }],
+      modifiedTensorNames.size,
+      true,
+      true,
+    );
   }
 
   invariantChecks.push({
@@ -1035,11 +1119,9 @@ export async function verifyStreamingExportIntegrity(
 
   let reparsed: UnifiedModel;
   try {
-    if (targetFormat === 'gguf') {
-      reparsed = await parseGGUFStreaming(exportedSource, `export.gguf`);
-    } else {
-      reparsed = await parseSafetensorsStreaming(exportedSource, `export.safetensors`);
-    }
+    reparsed = targetFormat === 'gguf'
+      ? await parseGGUFStreaming(exportedSource, `export.gguf`)
+      : await parseSafetensorsStreaming(exportedSource, `export.safetensors`);
     invariantChecks.push({
       name: `Zero-RAM Streaming Header Re-Parse (${targetFormat.toUpperCase()})`,
       passed: reparsed.tensors.length === originalModel.tensors.length,
@@ -1051,34 +1133,10 @@ export async function verifyStreamingExportIntegrity(
       passed: false,
       detail: err instanceof Error ? err.message : String(err),
     });
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedSource.size,
-      isStreamingExport: true,
-      invariantChecks,
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: false,
-      tensorDigests: [],
-    };
+    return makeFailedReport(targetFormat, exportedSource.size, invariantChecks, modifiedTensorNames.size, false, true);
   }
 
-  if (targetFormat === 'gguf') {
-    const alignOk = isPowerOfTwo(reparsed.alignment);
-    const namesOk = reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64);
-    const nestedOk = reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v)));
-    invariantChecks.push(
-      { name: 'GGUF Power-of-Two Alignment', passed: alignOk, detail: `general.alignment = ${reparsed.alignment} bytes.` },
-      { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
-      { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
-    );
-    if(originalModel.format==='gguf'){
-      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
-      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
-    }
-  }
+  if (targetFormat === 'gguf') pushGGUFInvariants(invariantChecks, originalModel, reparsed, intendedMetadata);
 
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
   const tensorDigests: VerificationReport['tensorDigests'] = [];
@@ -1126,10 +1184,12 @@ export async function verifyStreamingExportIntegrity(
 
   let sampledVerified = 0;
   for (const orig of sampled) {
+    throwIfAborted(signal);
     const exp = reparsedMap.get(orig.name);
     if (!exp) continue;
     const beforeHash = await readHeadTailHash(orig);
     const afterHash = await readHeadTailHash(exp);
+    throwIfAborted(signal);
     const matched = beforeHash !== 'unavailable' && beforeHash === afterHash && orig.byteLength === exp.byteLength;
     if (matched) sampledVerified++;
     tensorDigests.push({
@@ -1143,6 +1203,7 @@ export async function verifyStreamingExportIntegrity(
   // Record all modified / promoted tensors with byteLength validation
   let modifiedLenOk = true;
   for (const orig of originalModel.tensors) {
+    throwIfAborted(signal);
     if (!modifiedTensorNames.has(orig.name) && !promotedTensorNames.has(orig.name)) continue;
     const exp = reparsedMap.get(orig.name);
     if (!exp || exp.byteLength <= 0 || exp.elementCount !== orig.elementCount) {
