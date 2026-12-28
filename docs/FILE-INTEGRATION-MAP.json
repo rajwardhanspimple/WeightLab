@@ -12468,8 +12468,8 @@
     {
       "path": "scripts/check-hex-tokens.mjs",
       "mode": "100644",
-      "size": 3645,
-      "sha": "2c60c322c6b6987f3da0c733bfd11c31cbef5577"
+      "size": 3720,
+      "sha": "b063fbbfcfc0d65a60bed68abb255d2525721ef6"
     },
     {
       "path": "scripts/css-bundle-budget.mjs",
@@ -12480,8 +12480,8 @@
     {
       "path": "scripts/generate-tokens.mjs",
       "mode": "100644",
-      "size": 4950,
-      "sha": "c7ef9172a0a8a3e4afcac75550240485017f77fc"
+      "size": 5137,
+      "sha": "66bfdd7cdb69049284e1aba86fff123cdd640601"
     },
     {
       "path": "scripts/launch-studio.mjs",
@@ -12828,8 +12828,8 @@
     {
       "path": "src/core/designTokens.test.ts",
       "mode": "100644",
-      "size": 3306,
-      "sha": "26534276ec445bc3d6db48f9d11168bb2e266bfe"
+      "size": 4158,
+      "sha": "46dce6e2d3ceeeacebc3e0c8ec4b99ecabd26e86"
     },
     {
       "path": "src/core/editorAddress.test.ts",

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildCssTokenBlock,
   buildNativeHeader,
+  normalizeNewlines,
   replaceGeneratedCssBlock,
 } from './generate-tokens.mjs';
 
@@ -54,15 +55,17 @@ export function findTailwindHexViolations(root = ROOT) {
   return violations;
 }
 
-function checkGeneratedParity(root = ROOT) {
+export function checkGeneratedParity(root = ROOT) {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(root, 'design-tokens', 'tokens.json'), 'utf8'),
   );
-  const indexCss = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
+  const indexCss = normalizeNewlines(
+    fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8'),
+  );
   const expectedCss = replaceGeneratedCssBlock(indexCss, buildCssTokenBlock(manifest));
   const nativeHeaderPath = path.join(root, 'studio-native', 'src', 'design-tokens.hpp');
   const currentHeader = fs.existsSync(nativeHeaderPath)
-    ? fs.readFileSync(nativeHeaderPath, 'utf8')
+    ? normalizeNewlines(fs.readFileSync(nativeHeaderPath, 'utf8'))
     : '';
   const expectedHeader = buildNativeHeader(manifest);
 

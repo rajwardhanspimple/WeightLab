@@ -96,6 +96,10 @@ export function buildNativeHeader(manifest) {
   ].join('\n');
 }
 
+export function normalizeNewlines(text) {
+  return text.replace(/\r\n/g, '\n');
+}
+
 export function replaceGeneratedCssBlock(cssContent, generatedBlock) {
   const startIdx = cssContent.indexOf(BEGIN_MARKER);
   const endIdx = cssContent.indexOf(END_MARKER);
@@ -124,8 +128,12 @@ function main() {
 
   if (checkOnly) {
     const stale = [];
-    if (currentCss !== expectedCss) stale.push('src/index.css');
-    if (currentHeader !== expectedHeader) stale.push('studio-native/src/design-tokens.hpp');
+    if (normalizeNewlines(currentCss) !== normalizeNewlines(expectedCss)) {
+      stale.push('src/index.css');
+    }
+    if (normalizeNewlines(currentHeader) !== normalizeNewlines(expectedHeader)) {
+      stale.push('studio-native/src/design-tokens.hpp');
+    }
     if (stale.length > 0) {
       console.error(
         `Design tokens out of sync for: ${stale.join(', ')}. Run "node scripts/generate-tokens.mjs".`,

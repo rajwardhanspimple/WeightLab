@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildCssTokenBlock,
   buildNativeHeader,
+  normalizeNewlines,
   replaceGeneratedCssBlock,
 } from '../../scripts/generate-tokens.mjs';
-import { findTailwindHexViolations } from '../../scripts/check-hex-tokens.mjs';
+import {
+  checkGeneratedParity,
+  findTailwindHexViolations,
+} from '../../scripts/check-hex-tokens.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -40,7 +45,9 @@ test('generated CSS and C++ token files stay in sync with design-tokens/tokens.j
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'design-tokens', 'tokens.json'), 'utf8'),
   );
-  const indexCss = fs.readFileSync(path.join(ROOT, 'src', 'index.css'), 'utf8');
+  const indexCss = normalizeNewlines(
+    fs.readFileSync(path.join(ROOT, 'src', 'index.css'), 'utf8'),
+  );
   assert.equal(
     indexCss,
     replaceGeneratedCssBlock(indexCss, buildCssTokenBlock(manifest)),
@@ -52,15 +59,36 @@ test('generated CSS and C++ token files stay in sync with design-tokens/tokens.j
     'src/index.css must preserve Windows Forced Colors Mode',
   );
 
-  const nativeHeader = fs.readFileSync(
-    path.join(ROOT, 'studio-native', 'src', 'design-tokens.hpp'),
-    'utf8',
+  const nativeHeader = normalizeNewlines(
+    fs.readFileSync(
+      path.join(ROOT, 'studio-native', 'src', 'design-tokens.hpp'),
+      'utf8',
+    ),
   );
   assert.equal(
     nativeHeader,
     buildNativeHeader(manifest),
     'studio-native/src/design-tokens.hpp must match design-tokens/tokens.json',
   );
+});
+
+test('generated token parity check tolerates Windows CRLF checkouts', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'weightlab-crlf-tokens-'));
+  try {
+    const toCrlf = (content: string) => content.replace(/\r?\n/g, '\r\n');
+    for (const rel of [
+      'design-tokens/tokens.json',
+      'src/index.css',
+      'studio-native/src/design-tokens.hpp',
+    ]) {
+      const dst = path.join(tmpDir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.writeFileSync(dst, toCrlf(fs.readFileSync(path.join(ROOT, rel), 'utf8')), 'utf8');
+    }
+    assert.deepEqual(checkGeneratedParity(tmpDir), []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test('static hex audit reports zero hardcoded Tailwind arbitrary hex classes across src/ and index.html', () => {
