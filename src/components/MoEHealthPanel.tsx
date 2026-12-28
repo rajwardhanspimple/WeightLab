@@ -71,6 +71,7 @@ interface MoEHealthPanelProps {
     layerIdx: number,
     onProgress?: (completed: number, total: number) => void,
   ) => Promise<LayerDeepScanReport | null>;
+  onCancelLayerDeepHealth?: () => void;
   onCopyExpert: (layerIdx: number, expertIdx: number) => Promise<void>;
   onAblateExpert: (layerIdx: number, expertIdx: number) => Promise<void>;
   onRevertExpert: (layerIdx: number, expertIdx: number) => void;
@@ -120,6 +121,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   onSelectExpert,
   onInspectDeepHealth,
   onScanLayerDeepHealth,
+  onCancelLayerDeepHealth,
   onCopyExpert,
   onAblateExpert,
   onRevertExpert,
@@ -207,28 +209,35 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   }, [onInspectDeepHealth, selectedLayer, selectedExpert]);
 
   const runLayerBatchScan = useCallback(async () => {
+    const scanLayer = selectedLayer;
     resetThrottle('moe-layer-scan');
     setLayerScanProgress({ done: 0, total: 12 });
-    announce(`Scanning layer ${selectedLayer} experts.`, {
+    announce(`Scanning layer ${scanLayer} experts.`, {
       politeness: 'polite',
       throttleKey: 'moe-layer-scan',
       progressPercent: 0,
       milestoneStep: 25,
     });
     try {
-      const res = await onScanLayerDeepHealth(selectedLayer, (done, total) => {
+      const res = await onScanLayerDeepHealth(scanLayer, (done, total) => {
         setLayerScanProgress({ done, total });
         const pct = Math.round((done / Math.max(1, total)) * 100);
-        announce(`Layer ${selectedLayer} scan: ${done} of ${total} experts (${pct}%).`, {
+        announce(`Layer ${scanLayer} scan: ${done} of ${total} experts (${pct}%).`, {
           politeness: 'polite',
           throttleKey: 'moe-layer-scan',
           progressPercent: pct,
           milestoneStep: 25,
         });
       });
-      setLayerDeepScan(res);
-      if (res) {
-        announce(`Layer ${selectedLayer} scan complete. ${res.summaryText}`, 'polite');
+      if (res && res.layerIndex === scanLayer) {
+        setLayerDeepScan(res);
+        announce(`Layer ${scanLayer} scan complete. ${res.summaryText}`, 'polite');
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        announce(`Layer ${scanLayer} scan cancelled.`, 'polite');
+      } else {
+        throw err;
       }
     } finally {
       setLayerScanProgress(null);
@@ -237,8 +246,10 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   }, [onScanLayerDeepHealth, selectedLayer, announce, resetThrottle]);
 
   useEffect(() => {
+    onCancelLayerDeepHealth?.();
+    setLayerScanProgress(null);
     setLayerDeepScan((prev) => (prev && prev.layerIndex === selectedLayer ? prev : null));
-  }, [selectedLayer, moeArchitecture.modelFileName]);
+  }, [selectedLayer, moeArchitecture.modelFileName, onCancelLayerDeepHealth]);
 
   // BYOT telemetry is calibrated against one checkpoint — drop it on model switch,
   // mirroring the store's activateModel clearing.
@@ -1129,21 +1140,32 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               Decodes real Gate/Up/Down slices across Top-K, weak &amp; strided experts
             </div>
           </div>
-          <button
-            type="button"
-            disabled={layerScanProgress !== null}
-            onClick={() => void runLayerBatchScan()}
-            className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/45 text-[10.5px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0 whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3 h-3 ${layerScanProgress ?'animate-spin' : ''}`} aria-hidden="true" />
-            <span>
-              {layerScanProgress
-                ? `${layerScanProgress.done}/${layerScanProgress.total}`
-                : layerDeepScan
-                  ? 'Rescan Layer'
-                  : 'Scan Layer Experts'}
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={layerScanProgress !== null}
+              onClick={() => void runLayerBatchScan()}
+              className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/45 text-[10.5px] font-mono text-[#22D3EE] inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3 h-3 ${layerScanProgress ?'animate-spin' : ''}`} aria-hidden="true" />
+              <span>
+                {layerScanProgress
+                  ? `${layerScanProgress.done}/${layerScanProgress.total}`
+                  : layerDeepScan
+                    ? 'Rescan Layer'
+                    : 'Scan Layer Experts'}
+              </span>
+            </button>
+            {layerScanProgress !== null && onCancelLayerDeepHealth && (
+              <button
+                type="button"
+                onClick={onCancelLayerDeepHealth}
+                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F43F5E]/45 text-[10.5px] font-mono text-[#FDA4AF] cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
 
         {layerScanProgress && (

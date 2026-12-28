@@ -33,6 +33,9 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    worker: {
+      format: 'es' as const,
+    },
     build: {
       rolldownOptions: {
         output: {
@@ -42,7 +45,12 @@ export default defineConfig(() => {
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
               {name: 'moeEngine', test: /src[\\/]core[\\/]moeEngine\./, priority: 8},
-              {name: 'moe-analysis', test: /src[\\/]core[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
+              {
+                name: 'moe-analytics',
+                test: /src[\\/]core[\\/](moeHealthEngine|expertEvaluator|expertStrategy|expertProfile|hopeSolver|byotTelemetry|computeKernels)\.ts$/,
+                includeDependenciesRecursively: false,
+                priority: 5,
+              },
             ],
           },
         },

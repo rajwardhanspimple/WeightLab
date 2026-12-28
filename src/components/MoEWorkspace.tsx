@@ -235,9 +235,14 @@ const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: strin
 
 const ALIGNMENT_BRIDGES: { id: CrossArchAlignmentMethod; label: string; note: string }[] = [
   {
+    id: 'calibrated_procrustes_hungarian',
+    label: 'Calibrated Procrustes + Hungarian (BYOT)',
+    note: 'Scalable activation-calibrated Procrustes basis transport + coupled SwiGLU Hungarian neuron alignment. Requires authentic paired BYOT activations (fails closed if missing).',
+  },
+  {
     id: 'coupled_svd_procrustes',
-    label: 'Coupled SwiGLU + Tap-Fold Sign Align',
-    note: '4-tap stride fold of paired (gate, up, down) neurons with coupled sign alignment & RMS match (legacy id; not SVD/Procrustes).',
+    label: 'Legacy: Coupled SwiGLU + 4-Tap Stride Fold',
+    note: 'Legacy deterministic 4-tap stride fold of paired (gate, up, down) neurons + coupled sign alignment vs target rows & RMS match. Retained for saved strategies — not an SVD/Procrustes solve.',
   },
   {
     id: 'ties_sign_consensus',
@@ -292,6 +297,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     loadCrossArchDonorSummary,
     mixCrossArchExpert,
     evaluateMoeLayerKL,
+    cancelMoeLayerKL,
     evaluateMoeCrossLayerKLTrend,
     checkMoeStructuralCompatibility,
     generateMoeSwapConfidence,
@@ -311,6 +317,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     clearMoeClipboard,
     inspectMoeExpertDeepHealth,
     scanMoeLayerDeepHealth,
+    cancelMoeLayerDeepHealth,
     undo,
     redo,
   } = store;
@@ -1765,6 +1772,13 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   <span className="block text-[10px] text-[#94A3B8] font-sans leading-snug">
                     {activeBridgeMeta.note}
                   </span>
+                  {alignmentMethod === 'calibrated_procrustes_hungarian' &&
+                    (!store.byotTelemetry?.pairedActivations?.sourceSamples ||
+                      !store.byotTelemetry?.pairedActivations?.targetSamples) && (
+                      <span className="block text-[10px] text-[#F59E0B] font-sans leading-snug mt-1">
+                        Paired BYOT activations (sourceSamples &amp; targetSamples) are required. Load real calibration telemetry before mixing — silent fallback to stride folding is blocked.
+                      </span>
+                    )}
                 </label>
 
                 <div className="space-y-1">
@@ -1821,8 +1835,8 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                         {effectiveTargetActivations ? (
                           <span className="block text-[#22D3EE] truncate">
                             Loaded: {effectiveTargetActivations.fileName} (
-                            {effectiveTargetActivations.activations.samples.length}×
-                            {effectiveTargetActivations.activations.samples[0]?.length ?? 0})
+                            {(effectiveTargetActivations.activations.samples ?? effectiveTargetActivations.activations.targetSamples ?? []).length}×
+                            {(effectiveTargetActivations.activations.samples ?? effectiveTargetActivations.activations.targetSamples ?? [])[0]?.length ?? 0})
                           </span>
                         ) : (
                           <span className="block text-[#F59E0B]">
@@ -1847,8 +1861,8 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                           {routerCalDonorAct && (
                             <span className="block text-[#22D3EE] truncate">
                               Donor: {routerCalDonorAct.fileName} (
-                              {routerCalDonorAct.activations.samples.length}×
-                              {routerCalDonorAct.activations.samples[0]?.length ?? 0})
+                              {(routerCalDonorAct.activations.samples ?? routerCalDonorAct.activations.sourceSamples ?? []).length}×
+                              {(routerCalDonorAct.activations.samples ?? routerCalDonorAct.activations.sourceSamples ?? [])[0]?.length ?? 0})
                             </span>
                           )}
                         </label>
@@ -2263,6 +2277,10 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               busyLabel={busyLabel}
               hasCustomDonor={Boolean(store.compareModel)}
               customDonorLabel={store.compareModel?.fileName}
+              hasPairedByot={Boolean(
+                store.byotTelemetry?.pairedActivations?.sourceSamples?.length &&
+                  store.byotTelemetry?.pairedActivations?.targetSamples?.length,
+              )}
               onSelectExpert={handleSelectExpert}
               buildMoeLayerAlignmentMap={buildMoeLayerAlignmentMap}
               evaluateMoeAlignedLayerExperts={evaluateMoeAlignedLayerExperts}
@@ -2368,6 +2386,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               isReadOnly={Boolean(model?.isReadOnly)}
               onSelectExpert={handleSelectExpert}
               evaluateMoeLayerKL={evaluateMoeLayerKL}
+              cancelMoeLayerKL={cancelMoeLayerKL}
               evaluateMoeCrossLayerKLTrend={evaluateMoeCrossLayerKLTrend}
               checkMoeStructuralCompatibility={checkMoeStructuralCompatibility}
               generateMoeSwapConfidence={generateMoeSwapConfidence}
@@ -2426,6 +2445,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               onSelectExpert={handleSelectExpert}
               onInspectDeepHealth={inspectMoeExpertDeepHealth}
               onScanLayerDeepHealth={scanMoeLayerDeepHealth}
+              onCancelLayerDeepHealth={cancelMoeLayerDeepHealth}
               onCopyExpert={async (layerIdx, expertIdx) => {
                 await runAsyncAction(`Copying L${layerIdx}·E${expertIdx}…`, () =>
                   copyMoeExpertBinary(layerIdx, expertIdx),

@@ -1,6 +1,6 @@
 @import "tailwindcss" source(none);
-@source "./";
-@source not "./core/**/*.test.ts";
+@source "./components";
+@source "./*.tsx";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -229,9 +229,9 @@
   cursor:pointer;
   white-space:nowrap;
 }
-.wl-header > div > :is([data-testid=contrast-mode-toggle],[data-testid=native-handoff]),
+.wl-header > div > :is([data-testid=shortcut-help-trigger],[data-testid=contrast-mode-toggle],[data-testid=native-handoff]),
 .wl-tools > button,.wl-history button { width:32px; padding:0; background:none; color:var(--wl-muted); border-color:transparent; }
-.wl-header > div > :is([data-testid=contrast-mode-toggle],[data-testid=native-handoff]) span { display:none; }
+.wl-header > div > :is([data-testid=shortcut-help-trigger],[data-testid=contrast-mode-toggle],[data-testid=native-handoff]) span { display:none; }
 .wl-header > div > button:hover,.wl-tools > button:hover,.wl-history button:enabled:hover { color:white; background:#26354c; }
 .wl-header > div > button[data-testid=btn-open-export] { color:#051c22; background:var(--wl-aqua); font-weight:650; border:0; }
 .wl-header > div > button[data-testid=btn-open-export]:hover { background:#a0fff2; }

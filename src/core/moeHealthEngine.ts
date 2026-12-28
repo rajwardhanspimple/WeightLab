@@ -1,4 +1,17 @@
 import {
+  SPECTRAL_ALPHA_MIN_TAIL,
+  computePairwiseBestTwinsKernel,
+  computeSpectralMetricsFromMatrix,
+  computeStableRank,
+  computeSymmetricEigenvaluesDesc,
+  cosineSimKernel,
+  estimateSpectralAlphaLarge,
+  type ExpertSpectralMetricsResult,
+  type SpectralAlphaLargeEstimate,
+  type SpectralHealthZone,
+} from './computeKernels';
+import { runComputeTask, throwIfAborted } from './computeWorkerPool';
+import {
   MoEArchitectureInfo,
   MoEExpertHealthMetric,
   MoEExpertStatus,
@@ -10,16 +23,17 @@ import {
 import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
 import { decodePackedFp4 } from './tensorIO';
 import { CompositeByteSegment, EvidenceLabel } from './types';
-import { mulberry32 } from './weightMath';
+
+export {
+  SPECTRAL_ALPHA_MIN_TAIL,
+  computeSpectralMetricsFromMatrix,
+  computeStableRank,
+  computeSymmetricEigenvaluesDesc,
+  estimateSpectralAlphaLarge,
+};
+export type { SpectralAlphaLargeEstimate, SpectralHealthZone };
 
 export type RouterHealthRegime = 'healthy_specialized' | 'over_dispersed' | 'collapsed' | 'n-a';
-
-export type SpectralHealthZone =
-  | 'optimal_heavy_tail'
-  | 'over_correlated'
-  | 'under_trained'
-  | 'rank_collapsed'
-  | 'dead_zero';
 
 export type ExpertActionRecommendation =
   | 'protect_super_expert'
@@ -538,633 +552,29 @@ export function buildModelHealthOverview(
 }
 
 /**
- * Symmetric Jacobi eigensolver for a small d x d Gram matrix (d <= 24) to obtain
- * exact eigenvalues (squared singular values) in < 0.2 ms in pure TypeScript.
+ * Worker-offloaded async variant of `estimateSpectralAlphaLarge` with optional `AbortSignal`.
+ * Preserves caller-owned `weights.buffer` (never transfers/detaches) and falls back
+ * in-process when `Worker` is unavailable (e.g. Node.js tests).
  */
-export function computeSymmetricEigenvaluesDesc(matrix: Float64Array, d: number): Float64Array {
-  const A = new Float64Array(matrix);
-  const maxSweeps = 18;
-  for (let sweep = 0; sweep < maxSweeps; sweep++) {
-    let maxOff = 0;
-    for (let p = 0; p < d - 1; p++) {
-      for (let q = p + 1; q < d; q++) {
-        const apq = A[p * d + q];
-        const absApq = Math.abs(apq);
-        if (absApq > maxOff) maxOff = absApq;
-        if (absApq < 1e-11) continue;
-
-        const app = A[p * d + p];
-        const aqq = A[q * d + q];
-        const tau = (aqq - app) / (2 * apq);
-        const t =
-          tau >= 0
-            ? 1 / (tau + Math.sqrt(1 + tau * tau))
-            : -1 / (-tau + Math.sqrt(1 + tau * tau));
-        const c = 1 / Math.sqrt(1 + t * t);
-        const s = t * c;
-
-        A[p * d + p] = app - t * apq;
-        A[q * d + q] = aqq + t * apq;
-        A[p * d + q] = 0;
-        A[q * d + p] = 0;
-
-        for (let r = 0; r < d; r++) {
-          if (r === p || r === q) continue;
-          const arp = A[r * d + p];
-          const arq = A[r * d + q];
-          const nrp = c * arp - s * arq;
-          const nrq = s * arp + c * arq;
-          A[r * d + p] = nrp;
-          A[p * d + r] = nrp;
-          A[r * d + q] = nrq;
-          A[q * d + r] = nrq;
-        }
-      }
-    }
-    if (maxOff < 1e-10) break;
-  }
-
-  const eigs = new Float64Array(d);
-  for (let i = 0; i < d; i++) {
-    eigs[i] = Math.max(0, A[i * d + i]);
-  }
-  eigs.sort((a, b) => b - a);
-  return eigs;
-}
-
-/** WeightWatcher gate: a Hill tail fit is only reliable with at least this many tail eigenvalues. */
-export const SPECTRAL_ALPHA_MIN_TAIL = 50;
-
-/**
- * Hill MLE for a power-law tail: alpha = 1 + n / sum(ln(lambda_i / xmin)) over
- * values strictly above xmin. Returns null for a degenerate (flat) tail whose
- * log-sum is ~0 — never a fabricated alpha.
- */
-function hillAlphaFromTail(tailValues: readonly number[], xmin: number): number | null {
-  let n = 0;
-  let logSum = 0;
-  for (const lam of tailValues) {
-    if (lam > xmin && Number.isFinite(lam)) {
-      logSum += Math.log(lam / xmin);
-      n++;
-    }
-  }
-  return n > 0 && logSum > 1e-12 ? 1 + n / logSum : null;
-}
-
-/**
- * Deterministic bootstrap 90% CI for the Hill estimator: resample the tail
- * eigenvalues with replacement (xmin fixed), refit Hill per replicate, take the
- * 5th/95th percentiles. Cheap for small tails (B=200). Returns null when fewer
- * than 3 usable tail values exist (a CI on n<3 is meaningless) or xmin <= 0.
- */
-function bootstrapHillCi90(
-  tailValues: readonly number[],
-  xmin: number,
-  seed = 1234,
-  replicates = 200,
-): [number, number] | null {
-  const usable = tailValues.filter((lam) => lam > xmin && Number.isFinite(lam));
-  const n = usable.length;
-  if (n < 3 || !(xmin > 0)) return null;
-  const rng = mulberry32(seed);
-  const estimates: number[] = [];
-  for (let b = 0; b < replicates; b++) {
-    let logSum = 0;
-    for (let i = 0; i < n; i++) {
-      const lam = usable[Math.floor(rng() * n)]!;
-      logSum += Math.log(lam / xmin);
-    }
-    if (logSum > 1e-12) estimates.push(1 + n / logSum);
-  }
-  if (estimates.length < 10) return null;
-  estimates.sort((a, b) => a - b);
-  const lo = estimates[Math.max(0, Math.floor(0.05 * estimates.length))]!;
-  const hi = estimates[Math.min(estimates.length - 1, Math.ceil(0.95 * estimates.length) - 1)]!;
-  return [lo, hi];
-}
-
-/**
- * Stable rank ||W||_F^2 / sigma1^2 of the GIVEN rows x cols matrix via seeded
- * power iteration alternating W and W^T applies (30 iterations by default, with
- * an early stop once the iterate stops rotating). The Frobenius norm is exact
- * (Float64 accumulation) over the given matrix; sigma1 is a power-iteration
- * estimate from below, so the stable rank is an estimate from above, clamped
- * to the mathematical range [1, min(rows, cols)]. Sampled matrices are the
- * caller's choice — this function never samples internally; entries beyond
- * weights.length and non-finite entries are treated as 0, matching the legacy
- * spectral path. Cost is O(iterations * rows * cols).
- */
-export function computeStableRank(
+export async function estimateSpectralAlphaLargeAsync(
   weights: Float32Array,
   rows: number,
   cols: number,
-  options?: { iterations?: number; seed?: number },
-): { stableRank: number | null; sigma1: number; frobenius: number } {
-  const r = Math.max(0, Math.floor(rows));
-  const c = Math.max(0, Math.floor(cols));
-  const n = Math.min(r * c, weights.length);
-  if (r <= 0 || c <= 0 || n <= 0) return { stableRank: null, sigma1: 0, frobenius: 0 };
-
-  let frobSq = 0;
-  for (let i = 0; i < n; i++) {
-    const v = weights[i]!;
-    if (Number.isFinite(v)) frobSq += v * v;
-  }
-  const frobenius = Math.sqrt(frobSq);
-  if (!(frobenius > 0)) return { stableRank: null, sigma1: 0, frobenius: 0 };
-
-  const maxIters = Math.min(500, Math.max(1, Math.floor(options?.iterations ?? 30)));
-  const rng = mulberry32(options?.seed ?? 1234);
-  let v = new Float64Array(c);
-  let vNorm = 0;
-  for (let j = 0; j < c; j++) {
-    v[j] = 2 * rng() - 1;
-    vNorm += v[j]! * v[j]!;
-  }
-  vNorm = Math.sqrt(vNorm);
-  if (!(vNorm > 0)) {
-    v[0] = 1;
-  } else {
-    for (let j = 0; j < c; j++) v[j]! /= vNorm;
-  }
-
-  const u = new Float64Array(r);
-  const vNext = new Float64Array(c);
-  const applyW = (vec: Float64Array, out: Float64Array) => {
-    out.fill(0);
-    for (let i = 0; i < r; i++) {
-      const rowOff = i * c;
-      let acc = 0;
-      const lim = Math.min(c, n - rowOff);
-      for (let j = 0; j < lim; j++) {
-        const w = weights[rowOff + j]!;
-        if (Number.isFinite(w)) acc += w * vec[j]!;
-      }
-      out[i] = acc;
-    }
-  };
-  const applyWT = (vec: Float64Array, out: Float64Array) => {
-    out.fill(0);
-    for (let i = 0; i < r; i++) {
-      const vi = vec[i]!;
-      if (vi === 0) continue;
-      const rowOff = i * c;
-      const lim = Math.min(c, n - rowOff);
-      for (let j = 0; j < lim; j++) {
-        const w = weights[rowOff + j]!;
-        if (Number.isFinite(w)) out[j]! += w * vi;
-      }
-    }
-  };
-
-  let sigma1 = 0;
-  for (let iter = 0; iter < maxIters; iter++) {
-    applyW(v, u);
-    let uNorm = 0;
-    for (let i = 0; i < r; i++) uNorm += u[i]! * u[i]!;
-    uNorm = Math.sqrt(uNorm);
-    if (!(uNorm > 0)) {
-      sigma1 = 0;
-      break;
-    }
-    sigma1 = uNorm; // ||W v|| with ||v|| = 1
-    for (let i = 0; i < r; i++) u[i]! /= uNorm;
-    applyWT(u, vNext);
-    let vn = 0;
-    for (let j = 0; j < c; j++) vn += vNext[j]! * vNext[j]!;
-    vn = Math.sqrt(vn);
-    if (!(vn > 0)) break;
-    let dot = 0;
-    for (let j = 0; j < c; j++) {
-      vNext[j]! /= vn;
-      dot += vNext[j]! * v[j]!;
-    }
-    v = vNext.slice();
-    if (Math.abs(dot) > 1 - 1e-12) break; // iterate stopped rotating: converged
-  }
-
-  // Final sigma1 = ||W v|| for the converged right singular vector.
-  applyW(v, u);
-  let uNorm = 0;
-  for (let i = 0; i < r; i++) uNorm += u[i]! * u[i]!;
-  sigma1 = Math.sqrt(uNorm);
-  if (!(sigma1 > 0)) return { stableRank: null, sigma1: 0, frobenius };
-
-  let sr = frobSq / (sigma1 * sigma1);
-  const maxSr = Math.min(r, c);
-  if (sr < 1) sr = 1;
-  if (sr > maxSr) sr = maxSr;
-  return { stableRank: sr, sigma1, frobenius };
-}
-
-export interface SpectralAlphaLargeEstimate {
-  /** Hill alpha on the deflated tail, clamped to [1, 10] like the legacy path; null when the tail is degenerate/empty. */
-  alpha: number | null;
-  /** Eigenvalues above xmin actually used in the Hill fit. */
-  tailCount: number;
-  /** True only when tailCount >= SPECTRAL_ALPHA_MIN_TAIL (50), the WeightWatcher min_evals gate. */
-  alphaReliable: boolean;
-  /** Bootstrap 90% CI (B=200, xmin fixed); null when tailCount < 3. */
-  alphaCi90: [number, number] | null;
-  /** Human-readable honesty note when alpha is unreliable, degenerate, or undefined. */
-  alphaNote?: string;
-  /** Squared singular values (eigenvalues of the Gram), descending. Exact on the direct path, sketched otherwise. */
-  eigenvalues: number[];
-  method: 'direct' | 'randomized-sketch';
-  /** Sketch width q when method is 'randomized-sketch'; null on the direct path. */
-  sketchWidth: number | null;
-  /** Exact Frobenius norm over the given matrix. */
-  frobenius: number;
-  /** ||W||_F^2 / sigma1^2 from the largest eigenvalue; null for a zero matrix. */
-  stableRank: number | null;
-}
-
-/** Box-Muller Gaussian from a seeded uniform RNG (deterministic per seed). */
-function seededGaussian(rng: () => number): number {
-  const u1 = Math.max(rng(), 1e-12);
-  const u2 = rng();
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-}
-
-/**
- * Modified Gram-Schmidt orthonormalization of the columns of a row-major
- * (nRows x q) Float64 matrix, in place (two projection passes per column for
- * stability). Zero columns are left as zero (rank-deficient sketch).
- */
-function orthonormalizeColumns(matrix: Float64Array, nRows: number, q: number): void {
-  for (let col = 0; col < q; col++) {
-    for (let pass = 0; pass < 2; pass++) {
-      for (let prev = 0; prev < col; prev++) {
-        let dot = 0;
-        for (let i = 0; i < nRows; i++) dot += matrix[i * q + col]! * matrix[i * q + prev]!;
-        if (dot === 0) continue;
-        for (let i = 0; i < nRows; i++) matrix[i * q + col]! -= dot * matrix[i * q + prev]!;
-      }
-    }
-    let norm = 0;
-    for (let i = 0; i < nRows; i++) norm += matrix[i * q + col]! * matrix[i * q + col]!;
-    norm = Math.sqrt(norm);
-    if (norm > 1e-12) {
-      for (let i = 0; i < nRows; i++) matrix[i * q + col]! /= norm;
-    } else {
-      for (let i = 0; i < nRows; i++) matrix[i * q + col] = 0;
-    }
-  }
-}
-
-/**
- * Gated WeightWatcher alpha for larger matrices than the legacy d<=16 Gram path
- * can support. Two paths, both over the GIVEN rows x cols matrix (callers choose
- * any sampling; this function never samples internally — for the large path the
- * full given matrix is multiplied, O(rows * cols * q)):
- *
- * - direct (min dim <= 256): exact eigenvalues of the smaller Gram (W^T W or
- *   W W^T) via the existing cyclic-Jacobi eigensolver. The 256 cap bounds the
- *   O(d^3)-sweep cost; documented limit, not a silent truncation.
- * - randomized-sketch (min dim > 256): Gaussian sketch Omega (cols x q, seeded),
- *   Y = W*Omega with 2 power-iteration rounds and Gram-Schmidt QR
- *   re-orthonormalization, B = Q^T W, eigenvalues of the small q x q Gram B B^T.
- *   Sketch width q = options.maxEvals (default 64, capped at 256 and at the
- *   smaller matrix dimension) so a >=50 tail is reachable.
- *
- * Tail rule (documented): drop the top-4 eigenvalues as spikes when the spectrum
- * has >16 values (mirrors WP 2.2 deflation), xmin = smallest remaining
- * eigenvalue, tail = remaining eigenvalues > 1.0001*xmin (same strictness as the
- * legacy fit). alphaReliable follows the >=50 tail gate; a flat spectrum yields
- * alpha=null with a degenerate-tail note, never a fabricated value.
- */
-export function estimateSpectralAlphaLarge(
-  weights: Float32Array,
-  rows: number,
-  cols: number,
-  options?: { maxEvals?: number; seed?: number },
-): SpectralAlphaLargeEstimate {
-  const r = Math.max(0, Math.floor(rows));
-  const c = Math.max(0, Math.floor(cols));
-  const n = Math.min(r * c, weights.length);
-  const minDim = Math.min(r, c);
-  const seed = options?.seed ?? 1234;
-
-  const zeroResult = (method: SpectralAlphaLargeEstimate['method'], sketchWidth: number | null): SpectralAlphaLargeEstimate => ({
-    alpha: null,
-    tailCount: 0,
-    alphaReliable: false,
-    alphaCi90: null,
-    alphaNote: 'Zero/empty matrix: spectrum is empty, alpha is undefined. Insufficient tail (0 < 50).',
-    eigenvalues: [],
-    method,
-    sketchWidth,
-    frobenius: 0,
-    stableRank: null,
-  });
-
-  if (r <= 0 || c <= 0 || n <= 0) return zeroResult('direct', null);
-
-  let frobSq = 0;
-  for (let i = 0; i < n; i++) {
-    const v = weights[i]!;
-    if (Number.isFinite(v)) frobSq += v * v;
-  }
-  const frobenius = Math.sqrt(frobSq);
-  if (!(frobenius > 0)) return zeroResult('direct', null);
-
-  const at = (i: number, j: number): number => {
-    const idx = i * c + j;
-    if (idx >= n) return 0;
-    const v = weights[idx]!;
-    return Number.isFinite(v) ? v : 0;
-  };
-
-  let eigs: Float64Array;
-  let method: SpectralAlphaLargeEstimate['method'];
-  let sketchWidth: number | null = null;
-
-  if (minDim <= 256) {
-    method = 'direct';
-    if (c <= r) {
-      // G = W^T W (cols x cols)
-      const gram = new Float64Array(c * c);
-      for (let i = 0; i < c; i++) {
-        for (let j = i; j < c; j++) {
-          let dot = 0;
-          for (let k = 0; k < r; k++) dot += at(k, i) * at(k, j);
-          gram[i * c + j] = dot;
-          gram[j * c + i] = dot;
-        }
-      }
-      eigs = computeSymmetricEigenvaluesDesc(gram, c);
-    } else {
-      // G = W W^T (rows x rows); same nonzero spectrum.
-      const gram = new Float64Array(r * r);
-      for (let i = 0; i < r; i++) {
-        for (let j = i; j < r; j++) {
-          let dot = 0;
-          for (let k = 0; k < c; k++) dot += at(i, k) * at(j, k);
-          gram[i * r + j] = dot;
-          gram[j * r + i] = dot;
-        }
-      }
-      eigs = computeSymmetricEigenvaluesDesc(gram, r);
-    }
-  } else {
-    method = 'randomized-sketch';
-    const q = Math.min(minDim, Math.min(256, Math.max(1, Math.floor(options?.maxEvals ?? 64))));
-    sketchWidth = q;
-    const rng = mulberry32(seed);
-    // Omega: cols x q Gaussian, stored row-major (cols rows, q cols).
-    const omega = new Float64Array(c * q);
-    for (let i = 0; i < c * q; i++) omega[i] = seededGaussian(rng);
-    // Y = W * Omega (rows x q), then 2 rounds of Y = W(W^T Y) with QR between.
-    const matMulW = (colsXq: Float64Array, nIn: number, out: Float64Array) => {
-      for (let i = 0; i < r; i++) {
-        for (let k = 0; k < q; k++) {
-          let acc = 0;
-          for (let j = 0; j < nIn; j++) acc += at(i, j) * colsXq[j * q + k]!;
-          out[i * q + k] = acc;
-        }
-      }
-    };
-    const matMulWT = (rowsXq: Float64Array, out: Float64Array) => {
-      for (let j = 0; j < c; j++) {
-        for (let k = 0; k < q; k++) {
-          let acc = 0;
-          for (let i = 0; i < r; i++) acc += at(i, j) * rowsXq[i * q + k]!;
-          out[j * q + k] = acc;
-        }
-      }
-    };
-    let y = new Float64Array(r * q);
-    matMulW(omega, c, y);
-    orthonormalizeColumns(y, r, q);
-    for (let round = 0; round < 2; round++) {
-      const z = new Float64Array(c * q);
-      matMulWT(y, z);
-      const yNext = new Float64Array(r * q);
-      matMulW(z, c, yNext);
-      orthonormalizeColumns(yNext, r, q);
-      y = yNext;
-    }
-    // B = Q^T W (q x cols); Gram = B B^T (q x q).
-    const b = new Float64Array(q * c);
-    for (let k = 0; k < q; k++) {
-      for (let j = 0; j < c; j++) {
-        let acc = 0;
-        for (let i = 0; i < r; i++) acc += y[i * q + k]! * at(i, j);
-        b[k * c + j] = acc;
-      }
-    }
-    const gram = new Float64Array(q * q);
-    for (let i = 0; i < q; i++) {
-      for (let j = i; j < q; j++) {
-        let dot = 0;
-        for (let k = 0; k < c; k++) dot += b[i * c + k]! * b[j * c + k]!;
-        gram[i * q + j] = dot;
-        gram[j * q + i] = dot;
-      }
-    }
-    eigs = computeSymmetricEigenvaluesDesc(gram, q);
-  }
-
-  const m = eigs.length;
-  const dropTop = m > 16 ? 4 : 0;
-  const tailAll = Array.from(eigs.slice(dropTop));
-  const xmin = tailAll.length > 0 ? tailAll[tailAll.length - 1]! : 0;
-  const tailValues = tailAll.filter((lam) => lam > xmin * 1.0001 && lam > 0);
-  const tailCount = tailValues.length;
-  const alphaRaw = hillAlphaFromTail(tailValues, xmin);
-  const alpha = alphaRaw === null ? null : Math.max(1.0, Math.min(10.0, alphaRaw));
-  const alphaReliable = tailCount >= SPECTRAL_ALPHA_MIN_TAIL;
-  const alphaCi90 = bootstrapHillCi90(tailValues, xmin, (seed ^ 0xb007) >>> 0);
-
-  let alphaNote: string | undefined;
-  if (tailCount === 0 || alpha === null) {
-    alphaNote =
-      'Degenerate tail: eigenvalues above xmin have ~zero log-spread (flat spectrum) — Hill alpha is undefined, no value reported.';
-  } else if (!alphaReliable) {
-    alphaNote = `Insufficient tail: only ${tailCount} eigenvalues above xmin (WeightWatcher gate is >=${SPECTRAL_ALPHA_MIN_TAIL}) — alpha is indicative only, not reliable.`;
-  }
-
-  const lambda1 = m > 0 ? eigs[0]! : 0;
-  let stableRank: number | null = null;
-  if (lambda1 > 0) {
-    stableRank = frobSq / lambda1;
-    const maxSr = minDim;
-    if (stableRank < 1) stableRank = 1;
-    if (stableRank > maxSr) stableRank = maxSr;
-  }
-
-  return {
-    alpha,
-    tailCount,
-    alphaReliable,
-    alphaCi90,
-    ...(alphaNote ? { alphaNote } : {}),
-    eigenvalues: Array.from(eigs),
-    method,
-    sketchWidth,
-    frobenius,
-    stableRank,
-  };
-}
-
-/**
- * Compute real spectral metrics (WeightWatcher HT-SR power-law exponent alpha,
- * Roy-Vetterli Effective Rank ratio, and normalized singular spectrum) from a
- * sampled 2D float weight matrix using its Gram matrix W_sub * W_sub^T.
- */
-export function computeSpectralMetricsFromMatrix(
-  weights: Float32Array,
-  rows: number,
-  cols: number,
-): {
-  alpha: number;
-  effectiveRankRatio: number;
-  spectralSpikeRatio: number;
-  conditionNumberProxy: number;
-  singularValuesNorm: number[];
-  spectralZone: SpectralHealthZone;
-  /** Eigenvalues >= lambdaMin actually used in the legacy Hill tail fit (<= d <= 16 on this path). */
-  tailCount: number;
-  /** True only when tailCount >= 50 (WeightWatcher min_evals); structurally false here since d <= 16. */
-  alphaReliable: boolean;
-  /** Bootstrap 90% CI over the tail eigenvalues (B=200, seeded 1234, xmin fixed); null when tailCount < 3. */
-  alphaCi90?: [number, number] | null;
-  /** Present whenever alphaReliable is false: consumers must show an insufficient-tail warning, not a bare alpha. */
-  alphaNote?: string;
-} {
-  const d = Math.min(16, Math.max(2, Math.min(rows, cols)));
-  const colSample = Math.min(64, Math.max(d, cols));
-  const rowStride = Math.max(1, Math.floor(rows / d));
-  const colStride = Math.max(1, Math.floor(cols / colSample));
-
-  // Build submatrix S of shape [d, colSample]
-  const sub = new Float64Array(d * colSample);
-  let totalEnergy = 0;
-  for (let i = 0; i < d; i++) {
-    const r = Math.min(rows - 1, i * rowStride);
-    const rowOff = r * cols;
-    for (let j = 0; j < colSample; j++) {
-      const c = Math.min(cols - 1, j * colStride);
-      const idx = rowOff + c;
-      const v = idx < weights.length && Number.isFinite(weights[idx]) ? weights[idx] : 0;
-      sub[i * colSample + j] = v;
-      totalEnergy += v * v;
-    }
-  }
-
-  if (totalEnergy <= 1e-14) {
-    return {
-      alpha: 0,
-      effectiveRankRatio: 0,
-      spectralSpikeRatio: 0,
-      conditionNumberProxy: 0,
-      singularValuesNorm: new Array(12).fill(0),
-      spectralZone: 'dead_zero',
-      tailCount: 0,
-      alphaReliable: false,
-      alphaCi90: null,
-      alphaNote:
-        'Zero matrix (dead_zero): no tail eigenvalues — legacy alpha=0 is a placeholder, not a WeightWatcher fit. Insufficient tail (0 < 50); do not interpret alpha.',
-    };
-  }
-
-  // Gram matrix G = S * S^T (d x d symmetric positive semi-definite)
-  const gram = new Float64Array(d * d);
-  for (let i = 0; i < d; i++) {
-    const offI = i * colSample;
-    for (let j = i; j < d; j++) {
-      const offJ = j * colSample;
-      let dot = 0;
-      for (let k = 0; k < colSample; k++) {
-        dot += sub[offI + k] * sub[offJ + k];
-      }
-      gram[i * d + j] = dot;
-      gram[j * d + i] = dot;
-    }
-  }
-
-  const eigs = computeSymmetricEigenvaluesDesc(gram, d);
-  const sigmas = new Float64Array(d);
-  let sigmaSum = 0;
-  for (let i = 0; i < d; i++) {
-    sigmas[i] = Math.sqrt(Math.max(0, eigs[i]));
-    sigmaSum += sigmas[i];
-  }
-
-  // Roy & Vetterli Effective Rank: exp( -sum(p_i * ln(p_i)) ) / d
-  let specEntropy = 0;
-  if (sigmaSum > 1e-12) {
-    for (let i = 0; i < d; i++) {
-      const p = sigmas[i] / sigmaSum;
-      if (p > 1e-12) specEntropy -= p * Math.log(p);
-    }
-  }
-  const effectiveRankRatio = Math.max(0, Math.min(1, Math.exp(specEntropy) / d));
-
-  // Hill Power-Law Tail Estimator on active non-pruned eigenvalues (WeightWatcher HT-SR alpha = 1 + k / sum(ln(lambda_i / lambda_min)))
-  let eigSum = 0;
-  for (let i = 0; i < d; i++) eigSum += eigs[i];
-  const meanEig = eigSum / Math.max(1, d);
-  const activeCount = Array.from(eigs).filter((ev) => ev >= meanEig * 0.04).length;
-  const effectiveD = Math.max(3, activeCount);
-  const kTail = Math.max(2, Math.floor(effectiveD * 0.65));
-  const lambdaMin = Math.max(1e-12, eigs[Math.min(effectiveD - 1, kTail)]);
-  let logRatioSum = 0;
-  let validTail = 0;
-  const tailValues: number[] = [];
-  for (let i = 0; i < kTail; i++) {
-    if (eigs[i] > lambdaMin * 1.0001) {
-      logRatioSum += Math.log(eigs[i] / lambdaMin);
-      validTail++;
-      tailValues.push(eigs[i]!);
-    }
-  }
-  const rawAlpha = validTail >= 2 && logRatioSum > 1e-6 ? 1 + validTail / logRatioSum : 6.0;
-  const alpha = Math.max(1.0, Math.min(10.0, rawAlpha));
-
-  const maxSig = Math.max(1e-12, sigmas[0]);
-  const secondSig = d > 1 ? sigmas[1] : 0;
-  const tailSig = sigmas[Math.max(0, Math.min(d - 1, 7))];
-  const spectralSpikeRatio = Math.min(50, secondSig > 1e-9 ? maxSig / secondSig : 50);
-  const conditionNumberProxy = Math.min(500, tailSig > 1e-9 ? maxSig / tailSig : 500);
-
-  const singularValuesNorm: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    singularValuesNorm.push(i < d ? sigmas[i] / maxSig : 0);
-  }
-
-  let spectralZone: SpectralHealthZone = 'optimal_heavy_tail';
-  if (effectiveRankRatio < 0.36) {
-    spectralZone = 'rank_collapsed';
-  } else if (alpha < 2.0) {
-    spectralZone = 'over_correlated';
-  } else if (alpha > 5.0) {
-    spectralZone = 'under_trained';
-  }
-
-  // Spectral-health honesty gate (additive; alpha computation above unchanged):
-  // the legacy Gram has d<=16 eigenvalues, so tailCount<=16 < 50 always and the
-  // Hill alpha here is structurally unreliable. Report the tail size, a seeded
-  // bootstrap CI, and an insufficient-tail note instead of a bare alpha.
-  const tailCount = validTail;
-  const alphaReliable = tailCount >= SPECTRAL_ALPHA_MIN_TAIL;
-  const alphaCi90 = bootstrapHillCi90(tailValues, lambdaMin, 1234);
-
-  return {
-    alpha,
-    effectiveRankRatio,
-    spectralSpikeRatio,
-    conditionNumberProxy,
-    singularValuesNorm,
-    spectralZone,
-    tailCount,
-    alphaReliable,
-    alphaCi90,
-    alphaNote: alphaReliable
-      ? undefined
-      : `Insufficient tail: legacy d<=16 Gram fit Hill alpha on only ${tailCount} eigenvalues above lambdaMin; WeightWatcher requires >=${SPECTRAL_ALPHA_MIN_TAIL} tail eigenvalues for a reliable alpha (Hill sd ~ (alpha-1)/sqrt(n), so n=${tailCount} is statistically meaningless). Treat alpha as indicative only — consumers must show this insufficient-tail warning; use estimateSpectralAlphaLarge/computeStableRank for gated estimates.`,
-  };
+  options?: { maxEvals?: number; seed?: number; signal?: AbortSignal },
+): Promise<SpectralAlphaLargeEstimate> {
+  throwIfAborted(options?.signal);
+  return runComputeTask<SpectralAlphaLargeEstimate>(
+    {
+      type: 'spectralAlphaLarge',
+      weights,
+      rows,
+      cols,
+      maxEvals: options?.maxEvals,
+      seed: options?.seed,
+    },
+    () => estimateSpectralAlphaLarge(weights, rows, cols, options),
+    { signal: options?.signal },
+  );
 }
 
 /**
@@ -1487,19 +897,7 @@ export function analyzeSuperWeightAndQuantRisk(params: {
 }
 
 function cosineSim(a: Float32Array, b: Float32Array): number {
-  const n = Math.min(a.length, b.length);
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < n; i++) {
-    const va = Number.isFinite(a[i]) ? a[i] : 0;
-    const vb = Number.isFinite(b[i]) ? b[i] : 0;
-    dot += va * vb;
-    na += va * va;
-    nb += vb * vb;
-  }
-  const denom = Math.sqrt(na * nb);
-  return denom > 1e-12 ? Math.max(-1, Math.min(1, dot / denom)) : 0;
+  return cosineSimKernel(a, b);
 }
 
 /**
@@ -1515,6 +913,7 @@ export async function inspectExpertDeepHealth(params: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   skipSiblingReads?: boolean;
+  signal?: AbortSignal;
 }): Promise<ExpertSpectralScan | null> {
   const {
     arch,
@@ -1525,8 +924,10 @@ export async function inspectExpertDeepHealth(params: {
     layerBinaryOverrides,
     rawOverlays,
     skipSiblingReads = false,
+    signal,
   } = params;
 
+  throwIfAborted(signal);
   const layer = arch.layers.find((l) => l.layerIndex === layerIndex);
   if (!layer) return null;
 
@@ -1610,8 +1011,24 @@ export async function inspectExpertDeepHealth(params: {
   const downStats = downDec ? computeDistStats(downDec.floats) : { ...EMPTY_DIST_STATS };
 
   const primaryDec = gateDec ?? upDec ?? downDec!;
-  const spectral = computeSpectralMetricsFromMatrix(primaryDec.floats, primaryDec.rows, primaryDec.cols);
-  const stableRankEst = computeStableRank(primaryDec.floats, primaryDec.rows, primaryDec.cols);
+  throwIfAborted(signal);
+  const { spectral, stableRankEst } = await runComputeTask<{
+    spectral: ExpertSpectralMetricsResult;
+    stableRankEst: { stableRank: number | null; sigma1: number; frobenius: number };
+  }>(
+    {
+      type: 'expertSpectral',
+      weights: primaryDec.floats,
+      rows: primaryDec.rows,
+      cols: primaryDec.cols,
+    },
+    () => ({
+      spectral: computeSpectralMetricsFromMatrix(primaryDec.floats, primaryDec.rows, primaryDec.cols),
+      stableRankEst: computeStableRank(primaryDec.floats, primaryDec.rows, primaryDec.cols),
+    }),
+    { signal },
+  );
+  throwIfAborted(signal);
 
   const nonFiniteCount = gateStats.nonFiniteCount + upStats.nonFiniteCount + downStats.nonFiniteCount;
   const activeProjs = [gateStats, upStats, downStats].filter((s) => s.rms > 0 || s.nonFiniteCount > 0);
@@ -1923,6 +1340,7 @@ export async function scanLayerExpertsDeepHealth(params: {
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
   onProgress?: (completed: number, total: number) => void;
+  signal?: AbortSignal;
 }): Promise<LayerDeepScanReport | null> {
   const {
     arch,
@@ -1934,8 +1352,10 @@ export async function scanLayerExpertsDeepHealth(params: {
     layerBinaryOverrides,
     rawOverlays,
     onProgress,
+    signal,
   } = params;
 
+  throwIfAborted(signal);
   const layer = arch.layers.find((l) => l.layerIndex === layerIndex);
   if (!layer) return null;
 
@@ -1978,9 +1398,11 @@ export async function scanLayerExpertsDeepHealth(params: {
   const primaryProj = layer.bytesPerExpertProjection.gate > 0 ? 'gate' : layer.bytesPerExpertProjection.up > 0 ? 'up' : 'down';
 
   for (let i = 0; i < targets.length; i += BATCH) {
+    throwIfAborted(signal);
     const batch = targets.slice(i, i + BATCH);
     const scans = await Promise.all(
       batch.map(async (expertIdx) => {
+        throwIfAborted(signal);
         const [sc, primarySlice] = await Promise.all([
           inspectExpertDeepHealth({
             arch,
@@ -1991,6 +1413,7 @@ export async function scanLayerExpertsDeepHealth(params: {
             layerBinaryOverrides,
             rawOverlays,
             skipSiblingReads: true,
+            signal,
           }),
           readExpertProjectionBytes(
             layer,
@@ -2002,6 +1425,7 @@ export async function scanLayerExpertsDeepHealth(params: {
             8192,
           ),
         ]);
+        throwIfAborted(signal);
         if (primarySlice) {
           fingerprints.set(
             expertIdx,
@@ -2011,6 +1435,7 @@ export async function scanLayerExpertsDeepHealth(params: {
         return sc;
       }),
     );
+    throwIfAborted(signal);
     for (const sc of scans) {
       done++;
       if (!sc) continue;
@@ -2033,25 +1458,28 @@ export async function scanLayerExpertsDeepHealth(params: {
     onProgress?.(done, targets.length);
   }
 
-  // Compute real pairwise HOPE twin cosine across all decoded sweep experts in-memory (zero extra HF Range requests)
-  for (const r of rows) {
-    const fpA = fingerprints.get(r.expertIndex);
-    if (!fpA) continue;
-    let bestTwin = r.nearestTwinExpert;
-    let bestCos = 0;
-    let found = false;
-    for (const [otherIdx, fpB] of fingerprints.entries()) {
-      if (otherIdx === r.expertIndex) continue;
-      const c = cosineSim(fpA, fpB);
-      if (!found || Math.abs(c) > Math.abs(bestCos)) {
-        bestCos = c;
-        bestTwin = otherIdx;
-        found = true;
+  // Compute real pairwise HOPE twin cosine across all decoded sweep experts in worker (zero extra HF Range requests)
+  throwIfAborted(signal);
+  const fpEntries = Array.from(fingerprints.entries()).map(([expertIndex, fingerprint]) => ({
+    expertIndex,
+    fingerprint,
+  }));
+  if (fpEntries.length >= 2) {
+    const twinResults = await runComputeTask<
+      { expertIndex: number; nearestTwinExpert: number; nearestTwinCosine: number }[]
+    >(
+      { type: 'pairwiseCosine', entries: fpEntries },
+      () => computePairwiseBestTwinsKernel(fpEntries),
+      { signal },
+    );
+    throwIfAborted(signal);
+    const twinMap = new Map(twinResults.map((t) => [t.expertIndex, t]));
+    for (const r of rows) {
+      const twin = twinMap.get(r.expertIndex);
+      if (twin) {
+        r.nearestTwinExpert = twin.nearestTwinExpert;
+        r.nearestTwinCosine = twin.nearestTwinCosine;
       }
-    }
-    if (found) {
-      r.nearestTwinExpert = bestTwin;
-      r.nearestTwinCosine = bestCos;
     }
   }
 
