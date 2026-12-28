@@ -476,7 +476,6 @@ export function useWeightLabStore() {
       setGradModel(null);
       gradOverlaysRef.current = new Map();
       setGradOverlays(new Map());
-      gradOverlaysRef.current = new Map();
       if (!options?.preserveMoexVault) {
         setMoexSessionVault([]);
       }
@@ -533,6 +532,7 @@ export function useWeightLabStore() {
   // Non-blocking health probe to detect whether server-side Hugging Face streaming is explicitly enabled.
   // Defaults safely to false if the request fails or the app runs in static mode.
   useEffect(() => {
+    if (window.location.protocol === "file:" || import.meta.env.MODE === "offline") return;
     const c = new AbortController();
     fetch('/api/health', { cache: 'no-store', signal: c.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -552,6 +552,7 @@ export function useWeightLabStore() {
         const preloaded = await prehydratePreferredTensor(m);
         if (!alive) return;
         activateModel(m, DEFAULT_STARTUP_DEMO_ID, preloaded);
+        setSelectedCell({ row: 24, col: 34 });
         setLoadingMessage(null);
       } catch (err) {
         if (!alive) return;
@@ -1477,78 +1478,7 @@ export function useWeightLabStore() {
     [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes],
   );
 
-  // Helper: commit modified Float32Array with single-block or full-tensor re-encoding
-  const commitFloatEdit = useCallback(
-    async (
-      tensorName: string,
-      nextFloats: Float32Array,
-      editMode: JournalEntry['editMode'],
-      summary: string,
-      affectedCount: number,
-      maxAbsDelta: number,
-      hasNonFinite: boolean,
-    ): Promise<boolean> => {
-      if (!model || model.isReadOnly) return false;
-      if (!model.tensors.some((t) => t.name === tensorName)) return false;
-
-      let encodedRes: ReturnType<typeof encodeTensorFloatDelta> = null;
-      let certSummary: ReturnType<typeof summarizeQuantCertificates>;
-
-      return executePatchGuardedEdit({
-        getLoadedPatchAlgebra,
-        loadPatchAlgebra,
-        ledgerRef: patchLedgerRef,
-        getEpoch: () => tensorRevisionsRef.current.get(tensorName),
-        onToast: showToast,
-        staleToastMessage: `Bulk edit on ${tensorName} was skipped because a newer edit occurred while loading the patch verifier.`,
-        buildPatchRecords: (pa) => {
-          encodedRes = encodeTensorFloatDelta(
-            tensorName,
-            nextFloats,
-            pa,
-            `patch_${editMode}_${tensorName}_${seqRef.current}`,
-          );
-          if (!encodedRes) return [];
-          certSummary = summarizeQuantCertificates(encodedRes.certificates);
-          return encodedRes.patchRecord ? [encodedRes.patchRecord] : [];
-        },
-        commit: (commitPatchRecords) => {
-          if (!encodedRes) return;
-          const { snapshot, certificates, dtype, blockElements } = encodedRes;
-          let quantErr = 0;
-          for (let i = 0; i < snapshot.afterFloat.length; i++) {
-            const e = Math.abs(snapshot.afterFloat[i] - nextFloats[i]);
-            if (Number.isFinite(e) && e > quantErr) quantErr = e;
-          }
-
-          const quantNote =
-            blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
-
-          pushJournal({
-            tensorName,
-            editMode,
-            summary: `${summary}${quantNote}`,
-            affectedCount,
-            maxAbsDelta,
-            hasNonFinite,
-            ...commitTensorOverlay(
-              tensorName,
-              snapshot.beforeFloat,
-              snapshot.afterFloat,
-              snapshot.beforeRaw,
-              snapshot.afterRaw,
-            ),
-            quantCertificates: certificates.length > 0 ? certificates : undefined,
-            quantCertificateSummary: certSummary,
-            patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
-          });
-        },
-      });
-    },
-    [model, encodeTensorFloatDelta, commitTensorOverlay, pushJournal, showToast],
-  );
-
-  // Helper: atomically commit a multi-tensor float batch as a single undoable JournalEntry
+  // Helper: atomically commit a single or multi-tensor float batch as one undoable JournalEntry
   const commitBatchFloatEdits = useCallback(
     async (
       items: readonly {
@@ -1558,8 +1488,9 @@ export function useWeightLabStore() {
         maxAbsDelta: number;
         hasNonFinite: boolean;
       }[],
-      editMode: 'gradient_step' | 'merge',
+      editMode: JournalEntry['editMode'],
       summary: string,
+      includeQuantNote = false,
     ): Promise<number> => {
       if (!model || model.isReadOnly || items.length === 0) return 0;
 
@@ -1569,6 +1500,7 @@ export function useWeightLabStore() {
       let batchSnapshots: JournalBatchTensorSnapshot[] = [];
       let allCertificates: BlockQuantCertificate[] = [];
       let certSummary: ReturnType<typeof summarizeQuantCertificates>;
+      let singleMeta: { dtype: string; blockElements: number; nextFloats: Float32Array } | null = null;
 
       const ok = await executePatchGuardedEdit({
         getLoadedPatchAlgebra,
@@ -1576,10 +1508,14 @@ export function useWeightLabStore() {
         ledgerRef: patchLedgerRef,
         getEpoch: () => validItems.map((it) => tensorRevisionsRef.current.get(it.tensorName)).join('|'),
         onToast: showToast,
-        staleToastMessage: `Batch ${editMode === 'merge' ? 'merge' : 'gradient step'} was skipped because a newer edit occurred while loading the patch verifier.`,
+        staleToastMessage:
+          validItems.length === 1
+            ? `Bulk edit on ${validItems[0].tensorName} was skipped because a newer edit occurred while loading the patch verifier.`
+            : `Batch ${editMode === 'merge' ? 'merge' : 'gradient step'} was skipped because a newer edit occurred while loading the patch verifier.`,
         buildPatchRecords: (pa) => {
           batchSnapshots = [];
           allCertificates = [];
+          singleMeta = null;
           const commitPatchRecords: PatchRecord[] = [];
           const baseSeq = seqRef.current;
 
@@ -1594,6 +1530,9 @@ export function useWeightLabStore() {
             if (!res) continue;
             for (const c of res.certificates) allCertificates.push(c);
             if (res.patchRecord) commitPatchRecords.push(res.patchRecord);
+            if (validItems.length === 1) {
+              singleMeta = { dtype: res.dtype, blockElements: res.blockElements, nextFloats: item.nextFloats };
+            }
             batchSnapshots.push({
               ...res.snapshot,
               affectedCount: item.affectedCount,
@@ -1627,10 +1566,20 @@ export function useWeightLabStore() {
           setFloatOverlays(nextFloats);
 
           const single = batchSnapshots.length === 1 ? batchSnapshots[0] : null;
+          let finalSummary = summary;
+          if (includeQuantNote && single && singleMeta && singleMeta.blockElements > 1) {
+            let quantErr = 0;
+            for (let i = 0; i < single.afterFloat.length; i++) {
+              const e = Math.abs(single.afterFloat[i] - singleMeta.nextFloats[i]);
+              if (Number.isFinite(e) && e > quantErr) quantErr = e;
+            }
+            finalSummary = `${summary} [re-encoded ${singleMeta.dtype}, max quant err ${quantErr.toExponential(2)}]`;
+          }
+
           pushJournal({
             tensorName: single ? single.tensorName : `Batch (${batchSnapshots.length} tensors)`,
             editMode,
-            summary,
+            summary: finalSummary,
             affectedCount: totalAffected,
             maxAbsDelta: maxDelta,
             hasNonFinite: anyNonFinite,
@@ -1638,7 +1587,7 @@ export function useWeightLabStore() {
             afterFloat: single ? single.afterFloat : undefined,
             beforeRaw: single ? (single.beforeHadRawOverlay ? single.beforeRaw : undefined) : undefined,
             afterRaw: single ? single.afterRaw : undefined,
-            batchTensors: batchSnapshots,
+            batchTensors: batchSnapshots.length > 1 || editMode === 'merge' || editMode === 'gradient_step' ? batchSnapshots : undefined,
             quantCertificates: allCertificates.length > 0 ? allCertificates : undefined,
             quantCertificateSummary: certSummary,
             patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
@@ -1649,6 +1598,26 @@ export function useWeightLabStore() {
       return ok ? batchSnapshots.length : 0;
     },
     [model, encodeTensorFloatDelta, pushJournal, showToast],
+  );
+
+  // Helper: commit modified Float32Array with single-block or full-tensor re-encoding
+  const commitFloatEdit = useCallback(
+    async (
+      tensorName: string,
+      nextFloats: Float32Array,
+      editMode: JournalEntry['editMode'],
+      summary: string,
+      affectedCount: number,
+      maxAbsDelta: number,
+      hasNonFinite: boolean,
+    ): Promise<boolean> =>
+      (await commitBatchFloatEdits(
+        [{ tensorName, nextFloats, affectedCount, maxAbsDelta, hasNonFinite }],
+        editMode,
+        summary,
+        true,
+      )) > 0,
+    [commitBatchFloatEdits],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1922,8 +1891,6 @@ export function useWeightLabStore() {
         affectedCount: res.affectedCount,
         maxAbsDelta: res.maxAbsDelta,
         hasNonFinite: res.nextGrads.some((v) => !Number.isFinite(v)),
-        beforeGrad: beforeGradFloat,
-        afterGrad: res.nextGrads,
         beforeGradFloat,
         afterGradFloat: res.nextGrads,
       });
@@ -1940,14 +1907,8 @@ export function useWeightLabStore() {
         return;
       }
       const beforeGradFloat = new Float32Array(prevOverlay);
-      let base = gradFloatCacheRef.current.get(tensorName);
-      if (!base && gradModel) {
-        const rec = gradModel.tensors.find((t) => t.name === tensorName);
-        if (rec) {
-          base = resolveBaseTensorFloats(rec);
-          gradFloatCacheRef.current.set(tensorName, base);
-        }
-      }
+      syncOverlay(gradOverlaysRef, setGradOverlays, tensorName, undefined);
+      const base = getGradientFloats(tensorName);
       let affectedCount = beforeGradFloat.length;
       let maxAbsDelta = 0;
       if (base && base.length === beforeGradFloat.length) {
@@ -1960,7 +1921,6 @@ export function useWeightLabStore() {
           }
         }
       }
-      syncOverlay(gradOverlaysRef, setGradOverlays, tensorName, undefined);
       pushJournal({
         tensorName,
         editMode: 'grad_edit',
@@ -1968,14 +1928,12 @@ export function useWeightLabStore() {
         affectedCount,
         maxAbsDelta,
         hasNonFinite: false,
-        beforeGrad: beforeGradFloat,
-        afterGrad: undefined,
         beforeGradFloat,
         afterGradFloat: undefined,
       });
       showToast('info', `Reverted gradient ${tensorName} to saved archive`);
     },
-    [gradModel, pushJournal, showToast],
+    [getGradientFloats, pushJournal, showToast],
   );
 
   const commitOfflineGradientStep = useCallback(
