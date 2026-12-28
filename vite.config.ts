@@ -34,7 +34,6 @@ export default defineConfig(() => {
       },
     },
     build: {
-      cssCodeSplit: false,
       rolldownOptions: {
         output: {
           codeSplitting: {

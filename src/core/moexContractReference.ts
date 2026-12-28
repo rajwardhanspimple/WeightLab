@@ -39,7 +39,7 @@ export const MOEX_REPRESENTATION_REFERENCES: readonly MoexRepresentationReferenc
     compatibilityBoundary: 'Distinct from native v2–v6. No automatic interchange, executable model or receiver compatibility follows from a v1 declaration.',
     historicalSourceIds: [], relatedEvidenceIds: [],
     citations: [cite('schemas/moex.schema.json','fad5b9823755ffe9662f8b226c27d285a3a8aafd'),
-      cite('docs/BROWSER-WORKBENCH.md','7d22565825c77030b670e31e19498d96b4cab8f9')],
+      cite('docs/BROWSER-WORKBENCH.md','1f245c62dd54cb75d0face7d7ec688d2341b426e')],
   },
   {
     id: 'native-v2', label: 'Native MOEX v2', version: 2, family: 'Native',

@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
+@import "./components/binaryStack.css";
 @source "./";
 @source not "./core";
 @source not "./state";

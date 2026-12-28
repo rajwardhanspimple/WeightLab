@@ -82,3 +82,13 @@ jobs:
           bun run check-bundle
           node scripts/verify-loopback.mjs
           git diff --exit-code
+      - name: Build standalone browser preview
+        run: |
+          bun run build:offline
+          test -s dist/WeightLab.html
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weightlab-browser-offline
+          path: dist/WeightLab.html
+          if-no-files-found: error
+          retention-days: 14
