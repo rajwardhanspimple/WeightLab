@@ -33,6 +33,7 @@ import { TabList, TabPanel, useTabGroup } from './ui/TabList';
 import { ToggleChip, ToggleGroup } from './ui/ToggleChip';
 
 interface ExportVerifyModalProps {
+  simple?: boolean;
   isOpen: boolean;
   onClose: () => void;
   model: UnifiedModel;
@@ -59,6 +60,7 @@ type ExportTab = 'checkpoint' | 'wmap' | 'mesh3d';
 export { streamArtifactToDisk };
 
 export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
+  simple = false,
   isOpen,
   onClose,
   model,
@@ -308,10 +310,10 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           <div>
             <h2 id="export-modal-title" className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#06B6D4]" />
-              Export, Verify &amp; Record
+              {simple ? 'Export a copy' : 'Export, Verify & Record'}
             </h2>
-            <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5">
-              {model.fileName} · {modifiedCount} modified · {promotedCount} promoted
+            <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5 break-all">
+              {model.fileName} {!simple && <>· {modifiedCount} modified · {promotedCount} promoted</>}
             </p>
           </div>
           <button
@@ -325,7 +327,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           </button>
         </div>
 
-        {/* Tabs */}
+        {!simple && (
         <TabList
           idPrefix={exportTabs.idPrefix}
           ariaLabel="Export and verification modes"
@@ -369,9 +371,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             }`
           }
         />
+        )}
 
         {/* Body */}
-        <TabPanel idPrefix={exportTabs.idPrefix} tabId={tab} className="p-5 space-y-4">
+        <TabPanel idPrefix={exportTabs.idPrefix} tabId={tab}
+          {...(simple ? { role: undefined, 'aria-labelledby': undefined } : {})}
+          className="p-5 space-y-4">
           {error && (
             <InlineAlert severity="error" announceMode="none" className="p-3 text-xs font-mono">
               {error}
@@ -387,10 +392,16 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+                  {simple ? (
+                    <p className="text-sm text-slate-300">
+                      Check the file before saving a copy in its original format. Your original stays unchanged. Test the edited model separately to see how it performs.
+                    </p>
+                  ) : (
+                  <div className="grid sm:grid-cols-2 gap-3 text-xs font-mono">
                     <label className="space-y-1">
                       <span className="text-[#94A3B8]">Output Binary Format</span>
                       <select
+                        disabled={busy}
                         value={targetFormat}
                         onChange={(e) => {
                           setTargetFormat(e.target.value as 'gguf' | 'safetensors' | 'onnx' | 'npy');
@@ -415,8 +426,9 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                       </span>
                     </div>
                   </div>
+                  )}
 
-                  {isShardedSafetensors && (
+                  {!simple && isShardedSafetensors && (
                     <div className="p-3 rounded bg-[#141B29] border border-border-subtle space-y-1.5 text-xs font-mono">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[#CBD5E1] font-semibold">
@@ -446,7 +458,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     </div>
                   )}
 
-                  {hasAnyNonFinite && (
+                  {hasAnyNonFinite && simple && <p role="alert">This copy contains invalid numbers. Undo the affected edits before exporting.</p>}
+                  {hasAnyNonFinite && !simple && (
                     <div className="p-3 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 space-y-2 text-xs font-mono text-[#FDA4AF]">
                       <div className="flex items-center gap-2 font-semibold">
                         <AlertTriangle className="w-4 h-4 text-[#F43F5E]" />
@@ -484,14 +497,14 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
+                    {(!simple || !exportArtifact?.report.passed) && <button
                       type="button"
                       disabled={busy || structureBlocked || (hasAnyNonFinite && !allowNonFinite)}
                       onClick={handleRunVerifyExport}
                       className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
                     >
-                      {busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
-                    </button>
+                      {simple ? (busy ? 'Checking…' : 'Check copy') : busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
+                    </button>}
                     {exportArtifact?.report.passed &&
                       !(
                         exportArtifact.shardExport?.mode === 'dirty-shards' &&
@@ -506,14 +519,19 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <Download className="w-3.5 h-3.5" />
                         {streamSavePct !== null
                           ? `Streaming to disk (${streamSavePct}%)...`
-                          : exportArtifact.shardExport?.mode === 'dirty-shards'
-                            ? `Save ${exportArtifact.shardExport.artifacts.length} Modified File${exportArtifact.shardExport.artifacts.length === 1 ? '' : 's'} (${formatBytes(exportArtifact.report.exportedBytes)})`
-                            : `Save ${exportArtifact.fileName} (${formatBytes(exportArtifact.report.exportedBytes)})`}
+                          : simple
+                            ? 'Save copy'
+                            : exportArtifact.shardExport?.mode === 'dirty-shards'
+                              ? `Save ${exportArtifact.shardExport.artifacts.length} Modified File${exportArtifact.shardExport.artifacts.length === 1 ? '' : 's'} (${formatBytes(exportArtifact.report.exportedBytes)})`
+                              : `Save ${exportArtifact.fileName} (${formatBytes(exportArtifact.report.exportedBytes)})`}
                       </button>
                     )}
                   </div>
 
-                  {exportArtifact && (
+                  {simple && exportArtifact?.report.passed && (
+                    <p role="status" className="break-all text-sm text-emerald-300">Ready to save {exportArtifact.fileName} ({formatBytes(exportArtifact.report.exportedBytes)})</p>
+                  )}
+                  {exportArtifact && (!simple || !exportArtifact.report.passed) && (
                     <InlineAlert
                       severity={exportArtifact.report.passed ? 'success' : 'error'}
                       announceMode="none"
