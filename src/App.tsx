@@ -81,6 +81,8 @@ const ArchitectureGraph = lazy(() =>
   import('./components/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
 );
 
+const Explore = lazy(() => import('./components/Explore'));
+
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
   { id: '3d-model', label: '3D Model', icon: Box },
@@ -94,6 +96,7 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
 
 function AppShell() {
   const store = useWeightLabStore();
+  const [advanced, setAdvanced] = useState(false);
   const lensTabs = useTabGroup();
   const { announce, resetThrottle } = useLiveAnnouncerControls();
   const wasLoadingRef = useRef(false);
@@ -231,7 +234,7 @@ function AppShell() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
-  const compactDrawerOpen = workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
+  const compactDrawerOpen = advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
 
   useEffect(() => {
     const prevPanel = prevCompactPanelRef.current;
@@ -347,7 +350,7 @@ function AppShell() {
 
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
-      if(workspaceTab!=='studio')return;
+      if(!advanced || workspaceTab!=='studio')return;
       if(shouldLeaveNavigationKeyToTarget(e.defaultPrevented,e.isComposing,e.target as HTMLElement|null))return;
       if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
         if(document.querySelector('dialog[open]'))return;
@@ -358,12 +361,12 @@ function AppShell() {
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
-  },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
+  },[advanced,workspaceTab,compactStudio,compactPanel,canvasFocus]);
 
   // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (readOnlyLocalMoE || !(e.ctrlKey || e.metaKey)) return;
+      if (readOnlyLocalMoE || document.querySelector('dialog[open]') || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -393,7 +396,7 @@ function AppShell() {
 
   const skipTargets: SkipLinkTarget[] = [
     { id: 'main-content', label: 'Skip to main content' },
-    ...(workspaceTab === 'studio' && !loadingMessage && model
+    ...(advanced && workspaceTab === 'studio' && !loadingMessage && model
       ? [
           { id: 'studio-canvas', label: 'Skip to visualization canvas' },
           ...(visibleRight ? [{ id: 'studio-inspector', label: 'Skip to tensor inspector' }] : []),
@@ -404,8 +407,13 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
-      {/* Strict 3-zone Top Navigation Bar */}
-      <TopBar
+      {advanced && <TopBar
+        onExplore={() => {
+          setWorkspaceTab('studio');
+          setEditing3DTensorName(null);
+          setCompactPanel(null);
+          setAdvanced(false);
+        }}
         activeTab={workspaceTab}
         onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
@@ -414,7 +422,7 @@ function AppShell() {
         editCount={journal.length}
         isHighContrast={isHighContrast}
         onToggleContrast={toggleContrastMode}
-      />
+      />}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -422,7 +430,7 @@ function AppShell() {
           severity="error"
           announceMode="none"
           data-testid="model-error-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
@@ -455,7 +463,7 @@ function AppShell() {
           severity="warning"
           announceMode="none"
           data-testid="model-warning-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
@@ -506,11 +514,13 @@ function AppShell() {
 
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
-        {loadingMessage || !model ? (
+        {!model && !loadingMessage ? (
+          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo('visionpatch_safetensors')}>Retry sample model</button>
+        ) : loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
+                <span className="text-xs font-semibold text-[#F8FAFC]">Opening model</span>
                 {loadingPercent !== null && (
                   <span className="text-xs font-mono tabular-nums text-[#22D3EE]">{loadingPercent}%</span>
                 )}
@@ -530,7 +540,7 @@ function AppShell() {
               />
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-[#94A3B8]">
-                  Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
+                  Large files can take a little longer to open.
                 </span>
                 {model && (
                   <button
@@ -544,6 +554,11 @@ function AppShell() {
               </div>
             </div>
           </div>
+        ) : !advanced ? (
+          <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
+            <Explore key={model.id} store={store} onStudio={() => setAdvanced(true)}
+              onOpen={openFiles} onExport={() => setExportOpen(true)} />
+          </Suspense>
         ) : (
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
@@ -974,6 +989,7 @@ function AppShell() {
       {model && exportOpen && !readOnlyLocalMoE && (
         <Suspense fallback={null}>
           <ExportVerifyModal
+            simple={!advanced && !model.isReadOnly && model.format !== 'moex' && model.format !== 'wmap'}
             key={model.id}
             isOpen={exportOpen}
             onClose={() => setExportOpen(false)}
