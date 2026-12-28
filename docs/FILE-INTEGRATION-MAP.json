@@ -10448,8 +10448,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 46708,
-          "sha": "75ee253571a82e185fbaff239e8d096ac55363c8"
+          "size": 46748,
+          "sha": "833aa93c41734432f6a11c263f54eec0bca0585c"
         }
       ]
     },
@@ -13340,6 +13340,18 @@
       "mode": "100644",
       "size": 11113,
       "sha": "39ea99decbcb64d4e3c0457d59529b2c99ae7f0c"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.ts",
+      "mode": "100644",
+      "size": 464,
+      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.test.ts",
+      "mode": "100644",
+      "size": 1859,
+      "sha": "7a7e2f26995be08304e0bfae970dc9df283ddad5"
     },
     {
       "path": "src/core/perfBufferPatching.test.ts",
