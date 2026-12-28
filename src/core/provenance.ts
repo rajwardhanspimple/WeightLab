@@ -32,17 +32,8 @@ export interface BootSplashCopy {
   badgeGlyph: string;
 }
 
-const PROVENANCE_ENCODING_KEY_MAP: Record<ProvenanceState, VisualEncodingKey> = {
-  loaded_real_bytes: 'provenance_loaded_real_bytes',
-  sampled_bytes: 'provenance_sampled_bytes',
-  synthetic_demo: 'provenance_synthetic_demo',
-  structural_inference: 'provenance_structural_inference',
-  measured_runtime_telemetry: 'provenance_measured_runtime_telemetry',
-  unavailable_bytes: 'provenance_unavailable_bytes',
-};
-
 export function provenanceToEncodingKey(state: ProvenanceState): VisualEncodingKey {
-  return PROVENANCE_ENCODING_KEY_MAP[state];
+  return `provenance_${state}` as VisualEncodingKey;
 }
 
 export function resolveLoadingSourceForDemo(fixture?: {
@@ -52,43 +43,46 @@ export function resolveLoadingSourceForDemo(fixture?: {
   return fixture?.isLiveHf || fixture?.hfRepoId ? 'remote_hf' : 'synthetic_fixture';
 }
 
+const BOOT_COPY: Record<LoadingSourceKind, readonly [string, string, string, ProvenanceState, string, string]> = {
+  synthetic_fixture: [
+    'Initializing Synthetic Offline Fixture',
+    'Initializing synthetic offline fixture (no downloaded weights)...',
+    'Generated locally in browser memory with zero downloaded weights.',
+    'synthetic_demo',
+    'Synthetic demo',
+    '◇',
+  ],
+  local_file: [
+    'Loading Local Model Weights',
+    'Reading local checkpoint weights...',
+    'Reading local checkpoint bytes on-device.',
+    'loaded_real_bytes',
+    'Loaded real bytes',
+    '■',
+  ],
+  remote_hf: [
+    'Streaming Remote Model Weights',
+    'Streaming remote checkpoint headers...',
+    'Streaming remote checkpoint shards via HTTP Range requests.',
+    'sampled_bytes',
+    'Sampled bytes',
+    '◔',
+  ],
+};
+
 export function getBootSplashCopy(
   source: LoadingSourceKind,
   loadingMessage: string | null,
 ): BootSplashCopy {
-  if (source === 'synthetic_fixture') {
-    return {
-      heading: 'Initializing Synthetic Offline Fixture',
-      progressLabel: 'Initializing synthetic offline fixture',
-      defaultMessage: 'Initializing offline synthetic demo fixture (no downloaded weights)...',
-      helperText:
-        'Offline synthetic demo fixture — generated locally in browser memory with zero downloaded weights.',
-      provenance: 'synthetic_demo',
-      badgeLabel: 'Synthetic demo',
-      badgeGlyph: '◇',
-    };
-  }
-  if (source === 'local_file') {
-    return {
-      heading: 'Loading Local Model Weights',
-      progressLabel: 'Loading local model weights',
-      defaultMessage: loadingMessage ?? 'Reading local checkpoint weights...',
-      helperText:
-        'Reading local checkpoint bytes directly on-device with zero-RAM streaming for large files.',
-      provenance: 'loaded_real_bytes',
-      badgeLabel: 'Loaded real bytes',
-      badgeGlyph: '■',
-    };
-  }
+  const [heading, fallbackMsg, helperText, provenance, badgeLabel, badgeGlyph] = BOOT_COPY[source];
   return {
-    heading: 'Streaming Remote Model Weights',
-    progressLabel: 'Streaming remote model weights',
-    defaultMessage: loadingMessage ?? 'Streaming remote checkpoint headers...',
-    helperText:
-      'Ultra-scale remote repositories (100+ MB shard indexes) stream asynchronously via HTTP Range requests.',
-    provenance: 'sampled_bytes',
-    badgeLabel: 'Sampled bytes',
-    badgeGlyph: '◔',
+    heading,
+    progressLabel: heading[0] + heading.slice(1).toLowerCase(),
+    defaultMessage: source === 'synthetic_fixture' ? fallbackMsg : (loadingMessage ?? fallbackMsg),
+    helperText,
+    provenance,
+    badgeLabel,
+    badgeGlyph,
   };
 }
 
@@ -100,20 +94,15 @@ export function resolveTensorByteProvenance(input: {
   isWindowed: boolean;
   allowPreviewAsSample?: boolean;
 }): ProvenanceState {
-  const allowPreview = input.allowPreviewAsSample ?? true;
   if (input.rawLength <= 0) {
-    if (allowPreview && input.hasPreviewBytes) {
-      return input.synthetic ? 'synthetic_demo' : 'sampled_bytes';
-    }
-    return 'unavailable_bytes';
+    return (input.allowPreviewAsSample ?? true) && input.hasPreviewBytes
+      ? (input.synthetic ? 'synthetic_demo' : 'sampled_bytes')
+      : 'unavailable_bytes';
   }
-  if (input.synthetic) {
-    return 'synthetic_demo';
-  }
-  if (input.isWindowed || (input.expectedByteLength > 0 && input.rawLength < input.expectedByteLength)) {
-    return 'sampled_bytes';
-  }
-  return 'loaded_real_bytes';
+  if (input.synthetic) return 'synthetic_demo';
+  return input.isWindowed || (input.expectedByteLength > 0 && input.rawLength < input.expectedByteLength)
+    ? 'sampled_bytes'
+    : 'loaded_real_bytes';
 }
 
 export interface MoELayerProvenanceInput {
@@ -131,24 +120,17 @@ export function resolveMoELayerProvenance(layer?: MoELayerProvenanceInput | null
   if (layer.hasMeasuredRoutingSidecar || layer.realMetricKind === 'measured_routing_sidecar') {
     return 'measured_runtime_telemetry';
   }
-  if (layer.isMeasured) {
-    return 'structural_inference';
-  }
-  return 'unavailable_bytes';
+  return layer.isMeasured ? 'structural_inference' : 'unavailable_bytes';
 }
 
 export function resolveMoEArchitectureProvenance(
   layers: readonly MoELayerProvenanceInput[],
 ): ProvenanceState {
-  let hasStructural = false;
-  let hasSynthetic = false;
+  let best: ProvenanceState = 'unavailable_bytes';
   for (const layer of layers) {
     const p = resolveMoELayerProvenance(layer);
-    if (p === 'measured_runtime_telemetry') return 'measured_runtime_telemetry';
-    if (p === 'structural_inference') hasStructural = true;
-    else if (p === 'synthetic_demo') hasSynthetic = true;
+    if (p === 'measured_runtime_telemetry') return p;
+    if (p === 'structural_inference' || (p === 'synthetic_demo' && best === 'unavailable_bytes')) best = p;
   }
-  if (hasStructural) return 'structural_inference';
-  if (hasSynthetic) return 'synthetic_demo';
-  return 'unavailable_bytes';
+  return best;
 }

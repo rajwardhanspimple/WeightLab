@@ -2,15 +2,19 @@
 
 **Inspect model weights down to a single bit.** Open a SafeTensors or GGUF checkpoint locally, explore its tensors in 3D, and trace a value back to the bytes that store it. The browser workbench supports individual edits and verified exports. Native Studio runs offline on Windows and Linux.
 
-[**Download Studio Preview 2**](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) · [**Try the offline demo**](#try-it-without-installing-anything) · [**First read-only inspection**](docs/FIRST-INSPECTION.md)
+[**Download the offline browser app**](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.3/WeightLab.html) · [**Studio Preview 3**](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) · [**Try the offline demo**](#try-it-without-installing-anything) · [**First read-only inspection**](docs/FIRST-INSPECTION.md)
 
-**Preview 2 downloads:** [Windows x64 portable ZIP](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/WeightLabStudio-0.1.0-preview.2-Windows-x64.zip) · [Ubuntu 24.04 amd64 DEB](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/weightlab-studio_0.1.0-preview.2_ubuntu24.04_amd64.deb) · [SHA-256 checksums](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.2/SHA256SUMS.txt). See the [installation guide](studio-native/docs/INSTALLING.md) for verification, platform limits, and the older Preview 1 MSI.
+**Preview 3 downloads:** [Windows x64 portable ZIP](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.3/WeightLabStudio-0.1.0-preview.3-Windows-x64.zip) · [Ubuntu 24.04 amd64 DEB](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.3/weightlab-studio_0.1.0-preview.3_ubuntu24.04_amd64.deb) · [Ubuntu 24.04 arm64 DEB](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.3/weightlab-studio_0.1.0-preview.3_ubuntu24.04_arm64.deb) · [SHA-256 checksums](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.1.0-preview.3/SHA256SUMS.txt). See the [installation guide](studio-native/docs/INSTALLING.md) for verification, platform limits, and the older Preview 1 MSI.
+
+### New to model weights?
+
+Save **WeightLab.html** from the link above and open it in a desktop browser. The [browser workbench](#2-run-the-integrated-browser-workbench) starts in **Explore** with a small sample. Select any square to see its value, try **Edit value**, then **Undo**. [First steps and offline HTML build](docs/BROWSER-WORKBENCH.md#first-steps-in-explore).
 
 ### Explore and edit the binary stack
 
 ![WeightLab browser workbench showing five exploded layer plates with attention, normalization and feedforward lanes](docs/binary-stack.webp)
 
-1. In the [browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)**. Drag the stack to rotate it. **Layers** shows one plate per stored group, with a short binary sample from the first tensor in each role. Page through larger models five plates at a time.
+1. In the [browser workbench](#2-run-the-integrated-browser-workbench), choose **Open model**, then **Advanced studio**. Drag the stack to rotate it. **Layers** shows one plate per stored group, with a short binary sample from the first tensor in each role. Page through larger models five plates at a time.
 2. Pick a plate to inspect its tensors. Pick a tensor to isolate eight bytes at a time. Hover over a digit to preview the byte change. Click to flip, or use the arrow keys and Space. Amber digits differ from the original. **Stack** or **Esc** returns to the model.
 3. For supported MoE layouts, choose **Experts**, a layer and a zero-based slot. Inspect individual projections or router rows. Offsets are relative to the physical tensor, even for a slice. Use **MoE 3D** for the wider expert map, **Neurons** for weight connections and **DAG** for architecture. Stored names and shapes alone cannot establish runtime routing.
 4. Use **Undo**, **Redo** and **Export & Verify** to check your work. Editing requires loaded, writable bytes. Partial loads expose only the loaded window. Conflicting or strided expert layouts cannot be edited through the expert view. Raw bit flips can invalidate weights. Keep the original and test any saved copy separately.
@@ -32,11 +36,11 @@ In **Native Studio**, select a layer or tensor in a single SafeTensors checkpoin
 
 1. Flip the first bit of the selected FP16 weight. At row 6, column 8, `0.375` becomes `-0.375`. The stored bytes change from `00 36` to `00 B6`.
 2. Enter `0.1` and press **Apply** to compare FP16, BF16 and FP32 rounding. Each precision keeps separate edits.
-3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open File(s)** and select the saved file. Pick `demo.weight` in the binary stack.
+3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open model** and select the saved file. Open **Advanced studio**. Pick `demo.weight` in the binary stack.
 
 The demo illustrates stored values. It does not run inference or read your files. For your own checkpoints, choose a workbench below.
 
-**Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). [Public preview downloads](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) are separate from time-limited CI artifacts. Arbitrary cross-model transfer and useful router acceptance are not established.
+**Project status:** Public repository · [Apache-2.0 for original project-owned source](LICENSE) · [License scope and third-party boundaries](LICENSING.md) · [Contributors](CONTRIBUTING.md). [Public preview downloads](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) are separate from time-limited CI artifacts. Arbitrary cross-model transfer and useful router acceptance are not established.
 
 The project integrates the historical WeightSmith workbench and newer W8SMITH2- implementation with the native Studio. Each entry point has its own supported formats and verification scope.
 
@@ -51,7 +55,7 @@ The project integrates the historical WeightSmith workbench and newer W8SMITH2- 
 
 ## 1. Run the native desktop application (Windows and Linux)
 
-For a prebuilt copy, start with [Studio Preview 2](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) and the [installation guide](studio-native/docs/INSTALLING.md). If you prefer to build from source, install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
+For a prebuilt copy, start with [Studio Preview 3](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) and the [installation guide](studio-native/docs/INSTALLING.md). If you prefer to build from source, install CMake 3.18+, a C++17 compiler and Qt 5.15 Core, Gui and Widgets. No Python, Node, browser or network connection is needed by the native executable.
 
 From the repository root:
 
@@ -236,4 +240,4 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 
 [Current-tree archive provenance](docs/ARCHIVE-PROVENANCE.md) · [Release-readiness checklist](docs/RELEASE-READINESS.md).
 
-The WeightLab repository is public. Original project-owned source is available under [Apache-2.0](LICENSE) within the [documented license scope](LICENSING.md). The [public preview packages](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.2) are separate from this source grant. Neither the source license nor the public preview implies hosted model training, physical-machine testing, checkpoint redistribution rights or general compatibility.
+The WeightLab repository is public. Original project-owned source is available under [Apache-2.0](LICENSE) within the [documented license scope](LICENSING.md). The [public preview packages](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) are separate from this source grant. Neither the source license nor the public preview implies hosted model training, physical-machine testing, checkpoint redistribution rights or general compatibility.

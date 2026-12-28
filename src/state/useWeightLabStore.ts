@@ -203,7 +203,7 @@ export function useWeightLabStore() {
   const [hfEnabled, setHfEnabled] = useState<boolean>(false);
   const [loadingSource, setLoadingSource] = useState<LoadingSourceKind>('synthetic_fixture');
   const [loadingMessage, setLoadingMessage] = useState<string | null>(
-    'Initializing VisionPatch-Tiny (SafeTensors) offline synthetic fixture (no downloaded weights)...',
+    'Initializing VisionPatch-Tiny (SafeTensors) offline synthetic fixture...',
   );
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -530,6 +530,7 @@ export function useWeightLabStore() {
   // Non-blocking health probe to detect whether server-side Hugging Face streaming is explicitly enabled.
   // Defaults safely to false if the request fails or the app runs in static mode.
   useEffect(() => {
+    if (window.location.protocol === "file:" || import.meta.env.MODE === "offline") return;
     const c = new AbortController();
     fetch('/api/health', { cache: 'no-store', signal: c.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -549,6 +550,7 @@ export function useWeightLabStore() {
         const preloaded = await prehydratePreferredTensor(m);
         if (!alive) return;
         activateModel(m, DEFAULT_STARTUP_DEMO_ID, preloaded);
+        setSelectedCell({ row: 24, col: 34 });
         setLoadingMessage(null);
       } catch (err) {
         if (!alive) return;
@@ -591,9 +593,7 @@ export function useWeightLabStore() {
       setLoadingMessage(
         fixtureInfo?.hfRepoId
           ? `Streaming real SafeTensors from Hugging Face (${fixtureInfo.hfRepoId})...`
-          : fixtureInfo
-            ? `Initializing ${fixtureInfo.label} offline synthetic fixture (no downloaded weights)...`
-            : `Initializing ${id} offline synthetic fixture (no downloaded weights)...`,
+          : `Initializing ${fixtureInfo?.label ?? id} offline synthetic fixture...`,
       );
       try {
         const loaded = await loadDemoModel(id, {

@@ -573,9 +573,9 @@ export function Scene3DMoE({
       pasted: [],
       cross_arch: [],
       ablated: [],
-      topk_measured: [],
-      topk_structural: [],
-      topk_synthetic: [],
+      measured_runtime_telemetry: [],
+      structural_inference: [],
+      synthetic_demo: [],
     };
 
     for (let i = 0; i < count; i++) {
@@ -601,22 +601,11 @@ export function Scene3DMoE({
 
       if (colorMode === 'health') {
         const grade = healthReport?.expertMap.get(idKey)?.grade;
-        if (grade === 'best') capBuckets.best.push(entry);
-        else if (grade === 'healthy') capBuckets.healthy.push(entry);
-        else if (grade === 'redundant') capBuckets.redundant.push(entry);
-        else if (grade === 'degrading') capBuckets.degrading.push(entry);
+        if (grade) capBuckets[grade]?.push(entry);
       } else {
         const mod = modifiedExperts.get(idKey);
-        if (mod === 'edited') capBuckets.edited.push(entry);
-        else if (mod === 'pasted') capBuckets.pasted.push(entry);
-        else if (mod === 'cross_arch_mixed') capBuckets.cross_arch.push(entry);
-        else if (mod === 'ablated') capBuckets.ablated.push(entry);
-        else if (sceneData.isActiveTopK[i]) {
-          const prov = layerProvenanceMap.get(layerIdx) ?? 'unavailable_bytes';
-          if (prov === 'measured_runtime_telemetry') capBuckets.topk_measured.push(entry);
-          else if (prov === 'structural_inference') capBuckets.topk_structural.push(entry);
-          else if (prov === 'synthetic_demo') capBuckets.topk_synthetic.push(entry);
-        }
+        if (mod) capBuckets[mod === 'cross_arch_mixed' ? 'cross_arch' : mod]?.push(entry);
+        else if (sceneData.isActiveTopK[i]) capBuckets[layerProvenanceMap.get(layerIdx) ?? '']?.push(entry);
       }
     }
     expertMesh.instanceMatrix.needsUpdate = true;
@@ -655,116 +644,37 @@ export function Scene3DMoE({
       dynamicGroup.add(inst);
     };
 
+    const placeCap = (yFrac: number, yAdd: number, xzScale: number, rotX = 0, rotY = 0, yScale = 1) =>
+      (e: CapEntry, obj: THREE.Object3D) => {
+        obj.position.set(e.x, e.y + e.sy * yFrac + yAdd, e.z);
+        obj.rotation.set(rotX, rotY, 0);
+        obj.scale.set(e.sx * xzScale, yScale, e.sz * xzScale);
+      };
+    const mkTorus = (r: number, tube: number, radial: number, tubular: number, rotY = 0) => {
+      const g = new THREE.TorusGeometry(r, tube, radial, tubular);
+      g.rotateX(Math.PI / 2);
+      if (rotY) g.rotateY(rotY);
+      return g;
+    };
+
     if (colorMode === 'health') {
       // Best Core: octahedral star/crown cap
-      addInstancedCue(
-        capBuckets.best,
-        new THREE.OctahedronGeometry(0.28, 0),
-        VISUAL_ENCODING_TOKENS.health_best.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.16, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.85, 0.9, e.sz * 0.85);
-        },
-      );
+      addInstancedCue(capBuckets.best, new THREE.OctahedronGeometry(0.28, 0), VISUAL_ENCODING_TOKENS.health_best.color, placeCap(0.5, 0.16, 0.85, 0, Math.PI / 4, 0.9));
       // Healthy: smooth circular dome/cylinder cap
-      addInstancedCue(
-        capBuckets.healthy,
-        new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10),
-        VISUAL_ENCODING_TOKENS.health_healthy.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
-        },
-      );
+      addInstancedCue(capBuckets.healthy, new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10), VISUAL_ENCODING_TOKENS.health_healthy.color, placeCap(0.5, 0.08, 0.85));
       // Redundant: 3-sided triangular wedge cap
-      addInstancedCue(
-        capBuckets.redundant,
-        new THREE.ConeGeometry(0.32, 0.32, 3),
-        VISUAL_ENCODING_TOKENS.health_redundant.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.17, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.redundant, new THREE.ConeGeometry(0.32, 0.32, 3), VISUAL_ENCODING_TOKENS.health_redundant.color, placeCap(0.5, 0.17, 0.9));
       // Degrading: inverted spike + collar silhouette
-      addInstancedCue(
-        capBuckets.degrading,
-        new THREE.ConeGeometry(0.28, 0.36, 4),
-        VISUAL_ENCODING_TOKENS.health_degrading.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.2, e.z);
-          obj.rotation.set(Math.PI, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.degrading, new THREE.ConeGeometry(0.28, 0.36, 4), VISUAL_ENCODING_TOKENS.health_degrading.color, placeCap(0.5, 0.2, 0.9, Math.PI, Math.PI / 4));
     } else {
       // Top-K crowns encoded by provenance (instanced — zero per-expert draw calls):
-      // 1) Measured runtime telemetry: solid triangular crown peak
-      addInstancedCue(
-        capBuckets.topk_measured,
-        new THREE.ConeGeometry(0.24, 0.28, 3),
-        VISUAL_ENCODING_TOKENS.provenance_measured_runtime_telemetry.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.15, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
-        },
-      );
-      // 2) Structural router priors: ringed crown above monolith
-      const structuralCrownGeo = new THREE.TorusGeometry(0.26, 0.055, 6, 16);
-      structuralCrownGeo.rotateX(Math.PI / 2);
-      addInstancedCue(
-        capBuckets.topk_structural,
-        structuralCrownGeo,
-        VISUAL_ENCODING_TOKENS.provenance_structural_inference.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
-        },
-      );
-      // 3) Synthetic demo scores: amber wireframe crown
-      addInstancedCue(
-        capBuckets.topk_synthetic,
-        new THREE.ConeGeometry(0.26, 0.28, 4),
-        VISUAL_ENCODING_TOKENS.provenance_synthetic_demo.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.15, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.88, 1, e.sz * 0.88);
-        },
-        { wireframe: true },
-      );
+      addInstancedCue(capBuckets.measured_runtime_telemetry, new THREE.ConeGeometry(0.24, 0.28, 3), VISUAL_ENCODING_TOKENS.provenance_measured_runtime_telemetry.color, placeCap(0.5, 0.15, 0.85));
+      addInstancedCue(capBuckets.structural_inference, mkTorus(0.26, 0.055, 6, 16), VISUAL_ENCODING_TOKENS.provenance_structural_inference.color, placeCap(0.5, 0.14, 0.9));
+      addInstancedCue(capBuckets.synthetic_demo, new THREE.ConeGeometry(0.26, 0.28, 4), VISUAL_ENCODING_TOKENS.provenance_synthetic_demo.color, placeCap(0.5, 0.15, 0.88, 0, Math.PI / 4), { wireframe: true });
       // Edited: square bevel collar around monolith
-      const editCollarGeo = new THREE.TorusGeometry(0.46, 0.06, 4, 4);
-      editCollarGeo.rotateX(Math.PI / 2);
-      editCollarGeo.rotateY(Math.PI / 4);
-      addInstancedCue(
-        capBuckets.edited,
-        editCollarGeo,
-        VISUAL_ENCODING_TOKENS.moe_edited.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.35, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
-        },
-      );
+      addInstancedCue(capBuckets.edited, mkTorus(0.46, 0.06, 4, 4, Math.PI / 4), VISUAL_ENCODING_TOKENS.moe_edited.color, placeCap(0.35, 0, 1.08));
       // Pasted: circular ring collar
-      const pastedCollarGeo = new THREE.TorusGeometry(0.45, 0.065, 6, 12);
-      pastedCollarGeo.rotateX(Math.PI / 2);
-      addInstancedCue(
-        capBuckets.pasted,
-        pastedCollarGeo,
-        VISUAL_ENCODING_TOKENS.moe_pasted.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.4, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
-        },
-      );
+      addInstancedCue(capBuckets.pasted, mkTorus(0.45, 0.065, 6, 12), VISUAL_ENCODING_TOKENS.moe_pasted.color, placeCap(0.4, 0, 1.08));
       // Cross-Arch: diamond octahedral cap
       addInstancedCue(
         capBuckets.cross_arch,
@@ -1021,35 +931,23 @@ export function Scene3DMoE({
     // Active Top-K Routing Pathway Arcs styled by provenance (solid / dashed / amber dotted; none for unmeasured)
     const routingByProv = buildMoERoutingLinesByProvenance(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
     const arcOpacity = layoutMode === 'layer-focus' ? 0.86 : 0.68;
-    const addRoutingBucket = (
-      bucket: { positions: Float32Array; colors: Float32Array },
-      dash?: { dashSize: number; gapSize: number },
-    ) => {
+    const addRoutingBucket = (bucket: { positions: Float32Array; colors: Float32Array }, dashSize = 0, gapSize = 0) => {
       if (bucket.positions.length === 0) return;
       const lineGeo = new THREE.BufferGeometry();
       lineGeo.setAttribute('position', new THREE.BufferAttribute(bucket.positions, 3));
       lineGeo.setAttribute('color', new THREE.BufferAttribute(bucket.colors, 3));
-      const lineMat = dash
-        ? new THREE.LineDashedMaterial({
-            vertexColors: true,
-            dashSize: dash.dashSize,
-            gapSize: dash.gapSize,
-            transparent: true,
-            opacity: arcOpacity,
-          })
-        : new THREE.LineBasicMaterial({
-            vertexColors: true,
-            transparent: true,
-            opacity: arcOpacity,
-          });
-      const lines = new THREE.LineSegments(lineGeo, lineMat);
-      if (dash) lines.computeLineDistances();
+      const base = { vertexColors: true, transparent: true, opacity: arcOpacity };
+      const lines = new THREE.LineSegments(
+        lineGeo,
+        dashSize ? new THREE.LineDashedMaterial({ ...base, dashSize, gapSize }) : new THREE.LineBasicMaterial(base),
+      );
+      if (dashSize) lines.computeLineDistances();
       lines.frustumCulled = false;
       selectionGroup.add(lines);
     };
     addRoutingBucket(routingByProv.measured);
-    addRoutingBucket(routingByProv.structural, { dashSize: 0.45, gapSize: 0.25 });
-    addRoutingBucket(routingByProv.synthetic, { dashSize: 0.14, gapSize: 0.22 });
+    addRoutingBucket(routingByProv.structural, 0.45, 0.25);
+    addRoutingBucket(routingByProv.synthetic, 0.14, 0.22);
 
     // Selected Expert Wireframe Halo
     if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
