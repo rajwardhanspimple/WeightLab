@@ -19,9 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 648 kB to 656 kB after combining
-  // SharedLabelAtlas/LOD (~645 kB) with shortcut registry, lazy CommandPalette, and ShortcutHelpModal)
-  totalJsMaxGzipKb: 656,
+  // All workspaces, including the physical expert orbit, bit previews, edit recovery,
+  // shortcut registry, lazy CommandPalette, and ShortcutHelpModal.
+  totalJsMaxGzipKb: 678,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

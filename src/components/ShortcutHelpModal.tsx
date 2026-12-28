@@ -28,9 +28,11 @@ export function ShortcutHelpModal({
       ariaLabelledBy={titleId}
       testId="shortcut-help-dialog"
       initialFocusRef={closeButtonRef}
-      backdropClassName="backdrop:bg-[#07090E]/75"
     >
-      <div className="w-[min(640px,92vw)] max-h-[min(600px,84vh)] flex flex-col rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0] shadow-2xl overflow-hidden">
+      <div
+        style={{ width: 'min(640px, 92vw)', maxHeight: 'min(600px, 84vh)' }}
+        className="flex flex-col rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0] shadow-2xl overflow-hidden"
+      >
         <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border-subtle bg-[#0B0F17]">
           <div className="flex items-center gap-2.5">
             <Keyboard className="w-4 h-4 text-[#22D3EE]" aria-hidden="true" />
@@ -62,22 +64,23 @@ export function ShortcutHelpModal({
               <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#22D3EE]">
                 {group.category}
               </h3>
-              <div className="divide-y divide-[#1E293B] rounded-lg border border-border-subtle bg-[#0B0F17]/70">
-                {group.items.map((item) => {
+              <div className="rounded-lg border border-border-subtle bg-[#0B0F17]">
+                {group.items.map((item, idx) => {
                   const labels = formatShortcutAllLabels(item.id);
                   const isBlocked = readOnlyLocalMoE && item.blockedInReadOnlyLocalMoE;
                   return (
                     <div
                       key={item.id}
                       data-testid={`shortcut-row-${item.id}`}
+                      style={isBlocked ? { opacity: 0.5 } : undefined}
                       className={`px-3.5 py-2.5 flex items-center justify-between gap-4 ${
-                        isBlocked ? 'opacity-50' : ''
+                        idx < group.items.length - 1 ? 'border-b border-border-subtle' : ''
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-[#F8FAFC]">{item.label}</div>
                         <div className="text-[11px] text-text-muted">
-                          {item.description} · <span className="text-[#CBD5E1]/80">{item.scopeLabel}</span>
+                          {item.description} · <span className="text-[#CBD5E1]">{item.scopeLabel}</span>
                         </div>
                       </div>
                       <div className="shrink-0 flex items-center gap-1.5">

@@ -27,7 +27,7 @@ QJsonObject bridgeExpert(const QString&input,const QString&out,const QString&exp
     else{metadata=bridgeMetadata(src,m);originalSha=hexHash(metadata[keyArchive]);prefix=bridgeOriginalPrefix(metadata);manifest=object(prefix.mid(64));auto roles=manifest["chunks"].toArray();
         require((roles.size()==3||roles.size()==12)&&m.tensors.size()==roles.size(),"Incomplete or unexpected expert dependencies");QHash<QString,Tensor>byName;for(const auto&t:m.tensors)byName.insert(t.name,t);
         for(const auto&v:roles){const auto ch=v.toObject();const auto name=ch["role"].toString();require(byName.contains(name),"Missing or duplicate named expert role");auto t=byName.take(name);
-            require(ch["dtype"]==t.dtype&&shape(ch["shape"])==t.shape&&integer(ch["length"],1,MaxPortable,"chunk length")==t.bytes,"Repacked dtype, shape or byte length changed: "+name);orderedTensors<<t;}}
+            require(ch["dtype"]==t.dtype&&shape(ch["shape"])==t.shape&&integer(ch["length"],1,MaxExactJson,"chunk length")==t.bytes,"Repacked dtype, shape or byte length changed: "+name);orderedTensors<<t;}}
     chunks=manifest["chunks"].toArray();require(chunks.size()==orderedTensors.size(),"Wrong dependency count");
     QVector<QPair<QString,QByteArray>> header{{"__metadata__",QJsonDocument(metadata).toJson(QJsonDocument::Compact)}};U64 size=0;QJsonArray rows;
     for(const auto&t:orderedTensors){const U64 end=add(size,t.bytes,"expert interchange");header.append({t.name,QJsonDocument(QJsonObject{{"dtype",t.dtype},{"shape",shapeJson(t.shape)},{"data_offsets",QJsonArray{double(size),double(end)}}}).toJson(QJsonDocument::Compact)});size=end;}

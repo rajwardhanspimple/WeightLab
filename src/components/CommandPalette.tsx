@@ -279,9 +279,11 @@ export function CommandPalette({
       ariaLabelledBy={titleId}
       testId="command-palette-dialog"
       initialFocusRef={inputRef}
-      backdropClassName="backdrop:bg-[#07090E]/75"
     >
-      <div className="w-[min(560px,92vw)] max-h-[min(520px,82vh)] flex flex-col rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0] shadow-2xl overflow-hidden">
+      <div
+        style={{ width: 'min(560px, 92vw)', maxHeight: 'min(520px, 82vh)' }}
+        className="flex flex-col rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0] shadow-2xl overflow-hidden"
+      >
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border-subtle bg-[#0B0F17]">
           <div className="flex items-center gap-2">
             <Command className="w-4 h-4 text-[#22D3EE]" aria-hidden="true" />
@@ -341,7 +343,7 @@ export function CommandPalette({
                 }
               }}
               placeholder="Type a command, workspace, or shortcut..."
-              className="w-full bg-[#07090E] border border-control-border focus:border-[#22D3EE] rounded-lg pl-9 pr-3 py-2 text-sm text-[#F8FAFC] placeholder:text-text-muted focus:outline-none"
+              className="w-full bg-[#07090E] border border-control-border focus:border-[#06B6D4] rounded-lg pl-8 pr-2.5 py-2 text-sm text-[#F8FAFC] placeholder:text-text-muted focus:outline-none"
             />
           </div>
         </div>
@@ -355,7 +357,7 @@ export function CommandPalette({
           className="flex-1 overflow-y-auto p-2 space-y-0.5"
         >
           {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-text-muted" data-testid="command-palette-empty">
+            <div className="px-4 py-4 text-center text-xs text-text-muted" data-testid="command-palette-empty">
               No commands match &ldquo;{query}&rdquo;.
             </div>
           ) : (
@@ -373,14 +375,13 @@ export function CommandPalette({
                   data-testid={`command-palette-item-${cmd.id}`}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => executeCommand(cmd)}
-                  className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-3 transition-colors ${
-                    cmd.disabled
-                      ? 'opacity-45 cursor-not-allowed'
-                      : 'cursor-pointer'
+                  style={cmd.disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+                  className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-3 transition-colors border ${
+                    cmd.disabled ? '' : 'cursor-pointer'
                   } ${
                     isSelected
-                      ? 'bg-[#15323C] text-[#F8FAFC] ring-1 ring-inset ring-[#06B6D4]/50'
-                      : 'hover:bg-[#141B29] text-[#E2E8F0]'
+                      ? 'bg-[#06B6D4]/15 text-[#F8FAFC] border-[#06B6D4]/50'
+                      : 'border-transparent hover:bg-[#141B29] text-[#E2E8F0]'
                   }`}
                 >
                   <div className="min-w-0">

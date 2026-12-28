@@ -105,10 +105,9 @@ export function TopBar({
             aria-label="Keyboard shortcuts"
             title={`Keyboard shortcuts (${formatShortcutLabel('open-shortcut-help')})`}
             onClick={onOpenShortcutHelp}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-control-border text-xs text-[#E2E8F0] hover:border-[#06B6D4] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center rounded-md text-xs text-[#E2E8F0] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Keyboard className="w-4 h-4" aria-hidden="true" />
-            <span>Shortcuts</span>
           </button>
         )}
         <button
