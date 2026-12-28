@@ -4,6 +4,7 @@ import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ModalDialog } from './ModalDialog';
 
 interface TopBarProps {
+  onExplore: () => void;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenExport: () => void;
@@ -23,7 +24,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
   { id: 'metadata', label: 'Metadata & Ledger' },
 ];
 
-export function TopBar({
+export function TopBar({ onExplore,
   activeTab,
   onSelectTab,
   onOpenExport,
@@ -38,20 +39,20 @@ export function TopBar({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <header className="wl-header h-13 shrink-0 bg-surface border-b border-border-subtle px-5 flex items-center justify-between gap-6">
-      {/* Zone 1: Single-element display wordmark */}
       <a
-        href="#studio"
+        href="#explore"
+        aria-label="Back to Explore"
+        title="Back to Explore"
         onClick={(e) => {
           e.preventDefault();
-          onSelectTab('studio');
+          onExplore();
         }}
         className="text-base font-bold tracking-tight text-text-bright whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        <i className="wl-symbol" aria-hidden="true" />WeightLab
+        <i className="wl-symbol" aria-hidden="true" />← Explore
       </a>
 
-      {/* Zone 2: 5 clean single-line workspace navigation links */}
       <nav aria-label="Workspace views" className="flex items-center gap-6 overflow-x-auto no-scrollbar">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;

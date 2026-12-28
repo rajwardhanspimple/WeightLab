@@ -1,0 +1,58 @@
+name: Stage verified preview downloads
+
+# Create the draft first. Push its tag only after all three builds on main pass.
+# This job attaches files to the draft. Publication is a separate maintainer action.
+on:
+  push:
+    tags: ['v*-preview.*']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check tag, draft and build provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$GH_REPO/releases?per_page=100" |
+            jq -e --arg tag "$GITHUB_REF_NAME" 'any(.[]; .tag_name == $tag and .draft and .prerelease and (.assets | length == 0))'
+          for workflow in combined-source native-studio ubuntu-arm64; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/$workflow.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" |
+              jq -er --arg sha "$GITHUB_SHA" '.workflow_runs[0] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and .conclusion == "success") | .id')
+            echo "$workflow $run"
+            echo "${workflow//-/_}=$run" >> "$GITHUB_ENV"
+          done
+      - name: Verify packages and attach checksummed files to the draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          mkdir out
+          gh run download "$combined_source" -n weightlab-browser-offline -D browser
+          test -s browser/WeightLab.html
+          cp browser/WeightLab.html out/
+          gh run download "$native_studio" -n weightlab-studio-windows-x64 -D windows
+          (cd windows && sha256sum -c WeightLabStudio-Windows-x64.zip.sha256)
+          cp windows/WeightLabStudio-Windows-x64.zip "out/WeightLabStudio-$version-Windows-x64.zip"
+          for arch in amd64 arm64; do
+            run=$native_studio
+            if [[ "$arch" == arm64 ]]; then run=$ubuntu_arm64; fi
+            gh run download "$run" -n "weightlab-studio-ubuntu-24.04-$arch" -D "$arch"
+            (cd "$arch" && sha256sum -c ./*.deb.sha256)
+            test "$(dpkg-deb -f "$arch"/*.deb Architecture)" = "$arch"
+            test "$(dpkg-deb -f "$arch"/*.deb Version)" = "${version%%-*}+g${GITHUB_SHA:0:10}"
+            cp "$arch"/*.deb "out/weightlab-studio_${version}_ubuntu24.04_${arch}.deb"
+          done
+          cd out
+          sha256sum *.html *.zip *.deb | tee SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" *.html *.zip *.deb SHA256SUMS.txt
