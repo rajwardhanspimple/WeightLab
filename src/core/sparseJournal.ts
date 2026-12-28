@@ -12,11 +12,8 @@ export function estimateJournalEntryBytes(entry: JournalEntry): number {
   if (entry.afterRaw) bytes += entry.afterRaw.byteLength;
   if (entry.rawDelta) bytes += entry.rawDelta.before.byteLength + entry.rawDelta.after.byteLength;
   if (entry.floatDelta) bytes += entry.floatDelta.before.byteLength + entry.floatDelta.after.byteLength;
-  if (entry.beforeExpertSlices) {
-    for (const v of entry.beforeExpertSlices.values()) if (v) bytes += v.byteLength;
-  }
-  if (entry.afterExpertSlices) {
-    for (const v of entry.afterExpertSlices.values()) if (v) bytes += v.byteLength;
+  for (const map of [entry.beforeExpertSlices, entry.afterExpertSlices]) {
+    if (map) for (const v of map.values()) if (v) bytes += v.byteLength;
   }
   if (entry.patchRecords) {
     for (const p of entry.patchRecords) if (p.afterBytes) bytes += p.afterBytes.byteLength;
@@ -33,17 +30,11 @@ export function enforceJournalByteBudget(
   let totalBytes = 0;
   for (let i = 0; i < entries.length; i++) {
     const entryBytes = estimateJournalEntryBytes(entries[i]);
-    if (totalBytes + entryBytes > cap) {
-      break;
-    }
+    if (totalBytes + entryBytes > cap) break;
     kept.push(entries[i]);
     totalBytes += entryBytes;
   }
-  return {
-    entries: kept,
-    evictedCount: entries.length - kept.length,
-    totalBytes,
-  };
+  return { entries: kept, evictedCount: entries.length - kept.length, totalBytes };
 }
 
 export function applyRawDelta(target: Uint8Array, delta: SparseByteDelta, direction: 'undo' | 'redo'): void {
@@ -60,20 +51,9 @@ export function applyFloatDelta(target: Float32Array, delta: SparseFloatDelta, d
 
 export function countTensorNonFinite(dtype: string, floats: Float32Array, raw?: Uint8Array): number {
   const upper = dtype.toUpperCase();
-  if (upper === 'F64' && raw) {
-    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-    let count = 0;
-    for (let k = 0; k + 8 <= raw.byteLength; k += 8) {
-      if (!Number.isFinite(dv.getFloat64(k, true))) count++;
-    }
-    return count;
-  }
+  if (upper === 'F64' && raw) return countF64RangeNonFinite(raw, 0, raw.byteLength);
   if (isWideSourceScalar(upper)) return 0;
-  let count = 0;
-  for (let i = 0; i < floats.length; i++) {
-    if (!Number.isFinite(floats[i])) count++;
-  }
-  return count;
+  return countFloatSliceNonFinite(floats);
 }
 
 export function countF64RangeNonFinite(raw: Uint8Array, byteStart: number, byteLen: number): number {
