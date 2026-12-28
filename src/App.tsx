@@ -25,6 +25,7 @@ import { ProgressBar } from './components/ProgressBar';
 import { RightInspector } from './components/RightInspector';
 import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
+import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
 import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
@@ -100,6 +101,8 @@ function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
+  const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
+  const missingShardsInputRef = useRef<HTMLInputElement>(null);
   // View-only panel preferences. The active model, tensor, editor selection,
   // and canvas instance remain owned by the existing Studio/store.
   const [compactStudio,setCompactStudio]=useState(()=>window.innerWidth<1180);
@@ -154,6 +157,11 @@ function AppShell() {
     heightSource,
     setHeightSource,
     modifiedTensorNames,
+    hasUnsavedEdits,
+    unsavedEditSummary,
+    pendingDiscardAction,
+    cancelPendingDiscard,
+    confirmPendingDiscard,
     promotedDtypes,
     metadataState,
     journal,
@@ -195,13 +203,24 @@ function AppShell() {
     buildVerifiedExport,
     generateWmapSnapshot,
     loadWmapBytesStandalone,
+    addMissingShards,
   } = store;
 
   const openFiles = (files: FileList) => {
-    setWorkspaceTab('studio');
-    setCompactPanel(null);
-    void store.loadLocalFiles(files);
+    void store.loadLocalFiles(files, false, () => {
+      setWorkspaceTab('studio');
+      setCompactPanel(null);
+    });
   };
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedEdits]);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
@@ -402,11 +421,12 @@ function AppShell() {
         <InlineAlert
           severity="error"
           announceMode="none"
+          data-testid="model-error-banner"
           className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
-            <span className="truncate">{errorMessage}</span>
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="break-words leading-relaxed">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasRetryableLoad && (
@@ -422,6 +442,61 @@ function AppShell() {
               onClick={() => setErrorMessage(null)}
               aria-label="Dismiss error"
               className="text-[#FDA4AF] hover:text-[#F8FAFC] hover:bg-[#F43F5E]/20"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        </InlineAlert>
+      )}
+
+      {/* Persistent Model Warnings Banner */}
+      {model && model.warnings.length > 0 && dismissedWarningModelId !== model.id && (
+        <InlineAlert
+          severity="warning"
+          announceMode="none"
+          data-testid="model-warning-banner"
+          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              {model.warnings.map((warning, idx) => (
+                <div key={`${idx}-${warning}`} className="break-words leading-relaxed">
+                  {warning}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {model.missingShards && model.missingShards.length > 0 && (
+              <>
+                <input
+                  hidden
+                  ref={missingShardsInputRef}
+                  type="file"
+                  multiple
+                  accept=".safetensors,.json"
+                  data-testid="add-missing-shards-input"
+                  onChange={(event) => {
+                    const files = event.currentTarget.files;
+                    if (files?.length) void addMissingShards(files);
+                    event.currentTarget.value = '';
+                  }}
+                />
+                <ActionButton
+                  variant="warning"
+                  data-testid="btn-add-missing-shards"
+                  onClick={() => missingShardsInputRef.current?.click()}
+                  className="px-2.5 text-[11px]"
+                >
+                  Add Missing Shards
+                </ActionButton>
+              </>
+            )}
+            <IconButton
+              onClick={() => setDismissedWarningModelId(model.id)}
+              aria-label="Dismiss warning"
+              className="text-[#FDE68A] hover:text-[#F8FAFC] hover:bg-[#F59E0B]/20"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </IconButton>
@@ -795,7 +870,16 @@ function AppShell() {
               >
                 {/* Mixture of Experts 3D & Cross-Model Binary Transfer Workspace */}
                 {workspaceTab === 'moe' && (readOnlyLocalMoE?
-                  <LocalPhysicalMoEEntry model={model} onOpenFiles={store.loadLocalFiles} onReturn={()=>setWorkspaceTab('studio')}/> :
+                  <LocalPhysicalMoEEntry
+                    model={model}
+                    onOpenFiles={store.loadLocalFiles}
+                    onReturn={()=>setWorkspaceTab('studio')}
+                    onOpenTensorInStudio={(tensorName) => {
+                      selectTensor(tensorName);
+                      setWorkspaceTab('studio');
+                      setStudioLens('3d-model');
+                    }}
+                  /> :
                   <MoEWorkspace
                     store={store}
                     onOpenExport={() => setExportOpen(true)}
@@ -907,23 +991,56 @@ function AppShell() {
         </Suspense>
       )}
 
-      {/* Non-intrusive bottom-right Toast notification (announced via centralized LiveAnnouncer) */}
-      {toast && (
-        <div
-          data-testid="app-toast"
-          className={`fixed bottom-4 right-4 z-50 max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg ${
-            toast.kind ==='error'
-              ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
-              : toast.kind === 'warn'
-                ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
-                : toast.kind === 'success'
-                  ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
-                  : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]'
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
+      {/* Unsaved edits confirmation dialog for destructive model replacements */}
+      <UnsavedEditsDialog
+        isOpen={Boolean(pendingDiscardAction)}
+        actionDescription={pendingDiscardAction?.description ?? 'load another model'}
+        summary={unsavedEditSummary}
+        onCancel={cancelPendingDiscard}
+        onExportFirst={() => {
+          cancelPendingDiscard();
+          if (readOnlyLocalMoE) setWorkspaceTab('studio');
+          setExportOpen(true);
+        }}
+        onDiscardAndContinue={() => {
+          setExportOpen(false);
+          confirmPendingDiscard();
+        }}
+      />
+
+      {/* Non-intrusive Toast notification (top on mobile to clear byte grid, bottom-right on desktop; announced via LiveAnnouncer) */}
+      {toast && <AppToast toast={toast} />}
+    </div>
+  );
+}
+
+function AppToast({ toast }: { toast: { kind: 'info' | 'success' | 'warn' | 'error'; text: string } }) {
+  const [dismissed, setDismissed] = useState<typeof toast | null>(null);
+  if (dismissed === toast) return null;
+  const tone =
+    toast.kind === 'error'
+      ? 'bg-[#1F0E14] border-[#F43F5E]/60 text-[#FDA4AF]'
+      : toast.kind === 'warn'
+        ? 'bg-[#1D160A] border-[#F59E0B]/60 text-[#FDE68A]'
+        : toast.kind === 'success'
+          ? 'bg-[#0A1C16] border-[#10B981]/60 text-[#6EE7B7]'
+          : 'bg-[#0E131D] border-[#06B6D4]/50 text-[#E2E8F0]';
+
+  return (
+    <div
+      data-testid="app-toast"
+      className={`fixed top-14 inset-x-3 z-50 lg:top-auto lg:left-auto lg:bottom-4 lg:right-4 lg:max-w-md px-3.5 py-2 rounded border text-xs font-mono shadow-lg flex items-start justify-between gap-2 ${tone}`}
+    >
+      <span className="min-w-0 break-words">{toast.text}</span>
+      <button
+        type="button"
+        aria-label="Dismiss notification"
+        data-testid="app-toast-dismiss"
+        onClick={() => setDismissed(toast)}
+        className="shrink-0 p-0.5 rounded opacity-75 hover:opacity-100 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
     </div>
   );
 }

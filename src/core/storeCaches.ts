@@ -1,5 +1,6 @@
 import {
   detectModelFormatFromFile,
+  formatUnsupportedModelError,
   parseGGUF,
   parseGGUFStreaming,
   parseNpy,
@@ -229,6 +230,9 @@ export async function loadGradientFileModel(
   parseWmapFallback?: (buf: Uint8Array, name: string) => Promise<UnifiedModel>,
 ): Promise<UnifiedModel> {
   const fmt = await detectModelFormatFromFile(file);
+  if (fmt === 'unknown') {
+    throw new Error(formatUnsupportedModelError(file.name));
+  }
   if (fmt === 'gguf' && file.size > thresholdBytes) {
     return parseGGUFStreaming(createFileByteSource(file), file.name);
   }
@@ -239,8 +243,9 @@ export async function loadGradientFileModel(
   if (fmt === 'safetensors') return parseSafetensors(buf, file.name);
   if (fmt === 'npy') return parseNpy(buf, file.name);
   if (fmt === 'gguf') return parseGGUF(buf, file.name);
-  if (fmt === 'onnx' || !parseWmapFallback) return parseONNX(buf, file.name);
-  return parseWmapFallback(buf, file.name);
+  if (fmt === 'onnx') return parseONNX(buf, file.name);
+  if (fmt === 'wmap' && parseWmapFallback) return parseWmapFallback(buf, file.name);
+  throw new Error(formatUnsupportedModelError(file.name));
 }
 
 /**

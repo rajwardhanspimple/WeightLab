@@ -24,12 +24,17 @@ export type DemoModelId =
   | 'grad_dump_npy'
   | 'microllama_wmap';
 
+export const DEFAULT_STARTUP_DEMO_ID: DemoModelId = 'visionpatch_safetensors';
+
+export type DemoFixtureGroup = 'compact' | 'large' | 'live_hf';
+
 export interface DemoFixtureInfo {
   id: DemoModelId;
   fileName: string;
   label: string;
   format: string;
   summary: string;
+  group: DemoFixtureGroup;
   isMoE?: boolean;
   isLiveHf?: boolean;
   hfRepoId?: string;
@@ -44,6 +49,7 @@ const LIVE_HF_FIXTURES: DemoFixtureInfo[] = HF_LIVE_PRESETS.map((p) => ({
   label: p.label,
   format: 'Live HF',
   summary: p.summary,
+  group: 'live_hf',
   isMoE: true,
   isLiveHf: true,
   hfRepoId: p.repoId,
@@ -53,49 +59,14 @@ const LIVE_HF_FIXTURES: DemoFixtureInfo[] = HF_LIVE_PRESETS.map((p) => ({
 }));
 
 export const DEMO_FIXTURES: DemoFixtureInfo[] = [
+  // Compact offline fixtures (fast local editing & export)
   {
-    id: 'inkling_26b_nvfp4',
-    fileName: 'Inkling-2-Mini-26B-NVFP4.gguf',
-    label: 'Inkling-2-Mini 26B · NVFP4 (Offline Fixture)',
-    format: 'GGUF',
-    summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture in NVIDIA NVFP4 (435 tensors · 13.98 GB virtual stream)',
-  },
-  {
-    id: 'qwen4_35b_a3b_nvfp4',
-    fileName: 'Qwen4-35B-A3B-NVFP4.gguf',
-    label: 'Qwen4-35B-A3B · NVFP4 (Offline Fixture)',
-    format: 'GGUF',
-    summary: 'Offline synthetic 48-layer 128-expert Top-8 MoE demo fixture in NVFP4 for offline editing & cross-arch testing (579 tensors)',
-    isMoE: true,
-    moeSummaryBadge: '48L × 128E · Offline Demo',
-    moeExpertCount: 128,
-    moeArchTag: '48L MoE 128E · 896×2048',
-  },
-  {
-    id: 'bigllm_26b_stream',
-    fileName: 'Inkling-2-Mini-26B-Q4_K_M.gguf',
-    label: 'Inkling-2-Mini 26B · Q4_K_M (Offline Fixture)',
-    format: 'GGUF',
-    summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture in Q4_K_M (435 tensors · 15.72 GB virtual stream)',
-  },
-  {
-    id: 'bigllm_2b_stream',
-    fileName: 'Inkling-2-Mini-2B-Q4_K_M.gguf',
-    label: 'Inkling-2-Mini 2B · Q4_K_M (Offline Fixture)',
-    format: 'GGUF',
-    summary: 'Offline synthetic 24-layer 1.73B-param GQA demo fixture (219 tensors · 1.07 GB virtual stream)',
-  },
-  ...LIVE_HF_FIXTURES,
-  {
-    id: 'qwen4_35b_a3b_coder_nvfp4',
-    fileName: 'Qwen4-35B-A3B-Coder-NVFP4.gguf',
-    label: 'Qwen4-35B-A3B-Coder · NVFP4 (Offline Fixture)',
-    format: 'GGUF',
-    summary: 'Offline synthetic 48-layer 128-expert Top-8 NVFP4 MoE demo fixture with distinct expert binaries for offline transplant tests',
-    isMoE: true,
-    moeSummaryBadge: '48L × 128E · Offline Demo',
-    moeExpertCount: 128,
-    moeArchTag: '48L MoE 128E · 896×2048',
+    id: 'visionpatch_safetensors',
+    fileName: 'VisionPatch-Tiny.safetensors',
+    label: 'VisionPatch-Tiny (SafeTensors)',
+    format: 'SafeTensors',
+    summary: 'Compact ViT/MLP checkpoint with F16, BF16, and F32 tensors',
+    group: 'compact',
   },
   {
     id: 'microllama_gguf',
@@ -103,13 +74,7 @@ export const DEMO_FIXTURES: DemoFixtureInfo[] = [
     label: 'MicroLlama-4L (GGUF v3)',
     format: 'GGUF',
     summary: '4-layer Transformer mixing Q4_K, Q4_0, Q8_0, and F16 tensors',
-  },
-  {
-    id: 'visionpatch_safetensors',
-    fileName: 'VisionPatch-Tiny.safetensors',
-    label: 'VisionPatch-Tiny (SafeTensors)',
-    format: 'SafeTensors',
-    summary: 'Compact ViT/MLP checkpoint with F16, BF16, and F32 tensors',
+    group: 'compact',
   },
   {
     id: 'nanoclassifier_onnx',
@@ -117,6 +82,7 @@ export const DEMO_FIXTURES: DemoFixtureInfo[] = [
     label: 'NanoClassifier-MLP (ONNX)',
     format: 'ONNX',
     summary: 'Computation DAG (MatMul → Add → Relu → Softmax) with F32 initializers',
+    group: 'compact',
   },
   {
     id: 'grad_dump_npy',
@@ -124,6 +90,7 @@ export const DEMO_FIXTURES: DemoFixtureInfo[] = [
     label: 'Saved Gradient Array (.npy)',
     format: 'NPY',
     summary: 'Standalone 64×64 NumPy F32 gradient snapshot with structured spikes',
+    group: 'compact',
   },
   {
     id: 'microllama_wmap',
@@ -131,7 +98,59 @@ export const DEMO_FIXTURES: DemoFixtureInfo[] = [
     label: 'MicroLlama-4L Pattern (.wmap)',
     format: 'WMAP',
     summary: 'Standalone 3D topography snapshot with zero runnable weights',
+    group: 'compact',
   },
+  // Large virtual & MoE offline fixtures
+  {
+    id: 'qwen4_35b_a3b_nvfp4',
+    fileName: 'Qwen4-35B-A3B-NVFP4.gguf',
+    label: 'Qwen4-35B-A3B · NVFP4 (Offline Fixture)',
+    format: 'GGUF',
+    summary: 'Offline synthetic 48-layer 128-expert Top-8 MoE demo fixture in NVFP4 for offline editing & cross-arch testing (579 tensors)',
+    group: 'large',
+    isMoE: true,
+    moeSummaryBadge: '48L × 128E · Offline Demo',
+    moeExpertCount: 128,
+    moeArchTag: '48L MoE 128E · 896×2048',
+  },
+  {
+    id: 'qwen4_35b_a3b_coder_nvfp4',
+    fileName: 'Qwen4-35B-A3B-Coder-NVFP4.gguf',
+    label: 'Qwen4-35B-A3B-Coder · NVFP4 (Offline Fixture)',
+    format: 'GGUF',
+    summary: 'Offline synthetic 48-layer 128-expert Top-8 NVFP4 MoE demo fixture with distinct expert binaries for offline transplant tests',
+    group: 'large',
+    isMoE: true,
+    moeSummaryBadge: '48L × 128E · Offline Demo',
+    moeExpertCount: 128,
+    moeArchTag: '48L MoE 128E · 896×2048',
+  },
+  {
+    id: 'inkling_26b_nvfp4',
+    fileName: 'Inkling-2-Mini-26B-NVFP4.gguf',
+    label: 'Inkling-2-Mini 26B · NVFP4 (Offline Fixture)',
+    format: 'GGUF',
+    summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture in NVIDIA NVFP4 (435 tensors · 13.98 GB virtual stream)',
+    group: 'large',
+  },
+  {
+    id: 'bigllm_26b_stream',
+    fileName: 'Inkling-2-Mini-26B-Q4_K_M.gguf',
+    label: 'Inkling-2-Mini 26B · Q4_K_M (Offline Fixture)',
+    format: 'GGUF',
+    summary: 'Offline synthetic 48-layer 26.07B-param GQA demo fixture in Q4_K_M (435 tensors · 15.72 GB virtual stream)',
+    group: 'large',
+  },
+  {
+    id: 'bigllm_2b_stream',
+    fileName: 'Inkling-2-Mini-2B-Q4_K_M.gguf',
+    label: 'Inkling-2-Mini 2B · Q4_K_M (Offline Fixture)',
+    format: 'GGUF',
+    summary: 'Offline synthetic 24-layer 1.73B-param GQA demo fixture (219 tensors · 1.07 GB virtual stream)',
+    group: 'large',
+  },
+  // Optional Live Hugging Face presets (requires WEIGHTLAB_ENABLE_HF=1 on local server)
+  ...LIVE_HF_FIXTURES,
 ];
 
 function generateStructuredMatrix(rows: number, cols: number, seed: number, scale: number, spikeAmp = 0.0): Float32Array {
