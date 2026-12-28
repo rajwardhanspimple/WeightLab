@@ -90,6 +90,8 @@ const ArchitectureGraph = lazy(() =>
   import('./components/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
 );
 
+const Explore = lazy(() => import('./components/Explore'));
+
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
   { id: '3d-model', label: '3D Model', icon: Box },
@@ -103,6 +105,7 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
 
 function AppShell() {
   const store = useWeightLabStore();
+  const [advanced, setAdvanced] = useState(false);
   const lensTabs = useTabGroup();
   const { announce, resetThrottle } = useLiveAnnouncerControls();
   const wasLoadingRef = useRef(false);
@@ -244,7 +247,7 @@ function AppShell() {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
-  const compactDrawerOpen = workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
+  const compactDrawerOpen = advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
 
   useEffect(() => {
     const prevPanel = prevCompactPanelRef.current;
@@ -364,10 +367,13 @@ function AppShell() {
 
   const focusTensorSearch = useCallback(() => {
     const inputEl = tensorSearchInputRef.current;
-    if (workspaceTab === 'studio' && visibleLeft && inputEl) {
+    if (advanced && workspaceTab === 'studio' && visibleLeft && inputEl) {
       inputEl.focus();
       inputEl.select();
       return;
+    }
+    if (!advanced) {
+      setAdvanced(true);
     }
     if (workspaceTab !== 'studio') {
       setWorkspaceTab('studio');
@@ -384,7 +390,7 @@ function AppShell() {
         tensorSearchInputRef.current?.select();
       });
     });
-  }, [workspaceTab, visibleLeft, setWorkspaceTab, compactStudio]);
+  }, [advanced, workspaceTab, visibleLeft, setWorkspaceTab, compactStudio]);
 
   const openExportModal = useCallback(() => {
     if (!readOnlyLocalMoE && model) {
@@ -424,8 +430,10 @@ function AppShell() {
           focusTensorSearch();
           break;
         case 'open-files':
-          e.preventDefault();
-          triggerOpenFiles();
+          if (advanced) {
+            e.preventDefault();
+            triggerOpenFiles();
+          }
           break;
         case 'open-export':
           e.preventDefault();
@@ -433,39 +441,51 @@ function AppShell() {
           break;
         case 'workspace-studio':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('studio');
           break;
         case 'workspace-moe':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('moe');
           break;
         case 'workspace-gradients':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('gradients');
           break;
         case 'workspace-ablation':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('ablation');
           break;
         case 'workspace-diff':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('diff');
           break;
         case 'workspace-metadata':
           e.preventDefault();
+          setAdvanced(true);
           setWorkspaceTab('metadata');
           break;
         case 'toggle-explorer':
-          e.preventDefault();
-          togglePane('left');
+          if (advanced) {
+            e.preventDefault();
+            togglePane('left');
+          }
           break;
         case 'toggle-inspector':
-          e.preventDefault();
-          togglePane('right');
+          if (advanced) {
+            e.preventDefault();
+            togglePane('right');
+          }
           break;
         case 'toggle-canvas-focus':
-          e.preventDefault();
-          setCanvasFocus((v) => !v);
+          if (advanced) {
+            e.preventDefault();
+            setCanvasFocus((v) => !v);
+          }
           break;
         case 'undo':
           if (journal.length > 0) {
@@ -480,7 +500,7 @@ function AppShell() {
           }
           break;
         case 'close-overlay':
-          if (workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null) {
+          if (advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null) {
             e.preventDefault();
             setCompactPanel(null);
           }
@@ -490,6 +510,7 @@ function AppShell() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    advanced,
     readOnlyLocalMoE,
     paletteOpen,
     workspaceTab,
@@ -508,7 +529,7 @@ function AppShell() {
 
   const skipTargets: SkipLinkTarget[] = [
     { id: 'main-content', label: 'Skip to main content' },
-    ...(workspaceTab === 'studio' && !loadingMessage && model
+    ...(advanced && workspaceTab === 'studio' && !loadingMessage && model
       ? [
           { id: 'studio-canvas', label: 'Skip to visualization canvas' },
           ...(visibleRight ? [{ id: 'studio-inspector', label: 'Skip to tensor inspector' }] : []),
@@ -519,8 +540,13 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
-      {/* Strict 3-zone Top Navigation Bar */}
-      <TopBar
+      {advanced && <TopBar
+        onExplore={() => {
+          setWorkspaceTab('studio');
+          setEditing3DTensorName(null);
+          setCompactPanel(null);
+          setAdvanced(false);
+        }}
         activeTab={workspaceTab}
         onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
@@ -531,7 +557,7 @@ function AppShell() {
         editCount={journal.length}
         isHighContrast={isHighContrast}
         onToggleContrast={toggleContrastMode}
-      />
+      />}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -539,7 +565,7 @@ function AppShell() {
           severity="error"
           announceMode="none"
           data-testid="model-error-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
@@ -572,7 +598,7 @@ function AppShell() {
           severity="warning"
           announceMode="none"
           data-testid="model-warning-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
@@ -623,11 +649,13 @@ function AppShell() {
 
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
-        {loadingMessage || !model ? (
+        {!model && !loadingMessage ? (
+          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo('visionpatch_safetensors')}>Retry sample model</button>
+        ) : loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
+                <span className="text-xs font-semibold text-[#F8FAFC]">Opening model</span>
                 {loadingPercent !== null && (
                   <span className="text-xs font-mono tabular-nums text-[#22D3EE]">{loadingPercent}%</span>
                 )}
@@ -647,7 +675,7 @@ function AppShell() {
               />
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-[#94A3B8]">
-                  Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
+                  Large files can take a little longer to open.
                 </span>
                 {model && (
                   <button
@@ -661,6 +689,11 @@ function AppShell() {
               </div>
             </div>
           </div>
+        ) : !advanced ? (
+          <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
+            <Explore key={model.id} store={store} onStudio={() => setAdvanced(true)}
+              onOpen={openFiles} onExport={() => setExportOpen(true)} />
+          </Suspense>
         ) : (
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
@@ -1091,6 +1124,7 @@ function AppShell() {
       {model && exportOpen && !readOnlyLocalMoE && (
         <Suspense fallback={null}>
           <ExportVerifyModal
+            simple={!advanced && !model.isReadOnly && model.format !== 'moex' && model.format !== 'wmap'}
             key={model.id}
             isOpen={exportOpen}
             onClose={() => setExportOpen(false)}
@@ -1121,7 +1155,10 @@ function AppShell() {
             canvasFocus={canvasFocus}
             canUndo={journal.length > 0}
             canRedo={redoStack.length > 0}
-            onSelectTab={setWorkspaceTab}
+            onSelectTab={(tab) => {
+              setAdvanced(true);
+              setWorkspaceTab(tab);
+            }}
             onOpenFiles={triggerOpenFiles}
             onOpenExport={openExportModal}
             onToggleContrast={toggleContrastMode}

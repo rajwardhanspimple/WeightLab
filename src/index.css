@@ -229,7 +229,7 @@
   cursor:pointer;
   white-space:nowrap;
 }
-.wl-header > div > :is([data-testid=shortcut-help-trigger],[data-testid=contrast-mode-toggle],[data-testid=native-handoff]),
+.wl-header > div > button[data-testid]:not([data-testid=btn-open-export]),
 .wl-tools > button,.wl-history button { width:32px; padding:0; background:none; color:var(--wl-muted); border-color:transparent; }
 .wl-header > div > :is([data-testid=contrast-mode-toggle],[data-testid=native-handoff]) span { display:none; }
 .wl-header > div > button:hover,.wl-tools > button:hover,.wl-history button:enabled:hover { color:white; background:#26354c; }
