@@ -38,6 +38,16 @@ export type { Fp4ScaleSearchOptions, ScaleSearchTier };
 export type ScaleSearchOptions = Fp4ScaleSearchOptions;
 
 export type MoEProjectionKey = 'gate' | 'up' | 'down' | 'router';
+export type MoESharedRoleKey =
+  | 'shared_gate_projection'
+  | 'shared_up'
+  | 'shared_down'
+  | 'shared_router_gate';
+
+export interface MoESharedExpertTensor {
+  role: MoESharedRoleKey;
+  tensor: TensorRecord;
+}
 export type MoEExpertStatus = 'edited' | 'pasted' | 'ablated' | 'cross_arch_mixed';
 export type MoELayoutMode = 'stack' | 'cylinder' | 'layer-focus';
 export type MoEColorMode = 'router' | 'health' | 'edits' | 'rms';
@@ -143,6 +153,7 @@ export interface MoELayerRecord {
   perExpertGateTensors?: Map<number, TensorRecord>;
   perExpertUpTensors?: Map<number, TensorRecord>;
   perExpertDownTensors?: Map<number, TensorRecord>;
+  sharedExpertTensors?: MoESharedExpertTensor[];
   expertGateShape: [number, number];
   expertUpShape: [number, number];
   expertDownShape: [number, number];
@@ -239,6 +250,10 @@ export interface MoE3DSceneData {
   changedExpertCount: number;
   routerHubPositions: Float32Array;
   routerHubLayers: Int32Array;
+  sharedPillarPositions: Float32Array;
+  sharedPillarLayers: Int32Array;
+  sharedPillarRoles: MoESharedRoleKey[];
+  sharedPillarTensors: TensorRecord[];
   routeLinePositions: Float32Array;
   routeLineColors: Float32Array;
   /** Maps makeExpertIdKey(layerIndex, expertIndex) -> instanced mesh index */
@@ -348,6 +363,7 @@ export function extractMoEArchitecture(
       perExpertGateTensors: Map<number, TensorRecord>;
       perExpertUpTensors: Map<number, TensorRecord>;
       perExpertDownTensors: Map<number, TensorRecord>;
+      sharedExpertTensors: MoESharedExpertTensor[];
     }
   >();
 
@@ -358,6 +374,7 @@ export function extractMoEArchitecture(
         perExpertGateTensors: new Map(),
         perExpertUpTensors: new Map(),
         perExpertDownTensors: new Map(),
+        sharedExpertTensors: [],
       };
       layerMap.set(layerIdx, entry);
     }
@@ -372,6 +389,26 @@ export function extractMoEArchitecture(
     // Skip quantization scale sidecars so they never shadow actual weight matrices
     if (/(?:weight_scale|input_scale|_scale_2|_scale_inv|\.scale)$/i.test(t.name)) continue;
     const l = ensureLayer(t.layerIndex);
+
+    // Always-active shared expert tensors (never counted as routed slots)
+    if (/shared_expert_gate(?:\.weight)?$/i.test(t.name)) {
+      l.sharedExpertTensors.push({ role: 'shared_router_gate', tensor: t });
+      continue;
+    }
+    const sharedProjMatch = t.name.match(
+      /(?:shared_experts?\.(gate|up|down)_proj|ffn_(gate|up|down)_shexp)(?:\.weight)?$/i,
+    );
+    if (sharedProjMatch) {
+      const token = (sharedProjMatch[1] ?? sharedProjMatch[2] ?? '').toLowerCase();
+      const role: MoESharedRoleKey =
+        token === 'gate'
+          ? 'shared_gate_projection'
+          : token === 'up'
+            ? 'shared_up'
+            : 'shared_down';
+      l.sharedExpertTensors.push({ role, tensor: t });
+      continue;
+    }
 
     // Packed 3D expert tensors (GGUF *_exps, HF experts.*, ERGO feed_forward.{up,down}_proj)
     if (
@@ -611,6 +648,7 @@ export function extractMoEArchitecture(
       perExpertGateTensors: entry.perExpertGateTensors.size > 0 ? entry.perExpertGateTensors : undefined,
       perExpertUpTensors: entry.perExpertUpTensors.size > 0 ? entry.perExpertUpTensors : undefined,
       perExpertDownTensors: entry.perExpertDownTensors.size > 0 ? entry.perExpertDownTensors : undefined,
+      sharedExpertTensors: entry.sharedExpertTensors.length > 0 ? entry.sharedExpertTensors : undefined,
       expertGateShape: toPair(gateRange.sliceShape),
       expertUpShape: toPair(upRange.sliceShape),
       expertDownShape: toPair(downRange.sliceShape),
@@ -1744,6 +1782,10 @@ export function buildMoE3DSceneData(
 
   const beaconPosList: number[] = [];
   const beaconColList: number[] = [];
+  const sharedPosList: number[] = [];
+  const sharedLayerList: number[] = [];
+  const sharedRoleList: MoESharedRoleKey[] = [];
+  const sharedTensorList: TensorRecord[] = [];
 
   let minX = Infinity,
     minY = Infinity,
@@ -1810,6 +1852,26 @@ export function buildMoE3DSceneData(
     layerHubLookup.set(layer.layerIndex, li);
     layerBaseY.set(layer.layerIndex, y);
     expandBounds(hubX, hubY, hubZ);
+
+    // Emit distinct central core pillars for always-active shared experts (slot === null)
+    const sharedList = layer.sharedExpertTensors ?? [];
+    if (sharedList.length > 0) {
+      const nShared = sharedList.length;
+      const coreBaseX = layoutMode === 'stack' ? hubX - 1.55 : 0;
+      const coreBaseZ = 0;
+      const coreR = nShared === 1 ? 0 : layoutMode === 'layer-focus' ? 1.55 : 0.72;
+      for (let si = 0; si < nShared; si++) {
+        const ang = (si / nShared) * Math.PI * 2 - Math.PI / 4;
+        const sxPos = coreBaseX + Math.cos(ang) * coreR;
+        const syPos = y + (layoutMode === 'layer-focus' ? 0.92 : 0.52);
+        const szPos = coreBaseZ + Math.sin(ang) * coreR;
+        sharedPosList.push(sxPos, syPos, szPos);
+        sharedLayerList.push(layer.layerIndex);
+        sharedRoleList.push(sharedList[si].role);
+        sharedTensorList.push(sharedList[si].tensor);
+        expandBounds(sxPos, syPos, szPos);
+      }
+    }
 
     const layerActiveInstances: number[] = [];
 
@@ -2039,6 +2101,10 @@ export function buildMoE3DSceneData(
     changedExpertCount: beaconPosList.length / 3,
     routerHubPositions,
     routerHubLayers,
+    sharedPillarPositions: new Float32Array(sharedPosList),
+    sharedPillarLayers: Int32Array.from(sharedLayerList),
+    sharedPillarRoles: sharedRoleList,
+    sharedPillarTensors: sharedTensorList,
     routeLinePositions: routing.positions,
     routeLineColors: routing.colors,
     expertInstanceLookup,
