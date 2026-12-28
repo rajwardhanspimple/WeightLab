@@ -1,6 +1,7 @@
 #pragma once
 #include <QtCore>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <functional>
 namespace wl {
@@ -19,7 +20,8 @@ struct LayerSummary {
     QMap<QString,int> roleCounts;
 };
 using Progress=std::function<bool(const QString&,U64,U64)>;
-struct ShardFile {QString name,path,headerHash;U64 bytes=0,headerBytes=0;qint64 modifiedMs=0;QString canonicalPath;mutable bool headerVerified=false;};
+enum class SampleVerifyMode { CachedStat, FullRehash };
+struct ShardFile {QString name,path,headerHash;U64 bytes=0,headerBytes=0;qint64 modifiedMs=0,metadataChangeMs=std::numeric_limits<qint64>::min();bool verifiedMetadata=false;};
 struct Model {
     QVector<ShardFile> shards;
     U64 indexBytes=0;
@@ -30,25 +32,24 @@ struct Model {
     QMap<QString,int> roleCounts;
     U64 fileBytes=0, storageBytes=0, elements=0;
     bool verifiedArchive=false,expertInterchange=false,stale=false,readOnlySourceShard=false,derivedOperator=false,kimiLatentCapsule=false,kimiResidualWrapper=false,kimiMixture=false;
-    mutable bool metadataVerified=false,archiveChunksVerified=false;
+    mutable bool verifiedMetadata=false,verifiedArchiveChunks=false;
     U64 headerBytes=0;
     QString headerHash, conversionParent;
-    qint64 modifiedMs=0;
+    qint64 modifiedMs=0, metadataChangeMs=std::numeric_limits<qint64>::min();
     QString manifestHash;
     QJsonObject archiveManifest;
     QMap<int,QString> scopedLabels;
     QString groupLabel(int key)const;
-    void clearVerificationState()const{metadataVerified=false;archiveChunksVerified=false;for(const auto&s:shards)s.headerVerified=false;}
+    void clearVerificationCache()const{verifiedMetadata=false;verifiedArchiveChunks=false;}
     bool canProbe()const{return verifiedArchive&&!stale&&archiveManifest.value("source").toObject().value("precision").toString()!="NVFP4";}
     bool editableCheckpoint()const{return format=="SafeTensors"&&!expertInterchange&&!stale&&!readOnlySourceShard;}
     void index();
 };
-enum class SampleVerification { CachedStat, FullRehash };
 struct Sample {
     QVector<double> values; // bounded exact contiguous prefix of decoded scalar weights
     QString description;
     bool rawBytes=false;
-    bool fullVerified=false;
+    bool rehashed=false;
     int nonFinite=0;
 };
 struct Binding {
@@ -105,7 +106,7 @@ EvidenceReport readEvidence(const QString&path);
 void classifyTensor(Tensor& tensor);
 QStringList roleOrder();
 Model loadModel(const QString &path,const Progress& progress={});
-Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={},SampleVerification verify=SampleVerification::CachedStat);
+Sample sample(const Model &m, int tensor, int limit=768,const Progress&progress={},SampleVerifyMode mode=SampleVerifyMode::CachedStat);
 Binding readBinding(const QString &path);
 bool knownRoutedBase(const Model&);
 QVector<int> parseReplayTokens(const QString&);

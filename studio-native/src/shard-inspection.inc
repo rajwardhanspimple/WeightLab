@@ -18,10 +18,11 @@ Model readShardedModel(const QString&path,const Progress&progress){
     require(parsed["weight_map"].isObject(),"Missing weight_map object");
     const auto weights=parsed["weight_map"].toObject();require(!weights.isEmpty()&&U64(weights.size())<=MaxTensorCount,"Index tensor count outside inspection budget");
     const auto metadata=parsed.value("metadata");require(metadata.isUndefined()||metadata.isObject(),"Invalid index metadata");
-    Model set;set.path=QFileInfo(path).absoluteFilePath();set.canonicalPath=QFileInfo(path).canonicalFilePath();set.filename=QFileInfo(path).fileName();
+    Model set;set.path=QFileInfo(path).absoluteFilePath();set.canonicalPath=canonicalFilePathOrAbs(path);set.filename=QFileInfo(path).fileName();
     set.format="SafeTensors set";set.architecture="Local sharded topology";set.provenance="Local index + shard headers · no runtime inference";
     set.indexBytes=U64(n);set.headerHash=digest(buf);set.headerBytes=U64(n);set.fileBytes=U64(n);
     set.modifiedMs=index.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();
+    set.metadataChangeMs=fileMetadataChangeMs(index);
     QMap<QString,QSet<QString>> membership;QSet<QString>folded;
     for(auto it=weights.constBegin();it!=weights.constEnd();++it){
         require(!it.key().isEmpty()&&it.key()!="__metadata__"&&it.value().isString(),"Invalid indexed tensor or shard name");
@@ -41,7 +42,7 @@ Model readShardedModel(const QString&path,const Progress&progress){
         combinedHeaders+=h+8;auto m=readModelOpen(f,p,progress);
         require(m.format=="SafeTensors"&&m.headerBytes==h+8,"Index member is not an unmodified SafeTensors shard");
         require(m.tensors.size()==it.value().size(),"Index membership count differs for "+it.key());
-        int idx=set.shards.size();set.shards.append({it.key(),p,m.headerHash,m.fileBytes,m.headerBytes,m.modifiedMs,p,true});
+        int idx=set.shards.size();set.shards.append({it.key(),p,m.headerHash,m.fileBytes,m.headerBytes,m.modifiedMs,m.metadataChangeMs,m.verifiedMetadata});
         set.fileBytes=add(set.fileBytes,m.fileBytes,"total shard file sizes");
         for(auto&t:m.tensors){require(it.value().contains(t.name),"Tensor is missing or assigned to a different shard: "+t.name);
             t.shard=idx;set.tensors.append(std::move(t));}
@@ -50,8 +51,8 @@ Model readShardedModel(const QString&path,const Progress&progress){
     set.index();require(set.tensors.size()==weights.size(),"Incomplete tensor index");
     auto total=metadata.toObject().value("total_size");
     if(!total.isUndefined())require(integer(total,0,MaxExactJson,"total_size")==set.storageBytes,"Index total_size disagrees with stored tensor bytes");
-    require(U64(index.size())==set.indexBytes&&index.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==set.modifiedMs&&hashSegment(index,0,set.indexBytes,nullptr,nullptr,progress,"Rechecking local index")==set.headerHash,"Index changed during inspection");
-    set.metadataVerified=true;
+    require(U64(index.size())==set.indexBytes&&index.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==set.modifiedMs&&fileMetadataChangeMs(index)==set.metadataChangeMs&&hashSegment(index,0,set.indexBytes,nullptr,nullptr,progress,"Rechecking local index")==set.headerHash,"Index changed during inspection");
+    set.verifiedMetadata=true;
     return set;
 }
 }

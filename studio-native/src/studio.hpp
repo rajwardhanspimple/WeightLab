@@ -112,9 +112,9 @@ public:
     explicit MainWindow(QWidget*parent=nullptr);
     ~MainWindow() override;
     void openModelAsync(const QString&,std::function<void(bool)> done={});
-    void openBindingAsync(const QString &path,std::function<void(bool)> done={},bool dialog=false);
-    void saveArchiveAsync(const QString &path,int slot,std::function<void(bool)> done={},bool dialog=false);
-    void verifySelectedSample(std::function<void(bool)> done={});
+    void openBindingAsync(const QString& path,bool dialog=true,std::function<void(bool)> done={});
+    void saveArchiveAsync(const QString& path,int slot,bool dialog=true,std::function<void(bool)> done={});
+    void verifySelectedSample();
     bool inspectorNoOverlap()const;
     bool openModel(const QString &path,bool dialog=true);
     bool openBinding(const QString &path,bool dialog=true);
@@ -124,7 +124,6 @@ public:
     void selectTensor(int index);
     void selectPage(int delta);
     const Model* model()const{return model_.get();}
-    const Binding* binding()const{return binding_.get();}
     int selectedLayer()const{return selectedLayer_;}
     int selectedTensor()const{return selectedTensor_;}
     AtlasViewport* viewport()const{return viewport_;}
@@ -132,6 +131,7 @@ public:
     QLineEdit* search()const{return search_;}
     QString lastError()const{return error_;}
     bool samplePending()const{return !sampleThreads_.isEmpty();}
+    bool jobPending()const{return jobThread_!=nullptr;}
     void setFixtureBadge(bool value);
 protected:
     void closeEvent(QCloseEvent*)override;

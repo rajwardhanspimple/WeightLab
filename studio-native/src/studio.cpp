@@ -363,7 +363,7 @@ void MainWindow::build(){
     auto*right=new QFrame;inspectorPanel_=right;right->setObjectName("panel");right->setMinimumWidth(265);right->setMaximumWidth(430);auto*outerRight=new QVBoxLayout(right);outerRight->setContentsMargins(5,5,5,5);outerRight->setSpacing(0);auto*scroll=new InspectorScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setAccessibleName("Scrollable selection inspector");inspectorContent_=new QWidget;auto*rl=new QVBoxLayout(inspectorContent_);rl->setContentsMargins(7,7,7,7);rl->setSpacing(8);rl->setSizeConstraint(QLayout::SetNoConstraint);scroll->setInspector(inspectorContent_);outerRight->addWidget(scroll);
     rl->addWidget(label("03 / INSPECT","eyebrow"));inspectorTitle_=label("Selection inspector","section");inspectorTitle_->setWordWrap(true);inspectorTitle_->setTextFormat(Qt::PlainText);inspectorTitle_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);rl->addWidget(inspectorTitle_);selectionTag_=label("NO SELECTION","neutralBadge");rl->addWidget(selectionTag_);inspectorInfo_=label("Select a layer or tensor to view its verified file metadata.","muted");inspectorInfo_->setWordWrap(true);rl->addWidget(inspectorInfo_);
     properties_=new QTableWidget(0,2);properties_->setAccessibleName("Selected tensor properties");properties_->setHorizontalHeaderLabels({"PROPERTY","VALUE"});properties_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);properties_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);properties_->verticalHeader()->setVisible(false);properties_->setEditTriggers(QAbstractItemView::NoEditTriggers);properties_->setShowGrid(false);properties_->setAlternatingRowColors(true);properties_->setMinimumHeight(138);properties_->setMaximumHeight(225);properties_->setWordWrap(false);rl->addWidget(properties_);
-    rl->addWidget(label("Weight sample","section"));heatmap_=new Heatmap;rl->addWidget(heatmap_);sampleText_=label("Read-only bytes, never fabricated values.","small");sampleText_->setWordWrap(true);rl->addWidget(sampleText_);verifySampleButton_=button("Verify && sample chunk");verifySampleButton_->setAccessibleName("Verify & sample chunk");verifySampleButton_->setVisible(false);connect(verifySampleButton_,&QPushButton::clicked,this,[this]{verifySelectedSample();});rl->addWidget(verifySampleButton_);
+    rl->addWidget(label("Weight sample","section"));heatmap_=new Heatmap;rl->addWidget(heatmap_);sampleText_=label("Read-only bytes, never fabricated values.","small");sampleText_->setWordWrap(true);rl->addWidget(sampleText_);verifySampleButton_=button("Verify && sample chunk");verifySampleButton_->setAccessibleName("Verify and sample chunk");verifySampleButton_->setVisible(false);connect(verifySampleButton_,&QPushButton::clicked,this,[this]{verifySelectedSample();});rl->addWidget(verifySampleButton_);
     rawValues_=new QListWidget;rawValues_->setAccessibleName("First selected tensor values");rawValues_->setFont(uiFont(9,QFont::Normal,true));rawValues_->setMinimumHeight(55);rawValues_->setMaximumHeight(105);rl->addWidget(rawValues_,1);rl->addWidget(line());rl->addWidget(label("FILE & EXPERT OPERATIONS","eyebrow"));bindingText_=label("Load a trusted binding v2 to enable expert export.","small");bindingText_->setWordWrap(true);rl->addWidget(bindingText_);expertOrbit_=button("Explore bound expert orbit…");expertOrbit_->setAccessibleName("Explore bound expert orbit");expertOrbit_->hide();connect(expertOrbit_,&QPushButton::clicked,this,[this]{chooseExpertOrbit();});rl->addWidget(expertOrbit_);probe_=button("Probe expert response…");probe_->setAccessibleName("Probe isolated expert response");probe_->hide();connect(probe_,&QPushButton::clicked,this,[this]{chooseProbe();});rl->addWidget(probe_);widthStudy_=button("Study narrower expert…");widthStudy_->setAccessibleName("Study narrower expert width");widthStudy_->hide();connect(widthStudy_,&QPushButton::clicked,this,[this]{chooseWidthStudy();});rl->addWidget(widthStudy_);interchange_=button("Save standalone expert tensors…");interchange_->setAccessibleName("Portable expert interchange");interchange_->hide();connect(interchange_,&QPushButton::clicked,this,[this]{chooseInterchange();});rl->addWidget(interchange_);quantLens_=button("Inspect quantized weights…");quantLens_->setAccessibleName("Inspect verified NVFP4 weights");quantLens_->hide();connect(quantLens_,&QPushButton::clicked,this,[this]{chooseQuantLens();});rl->addWidget(quantLens_);routedStudy_=button("Compare routed responses…");routedStudy_->setAccessibleName("Compare pinned Granite routed responses");routedStudy_->setToolTip("Read-only diagnosis of the archived Granite Base/Instruct layer on explicit vectors.");routedStudy_->hide();connect(routedStudy_,&QPushButton::clicked,this,[this]{chooseRoutedStudy();});rl->addWidget(routedStudy_);causalReplay_=button("Replay causal block…");causalReplay_->setAccessibleName("Replay first Granite decoder block");causalReplay_->hide();connect(causalReplay_,&QPushButton::clicked,this,[this]{chooseCausalReplay();});rl->addWidget(causalReplay_);tokenScore_=button("Score original token sequence…");tokenScore_->setAccessibleName("Score original Granite token sequence");tokenScore_->hide();connect(tokenScore_,&QPushButton::clicked,this,[this]{chooseTokenScore();});rl->addWidget(tokenScore_);materialize_=button("Combine local shards…");materialize_->setAccessibleName("Combine local shard set into a new checkpoint");materialize_->setToolTip("Copy all indexed tensors to one new SafeTensors file and verify every byte. No new binding is created.");materialize_->hide();connect(materialize_,&QPushButton::clicked,this,[this]{chooseMaterialization();});rl->addWidget(materialize_);olmoeCoverage_=button("Inspect shard coverage…");olmoeCoverage_->setAccessibleName("Inspect verified OLMoE storage coverage");rl->addWidget(olmoeCoverage_);connect(olmoeCoverage_,&QPushButton::clicked,this,&MainWindow::chooseOlmoeCoverage);olmoeExport_=button("Export from verified OLMoE shard…");olmoeExport_->setAccessibleName("Export from OLMoE source shard");rl->addWidget(olmoeExport_);connect(olmoeExport_,&QPushButton::clicked,this,&MainWindow::chooseOlmoeExport);granitePreset_=button("Verify known Granite profile…");granitePreset_->setAccessibleName("Verify known IBM Granite profile");granitePreset_->setToolTip("Match the full file against IBM's pinned public SHA-256; names or lengths alone are insufficient");granitePreset_->hide();connect(granitePreset_,&QPushButton::clicked,this,[this]{chooseGranitePreset();});rl->addWidget(granitePreset_);routerButton_=button("Exchange router + expert slots…");routerButton_->setAccessibleName("Exchange router and expert slots");routerButton_->setToolTip("Reindex two expert IDs and their matching router rows together, in a new checkpoint only");connect(routerButton_,&QPushButton::clicked,this,[this]{chooseReindex();});rl->addWidget(routerButton_);redirect_=button("Redirect router traffic only…");redirect_->setAccessibleName("Redirect router traffic without moving experts");redirect_->hide();connect(redirect_,&QPushButton::clicked,this,[this]{chooseReindex(true);});rl->addWidget(redirect_);transferButton_=button("Compare incoming expert…");transferButton_->setAccessibleName("Compare incoming expert");transferButton_->setToolTip("Review an incoming MOEX archive against this bound target before staging a new file");connect(transferButton_,&QPushButton::clicked,this,[this]{chooseTransfer();});rl->addWidget(transferButton_);split->addWidget(right);
     split->setStretchFactor(0,0);split->setStretchFactor(1,1);split->setStretchFactor(2,0);split->setSizes({264,790,338});
     explorerPanel_->installEventFilter(this);inspectorPanel_->installEventFilter(this);connect(split,&QSplitter::splitterMoved,this,[this](int,int){rememberWideSplit();});
@@ -423,12 +423,9 @@ void MainWindow::runJob(const QString&title,std::function<void(const Progress&)>
     auto*dialog=new QProgressDialog(title,"Cancel",0,1000,this);dialog->setWindowTitle("WeightLab · local operation");dialog->setWindowModality(Qt::WindowModal);dialog->setAutoClose(false);dialog->setAutoReset(false);dialog->setMinimumDuration(0);dialog->setValue(0);dialog->setAccessibleName("Local operation progress");dialog->show();
     connect(dialog,&QProgressDialog::canceled,this,[cancel]{cancel->store(true);});
     auto failure=std::make_shared<QString>();QPointer<QProgressDialog> guard(dialog);
-    IoMetrics* inheritedMetrics=currentIoMetrics();
-    auto*thread=QThread::create([this,guard,cancel,failure,inheritedMetrics,work=std::move(work)](){
-      struct MetricsGuard{
-        explicit MetricsGuard(IoMetrics*m){if(m)setIoMetrics(m);}
-        ~MetricsGuard(){setIoMetrics(nullptr);}
-      } metricsGuard(inheritedMetrics);
+    IoMetrics* metrics=ioMetrics();
+    auto*thread=QThread::create([this,guard,cancel,failure,metrics,work=std::move(work)](){
+      struct MetricsGuard{explicit MetricsGuard(IoMetrics*m){setIoMetrics(m);}~MetricsGuard(){setIoMetrics(nullptr);}} metricsGuard(metrics);
       QElapsedTimer elapsed;elapsed.start();
       Progress progress=[this,guard,cancel,&elapsed](const QString&stage,U64 done,U64 total){
         if(cancel->load())return false;
@@ -446,45 +443,45 @@ void MainWindow::openModelAsync(const QString&path,std::function<void(bool)>done
     auto next=std::make_shared<std::unique_ptr<Model>>();
     runJob("Opening local checkpoint…",[next,path](const Progress&p){*next=std::make_unique<Model>(loadModel(path,p));},[this,next,done=std::move(done)](const QString&e){bool ok=e.isEmpty()&&bool(*next);if(ok)installModel(std::move(*next));else fail(e.isEmpty()?"Open canceled":e,false);if(done)done(ok);});
 }
-void MainWindow::openBindingAsync(const QString&path,std::function<void(bool)> done,bool dialog){
+void MainWindow::openBindingAsync(const QString&path,bool dialog,std::function<void(bool)>done){
     if(!model_||!model_->editableCheckpoint()){fail("Open a full single-file checkpoint, not a standalone expert interchange",dialog);if(done)done(false);return;}
     if(jobThread_){fail("Another file operation is active.",dialog);if(done)done(false);return;}
-    auto next=std::make_shared<std::unique_ptr<Binding>>();const QString source=model_->path;
     footer_->setText("Verifying binding against checkpoint SHA-256…");
-    runJob("Verifying binding…",[next,path,source](const Progress&progress){auto b=std::make_unique<Binding>(readBinding(path));require(hashFile(source,progress)==b->sha,"Binding does not match checkpoint bytes");*next=std::move(b);},
-      [this,next,dialog,done=std::move(done)](const QString&e){
-        const bool ok=e.isEmpty()&&bool(*next);
-        if(ok){binding_=std::move(*next);error_.clear();updateStatus();footer_->setText("Binding digest verified · exact export validates full operator layout");}
-        else if(e=="Cancelled"){error_=e;footer_->setText("Binding verification canceled");}
-        else fail(e.isEmpty()?"Binding verification canceled":e,dialog);
-        if(done)done(ok);
-      });
+    auto next=std::make_shared<std::unique_ptr<Binding>>();const QString source=model_->path;
+    runJob("Verifying binding…",[next,path,source](const Progress&progress){
+      auto candidate=std::make_unique<Binding>(readBinding(path));
+      require(hashFile(source,progress)==candidate->sha,"Binding does not match checkpoint bytes");
+      *next=std::move(candidate);
+    },[this,next,source,dialog,done=std::move(done)](const QString&e){
+      if(!e.isEmpty()||!*next){fail(e.isEmpty()?"Binding canceled":e,dialog);if(done)done(false);return;}
+      if(!model_||model_->path!=source||!model_->editableCheckpoint()){fail("Checkpoint changed while verifying binding",dialog);if(done)done(false);return;}
+      binding_=std::move(*next);error_.clear();updateStatus();footer_->setText("Binding digest verified · exact export validates full operator layout");
+      if(done)done(true);
+    });
 }
-void MainWindow::saveArchiveAsync(const QString&path,int slot,std::function<void(bool)> done,bool dialog){
+void MainWindow::saveArchiveAsync(const QString&path,int slot,bool dialog,std::function<void(bool)>done){
     if(!model_||!binding_){fail("Load matching checkpoint and binding first",dialog);if(done)done(false);return;}
     if(jobThread_){fail("Another file operation is active.",dialog);if(done)done(false);return;}
-    auto model=std::make_shared<Model>(*model_);auto binding=std::make_shared<Binding>(*binding_);auto result=std::make_shared<ExportResult>();
     footer_->setText("Planning and hashing expert · input file stays unchanged…");
-    runJob("Verifying and exporting exact expert…",[model,binding,result,path,slot](const Progress&p){*result=exportExpertMoex(*model,*binding,slot,path,p);},
-      [this,result,slot,dialog,done=std::move(done)](const QString&e){
-        const bool ok=e.isEmpty();
-        if(ok){
-          error_.clear();footer_->setText(QString("Verified MOEX v2 · %1 chunks · %2").arg(result->chunks).arg(humanBytes(result->bytes)));footer_->setToolTip("SHA-256 "+result->fileHash);
-          if(dialog){QMessageBox::information(this,"MOEX export verified",QString("Expert %1 exported to:\n%2\n\nReadback verified %3 chunks.\nSHA-256: %4").arg(slot).arg(result->path).arg(result->chunks).arg(result->fileHash));}
-        }else if(e=="Cancelled"){error_=e;footer_->setText("MOEX export canceled");}
-        else{fail(e,dialog);if(e.contains("changed",Qt::CaseInsensitive)||e.contains("digest",Qt::CaseInsensitive))invalidateSample(e);}
-        if(done)done(ok);
-      });
+    auto model=std::make_shared<Model>(*model_);auto binding=std::make_shared<Binding>(*binding_);auto result=std::make_shared<ExportResult>();
+    runJob("Verifying and exporting exact expert…",[model,binding,result,path,slot](const Progress&p){
+      *result=exportExpertMoex(*model,*binding,slot,path,p);
+    },[this,result,slot,dialog,done=std::move(done)](const QString&e){
+      if(!e.isEmpty()){fail(e,dialog);if(e.contains("changed",Qt::CaseInsensitive)||e.contains("digest",Qt::CaseInsensitive))invalidateSample(e);if(done)done(false);return;}
+      error_.clear();footer_->setText(QString("Verified MOEX v2 · %1 chunks · %2").arg(result->chunks).arg(humanBytes(result->bytes)));footer_->setToolTip("SHA-256 "+result->fileHash);
+      if(dialog){QMessageBox::information(this,"MOEX export verified",QString("Expert %1 exported to:\n%2\n\nReadback verified %3 chunks.\nSHA-256: %4").arg(slot).arg(result->path).arg(result->chunks).arg(result->fileHash));}
+      if(done)done(true);
+    });
 }
 bool MainWindow::openBinding(const QString&path,bool dialog){
-    bool ok=false,finished=false;QEventLoop loop;
-    openBindingAsync(path,[&](bool r){ok=r;finished=true;if(loop.isRunning())loop.quit();},dialog);
+    bool finished=false,ok=false;QEventLoop loop;
+    openBindingAsync(path,dialog,[&](bool result){ok=result;finished=true;if(loop.isRunning())loop.quit();});
     if(!finished)loop.exec();
     return ok;
 }
 bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){
-    bool ok=false,finished=false;QEventLoop loop;
-    saveArchiveAsync(path,slot,[&](bool r){ok=r;finished=true;if(loop.isRunning())loop.quit();},dialog);
+    bool finished=false,ok=false;QEventLoop loop;
+    saveArchiveAsync(path,slot,dialog,[&](bool result){ok=result;finished=true;if(loop.isRunning())loop.quit();});
     if(!finished)loop.exec();
     return ok;
 }
@@ -540,9 +537,9 @@ void MainWindow::chooseGranitePreset(){
         auto*copy=done.addButton("Copy binding JSON",QMessageBox::ActionRole);done.exec();if(done.clickedButton()==copy)QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(result->source).toJson()));
     });
 }
-void MainWindow::chooseBinding(){if(!model_||!model_->editableCheckpoint())return;auto p=QFileDialog::getOpenFileName(this,"Open trusted WeightLab binding",QString(),"WeightLab binding (*.json)");if(p.isEmpty()||!model_)return;openBindingAsync(p,{},false);}
+void MainWindow::chooseBinding(){if(!model_||!model_->editableCheckpoint())return;auto p=QFileDialog::getOpenFileName(this,"Open trusted WeightLab binding",QString(),"WeightLab binding (*.json)");if(p.isEmpty()||!model_)return;openBindingAsync(p,false);}
 void MainWindow::chooseExport(){if(!binding_)return;bool ok=false;int initial=0;if(selectedTensor_>=0){const auto&t=model_->tensors[selectedTensor_];if(t.scope=="Language layer"&&t.layer==binding_->layer&&t.expert>=0&&t.expert<binding_->count)initial=t.expert;}
-    int slot=QInputDialog::getInt(this,"Export bound expert",QString("Exact source layer %1 · choose expert ID (0–%2)").arg(binding_->layer).arg(binding_->count-1),initial,0,binding_->count-1,1,&ok);if(!ok)return;auto path=QFileDialog::getSaveFileName(this,"Save new MOEX expert",QString("layer-%1-expert-%2.moex").arg(binding_->layer).arg(slot),"WeightLab expert archive (*.moex)",nullptr,QFileDialog::DontConfirmOverwrite);if(path.isEmpty())return;saveArchiveAsync(path,slot,{},true);}
+    int slot=QInputDialog::getInt(this,"Export bound expert",QString("Exact source layer %1 · choose expert ID (0–%2)").arg(binding_->layer).arg(binding_->count-1),initial,0,binding_->count-1,1,&ok);if(!ok)return;auto path=QFileDialog::getSaveFileName(this,"Save new MOEX expert",QString("layer-%1-expert-%2.moex").arg(binding_->layer).arg(slot),"WeightLab expert archive (*.moex)",nullptr,QFileDialog::DontConfirmOverwrite);if(path.isEmpty())return;saveArchiveAsync(path,slot,true);}
 #include "router-dialog.inc"
 void MainWindow::chooseTransfer(){
     if(!model_||!binding_||model_->stale)return;
@@ -596,12 +593,12 @@ void MainWindow::startSampleWorker(int ti){
     snapshot->layerStats.clear();
     snapshot->roleCounts.clear();
     snapshot->scopedLabels.clear();
-    sampleText_->setText("Sampling verified prefix…");
+    sampleText_->setText("Verifying and sampling bytes…");
     auto*thread=QThread::create([this,snapshot,ti,gen,cancel](){
         Sample result;
         QString error;
         Progress progress=[cancel](const QString&,U64,U64){return !cancel->load();};
-        try{result=sample(*snapshot,ti,768,progress,SampleVerification::CachedStat);}catch(const std::exception&e){error=QString::fromUtf8(e.what());}
+        try{result=sample(*snapshot,ti,768,progress);}catch(const std::exception&e){error=QString::fromUtf8(e.what());}
         QMetaObject::invokeMethod(this,[this,gen,result=std::move(result),error=std::move(error)](){
             if(gen!=sampleGeneration_)return;
             if(error=="Cancelled")return;
@@ -620,17 +617,17 @@ void MainWindow::renderDetails(){cancelSample();focusSample_.clear();properties_
       if(model_->stale)sampleText_->setText("Source changed. Reopen before sampling.");else{verifySampleButton_->setVisible(true);startSampleWorker(selectedTensor_);}
     }else{inspectorTitle_->setText(model_->groupLabel(selectedLayer_));inspectorTitle_->setToolTip("");selectionTag_->setText("LAYER · STORED TENSORS");const auto&ids=model_->layers[selectedLayer_];const auto&summary=model_->layerStats[selectedLayer_];U64 n=summary.elements,bytes=summary.bytes;const auto&roles=summary.roleCounts;inspectorInfo_->setText("Select an individual tensor in the hierarchy or isolated Layer view.");put("Tensor count",QString::number(ids.size()));put("Stored elements",QString::number(n));put("Storage",humanBytes(bytes));for(auto it=roles.begin();it!=roles.end();it++)put(it.key(),QString::number(it.value()));sampleText_->setText("Choose a tensor to see its actual, bounded prefix.");}
 }
-void MainWindow::showSample(const Sample&s){focusSample_.clear();if(!s.values.isEmpty()){const auto z=s.values.first();focusSample_=s.rawBytes?QString("raw byte[0] = 0x%1").arg(int(z),2,16,QChar('0')).toUpper():QString("prefix[0] = %1").arg(std::isfinite(z)?QString::number(z,'g',12):QString("non-finite"));}refreshCanvasDetail();heatmap_->setSample(s);rawValues_->clear();const bool verifiedMoex=model_&&(model_->verifiedArchive||model_->derivedOperator||model_->kimiLatentCapsule||model_->kimiResidualWrapper||model_->kimiMixture);const QString verifyNote=verifiedMoex?(s.fullVerified?" · chunk digest reverified":" · verified at open"):QString();sampleText_->setText(s.description+(s.nonFinite?QString(" · %1 non-finite").arg(s.nonFinite):"")+verifyNote);for(int i=0;i<qMin(32,s.values.size());i++)rawValues_->addItem(QString("%1   %2").arg(i,4,10,QChar('0')).arg(s.rawBytes?QString("0x%1").arg(int(s.values[i]),2,16,QChar('0')).toUpper():QString::number(s.values[i],'g',9)));}
-void MainWindow::invalidateSample(const QString&e){cancelSample();focusSample_.clear();heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->clearVerificationState();model_->stale=true;model_->verifiedArchive=false;binding_.reset();updateStatus();refreshCanvasDetail();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
-void MainWindow::verifySelectedSample(std::function<void(bool)> done){if(!model_||selectedTensor_<0||model_->stale){if(done)done(false);return;}auto snapshot=std::make_shared<Model>(*model_);snapshot->tensors.detach();snapshot->shards.detach();snapshot->layers.clear();snapshot->layerStats.clear();snapshot->roleCounts.clear();snapshot->scopedLabels.clear();int ti=selectedTensor_;auto result=std::make_shared<Sample>();
-    runJob("Rechecking local sample…",[snapshot,ti,result](const Progress&p){*result=sample(*snapshot,ti,768,p,SampleVerification::FullRehash);},[this,result,done=std::move(done)](const QString&e){const bool ok=e.isEmpty();if(ok)showSample(*result);else if(e=="Cancelled")footer_->setText("Sample canceled");else invalidateSample(e);if(done)done(ok);});}
+void MainWindow::showSample(const Sample&s){focusSample_.clear();if(!s.values.isEmpty()){const auto z=s.values.first();focusSample_=s.rawBytes?QString("raw byte[0] = 0x%1").arg(int(z),2,16,QChar('0')).toUpper():QString("prefix[0] = %1").arg(std::isfinite(z)?QString::number(z,'g',12):QString("non-finite"));}refreshCanvasDetail();heatmap_->setSample(s);rawValues_->clear();const bool verifiedMoex=model_&&(model_->verifiedArchive||model_->derivedOperator||model_->kimiLatentCapsule||model_->kimiResidualWrapper||model_->kimiMixture);sampleText_->setText(s.description+(s.nonFinite?QString(" · %1 non-finite").arg(s.nonFinite):"")+(verifiedMoex?(s.rehashed?" · chunk digest reverified":" · verified at open"):""));for(int i=0;i<qMin(32,s.values.size());i++)rawValues_->addItem(QString("%1   %2").arg(i,4,10,QChar('0')).arg(s.rawBytes?QString("0x%1").arg(int(s.values[i]),2,16,QChar('0')).toUpper():QString::number(s.values[i],'g',9)));}
+void MainWindow::invalidateSample(const QString&e){cancelSample();focusSample_.clear();heatmap_->clear();rawValues_->clear();sampleText_->setText("Source unavailable: "+e);verifySampleButton_->setVisible(false);if(model_){model_->stale=true;model_->verifiedArchive=false;model_->clearVerificationCache();binding_.reset();updateStatus();refreshCanvasDetail();}footer_->setText("Source invalidated · reopen checkpoint to continue");}
+void MainWindow::verifySelectedSample(){if(!model_||selectedTensor_<0||model_->stale)return;auto snapshot=std::make_shared<Model>(*model_);int ti=selectedTensor_;auto result=std::make_shared<Sample>();
+    runJob("Rechecking local sample…",[snapshot,ti,result](const Progress&p){*result=sample(*snapshot,ti,768,p,SampleVerifyMode::FullRehash);},[this,result](const QString&e){if(e.isEmpty())showSample(*result);else if(e=="Cancelled")footer_->setText("Sample canceled");else invalidateSample(e);});}
 void MainWindow::updateStatus(){const auto scope=workspaceScope(model_.get(),binding_.get(),model_&&knownRoutedBase(*model_),model_&&knownGraniteCandidate(*model_));scopeButton_->setAccessibleDescription(scope.title+". "+scope.present+" "+scope.missing);scopeButton_->setToolTip(scope.title+" · File scope and available actions (Alt+F)");const bool writable=binding_&&binding_->source["profile"]!=ArchiveOnlyProfile;if(olmoeCoverage_)olmoeCoverage_->setVisible(model_&&!model_->stale&&model_->readOnlySourceShard);if(olmoeExport_)olmoeExport_->setVisible(model_&&!model_->stale&&model_->readOnlySourceShard);if(tokenScore_)tokenScore_->setVisible(model_&&knownRoutedBase(*model_));if(causalReplay_)causalReplay_->setVisible(model_&&knownRoutedBase(*model_));if(expertOrbit_)expertOrbit_->setVisible(model_&&model_->editableCheckpoint()&&bool(binding_));if(widthStudy_)widthStudy_->setVisible(model_&&model_->canProbe());if(quantLens_)quantLens_->setVisible(model_&&canQuantLens(*model_));if(routedStudy_)routedStudy_->setVisible(model_&&knownRoutedBase(*model_));if(focusTensor_)focusTensor_->setEnabled(model_&&!model_->stale&&selectedTensor_>=0);if(redirect_)redirect_->setVisible(model_&&model_->editableCheckpoint()&&writable&&binding_->count>1);if(probe_)probe_->setVisible(model_&&model_->canProbe());if(interchange_){interchange_->setVisible(model_&&!model_->stale&&(model_->verifiedArchive||model_->expertInterchange));interchange_->setText(model_&&model_->expertInterchange?"Restore original .moex…":"Save standalone expert tensors…");}if(materialize_)materialize_->setVisible(model_&&!model_->stale&&!model_->shards.isEmpty());if(granitePreset_)granitePreset_->setVisible(model_&&!model_->stale&&knownGraniteCandidate(*model_));if(routerButton_)routerButton_->setEnabled(model_&&model_->editableCheckpoint()&&writable&&binding_->count>1);if(transferButton_)transferButton_->setEnabled(model_&&model_->editableCheckpoint()&&writable);if(!model_){bindButton_->setEnabled(false);exportButton_->setEnabled(false);return;}
     refreshHeaderLabels();QTimer::singleShot(0,this,[this]{refreshHeaderLabels();});
-    sourceBadge_->setText(model_->stale?"SOURCE CHANGED · REOPEN":fixture_?"SYNTHETIC TEST FIXTURE":model_->kimiMixture?"KIMI COMPOSITION · V6":model_->kimiResidualWrapper?"KIMI WRAPPER · V5":model_->kimiLatentCapsule?"KIMI LATENT · V4":model_->derivedOperator?"DERIVED EXPERT · V3":model_->expertInterchange?"STANDALONE EXPERT":model_->verifiedArchive?"MOEX V2 · VERIFIED":model_->format.toUpper()+" · LOCAL");sourceBadge_->setToolTip(scope.title+" · "+scope.present);fileState_->setText(model_->format+" · "+humanBytes(model_->fileBytes)+"\n"+(model_->stale?"Current file no longer matches opened identity.":model_->verifiedArchive?"All chunks verified at open; stat checked on preview, full recheck on demand.":"Metadata and byte ranges validated; no model inference."));
+    sourceBadge_->setText(model_->stale?"SOURCE CHANGED · REOPEN":fixture_?"SYNTHETIC TEST FIXTURE":model_->kimiMixture?"KIMI COMPOSITION · V6":model_->kimiResidualWrapper?"KIMI WRAPPER · V5":model_->kimiLatentCapsule?"KIMI LATENT · V4":model_->derivedOperator?"DERIVED EXPERT · V3":model_->expertInterchange?"STANDALONE EXPERT":model_->verifiedArchive?"MOEX V2 · VERIFIED":model_->format.toUpper()+" · LOCAL");sourceBadge_->setToolTip(scope.title+" · "+scope.present);fileState_->setText(model_->format+" · "+humanBytes(model_->fileBytes)+"\n"+(model_->stale?"Current file no longer matches opened identity.":model_->verifiedArchive?"All chunks verified at open; each viewed chunk rechecked.":"Metadata and byte ranges validated; no model inference."));
     metrics_->setText(QString("%1 tensors     ·     %2 %3     ·     %4 stored elements     ·     %5").arg(model_->tensors.size()).arg(model_->layers.size()-(model_->layers.contains(-1)?1:0)).arg(model_->format=="MOEX v2"?"source layer represented":model_->scopedLabels.isEmpty()?"language layers":"scoped layer groups").arg(humanCount(model_->elements)).arg(humanBytes(model_->storageBytes)));
     if(model_->derivedOperator&&!model_->stale){fileState_->setText("Three matrix digests verified. Source and receiver lineage requires a separate replay.");metrics_->setText("Standalone derived SwiGLU · no checkpoint slot or router");}
     if(model_->expertInterchange&&!model_->stale){fileState_->setText("SafeTensors · expert interchange label\nStored ranges checked; complete MOEX identity is checked on restore.");metrics_->setText(QString("%1 stored tensor roles  ·  %2 payload  ·  no router or checkpoint binding").arg(model_->tensors.size()).arg(humanBytes(model_->storageBytes)));}
-    if(!model_->shards.isEmpty()&&!model_->stale)fileState_->setText(QString("%1 local shards · %2 indexed storage\nHeaders verified at open; stat checked on preview, full recheck on demand.").arg(model_->shards.size()).arg(humanBytes(model_->storageBytes)));
+    if(!model_->shards.isEmpty()&&!model_->stale)fileState_->setText(QString("%1 local shards · %2 indexed storage\nSelected-shard headers are rechecked before preview; payloads are not authenticated.").arg(model_->shards.size()).arg(humanBytes(model_->storageBytes)));
     bindButton_->setEnabled(model_->editableCheckpoint());exportButton_->setEnabled(model_->editableCheckpoint()&&bool(binding_));
     if(model_->readOnlySourceShard){fileState_->setText("OLMoE shard 3 of 3 · header matched, source bytes verified on expert export");bindingText_->setText("Export-only · no target or router edits. Keep the pinned config.json and model.safetensors.index.json beside this local shard.");}
     else if(model_->kimiMixture)bindingText_->setText("Two-slot Kimi source composition. Caller coefficients only; source parent replay separate. No target binding or staging.");

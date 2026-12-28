@@ -9,5 +9,5 @@ struct IoMetrics {
     QMap<QString, U64> readByFile;
 };
 void setIoMetrics(IoMetrics* sink);
-IoMetrics* currentIoMetrics();
+IoMetrics* ioMetrics();
 }

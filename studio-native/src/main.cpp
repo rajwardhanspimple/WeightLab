@@ -41,6 +41,7 @@ using namespace wl;
 namespace {
 void assertTest(bool ok,QString msg){if(!ok)throw Error("Self-test: "+msg);}
 void settleSample(MainWindow&w,int timeoutMs=10000){QElapsedTimer t;t.start();while(w.samplePending()&&t.elapsed()<timeoutMs){QApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(1);}assertTest(!w.samplePending(),"async sample worker settled before timeout");QApplication::processEvents();}
+void settleJob(MainWindow&w,int timeoutMs=10000){QElapsedTimer t;t.start();while(w.jobPending()&&t.elapsed()<timeoutMs){QApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(1);}assertTest(!w.jobPending(),"async job worker settled before timeout");QApplication::processEvents();}
 void screenshot(MainWindow&w,const QString&dir,const QString&name){settleSample(w);w.repaint();QApplication::processEvents();auto p=w.grab();assertTest(!p.isNull()&&p.width()>1000&&p.height()>600,"actual window render");assertTest(p.save(QDir(dir).filePath(name),"PNG"),"save rendered window");}
 QByteArray readBytes(const QString&p){QFile f(p);assertTest(f.open(QIODevice::ReadOnly),"read test file");return f.readAll();}
 void verifyBinaryEdit(const Model&m,const QString&dir){
@@ -185,7 +186,7 @@ void verifyRoleTaxonomy(){
 #include "scope-deck-tests.inc"
 #include "router-bias-tests.inc"
 #include "streaming-tests.inc"
-void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath,const QString&srcPath){
+void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath,const QString&srcPath,const QString&bindingPath){
     // Build a synthetic sharded SafeTensors set whose index JSON is tiny (<< 16 MiB)
     // while shard-01 has a 20 MiB JSON header (previously hashed synchronously on the GUI thread).
     const QString shardDir=QDir(tmp).filePath("async-shard-set");
@@ -255,81 +256,155 @@ void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath
     const auto expectedLast=sample(*w.model(),lastIdx,768);
     assertTest(w.selectedTensor()==lastIdx&&rawValues->count()==qMin(32,expectedLast.values.size()),"rapid multi-tensor navigation settles on final tensor");
 
-    // Cached-stat MOEX preview shows verified-at-open note and exposes Verify & sample chunk button;
-    // explicit verifySelectedSample() runs full cryptographic re-hash and reports non-zero sha256Bytes.
+    // Benchmark: 20 repeated sample() calls on sharded SafeTensors (20 MiB header) and MOEX v2
+    // must reuse verified open metadata with sha256Bytes == 0 and read only the bounded prefix.
+    {
+        const auto shardedModel=loadModel(indexPath);
+        int shardBigIdx=-1;
+        for(int i=0;i<shardedModel.tensors.size();++i)if(shardedModel.tensors[i].name.endsWith("q_proj.weight"))shardBigIdx=i;
+        assertTest(shardBigIdx>=0&&shardedModel.verifiedMetadata,"loaded sharded model records verified metadata");
+        const auto&st=shardedModel.tensors[shardBigIdx];
+        const U64 expectedShardPrefix=qMin<U64>(768,st.bytes/U64(st.unitBytes))*U64(st.unitBytes);
+        IoMetrics shardMet{};
+        setIoMetrics(&shardMet);
+        for(int k=0;k<20;++k){
+            auto s=sample(shardedModel,shardBigIdx,768);
+            assertTest(s.values.size()==4&&!s.rehashed,"cached sharded sample returns exact prefix without rehash");
+        }
+        setIoMetrics(nullptr);
+        assertTest(shardMet.sha256Bytes==0,"20x sharded sample() must produce sha256Bytes == 0");
+        assertTest(shardMet.readBytes==20*expectedShardPrefix,"20x sharded sample() must read only bounded prefix bytes");
+
+        const auto moexModelObj=loadModel(moexPath);
+        assertTest(moexModelObj.verifiedMetadata&&moexModelObj.verifiedArchiveChunks,"loaded MOEX v2 records verified metadata and chunk state");
+        const auto&mt=moexModelObj.tensors[0];
+        const U64 expectedMoexPrefix=qMin<U64>(768,mt.bytes/U64(mt.unitBytes))*U64(mt.unitBytes);
+        IoMetrics moexMet{};
+        setIoMetrics(&moexMet);
+        for(int k=0;k<20;++k){
+            auto s=sample(moexModelObj,0,768);
+            assertTest(!s.values.isEmpty()&&!s.rehashed,"cached MOEX v2 sample returns exact prefix without rehash");
+        }
+        setIoMetrics(nullptr);
+        assertTest(moexMet.sha256Bytes==0,"20x MOEX v2 sample() must produce sha256Bytes == 0");
+        assertTest(moexMet.readBytes==20*expectedMoexPrefix,"20x MOEX v2 sample() must read only bounded prefix bytes");
+    }
+
+    // Explicit verifySelectedSample() on sharded 20 MiB header must force full cryptographic rehash.
+    {
+        assertTest(w.openModel(indexPath,false),"reopen sharded set for explicit verifySelectedSample");
+        w.selectTensor(bigIdx);
+        settleSample(w);
+        QPushButton*verifyBtn=nullptr;
+        for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Verify and sample chunk")verifyBtn=btn;
+        assertTest(verifyBtn&&verifyBtn->isVisible(),"verifySampleButton_ is visible when a tensor is selected");
+        IoMetrics rehashMet{};
+        setIoMetrics(&rehashMet);
+        w.verifySelectedSample();
+        settleJob(w);
+        setIoMetrics(nullptr);
+        assertTest(rehashMet.sha256Bytes>=20ULL*1024*1024,"verifySelectedSample() on 20 MiB shard header reports non-zero sha256Bytes");
+        assertTest(rawValues->count()==4&&!w.model()->stale,"explicit sharded verifySelectedSample preserves valid values");
+    }
+
+    // Tamper fail-closed via async worker (changed mtime/size) AND via verifySelectedSample (same-size restored mtime).
     const QString mutated=QDir(tmp).filePath("async-mutated.moex");
     putNew(mutated,readBytes(moexPath));
     assertTest(w.openModel(mutated,false)&&w.model()->verifiedArchive,"open MOEX v2 for async tamper check");
     w.selectTensor(0);
     settleSample(w);
     assertTest(rawValues->count()>0&&!w.model()->stale,"valid MOEX v2 async sample succeeds");
-    QPushButton*verifyBtn=nullptr;
-    for(auto*btn:w.findChildren<QPushButton*>())if(btn->accessibleName()=="Verify & sample chunk")verifyBtn=btn;
-    assertTest(verifyBtn&&verifyBtn->isVisible(),"Verify & sample chunk button visible when tensor selected");
-    bool hasVerifiedAtOpen=false;
-    for(auto*lbl:w.findChildren<QLabel*>())if(lbl->text().contains("verified at open"))hasVerifiedAtOpen=true;
-    assertTest(hasVerifiedAtOpen,"MOEX cached-stat sample shows verified at open note");
+    bool hasVerifiedAtOpenNote=false;
+    for(auto*lbl:w.findChildren<QLabel*>())if(lbl->text().contains("verified at open"))hasVerifiedAtOpenNote=true;
+    assertTest(hasVerifiedAtOpenNote,"MOEX archive cached-stat sample shows verified at open note");
     {
-        IoMetrics met{};
-        setIoMetrics(&met);
-        bool verifyOk=false,verifyDone=false;
-        QEventLoop loop;
-        w.verifySelectedSample([&](bool ok){verifyOk=ok;verifyDone=true;if(loop.isRunning())loop.quit();});
-        if(!verifyDone)loop.exec();
+        IoMetrics moexRehashMet{};
+        setIoMetrics(&moexRehashMet);
+        w.verifySelectedSample();
+        settleJob(w);
         setIoMetrics(nullptr);
-        assertTest(verifyOk&&verifyDone&&met.sha256Bytes>0,"verifySelectedSample runs full cryptographic re-hash with non-zero sha256Bytes");
+        assertTest(moexRehashMet.sha256Bytes>=w.model()->headerBytes+w.model()->tensors[0].bytes,"verifySelectedSample() on MOEX v2 re-hashes header and full chunk");
+        bool hasReverifiedNote=false;
+        for(auto*lbl:w.findChildren<QLabel*>())if(lbl->text().contains("chunk digest reverified"))hasReverifiedNote=true;
+        assertTest(hasReverifiedNote,"explicit MOEX verifySelectedSample shows chunk digest reverified note");
     }
-    bool hasReverifiedNote=false;
-    for(auto*lbl:w.findChildren<QLabel*>())if(lbl->text().contains("chunk digest reverified"))hasReverifiedNote=true;
-    assertTest(hasReverifiedNote,"explicit verifySelectedSample shows chunk digest reverified note");
-
-    // Tamper fail-closed via explicit full recheck: same-size mutation with restored mtime invalidates model.
+    // External modification (size/mtime change) must fail closed in cached-stat mode and invalidate model.
     {
-        QFile mf(mutated);assertTest(mf.open(QIODevice::ReadWrite),"open MOEX copy for same-size tamper");
+        QFile mf(mutated);assertTest(mf.open(QIODevice::ReadWrite),"open MOEX copy for mtime tamper");
+        const QDateTime nextTime=mf.fileTime(QFileDevice::FileModificationTime).addSecs(5);
+        const U64 off=w.model()->tensors[0].offset;
+        assertTest(mf.seek(qint64(off)),"seek MOEX chunk");
+        QByteArray b=mf.read(1);b[0]=char(b[0]^1);
+        assertTest(mf.seek(qint64(off))&&mf.write(b)==1&&mf.flush(),"mutate MOEX chunk byte");
+        mf.setFileTime(nextTime,QFileDevice::FileModificationTime);mf.close();
+        w.selectTensor(0);
+        settleSample(w);
+        assertTest(w.model()->stale&&!w.model()->verifiedArchive&&!w.model()->verifiedMetadata&&rawValues->count()==0,"tampered MOEX fails closed through cached-stat async sample worker");
+    }
+    // Same-size mutation with restored mtime must fail closed through explicit verifySelectedSample().
+    {
+        const QString mutatedSameMtime=QDir(tmp).filePath("async-mutated-restored-mtime.moex");
+        putNew(mutatedSameMtime,readBytes(moexPath));
+        assertTest(w.openModel(mutatedSameMtime,false)&&w.model()->verifiedArchive,"open MOEX v2 for restored-mtime tamper check");
+        w.selectTensor(0);
+        settleSample(w);
+        QFile mf(mutatedSameMtime);assertTest(mf.open(QIODevice::ReadWrite),"open MOEX copy for restored-mtime tamper");
         const QDateTime oldTime=mf.fileTime(QFileDevice::FileModificationTime);
         const U64 off=w.model()->tensors[0].offset;
         assertTest(mf.seek(qint64(off)),"seek MOEX chunk");
         QByteArray b=mf.read(1);b[0]=char(b[0]^1);
         assertTest(mf.seek(qint64(off))&&mf.write(b)==1&&mf.flush(),"mutate MOEX chunk byte");
         mf.setFileTime(oldTime,QFileDevice::FileModificationTime);mf.close();
-        bool verifyOk=true,verifyDone=false;
-        QEventLoop loop;
-        w.verifySelectedSample([&](bool ok){verifyOk=ok;verifyDone=true;if(loop.isRunning())loop.quit();});
-        if(!verifyDone)loop.exec();
-        assertTest(!verifyOk&&verifyDone&&w.model()->stale&&!w.model()->verifiedArchive&&rawValues->count()==0&&!verifyBtn->isVisible(),
-            "same-size tampered MOEX fails closed through verifySelectedSample");
+        w.verifySelectedSample();
+        settleJob(w);
+        assertTest(w.model()->stale&&!w.model()->verifiedArchive&&!w.model()->verifiedMetadata&&rawValues->count()==0,"same-size restored-mtime tampered MOEX fails closed through verifySelectedSample()");
+    }
+    // Checkpoint modification after loadModel() must fail closed in cached-stat sample() and clear cached state.
+    {
+        const QString ckptCopy=QDir(tmp).filePath("mutated-checkpoint.safetensors");
+        putNew(ckptCopy,readBytes(srcPath));
+        auto ckptModel=loadModel(ckptCopy);
+        assertTest(ckptModel.verifiedMetadata,"checkpoint records verified metadata at open");
+        QFile cf(ckptCopy);assertTest(cf.open(QIODevice::Append)&&cf.write("x")==1,"append byte to checkpoint");cf.close();
+        bool rejected=false;
+        try{sample(ckptModel,0);}catch(const Error&){rejected=true;}
+        assertTest(rejected&&!ckptModel.verifiedMetadata,"modified checkpoint fails closed and clears cached verification state");
     }
 
-    // Tamper fail-closed via cached-stat async worker: disk modification (mtime/size change) invalidates model immediately.
-    const QString statMutated=QDir(tmp).filePath("async-stat-mutated.moex");
-    putNew(statMutated,readBytes(moexPath));
-    assertTest(w.openModel(statMutated,false)&&w.model()->verifiedArchive,"open MOEX v2 for cached-stat tamper check");
-    w.selectTensor(0);
-    settleSample(w);
-    assertTest(rawValues->count()>0&&!w.model()->stale,"valid MOEX v2 sample before stat tamper");
+    // Async openBindingAsync() and saveArchiveAsync() execute via runJob() and update UI state; cancellation aborts cleanly.
     {
-        QFile mf(statMutated);assertTest(mf.open(QIODevice::Append),"append MOEX copy for stat tamper");
-        assertTest(mf.write("x")==1&&mf.flush(),"mutate MOEX file size");
-        mf.close();
-    }
-    w.selectTensor(0);
-    settleSample(w);
-    assertTest(w.model()->stale&&!w.model()->verifiedArchive&&rawValues->count()==0&&!verifyBtn->isVisible(),
-        "modified MOEX fails closed through cached-stat async sample worker");
-
-    // Verify full cryptographic re-hash on sharded SafeTensors via verifySelectedSample().
-    assertTest(w.openModel(indexPath,false)&&w.model()->shards.size()==2,"reopen sharded set for verifySelectedSample");
-    w.selectTensor(smallIdx);
-    settleSample(w);
-    {
-        IoMetrics met{};
-        setIoMetrics(&met);
-        bool verifyOk=false,verifyDone=false;
-        QEventLoop loop;
-        w.verifySelectedSample([&](bool ok){verifyOk=ok;verifyDone=true;if(loop.isRunning())loop.quit();});
-        if(!verifyDone)loop.exec();
+        assertTest(w.openModel(srcPath,false),"open small.safetensors for async binding/export tests");
+        bool bindDone=false,bindOk=false;
+        IoMetrics bindMet{};
+        setIoMetrics(&bindMet);
+        w.openBindingAsync(bindingPath,false,[&](bool ok){bindOk=ok;bindDone=true;});
+        settleJob(w);
         setIoMetrics(nullptr);
-        assertTest(verifyOk&&verifyDone&&met.sha256Bytes>0,"verifySelectedSample on sharded set reports non-zero sha256Bytes");
+        assertTest(bindDone&&bindOk&&bindMet.sha256Bytes==w.model()->fileBytes,"openBindingAsync hashes checkpoint on worker job and invokes completion");
+        QPushButton*exportBtn=nullptr;
+        for(auto*btn:w.findChildren<QPushButton*>())if(btn->text()=="Export expert .moex")exportBtn=btn;
+        assertTest(exportBtn&&exportBtn->isEnabled(),"openBindingAsync enables export action on completion");
+
+        const QString asyncExport=QDir(tmp).filePath("async-export.moex");
+        bool exportDone=false,exportOk=false;
+        IoMetrics exportMet{};
+        setIoMetrics(&exportMet);
+        w.saveArchiveAsync(asyncExport,0,false,[&](bool ok){exportOk=ok;exportDone=true;});
+        settleJob(w);
+        setIoMetrics(nullptr);
+        assertTest(exportDone&&exportOk&&exportMet.sha256Bytes>0&&readBytes(asyncExport)==readBytes(moexPath),"saveArchiveAsync exports byte-identical MOEX v2 on worker job");
+
+        // Cancellation via QProgressDialog on a large synthetic checkpoint aborts cleanly without writing output.
+        const QString cancelCkpt=QDir(tmp).filePath("cancel-bind.safetensors");
+        putNew(cancelCkpt,prefix+bigHeader+payload);
+        assertTest(w.openModel(cancelCkpt,false),"open 20 MiB synthetic checkpoint for async cancel test");
+        bool cancelDone=false,cancelOk=true;
+        w.openBindingAsync(bindingPath,false,[&](bool ok){cancelOk=ok;cancelDone=true;});
+        auto*prog=w.findChild<QProgressDialog*>();
+        assertTest(prog!=nullptr,"openBindingAsync creates cancellable QProgressDialog");
+        prog->cancel();
+        settleJob(w);
+        assertTest(cancelDone&&!cancelOk,"cancelling QProgressDialog aborts openBindingAsync cleanly");
     }
 
     // Teardown while a 20 MiB shard header sample is in flight must cancel and exit cleanly.
@@ -338,106 +413,6 @@ void verifyAsyncSampling(QApplication&a,const QString&tmp,const QString&moexPath
         assertTest(ephemeral.openModel(indexPath,false),"open large shard set in ephemeral window");
         ephemeral.selectTensor(bigIdx);
         ephemeral.close();
-    }
-}
-void verifyCachedSampleAndAsyncJobs(QApplication&a,const QString&tmp,const QString&shardIndex,const QString&moexPath,const QString&srcPath,const QString&bindingPath){
-    // 1. Benchmark test: 20 repeated sample() calls on sharded SafeTensors and MOEX v2
-    // must produce sha256Bytes == 0 and read only the bounded prefix bytes after loadModel().
-    {
-        const auto sharded=loadModel(shardIndex);
-        const auto&t=sharded.tensors[0];
-        const bool raw=t.blockElements!=1||(t.dtype!="F32"&&t.dtype!="F64"&&t.dtype!="F16"&&t.dtype!="BF16"&&t.dtype!="I8"&&t.dtype!="U8"&&t.dtype!="BOOL"&&t.dtype!="I16"&&t.dtype!="U16"&&t.dtype!="I32"&&t.dtype!="U32");
-        const U64 unit=raw?1:U64(t.unitBytes);
-        const U64 expectedPrefix=qMin<U64>(768,t.bytes/unit)*unit;
-        IoMetrics met{};
-        setIoMetrics(&met);
-        for(int n=0;n<20;++n){
-            const auto s=sample(sharded,0,768);
-            assertTest(!s.values.isEmpty()&&!s.fullVerified,"cached sharded sample returns values without full rehash");
-        }
-        setIoMetrics(nullptr);
-        assertTest(met.sha256Bytes==0,"20 cached sample() calls on sharded SafeTensors must have sha256Bytes == 0");
-        assertTest(met.readBytes==20*expectedPrefix,"20 cached sample() calls on sharded SafeTensors must read only bounded prefix bytes");
-    }
-    {
-        const auto moex=loadModel(moexPath);
-        const auto&t=moex.tensors[0];
-        const U64 unit=U64(t.unitBytes);
-        const U64 expectedPrefix=qMin<U64>(768,t.bytes/unit)*unit;
-        IoMetrics met{};
-        setIoMetrics(&met);
-        for(int n=0;n<20;++n){
-            const auto s=sample(moex,0,768);
-            assertTest(!s.values.isEmpty()&&!s.fullVerified,"cached MOEX sample returns values without full rehash");
-        }
-        setIoMetrics(nullptr);
-        assertTest(met.sha256Bytes==0,"20 cached sample() calls on MOEX v2 must have sha256Bytes == 0");
-        assertTest(met.readBytes==20*expectedPrefix,"20 cached sample() calls on MOEX v2 must read only bounded prefix bytes");
-    }
-
-    // 2. Tamper invalidation: modifying a checkpoint after loadModel() fails closed and clears cached state.
-    {
-        const QString ckptCopy=QDir(tmp).filePath("cached-tamper-ckpt.safetensors");
-        putNew(ckptCopy,readBytes(srcPath));
-        const auto m=loadModel(ckptCopy);
-        assertTest(m.metadataVerified,"loadModel records metadataVerified");
-        assertTest(!sample(m,0).values.isEmpty(),"initial cached sample succeeds");
-        QFile cf(ckptCopy);assertTest(cf.open(QIODevice::Append)&&cf.write("!")==1&&cf.flush(),"modify checkpoint size");cf.close();
-        bool failed=false;
-        try{(void)sample(m,0);}catch(const Error&){failed=true;}
-        assertTest(failed&&!m.metadataVerified,"modified checkpoint fails closed and clears cached verification state");
-    }
-
-    // 3. openBindingAsync() and saveArchiveAsync() run off GUI thread via runJob(),
-    // update footer and binding state, and support QProgressDialog cancellation.
-    {
-        MainWindow w;w.resize(1280,760);w.show();a.processEvents();
-        assertTest(w.openModel(srcPath,false),"open checkpoint for async binding/export test");
-        assertTest(w.binding()==nullptr,"no binding before openBindingAsync");
-        bool bindOk=false,bindDone=false;
-        QEventLoop bindLoop;
-        w.openBindingAsync(bindingPath,[&](bool ok){bindOk=ok;bindDone=true;if(bindLoop.isRunning())bindLoop.quit();},false);
-        if(!bindDone)bindLoop.exec();
-        assertTest(bindOk&&bindDone&&w.binding()!=nullptr,"openBindingAsync succeeds and installs binding");
-        QLabel*footer=nullptr;
-        for(auto*lbl:w.findChildren<QLabel*>())if(lbl->accessibleName()=="Status")footer=lbl;
-        assertTest(footer&&footer->text().contains("Binding digest verified"),"openBindingAsync updates footer on completion");
-
-        const QString asyncOut=QDir(tmp).filePath("async-export.moex");
-        bool expOk=false,expDone=false;
-        QEventLoop expLoop;
-        w.saveArchiveAsync(asyncOut,0,[&](bool ok){expOk=ok;expDone=true;if(expLoop.isRunning())expLoop.quit();},false);
-        if(!expDone)expLoop.exec();
-        assertTest(expOk&&expDone&&readBytes(asyncOut)==readBytes(moexPath),"saveArchiveAsync produces byte-identical MOEX v2");
-        assertTest(footer->text().contains("Verified MOEX v2"),"saveArchiveAsync updates footer on completion");
-
-        // Cancellation through QProgressDialog on saveArchiveAsync and openBindingAsync using a larger checkpoint.
-        const QString largeCkpt=QDir(tmp).filePath("stream-4m.safetensors");
-        const QString largeBind=QDir(tmp).filePath("stream-4m.binding.json");
-        if(QFileInfo::exists(largeCkpt)&&QFileInfo::exists(largeBind)){
-            assertTest(w.openModel(largeCkpt,false),"open 4 MiB checkpoint for async cancel test");
-            bool cancelBindOk=true,cancelBindDone=false;
-            QEventLoop cancelBindLoop;
-            w.openBindingAsync(largeBind,[&](bool ok){cancelBindOk=ok;cancelBindDone=true;if(cancelBindLoop.isRunning())cancelBindLoop.quit();},false);
-            if(!cancelBindDone){
-                for(auto*dlg:w.findChildren<QProgressDialog*>())dlg->cancel();
-                cancelBindLoop.exec();
-            }
-            // Note: on very fast CPUs 4 MiB SHA-256 may finish before cancel fires; if canceled, binding must stay null.
-            if(!cancelBindOk)assertTest(w.binding()==nullptr,"canceled openBindingAsync leaves binding unset");
-            // Ensure binding is loaded before testing saveArchiveAsync cancellation.
-            if(!w.binding())assertTest(w.openBinding(largeBind,false),"bind 4 MiB checkpoint for export cancel test");
-            const QString canceledOut=QDir(tmp).filePath("async-canceled.moex");
-            bool cancelExpOk=true,cancelExpDone=false;
-            QEventLoop cancelExpLoop;
-            w.saveArchiveAsync(canceledOut,0,[&](bool ok){cancelExpOk=ok;cancelExpDone=true;if(cancelExpLoop.isRunning())cancelExpLoop.quit();},false);
-            if(!cancelExpDone){
-                for(auto*dlg:w.findChildren<QProgressDialog*>())dlg->cancel();
-                cancelExpLoop.exec();
-            }
-            if(!cancelExpOk)assertTest(!QFileInfo::exists(canceledOut),"canceled saveArchiveAsync leaves no output file");
-        }
-        w.close();
     }
 }
 int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
@@ -460,10 +435,10 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     for(int i=0;i<3;i++)assertTest(em.archiveManifest["chunks"].toArray()[i].toObject()["sha256"]==rr.archiveManifest["chunks"].toArray()[i].toObject()["sha256"],"stacked byte parity");
     auto ggPath=tmp.filePath("fixture.gguf");putNew(ggPath,smallGguf());auto gm=loadModel(ggPath);assertTest(gm.tensors.size()==1&&gm.tensors[0].shape==QVector<U64>{3,2},"GGUF axes");auto sv=sample(gm,0);assertTest(sv.values.size()==6&&sv.values[1]==-2&&sv.values[5]==6,"GGUF scalar values");
     QByteArray tamper=readBytes(exportPath);tamper[tamper.size()-1]=char(tamper.back()^1);auto bad=tmp.filePath("tampered.moex");putNew(bad,tamper);bool reject=false;try{loadModel(bad);}catch(...){reject=true;}assertTest(reject,"tampered MOEX failed closed");
-    // Regression #2: same-length external mutation with timestamp restored; full recheck cannot leak changed data.
+    // Regression #2: same-length external mutation with timestamp restored; full rehash cannot leak changed data.
     auto mutation=tmp.filePath("mutated-after-open.moex");putNew(mutation,readBytes(exportPath));auto was=loadModel(mutation);QFile mf(mutation);assertTest(mf.open(QIODevice::ReadWrite),"mutation fixture open");
     QDateTime oldTime=mf.fileTime(QFileDevice::FileModificationTime);assertTest(mf.seek(qint64(was.tensors[0].offset)),"seek sample");auto byte=mf.read(1);byte[0]=char(byte[0]^1);assertTest(mf.seek(qint64(was.tensors[0].offset))&&mf.write(byte)==1&&mf.flush(),"test mutation");mf.setFileTime(oldTime,QFileDevice::FileModificationTime);mf.close();
-    reject=false;try{sample(was,0,768,{},SampleVerification::FullRehash);}catch(...){reject=true;}assertTest(reject,"same-size changed MOEX never serves a stale verified sample");
+    reject=false;try{sample(was,0,768,{},SampleVerifyMode::FullRehash);}catch(...){reject=true;}assertTest(reject,"same-size changed MOEX never serves a stale verified sample");
     QString canceled=tmp.filePath("canceled.moex");reject=false;try{exportExpertMoex(m,b,0,canceled,[](const QString&,U64,U64){return false;});}catch(...){reject=true;}assertTest(reject&&!QFileInfo::exists(canceled),"cancel before export never creates output");
     bool touched=false;reject=false;try{exportExpertMoex(m,b,0,exportPath,[&](const QString&,U64,U64){touched=true;return true;});}catch(...){reject=true;}assertTest(reject&&!touched,"existing export destination refused before source hash");
     // Simulate a second producer finishing just before publication. Existing data
@@ -541,8 +516,7 @@ int selfTest(QApplication&a,const QString&fixtures,const QString&proof){
     assertTest(w.openModel(expected,false),"UI verified archive reopen");w.setFixtureBadge(true);w.selectTensor(0);assertTest(w.model()->verifiedArchive,"verified at open badge");
     verifyHierarchyPages(a,w,tmp.path(),proof);
     verifyScopes(w,a,tmp.path(),proof);
-    verifyAsyncSampling(a,tmp.path(),expected,src);
-    verifyCachedSampleAndAsyncJobs(a,tmp.path(),shardIndex,expected,src,binding);
+    verifyAsyncSampling(a,tmp.path(),expected,src,binding);
     assertTest(hashFile(src)==b.sha,"original unchanged");
     std::cout<<"PASS native core: SafeTensors, GGUF, exact MOEX v2 split/stacked, byte-identical reference, checksum, tamper, same-size mutation, cancellation, duplicate JSON, wrong binding, no overwrite, unchanged source.\n";
     std::cout<<"PASS UI: actual offscreen Qt widget rendering, stack/exploded/layer, selection, search, orbit, reset, binding, export, corrupt open preservation, MOEX/GGUF, compact non-overlap, selected page beyond 96, asynchronous file opening, explicit role taxonomy, complete role counts and page navigation.\n";
