@@ -2186,8 +2186,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 6802,
-        "sha": "ebc9f3cb50be2927e246f595d69d6c840ecc0853"
+        "size": 7794,
+        "sha": "cadbcb7ac19ee59ca2affae3881b7d3e2eb19fc3"
       }
     },
     {
@@ -4311,8 +4311,8 @@
       "current": {
         "path": ".github/workflows/combined-source.yml",
         "mode": "100644",
-        "size": 4433,
-        "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
+        "size": 4809,
+        "sha": "53c906aae0edeb8372d82295113717c54411caea"
       }
     },
     {
@@ -4344,8 +4344,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 32116,
-        "sha": "4a5de1aa6266da33aface09b78831a5d47103ed3"
+        "size": 32834,
+        "sha": "89de8bab603f1a440ff8cb7d13e51822b1062202"
       }
     },
     {
@@ -4698,8 +4698,8 @@
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
         "mode": "100644",
-        "size": 6802,
-        "sha": "ebc9f3cb50be2927e246f595d69d6c840ecc0853"
+        "size": 7794,
+        "sha": "cadbcb7ac19ee59ca2affae3881b7d3e2eb19fc3"
       }
     },
     {
@@ -9367,8 +9367,8 @@
         {
           "path": ".github/workflows/combined-source.yml",
           "mode": "100644",
-          "size": 4433,
-          "sha": "61ad191a43b5d062834f2973d531a4e0992ccb3a"
+          "size": 4809,
+          "sha": "53c906aae0edeb8372d82295113717c54411caea"
         },
         {
           "path": ".github/workflows/native-studio.yml",
@@ -9734,8 +9734,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 32116,
-          "sha": "4a5de1aa6266da33aface09b78831a5d47103ed3"
+          "size": 32834,
+          "sha": "89de8bab603f1a440ff8cb7d13e51822b1062202"
         }
       ]
     },
@@ -10344,8 +10344,8 @@
         {
           "path": "package.json",
           "mode": "100644",
-          "size": 1579,
-          "sha": "37f248a5b575ad26d83d2466f86ea77f874538de"
+          "size": 1634,
+          "sha": "78752b269dc79a2eb2fb8e03bfb1791487713790"
         }
       ]
     },
@@ -10414,8 +10414,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 5203,
-          "sha": "1e39ffb2faeee3bb933e11e2329f569c7bafaaa6"
+          "size": 5909,
+          "sha": "44a227518c577bd4d7f8168af84b6a1282b965e7"
         }
       ]
     },
@@ -10448,8 +10448,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 46708,
-          "sha": "75ee253571a82e185fbaff239e8d096ac55363c8"
+          "size": 47688,
+          "sha": "ac55e73a6d22c3a8262cefdd8ef0a331cb575ec4"
         }
       ]
     },
@@ -10550,8 +10550,8 @@
         {
           "path": "src/components/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 32210,
-          "sha": "bf756f7dd113ddc8ab82756bb3205d175b071c77"
+          "size": 33368,
+          "sha": "4a704678fe7ab9f69030f0703819402d1cdf19a9"
         }
       ]
     },
@@ -10890,8 +10890,8 @@
         {
           "path": "src/components/TopBar.tsx",
           "mode": "100644",
-          "size": 8061,
-          "sha": "e30e7162848320b92c51a195761e79b75628498f"
+          "size": 8036,
+          "sha": "9b1fe3c0ff5daffc67c1a78f97658c42b1a13258"
         }
       ]
     },
@@ -12114,8 +12114,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 180206,
-          "sha": "0c8a74e86f011939f7896d51028db3251cc21b54"
+          "size": 180345,
+          "sha": "c8e0338cf67685681077230f87f5b522b2cff08d"
         }
       ]
     },
@@ -12264,8 +12264,8 @@
     {
       "path": "docs/BROWSER-WORKBENCH.md",
       "mode": "100644",
-      "size": 6844,
-      "sha": "7d22565825c77030b670e31e19498d96b4cab8f9"
+      "size": 8491,
+      "sha": "1f245c62dd54cb75d0face7d7ec688d2341b426e"
     },
     {
       "path": "docs/EXPERT-COMPATIBILITY-EVIDENCE.md",
@@ -12354,8 +12354,8 @@
     {
       "path": "docs/RELEASE-READINESS.md",
       "mode": "100644",
-      "size": 6030,
-      "sha": "2c86b5e3b888fddd3b15e4b19a1cf105a25f020a"
+      "size": 6688,
+      "sha": "5b9a8827c3be751440bc0358321b776f5b4646b0"
     },
     {
       "path": "docs/RUN-CAPTURE.md",
@@ -12661,7 +12661,7 @@
       "path": "src/core/moexContractReference.ts",
       "mode": "100644",
       "size": 10960,
-      "sha": "ae63f143452f582d66b4f1cd2d29ed289d26cc09"
+      "sha": "f80b198185c25879d99ea0ef46b2d6674c1993ba"
     },
     {
       "path": "src/core/numericInputValidation.test.ts",
@@ -13326,8 +13326,8 @@
     {
       "path": "docs/FIRST-INSPECTION.md",
       "mode": "100644",
-      "size": 4677,
-      "sha": "cc6058cbf0beab85a34a1aa455df33ef8521ef59"
+      "size": 4706,
+      "sha": "a0f38f6e6df375d9b35864b536550a41bb833c80"
     },
     {
       "path": "src/components/labelAtlas3D.ts",
@@ -13340,6 +13340,54 @@
       "mode": "100644",
       "size": 11113,
       "sha": "39ea99decbcb64d4e3c0457d59529b2c99ae7f0c"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.ts",
+      "mode": "100644",
+      "size": 464,
+      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.test.ts",
+      "mode": "100644",
+      "size": 1859,
+      "sha": "7a7e2f26995be08304e0bfae970dc9df283ddad5"
+    },
+    {
+      "path": ".github/workflows/stage-preview.yml",
+      "mode": "100644",
+      "size": 2734,
+      "sha": "c7e6444c72e303f386d3591cf3c1917a6fb27289"
+    },
+    {
+      "path": "scripts/build-offline.mjs",
+      "mode": "100644",
+      "size": 1598,
+      "sha": "f4f23171bc9c563283db0254ac7b14f12c4354f9"
+    },
+    {
+      "path": "scripts/check-explore.py",
+      "mode": "100644",
+      "size": 2821,
+      "sha": "415d23a08211880723e812337f9c99682f6ec71a"
+    },
+    {
+      "path": "src/components/Explore.tsx",
+      "mode": "100644",
+      "size": 20481,
+      "sha": "86795fc4e1f22d9d15c8c95ee9dde36e1184e4e5"
+    },
+    {
+      "path": "src/components/WeightMap.tsx",
+      "mode": "100644",
+      "size": 7444,
+      "sha": "49f464cace8dc1ae7706df91ddb6127a077a1780"
+    },
+    {
+      "path": "src/components/explore.css",
+      "mode": "100644",
+      "size": 12127,
+      "sha": "8f6bcbefb6f67f9955aeb7358cf3e025a434c514"
     },
     {
       "path": "src/core/storeCaches.ts",
