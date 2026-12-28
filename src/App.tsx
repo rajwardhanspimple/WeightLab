@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -22,15 +22,20 @@ import { LeftExplorer } from './components/LeftExplorer';
 import { LiveAnnouncer, useLiveAnnouncerControls } from './components/LiveAnnouncer';
 import { getFocusableElements } from './components/ModalDialog';
 import { ProgressBar } from './components/ProgressBar';
+import { ResponsiveToolbar, ResponsiveToolbarItem } from './components/ResponsiveToolbar';
 import { RightInspector } from './components/RightInspector';
 import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
 import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
-import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
+import { TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { DEMO_FIXTURES } from './core/demoModels';
+import {
+  formatShortcutLabel,
+  resolveShortcutAction,
+} from './core/shortcuts';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
@@ -62,6 +67,12 @@ const MetadataLedgerWorkspace = lazy(() =>
 );
 const ExportVerifyModal = lazy(() =>
   import('./components/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
+const ShortcutHelpModal = lazy(() =>
+  import('./components/ShortcutHelpModal').then((m) => ({ default: m.ShortcutHelpModal })),
 );
 const BinaryStack = lazy(() => import('./components/BinaryStack'));
 const Scene3DModel = lazy(() =>
@@ -99,6 +110,8 @@ function AppShell() {
   const prevHydratingRef = useRef<string | null>(null);
   const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
   const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
@@ -113,6 +126,8 @@ function AppShell() {
   const inspectorToggleRef = useRef<HTMLButtonElement>(null);
   const explorerPanelRef = useRef<HTMLDivElement>(null);
   const inspectorPanelRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const tensorSearchInputRef = useRef<HTMLInputElement>(null);
   const prevCompactPanelRef = useRef<'left' | 'right' | null>(null);
   useEffect(()=>{const resize=()=>setCompactStudio(window.innerWidth<1180);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const visibleLeft=!canvasFocus&&(compactStudio?compactPanel==='left':leftPanel),visibleRight=!canvasFocus&&(compactStudio?compactPanel==='right':rightPanel);
@@ -178,7 +193,8 @@ function AppShell() {
     getResolvedRawBytes,
     getResolvedDtype,
     getGradientFloats,
-    getCompareFloats,
+    modelATensorIO,
+    modelBTensorIO,
     flipScalarBit,
     editBlockField,
     patchRawTensorByte,
@@ -201,6 +217,7 @@ function AppShell() {
     redo,
     revertTensor,
     buildVerifiedExport,
+    cancelExportVerification,
     generateWmapSnapshot,
     loadWmapBytesStandalone,
     addMissingShards,
@@ -344,52 +361,316 @@ function AppShell() {
     prevHydratingRef.current = hydratingTensorName;
   }, [hydratingTensorName, announce]);
 
-  useEffect(()=>{
-    const keyboard=(e:KeyboardEvent)=>{
-      if(workspaceTab!=='studio')return;
-      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
-        if(document.querySelector('dialog[open]'))return;
-        e.preventDefault();
-        setCompactPanel(null);
-        return;
-      }
-      const t=e.target as HTMLElement|null;
-      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
-      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
-    };
-    window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
-  },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
+  const triggerOpenFiles = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
 
-  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
+  const focusTensorSearch = useCallback(() => {
+    const inputEl = tensorSearchInputRef.current;
+    if (workspaceTab === 'studio' && visibleLeft && inputEl) {
+      inputEl.focus();
+      inputEl.select();
+      return;
+    }
+    if (workspaceTab !== 'studio') {
+      setWorkspaceTab('studio');
+    }
+    setCanvasFocus(false);
+    if (compactStudio) {
+      setCompactPanel('left');
+    } else {
+      setLeftPanel(true);
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        tensorSearchInputRef.current?.focus();
+        tensorSearchInputRef.current?.select();
+      });
+    });
+  }, [workspaceTab, visibleLeft, setWorkspaceTab, compactStudio]);
+
+  const openExportModal = useCallback(() => {
+    if (!readOnlyLocalMoE && model) {
+      setExportOpen(true);
+    }
+  }, [readOnlyLocalMoE, model]);
+
+  // Single centralized global keyboard shortcut listener backed by src/core/shortcuts.ts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (readOnlyLocalMoE || !(e.ctrlKey || e.metaKey)) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if (key === 'z' && !e.shiftKey) {
-        if (journal.length > 0) {
+      const action = resolveShortcutAction(e, {
+        readOnlyLocalMoE,
+        hasOpenDialog: Boolean(document.querySelector('dialog[open]')),
+        isPaletteOpen: paletteOpen,
+        workspaceTab,
+      });
+      if (!action) return;
+
+      switch (action) {
+        case 'open-command-palette':
           e.preventDefault();
-          undo();
-        }
-      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
-        if (redoStack.length > 0) {
+          setPaletteOpen((open) => {
+            if (!open) {
+              setShortcutHelpOpen(false);
+              setExportOpen(false);
+            }
+            return !open;
+          });
+          break;
+        case 'open-shortcut-help':
           e.preventDefault();
-          redo();
-        }
+          setPaletteOpen(false);
+          setShortcutHelpOpen(true);
+          break;
+        case 'focus-tensor-search':
+          e.preventDefault();
+          focusTensorSearch();
+          break;
+        case 'open-files':
+          e.preventDefault();
+          triggerOpenFiles();
+          break;
+        case 'open-export':
+          e.preventDefault();
+          openExportModal();
+          break;
+        case 'workspace-studio':
+          e.preventDefault();
+          setWorkspaceTab('studio');
+          break;
+        case 'workspace-moe':
+          e.preventDefault();
+          setWorkspaceTab('moe');
+          break;
+        case 'workspace-gradients':
+          e.preventDefault();
+          setWorkspaceTab('gradients');
+          break;
+        case 'workspace-ablation':
+          e.preventDefault();
+          setWorkspaceTab('ablation');
+          break;
+        case 'workspace-diff':
+          e.preventDefault();
+          setWorkspaceTab('diff');
+          break;
+        case 'workspace-metadata':
+          e.preventDefault();
+          setWorkspaceTab('metadata');
+          break;
+        case 'toggle-explorer':
+          e.preventDefault();
+          togglePane('left');
+          break;
+        case 'toggle-inspector':
+          e.preventDefault();
+          togglePane('right');
+          break;
+        case 'toggle-canvas-focus':
+          e.preventDefault();
+          setCanvasFocus((v) => !v);
+          break;
+        case 'undo':
+          if (journal.length > 0) {
+            e.preventDefault();
+            undo();
+          }
+          break;
+        case 'redo':
+          if (redoStack.length > 0) {
+            e.preventDefault();
+            redo();
+          }
+          break;
+        case 'close-overlay':
+          if (workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null) {
+            e.preventDefault();
+            setCompactPanel(null);
+          }
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [journal.length, redoStack.length, undo, redo,readOnlyLocalMoE]);
+  }, [
+    readOnlyLocalMoE,
+    paletteOpen,
+    workspaceTab,
+    compactStudio,
+    compactPanel,
+    canvasFocus,
+    journal.length,
+    redoStack.length,
+    undo,
+    redo,
+    setWorkspaceTab,
+    focusTensorSearch,
+    triggerOpenFiles,
+    openExportModal,
+  ]);
+
+  const lensToolbarItems = useMemo<ResponsiveToolbarItem[]>(
+    () =>
+      LENSES.map((lens) => {
+        const Icon = lens.icon;
+        const active = studioLens === lens.id;
+        return {
+          id: lens.id,
+          label: lens.label,
+          active,
+          renderInline: () => (
+            <button
+              type="button"
+              id={lensTabs.getTabId(lens.id)}
+              role="tab"
+              aria-selected={active}
+              aria-controls={active ? lensTabs.getPanelId(lens.id) : undefined}
+              onClick={() => {
+                setCompactPanel(null);
+                setStudioLens(lens.id);
+              }}
+              className={`px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{lens.label}</span>
+            </button>
+          ),
+          renderOverflow: ({ closeMenu }) => (
+            <button
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setCompactPanel(null);
+                setStudioLens(lens.id);
+                closeMenu();
+              }}
+              className={`w-full text-left px-2.5 py-2 rounded text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
+                  : 'text-[#E2E8F0] hover:bg-[#141B29] border border-transparent'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{lens.label}</span>
+            </button>
+          ),
+        };
+      }),
+    [lensTabs, setStudioLens, studioLens],
+  );
+
+  const lensTrailingItems = useMemo<ResponsiveToolbarItem[]>(
+    () => [
+      ...(studioLens !== 'binary'
+        ? [
+            {
+              id: 'colormap',
+              label: 'Colormap',
+              pinned: true,
+              measureKey: colormap,
+              renderInline: () => (
+                <select
+                  aria-label="Colormap palette"
+                  value={colormap}
+                  onChange={(e) => setColormap(e.target.value as ColormapName)}
+                  className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
+                >
+                  <option value="coolwarm">Coolwarm</option>
+                  <option value="cyan_amber">Cyan-Amber</option>
+                  <option value="viridis">Viridis</option>
+                </select>
+              ),
+              renderOverflow: () => (
+                <label className="w-full px-2 py-1.5 rounded bg-[#141B29]/60 flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
+                  <span>Colormap</span>
+                  <select
+                    aria-label="Colormap palette"
+                    value={colormap}
+                    onChange={(e) => setColormap(e.target.value as ColormapName)}
+                    className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
+                  >
+                    <option value="coolwarm">Coolwarm</option>
+                    <option value="cyan_amber">Cyan-Amber</option>
+                    <option value="viridis">Viridis</option>
+                  </select>
+                </label>
+              ),
+            },
+          ]
+        : []),
+      {
+        id: 'undo',
+        label: 'Undo edit',
+        pinned: true,
+        measureKey: journal.length > 0 ? 'undo-on' : 'undo-off',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={undo}
+            disabled={journal.length === 0}
+            title={`Undo (${formatShortcutLabel('undo')})`}
+            aria-label="Undo edit"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              undo();
+              closeMenu();
+            }}
+            disabled={journal.length === 0}
+            aria-label="Undo edit"
+            className="w-full text-left px-2.5 py-2 rounded text-xs text-[#E2E8F0] hover:bg-[#141B29] disabled:opacity-35 flex items-center gap-2 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Undo (Ctrl+Z)</span>
+          </button>
+        ),
+      },
+      {
+        id: 'redo',
+        label: 'Redo edit',
+        pinned: true,
+        measureKey: redoStack.length > 0 ? 'redo-on' : 'redo-off',
+        renderInline: () => (
+          <button
+            type="button"
+            onClick={redo}
+            disabled={redoStack.length === 0}
+            title={`Redo (${formatShortcutLabel('redo')})`}
+            aria-label="Redo edit"
+            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            onClick={() => {
+              redo();
+              closeMenu();
+            }}
+            disabled={redoStack.length === 0}
+            aria-label="Redo edit"
+            className="w-full text-left px-2.5 py-2 rounded text-xs text-[#E2E8F0] hover:bg-[#141B29] disabled:opacity-35 flex items-center gap-2 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Redo (Ctrl+Y)</span>
+          </button>
+        ),
+      },
+    ],
+    [colormap, journal.length, redo, redoStack.length, setColormap, studioLens, undo],
+  );
 
   const skipTargets: SkipLinkTarget[] = [
     { id: 'main-content', label: 'Skip to main content' },
@@ -402,14 +683,16 @@ function AppShell() {
   ];
 
   return (
-    <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
+    <div className="wl-shell min-h-screen w-full overflow-x-clip-safe overflow-y-auto lg:h-screen lg:overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
       {/* Strict 3-zone Top Navigation Bar */}
       <TopBar
         activeTab={workspaceTab}
         onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
-        onOpenExport={() => {if(!readOnlyLocalMoE)setExportOpen(true);}}
+        onOpenExport={openExportModal}
+        onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
+        fileInputRef={fileInputRef}
         readOnlyAtlas={readOnlyLocalMoE}
         editCount={journal.length}
         isHighContrast={isHighContrast}
@@ -505,7 +788,7 @@ function AppShell() {
       )}
 
       {/* Main Content Shell */}
-      <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none">
         {loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -548,86 +831,62 @@ function AppShell() {
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
             {workspaceTab === 'studio' && (
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden" data-testid="studio-pane-shell">
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-shell">
                 <WorkspaceHeader visuallyHidden title="Studio Tensor Workbench" />
-                <nav aria-label="Studio canvas and panels" className="wl-tools">
-                  <button ref={explorerToggleRef} type="button" data-testid="studio-explorer-toggle" aria-label="Explorer"
-                    aria-pressed={visibleLeft} title="Toggle model explorer" onClick={() => togglePane('left')}>
-                    <PanelLeft size={16} /><span>Explorer</span>
+                <nav aria-label="Studio canvas and panels" className="wl-tools relative z-30">
+                  <button
+                    ref={explorerToggleRef}
+                    type="button"
+                    data-testid="studio-explorer-toggle"
+                    aria-label="Explorer"
+                    aria-pressed={visibleLeft}
+                    title={`Toggle model explorer (${formatShortcutLabel('toggle-explorer')})`}
+                    onClick={() => togglePane('left')}
+                  >
+                    <PanelLeft size={16} aria-hidden="true" />
+                    <span>Explorer</span>
                   </button>
-                    <TabList
-                      idPrefix={lensTabs.idPrefix}
-                      ariaLabel="Studio visualization lenses"
-                      activeId={studioLens}
-                      onChange={(lens) => { setCompactPanel(null); setStudioLens(lens); }}
-                      className="flex items-center gap-1 overflow-x-auto no-scrollbar"
-                      items={LENSES.map((lens) => {
-                        const Icon = lens.icon;
-                        return {
-                          id: lens.id,
-                          label: (
-                            <>
-                              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{lens.label}</span>
-                            </>
-                          ),
-                        };
-                      })}
-                      tabClassName={(_item, active) =>
-                        `px-2 py-1.5 rounded text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#06B6D4]/18 text-[#22D3EE] border border-[#06B6D4]/50'
-                            : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent hover:bg-[#141B29]'
-                        }`
-                      }
+                  <div className="flex-1 min-w-0">
+                    <ResponsiveToolbar
+                      items={lensToolbarItems}
+                      trailingItems={lensTrailingItems}
+                      listRole="tablist"
+                      listAriaLabel="Studio visualization lenses"
+                      gap={4}
+                      popoverPlacement="bottom"
+                      popoverAlign="right"
+                      moreLabel="More"
+                      moreTestId="studio-lens-more"
+                      popoverTestId="studio-lens-more-menu"
+                      className="w-full"
+                      trailingClassName="gap-1.5"
                     />
-
-                    {/* Right-side compact Undo / Redo / Colormap */}
-                    <div className="wl-history">
-                      <select
-                        hidden={studioLens === 'binary'}
-                        aria-label="Colormap palette"
-                        value={colormap}
-                        onChange={(e) => setColormap(e.target.value as ColormapName)}
-                        className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#E2E8F0] focus:border-[#06B6D4]"
-                      >
-                        <option value="coolwarm">Coolwarm</option>
-                        <option value="cyan_amber">Cyan-Amber</option>
-                        <option value="viridis">Viridis</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={undo}
-                        disabled={journal.length === 0}
-                        title="Undo (Ctrl+Z)"
-                        aria-label="Undo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={redo}
-                        disabled={redoStack.length === 0}
-                        title="Redo (Ctrl+Y)"
-                        aria-label="Redo edit"
-                        className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
-                      >
-                        <Redo2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  <button ref={inspectorToggleRef} type="button" data-testid="studio-inspector-toggle" aria-label="Inspector"
-                    aria-pressed={visibleRight} title="Toggle tensor inspector" onClick={() => togglePane('right')}>
-                    <PanelRight size={16} /><span>Inspector</span>
+                  </div>
+                  <button
+                    ref={inspectorToggleRef}
+                    type="button"
+                    data-testid="studio-inspector-toggle"
+                    aria-label="Inspector"
+                    aria-pressed={visibleRight}
+                    title={`Toggle tensor inspector (${formatShortcutLabel('toggle-inspector')})`}
+                    onClick={() => togglePane('right')}
+                  >
+                    <PanelRight size={16} aria-hidden="true" />
+                    <span>Inspector</span>
                   </button>
-                  <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus}
-                    aria-label={canvasFocus ? 'Restore panels' : 'Focus canvas'} title="Alt+5 · Focus or restore canvas"
-                    onClick={() => setCanvasFocus(v => !v)}>
-                    {canvasFocus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                  <button
+                    type="button"
+                    data-testid="studio-canvas-focus"
+                    aria-pressed={canvasFocus}
+                    aria-label={canvasFocus ? 'Restore panels' : 'Focus canvas'}
+                    title={`Focus or restore canvas (${formatShortcutLabel('toggle-canvas-focus')})`}
+                    onClick={() => setCanvasFocus((v) => !v)}
+                  >
+                    {canvasFocus ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
                   </button>
                 </nav>
-                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
-                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
+                <div className="flex-1 min-w-0 min-h-0 flex relative overflow-x-clip-safe overflow-y-auto lg:overflow-hidden" data-testid="studio-pane-stage">
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl w-[min(100%,292px)] max-w-full':'shrink-0 w-[292px]'} min-h-0 focus:outline-none`}>
                     <LeftExplorer store={store} onPick={() => setCompactPanel(null)} />
                   </div>
                 <section
@@ -636,11 +895,11 @@ function AppShell() {
                   aria-label="Studio visualization canvas"
                   data-testid="studio-center-stage"
                   inert={compactDrawerOpen}
-                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-hidden focus:outline-none"
+                  className="flex-1 min-w-0 flex flex-col bg-[#07090E] overflow-x-clip-safe overflow-y-auto lg:overflow-hidden focus:outline-none"
                 >
                   {studioLens !== 'binary' && (
-                  <div className="px-3.5 py-1.5 border-b border-border-subtle bg-[#0B0F17] flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
-                    <div className="truncate">
+                  <div className="px-3.5 py-1 border-b border-border-subtle bg-[#0B0F17] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono text-text-muted tabular-nums">
+                    <div className="min-w-0 truncate">
                       <span className="text-[#E2E8F0]">{model.fileName}</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{model.formatVersion}</span>
@@ -681,7 +940,7 @@ function AppShell() {
                   <TabPanel
                     idPrefix={lensTabs.idPrefix}
                     tabId={studioLens}
-                    className="flex-1 min-h-0 relative"
+                    className="flex-1 min-h-[240px] lg:min-h-0 relative"
                   >
                     <Suspense
                       fallback={
@@ -826,7 +1085,7 @@ function AppShell() {
                   </TabPanel>
                 </section>
 
-                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
+                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl w-[min(100%,336px)] max-w-full':'shrink-0 w-[336px]'} min-h-0 focus:outline-none`}>
                 <RightInspector
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
@@ -941,8 +1200,8 @@ function AppShell() {
                     modelA={model}
                     modelB={compareModel}
                     colormap={colormap}
-                    getFloatsA={getResolvedFloats}
-                    getFloatsB={getCompareFloats}
+                    tensorIOA={modelATensorIO}
+                    tensorIOB={modelBTensorIO}
                     onLoadDemoB={loadDemoCompareModel}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
@@ -985,8 +1244,46 @@ function AppShell() {
             hasAnyNonFinite={hasAnyNonFinite}
             getResolvedFloats={getResolvedFloats}
             onBuildVerifiedExport={buildVerifiedExport}
+            onCancelExportVerification={cancelExportVerification}
             onGenerateWmap={generateWmapSnapshot}
             onLoadWmapStandalone={loadWmapBytesStandalone}
+          />
+        </Suspense>
+      )}
+
+      {/* Command Palette (Ctrl/Cmd+K) & Keyboard Shortcuts Help Overlay (?) */}
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            workspaceTab={workspaceTab}
+            readOnlyLocalMoE={readOnlyLocalMoE}
+            hasModel={Boolean(model)}
+            isHighContrast={isHighContrast}
+            canvasFocus={canvasFocus}
+            canUndo={journal.length > 0}
+            canRedo={redoStack.length > 0}
+            onSelectTab={setWorkspaceTab}
+            onOpenFiles={triggerOpenFiles}
+            onOpenExport={openExportModal}
+            onToggleContrast={toggleContrastMode}
+            onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
+            onFocusTensorSearch={focusTensorSearch}
+            onToggleCanvasFocus={() => setCanvasFocus((v) => !v)}
+            onToggleExplorer={() => togglePane('left')}
+            onToggleInspector={() => togglePane('right')}
+            onUndo={undo}
+            onRedo={redo}
+          />
+        </Suspense>
+      )}
+      {shortcutHelpOpen && (
+        <Suspense fallback={null}>
+          <ShortcutHelpModal
+            isOpen={shortcutHelpOpen}
+            onClose={() => setShortcutHelpOpen(false)}
+            readOnlyLocalMoE={readOnlyLocalMoE}
           />
         </Suspense>
       )}

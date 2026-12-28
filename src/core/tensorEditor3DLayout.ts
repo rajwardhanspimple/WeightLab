@@ -66,6 +66,11 @@ export interface TensorEditor3DSceneData {
   rowsPerSlice: number;
   bytesPerSlice: number;
   activeSliceIndex: number;
+  sliceStart: number;
+  sliceEnd: number;
+  firstRenderedByte: number;
+  glyphsPerByte: number;
+  sliceZPitch: number;
   positions: Float32Array;
   scaleChar: Float32Array;
   colorsU8: Uint8Array;
@@ -116,118 +121,100 @@ export function describeTensorByte(
   const blockIndex = Math.floor(safeByteIdx / blockBytes);
   const offsetInBlock = safeByteIdx % blockBytes;
 
+  const clampEl = (v: number) => Math.min(tensor.elementCount - 1, v);
+  const remEl = (base: number, max: number) => Math.min(max, tensor.elementCount - base);
+  const blk = `Block #${blockIndex}`;
+  const sblk = `Superblock #${blockIndex}`;
   let isHeaderByte = false;
   let roleLabel = `${upper} byte +${offsetInBlock}`;
-  let elementIndex = Math.min(tensor.elementCount - 1, blockIndex * blockElements);
+  let elementIndex = clampEl(blockIndex * blockElements);
   let blastRadiusCount = 1;
 
-  if (upper === 'Q8_0') {
+  if (upper === 'Q8_0' || upper === 'Q4_0') {
     if (offsetInBlock < 2) {
       isHeaderByte = true;
-      roleLabel = `Block #${blockIndex} FP16 Scale d[${offsetInBlock}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32);
-      blastRadiusCount = Math.min(32, tensor.elementCount - blockIndex * 32);
+      roleLabel = `${blk} FP16 Scale d[${offsetInBlock}]`;
+      elementIndex = clampEl(blockIndex * 32);
+      blastRadiusCount = remEl(blockIndex * 32, 32);
     } else {
-      const qIdx = offsetInBlock - 2;
-      roleLabel = `Block #${blockIndex} int8 qs[${qIdx}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32 + qIdx);
-      blastRadiusCount = 1;
-    }
-  } else if (upper === 'Q4_0') {
-    if (offsetInBlock < 2) {
-      isHeaderByte = true;
-      roleLabel = `Block #${blockIndex} FP16 Scale d[${offsetInBlock}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32);
-      blastRadiusCount = Math.min(32, tensor.elementCount - blockIndex * 32);
-    } else {
-      const pairIdx = offsetInBlock - 2;
-      roleLabel = `Block #${blockIndex} Q4 pair qs[${pairIdx}] (el ${pairIdx}/${pairIdx + 16})`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32 + pairIdx);
-      blastRadiusCount = 2;
+      const idx = offsetInBlock - 2;
+      roleLabel = upper === 'Q8_0' ? `${blk} int8 qs[${idx}]` : `${blk} Q4 pair qs[${idx}] (el ${idx}/${idx + 16})`;
+      elementIndex = clampEl(blockIndex * 32 + idx);
+      blastRadiusCount = upper === 'Q8_0' ? 1 : 2;
     }
   } else if (upper === 'Q4_K') {
     if (offsetInBlock < 4) {
       isHeaderByte = true;
-      roleLabel = offsetInBlock < 2 ? `Superblock #${blockIndex} FP16 d[${offsetInBlock}]` : `Superblock #${blockIndex} FP16 dmin[${offsetInBlock - 2}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256);
-      blastRadiusCount = Math.min(256, tensor.elementCount - blockIndex * 256);
+      roleLabel = offsetInBlock < 2 ? `${sblk} FP16 d[${offsetInBlock}]` : `${sblk} FP16 dmin[${offsetInBlock - 2}]`;
+      elementIndex = clampEl(blockIndex * 256);
+      blastRadiusCount = remEl(blockIndex * 256, 256);
     } else if (offsetInBlock < 16) {
       isHeaderByte = true;
-      roleLabel = `Superblock #${blockIndex} packed scales[${offsetInBlock - 4}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256);
+      roleLabel = `${sblk} packed scales[${offsetInBlock - 4}]`;
+      elementIndex = clampEl(blockIndex * 256);
       blastRadiusCount = 32;
     } else {
-      const qsIdx=offsetInBlock-16,group=Math.floor(qsIdx/32),lane=qsIdx%32,low=group*64+lane;
-      roleLabel=`Superblock #${blockIndex} Q4_K pair qs[${qsIdx}] (el ${low}/${low+32})`;
-      elementIndex=Math.min(tensor.elementCount-1,blockIndex*256+low);
+      const qsIdx = offsetInBlock - 16;
+      const low = Math.floor(qsIdx / 32) * 64 + (qsIdx % 32);
+      roleLabel = `${sblk} Q4_K pair qs[${qsIdx}] (el ${low}/${low + 32})`;
+      elementIndex = clampEl(blockIndex * 256 + low);
       blastRadiusCount = 2;
     }
   } else if (upper === 'Q6_K') {
     if (offsetInBlock >= 208) {
       isHeaderByte = true;
-      roleLabel = `Superblock #${blockIndex} FP16 d[${offsetInBlock - 208}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256);
-      blastRadiusCount = Math.min(256, tensor.elementCount - blockIndex * 256);
+      roleLabel = `${sblk} FP16 d[${offsetInBlock - 208}]`;
+      elementIndex = clampEl(blockIndex * 256);
+      blastRadiusCount = remEl(blockIndex * 256, 256);
     } else if (offsetInBlock >= 192) {
       isHeaderByte = true;
-      roleLabel = `Superblock #${blockIndex} int8 scale[${offsetInBlock - 192}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256 + (offsetInBlock - 192) * 16);
+      roleLabel = `${sblk} int8 scale[${offsetInBlock - 192}]`;
+      elementIndex = clampEl(blockIndex * 256 + (offsetInBlock - 192) * 16);
       blastRadiusCount = 16;
     } else if (offsetInBlock >= 128) {
-      // qh[64]@128: each byte holds high 2 bits for 4 interleaved weights across 32-element quadrants
       const qhIdx = offsetInBlock - 128;
-      const half = Math.floor(qhIdx / 32);
-      const l = qhIdx % 32;
-      roleLabel = `Superblock #${blockIndex} qh[${qhIdx}] (high 2 bits × 4 weights)`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256 + half * 128 + l);
+      roleLabel = `${sblk} qh[${qhIdx}] (high 2 bits × 4 weights)`;
+      elementIndex = clampEl(blockIndex * 256 + Math.floor(qhIdx / 32) * 128 + (qhIdx % 32));
       blastRadiusCount = 4;
     } else {
-      // ql[128]@0: each byte holds low 4 bits for 2 interleaved weights (q1/q3 or q2/q4 separated by 64)
-      const half = Math.floor(offsetInBlock / 64);
       const inHalf = offsetInBlock % 64;
-      const l = inHalf % 32;
-      const offset32 = inHalf >= 32 ? 32 : 0;
-      const wA = half * 128 + offset32 + l;
-      const wB = wA + 64;
-      roleLabel = `Superblock #${blockIndex} ql[${offsetInBlock}] (low 4 bits for el ${wA}/${wB})`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 256 + wA);
+      const wA = Math.floor(offsetInBlock / 64) * 128 + (inHalf >= 32 ? 32 : 0) + (inHalf % 32);
+      roleLabel = `${sblk} ql[${offsetInBlock}] (low 4 bits for el ${wA}/${wA + 64})`;
+      elementIndex = clampEl(blockIndex * 256 + wA);
       blastRadiusCount = 2;
     }
   } else if (upper === 'NVFP4') {
     if (offsetInBlock < 4) {
       isHeaderByte = true;
-      roleLabel = `Block #${blockIndex} UE4M3 micro-scale d[${offsetInBlock}] (16w)`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 64 + offsetInBlock * 16);
+      roleLabel = `${blk} UE4M3 micro-scale d[${offsetInBlock}] (16w)`;
+      elementIndex = clampEl(blockIndex * 64 + offsetInBlock * 16);
       blastRadiusCount = 16;
     } else {
       const qByte = offsetInBlock - 4;
-      const sb = Math.floor(qByte / 8);
-      const inSb = qByte % 8;
-      roleLabel = `Block #${blockIndex} E2M1 FP4 pair qs[${qByte}] (el ${sb * 16 + inSb}/${sb * 16 + inSb + 8})`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 64 + sb * 16 + inSb);
+      const wBase = Math.floor(qByte / 8) * 16 + (qByte % 8);
+      roleLabel = `${blk} E2M1 FP4 pair qs[${qByte}] (el ${wBase}/${wBase + 8})`;
+      elementIndex = clampEl(blockIndex * 64 + wBase);
       blastRadiusCount = 2;
     }
   } else if (upper === 'MXFP4') {
     if (offsetInBlock === 0) {
       isHeaderByte = true;
-      roleLabel = `Block #${blockIndex} E8M0 shared exponent (32w)`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32);
-      blastRadiusCount = Math.min(32, tensor.elementCount - blockIndex * 32);
+      roleLabel = `${blk} E8M0 shared exponent (32w)`;
+      elementIndex = clampEl(blockIndex * 32);
+      blastRadiusCount = remEl(blockIndex * 32, 32);
     } else {
       const pairIdx = offsetInBlock - 1;
-      roleLabel = `Block #${blockIndex} E2M1 FP4 pair qs[${pairIdx}]`;
-      elementIndex = Math.min(tensor.elementCount - 1, blockIndex * 32 + pairIdx);
+      roleLabel = `${blk} E2M1 FP4 pair qs[${pairIdx}]`;
+      elementIndex = clampEl(blockIndex * 32 + pairIdx);
       blastRadiusCount = 2;
     }
   } else if (upper === 'F16' || upper === 'BF16') {
-    elementIndex = Math.min(tensor.elementCount - 1, Math.floor(safeByteIdx / 2));
+    elementIndex = clampEl(Math.floor(safeByteIdx / 2));
     roleLabel = `${upper} scalar[${elementIndex}] ${offsetInBlock === 0 ? 'lo-byte (mantissa)' : 'hi-byte (sign+exp)'}`;
-    blastRadiusCount = 1;
   } else if (upper === 'F32') {
-    elementIndex = Math.min(tensor.elementCount - 1, Math.floor(safeByteIdx / 4));
+    elementIndex = clampEl(Math.floor(safeByteIdx / 4));
     const names = ['b0 (mantissa lo)', 'b1 (mantissa mid)', 'b2 (exp/mant)', 'b3 (sign+exp hi)'];
     roleLabel = `F32 scalar[${elementIndex}] ${names[offsetInBlock] ?? ''}`;
-    blastRadiusCount = 1;
   }
 
   const outerIndex=Math.floor(elementIndex/(rows*cols)),local=elementIndex-outerIndex*rows*cols,row=Math.floor(local/cols),col=local%cols;
@@ -294,6 +281,57 @@ export function computeByteBlastRadiusCoords(
   return coords;
 }
 
+export interface TensorEditorGlyphRange {
+  start: number;
+  count: number;
+}
+
+export const TENSOR_EDITOR_BYTES_PER_ROW = 8;
+export const TENSOR_EDITOR_ROWS_PER_SLICE = 16;
+export const TENSOR_EDITOR_BYTES_PER_SLICE = TENSOR_EDITOR_BYTES_PER_ROW * TENSOR_EDITOR_ROWS_PER_SLICE;
+
+function getTensorEditorHeaderLen(upper: string): number {
+  return upper === 'NVFP4'
+    ? 4
+    : upper === 'MXFP4'
+      ? 1
+      : upper === 'Q8_0' || upper === 'Q4_0'
+        ? 2
+        : upper === 'Q4_K'
+          ? 16
+          : upper === 'Q6_K'
+            ? 18
+            : 0;
+}
+
+const BIT_PITCH = 0.21;
+const BYTE_GAP = 0.22;
+const BYTE_BIT_W = 8 * BIT_PITCH;
+const HEX_PITCH = 0.23;
+const HEX_BYTE_GAP = 0.2;
+const ROW_PITCH = 0.42;
+const TOTAL_PLANE_H = (TENSOR_EDITOR_ROWS_PER_SLICE - 1) * ROW_PITCH;
+const BINARY_ZONE_W = TENSOR_EDITOR_BYTES_PER_ROW * (BYTE_BIT_W + BYTE_GAP) - BYTE_GAP;
+const HEX_ZONE_W = TENSOR_EDITOR_BYTES_PER_ROW * (2 * HEX_PITCH + HEX_BYTE_GAP) - HEX_BYTE_GAP;
+
+function getTensorEditorPlaneMetrics(
+  viewMode: TensorEditorViewMode,
+  visibleSliceCount: number,
+  sliceSpread: number,
+): readonly [number, number, number, number] {
+  const zoneDivider = viewMode === 'all-binary-hex' ? 1.05 : 0;
+  const totalPlaneW =
+    viewMode === 'all-binary-hex'
+      ? BINARY_ZONE_W + zoneDivider + HEX_ZONE_W
+      : viewMode === 'binary-only'
+        ? BINARY_ZONE_W
+        : HEX_ZONE_W;
+  const sliceZPitch = Math.max(0.75, Math.min(2.1, (16.0 / Math.max(4, visibleSliceCount)) * sliceSpread));
+  const binaryLeftX = -totalPlaneW * 0.5;
+  const hexLeftX = viewMode === 'all-binary-hex' ? binaryLeftX + BINARY_ZONE_W + zoneDivider : binaryLeftX;
+  return [totalPlaneW, sliceZPitch, binaryLeftX, hexLeftX];
+}
+
 /**
  * Pure deterministic 3D builder for the dedicated Interactive 3D Tensor Binary & Code Editor.
  * Renders EVERY byte of the selected tensor as stacked 3D memory planes of live 0/1 binary bits
@@ -311,6 +349,7 @@ export function buildTensorEditor3DData(params: {
   viewMode: TensorEditorViewMode;
   sliceSpread?: number;
   maxVisibleSlices?: number;
+  includeSelectionHighlight?: boolean;
 }): TensorEditor3DSceneData {
   const {
     tensor,
@@ -322,16 +361,18 @@ export function buildTensorEditor3DData(params: {
     viewMode,
     sliceSpread = 1.0,
     maxVisibleSlices = 18,
+    includeSelectionHighlight = true,
   } = params;
 
   const totalBytes = rawBytes.byteLength;
-  const bytesPerRow = 8; // 8 bytes = 64 bits + 16 hex chars per horizontal memory line
-  const rowsPerSlice = 16; // 128 bytes = 1,024 live bits per crisp 3D memory plane
-  const bytesPerSlice = bytesPerRow * rowsPerSlice;
+  const bytesPerRow = TENSOR_EDITOR_BYTES_PER_ROW; // 8 bytes = 64 bits + 16 hex chars per horizontal memory line
+  const rowsPerSlice = TENSOR_EDITOR_ROWS_PER_SLICE; // 128 bytes = 1,024 live bits per crisp 3D memory plane
+  const bytesPerSlice = TENSOR_EDITOR_BYTES_PER_SLICE;
   const totalSlices = Math.max(1, Math.ceil(totalBytes / bytesPerSlice));
 
-  const selectionValid=Number.isSafeInteger(selectedByteIndex)&&selectedByteIndex>=0&&selectedByteIndex<totalBytes,safeByte=selectionValid?selectedByteIndex:-1;
-  const activeSliceIndex=selectionValid?Math.floor(safeByte/bytesPerSlice):0;
+  const selectionValid=Number.isSafeInteger(selectedByteIndex)&&selectedByteIndex>=0&&selectedByteIndex<totalBytes;
+  const activeSliceIndex=selectionValid?Math.floor(selectedByteIndex/bytesPerSlice):0;
+  const safeByte=includeSelectionHighlight&&selectionValid?selectedByteIndex:-1;
 
   // Choose a crisp 3D window of slices centered around the active editing slice
   // (for MicroLlama 4.3KB tensors = 34 slices; we can render ALL slices up to 64 directly = 100% of all bytes!)
@@ -346,21 +387,7 @@ export function buildTensorEditor3DData(params: {
 
   const visibleSliceCount = sliceEnd - sliceStart + 1;
   const spec = getDtypeSpecForName(dtype);
-  const upper = dtype.toUpperCase();
   const blockBytes = Math.max(1, spec.bytesPerBlock);
-  const headerLen =
-    upper === 'NVFP4'
-      ? 4
-      : upper === 'MXFP4'
-        ? 1
-        : upper === 'Q8_0' || upper === 'Q4_0'
-          ? 2
-          : upper === 'Q4_K'
-            ? 16
-            : upper === 'Q6_K'
-              ? 18
-              : 0;
-  const selectedBlockIndex = Math.floor(safeByte / blockBytes);
 
   // Count rendered bytes & exact glyphs per byte
   let renderedBytes = 0;
@@ -383,34 +410,11 @@ export function buildTensorEditor3DData(params: {
   const labels: TensorEditorLabel[] = [];
 
   // World layout metrics (generous readable spacing so EVERY bit and hex digit can be clicked & read!)
-  const bitPitch = 0.21;
-  const byteGap = 0.22;
-  const byteBitWidth = 8 * bitPitch;
-  const hexPitch = 0.23;
-  const hexByteGap = 0.2;
-
-  const binaryZoneW = bytesPerRow * (byteBitWidth + byteGap) - byteGap;
-  const hexZoneW = bytesPerRow * (2 * hexPitch + hexByteGap) - hexByteGap;
-  const zoneDivider = viewMode === 'all-binary-hex' ? 1.05 : 0;
-  const totalPlaneW =
-    viewMode === 'all-binary-hex'
-      ? binaryZoneW + zoneDivider + hexZoneW
-      : viewMode === 'binary-only'
-        ? binaryZoneW
-        : hexZoneW;
-
-  const rowPitch = 0.42;
-  const totalPlaneH = (rowsPerSlice - 1) * rowPitch;
-  const sliceZPitch = Math.max(0.75, Math.min(2.1, (16.0 / Math.max(4, visibleSliceCount)) * sliceSpread));
-
-  const binaryLeftX = -totalPlaneW * 0.5;
-  const hexLeftX =
-    viewMode === 'all-binary-hex'
-      ? binaryLeftX + binaryZoneW + zoneDivider
-      : -totalPlaneW * 0.5;
-
-  let selectedByteBox: { center: [number, number, number]; size: [number, number, number] } | null = null;
-  let selectedBitBox: { center: [number, number, number]; size: [number, number, number] } | null = null;
+  const [totalPlaneW, sliceZPitch, binaryLeftX, hexLeftX] = getTensorEditorPlaneMetrics(
+    viewMode,
+    visibleSliceCount,
+    sliceSpread,
+  );
 
   let cursor = 0;
 
@@ -420,7 +424,6 @@ export function buildTensorEditor3DData(params: {
     // Active slice at z = 0; later slices recede into -Z depth, earlier slices sit gently behind or offset
     const z = -relSlice * sliceZPitch;
     const isActiveSlice = s === activeSliceIndex;
-    const depthFade = isActiveSlice ? 1.0 : Math.max(0.32, 1.0 - Math.abs(relSlice) * 0.12);
 
     const sStart = s * bytesPerSlice;
     const sEnd = Math.min(totalBytes, sStart + bytesPerSlice);
@@ -431,7 +434,7 @@ export function buildTensorEditor3DData(params: {
       endByte: Math.max(sStart, sEnd - 1),
       z,
       width: totalPlaneW + 1.0,
-      height: totalPlaneH + 0.9,
+      height: TOTAL_PLANE_H + 0.9,
       isActiveSlice,
     });
 
@@ -439,7 +442,7 @@ export function buildTensorEditor3DData(params: {
       sliceHitboxes.push({
         sliceIndex: s,
         center: [0, 0, z],
-        size: [totalPlaneW + 0.8, totalPlaneH + 0.8, 0.25],
+        size: [totalPlaneW + 0.8, TOTAL_PLANE_H + 0.8, 0.25],
       });
     }
 
@@ -450,7 +453,7 @@ export function buildTensorEditor3DData(params: {
       labels.push({
         text: `ACTIVE SLICE ${s + 1}/${totalSlices} · ${startHex} (BLK #${startBlk})`,
         subtext: `${tensor.name} · ${dtype} · ${viewMode === 'all-binary-hex' ? 'LIVE 0/1 BINARY + HEX BYTECODE' : viewMode.toUpperCase()}`,
-        position: [0, totalPlaneH * 0.5 + 0.85, z],
+        position: [0, TOTAL_PLANE_H * 0.5 + 0.85, z],
         isHighlight: true,
         scale: 0.96,
       });
@@ -458,7 +461,7 @@ export function buildTensorEditor3DData(params: {
       labels.push({
         text: `S${s + 1} · ${startHex}`,
         subtext: `bytes ${sStart}..${Math.max(sStart, sEnd - 1)}`,
-        position: [totalPlaneW * 0.5 + 2.2, totalPlaneH * 0.5 + 0.25, z],
+        position: [totalPlaneW * 0.5 + 2.2, TOTAL_PLANE_H * 0.5 + 0.25, z],
         isHighlight: false,
         scale: 0.45,
       });
@@ -468,66 +471,17 @@ export function buildTensorEditor3DData(params: {
       const localIdx = byteIdx - sStart;
       const rIdx = Math.floor(localIdx / bytesPerRow);
       const cIdx = localIdx % bytesPerRow;
-      const y = totalPlaneH * 0.5 - rIdx * rowPitch;
+      const y = TOTAL_PLANE_H * 0.5 - rIdx * ROW_PITCH;
 
-      const byteVal = rawBytes[byteIdx];
-      const isModified = Boolean(baseRawBytes && byteIdx < baseRawBytes.byteLength && baseRawBytes[byteIdx] !== byteVal);
-      const blkIdx = Math.floor(byteIdx / blockBytes);
-      const offInBlk = byteIdx % blockBytes;
-      const isHeader = headerLen > 0 && (upper === 'Q6_K' ? offInBlk >= 192 : offInBlk < headerLen);
-      const isSelectedByte = byteIdx === safeByte;
-      const isSameBlockAsSelected = blkIdx === selectedBlockIndex && spec.blockElements > 1;
-
-      const byteBinLeftX = binaryLeftX + cIdx * (byteBitWidth + byteGap);
-      const byteHexLeftX = hexLeftX + cIdx * (2 * hexPitch + hexByteGap);
-
-      // Determine semantic RGB for this byte
-      let brightRgb: [number, number, number];
-      let dimRgb: [number, number, number];
-      if (isSelectedByte) {
-        brightRgb = [64, 245, 255]; // vivid electric cyan
-        dimRgb = [22, 130, 155];
-      } else if (isModified) {
-        brightRgb = [255, 178, 28]; // edited luminous amber
-        dimRgb = [132, 82, 14];
-      } else if (isSameBlockAsSelected && isActiveSlice) {
-        brightRgb = [245, 198, 72]; // active block blast-radius warm gold
-        dimRgb = [96, 84, 42];
-      } else if (isHeader) {
-        brightRgb = [248, 212, 92]; // block header scale d/dmin
-        dimRgb = [90, 82, 46];
-      } else {
-        brightRgb = [52, 211, 238]; // precision cyan-teal binary
-        dimRgb = [28, 52, 74];
-      }
-
-      // 1. Emit 8 individual 3D binary 0/1 bits
+      const byteBinLeftX = binaryLeftX + cIdx * (BYTE_BIT_W + BYTE_GAP);
+      const byteHexLeftX = hexLeftX + cIdx * (2 * HEX_PITCH + HEX_BYTE_GAP);
+      // Write XY positions & hitboxes; Z/scale/char/color are populated via patchTensorEditorByteGlyphs
       if (viewMode === 'all-binary-hex' || viewMode === 'binary-only') {
         for (let bit = 0; bit < 8; bit++) {
-          const isOne = ((byteVal >> (7 - bit)) & 1) === 1;
-          const isSelectedBit = isSelectedByte && bit === selectedBitIndex;
-          const x = byteBinLeftX + bit * bitPitch + bitPitch * 0.5;
-
+          const x = byteBinLeftX + bit * BIT_PITCH + BIT_PITCH * 0.5;
           const p3 = cursor * 3;
-          const p2 = cursor * 2;
           positions[p3] = x;
           positions[p3 + 1] = y;
-          positions[p3 + 2] = z + (isSelectedBit ? 0.08 : isSelectedByte ? 0.04 : 0);
-
-          const scaleBase = isActiveSlice ? 0.2 : 0.155;
-          scaleChar[p2] = isSelectedBit ? scaleBase * 1.38 : isOne ? scaleBase * 1.06 : scaleBase * 0.88;
-          scaleChar[p2 + 1] = isOne ? 1 : 0;
-
-          if (isSelectedBit) {
-            colorsU8[p3] = 255;
-            colorsU8[p3 + 1] = 255;
-            colorsU8[p3 + 2] = 255;
-          } else {
-            const src = isOne ? brightRgb : dimRgb;
-            colorsU8[p3] = Math.round(src[0] * depthFade);
-            colorsU8[p3 + 1] = Math.round(src[1] * depthFade);
-            colorsU8[p3 + 2] = Math.round(src[2] * depthFade);
-          }
           cursor++;
 
           if (isActiveSlice) {
@@ -535,52 +489,18 @@ export function buildTensorEditor3DData(params: {
               byteIndex: byteIdx,
               bitIndex: bit,
               center: [x, y, z],
-              size: [bitPitch * 0.96, rowPitch * 0.84, 0.22],
+              size: [BIT_PITCH * 0.96, ROW_PITCH * 0.84, 0.22],
             });
           }
-
-          if (isSelectedBit) {
-            selectedBitBox = {
-              center: [x, y, z + 0.06],
-              size: [bitPitch * 1.15, rowPitch * 0.82, 0.16],
-            };
-          }
-        }
-
-        if (isSelectedByte) {
-          selectedByteBox = {
-            center: [byteBinLeftX + byteBitWidth * 0.5, y, z + 0.03],
-            size: [byteBitWidth + 0.12, rowPitch * 0.9, 0.18],
-          };
         }
       }
 
-      // 2. Emit 2 individual 3D Hex machine-code nibbles right beside the binary bits
       if (viewMode === 'all-binary-hex' || viewMode === 'hex-code') {
-        const hi = (byteVal >> 4) & 0xf;
-        const lo = byteVal & 0xf;
-        const hexRgb: [number, number, number] = isSelectedByte
-          ? [64, 245, 255]
-          : isModified
-            ? [255, 178, 28]
-            : isHeader
-              ? [248, 212, 92]
-              : [52, 211, 153]; // crisp emerald machine-code hex column
-
         for (let nib = 0; nib < 2; nib++) {
-          const val = nib === 0 ? hi : lo;
-          const x = byteHexLeftX + nib * hexPitch + hexPitch * 0.5;
+          const x = byteHexLeftX + nib * HEX_PITCH + HEX_PITCH * 0.5;
           const p3 = cursor * 3;
-          const p2 = cursor * 2;
           positions[p3] = x;
           positions[p3 + 1] = y;
-          positions[p3 + 2] = z + (isSelectedByte ? 0.04 : 0);
-          scaleChar[p2] = isActiveSlice ? (isSelectedByte ? 0.24 : 0.205) : 0.155;
-          scaleChar[p2 + 1] = val;
-          const lum = (0.65 + (val / 15) * 0.35) * depthFade;
-          colorsU8[p3] = Math.min(255, Math.round(hexRgb[0] * lum));
-          colorsU8[p3 + 1] = Math.min(255, Math.round(hexRgb[1] * lum));
-          colorsU8[p3 + 2] = Math.min(255, Math.round(hexRgb[2] * lum));
           cursor++;
         }
 
@@ -588,16 +508,9 @@ export function buildTensorEditor3DData(params: {
           pickHitboxes.push({
             byteIndex: byteIdx,
             bitIndex: -1,
-            center: [byteHexLeftX + hexPitch, y, z],
-            size: [2 * hexPitch + 0.08, rowPitch * 0.84, 0.22],
+            center: [byteHexLeftX + HEX_PITCH, y, z],
+            size: [2 * HEX_PITCH + 0.08, ROW_PITCH * 0.84, 0.22],
           });
-        }
-
-        if (isSelectedByte && viewMode === 'hex-code') {
-          selectedByteBox = {
-            center: [byteHexLeftX + hexPitch, y, z + 0.03],
-            size: [2 * hexPitch + 0.14, rowPitch * 0.9, 0.18],
-          };
         }
       }
     }
@@ -608,7 +521,7 @@ export function buildTensorEditor3DData(params: {
   for (let r = 0; r < rowsPerSlice; r += 2) {
     const rowByte = activeStart + r * bytesPerRow;
     if (rowByte >= totalBytes) break;
-    const y = totalPlaneH * 0.5 - r * rowPitch;
+    const y = TOTAL_PLANE_H * 0.5 - r * ROW_PITCH;
     const blk = Math.floor(rowByte / blockBytes);
     labels.push({
       text: `0x${(tensor.byteOffset + rowByte).toString(16).toUpperCase().padStart(5, '0')}`,
@@ -625,19 +538,19 @@ export function buildTensorEditor3DData(params: {
       {
         text: 'RAW BINARY BITS (0/1)',
         subtext: '8 bytes × 8 bits / row · click any bit',
-        position: [binaryLeftX + binaryZoneW * 0.5, totalPlaneH * 0.5 + 1.65, 0],
+        position: [binaryLeftX + BINARY_ZONE_W * 0.5, TOTAL_PLANE_H * 0.5 + 1.65, 0],
         scale: 0.65,
       },
       {
         text: 'HEX BYTECODE',
         subtext: 'raw hex machine bytes',
-        position: [hexLeftX + hexZoneW * 0.5, totalPlaneH * 0.5 + 1.65, 0],
+        position: [hexLeftX + HEX_ZONE_W * 0.5, TOTAL_PLANE_H * 0.5 + 1.65, 0],
         scale: 0.65,
       },
     );
   }
 
-  return {
+  const sceneData: TensorEditor3DSceneData = {
     tensorName: tensor.name,
     dtype,
     totalBytes,
@@ -649,6 +562,11 @@ export function buildTensorEditor3DData(params: {
     rowsPerSlice,
     bytesPerSlice,
     activeSliceIndex,
+    sliceStart,
+    sliceEnd,
+    firstRenderedByte: sliceStart * bytesPerSlice,
+    glyphsPerByte,
+    sliceZPitch,
     positions,
     scaleChar,
     colorsU8,
@@ -656,7 +574,276 @@ export function buildTensorEditor3DData(params: {
     sliceHitboxes,
     sliceFrames,
     labels,
-    selectedByteBox,
-    selectedBitBox,
+    selectedByteBox: null,
+    selectedBitBox: null,
   };
+  patchTensorEditorByteGlyphs({
+    sceneData,
+    dtype,
+    rawBytes,
+    baseRawBytes,
+    viewMode,
+    selectedByteIndex: safeByte,
+    selectedBitIndex,
+  });
+  if (safeByte >= 0) {
+    const boxes = computeTensorEditorSelectionBoxes({
+      sceneData,
+      viewMode,
+      selectedByteIndex: safeByte,
+      selectedBitIndex,
+    });
+    sceneData.selectedByteBox = boxes.selectedByteBox;
+    sceneData.selectedBitBox = boxes.selectedBitBox;
+  }
+  return sceneData;
+}
+
+/**
+ * Computes the 3D wireframe cursor boxes for the selected byte and bit in O(1) without rebuilding sceneData.
+ */
+export function computeTensorEditorSelectionBoxes(params: {
+  sceneData: TensorEditor3DSceneData;
+  viewMode: TensorEditorViewMode;
+  selectedByteIndex: number;
+  selectedBitIndex: number;
+}): {
+  selectedByteBox: { center: [number, number, number]; size: [number, number, number] } | null;
+  selectedBitBox: { center: [number, number, number]; size: [number, number, number] } | null;
+} {
+  const { sceneData, viewMode, selectedByteIndex, selectedBitIndex } = params;
+  if (
+    !Number.isSafeInteger(selectedByteIndex) ||
+    selectedByteIndex < sceneData.firstRenderedByte ||
+    selectedByteIndex >= sceneData.firstRenderedByte + sceneData.renderedBytes
+  ) {
+    return { selectedByteBox: null, selectedBitBox: null };
+  }
+
+  const visibleSliceCount = sceneData.sliceEnd - sceneData.sliceStart + 1;
+  const [, , binaryLeftX, hexLeftX] = getTensorEditorPlaneMetrics(viewMode, visibleSliceCount, 1.0);
+
+  const s = Math.floor(selectedByteIndex / sceneData.bytesPerSlice);
+  const relSlice = s - sceneData.activeSliceIndex;
+  const z = -relSlice * sceneData.sliceZPitch;
+  const localIdx = selectedByteIndex - s * sceneData.bytesPerSlice;
+  const rIdx = Math.floor(localIdx / sceneData.bytesPerRow);
+  const cIdx = localIdx % sceneData.bytesPerRow;
+  const y = TOTAL_PLANE_H * 0.5 - rIdx * ROW_PITCH;
+  const byteBinLeftX = binaryLeftX + cIdx * (BYTE_BIT_W + BYTE_GAP);
+  const byteHexLeftX = hexLeftX + cIdx * (2 * HEX_PITCH + HEX_BYTE_GAP);
+
+  let selectedByteBox: { center: [number, number, number]; size: [number, number, number] } | null = null;
+  let selectedBitBox: { center: [number, number, number]; size: [number, number, number] } | null = null;
+
+  if (viewMode === 'all-binary-hex' || viewMode === 'binary-only') {
+    selectedByteBox = {
+      center: [byteBinLeftX + BYTE_BIT_W * 0.5, y, z + 0.03],
+      size: [BYTE_BIT_W + 0.12, ROW_PITCH * 0.9, 0.18],
+    };
+    if (selectedBitIndex >= 0 && selectedBitIndex < 8) {
+      const x = byteBinLeftX + selectedBitIndex * BIT_PITCH + BIT_PITCH * 0.5;
+      selectedBitBox = {
+        center: [x, y, z + 0.06],
+        size: [BIT_PITCH * 1.15, ROW_PITCH * 0.82, 0.16],
+      };
+    }
+  } else {
+    selectedByteBox = {
+      center: [byteHexLeftX + HEX_PITCH, y, z + 0.03],
+      size: [2 * HEX_PITCH + 0.14, ROW_PITCH * 0.9, 0.18],
+    };
+  }
+
+  return { selectedByteBox, selectedBitBox };
+}
+
+/**
+ * Collects the minimal set of visible byte indices affected by a selection change and/or raw byte edits.
+ */
+export function collectDirtyEditorByteIndices(params: {
+  sceneData: TensorEditor3DSceneData;
+  dtype: string;
+  prevByteIndex: number;
+  nextByteIndex: number;
+  editedByteIndices?: Iterable<number>;
+}): number[] {
+  const { sceneData, dtype, prevByteIndex, nextByteIndex, editedByteIndices } = params;
+  const minByte = sceneData.firstRenderedByte;
+  const maxByte = minByte + sceneData.renderedBytes;
+  const activeStart = sceneData.activeSliceIndex * sceneData.bytesPerSlice;
+  const activeEnd = Math.min(maxByte, activeStart + sceneData.bytesPerSlice);
+
+  const dirty = new Set<number>();
+  const addIfVisible = (idx: number) => {
+    if (idx >= minByte && idx < maxByte) dirty.add(idx);
+  };
+
+  addIfVisible(prevByteIndex);
+  addIfVisible(nextByteIndex);
+
+  const spec = getDtypeSpecForName(dtype);
+  if (spec.blockElements > 1) {
+    const blockBytes = Math.max(1, spec.bytesPerBlock);
+    const addBlockOnActiveSlice = (byteIdx: number) => {
+      if (byteIdx < 0) return;
+      const blk = Math.floor(byteIdx / blockBytes);
+      const start = Math.max(activeStart, blk * blockBytes);
+      const end = Math.min(activeEnd, (blk + 1) * blockBytes);
+      for (let b = start; b < end; b++) dirty.add(b);
+    };
+    const prevBlk = prevByteIndex >= 0 ? Math.floor(prevByteIndex / blockBytes) : -1;
+    const nextBlk = nextByteIndex >= 0 ? Math.floor(nextByteIndex / blockBytes) : -1;
+    if (prevBlk !== nextBlk) {
+      addBlockOnActiveSlice(prevByteIndex);
+      addBlockOnActiveSlice(nextByteIndex);
+    }
+  }
+
+  if (editedByteIndices) {
+    for (const idx of editedByteIndices) {
+      addIfVisible(idx);
+    }
+  }
+
+  return Array.from(dirty).sort((a, b) => a - b);
+}
+
+/**
+ * Patches ONLY the specified byte indices (or all rendered bytes if omitted) in `sceneData.positions` (Z offset),
+ * `sceneData.scaleChar`, and `sceneData.colorsU8` in place, returning merged contiguous glyph ranges for `BufferAttribute.addUpdateRange`.
+ */
+export function patchTensorEditorByteGlyphs(params: {
+  sceneData: TensorEditor3DSceneData;
+  dtype: string;
+  rawBytes: Uint8Array;
+  baseRawBytes?: Uint8Array;
+  viewMode: TensorEditorViewMode;
+  selectedByteIndex: number;
+  selectedBitIndex: number;
+  dirtyByteIndices?: number[];
+}): TensorEditorGlyphRange[] {
+  const {
+    sceneData,
+    dtype,
+    rawBytes,
+    baseRawBytes,
+    viewMode,
+    selectedByteIndex,
+    selectedBitIndex,
+    dirtyByteIndices,
+  } = params;
+
+  if (sceneData.glyphCount === 0 || (dirtyByteIndices && dirtyByteIndices.length === 0)) return [];
+
+  const minByte = sceneData.firstRenderedByte;
+  const maxByte = minByte + sceneData.renderedBytes;
+  const glyphsPerByte = sceneData.glyphsPerByte;
+  const bytesPerSlice = sceneData.bytesPerSlice;
+  const activeSliceIndex = sceneData.activeSliceIndex;
+  const sliceZPitch = sceneData.sliceZPitch;
+
+  const spec = getDtypeSpecForName(dtype);
+  const upper = dtype.toUpperCase();
+  const blockBytes = Math.max(1, spec.bytesPerBlock);
+  const headerLen = getTensorEditorHeaderLen(upper);
+  const safeByte =
+    Number.isSafeInteger(selectedByteIndex) && selectedByteIndex >= 0 && selectedByteIndex < rawBytes.byteLength
+      ? selectedByteIndex
+      : -1;
+  const selectedBlockIndex = safeByte >= 0 ? Math.floor(safeByte / blockBytes) : -1;
+
+  const { positions, scaleChar, colorsU8 } = sceneData;
+  const ranges: TensorEditorGlyphRange[] = [];
+  const count = dirtyByteIndices ? dirtyByteIndices.length : sceneData.renderedBytes;
+
+  for (let d = 0; d < count; d++) {
+    const byteIdx = dirtyByteIndices ? dirtyByteIndices[d] : minByte + d;
+    if (byteIdx < minByte || byteIdx >= maxByte || byteIdx >= rawBytes.byteLength) continue;
+
+    const s = Math.floor(byteIdx / bytesPerSlice);
+    const relSlice = s - activeSliceIndex;
+    const z = -relSlice * sliceZPitch;
+    const isActiveSlice = s === activeSliceIndex;
+    const depthFade = isActiveSlice ? 1.0 : Math.max(0.32, 1.0 - Math.abs(relSlice) * 0.12);
+
+    const byteVal = rawBytes[byteIdx];
+    const isModified = Boolean(baseRawBytes && byteIdx < baseRawBytes.byteLength && baseRawBytes[byteIdx] !== byteVal);
+    const offInBlk = byteIdx % blockBytes;
+    const isHeader = headerLen > 0 && (upper === 'Q6_K' ? offInBlk >= 192 : offInBlk < headerLen);
+    const isSelectedByte = byteIdx === safeByte;
+    const isSameBlockAsSelected = Math.floor(byteIdx / blockBytes) === selectedBlockIndex && spec.blockElements > 1;
+
+    const glyphStart = (byteIdx - minByte) * glyphsPerByte;
+    let cursor = glyphStart;
+    const brightRgb: [number, number, number] = isSelectedByte
+      ? [64, 245, 255]
+      : isModified
+        ? [255, 178, 28]
+        : isSameBlockAsSelected && isActiveSlice
+          ? [245, 198, 72]
+          : isHeader
+            ? [248, 212, 92]
+            : [52, 211, 238];
+    const dimRgb: [number, number, number] = isSelectedByte
+      ? [22, 130, 155]
+      : isModified
+        ? [132, 82, 14]
+        : isSameBlockAsSelected && isActiveSlice
+          ? [96, 84, 42]
+          : isHeader
+            ? [90, 82, 46]
+            : [28, 52, 74];
+
+    if (viewMode === 'all-binary-hex' || viewMode === 'binary-only') {
+      const scaleBase = isActiveSlice ? 0.2 : 0.155;
+      for (let bit = 0; bit < 8; bit++) {
+        const isOne = ((byteVal >> (7 - bit)) & 1) === 1;
+        const isSelectedBit = isSelectedByte && bit === selectedBitIndex;
+        const p3 = cursor * 3;
+        const p2 = cursor * 2;
+        positions[p3 + 2] = z + (isSelectedBit ? 0.08 : isSelectedByte ? 0.04 : 0);
+        scaleChar[p2] = isSelectedBit ? scaleBase * 1.38 : isOne ? scaleBase * 1.06 : scaleBase * 0.88;
+        scaleChar[p2 + 1] = isOne ? 1 : 0;
+        if (isSelectedBit) {
+          colorsU8[p3] = colorsU8[p3 + 1] = colorsU8[p3 + 2] = 255;
+        } else {
+          const src = isOne ? brightRgb : dimRgb;
+          colorsU8[p3] = Math.round(src[0] * depthFade);
+          colorsU8[p3 + 1] = Math.round(src[1] * depthFade);
+          colorsU8[p3 + 2] = Math.round(src[2] * depthFade);
+        }
+        cursor++;
+      }
+    }
+
+    if (viewMode === 'all-binary-hex' || viewMode === 'hex-code') {
+      const hexRgb: [number, number, number] = isSelectedByte
+        ? [64, 245, 255]
+        : isModified
+          ? [255, 178, 28]
+          : isHeader
+            ? [248, 212, 92]
+            : [52, 211, 153];
+      for (let nib = 0; nib < 2; nib++) {
+        const val = nib === 0 ? (byteVal >> 4) & 0xf : byteVal & 0xf;
+        const p3 = cursor * 3;
+        const p2 = cursor * 2;
+        positions[p3 + 2] = z + (isSelectedByte ? 0.04 : 0);
+        scaleChar[p2] = isActiveSlice ? (isSelectedByte ? 0.24 : 0.205) : 0.155;
+        scaleChar[p2 + 1] = val;
+        const lum = (0.65 + (val / 15) * 0.35) * depthFade;
+        colorsU8[p3] = Math.min(255, Math.round(hexRgb[0] * lum));
+        colorsU8[p3 + 1] = Math.min(255, Math.round(hexRgb[1] * lum));
+        colorsU8[p3 + 2] = Math.min(255, Math.round(hexRgb[2] * lum));
+        cursor++;
+      }
+    }
+
+    const last = ranges.length > 0 ? ranges[ranges.length - 1] : null;
+    if (last && last.start + last.count === glyphStart) last.count += glyphsPerByte;
+    else ranges.push({ start: glyphStart, count: glyphsPerByte });
+  }
+
+  return ranges;
 }

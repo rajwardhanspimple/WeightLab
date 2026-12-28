@@ -1,3 +1,4 @@
+import { toBlobPart } from './byteSource';
 import {
   buildInferredArchitectureGraph,
   parseGGUF,
@@ -161,7 +162,7 @@ function parseSafetensorsHeaderInternal(
       role,
       group,
       isRawOnly: ['F4', 'F6_E3M2', 'F6_E2M3', 'C64'].includes(e.dtype),
-      rawBytes: fullBytes ? fullBytes.slice(absOffset, absOffset + byteLength) : undefined,
+      rawBytes: fullBytes ? fullBytes.subarray(absOffset, absOffset + byteLength) : undefined,
       source,
       sourceShardName: source?.name,
       isDiskBacked,
@@ -201,54 +202,34 @@ function parseSafetensorsHeaderInternal(
   };
 }
 
-export function parseSafetensors(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
-  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  if (bytes.byteLength < 10) {
-    throw new Error('File too small to be a valid SafeTensors checkpoint');
-  }
-
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const headerLenBig = dv.getBigUint64(0, true);
+function readSafetensorsHeaderLen(prefix: Uint8Array, totalSize: number): number {
+  if (totalSize < 10) throw new Error('File too small to be a valid SafeTensors checkpoint');
+  const headerLenBig = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength).getBigUint64(0, true);
   if (headerLenBig > BigInt(MAX_SAFETENSORS_HEADER_BYTES)) {
     throw new Error(`SafeTensors header length ${headerLenBig.toString()} exceeds 100 MB safety cap`);
   }
   const headerLen = Number(headerLenBig);
-  if (8 + headerLen > bytes.byteLength) {
-    throw new Error(`SafeTensors header length ${headerLen} exceeds file size ${bytes.byteLength}`);
+  if (8 + headerLen > totalSize) {
+    throw new Error(`SafeTensors header length ${headerLen} exceeds file size ${totalSize}`);
   }
-  if (bytes[8] !== 0x7b) {
+  if (prefix[8] !== 0x7b) {
     throw new Error('Invalid SafeTensors header: byte 8 must be "{" (0x7B)');
   }
+  return headerLen;
+}
 
-  return parseSafetensorsHeaderInternal(
-    bytes.subarray(8, 8 + headerLen),
-    headerLen,
-    bytes.byteLength,
-    fileName,
-    bytes,
-  );
+export function parseSafetensors(buffer: ArrayBuffer | Uint8Array, fileName: string): UnifiedModel {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const headerLen = readSafetensorsHeaderLen(bytes, bytes.byteLength);
+  return parseSafetensorsHeaderInternal(bytes.subarray(8, 8 + headerLen), headerLen, bytes.byteLength, fileName, bytes);
 }
 
 /**
  * Zero-RAM streaming SafeTensors parser: reads ONLY 8-byte header length + JSON manifest.
  */
 export async function parseSafetensorsStreaming(source: ByteSliceSource, fileName: string): Promise<UnifiedModel> {
-  if (source.size < 10) {
-    throw new Error('File too small to be a valid SafeTensors checkpoint');
-  }
-  const prefix = await source.readSlice(0, 9);
-  const dv = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
-  const headerLenBig = dv.getBigUint64(0, true);
-  if (headerLenBig > BigInt(MAX_SAFETENSORS_HEADER_BYTES)) {
-    throw new Error(`SafeTensors header length ${headerLenBig.toString()} exceeds 100 MB safety cap`);
-  }
-  const headerLen = Number(headerLenBig);
-  if (8 + headerLen > source.size) {
-    throw new Error(`SafeTensors header length ${headerLen} exceeds file size ${source.size}`);
-  }
-  if (prefix[8] !== 0x7b) {
-    throw new Error('Invalid SafeTensors header: byte 8 must be "{" (0x7B)');
-  }
+  if (source.size < 10) throw new Error('File too small to be a valid SafeTensors checkpoint');
+  const headerLen = readSafetensorsHeaderLen(await source.readSlice(0, 9), source.size);
   const headerBytes = await source.readSlice(8, 8 + headerLen);
   return parseSafetensorsHeaderInternal(headerBytes, headerLen, source.size, fileName, undefined, source);
 }
@@ -363,15 +344,10 @@ export async function parseShardedSafetensorsStreaming(
   };
 }
 
-export function serializeSafetensorsStreamingParts(
+export function buildSafetensorsHeaderBytes(
   metadata: MetadataEntry[],
-  tensors: StreamingSerializableTensor[],
-): {
-  headerBytes: Uint8Array;
-  parts: BlobPart[];
-  totalBytes: number;
-  dataSectionOffset: number;
-} {
+  tensors: Pick<StreamingSerializableTensor, 'name' | 'dtype' | 'logicalShape' | 'byteLength'>[],
+): { headerBytes: Uint8Array; dataByteLength: number } {
   const headerObj: Record<string, unknown> = {};
   const activeMeta = metadata.filter((m) => !m.isDeleted);
   if (activeMeta.length > 0) {
@@ -402,13 +378,24 @@ export function serializeSafetensorsStreamingParts(
   const headerBytes = new Uint8Array(8 + jsonBytes.byteLength);
   new DataView(headerBytes.buffer).setBigUint64(0, BigInt(jsonBytes.byteLength), true);
   headerBytes.set(jsonBytes, 8);
+  return { headerBytes, dataByteLength: offset };
+}
 
-  const parts: BlobPart[] = [headerBytes.buffer];
+export function serializeSafetensorsStreamingParts(
+  metadata: MetadataEntry[],
+  tensors: StreamingSerializableTensor[],
+): {
+  headerBytes: Uint8Array;
+  parts: BlobPart[];
+  totalBytes: number;
+  dataSectionOffset: number;
+} {
+  const { headerBytes, dataByteLength } = buildSafetensorsHeaderBytes(metadata, tensors);
+
+  const parts: BlobPart[] = [toBlobPart(headerBytes)];
   for (const t of tensors) {
     if (t.rawBytes) {
-      const copy = new Uint8Array(t.rawBytes.byteLength);
-      copy.set(t.rawBytes);
-      parts.push(copy.buffer);
+      parts.push(toBlobPart(t.rawBytes));
     } else if (t.source && t.source.sliceBlob && t.sourceByteOffset !== undefined) {
       parts.push(t.source.sliceBlob(t.sourceByteOffset, t.sourceByteOffset + t.byteLength));
     } else {
@@ -419,45 +406,19 @@ export function serializeSafetensorsStreamingParts(
   return {
     headerBytes,
     parts,
-    totalBytes: headerBytes.byteLength + offset,
+    totalBytes: headerBytes.byteLength + dataByteLength,
     dataSectionOffset: headerBytes.byteLength,
   };
 }
 
 export function serializeSafetensors(metadata: MetadataEntry[], tensors: SerializableTensor[]): Uint8Array {
-  const headerObj: Record<string, unknown> = {};
-  const activeMeta = metadata.filter((m) => !m.isDeleted);
-  if (activeMeta.length > 0) {
-    const metaMap: Record<string, string> = {};
-    for (const m of activeMeta) {
-      metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
-    }
-    headerObj.__metadata__ = metaMap;
-  }
-
-  let offset = 0;
-  for (const t of tensors) {
-    const upper = t.dtype.toUpperCase();
-    if (!SAFETENSORS_VALID_DTYPES.has(upper)) {
-      throw new Error(
-        `Cannot serialize quantized/unsupported dtype "${t.dtype}" for tensor "${t.name}" to SafeTensors. Promote to F16/BF16/F32 first.`,
-      );
-    }
-    headerObj[t.name] = {
-      dtype: upper,
-      shape: t.logicalShape,
-      data_offsets: [offset, offset + t.rawBytes.byteLength],
-    };
-    offset += t.rawBytes.byteLength;
-  }
-
-  const headerBytes = TEXT_ENCODER.encode(JSON.stringify(headerObj));
-  const out = new Uint8Array(8 + headerBytes.byteLength + offset);
-  const dv = new DataView(out.buffer);
-  dv.setBigUint64(0, BigInt(headerBytes.byteLength), true);
-  out.set(headerBytes, 8);
-
-  let pos = 8 + headerBytes.byteLength;
+  const { headerBytes, dataByteLength } = buildSafetensorsHeaderBytes(
+    metadata,
+    tensors.map((t) => ({ name: t.name, dtype: t.dtype, logicalShape: t.logicalShape, byteLength: t.rawBytes.byteLength })),
+  );
+  const out = new Uint8Array(headerBytes.byteLength + dataByteLength);
+  out.set(headerBytes, 0);
+  let pos = headerBytes.byteLength;
   for (const t of tensors) {
     out.set(t.rawBytes, pos);
     pos += t.rawBytes.byteLength;

@@ -59,7 +59,7 @@ protected:
         cursor=qBound(0,cursor+delta,bytes.size()*8-1);update();
     }
     void resetCursor(){cursor=0;}
-    friend BinaryPage inspectBinaryPage(QWidget*,const Model&,int,int);
+    friend BinaryPage inspectBinaryPage(QWidget*,const Model&,int,int,BinaryPage);
 };
 
 class BinaryStackDialog final : public QDialog {
@@ -80,12 +80,11 @@ protected:
     }
 };
 
-BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
-    BinaryPage page;
+BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor,BinaryPage page){
     if(!m.layers.contains(layer)||m.layers[layer].isEmpty()||m.format!="SafeTensors"||
         !m.shards.isEmpty()||m.expertInterchange||m.stale){
         QMessageBox::information(parent,"Binary stack","Select a layer in a single local SafeTensors checkpoint.");
-        return page;
+        return {};
     }
     BinaryStackDialog dlg(parent);dlg.resize(790,570);
     dlg.setWindowTitle("Binary stack · "+m.groupLabel(layer));
@@ -94,7 +93,7 @@ BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
     pick->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     pick->setAccessibleName("Tensor in selected layer");
     for(int i:m.layers[layer])if(m.tensors[i].bytes)pick->addItem(m.tensors[i].name,i);
-    if(!pick->count())return page;
+    if(!pick->count())return {};
     pick->setCurrentIndex(qMax(0,pick->findData(tensor)));
     layout->addWidget(pick);
     auto*info=new QLabel(&dlg);info->setWordWrap(true);layout->addWidget(info);
@@ -157,7 +156,14 @@ BinaryPage inspectBinaryPage(QWidget*parent,const Model&m,int layer,int tensor){
         if(path.isEmpty())return;
         page.destination=path;page.after=planes->bytes;dlg.accept();
     });
-    showPage(0);
+    if(page.index<0)showPage(0);
+    else{
+        planes->original=page.before;
+        planes->bytes=page.after;
+        planes->editable=binaryWritable(m,m.tensors[page.index]);
+        offset->setText(QString::number(page.start));
+        planes->changed();
+    }
     if(page.index<0 || dlg.exec()!=QDialog::Accepted)return {};
     return page;
 }

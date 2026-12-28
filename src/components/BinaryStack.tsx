@@ -327,6 +327,8 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const current = cursor >= lower * 8 && cursor < length * 8 ? cursor : lower * 8;
   const offset = Math.floor(current / 8);
   const { start, end, relStart, relEnd, relOffset, sliceLength } = slicePagerBounds(offset, lower, length);
+  const [jumpOffset, setJumpOffset] = useState(String(relOffset));
+  useEffect(() => setJumpOffset(String(relOffset)), [relOffset]);
   const lockReason = getBitPlaneLockReason(
     !!conflict,
     !!model?.isReadOnly,
@@ -529,7 +531,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
           const target = resolveRelativeByteOffset(Number(new FormData(e.currentTarget).get('byte')), lower, length);
           if (target !== null) go(target);
         }}>
-          <input key={lower + ':' + offset} name="byte" type="number" aria-label={projection ? 'Slice byte offset' : 'Byte offset'} required min={0} max={Math.max(0, sliceLength - 1)} defaultValue={relOffset} />
+          <input name="byte" type="number" aria-label={projection ? 'Slice byte offset' : 'Byte offset'} required min={0} max={Math.max(0, sliceLength - 1)} value={jumpOffset} onChange={e => setJumpOffset(e.target.value)} />
           <button type="submit">Go</button>
         </form>
       </div>

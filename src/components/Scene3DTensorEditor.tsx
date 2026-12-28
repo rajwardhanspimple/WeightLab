@@ -16,9 +16,13 @@ import { formatBytes } from '../core/colormaps';
 import { parseStrictFiniteNumber } from '../core/numericInputValidation';
 import {
   buildTensorEditor3DData,
+  collectDirtyEditorByteIndices,
+  computeTensorEditorSelectionBoxes,
   describeTensorByte,
   byteIndexForPhysicalCell,
   formatTensorBytecodeLine,
+  patchTensorEditorByteGlyphs,
+  TENSOR_EDITOR_BYTES_PER_SLICE,
   TensorEditorPickHitbox,
   TensorEditorViewMode,
 } from '../core/tensorEditor3DLayout';
@@ -50,14 +54,13 @@ interface Scene3DTensorEditorProps {
   onBackToFullModel: () => void;
 }
 
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
+function isSoftwareGlContext(gl: WebGLRenderingContext | WebGL2RenderingContext | null): boolean {
   try {
-    const gl = renderer.getContext();
+    if (!gl) return false;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
+    const info = `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? ''} ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? ''}`.toLowerCase();
+    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(info);
   } catch {
     return false;
   }
@@ -136,45 +139,9 @@ function createEditorLabelSprite(
   return sprite;
 }
 
-const EDITOR_VERTEX_SHADER = /* glsl */ `
-  attribute vec3 aPos;
-  attribute vec2 aScaleChar;
-  attribute vec3 aColor;
+const EDITOR_VERTEX_SHADER = `attribute vec3 aPos;attribute vec2 aScaleChar;attribute vec3 aColor;varying vec2 vUv;varying vec3 vColor;varying float vDepth;uniform float uGlyphCount;void main(){vUv=vec2((uv.x+aScaleChar.y)/uGlyphCount,uv.y);vColor=aColor;vec4 mvCenter=modelViewMatrix*vec4(aPos,1.0);float s=aScaleChar.x;mvCenter.xy+=position.xy*vec2(s,s*1.24);vDepth=-mvCenter.z;gl_Position=projectionMatrix*mvCenter;}`;
 
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  uniform float uGlyphCount;
-
-  void main() {
-    vUv = vec2((uv.x + aScaleChar.y) / uGlyphCount, uv.y);
-    vColor = aColor;
-
-    vec4 mvCenter = modelViewMatrix * vec4(aPos, 1.0);
-    float s = aScaleChar.x;
-    mvCenter.xy += position.xy * vec2(s, s * 1.24);
-    vDepth = -mvCenter.z;
-    gl_Position = projectionMatrix * mvCenter;
-  }
-`;
-
-const EDITOR_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uAtlas;
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  void main() {
-    vec4 tex = texture2D(uAtlas, vUv);
-    if (tex.a < 0.24) discard;
-
-    float fogFactor = clamp((vDepth - 14.0) / 48.0, 0.0, 0.45);
-    vec3 bg = vec3(0.027, 0.035, 0.055);
-    vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
-    gl_FragColor = vec4(col, tex.a);
-  }
-`;
+const EDITOR_FRAGMENT_SHADER = `uniform sampler2D uAtlas;varying vec2 vUv;varying vec3 vColor;varying float vDepth;void main(){vec4 tex=texture2D(uAtlas,vUv);if(tex.a<0.24)discard;gl_FragColor=vec4(mix(vColor*tex.rgb,vec3(0.027,0.035,0.055),clamp((vDepth-14.0)/48.0,0.0,0.45)),tex.a);}`;
 
 export const Scene3DTensorEditor:React.FC<Scene3DTensorEditorProps>=(props)=>{
  const {tensor,resolvedDtype,selectedCell,selectedOuterIndex,rawBytes}=props;const byte=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);
@@ -232,20 +199,32 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     setFloatError(null);
   }, [byteDesc.byteIndex,byteDesc.hex,byteDesc.decodedFloat,selectedOuterIndex,selectedCell.row,selectedCell.col]);
 
+  const rawBytesRef = useRef(rawBytes);
+  rawBytesRef.current = rawBytes;
+  const baseRawBytesRef = useRef(baseRawBytes);
+  baseRawBytesRef.current = baseRawBytes;
+  const floatsRef = useRef(floats);
+  floatsRef.current = floats;
+
+  const activeSliceIndex = Math.floor(activeByteIndex / TENSOR_EDITOR_BYTES_PER_SLICE);
+
+  // Structural 3D layout memo: rebuilds ONLY when tensor, dtype, byte length, viewMode, or visible slice changes.
+  // Same-slice byte/bit selections and single-bit edits patch GPU buffers in place without rebuilding sceneData.
   const sceneData = useMemo(
     () =>
       buildTensorEditor3DData({
         tensor,
         dtype: resolvedDtype,
-        rawBytes,
-        baseRawBytes,
-        floats,
-        selectedByteIndex:activeByteIndex,
-        selectedBitIndex,
+        rawBytes: rawBytesRef.current,
+        baseRawBytes: baseRawBytesRef.current,
+        floats: floatsRef.current,
+        selectedByteIndex: activeSliceIndex * TENSOR_EDITOR_BYTES_PER_SLICE,
+        selectedBitIndex: 0,
         viewMode,
         sliceSpread: 1.0,
+        includeSelectionHighlight: false,
       }),
-    [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex, selectedBitIndex, viewMode, editRevision],
+    [tensor, resolvedDtype, rawBytes.byteLength, viewMode, activeSliceIndex],
   );
 
   // Latest refs for WebGL event listeners (never tear down renderer on state updates)
@@ -261,10 +240,6 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   tensorRef.current = tensor;
   const resolvedDtypeRef = useRef(resolvedDtype);
   resolvedDtypeRef.current = resolvedDtype;
-  const rawBytesRef = useRef(rawBytes);
-  rawBytesRef.current = rawBytes;
-  const floatsRef = useRef(floats);
-  floatsRef.current = floats;
   const bytesPerSliceRef = useRef(sceneData.bytesPerSlice);
   bytesPerSliceRef.current = sceneData.bytesPerSlice;
 
@@ -285,6 +260,13 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     frameGroup: THREE.Group;
     labelGroup: THREE.Group;
     cursorGroup: THREE.Group;
+    byteCursorWire: THREE.LineSegments | null;
+    bitCursorWire: THREE.LineSegments | null;
+    sliceFrameEntries: Array<{ sliceIndex: number; mat: THREE.LineBasicMaterial }>;
+    rowLabelEntries: Array<{ rowStartByte: number; rowEndByte: number; sprite: THREE.Sprite }>;
+    appliedByteIndex: number;
+    renderedByteSnapshot: Uint8Array;
+    appliedBaseRawBytes: Uint8Array | undefined;
     requestRender: () => void;
     setCameraPreset: (preset: 'iso' | 'front' | 'top') => void;
     maxAnisotropy: number;
@@ -311,7 +293,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       alpha: false,
       preserveDrawingBuffer: true,
     });
-    if (!isSoftwareGl && detectSoftwareWebGL(renderer)) {
+    if (!isSoftwareGl && isSoftwareGlContext(renderer.getContext())) {
       isSoftwareGl = true;
     }
 
@@ -468,21 +450,9 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
 
-    const onPointerUp = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-      const hit = raycastBitOrSlice(e.clientX, e.clientY);
-      if (!hit) return;
-
-      if (hit.kind === 'slice') {
-        const targetByte=hit.sliceIndex*bytesPerSliceRef.current;if(targetByte>=rawBytesRef.current.length)return;setSelectedByteIndex(targetByte);setSelectedBitIndex(0);const d=describeTensorByte(tensorRef.current,resolvedDtypeRef.current,rawBytesRef.current,undefined,floatsRef.current,targetByte);if(d.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${d.outerIndex}:${d.row}:${d.col}`;onSelectCellRef.current(d.row,d.col,d.outerIndex);}return;
-      }
-
-      const { byteIndex, bitIndex } = hit.box;
+    const syncByteSelection = (byteIndex: number, bitIndex?: number) => {
       setSelectedByteIndex(byteIndex);
-      if (bitIndex >= 0) {
-        setSelectedBitIndex(bitIndex);
-      }
-
+      if (bitIndex !== undefined) setSelectedBitIndex(bitIndex);
       const desc = describeTensorByte(
         tensorRef.current,
         resolvedDtypeRef.current,
@@ -491,7 +461,25 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         floatsRef.current,
         byteIndex,
       );
-      if(desc.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${desc.outerIndex}:${desc.row}:${desc.col}`;onSelectCellRef.current(desc.row,desc.col,desc.outerIndex);}
+      if (desc.decodedAvailable) {
+        emittedCell.current = `${tensorRef.current.name}:${desc.outerIndex}:${desc.row}:${desc.col}`;
+        onSelectCellRef.current(desc.row, desc.col, desc.outerIndex);
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      const hit = raycastBitOrSlice(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (hit.kind === 'slice') {
+        const targetByte = hit.sliceIndex * bytesPerSliceRef.current;
+        if (targetByte < rawBytesRef.current.length) syncByteSelection(targetByte, 0);
+        return;
+      }
+
+      const { byteIndex, bitIndex } = hit.box;
+      syncByteSelection(byteIndex, bitIndex >= 0 ? bitIndex : undefined);
 
       // Direct 3D bit-flipping when in Flip Bit mode (or Shift+Click)
       if (!isReadOnlyRef.current && bitIndex >= 0 && (clickModeRef.current === 'flip' || e.shiftKey)) {
@@ -559,6 +547,13 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       frameGroup,
       labelGroup,
       cursorGroup,
+      byteCursorWire: null,
+      bitCursorWire: null,
+      sliceFrameEntries: [],
+      rowLabelEntries: [],
+      appliedByteIndex: -1,
+      renderedByteSnapshot: new Uint8Array(0),
+      appliedBaseRawBytes: undefined,
       requestRender,
       setCameraPreset,
       maxAnisotropy,
@@ -585,7 +580,8 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     };
   }, []);
 
-  // Sync 3D binary+hex glyphs, slice frames, pick hitboxes, selection cursor, and labels
+  // Structural WebGL sync: mounts glyphMesh, pickProxyMesh, sliceProxyMesh, frameGroup, cursorGroup, and labelGroup.
+  // Runs ONLY when structural sceneData changes (tensor, dtype, viewMode, or active slice window).
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
@@ -610,6 +606,12 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     disposeGroupChildren(frameGroup, { skipTextures });
     disposeGroupChildren(cursorGroup, { skipTextures });
     disposeGroupChildren(labelGroup, { skipTextures });
+    api.byteCursorWire = api.bitCursorWire = null;
+    api.sliceFrameEntries = [];
+    api.rowLabelEntries = [];
+    api.appliedByteIndex = -1;
+    api.renderedByteSnapshot = new Uint8Array(0);
+    api.appliedBaseRawBytes = undefined;
 
     if (sceneData.glyphCount === 0) {
       requestRender();
@@ -642,6 +644,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     api.glyphMesh = glyphMesh;
 
     // 2. Crisp wireframe frames for each 3D memory slice (bright cyan on active editing slice)
+    const sliceFrameEntries: Array<{ sliceIndex: number; mat: THREE.LineBasicMaterial }> = [];
     for (const sf of sceneData.sliceFrames) {
       const edgeGeo = createBoxEdgesGeometry(sf.width, sf.height, 0.02);
       const edgeMat = new THREE.LineBasicMaterial({
@@ -652,6 +655,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       const frame = new THREE.LineSegments(edgeGeo, edgeMat);
       frame.position.set(0, 0, sf.z);
       frameGroup.add(frame);
+      sliceFrameEntries.push({ sliceIndex: sf.sliceIndex, mat: edgeMat });
 
       if (sf.isActiveSlice) {
         const tintPlane = new THREE.Mesh(
@@ -668,74 +672,48 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
         frameGroup.add(tintPlane);
       }
     }
+    api.sliceFrameEntries = sliceFrameEntries;
 
-    // 3. Highlighted selection cursors around active byte (cyan) and active bit (bright amber/white)
-    if (sceneData.selectedByteBox) {
-      const b = sceneData.selectedByteBox;
-      const boxEdges = createBoxEdgesGeometry(b.size[0], b.size[1], b.size[2]);
+    // 3. Persistent unit-box selection cursors (repositioned/scaled in place on selection changes)
+    const makeCursorWire = (color: number, opacity: number) => {
+      const box = new THREE.BoxGeometry(1, 1, 1);
       const wire = new THREE.LineSegments(
-        boxEdges,
-        new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.95 }),
+        new THREE.EdgesGeometry(box),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
       );
-      wire.position.set(b.center[0], b.center[1], b.center[2]);
+      box.dispose();
+      wire.visible = false;
       cursorGroup.add(wire);
-    }
-    if (sceneData.selectedBitBox) {
-      const b = sceneData.selectedBitBox;
-      const bitEdges = createBoxEdgesGeometry(b.size[0], b.size[1], b.size[2]);
-      const wire = new THREE.LineSegments(
-        bitEdges,
-        new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 1.0 }),
-      );
-      wire.position.set(b.center[0], b.center[1], b.center[2]);
-      cursorGroup.add(wire);
-    }
+      return wire;
+    };
+    api.byteCursorWire = makeCursorWire(0x22d3ee, 0.95);
+    api.bitCursorWire = makeCursorWire(0xf59e0b, 1.0);
 
     // 4. Invisible raycast proxy hitboxes for direct 3D bit/byte clicking
     const dummy = new THREE.Object3D();
-    if (sceneData.pickHitboxes.length > 0) {
-      const proxyGeo = new THREE.BoxGeometry(1, 1, 1);
-      const proxyMat = new THREE.MeshBasicMaterial({
-        colorWrite: false,
-        depthWrite: false,
-        transparent: true,
-        opacity: 0,
-      });
-      const pickProxyMesh = new THREE.InstancedMesh(proxyGeo, proxyMat, sceneData.pickHitboxes.length);
-      pickProxyMesh.frustumCulled = false;
-      sceneData.pickHitboxes.forEach((hb, idx) => {
-        dummy.position.set(hb.center[0], hb.center[1], hb.center[2]);
-        dummy.scale.set(hb.size[0], hb.size[1], hb.size[2]);
+    const makeProxyMesh = (boxes: { center: [number, number, number]; size: [number, number, number] }[]) => {
+      if (boxes.length === 0) return null;
+      const mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 }),
+        boxes.length,
+      );
+      mesh.frustumCulled = false;
+      boxes.forEach((b, idx) => {
+        dummy.position.set(b.center[0], b.center[1], b.center[2]);
+        dummy.scale.set(b.size[0], b.size[1], b.size[2]);
         dummy.updateMatrix();
-        pickProxyMesh.setMatrixAt(idx, dummy.matrix);
+        mesh.setMatrixAt(idx, dummy.matrix);
       });
-      pickProxyMesh.instanceMatrix.needsUpdate = true;
-      scene.add(pickProxyMesh);
-      api.pickProxyMesh = pickProxyMesh;
-    }
+      mesh.instanceMatrix.needsUpdate = true;
+      scene.add(mesh);
+      return mesh;
+    };
+    api.pickProxyMesh = makeProxyMesh(sceneData.pickHitboxes);
+    api.sliceProxyMesh = makeProxyMesh(sceneData.sliceHitboxes);
 
-    if (sceneData.sliceHitboxes.length > 0) {
-      const sGeo = new THREE.BoxGeometry(1, 1, 1);
-      const sMat = new THREE.MeshBasicMaterial({
-        colorWrite: false,
-        depthWrite: false,
-        transparent: true,
-        opacity: 0,
-      });
-      const sliceProxyMesh = new THREE.InstancedMesh(sGeo, sMat, sceneData.sliceHitboxes.length);
-      sliceProxyMesh.frustumCulled = false;
-      sceneData.sliceHitboxes.forEach((sb, idx) => {
-        dummy.position.set(sb.center[0], sb.center[1], sb.center[2]);
-        dummy.scale.set(sb.size[0], sb.size[1], sb.size[2]);
-        dummy.updateMatrix();
-        sliceProxyMesh.setMatrixAt(idx, dummy.matrix);
-      });
-      sliceProxyMesh.instanceMatrix.needsUpdate = true;
-      scene.add(sliceProxyMesh);
-      api.sliceProxyMesh = sliceProxyMesh;
-    }
-
-    // 5. Floating memory address & section headers
+    // 5. Floating memory address & section headers (mounted once per slice window)
+    const rowLabelEntries: Array<{ rowStartByte: number; rowEndByte: number; sprite: THREE.Sprite }> = [];
     for (const lbl of sceneData.labels) {
       const isLeftOffset = lbl.position[0] < -5;
       const sprite = createEditorLabelSprite(
@@ -749,10 +727,137 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       const sc = lbl.scale ?? 1.0;
       sprite.scale.set(8.8 * sc, 1.25 * sc, 1);
       labelGroup.add(sprite);
+
+      if (isLeftOffset) {
+        const match = /^B(\d+)/.exec(lbl.subtext);
+        if (match) {
+          const rowStartByte = Number(match[1]);
+          rowLabelEntries.push({
+            rowStartByte,
+            rowEndByte: rowStartByte + sceneData.bytesPerRow,
+            sprite,
+          });
+        }
+      }
     }
+    api.rowLabelEntries = rowLabelEntries;
+
+    // Snapshot initial visible bytes so subsequent edits patch only modified byte ranges
+    const raw = rawBytesRef.current;
+    const endByte = Math.min(raw.byteLength, sceneData.firstRenderedByte + sceneData.renderedBytes);
+    api.renderedByteSnapshot = raw.slice(sceneData.firstRenderedByte, endByte);
+    api.appliedBaseRawBytes = baseRawBytesRef.current;
 
     requestRender();
   }, [sceneData]);
+
+  // In-place GPU buffer patching for same-slice byte/bit selections and single-bit/byte edits.
+  // Zero geometry or CanvasTexture disposals: patches only affected byte glyphs via BufferAttribute.addUpdateRange().
+  useEffect(() => {
+    const api = sceneApiRef.current;
+    if (!api || !api.glyphMesh || sceneData.glyphCount === 0) return;
+
+    // 1. Detect any raw byte changes since last patch (e.g. bit flip, hex patch, float edit, undo/reset)
+    const editedBytes: number[] = [];
+    const snapshot = api.renderedByteSnapshot;
+    const minByte = sceneData.firstRenderedByte;
+    const maxVisible = Math.min(rawBytes.byteLength, minByte + sceneData.renderedBytes);
+    const baseChanged = api.appliedBaseRawBytes !== baseRawBytes;
+    const prevBase = api.appliedBaseRawBytes;
+
+    for (let byteIdx = minByte; byteIdx < maxVisible; byteIdx++) {
+      const localIdx = byteIdx - minByte;
+      const curVal = rawBytes[byteIdx];
+      let changed = localIdx < snapshot.length && snapshot[localIdx] !== curVal;
+      if (changed) {
+        snapshot[localIdx] = curVal;
+      } else if (baseChanged) {
+        const wasMod = Boolean(prevBase && byteIdx < prevBase.byteLength && prevBase[byteIdx] !== curVal);
+        const nowMod = Boolean(baseRawBytes && byteIdx < baseRawBytes.byteLength && baseRawBytes[byteIdx] !== curVal);
+        if (wasMod !== nowMod) changed = true;
+      }
+      if (changed) editedBytes.push(byteIdx);
+    }
+    api.appliedBaseRawBytes = baseRawBytes;
+
+    // 2. Patch only previous/next selected bytes (plus quantized block peers & edited bytes) in place
+    const dirtyByteIndices = collectDirtyEditorByteIndices({
+      sceneData,
+      dtype: resolvedDtype,
+      prevByteIndex: api.appliedByteIndex,
+      nextByteIndex: activeByteIndex,
+      editedByteIndices: editedBytes,
+    });
+
+    const glyphRanges = patchTensorEditorByteGlyphs({
+      sceneData,
+      dtype: resolvedDtype,
+      rawBytes,
+      baseRawBytes,
+      viewMode,
+      selectedByteIndex: activeByteIndex,
+      selectedBitIndex,
+      dirtyByteIndices,
+    });
+
+    if (glyphRanges.length > 0) {
+      const aColorAttr = api.glyphMesh.geometry.getAttribute('aColor') as THREE.BufferAttribute | undefined;
+      const aScaleCharAttr = api.glyphMesh.geometry.getAttribute('aScaleChar') as THREE.BufferAttribute | undefined;
+      const aPosAttr = api.glyphMesh.geometry.getAttribute('aPos') as THREE.BufferAttribute | undefined;
+      if (aColorAttr && aScaleCharAttr && aPosAttr) {
+        aColorAttr.clearUpdateRanges();
+        aScaleCharAttr.clearUpdateRanges();
+        aPosAttr.clearUpdateRanges();
+        for (let i = 0; i < glyphRanges.length; i++) {
+          const r = glyphRanges[i];
+          aColorAttr.addUpdateRange(r.start * 3, r.count * 3);
+          aScaleCharAttr.addUpdateRange(r.start * 2, r.count * 2);
+          aPosAttr.addUpdateRange(r.start * 3, r.count * 3);
+        }
+        aColorAttr.needsUpdate = true;
+        aScaleCharAttr.needsUpdate = true;
+        aPosAttr.needsUpdate = true;
+      }
+    }
+    api.appliedByteIndex = activeByteIndex;
+
+    // 3. Update cursorGroup transforms in place (zero geometry/material disposal)
+    const { selectedByteBox, selectedBitBox } = computeTensorEditorSelectionBoxes({
+      sceneData,
+      viewMode,
+      selectedByteIndex: activeByteIndex,
+      selectedBitIndex,
+    });
+    const applyCursorBox = (
+      wire: THREE.LineSegments | null,
+      box: { center: [number, number, number]; size: [number, number, number] } | null,
+    ) => {
+      if (!wire) return;
+      wire.visible = Boolean(box);
+      if (box) {
+        wire.position.set(box.center[0], box.center[1], box.center[2]);
+        wire.scale.set(box.size[0], box.size[1], box.size[2]);
+      }
+    };
+    applyCursorBox(api.byteCursorWire, selectedByteBox);
+    applyCursorBox(api.bitCursorWire, selectedBitBox);
+
+    // 4. Update active slice frame material & row-label tint in place (zero CanvasTexture disposal)
+    for (let i = 0; i < api.sliceFrameEntries.length; i++) {
+      const entry = api.sliceFrameEntries[i];
+      const isActive = entry.sliceIndex === activeSliceIndex;
+      entry.mat.color.setHex(isActive ? 0x22d3ee : 0x1e2d44);
+      entry.mat.opacity = isActive ? 0.72 : 0.35;
+    }
+    for (let i = 0; i < api.rowLabelEntries.length; i++) {
+      const entry = api.rowLabelEntries[i];
+      const isRowActive = activeByteIndex >= entry.rowStartByte && activeByteIndex < entry.rowEndByte;
+      const mat = entry.sprite.material as THREE.SpriteMaterial;
+      mat.color.setHex(isRowActive ? 0x22d3ee : 0xffffff);
+    }
+
+    api.requestRender();
+  }, [sceneData, activeByteIndex, selectedBitIndex, activeSliceIndex, viewMode, resolvedDtype, editRevision, rawBytes, baseRawBytes]);
 
   const handleApplyHex = (e: React.FormEvent) => {
     e.preventDefault();
@@ -783,38 +888,49 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     onEditSingleCellFloat(selectedCell.row,selectedCell.col,res.value);
   };
 
-  const jumpSlice = (delta: number) => {
-    const nextSlice = Math.max(0, Math.min(sceneData.sliceCount - 1, sceneData.activeSliceIndex + delta));
-    const nextByte = Math.min(Math.max(0, sceneData.totalBytes - 1), nextSlice * sceneData.bytesPerSlice);
+  const selectByteAndSync = (nextByte: number, nextBit = 0) => {
     setSelectedByteIndex(nextByte);
-    setSelectedBitIndex(0);
-    const nextDesc = describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, nextByte);
-    if(nextDesc.decodedAvailable){emittedCell.current=`${tensor.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;onSelectCell(nextDesc.row,nextDesc.col,nextDesc.outerIndex);}
+    setSelectedBitIndex(nextBit);
+    const nextDesc = describeTensorByte(
+      tensorRef.current,
+      resolvedDtypeRef.current,
+      rawBytesRef.current,
+      baseRawBytesRef.current,
+      floatsRef.current,
+      nextByte,
+    );
+    if (nextDesc.decodedAvailable) {
+      emittedCell.current = `${tensorRef.current.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;
+      onSelectCellRef.current(nextDesc.row, nextDesc.col, nextDesc.outerIndex);
+    }
+    return nextDesc;
   };
 
-  const accessibleSummary = useMemo(() => {
-    return `3D Tensor Byte Editor for ${tensor.name} (${resolvedDtype}). View mode: ${viewMode}, click mode: ${clickMode}, ${isReadOnly ? 'read-only' : 'editable'}. Slice ${sceneData.activeSliceIndex + 1} of ${sceneData.sliceCount}, ${sceneData.totalBytes.toLocaleString()} loaded bytes. Selected byte #${byteDesc.byteIndex} (0x${byteDesc.hex}, bits ${byteDesc.bits}, active bit b${7 - selectedBitIndex}) at outer ${selectedOuterIndex} cell [${selectedCell.row}, ${selectedCell.col}]. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step bytes, Enter or Space to flip the active bit, and Escape to move focus to the camera toolbar.`;
-  }, [
-    tensor.name,
-    resolvedDtype,
-    viewMode,
-    clickMode,
-    isReadOnly,
-    sceneData.activeSliceIndex,
-    sceneData.sliceCount,
-    sceneData.totalBytes,
-    byteDesc.byteIndex,
-    byteDesc.hex,
-    byteDesc.bits,
-    selectedBitIndex,
-    selectedOuterIndex,
-    selectedCell.row,
-    selectedCell.col,
-  ]);
+  const jumpSlice = (delta: number) => {
+    const nextSlice = Math.max(0, Math.min(sceneData.sliceCount - 1, sceneData.activeSliceIndex + delta));
+    selectByteAndSync(Math.min(Math.max(0, sceneData.totalBytes - 1), nextSlice * sceneData.bytesPerSlice), 0);
+  };
 
-  const liveByteAnnouncement = useMemo(() => {
-    return `View ${viewMode}, slice ${sceneData.activeSliceIndex + 1} of ${sceneData.sliceCount}. Byte #${byteDesc.byteIndex} hex 0x${byteDesc.hex}, bit b${7 - selectedBitIndex}.`;
-  }, [viewMode, sceneData.activeSliceIndex, sceneData.sliceCount, byteDesc.byteIndex, byteDesc.hex, selectedBitIndex]);
+  const sliceSummary = `View ${viewMode}, slice ${sceneData.activeSliceIndex + 1}/${sceneData.sliceCount}, byte #${byteDesc.byteIndex} (0x${byteDesc.hex}, bit b${7 - selectedBitIndex})`;
+  const [accessibleSummary, liveByteAnnouncement] = useMemo(
+    () =>
+      [
+        `3D Tensor Byte Editor for ${tensor.name} (${resolvedDtype}). ${sliceSummary}, bits ${byteDesc.bits}, ${clickMode}, ${isReadOnly ? 'read-only' : 'editable'}, ${sceneData.totalBytes.toLocaleString()} B, outer ${selectedOuterIndex} [${selectedCell.row},${selectedCell.col}]. Arrow keys orbit; Shift+Arrow pan; +/- zoom; Home/0 reset; [ ] step bytes; Enter/Space flip bit; Escape toolbar.`,
+        `${sliceSummary}.`,
+      ] as const,
+    [
+      tensor.name,
+      resolvedDtype,
+      sliceSummary,
+      byteDesc.bits,
+      clickMode,
+      isReadOnly,
+      sceneData.totalBytes,
+      selectedOuterIndex,
+      selectedCell.row,
+      selectedCell.col,
+    ],
+  );
 
   const accessibleControls = useAccessibleOrbitControls({
     canvasElement,
@@ -829,20 +945,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       const total = rawBytesRef.current.length;
       if (total <= 0) return 'No bytes available';
       const nextByte = (activeByteIndex + delta + total) % total;
-      setSelectedByteIndex(nextByte);
-      setSelectedBitIndex(0);
-      const nextDesc = describeTensorByte(
-        tensorRef.current,
-        resolvedDtypeRef.current,
-        rawBytesRef.current,
-        baseRawBytes,
-        floatsRef.current,
-        nextByte,
-      );
-      if (nextDesc.decodedAvailable) {
-        emittedCell.current = `${tensorRef.current.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;
-        onSelectCellRef.current(nextDesc.row, nextDesc.col, nextDesc.outerIndex);
-      }
+      const nextDesc = selectByteAndSync(nextByte, 0);
       return `Selected byte #${nextByte} (0x${nextDesc.hex}, bit b7)`;
     },
     onActivateItem: () => {

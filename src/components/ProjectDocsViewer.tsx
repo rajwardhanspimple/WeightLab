@@ -1,7 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, FileText } from 'lucide-react';
-import progressDocRaw from '../../docs/history/weightsmith-browser/Progress.md?raw';
-import developmentDocRaw from '../../docs/history/weightsmith-browser/Development.md?raw';
+
+const documentUrls = {
+  progress: new URL('../../docs/history/weightsmith-browser/Progress.md', import.meta.url).href,
+  development: new URL('../../docs/history/weightsmith-browser/Development.md', import.meta.url).href,
+};
 
 interface ProjectDocsViewerProps {
   docKind: 'progress' | 'development';
@@ -153,7 +156,36 @@ function renderInlineBold(text: string): React.ReactNode {
 }
 
 export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind }) => {
-  const raw = docKind === 'progress' ? progressDocRaw : developmentDocRaw;
+  const [raw, setRaw] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    setRaw(undefined);
+    fetch(documentUrls[docKind], { signal: controller.signal })
+      .then(response => {
+        if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
+          throw new Error('Local document unavailable');
+        }
+        return response.text();
+      })
+      .then(text => { if (!controller.signal.aborted) setRaw(text); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [docKind, attempt]);
+
+  if (failed) return (
+    <div role="alert" className="p-4 text-sm">
+      Could not open the local document.{' '}
+      <button type="button" className="underline" onClick={() => retry(n => n + 1)}>Retry</button>
+    </div>
+  );
+  if (raw === undefined) return <div role="status" className="p-4 text-sm">Loading document…</div>;
+  return <DocumentContent raw={raw} docKind={docKind} />;
+};
+
+function DocumentContent({ docKind, raw }: ProjectDocsViewerProps & { raw: string }) {
   const filename = docKind === 'progress' ? 'Progress.md' : 'Development.md';
   const subtitle =
     docKind === 'progress'
@@ -291,4 +323,4 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
       </div>
     </article>
   );
-};
+}
