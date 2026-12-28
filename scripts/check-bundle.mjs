@@ -15,13 +15,15 @@ const BUDGETS = {
   // Production entry chunk index-*.js must stay below 315 kB raw (no secondary engines / lenses;
   // raised from 300 kB after Waves 1-3 shared a11y primitives added ~15 kB raw to entry)
   entryMaxRawKb: 315,
-  // Entry + vendor-react + vendor-three + vendor-icons + default lens (3d-model)
+  // Entry, vendors, Explore and the original 3D model lens.
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // All workspaces, including the physical expert orbit, bit previews, edit recovery,
-  // and lazy BYOT v2 + eval receipt chunks (~683 kB total gzip, ~299 kB first-load).
-  totalJsMaxGzipKb: 685,
+  // Preserve the existing workbench budgets (raised from 670 to 685 kB for lazy BYOT v2 +
+  // eval receipt chunks). Track the new Explore view separately.
+  workbenchMaxGzipKb: 685,
+  exploreMaxGzipKb: 8,
+  exploreCssMaxBytes: 4 * 1024,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [
@@ -74,6 +76,7 @@ const totalGzipKb = chunks.reduce((s, c) => s + c.gzipKb, 0);
 
 const isFirstLoadChunk = (name) =>
   /^index-/.test(name) ||
+  /^Explore-/.test(name) ||
   /^vendor-react-/.test(name) ||
   /^vendor-three-/.test(name) ||
   /^vendor-icons-/.test(name) ||
@@ -91,10 +94,18 @@ console.log('\nWeightLab emitted CSS (all initial and deferred stylesheets):');
 for (const sheet of cssReport.files) {
   console.log(`  ${sheet.name}: ${(sheet.rawBytes / 1024).toFixed(2)} KiB raw | ${(sheet.gzipBytes / 1024).toFixed(2)} KiB gzip`);
 }
-console.log(`  Total CSS (${cssReport.files.length} sheets): ${cssReport.gzipBytes} / ${CSS_MAX_GZIP_BYTES} bytes gzip`);
+console.log(`  Total CSS (${cssReport.files.length} sheets): ${cssReport.gzipBytes} / ${CSS_MAX_GZIP_BYTES + BUDGETS.exploreCssMaxBytes} bytes gzip`);
 
 const entryChunk = chunks.find((c) => /^index-/.test(c.file));
-const breaches = cssBudgetBreaches(cssReport);
+const workbenchCss = measureCssAssets(
+  assetNames.filter(name => !name.startsWith('Explore-')),
+  file => fs.readFileSync(path.join(ASSETS_DIR, file)),
+);
+const breaches = cssBudgetBreaches(workbenchCss);
+const exploreCss = cssReport.gzipBytes - workbenchCss.gzipBytes;
+if (exploreCss > BUDGETS.exploreCssMaxBytes) {
+  breaches.push(`Explore CSS gzip ${exploreCss} bytes exceeds budget ${BUDGETS.exploreCssMaxBytes} bytes`);
+}
 if (chunks.length < 4) {
   breaches.push(`Expected code-split output (>= 4 JS chunks), found only ${chunks.length}`);
 }
@@ -117,10 +128,13 @@ if (firstLoadGzipKb > BUDGETS.firstLoadMaxGzipKb) {
     `First-load gzip ${firstLoadGzipKb.toFixed(1)} kB exceeds budget ${BUDGETS.firstLoadMaxGzipKb} kB`,
   );
 }
-if (totalGzipKb > BUDGETS.totalJsMaxGzipKb) {
-  breaches.push(
-    `Total JS gzip ${totalGzipKb.toFixed(1)} kB exceeds budget ${BUDGETS.totalJsMaxGzipKb} kB`,
-  );
+const exploreKb = chunks.filter(c => c.file.startsWith('Explore-')).reduce((sum,c) => sum + c.gzipKb, 0);
+if (exploreKb > BUDGETS.exploreMaxGzipKb) {
+  breaches.push(`Explore JS gzip ${exploreKb.toFixed(1)} KiB exceeds budget ${BUDGETS.exploreMaxGzipKb} KiB`);
+}
+const workbenchKb = totalGzipKb - exploreKb;
+if (workbenchKb > BUDGETS.workbenchMaxGzipKb) {
+  breaches.push(`Workbench JS gzip ${workbenchKb.toFixed(1)} KiB exceeds budget ${BUDGETS.workbenchMaxGzipKb} KiB`);
 }
 for (const c of lazyChunks) {
   if (c.gzipKb > BUDGETS.lazyChunkMaxGzipKb) {
