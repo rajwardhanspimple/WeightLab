@@ -2,6 +2,14 @@ import { createContext, useContext } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Vec3Tuple } from '../core/cameraTransition';
+import {
+  createInstancedPlaneGeometry,
+  disposeGroupChildren,
+  disposeObject3D,
+  type DisposeObject3DOptions,
+} from '../core/threeDispose';
+
+export { disposeGroupChildren, disposeObject3D };
 
 export interface StageAccessibilityConfig {
   label: string;
@@ -59,36 +67,18 @@ export interface WebGLStageController {
   setAccessibilityConfig: (config: StageAccessibilityConfig | null) => void;
 }
 
-export function disposeObject3D(root: THREE.Object3D): void {
-  root.traverse((obj) => {
-    const meshLike = obj as THREE.Mesh;
-    if (meshLike.geometry && typeof meshLike.geometry.dispose === 'function') {
-      meshLike.geometry.dispose();
-    }
-    const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) {
-      for (const m of mat) {
-        (m as THREE.SpriteMaterial).map?.dispose();
-        m.dispose();
-      }
-    } else if (mat) {
-      (mat as THREE.SpriteMaterial).map?.dispose();
-      mat.dispose();
-    }
-  });
+export function clearObject3D(parent: THREE.Object3D, options?: DisposeObject3DOptions): void {
+  disposeGroupChildren(parent, options);
 }
 
-export function clearObject3D(parent: THREE.Object3D): void {
-  while (parent.children.length > 0) {
-    const child = parent.children.pop()!;
-    disposeObject3D(child);
-  }
-}
-
-export function removeAndDispose(parent: THREE.Object3D, child: THREE.Object3D | null): null {
+export function removeAndDispose(
+  parent: THREE.Object3D,
+  child: THREE.Object3D | null,
+  options?: DisposeObject3DOptions,
+): null {
   if (child) {
     parent.remove(child);
-    disposeObject3D(child);
+    disposeObject3D(child, options);
   }
   return null;
 }
@@ -238,11 +228,7 @@ export function createInstancedGlyphMesh(opts: {
   fogRange: number;
   fogMax: number;
 }): THREE.Mesh {
-  const basePlane = new THREE.PlaneGeometry(1, 1);
-  const instGeo = new THREE.InstancedBufferGeometry();
-  instGeo.index = basePlane.index;
-  instGeo.setAttribute('position', basePlane.attributes.position);
-  instGeo.setAttribute('uv', basePlane.attributes.uv);
+  const instGeo = createInstancedPlaneGeometry();
   instGeo.instanceCount = opts.glyphCount;
   instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(opts.positions, 3));
   instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(opts.scaleChar, 2));

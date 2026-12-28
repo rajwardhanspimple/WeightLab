@@ -27,6 +27,10 @@ import { ColormapName, formatBytes, formatParams } from '../core/colormaps';
 import { getCssColorToken } from '../core/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../core/shape3D';
 import type { SpatialLevel } from '../core/spatialNavigation';
+import {
+  createBoxEdgesGeometry,
+  disposeGroupChildren,
+} from '../core/threeDispose';
 import { UnifiedModel } from '../core/types';
 import { useContrastRevision } from '../state/useContrastMode';
 import {
@@ -38,7 +42,6 @@ import {
 } from './labelAtlas3D';
 import { ActionButton, ChipButton, IconButton } from './ui';
 import {
-  clearObject3D,
   createGlyphAtlasTexture as buildGlyphAtlasTexture,
   disposeObject3D,
   GLYPH_BILLBOARD_FRAG,
@@ -688,21 +691,25 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       const curApi = sceneApiRef.current;
       if (curApi) {
         for (const chunk of curApi.chunks) {
-          chunk.quadMesh?.geometry.dispose();
-          chunk.pointsMesh?.geometry.dispose();
           chunk.proxyMesh.dispose();
           chunk.coarseMesh.dispose();
         }
+        curApi.plateInstancedMesh?.dispose();
         curApi.sharedQuadBasePlane?.dispose();
-        curApi.sharedQuadMat?.dispose();
-        curApi.sharedPointsMat?.dispose();
+        if (curApi.chunks.every((c) => !c.quadMesh)) {
+          curApi.sharedQuadMat?.dispose();
+        }
+        if (curApi.chunks.every((c) => !c.pointsMesh)) {
+          curApi.sharedPointsMat?.dispose();
+        }
         curApi.sharedProxyGeo?.dispose();
         curApi.sharedProxyMat?.dispose();
         curApi.sharedCoarseMat?.dispose();
       }
-      stage.scene.remove(rootGroup);
-      disposeObject3D(rootGroup);
+      labelGroup.remove(labelAtlas.mesh);
       labelAtlas.dispose();
+      stage.scene.remove(rootGroup);
+      disposeObject3D(rootGroup, { skipTextures: new Set([atlasTex]) });
       atlasTex.dispose();
       sceneApiRef.current = null;
       stage.requestRender();
@@ -763,6 +770,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const api = sceneApiRef.current;
     if (!api || !stage) return;
     const { rootGroup: scene, atlasTex, chunkGroup, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
     for (const chunk of api.chunks) {
       if (chunk.quadMesh) {
@@ -795,13 +803,13 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight, { skipTextures });
       api.wireHighlight = null;
     }
-    clearObject3D(conduitGroup);
-    clearObject3D(tickGroup);
-    clearObject3D(plateGroup);
+    disposeGroupChildren(conduitGroup, { skipTextures });
+    disposeGroupChildren(tickGroup, { skipTextures });
+    api.plateInstancedMesh?.dispose();
+    disposeGroupChildren(plateGroup, { skipTextures });
     api.plateInstancedMesh = null;
     api.plateRimLines = null;
     api.plateRimColors = null;
@@ -1073,20 +1081,17 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     // A. Wireframe bounding outline on ONLY the selected tensor volume
     if (api.wireHighlight) {
       scene.remove(api.wireHighlight);
-      api.wireHighlight.geometry.dispose();
-      (api.wireHighlight.material as THREE.Material).dispose();
+      disposeObject3D(api.wireHighlight);
       api.wireHighlight = null;
     }
 
     const selectedVol = api.volumeByName.get(selectedTensorName) ?? null;
     if (selectedVol) {
-      const boxGeo = new THREE.BoxGeometry(
+      const edges = createBoxEdgesGeometry(
         selectedVol.size[0] + 0.08,
         selectedVol.size[1] + 0.08,
         selectedVol.size[2] + 0.08,
       );
-      const edges = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
       const wire = new THREE.LineSegments(
         edges,
         new THREE.LineBasicMaterial({

@@ -36,7 +36,7 @@ TransferPlan transferExpert(const QString& archivePath,const QString& targetPath
     const auto a=parseBinding(archiveModel.archiveManifest["source"].toObject());
     const int from=archiveModel.archiveManifest["slot"].toInt(-1);
     auto m=readModelOpen(target,targetPath,progress);
-    require(m.format=="SafeTensors"&&m.fileBytes<=MaxPortable,"Only a single bound SafeTensors target up to 4 GiB is supported");
+    require(m.format=="SafeTensors"&&m.fileBytes<=MaxExactJson,"Only a single bound SafeTensors target within 64-bit JSON limits is supported");
     if(a.source["profile"]==ArchiveOnlyProfile||binding.source["profile"]==ArchiveOnlyProfile||m.readOnlySourceShard){p.verdict="Blocked";p.from=from;p.to=slot;p.reason="Export-only source or partial checkpoint: no target staging or router adaptation is supported. Archive verified; the target payload was not authenticated for this refused operation.";if(!destination.isEmpty())throw Error(p.reason);return p;}
     if(destination.isEmpty())require(hashSegment(target,0,m.fileBytes,nullptr,nullptr,progress,"Checking target identity")==binding.sha,
             "Target bytes do not match the trusted binding");

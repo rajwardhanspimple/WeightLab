@@ -14,6 +14,7 @@ import {
   resolveActiveSpatialLevel,
   SpatialLevel,
 } from '../core/spatialNavigation';
+import { probeSoftwareWebGL } from '../core/threeDispose';
 import type { StudioLens, WeightLabStore } from '../state/useWeightLabStore';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
@@ -141,13 +142,14 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
     camera.position.set(16, 10, 22);
 
+    const probedSoftwareGl = probeSoftwareWebGL();
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !probedSoftwareGl,
       powerPreference: 'high-performance',
       alpha: false,
       preserveDrawingBuffer: true,
     });
-    const isSoftwareWebGL = detectSoftwareWebGL(renderer);
+    const isSoftwareWebGL = probedSoftwareGl || detectSoftwareWebGL(renderer);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
@@ -163,8 +165,10 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
 
     // Standardized PBR lighting & environment across all 3D scene modules
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    scene.environment = envTarget.texture;
 
     const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x0b1220, 0.72);
     const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.2);
@@ -368,7 +372,7 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
       for (const [evt, fn] of pointerBindings) canvas.removeEventListener(evt, fn);
       controls.dispose();
       scene.environment = null;
-      envTex.dispose();
+      envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {
@@ -486,11 +490,11 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
       <nav
         aria-label="Spatial hierarchy breadcrumb"
         data-testid="spatial-breadcrumb-bar"
-        className="shrink-0 px-2.5 py-1 border-b border-border-subtle bg-[#0A0E16] flex items-center justify-between gap-2 text-[10px] font-mono"
+        className="shrink-0 px-2.5 py-1 border-b border-border-subtle bg-[#0E131D] flex items-center justify-between gap-2 text-[10px] font-mono"
       >
-        <ol className="flex items-center gap-px min-w-0 flex-1 overflow-x-auto no-scrollbar">
+        <ol className="flex items-center gap-0.5 min-w-0 flex-1 overflow-x-auto">
           {breadcrumbs.map((item, idx) => (
-            <li key={item.level} className="flex items-center gap-px shrink-0">
+            <li key={item.level} className="flex items-center gap-0.5 shrink-0">
               {idx > 0 && <ChevronRight className="w-2.5 h-2.5 text-[#475569] shrink-0" aria-hidden="true" />}
               <button
                 type="button"
@@ -499,14 +503,14 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
                 title={item.fullTitle}
                 data-testid={`spatial-crumb-${item.level}`}
                 onClick={() => handleBreadcrumbJump(item.level)}
-                className={`px-1 py-0.5 rounded flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#22D3EE] ${
+                className={`px-1 py-0.5 rounded flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   item.active
                     ? 'bg-[#06B6D4]/20 text-[#22D3EE] border border-[#06B6D4]/50 font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#141B29] border border-transparent'
                 }`}
               >
-                <span className="text-[9px] uppercase tracking-wider text-[#64748B]">{item.kindLabel}</span>
-                <span className="max-w-[96px] truncate">{item.valueLabel}</span>
+                <span className="text-[9px] uppercase tracking-wider text-[#94A3B8]">{item.kindLabel}</span>
+                <span className="truncate" style={{ maxWidth: 96 }}>{item.valueLabel}</span>
               </button>
             </li>
           ))}
@@ -517,7 +521,7 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
           data-testid="stage-open-binary-stack"
           onClick={() => onOpenBinaryStack(Boolean(editing3DTensorName))}
           title="Open matching tensor and byte offset in accessible Binary Stack"
-          className="shrink-0 px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-[#06B6D4]/50 text-[#CBD5E1] hover:text-[#22D3EE] flex items-center gap-1 cursor-pointer transition-colors"
+          className="shrink-0 px-2 py-0.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#CBD5E1] hover:text-[#22D3EE] flex items-center gap-1 cursor-pointer transition-colors"
         >
           <Binary className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
           <span>Binary Stack</span>
@@ -540,7 +544,7 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
           <div ref={containerRef} className="w-full h-full" />
 
           {contextLost && (
-            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#07090E]/92 text-xs font-mono text-[#F59E0B]">
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
               WebGL context lost — awaiting browser restore...
             </div>
           )}
@@ -551,7 +555,7 @@ export const PersistentWebGLStage: React.FC<PersistentWebGLStageProps> = ({
               fallback={
                 <div
                   data-testid="lens-loading"
-                  className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#07090E]/60 text-xs font-mono text-[#94A3B8]"
+                  className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#94A3B8]"
                 >
                   Loading 3D scene module...
                 </div>
