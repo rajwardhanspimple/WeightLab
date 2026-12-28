@@ -10448,8 +10448,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 46719,
-          "sha": "00b4196248d3420fa86df7b649c48758abfdafdc"
+          "size": 46759,
+          "sha": "dd850df357cc4d9aaf69599c0757e0625fc9886f"
         }
       ]
     },
@@ -13358,6 +13358,18 @@
       "mode": "100644",
       "size": 18471,
       "sha": "7679ea19e69df79e25c693b9bd533f3e8096f15a"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.ts",
+      "mode": "100644",
+      "size": 464,
+      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
+    },
+    {
+      "path": "src/core/studioNavigationKeys.test.ts",
+      "mode": "100644",
+      "size": 1859,
+      "sha": "7a7e2f26995be08304e0bfae970dc9df283ddad5"
     },
     {
       "path": "src/core/virtualTable.ts",
