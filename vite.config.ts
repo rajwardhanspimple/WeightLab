@@ -41,6 +41,8 @@ export default defineConfig(() => {
               {name: 'vendor-three', test: /node_modules[\\/]three[\\/]/, priority: 30},
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
+              {name: 'moeEngine', test: /src[\\/]core[\\/]moeEngine\./, priority: 8},
+              {name: 'moe-analysis', test: /src[\\/]core[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
               {
                 name: 'shared-lazy-ui',
                 test: /src[\\/](components[\\/](a11y[\\/]|EncodingLegend|DiffMergeWorkspace|GradientsWorkspace|AblationWorkspace)|core[\\/](streamingDiff|virtualTable|shape3D|useChartKeyboardNav|storageTopology|physicalMoEInventory|binary3DLayout|tensorEditor3DLayout))\.tsx?$/,

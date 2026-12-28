@@ -210,6 +210,7 @@ export interface PatchLedgerJournalEntryLike {
   tensorName?: string;
   editMode?: EditModeKind | string;
   patchRecords?: readonly PatchRecord[];
+  revertedSemanticDeps?: readonly string[];
 }
 
 /**
@@ -219,7 +220,9 @@ export interface PatchLedgerJournalEntryLike {
  * when `seq` is omitted), so both newest-first UI journals and chronological
  * logs replay identically. Legacy entries without `patchRecords` contribute
  * nothing (grandfathered). `revert_tensor` entries clear prior patches on
- * `entry.tensorName`, so undoing a revert restores them cleanly.
+ * `entry.tensorName`, and entries with `revertedSemanticDeps` clear prior
+ * patches carrying any matching semantic dependency (such as `expert:L:E`),
+ * so undoing a revert restores them cleanly.
  */
 export function rebuildPatchLedger(entries: readonly PatchLedgerJournalEntryLike[]): PatchRecord[] {
   if (entries.length === 0) return [];
@@ -237,6 +240,10 @@ export function rebuildPatchLedger(entries: readonly PatchLedgerJournalEntryLike
   for (const { entry } of indexed) {
     if (entry.editMode === 'revert_tensor' && entry.tensorName) {
       ledger = ledger.filter((p) => p.tensorName !== entry.tensorName);
+    }
+    if (entry.revertedSemanticDeps && entry.revertedSemanticDeps.length > 0) {
+      const depSet = new Set(entry.revertedSemanticDeps);
+      ledger = ledger.filter((p) => !p.semanticDeps?.some((dep) => depSet.has(dep)));
     }
     if (entry.patchRecords && entry.patchRecords.length > 0) {
       ledger = mergePatchSets(ledger, [...entry.patchRecords]).merged;

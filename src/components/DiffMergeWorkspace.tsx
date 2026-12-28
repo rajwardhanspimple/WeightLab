@@ -387,7 +387,7 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                 </div>
                 <div className="w-full h-1.5 bg-[#141B29] rounded overflow-hidden">
                   <div
-                    className="h-full bg-[#06B6D4] transition-[width] duration-100"
+                    className="h-full bg-[#06B6D4] transition-all duration-150"
                     style={{ width: `${diffPercent}%` }}
                   />
                 </div>
@@ -627,14 +627,14 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
                       </div>
                       <div className="w-full h-1.5 bg-[#141B29] rounded overflow-hidden">
                         <div
-                          className="h-full bg-[#06B6D4] transition-[width] duration-100"
+                          className="h-full bg-[#06B6D4] transition-all duration-150"
                           style={{ width: `${mergePercent}%` }}
                         />
                       </div>
                       <button
                         type="button"
                         onClick={cancelMerge}
-                        className="w-full py-1.5 rounded bg-[#7F1D1D]/40 hover:bg-[#7F1D1D]/60 border border-[#EF4444]/50 text-[#FCA5A5] text-xs font-medium flex items-center justify-center gap-1.5"
+                        className="w-full py-1.5 rounded bg-[#1F0B10] hover:bg-[#1E293B] border border-[#EF4444]/50 text-[#FECACA] text-xs font-medium flex items-center justify-center gap-1.5"
                       >
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
                         Cancel Merge
