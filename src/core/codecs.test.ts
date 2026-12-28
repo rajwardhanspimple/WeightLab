@@ -12,6 +12,9 @@ import {
   loadDemoVariantB,
 } from './demoModels';
 import {
+  describeStandaloneJsonError,
+  detectModelFormat,
+  formatUnsupportedModelError,
   parseNpy,
   parseONNX,
   parseSafetensors,
@@ -826,12 +829,23 @@ test('All 6 selectable 3D model shapes & exact zero-averaging LOD paging work ac
 });
 
 test('Inkling-2-Mini 2B full parameters load fast with pre-populated previews, bit-exact Q4_K/Q6_K fast-path decode, and fast 3D layout + stats', async () => {
-  const { DEMO_FIXTURES } = await import('./demoModels');
+  const { DEFAULT_STARTUP_DEMO_ID, DEMO_FIXTURES } = await import('./demoModels');
   const { computeTensorStats } = await import('./weightMath');
-  assert.equal(DEMO_FIXTURES[0].id, 'inkling_26b_nvfp4', 'Inkling-2-Mini 26B NVFP4 should be the default primary checkpoint');
-  assert.equal(DEMO_FIXTURES[1].id, 'qwen4_35b_a3b_nvfp4', 'Qwen4-35B-A3B NVFP4 should be the secondary preset');
-  assert.equal(DEMO_FIXTURES[2].id, 'bigllm_26b_stream', 'Inkling-2-Mini 26B Q4_K_M should remain available');
-  assert.equal(DEMO_FIXTURES[3].id, 'bigllm_2b_stream', 'Inkling-2-Mini 2B Q4_K_M should remain available');
+  assert.equal(DEFAULT_STARTUP_DEMO_ID, 'visionpatch_safetensors', 'Default startup fixture should be compact VisionPatch-Tiny SafeTensors');
+  assert.equal(DEMO_FIXTURES[0].id, 'visionpatch_safetensors', 'VisionPatch-Tiny should be first in DEMO_FIXTURES');
+  assert.equal(DEMO_FIXTURES[0].group, 'compact', 'Compact offline fixtures should be ordered first');
+  const firstLargeIdx = DEMO_FIXTURES.findIndex((f) => f.group === 'large');
+  const firstLiveHfIdx = DEMO_FIXTURES.findIndex((f) => f.group === 'live_hf');
+  assert.ok(firstLargeIdx > 0, 'Large virtual & MoE offline fixtures should follow compact fixtures');
+  assert.ok(firstLiveHfIdx > firstLargeIdx, 'Live HF presets should be ordered last');
+  for (const expectedId of ['inkling_26b_nvfp4', 'qwen4_35b_a3b_nvfp4', 'bigllm_26b_stream', 'bigllm_2b_stream'] as const) {
+    assert.ok(
+      DEMO_FIXTURES.some((f) => f.id === expectedId && f.group === 'large'),
+      `Large offline fixture ${expectedId} should remain selectable`,
+    );
+  }
+  const startupModel = await loadDemoModel(DEFAULT_STARTUP_DEMO_ID);
+  assert.ok(startupModel.byteSize < 10 * 1024 * 1024, `Default startup fixture should be < 10 MB (got ${startupModel.byteSize})`);
 
   // Verify zero-alloc fast-path Q4_K & Q6_K match reference dequantizeBlock bit-for-bit
   const sample512 = new Float32Array(512);
@@ -1151,4 +1165,91 @@ test('NVFP4 Qwen4-35B-A3B MoE (48L, 128E Top-8, 35.36B params, 579 tensors, >19 
   assert.equal(neurons3D.hasExactWeightData, false);
   assert.ok(neurons3D.unhydratedTensorCount > 0);
   assert.ok(tLoad < 700, `NVFP4 Qwen4-35B-A3B streaming parse took too long: ${tLoad.toFixed(1)}ms`);
+});
+
+test('detectModelFormat rejects unrecognized binaries and standalone JSON as unknown while keeping valid ONNX working', () => {
+  const indexJson = new TextEncoder().encode(
+    JSON.stringify({
+      metadata: { total_size: 128 },
+      weight_map: {
+        'layer.0.weight': 'model-00001-of-00002.safetensors',
+        'layer.1.weight': 'model-00002-of-00002.safetensors',
+      },
+    }),
+  );
+  assert.equal(detectModelFormat(indexJson, 'model.safetensors.index.json'), 'unknown');
+  assert.equal(detectModelFormat(new TextEncoder().encode('{"hello": "world"}'), 'config.json'), 'unknown');
+
+  // Corrupted/unsupported binary bytes (including wireType 6 = 0xde, zeros, random text)
+  const corruptedBin = Uint8Array.of(0xde, 0xad, 0xbe, 0xef, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06);
+  assert.equal(detectModelFormat(corruptedBin, 'corrupted_checkpoint.bin'), 'unknown');
+  assert.equal(detectModelFormat(new Uint8Array(16), 'zeroes.bin'), 'unknown');
+  assert.equal(detectModelFormat(new Uint8Array(0), 'empty.bin'), 'unknown');
+  assert.equal(detectModelFormat(Uint8Array.of(0x08, 0x08), 'tiny_two_bytes.bin'), 'unknown');
+
+  // Valid ONNX with standard .onnx extension AND with an unusual filename (both full bytes and 64-byte sniff prefix)
+  const validOnnx = buildNanoClassifierONNXBytes();
+  assert.equal(detectModelFormat(validOnnx, 'classifier.onnx'), 'onnx');
+  assert.equal(detectModelFormat(validOnnx, 'custom_model.bin'), 'onnx');
+  assert.equal(
+    detectModelFormat(validOnnx.subarray(0, Math.min(64, validOnnx.byteLength)), 'weights.dat', validOnnx.byteLength),
+    'onnx',
+  );
+});
+
+test('describeStandaloneJsonError and formatUnsupportedModelError produce actionable messages without protobuf errors', () => {
+  const indexJsonText = JSON.stringify({
+    weight_map: {
+      'layer.0.weight': 'model-00001-of-00002.safetensors',
+      'layer.1.weight': 'model-00002-of-00002.safetensors',
+    },
+  });
+  const idxErr = describeStandaloneJsonError('model.safetensors.index.json', indexJsonText);
+  assert.match(idxErr, /SafeTensors shard index/i);
+  assert.match(idxErr, /model-00001-of-00002\.safetensors/);
+  assert.match(idxErr, /model-00002-of-00002\.safetensors/);
+  assert.doesNotMatch(idxErr, /protobuf|wireType/i);
+
+  const genericJsonErr = describeStandaloneJsonError('config.json', '{"arch": "llama"}');
+  assert.match(genericJsonErr, /not a supported model checkpoint/i);
+  assert.match(genericJsonErr, /\.gguf/);
+
+  const unsupportedErr = formatUnsupportedModelError('corrupted_checkpoint.bin');
+  for (const ext of ['.gguf', '.safetensors', '.onnx', '.npy', '.wmap', '.moex']) {
+    assert.ok(unsupportedErr.includes(ext), `Expected ${ext} in unsupported format error`);
+  }
+  assert.doesNotMatch(unsupportedErr, /protobuf|wireType/i);
+});
+
+test('parseShardedSafetensorsStreaming tracks missingShards and shardIndexJson, and clears warnings when missing shards are added', async () => {
+  const f32Bytes = encodeFloat32ToTensorBytes(new Float32Array([1, 2, 3, 4]), 'F32');
+  const shard1Bytes = serializeSafetensors([], [
+    { name: 'layer.0.weight', dtype: 'F32', logicalShape: [2, 2], rawBytes: f32Bytes },
+  ]);
+  const shard2Bytes = serializeSafetensors([], [
+    { name: 'layer.1.weight', dtype: 'F32', logicalShape: [2, 2], rawBytes: f32Bytes },
+  ]);
+  const indexText = JSON.stringify({
+    metadata: { total_size: shard1Bytes.byteLength + shard2Bytes.byteLength },
+    weight_map: {
+      'layer.0.weight': 'model-00001-of-00002.safetensors',
+      'layer.1.weight': 'model-00002-of-00002.safetensors',
+    },
+  });
+
+  const src1 = createMemoryByteSource(shard1Bytes, 'model-00001-of-00002.safetensors');
+  const partial = await parseShardedSafetensorsStreaming([src1], indexText);
+  assert.equal(partial.tensors.length, 1);
+  assert.equal(partial.warnings.length, 1);
+  assert.match(partial.warnings[0], /model-00002-of-00002\.safetensors/);
+  assert.deepEqual(partial.missingShards, ['model-00002-of-00002.safetensors']);
+  assert.equal(partial.shardIndexJson, indexText);
+
+  // Simulate "Add Missing Shards": combine existing sourceFiles + new shard2 + saved shardIndexJson
+  const src2 = createMemoryByteSource(shard2Bytes, 'model-00002-of-00002.safetensors');
+  const combinedSources = [...(partial.sourceFiles ?? []).map((sf) => sf.source), src2];
+  const recovered = await parseShardedSafetensorsStreaming(combinedSources, partial.shardIndexJson);
+  assert.equal(recovered.tensors.length, 2);
+  assert.equal(recovered.warnings.length, 0);
+  assert.equal(recovered.missingShards, undefined);
 });

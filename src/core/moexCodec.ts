@@ -552,9 +552,18 @@ export interface MoEXExtractedExpertRecord {
   tensors: MoEXTensorEntry[];
 }
 
+export interface NativeMoEXMetadata {
+  version: 2 | 3 | 4 | 5 | 6 | 7;
+  schema: string;
+  profile: string;
+  manifestSha256: string;
+  readOnly: true;
+  rawManifest?: Record<string, unknown>;
+}
+
 export interface MoEXManifest {
   format: 'MOEX';
-  specVersion: '1.0';
+  specVersion: '1.0' | '2.0' | '3.0' | '4.0' | '5.0' | '6.0' | '7.0';
   expxSchemaProfile: typeof MOEX_EXPX_SCHEMA_PROFILE;
   fileExtension: '.moex';
   losslessGuarantee: 'bit_exact_raw_bytes';
@@ -641,11 +650,39 @@ export interface ParsedMoEXArchive {
   payloadOffsetInFile: number;
   payloadBytes: Uint8Array;
   verification: MoEXVerificationReport;
+  nativeFormat?: NativeMoEXMetadata;
   getTensorBytes: (tensorEntry: MoEXTensorEntry) => Uint8Array;
 }
 
+export type MoEXTransferPreflightCheckId =
+  | 'native_read_only_guard'
+  | 'archive_integrity'
+  | 'target_layer_witness'
+  | 'source_identity'
+  | 'tensor_axes_and_fingerprints'
+  | 'topology_witness'
+  | 'router_policy_witness';
+
+export interface MoEXTransferPreflightCheck {
+  id: MoEXTransferPreflightCheckId;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface MoEXTransferPreflightReport {
+  verified: boolean;
+  checks: MoEXTransferPreflightCheck[];
+  missingEvidence: string[];
+}
+
 export interface MoEXInjectionCompatibility {
-  mode: 'lossless_direct_splice' | 'cross_arch_subspace_required' | 'incompatible';
+  mode:
+    | 'lossless_direct_splice'
+    | 'layout_match_unverified'
+    | 'cross_arch_subspace_required'
+    | 'read_only_native'
+    | 'incompatible';
   bitExactPossible: boolean;
   reason: string;
   matchedTensorCount: number;
@@ -653,6 +690,7 @@ export interface MoEXInjectionCompatibility {
   targetHiddenDim: number;
   sourceDtype: string;
   targetDtype: string;
+  preflight: MoEXTransferPreflightReport;
 }
 
 export function alignUp64(n: number): number {
@@ -2125,9 +2163,35 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
   };
 }
 
+function shapeEquals(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function hasValidTensorLayoutFingerprint(entry: MoEXTensorEntry): boolean {
+  if (typeof entry.fingerprint !== 'string' || !SHA256_HEX_RE.test(entry.fingerprint)) {
+    return false;
+  }
+  const lf = entry.layoutFingerprint;
+  if (!lf) return false;
+  if (lf.dtype !== entry.dtype || lf.byteLength !== entry.byteLength) return false;
+  if (!shapeEquals(lf.logicalShape, entry.logicalShape)) return false;
+  return computeLayoutDigestHex(lf) === entry.fingerprint;
+}
+
 /**
- * Checks whether an extracted `.moex` expert can be spliced directly bit-for-bit (0 bits lost)
- * into a target MoE layer slot or requires non-MergeKit cross-architecture subspace alignment.
+ * Evaluates whether an extracted `.moex` expert satisfies verified transfer preflight
+ * evidence for 0-bit-loss staging into a target MoE layer slot.
+ *
+ * - Native MOEX v2–v7 archives are strictly read-only in the browser and never stageable.
+ * - MOEX v1 archives require cryptographic integrity, manifest membership, exact target layer
+ *   presence, Gate/Up/Down dtype/byte-length/axis parity, layout fingerprint verification,
+ *   source checkpoint/architecture identity, topology parity, and router witness parity.
+ * - Archives with matching byte layout that lack transfer preflight evidence return
+ *   `layout_match_unverified` with `bitExactPossible: false` and the exact missing evidence.
  */
 export function checkMoexInjectionCompatibility(
   archive: ParsedMoEXArchive,
@@ -2137,7 +2201,75 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
+
+  const nativeVersion =
+    archive.nativeFormat?.version ??
+    (archive.manifest.specVersion !== '1.0'
+      ? Number.parseInt(String(archive.manifest.specVersion), 10)
+      : null);
+  if (archive.nativeFormat?.readOnly || archive.manifest.specVersion !== '1.0') {
+    const versionLabel =
+      nativeVersion !== null && Number.isFinite(nativeVersion)
+        ? `v${nativeVersion}`
+        : String(archive.manifest.specVersion);
+    const missing = `Native MOEX ${versionLabel} archives are read-only in the browser`;
+    return {
+      mode: 'read_only_native',
+      bitExactPossible: false,
+      reason: `Native MOEX ${versionLabel} archives are strictly read-only in the browser and cannot be staged into a target model.`,
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim: 0,
+      sourceDtype,
+      targetDtype: 'N/A',
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'native_read_only_guard',
+            label: 'Browser MOEX v1 Contract',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
+    };
+  }
+
+  const archiveVerified =
+    archive.verification.valid &&
+    archive.verification.bitExactVerified &&
+    archive.verification.schemaValid &&
+    archive.manifest.experts.includes(expertRecord);
+  if (!archiveVerified) {
+    const missing = 'Verified MOEX v1 SHA-256 / EXPX manifest integrity and listed expert membership';
+    return {
+      mode: 'incompatible',
+      bitExactPossible: false,
+      reason: 'Archive verification failed or the selected expert is not in its verified manifest.',
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim: 0,
+      sourceDtype,
+      targetDtype: 'N/A',
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'archive_integrity',
+            label: 'Archive Integrity & Manifest Membership',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
+    };
+  }
+
   if (!targetMoE || targetMoE.layers.length === 0) {
+    const missing = 'Routed MoE target checkpoint';
     return {
       mode: 'incompatible',
       bitExactPossible: false,
@@ -2147,17 +2279,83 @@ export function checkMoexInjectionCompatibility(
       targetHiddenDim: 0,
       sourceDtype,
       targetDtype: 'N/A',
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'target_layer_witness',
+            label: 'Target MoE Layer Witness',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
     };
   }
 
-  const targetLayer =
-    targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex) ?? targetMoE.layers[0];
+  const targetLayer = targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex);
+  if (!targetLayer) {
+    const missing = `Target layer blk.${targetLayerIndex} in active model`;
+    return {
+      mode: 'incompatible',
+      bitExactPossible: false,
+      reason: `Target layer blk.${targetLayerIndex} is not present in the active model; no fallback layer is selected.`,
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim: 0,
+      sourceDtype,
+      targetDtype: 'N/A',
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'target_layer_witness',
+            label: 'Target MoE Layer Witness',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
+    };
+  }
+
   const targetHiddenDim = targetLayer.expertGateShape[1] ?? 0;
   const targetDtype = targetLayer.dtype;
 
   const gateEntry = expertRecord.tensors.find((t) => t.role === 'ffn_gate');
   const upEntry = expertRecord.tensors.find((t) => t.role === 'ffn_up');
   const downEntry = expertRecord.tensors.find((t) => t.role === 'ffn_down');
+  const routerEntry = expertRecord.tensors.find(
+    (t) => t.role === 'router_row' || t.role === 'mod_router_row',
+  );
+
+  if (!gateEntry || !upEntry || !downEntry) {
+    const missing = 'Complete Gate/Up/Down expert projection triplet';
+    return {
+      mode: 'incompatible',
+      bitExactPossible: false,
+      reason: 'Archive does not contain a complete Gate/Up/Down expert triplet.',
+      matchedTensorCount: 0,
+      sourceHiddenDim,
+      targetHiddenDim,
+      sourceDtype,
+      targetDtype,
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'tensor_axes_and_fingerprints',
+            label: 'Projection Triplet & Fingerprints',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
+    };
+  }
 
   const gateRes = resolveMoEProjectionTensor(targetLayer, 'gate', 0);
   const upRes = resolveMoEProjectionTensor(targetLayer, 'up', 0);
@@ -2180,51 +2378,172 @@ export function checkMoexInjectionCompatibility(
     : null;
 
   let matched = 0;
-  if (gateEntry && gateRes && gateRange && gateEntry.dtype === gateRes.tensor.dtype && gateEntry.byteLength === gateRange.byteLength) {
+  if (gateRes && gateRange && gateEntry.dtype === gateRes.tensor.dtype && gateEntry.byteLength === gateRange.byteLength) {
     matched++;
   }
-  if (upEntry && upRes && upRange && upEntry.dtype === upRes.tensor.dtype && upEntry.byteLength === upRange.byteLength) {
+  if (upRes && upRange && upEntry.dtype === upRes.tensor.dtype && upEntry.byteLength === upRange.byteLength) {
     matched++;
   }
-  if (downEntry && downRes && downRange && downEntry.dtype === downRes.tensor.dtype && downEntry.byteLength === downRange.byteLength) {
+  if (downRes && downRange && downEntry.dtype === downRes.tensor.dtype && downEntry.byteLength === downRange.byteLength) {
     matched++;
   }
 
-  if (matched === 3 && archive.verification.bitExactVerified) {
-    return {
-      mode: 'lossless_direct_splice',
-      bitExactPossible: true,
-      reason: `Exact ${targetDtype} byte-length & shape parity across Gate, Up, and Down projections — ready for 0-bit-loss binary splice.`,
-      matchedTensorCount: 3,
-      sourceHiddenDim,
-      targetHiddenDim,
-      sourceDtype,
-      targetDtype,
-    };
-  }
-
-  if (gateEntry && upEntry && downEntry) {
+  if (matched < 3 || sourceHiddenDim !== targetHiddenDim) {
+    const missing = `Matching hidden width & projection byte layout (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype})`;
     return {
       mode: 'cross_arch_subspace_required',
       bitExactPossible: false,
-      reason: `Shape/dtype differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); direct raw splice blocked to preserve binary safety — use Cross-Arch Subspace Mixer or Strategy Builder.`,
+      reason: `Width or byte-layout differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); direct raw splice is blocked without a verified transfer map.`,
       matchedTensorCount: matched,
       sourceHiddenDim,
       targetHiddenDim,
       sourceDtype,
       targetDtype,
+      preflight: {
+        verified: false,
+        checks: [
+          {
+            id: 'tensor_axes_and_fingerprints',
+            label: 'Projection Layout & Width Parity',
+            passed: false,
+            detail: missing,
+          },
+        ],
+        missingEvidence: [missing],
+      },
+    };
+  }
+
+  // Evaluate transfer preflight evidence for layout-matching MOEX v1 archives
+  const checks: MoEXTransferPreflightCheck[] = [];
+  const missingEvidence: string[] = [];
+
+  checks.push({
+    id: 'archive_integrity',
+    label: 'Archive Integrity & Manifest',
+    passed: true,
+    detail: `SHA-256 bit-exact · ${archive.verification.checkedTensors} tensor(s) · EXPX v1 valid`,
+  });
+
+  // 1. Source checkpoint & architecture identity witness
+  const sourceFileMatch = archive.manifest.sourceModel.fileName === targetMoE.modelFileName;
+  const sourceArchMatch = archive.manifest.sourceModel.arch === targetMoE.arch;
+  const sourceIdentityPassed = sourceFileMatch && sourceArchMatch && !expertRecord.isDenseVirtualCluster;
+  const sourceIdentityDetail = sourceIdentityPassed
+    ? `Matched ${targetMoE.modelFileName} (${targetMoE.arch})`
+    : expertRecord.isDenseVirtualCluster
+      ? 'Dense virtual cluster has no native MoE source identity witness'
+      : `Source "${archive.manifest.sourceModel.fileName}" (${archive.manifest.sourceModel.arch}) ≠ target "${targetMoE.modelFileName}" (${targetMoE.arch})`;
+  checks.push({
+    id: 'source_identity',
+    label: 'Source Checkpoint Identity',
+    passed: sourceIdentityPassed,
+    detail: sourceIdentityDetail,
+  });
+  if (!sourceIdentityPassed) missingEvidence.push(`source identity (${sourceIdentityDetail})`);
+
+  // 2. Tensor axes & cryptographic layout fingerprints
+  const axesMatch =
+    shapeEquals(gateEntry.logicalShape, targetLayer.expertGateShape) &&
+    shapeEquals(upEntry.logicalShape, targetLayer.expertUpShape) &&
+    shapeEquals(downEntry.logicalShape, targetLayer.expertDownShape);
+  const fingerprintsValid =
+    hasValidTensorLayoutFingerprint(gateEntry) &&
+    hasValidTensorLayoutFingerprint(upEntry) &&
+    hasValidTensorLayoutFingerprint(downEntry);
+  const axesAndFpPassed = axesMatch && fingerprintsValid;
+  const axesAndFpDetail = axesAndFpPassed
+    ? `Gate/Up/Down axes & layout fingerprints verified (${targetDtype})`
+    : !axesMatch
+      ? 'Gate/Up/Down logical tensor axes do not match target layer shapes'
+      : 'Missing or unverified Gate/Up/Down layout fingerprints';
+  checks.push({
+    id: 'tensor_axes_and_fingerprints',
+    label: 'Tensor Axes & Layout Fingerprints',
+    passed: axesAndFpPassed,
+    detail: axesAndFpDetail,
+  });
+  if (!axesAndFpPassed) missingEvidence.push(axesAndFpDetail.toLowerCase());
+
+  // 3. Layer count & MoE routing topology witness
+  const topologyPassed =
+    archive.manifest.sourceModel.layerCount === targetMoE.layerCount &&
+    archive.manifest.familyConfig.totalExpertsPerLayer === targetLayer.expertCount &&
+    archive.manifest.familyConfig.topK === targetLayer.expertsUsed;
+  const topologyDetail = topologyPassed
+    ? `${targetMoE.layerCount} layers · ${targetLayer.expertCount} experts/layer · top-${targetLayer.expertsUsed}`
+    : `Archive (${archive.manifest.sourceModel.layerCount}L, ${archive.manifest.familyConfig.totalExpertsPerLayer}E, top-${archive.manifest.familyConfig.topK}) ≠ target (${targetMoE.layerCount}L, ${targetLayer.expertCount}E, top-${targetLayer.expertsUsed})`;
+  checks.push({
+    id: 'topology_witness',
+    label: 'MoE Topology Witness',
+    passed: topologyPassed,
+    detail: topologyDetail,
+  });
+  if (!topologyPassed) missingEvidence.push(`topology parity (${topologyDetail})`);
+
+  // 4. Router policy witness
+  let routerPassed = true;
+  let routerDetail = 'Target layer has no router tensor to bind';
+  if (targetLayer.routerTensor) {
+    const expectedRouterRowBytes = Math.floor(
+      targetLayer.routerTensor.byteLength / Math.max(1, targetLayer.expertCount),
+    );
+    if (!routerEntry) {
+      routerPassed = false;
+      routerDetail = 'Archive omits router row witness for routed target layer';
+    } else if (
+      routerEntry.dtype !== targetLayer.routerTensor.dtype ||
+      routerEntry.byteLength !== expectedRouterRowBytes
+    ) {
+      routerPassed = false;
+      routerDetail = `Router row (${routerEntry.dtype}, ${routerEntry.byteLength}B) ≠ target (${targetLayer.routerTensor.dtype}, ${expectedRouterRowBytes}B)`;
+    } else if (!hasValidTensorLayoutFingerprint(routerEntry)) {
+      routerPassed = false;
+      routerDetail = 'Router row is missing a valid layout fingerprint';
+    } else {
+      routerDetail = `Router row verified (${routerEntry.dtype}, ${routerEntry.byteLength}B)`;
+    }
+  }
+  checks.push({
+    id: 'router_policy_witness',
+    label: 'Router Policy Witness',
+    passed: routerPassed,
+    detail: routerDetail,
+  });
+  if (!routerPassed) missingEvidence.push(`router witness (${routerDetail})`);
+
+  if (missingEvidence.length === 0) {
+    return {
+      mode: 'lossless_direct_splice',
+      bitExactPossible: true,
+      reason: `Verified MOEX v1 transfer preflight passed (${targetDtype} Gate/Up/Down, source identity, axes/fingerprints, topology & router witness) — ready for 0-bit-loss binary staging.`,
+      matchedTensorCount: 3,
+      sourceHiddenDim,
+      targetHiddenDim,
+      sourceDtype,
+      targetDtype,
+      preflight: {
+        verified: true,
+        checks,
+        missingEvidence: [],
+      },
     };
   }
 
   return {
-    mode: 'incompatible',
+    mode: 'layout_match_unverified',
     bitExactPossible: false,
-    reason: 'Archive does not contain a complete Gate/Up/Down expert triplet.',
-    matchedTensorCount: matched,
+    reason: `Gate/Up/Down byte-length and dtype match (${targetDtype}), but transfer preflight is unverified — missing: ${missingEvidence.join('; ')}. Staging blocked.`,
+    matchedTensorCount: 3,
     sourceHiddenDim,
     targetHiddenDim,
     sourceDtype,
     targetDtype,
+    preflight: {
+      verified: false,
+      checks,
+      missingEvidence,
+    },
   };
 }
 

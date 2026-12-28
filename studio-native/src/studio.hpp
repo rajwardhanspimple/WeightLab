@@ -112,6 +112,9 @@ public:
     explicit MainWindow(QWidget*parent=nullptr);
     ~MainWindow() override;
     void openModelAsync(const QString&,std::function<void(bool)> done={});
+    void openBindingAsync(const QString& path,bool dialog=true,std::function<void(bool)> done={});
+    void saveArchiveAsync(const QString& path,int slot,bool dialog=true,std::function<void(bool)> done={});
+    void verifySelectedSample();
     bool inspectorNoOverlap()const;
     bool openModel(const QString &path,bool dialog=true);
     bool openBinding(const QString &path,bool dialog=true);
@@ -128,6 +131,7 @@ public:
     QLineEdit* search()const{return search_;}
     QString lastError()const{return error_;}
     bool samplePending()const{return !sampleThreads_.isEmpty();}
+    bool jobPending()const{return jobThread_!=nullptr;}
     void setFixtureBadge(bool value);
 protected:
     void closeEvent(QCloseEvent*)override;
@@ -161,7 +165,6 @@ private:
     void installModel(std::unique_ptr<Model>);
     void showSample(const Sample&);
     void invalidateSample(const QString&);
-    void verifySelectedSample();
     void cancelSample();
     void startSampleWorker(int tensorIndex);
     void waitForSampleWorkers();
