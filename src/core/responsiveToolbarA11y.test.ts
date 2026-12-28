@@ -173,6 +173,7 @@ test('TopBar has no invalid aria-pressed on role="menuitem" in rendered markup o
 
   const html = renderToStaticMarkup(
     React.createElement(TopBar, {
+      onExplore: () => {},
       activeTab: 'studio',
       onSelectTab: () => {},
       onOpenExport: () => {},

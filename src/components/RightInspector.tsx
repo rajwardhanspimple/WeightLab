@@ -215,7 +215,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       id="studio-inspector"
       tabIndex={-1}
       aria-label="Tensor Inspector"
-      className="w-full max-w-[336px] shrink-0 border-l border-border-subtle bg-[#0E131D] flex flex-col overflow-hidden focus:outline-none"
+      style={{ maxWidth: 336 }}
+      className="w-full shrink-0 border-l border-border-subtle bg-[#0E131D] flex flex-col overflow-hidden focus:outline-none"
       data-testid="right-inspector"
     >
       {/* Active Tensor Header (zero-pill metadata) */}

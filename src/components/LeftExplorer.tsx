@@ -140,7 +140,8 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`wl-explorer w-full max-w-[292px] shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
+      style={{ maxWidth: 292 }}
+      className={`wl-explorer w-full shrink-0 bg-[#0E131D] border-r border-border-subtle flex flex-col min-h-0 select-none ${
         isDragging ? 'ring-1 ring-inset ring-[#06B6D4]' : ''
       }`}
     >

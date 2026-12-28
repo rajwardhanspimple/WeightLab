@@ -5,6 +5,7 @@ import { ModalDialog } from './ModalDialog';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
 
 interface TopBarProps {
+  onExplore: () => void;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenExport: () => void;
@@ -24,7 +25,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
   { id: 'metadata', label: 'Metadata & Ledger' },
 ];
 
-export function TopBar({
+export function TopBar({ onExplore,
   activeTab,
   onSelectTab,
   onOpenExport,
@@ -37,7 +38,6 @@ export function TopBar({
   const fileInput = useRef<HTMLInputElement>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-
   const primaryItems = useMemo<ResponsiveToolbarItem[]>(
     () =>
       NAV_ITEMS.map((item) => {
@@ -272,18 +272,20 @@ export function TopBar({
 
   return (
     <header style={{ minHeight: 52 }} className="relative z-30 shrink-0 bg-[#0E131D] border-b border-border-subtle px-4 py-0.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      {/* Zone 1: Single-element display wordmark */}
+      {/* Zone 1: Back to Explore link */}
       <a
-        href="#studio"
+        href="#explore"
+        aria-label="Back to Explore"
+        title="Back to Explore"
         onClick={(e) => {
           e.preventDefault();
-          onSelectTab('studio');
+          onExplore();
         }}
         className="inline-flex items-center gap-2.5 text-sm font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         <i className="wl-symbol" aria-hidden="true" />
-        <span>WeightLab</span>
+        <span>← Explore</span>
       </a>
 
       <input
