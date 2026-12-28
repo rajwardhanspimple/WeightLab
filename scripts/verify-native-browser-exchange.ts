@@ -60,7 +60,7 @@ try{
   assert.ok((await parseMoex(v1.bytes)).verification.bitExactVerified);
   const nativeV1=spawnSync(binary,['--inspect',v1file],{encoding:'utf8',env:{...process.env,QT_QPA_PLATFORM:'offscreen'}});
   assert.notEqual(nativeV1.status,0);assert.ok(nativeV1.stderr?.trim());
-  const v2=join(fixtures,'small-e0.moex');const v2Bytes=new Uint8Array(readFileSync(v2));const parsedV2=await parseMoex(v2Bytes,v2);assert.equal(parsedV2.majorVersion,2);assert.equal(parsedV2.readOnly,true);assert.equal(parsedV2.canStage,false);const v2Compat=checkMoexInjectionCompatibility(parsedV2,parsedV2.manifest.experts[0]!,arch,0);assert.equal(v2Compat.bitExactPossible,false);assert.equal(v2Compat.mode,'incompatible');const v8Bytes=new Uint8Array(v2Bytes);v8Bytes[4]=8;await assert.rejects(()=>parseMoex(v8Bytes,'unsupported-v8.moex'),/Unsupported \.moex specification version 8/);
+  const v2=join(fixtures,'small-e0.moex');const v2Bytes=new Uint8Array(readFileSync(v2));const parsedV2=await parseMoex(v2Bytes,v2);assert.equal(parsedV2.majorVersion,2);assert.equal(parsedV2.readOnly,true);assert.equal(parsedV2.canStage,false);const v2Compat=checkMoexInjectionCompatibility(parsedV2,parsedV2.manifest.experts[0]!,arch,0);assert.equal(v2Compat.bitExactPossible,false);assert.equal(v2Compat.mode,'read_only_native');const v8Bytes=new Uint8Array(v2Bytes);v8Bytes[4]=8;await assert.rejects(()=>parseMoex(v8Bytes,'unsupported-v8.moex'),/Unsupported \.moex specification version 8/);
 
   // Browser-produced router calibration receipt -> native stageCalibratedRouterRow exact contract & wrong-checkpoint rejection.
   const smallRaw=readFileSync(fixture);

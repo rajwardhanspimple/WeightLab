@@ -7,7 +7,8 @@ export type VisualEncodingGroup =
   | 'kl_marker'
   | 'alignment_suitability'
   | 'alignment_verdict'
-  | 'distribution_series';
+  | 'distribution_series'
+  | 'bit_field';
 
 export type VisualEncodingKey =
   | 'unavailable'
@@ -44,7 +45,12 @@ export type VisualEncodingKey =
   | 'verdict_incompatible'
   | 'dist_baseline'
   | 'dist_active'
-  | 'dist_active_modified';
+  | 'dist_active_modified'
+  | 'bit_sign'
+  | 'bit_exponent'
+  | 'bit_mantissa'
+  | 'bit_scale'
+  | 'bit_nibble';
 
 export type VisualPatternKind =
   | 'diagonal-hatch'
@@ -665,6 +671,83 @@ export const VISUAL_ENCODING_TOKENS: Record<VisualEncodingKey, VisualEncodingTok
     markerShape: 'square',
     cue3D: 'none',
     cueDescription: 'Solid fill with top cap',
+  },
+
+  // BinaryStack bit-field groups (WCAG 2.2 SC 1.4.1 non-color cues)
+  bit_sign: {
+    key: 'bit_sign',
+    group: 'bit_field',
+    label: 'Sign',
+    shortCode: 'S',
+    color: '#FFBE82',
+    rgb: [255, 190, 130],
+    svgPatternIdBase: 'wl-pat-bit-sign',
+    patternKind: 'solid-top-stroke',
+    dashArray: [],
+    glyph: '±',
+    markerShape: 'diamond',
+    cue3D: 'none',
+    cueDescription: 'Solid border and diamond swatch',
+  },
+  bit_exponent: {
+    key: 'bit_exponent',
+    group: 'bit_field',
+    label: 'Exponent',
+    shortCode: 'E',
+    color: '#BCABFF',
+    rgb: [188, 171, 255],
+    svgPatternIdBase: 'wl-pat-bit-exponent',
+    patternKind: 'dashed-line',
+    dashArray: [5, 3],
+    glyph: '×2',
+    markerShape: 'triangle',
+    cue3D: 'none',
+    cueDescription: 'Dashed border and triangle swatch',
+  },
+  bit_mantissa: {
+    key: 'bit_mantissa',
+    group: 'bit_field',
+    label: 'Fraction',
+    shortCode: 'F',
+    color: '#6AEFCF',
+    rgb: [106, 239, 207],
+    svgPatternIdBase: 'wl-pat-bit-mantissa',
+    patternKind: 'dotted-line',
+    dashArray: [2, 2],
+    glyph: '.f',
+    markerShape: 'circle',
+    cue3D: 'none',
+    cueDescription: 'Dotted border and circle swatch',
+  },
+  bit_scale: {
+    key: 'bit_scale',
+    group: 'bit_field',
+    label: 'Scale',
+    shortCode: 'SC',
+    color: '#FBBF24',
+    rgb: [251, 191, 36],
+    svgPatternIdBase: 'wl-pat-bit-scale',
+    patternKind: 'horizontal-stripe',
+    dashArray: [4, 2],
+    glyph: '×s',
+    markerShape: 'square',
+    cue3D: 'none',
+    cueDescription: 'Double border and square swatch',
+  },
+  bit_nibble: {
+    key: 'bit_nibble',
+    group: 'bit_field',
+    label: 'Nibble',
+    shortCode: 'Q4',
+    color: '#38BDF8',
+    rgb: [56, 189, 248],
+    svgPatternIdBase: 'wl-pat-bit-nibble',
+    patternKind: 'dot-grid',
+    dashArray: [3, 2],
+    glyph: '4b',
+    markerShape: 'bracket',
+    cue3D: 'none',
+    cueDescription: 'Split nibble pair and bracket swatch',
   },
 };
 

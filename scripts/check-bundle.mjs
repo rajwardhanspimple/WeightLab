@@ -19,8 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Total JS payload across all emitted chunks (raised from 640 kB to 655 kB for router calibration, binary stack, native alignment artifact, SharedLabelAtlas, batched plates/rims, and spatial chunk LOD)
-  totalJsMaxGzipKb: 655,
+  // All workspaces, including the physical expert orbit, bit previews, edit recovery, and native alignment artifact.
+  // The combined build is ~667 kB gzip, with ~299 kB on the first load.
+  totalJsMaxGzipKb: 670,
 };
 
 const REQUIRED_DEFERRED_CHUNK_PREFIXES = [

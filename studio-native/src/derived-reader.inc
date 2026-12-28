@@ -33,7 +33,7 @@ Model readDerivedModel(QFile&f,Model m,const Progress&pg){
 }
 constexpr auto AlignedExpertProfile="basis-aligned-swiglu/1";
 Model readAlignedMoexModel(QFile&f,Model m,const Progress&pg){
-    require(m.fileBytes>=65&&m.fileBytes<=MaxPortable,"Aligned expert capsule outside bounded size");
+    require(m.fileBytes>=65&&m.fileBytes<=MaxExactJson,"Aligned expert capsule outside bounded size");
     const auto prefix=exact(f,0,64);
     require(prefix.left(8)==QByteArray("MOEX\x07\0\0\0",8)&&std::all_of(prefix.cbegin()+44,prefix.cend(),[](char v){return !v;}),"Unsupported aligned capsule version or flags");
     const auto n=qFromLittleEndian<quint32>(reinterpret_cast<const uchar*>(prefix.constData()+8));
@@ -71,8 +71,8 @@ Model readAlignedMoexModel(QFile&f,Model m,const Progress&pg){
         fields(c,{"role","dtype","shape","offset","length","sha256"});
         const QVector<U64> dims{U64(i==2?h:ff),U64(i==2?ff:h)};
         require(c["role"]==roles[i]&&c["dtype"]==dtype&&shape(c["shape"])==dims&&
-                integer(c["offset"],0,MaxPortable,"offset")==U64(i)*part&&
-                integer(c["length"],1,MaxPortable,"length")==part,
+                integer(c["offset"],0,MaxExactJson,"offset")==U64(i)*part&&
+                integer(c["length"],1,MaxExactJson,"length")==part,
                 "Aligned matrix layout disagrees with declared receiver shape");
         Spec spec{roles[i],dtype,dims,part,abs,{},{}};
         require(hashSegment(f,abs,part,&spec,nullptr,pg,"Validating aligned "+roles[i])==hexHash(c["sha256"]),

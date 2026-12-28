@@ -432,7 +432,8 @@ test('End-to-end native C++ -> browser workbench artifact parity within float32 
       0,
     );
     assert.equal(moexCompat.bitExactPossible, false);
-    assert.equal(moexCompat.mode, 'incompatible');
+    assert.equal(moexCompat.mode, 'read_only_native');
+    assert.equal(moexCompat.preflight.verified, false);
     assert.match(moexCompat.reason, /read-only|canStage: false/i);
 
     // Verify MOEX v8+ is rejected
