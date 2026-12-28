@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatNumber } from '../core/colormaps';
+import { parseStrictFiniteNumber } from '../core/numericInputValidation';
 import { TensorRecord } from '../core/types';
 import {matrixEvidence,matrixEvidenceText,patternScopeLabel,valueAt} from '../core/matrixEvidence';
 import { formatAccessibleStateSuffix, VISUAL_ENCODING_TOKENS } from '../core/visualEncoding';
@@ -38,6 +39,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
   const [scrollPos, setScrollPos] = useState({ top: 0, left: 0 });
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [draft, setDraft] = useState('');
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const ev=useMemo(()=>matrixEvidence(tensor,values,baseValues,outerIndex),[tensor,values,baseValues,outerIndex]);const {rows,cols,data,baseline,derived,offset,available,declared}=ev;
   const effectiveReadOnly = isReadOnly || derived;
@@ -89,6 +91,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
   useEffect(() => {
     skipBlurCommitRef.current = true;
     setEditingCell(null);
+    setDraftError(null);
   }, [outerIndex, tensor, isReadOnly, derived]);
 
   useEffect(() => {
@@ -104,13 +107,17 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
     }
   }, [selectedCell.row, selectedCell.col, startRow, endRow, startCol, endCol, editingCell, effectiveReadOnly]);
 
-  const commitDraft = () => {
-    if (!editingCell) return;
-    const parsed = Number(draft);
-    if (Number.isFinite(parsed)) {
-      onCommitCellEdit(editingCell.row, editingCell.col, parsed);
+  const commitDraft = (): boolean => {
+    if (!editingCell) return false;
+    const res = parseStrictFiniteNumber(draft, 'Cell value');
+    if (!res.ok) {
+      setDraftError(res.error);
+      return false;
     }
+    setDraftError(null);
+    onCommitCellEdit(editingCell.row, editingCell.col, res.value);
     setEditingCell(null);
+    return true;
   };
 
   const syncScrollToCell = (nextRow: number, nextCol: number) => {
@@ -164,6 +171,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
     if (effectiveReadOnly || val === undefined) return;
     onSelectCell(r, c);
     skipBlurCommitRef.current = false;
+    setDraftError(null);
     setEditingCell({ row: r, col: c });
     setDraft(String(val));
   };
@@ -242,6 +250,33 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
     }
   };
 
+  const cellStateClass = (isSelected: boolean, isBlast: boolean, isModified: boolean) =>
+    isSelected
+      ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
+      : isBlast
+        ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
+        : isModified
+          ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
+          : 'hover:bg-[#141B29] text-[#CBD5E1]';
+
+  const renderCellContent = (val: number | undefined, display: string, isBlast: boolean, isModified: boolean) => (
+    <>
+      {isBlast && (
+        <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
+          {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
+        </span>
+      )}
+      {isModified && (
+        <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
+          {VISUAL_ENCODING_TOKENS.modified.glyph}
+        </span>
+      )}
+      <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
+        {display}
+      </span>
+    </>
+  );
+
   const gridAriaLabel = derived
     ? `Derived WMAP tile grid for ${tensor.name}`
     : isReadOnly
@@ -277,6 +312,18 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
         <div className="px-3 py-1.5 border-b border-border-subtle text-[10px] font-mono text-[#94A3B8] flex flex-wrap gap-x-3 gap-y-1" data-testid="readonly-grid-selection">
           <span>{derived ? `Selected derived tile row ${selectedCell.row}, column ${selectedCell.col}` : `Selected outer ${outerIndex}, row ${selectedCell.row}, column ${selectedCell.col}`}</span>
           <span>Arrow keys, Home/End, PageUp/PageDown navigate · Enter/Space selects only</span>
+        </div>
+      )}
+
+      {draftError && editingCell && (
+        <div
+          id="numeric-grid-cell-error"
+          role="alert"
+          aria-live="assertive"
+          data-testid="numeric-grid-cell-error"
+          className="px-3 py-1.5 border-b border-[#F43F5E]/50 bg-[#F43F5E]/15 text-[11px] font-mono text-[#FDA4AF]"
+        >
+          Cell [{editingCell.row}, {editingCell.col}]: {draftError} Press Escape to cancel.
         </div>
       )}
 
@@ -434,29 +481,9 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         title={label}
                         onClick={() => onSelectCell(r, c)}
                         onKeyDown={(e) => handleCellKeyDown(e, r, c, val)}
-                        className={`w-full h-full flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
-                          isSelected
-                            ? 'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
-                            : isBlast
-                              ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
-                              : isModified
-                                ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
-                                : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                        }`}
+                        className={`w-full h-full flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${cellStateClass(isSelected, isBlast, isModified)}`}
                       >
-                        {isBlast && (
-                          <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
-                            {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
-                          </span>
-                        )}
-                        {isModified && (
-                          <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
-                            {VISUAL_ENCODING_TOKENS.modified.glyph}
-                          </span>
-                        )}
-                        <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
-                          {display}
-                        </span>
+                        {renderCellContent(val, display, isBlast, isModified)}
                       </button>
                     </div>
                   );
@@ -497,15 +524,7 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                     onClick={() => onSelectCell(r, c)}
                     onDoubleClick={() => startEditing(r, c, val)}
                     onKeyDown={(e) => handleCellKeyDown(e, r, c, val)}
-                    className={`flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
-                      isSelected
-                        ?'bg-[#06B6D4]/20 ring-1 ring-inset ring-[#22D3EE] text-[#F8FAFC]'
-                        : isBlast
-                          ? 'bg-[#F59E0B]/15 text-[#FDE68A] border-l-2 border-l-[#F59E0B] border-dashed'
-                          : isModified
-                            ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-l-2 border-l-[#F59E0B]'
-                            : 'hover:bg-[#141B29] text-[#CBD5E1]'
-                    }`}
+                    className={`flex items-center justify-end gap-1 px-2 border-r border-border-subtle/50 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${cellStateClass(isSelected, isBlast, isModified)}`}
                   >
                     {isEditing ? (
                       <input
@@ -513,9 +532,14 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                         inputMode="decimal"
                         autoFocus
                         aria-label={`Edit outer ${outerIndex}, row ${r}, column ${c}`}
+                        aria-invalid={draftError ? 'true' : undefined}
+                        aria-describedby={draftError ? 'numeric-grid-cell-error' : undefined}
                         value={draft}
                         onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setDraft(e.target.value)}
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          if (draftError !== null) setDraftError(null);
+                        }}
                         onBlur={() => {
                           if (skipBlurCommitRef.current) {
                             skipBlurCommitRef.current = false;
@@ -527,14 +551,16 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                           if (e.key === 'Enter') {
                             e.preventDefault();
                             e.stopPropagation();
-                            skipBlurCommitRef.current = true;
-                            pendingFocusRef.current = { row: r, col: c };
-                            commitDraft();
+                            if (commitDraft()) {
+                              skipBlurCommitRef.current = true;
+                              pendingFocusRef.current = { row: r, col: c };
+                            }
                           } else if (e.key === 'Escape') {
                             e.preventDefault();
                             e.stopPropagation();
                             skipBlurCommitRef.current = true;
                             pendingFocusRef.current = { row: r, col: c };
+                            setDraftError(null);
                             setEditingCell(null);
                           } else if (
                             e.key === 'ArrowUp' ||
@@ -550,24 +576,12 @@ export const NumericGrid: React.FC<NumericGridProps> = ({
                             e.stopPropagation();
                           }
                         }}
-                        className="w-full h-full bg-[#07090E] text-[#F8FAFC] text-right px-1 border border-[#06B6D4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC]"
+                        className={`w-full h-full bg-[#07090E] text-[#F8FAFC] text-right px-1 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#F8FAFC] ${
+                          draftError ? 'border-[#F43F5E]' : 'border-[#06B6D4]'
+                        }`}
                       />
                     ) : (
-                      <>
-                        {isBlast && (
-                          <span aria-hidden="true" className="text-[9px] font-bold text-[#FDE68A] shrink-0">
-                            {VISUAL_ENCODING_TOKENS.blast_radius.glyph}
-                          </span>
-                        )}
-                        {isModified && (
-                          <span aria-hidden="true" className="text-[9px] font-bold text-[#F59E0B] shrink-0">
-                            {VISUAL_ENCODING_TOKENS.modified.glyph}
-                          </span>
-                        )}
-                        <span className={val===undefined?'text-text-muted':!Number.isFinite(val)?'text-[#F43F5E] font-semibold':''}>
-                          {display}
-                        </span>
-                      </>
+                      renderCellContent(val, display, isBlast, isModified)
                     )}
                   </div>
                 );
