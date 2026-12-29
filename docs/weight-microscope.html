@@ -124,7 +124,7 @@ a { color: var(--mint); text-underline-offset: 4px }
   </div>
   <div class="actions">
     <button id="reset">Reset</button>
-    <button id="save" aria-label="Save synthetic tensor as a SafeTensors file">
+    <button id="save" aria-label="Save Qwen excerpt as a SafeTensors file">
       <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/>
       </svg><span>Save<span class="wide"> .safetensors</span></span>
@@ -137,8 +137,8 @@ a { color: var(--mint); text-underline-offset: 4px }
     <p>Select a weight and flip a bit to see how its value changes.</p>
   </div>
   <div class="tabs" role="group" aria-label="Precision, each with separate edits">
-    <button data-type="F16" aria-pressed="true">FP16</button>
-    <button data-type="BF16" aria-pressed="false">BF16</button>
+    <button data-type="F16" aria-pressed="false">FP16</button>
+    <button data-type="BF16" aria-pressed="true">BF16</button>
     <button data-type="F32" aria-pressed="false">FP32</button>
   </div>
 </div>
@@ -146,9 +146,9 @@ a { color: var(--mint); text-underline-offset: 4px }
   <section aria-labelledby="matrixTitle">
     <div class="row">
       <h2 id="matrixTitle">Weight matrix</h2>
-      <span class="badge">Synthetic · 14 × 20</span>
+      <span class="badge">Qwen2.5-0.5B · 14 × 20</span>
     </div>
-    <div id="matrix" role="group" aria-label="Synthetic weights, use arrow keys to move"></div>
+    <div id="matrix" role="group" aria-label="Qwen query weights, use arrow keys to move"></div>
     <div class="legend">−1<span class="ramp neg"></span>0<span class="ramp pos"></span>+1</div>
     <p class="hint">Arrow keys move. Dots mark edits. Colors stop at ±1.</p>
   </section>
@@ -180,8 +180,8 @@ a { color: var(--mint); text-underline-offset: 4px }
   </section>
 </main>
 <footer>
-  <span>Each precision keeps its own edits. Save the active matrix to open in WeightLab.</span>
-  <a href="https://github.com/rajwardhanspimple/WeightLab" target="_blank" rel="noopener noreferrer">Full workbench on GitHub</a>
+  <span>Each precision keeps its own edits. BF16 is native. FP16 and FP32 are conversions.</span>
+  <a href="https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/QWEN.md" target="_blank" rel="noopener noreferrer">Qwen source and license</a>
 </footer>
 <noscript>Enable JavaScript to explore the matrix offline.</noscript>
 <script id="model">
@@ -219,13 +219,25 @@ function decode(word, type) {
   return sign * (e ? (1024 + f) * 2 ** (e - 25) : f * 2 ** -24);
 }
 
+// First 14 rows and 20 columns of the original layer 0 query projection.
+const queryWords = [
+  [15142, 47490, 15486, 15431, 15197, 48033, 15308, 47919, 15435, 48142, 48057, 15554, 15454, 15076, 48186, 15165, 48061, 15530, 48179, 15418],
+  [15454, 15377, 15625, 15479, 47854, 15679, 48274, 48177, 15503, 15389, 15257, 15676, 15272, 15479, 48244, 47868, 48264, 15353, 48288, 15387],
+  [48214, 48299, 15676, 15635, 48117, 15586, 15376, 48309, 15653, 15403, 14372, 15752, 15624, 48048, 48284, 48212, 48176, 15618, 48316, 15628],
+  [48134, 15294, 48392, 15241, 15663, 48331, 15410, 47798, 48310, 48402, 48337, 48462, 15395, 48137, 15256, 15251, 15566, 48080, 14652, 48400],
+  [15658, 48524, 47697, 15789, 15728, 15540, 15634, 15738, 48546, 15596, 15490, 14915, 15386, 48319, 15804, 15687, 15866, 48523, 15826, 48213],
+  [15511, 47927, 48335, 48282, 48073, 15237, 48328, 48196, 48423, 15062, 47786, 48365, 48299, 15436, 48224, 15608, 48135, 48314, 15520, 15370],
+  [15591, 47839, 48349, 48296, 15245, 48248, 48319, 15300, 48454, 15328, 48278, 48413, 48262, 15390, 47776, 15503, 15483, 48427, 15497, 15257],
+  [48412, 48052, 15593, 15415, 48323, 47663, 47509, 48271, 15646, 48032, 48276, 15625, 47896, 15538, 47799, 47960, 48318, 15557, 15312, 15674],
+  [48392, 15806, 47656, 15747, 48355, 48440, 15526, 15084, 15513, 48412, 48542, 15734, 48394, 48394, 15392, 15404, 48544, 48414, 15807, 15958],
+  [15576, 48514, 48042, 47891, 15775, 48301, 48336, 15782, 48760, 48231, 15711, 48633, 15698, 47816, 15856, 15847, 15934, 48532, 48579, 48548],
+  [15383, 15631, 15504, 15729, 15560, 48316, 15707, 48396, 48121, 15616, 48427, 14844, 15788, 48543, 47931, 48501, 48545, 15697, 15648, 15859],
+  [15755, 48337, 48456, 15722, 15639, 15678, 15515, 47944, 15836, 48378, 48459, 15876, 14980, 48286, 15333, 48187, 48372, 15610, 15644, 15792],
+  [48474, 15752, 15485, 15712, 15632, 48150, 47582, 15084, 48336, 15530, 15657, 15264, 15745, 15607, 47758, 48393, 15709, 15487, 48561, 48442],
+  [15741, 48461, 15618, 15722, 15634, 15765, 15248, 48358, 15863, 15601, 15732, 15833, 15659, 48194, 48422, 48388, 48459, 15768, 48499, 48245],
+].flat();
 function fixture(type) {
-  return Array.from({ length: rows * cols }, (_, i) => {
-    const r = Math.floor(i / cols), c = i % cols;
-    const wave = Math.sin(0.64 * c - 0.8 * r) * Math.cos(0.71 * r + 0.13 * c);
-    const detail = Math.sin(i * 429.47 + r * c * 2.1);
-    return encode(i === 128 ? 0.375 : 0.76 * wave + 0.24 * detail, type);
-  });
+  return queryWords.map(word => type === 'BF16' ? word : encode(decode(word, 'BF16'), type));
 }
 
 function pack(words, type) {
@@ -242,8 +254,8 @@ function pack(words, type) {
 function checkpoint(words, type) {
   const data = pack(words, type);
   const json = JSON.stringify({
-    __metadata__: { source: 'WeightLab synthetic bit exercise' },
-    'demo.weight': { dtype: type, shape: [rows, cols], data_offsets: [0, data.length] },
+    __metadata__: { source: 'Qwen/Qwen2.5-0.5B 060db6499f32faf8b98477b0a26969ef7d8b9987 query slice [0:14, 0:20], Copyright 2024 Alibaba Cloud, Apache-2.0' },
+    'model.layers.0.self_attn.q_proj.weight': { dtype: type, shape: [rows, cols], data_offsets: [0, data.length] },
   });
   const header = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 8) * 8));
   const file = new Uint8Array(8 + header.length + data.length);
@@ -257,7 +269,7 @@ function checkpoint(words, type) {
 'use strict';
 const $ = id => document.getElementById(id);
 const original = {}, edits = {};
-let type = 'F16', selected = 128;
+let type = 'BF16', selected = 128;
 
 function reset() {
   for (const key of Object.keys(layout)) {
@@ -265,7 +277,7 @@ function reset() {
     edits[key] = original[key].slice();
   }
   selected = 128;
-  changeType('F16');
+  changeType('BF16');
 }
 
 function display(x) {
@@ -357,7 +369,7 @@ function render() {
     cell.setAttribute('aria-label', cell.title);
     cell.setAttribute('aria-pressed', i === selected);
   });
-  $('coords').textContent = 'demo.weight ' + address(selected);
+  $('coords').textContent = 'model.layers.0.self_attn.q_proj.weight ' + address(selected);
   $('value').textContent = display(x);
   $('value').classList.toggle('long', display(x).length > 13);
   $('change').textContent = 'Original ' + display(start) +
@@ -406,7 +418,7 @@ $('save').addEventListener('click', () => {
   const blob = new Blob([checkpoint(edits[type], type)], { type: 'application/octet-stream' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'weightlab-demo-' + type.toLowerCase() + '.safetensors';
+  link.download = 'qwen-query-excerpt-' + type.toLowerCase() + '.safetensors';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 });

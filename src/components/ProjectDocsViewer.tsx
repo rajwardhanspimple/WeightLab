@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { BookOpen, FileText } from 'lucide-react';
-import progressDocRaw from '../../docs/history/weightsmith-browser/Progress.md?raw';
-import developmentDocRaw from '../../docs/history/weightsmith-browser/Development.md?raw';
+import progressDocRaw from '../../docs/QWEN.md?raw';
+import developmentDocRaw from '../../docs/BROWSER-WORKBENCH.md?raw';
 
 interface ProjectDocsViewerProps {
   docKind: 'progress' | 'development';
@@ -154,11 +154,11 @@ function renderInlineBold(text: string): React.ReactNode {
 
 export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind }) => {
   const raw = docKind === 'progress' ? progressDocRaw : developmentDocRaw;
-  const filename = docKind === 'progress' ? 'Progress.md' : 'Development.md';
+  const filename = docKind === 'progress' ? 'QWEN.md' : 'BROWSER-WORKBENCH.md';
   const subtitle =
     docKind === 'progress'
-      ? 'Complete user requirements, milestone ledger, built-in checkpoints, and roadmap — 100% plain words'
-      : 'Complete software structure, binary codecs, 3D scenes, and MoE research engines — 100% plain words';
+      ? 'Source, license and exact coordinates of the Qwen attention weights'
+      : 'Browser workflow, supported files and verification limits';
 
   const blocks = useMemo(() => parseMarkdownToBlocks(raw), [raw]);
   const wordCount = useMemo(() => raw.trim().split(/\s+/).filter(Boolean).length, [raw]);

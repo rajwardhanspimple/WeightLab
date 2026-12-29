@@ -42,12 +42,18 @@ const checked=new Map(), historicalChecked=new Map();
 const validPath=path=>typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.split('/').includes('..');
 const identity=row=>({path:row.path,sha:row.sha,mode:row.mode,size:row.size});
 const currentOf=r=>r.current??identity(r);
+const controlsRef='33530f185f80a80d6980f55b48e0b59c0b004e12';
+const controlsDir='studio-native/tests/fixtures/checkpoint-format';
+git(['merge-base','--is-ancestor',controlsRef,'HEAD'],'utf8');
+assert.equal(git(['rev-parse',controlsRef+':'+controlsDir],'utf8').trim(),'19fcc53b6e73b2e234b84e0046deddbdde7ca8bb');
+const controls=map.newIntegrationFiles.filter(r=>r.path.startsWith(controlsDir+'/'));
+assert.equal(controls.length,21);
 const retired=new Map();
-assert.equal(map.retiredCurrentPaths.length,238);
+assert.equal(map.retiredCurrentPaths.length,259);
 for(const row of map.retiredCurrentPaths){
   assert.ok(validPath(row.path),row.path);
   assert.ok(!retired.has(row.path),'Duplicate retired path '+row.path);
-  assert.ok(row.verifiedAt===before||row.verifiedAt===promoted,'Unknown historical parent '+row.path);
+  assert.ok(row.verifiedAt===before||row.verifiedAt===promoted||row.verifiedAt===controlsRef,'Unknown historical parent '+row.path);
   assert.ok(!modes.has(row.path)&&!existsSync(resolve(root,row.path)),'Retired path still present '+row.path);
   retired.set(row.path,row);
 }
@@ -60,10 +66,10 @@ const notebook=map.baseline.find(r=>r.path==='notebooks/WeightLab-Basalt.ipynb')
 const retiredResearch=map.baseline.filter(r=>r.path.startsWith('archives/')||r.path.startsWith('docs/research/')||r.path.startsWith('scripts/research/basalt/'));
 assert.equal(retiredResearch.length,18);
 assert.equal(uploaded.length,217);assert.ok(notebook);
-const expectedRetired=new Set([...uploaded.map(x=>x.path),notebook.path,...assets,...retiredResearch.map(x=>x.path)]);
+const expectedRetired=new Set([...uploaded.map(x=>x.path),notebook.path,...assets,...controls.map(x=>x.path),...retiredResearch.map(x=>x.path)]);
 assert.deepEqual([...retired.keys()].sort(),[...expectedRetired].sort(),'Retirement scope must be exactly the individually reviewed files');
 const ledger=rows=>rows.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0).map(r=>[r.path,r.sha,r.mode,r.size].join('\t')).join('\n')+'\n';
-const retiredTSV=ledger([...retired.values()].filter(r=>!retiredResearch.some(x=>x.path===r.path)));
+const retiredTSV=ledger([...retired.values()].filter(r=>!r.path.startsWith(controlsDir+'/')&&!retiredResearch.some(x=>x.path===r.path)));
 const researchTSV=ledger([...retiredResearch]);
 assert.equal(createHash('sha256').update(researchTSV).digest('hex'),'d8ce3b6a02e659595716ae9ccfa8e5ba19470d596a196e4f4afe13f2015357e3','Retired research identity ledger');
 assert.equal(createHash('sha256').update(retiredTSV).digest('hex'),'5d082e756820efe7ccebbb59b00f22bb377e81c369b615c519c965e0a3af7e8a','Retired identity ledger');
@@ -80,12 +86,13 @@ function treeEntries(ref,paths){
 }
 const historicalTrees=new Map([
   [before,treeEntries(before,['imports/W8SMITH2-','notebooks/WeightLab-Basalt.ipynb',...retiredResearch.map(r=>r.path)])],
+  [controlsRef,treeEntries(controlsRef,[controlsDir])],
   [promoted,treeEntries(promoted,assets)]
 ]);
 assert.equal(historicalTrees.get(before).size,236);
 assert.equal(historicalTrees.get(promoted).size,2);
 for(const row of retired.values()){
-  const expectedRef=assets.includes(row.path)?promoted:before;
+  const expectedRef=row.path.startsWith(controlsDir+'/')?controlsRef:assets.includes(row.path)?promoted:before;
   assert.equal(row.verifiedAt,expectedRef,'Incorrect pinned ancestor for '+row.path);
   assert.deepEqual(historicalTrees.get(expectedRef).get(row.path),{mode:row.mode,sha:row.sha},'Historical tree mismatch '+row.path);
   const blob=pinnedBlob(row);
@@ -150,5 +157,5 @@ for(const r of map.olderOverlaps){
   for(const path of r.activeTargets)assert.ok(checked.has(path),'Missing current overlap target '+path);
   for(const path of r.retiredTargets??[])assert.ok(assets.includes(path)&&historicalChecked.has(path),'Missing explicit historical overlap target '+path);
 }
-assert.equal(historicalChecked.size,238);
+assert.equal(historicalChecked.size,259);
 console.log(JSON.stringify({schema:'weightlab.full-source-integration-verification/2',baselineFiles:594,originalWeightSmith:66,uploadedSnapshot:217,acceptedNative:367,olderIdentical:14,olderCollisions:52,uploadedRuntimeActiveTargets:99,retiredHistoricalFiles:historicalChecked.size,retiredHistoricalBytes:[...retired.values()].reduce((n,r)=>n+r.size,0),uniqueMappedCurrentFiles:checked.size,fileModesChecked:true,ancestryChecked:true},null,2));
