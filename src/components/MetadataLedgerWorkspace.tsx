@@ -242,7 +242,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   label: (
                     <>
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      Progress.md
+                      QWEN.md
                     </>
                   ),
                 },
@@ -254,7 +254,7 @@ export const MetadataLedgerWorkspace: React.FC<MetadataLedgerWorkspaceProps> = (
                   label: (
                     <>
                       <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                      Development.md
+                      BROWSER-WORKBENCH.md
                     </>
                   ),
                 },

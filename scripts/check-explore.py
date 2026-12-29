@@ -55,7 +55,7 @@ with sync_playwright() as playwright, TemporaryDirectory() as temp:
     download.value.save_as(saved)
     data = saved.read_bytes()
     start = 8 + int.from_bytes(data[:8], "little")
-    tensor = json.loads(data[8:start])["layers.0.self_attn.k_proj.weight"]
+    tensor = json.loads(data[8:start])["model.layers.0.self_attn.k_proj.weight"]
     offset = start + tensor["data_offsets"][0] + 2  # row 0, column 1
     assert tensor["dtype"] == "BF16" and data[offset:offset + 2] == b"\x00\xbf"
     click("Close export modal")

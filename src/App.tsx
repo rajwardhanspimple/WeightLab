@@ -31,7 +31,7 @@ import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
 import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
-import { DEMO_FIXTURES } from './core/demoModels';
+import { DEFAULT_STARTUP_DEMO_ID } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
@@ -192,12 +192,10 @@ function AppShell() {
     runBulkTransform,
     promoteTensorPrecision,
     runAblation,
-    attachDemoGradients,
     attachLocalGradientFile,
     editGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
-    loadDemoCompareModel,
     loadLocalCompareFile,
     applyModelMerge,
     updateMetadataEntry,
@@ -228,7 +226,6 @@ function AppShell() {
   }, [hasUnsavedEdits]);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
-  const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
   useEffect(() => {
@@ -516,7 +513,7 @@ function AppShell() {
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
         {!model && !loadingMessage ? (
-          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo('visionpatch_safetensors')}>Retry sample model</button>
+          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo(DEFAULT_STARTUP_DEMO_ID)}>Retry sample model</button>
         ) : loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -665,7 +662,7 @@ function AppShell() {
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                      <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+                      <span>{formatBytes(model.byteSize)}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
                       {hydratingTensorName && (
@@ -679,7 +676,7 @@ function AppShell() {
                         </span>
                       )}
                       {model.isDiskBacked && (
-                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
+                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":"Disk Stream"}</span>
                       )}
                       {modifiedTensorNames.size > 0 && (
                         <span className="text-[#F59E0B]">
@@ -710,7 +707,7 @@ function AppShell() {
                       }
                     >
                       {studioLens === 'binary' && (
-                        <BinaryStack key={model.id} store={store} synthetic={syntheticFixture} />
+                        <BinaryStack key={model.id} store={store} />
                       )}
                       {studioLens === '3d-model' &&
                         (editing3DTensorName && activeTensor ? (
@@ -915,7 +912,6 @@ function AppShell() {
                     gradOverlays={gradOverlays}
                     getResolvedFloats={getResolvedFloats}
                     getGradientFloats={getGradientFloats}
-                    onAttachDemoGradients={attachDemoGradients}
                     onAttachLocalGradientFile={attachLocalGradientFile}
                     onEditGradientTensor={editGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
@@ -959,7 +955,6 @@ function AppShell() {
                     colormap={colormap}
                     tensorIOA={modelATensorIO}
                     tensorIOB={modelBTensorIO}
-                    onLoadDemoB={loadDemoCompareModel}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
                   />

@@ -26,7 +26,6 @@ interface DiffMergeWorkspaceProps {
   colormap: ColormapName;
   tensorIOA?: TensorIO | null;
   tensorIOB?: TensorIO | null;
-  onLoadDemoB: () => void;
   onLoadLocalB: (file: File) => void;
   onApplyMerge: (
     tensorNames: string[],
@@ -45,7 +44,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
   colormap,
   tensorIOA,
   tensorIOB,
-  onLoadDemoB,
   onLoadLocalB,
   onApplyMerge,
 }) => {
@@ -339,13 +337,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               />
               <button
                 type="button"
-                onClick={onLoadDemoB}
-                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium"
-              >
-                Load MicroLlama-4L-Instruct (B)
-              </button>
-              <button
-                type="button"
                 onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5"
               >
@@ -362,13 +353,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
               Pair the active model with a fine-tuned variant or a local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
             </p>
-            <button
-              type="button"
-              onClick={onLoadDemoB}
-              className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold"
-            >
-              Load MicroLlama-4L-Instruct.gguf
-            </button>
           </div>
         ) : (
           <div className="space-y-4">

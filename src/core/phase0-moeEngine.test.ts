@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CompositeByteSliceSource } from './byteSource';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   adaptOrSpliceExpertBytes,
   buildCompositeSegmentsWithExpertPatches,
