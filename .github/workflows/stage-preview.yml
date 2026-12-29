@@ -1,10 +1,16 @@
-name: Stage verified preview downloads
+name: Stage verified release downloads
 
-# Create the draft first. Push its tag only after all three builds on main pass.
+# Previews run on tag push. Stage a stable draft manually before creating its tag.
 # This job attaches files to the draft. Publication is a separate maintainer action.
 on:
   push:
     tags: ['v*-preview.*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Stable version for an existing empty draft targeting the main commit
+        type: string
+        required: true
 
 permissions:
   actions: read
@@ -12,20 +18,33 @@ permissions:
 
 jobs:
   stage:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      REQUESTED_TAG: ${{ inputs.release_tag }}
     steps:
       - name: Check tag, draft and build provenance
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag=$REQUESTED_TAG
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            preview=false
+          else
+            tag=$GITHUB_REF_NAME
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+            preview=true
+          fi
           test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
           gh api "repos/$GH_REPO/releases?per_page=100" |
-            jq -e --arg tag "$GITHUB_REF_NAME" 'any(.[]; .tag_name == $tag and .draft and .prerelease and (.assets | length == 0))'
+            jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" --argjson preview "$preview" '
+              any(.[]; .tag_name == $tag and .draft and .prerelease == $preview
+                  and ($preview or .target_commitish == $sha) and (.assets | length == 0))'
+          echo "release_tag=$tag" >> "$GITHUB_ENV"
           for workflow in combined-source native-studio ubuntu-arm64; do
             run=$(gh api "repos/$GH_REPO/actions/workflows/$workflow.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" |
               jq -er --arg sha "$GITHUB_SHA" '.workflow_runs[0] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and .conclusion == "success") | .id')
@@ -36,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version=${GITHUB_REF_NAME#v}
+          version=${release_tag#v}
           mkdir out
           gh run download "$combined_source" -n weightlab-browser-offline -D browser
           test -s browser/WeightLab.html
@@ -55,4 +74,4 @@ jobs:
           done
           cd out
           sha256sum *.html *.zip *.deb | tee SHA256SUMS.txt
-          gh release upload "$GITHUB_REF_NAME" *.html *.zip *.deb SHA256SUMS.txt
+          gh release upload "$release_tag" *.html *.zip *.deb SHA256SUMS.txt

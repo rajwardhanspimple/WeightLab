@@ -51,7 +51,7 @@
 .wx h1 small {background: #29223f; color: #c8a6ff;}
 .wx-actions p {font-size: 13px;}
 .wx .wx-history {margin-left: auto; gap: 3px;}
-.wx-history small {color: #ffd192; margin-right: 8px;}
+.wx .wx-review {color: #ffd192; background: #352b21; gap: 4px;}
 .wx .wx-save, .wx .wx-picker {border: 1px solid #374154; background: #191f2c; padding: 0 14px; margin-left: 12px; color: #e6ecf6; min-height: 39px;}
 .wx .wx-picker {display: none;}
 .wx-grid {
@@ -97,15 +97,36 @@
 .wm-plot :is(span,i,output) {position: absolute; pointer-events: none; transform: translate(-50%,-50%);}
 .wm-plot span.wm-row {transform: translate(-9px,-50%);}
 .wm-mark {border: 2px solid white; border-radius: 3px; box-shadow: 0 0 0 1px #080c15;}
-.wm-plot .wm-tip {transform: translateX(-50%); color: white; background: #090d17; font-size: 12px; padding: 6px 11px; border: 1px solid #606a80; border-radius: 6px; box-shadow: 0 2px 12px #0008;}
+.wm-plot .wm-tip {white-space: nowrap;transform: translateX(-50%); color: white; background: #090d17; font-size: 12px; padding: 6px 11px; border: 1px solid #606a80; border-radius: 6px; box-shadow: 0 2px 12px #0008;}
 .wx .wm-pages {justify-content: center; font-size: 12px; flex-wrap: wrap; margin-top: 10px; gap: 4px;}
 .wm-pages button {padding: 0 5px; min-height: 30px;}
 .wx .wx-legend {justify-content: center; gap: 13px; margin-top: 23px; font-size: 12px; color: #c1cbdd;}
+.wx-preview {text-align: center; margin-top: 10px; font-size: 12px;}
+.wx .wx-preview + .wx-legend {margin-top: 3px;}
 .wx-legend i {height: 8px; border-radius: 8px; width: 45%; max-width: 260px;}
 .wx-details {display: flex; flex-direction: column; gap: var(--gap); overflow: auto; min-height: 0;}
 .wx-details .wx-card {padding: 21px; flex-shrink: 0; min-height: auto;}
 .wx-reading h2 svg {color: var(--mint);}
+.wx .wx-jump {font-size: 13px; color: var(--mint); margin-left: auto; padding: 0 4px;}
+.wx-original {grid-column: 1 / -1; margin-top: 10px;}
+.wx-original p {color: #ffbc69; font-family: var(--font-mono);}
+.wx-original button {font-size: 13px; padding: 0 4px;}
+.wx-coordinates,.wx-log-actions {display: flex; align-items: center; gap: 9px;}
+.wx-coordinates label {min-width: 0; flex: 1;}
+.wx-coordinates input {display: block; margin-block: 5px; width: 100%;}
+.wx input[aria-invalid=true] {border-color: #ffbc69;}
+.wx-coordinates span,.wx-log span span,.wx-log div span {color: var(--muted); font-size: 13px;}
+.wx-log-actions {margin-bottom: 10px;}
+.wx-log-actions span {margin-right: auto; color: #ffd192;}
+.wx-log-actions button {background: #1e2736;}
+.wx-log {max-height: 48dvh; overflow: auto; scrollbar-width: thin;}
+.wx-log li {border-top: 1px solid var(--line); overflow-wrap: anywhere;}
+.wx-log button,.wx-log li div {width: 100%; text-align: left; padding: 13px 6px; white-space: normal; justify-content: space-between;}
+.wx-log span,.wx-log code {display: block;}
+.wx-log code {margin-top: 6px;}
+.wx-log b {color: var(--mint);}
 .wx-reading strong {font: 550 clamp(25px,2.2vw,34px)/1.35 var(--font-mono); display: block; letter-spacing: -.055em; margin: 16px 0 4px; overflow-wrap: anywhere;}
+.wx-reading strong.wx-wide {font-size: 17px;}
 .wx-reading p {font-size: 13px; overflow-wrap: anywhere;}
 .wx-reading b {color: #e5ebf6; font-weight: 500;}
 .wx-reading form, .wx .wx-edit {margin-top: 19px;}
@@ -195,7 +216,10 @@
   .wx-details {overflow: visible;}
   .wx-reading {display: grid; align-items: center; grid-template-columns: 1fr auto;}
   .wx-reading h2, .wx-reading form {grid-column: 1 / -1;}
-  .wx-reading strong {margin-top: 6px; font-size: 23px;}
+  .wx-reading strong {margin-top: 2px; font-size: 23px;}
+  .wx-details .wx-reading {padding-block: 9px 14px;}
+  .wx-original {display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;}
+  .wx-coordinates input {font-size: 16px;}
   .wx-reading p {grid-column: 1 / -1;}
   .wx .wx-edit {grid-row: 2; grid-column: 2; margin: 0; font-size: 13px;}
   .wx-stats {flex: none;}
@@ -208,8 +232,15 @@
   .wx .wx-primary {gap: 6px; padding-inline: 8px; font-size: 12px;}
   .wx h1 button {font-size: 17px;}
   .wx-actions p span {padding: 0;}
-  .wx-history small {display: none;}
+  .wx-review span {display: none;}
   .wx .wx-save,.wx .wx-picker {padding-inline: 7px;}
+}
+@media(max-width:365px) {
+  .wx-history:has(.wx-review) :is(.wx-picker,.wx-save) svg {display: none;}
+  .wx .wx-review {padding-inline: 5px;}
+  .wx dialog {padding: 18px;}
+  .wx-log-actions {gap: 4px;}
+  .wx-log-actions button {padding-inline: 6px; gap: 4px;}
 }
 @media(prefers-contrast:more) {
   .wx {--line: #7d8aa2; --muted: #e1edff;}
