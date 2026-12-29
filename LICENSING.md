@@ -6,8 +6,12 @@ WeightLab is a public repository. The maintainer has chosen the **Apache License
 
 - Original project-owned application source in the active browser workbench and native Studio, including the project-owned incorporated browser source, original build/configuration and maintenance scripts, schemas, and original project-authored documentation and test code, is covered by Apache-2.0.
 - The retained byte-identical historical source snapshot under `weightsmith/`, historical browser records under `docs/history/`, and material retired from the current tree or retained only in historical Git revisions are **not** included in this new grant. Their existing provenance and applicable rights remain unchanged.
-- Model/checkpoint/expert payloads, external datasets, publisher model material, and the data artifacts under `studio-native/tests/fixtures/checkpoint-format/` are not licensed by this project grant. The original project-owned source code of test/fixture generators is separate from their data outputs. No license to unknown or external model weights, derived model data, or training data is implied.
+- Model/checkpoint/expert payloads, external datasets, publisher model material, and the historical native test data are not licensed by this project grant. The original project-owned source code of test/fixture generators is separate from their data outputs. No license to unknown or external model weights, derived model data, or training data is implied.
 - Third-party code, dependencies, assets, quoted source material, trademarks and other externally governed content continue under their own applicable terms. Apache-2.0 applies only to rights the maintainer can grant; it does not relicense third-party contributions or override upstream notices.
+
+## Qwen attention excerpt
+
+The [Qwen2.5-0.5B excerpt](docs/QWEN.md) retains its upstream Apache-2.0 license, Copyright 2024 Alibaba Cloud. The excerpt contains only the indicated BF16 attention slices.
 
 ## Dependencies and binary previews
 

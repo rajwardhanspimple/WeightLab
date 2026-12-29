@@ -1,4 +1,4 @@
-// "sample" contains three 16×16 patches from the shipped VisionPatch fixture.
+// "sample" contains three 16×16 patches from the Qwen2.5-0.5B excerpt.
 // Keep demo edits in memory, separate from the real file editor.
 const canvas = document.querySelector('canvas');
 const context = canvas.getContext('2d');
