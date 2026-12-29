@@ -1,0 +1,74 @@
+name: Native Android
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['studio-native/**', '.github/workflows/android.yml', 'src/core/formatsCodec.ts', 'src/core/tensorIO.ts']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - name: Prepare SDK, Qwen codec dependencies and Qt kits
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;default;x86_64' 'emulator'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "QT_ROOT=$RUNNER_TEMP/Qt/6.8.3" >> "$GITHUB_ENV"
+          echo "BUILD_DIR=$RUNNER_TEMP/build" >> "$GITHUB_ENV"
+          python3 -m venv "$RUNNER_TEMP/tools"
+          source "$RUNNER_TEMP/tools/bin/activate"
+          pip install aqtinstall==3.3.0
+          aqt install-qt linux desktop 6.8.3 linux_gcc_64 --archives qtbase icu -O "$RUNNER_TEMP/Qt"
+          for abi in arm64_v8a x86_64; do
+            aqt install-qt linux android 6.8.3 "android_$abi" --archives qtbase -O "$RUNNER_TEMP/Qt"
+          done
+          npx --yes bun@1.5.0 install --frozen-lockfile --ignore-scripts
+      - name: Compile both architectures and verify APK signature
+        run: studio-native/android/build.sh
+      - name: Exercise the installed APK on Android 15
+        run: |
+          set -euo pipefail
+          sudo chown "$USER" /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME/weightlab.avd"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/weightlab.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/weightlab.ini"
+          cat > "$ANDROID_AVD_HOME/weightlab.avd/config.ini" <<'CONFIG'
+          AvdId=weightlab
+          avd.ini.displayname=WeightLab
+          abi.type=x86_64
+          hw.cpu.arch=x86_64
+          hw.cpu.ncore=2
+          hw.ramSize=3072
+          hw.lcd.width=1080
+          hw.lcd.height=2400
+          hw.lcd.density=360
+          hw.mainKeys=no
+          hw.keyboard=yes
+          image.sysdir.1=system-images/android-35/default/x86_64/
+          tag.id=default
+          CONFIG
+          "$ANDROID_HOME/emulator/emulator" @weightlab -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install "$BUILD_DIR/WeightLab.apk"
+          python3 studio-native/android/smoke.py "$BUILD_DIR"
+      - name: Capture diagnostics
+        if: failure()
+        run: |
+          tail -50 "$RUNNER_TEMP/emulator.log" || true
+          timeout 15 adb logcat -d | grep -iE 'weightlab|fatal|QtCore|QtLoader|AndroidRuntime' | tail -80 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: WeightLab-Android-test
+          path: |
+            ${{ runner.temp }}/build/WeightLab.apk
+            ${{ runner.temp }}/build/*.png
+          if-no-files-found: warn

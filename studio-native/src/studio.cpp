@@ -5,7 +5,7 @@
 #include <QtWidgets/QScrollBar>
 #include "workflow-directory.hpp"
 #include <QtWidgets/QMenu>
-#include <QtWidgets/QShortcut>
+#include <QShortcut>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QComboBox>
@@ -80,7 +80,7 @@ QColor roleColor(const QString&r){
     static const QMap<QString,QColor> colors{{"Expert","#42d6c4"},{"Shared","#86e7a2"},{"Shared gate","#f1d182"},{"Attention","#7d9cfb"},{"Router","#f2b763"},{"Feedforward","#aa8cf9"},{"Norm","#8899ad"},{"Scale","#e9849e"},{"Embedding","#81c1ec"},{"Output","#c4e47f"},{"Auxiliary","#d1a5ff"},{"Other","#7a91ad"}};
     return colors.value(r,colors["Other"]);
 }
-QFont uiFont(int size,int weight=QFont::Normal,bool mono=false){QFont f(mono?"DejaVu Sans Mono":"Inter");f.setPointSize(size);f.setWeight(weight);if(!mono)f.setLetterSpacing(QFont::AbsoluteSpacing,0.1);return f;}
+QFont uiFont(int size,int weight=QFont::Normal,bool mono=false){QFont f(mono?"DejaVu Sans Mono":"Inter");f.setPointSize(size);f.setWeight(QFont::Weight(weight));if(!mono)f.setLetterSpacing(QFont::AbsoluteSpacing,0.1);return f;}
 QLabel* label(const QString&t,const char*name=nullptr){auto*l=new QLabel(t);if(name)l->setObjectName(name);l->setTextFormat(Qt::PlainText);return l;}
 QPushButton* button(const QString&t,const char*name=nullptr){auto*b=new QPushButton(t);if(name)b->setObjectName(name);b->setCursor(Qt::PointingHandCursor);return b;}
 QFrame* line(){auto*f=new QFrame;f->setObjectName("rule");f->setFixedHeight(1);return f;}

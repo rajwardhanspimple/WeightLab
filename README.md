@@ -23,6 +23,7 @@ The hosted browser app processes local files on your device. Closing the tab cle
 ## Choose your setup
 
 - [Browser guide](docs/BROWSER-WORKBENCH.md) covers navigation, editing and file limits.
+- [Android APK](studio-native/android/README.md) runs the touch editor and native Studio on Android 9+ ARM64 and x86-64. [Test builds](https://github.com/rajwardhanspimple/WeightLab/actions/workflows/android.yml) are signed separately.
 - [Native Studio](studio-native/docs/INSTALLING.md) runs separately on Windows x64 and Ubuntu 24.04 x64 or ARM64. Check the [release notes](https://github.com/rajwardhanspimple/WeightLab/releases) for available packages.
 - [Technical reference](REFERENCE.md) covers the binary editor, native commands, builds and research tools. See the [documentation index](docs/README.md) for more guides.
 

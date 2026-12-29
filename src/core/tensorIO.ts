@@ -164,6 +164,7 @@ export function decodePackedFp4(
   scale2 = 1.0,
   blockElements = 16,
   scaleDtype: string = 'F8_E4M3',
+  firstBlockOffset = 0,
 ): Float32Array {
   const numWeights = packedBytes.byteLength * 2;
   const out = new Float32Array(numWeights);
@@ -192,8 +193,8 @@ export function decodePackedFp4(
     const byte = packedBytes[b];
     const wIdx0 = b * 2;
     const wIdx1 = wIdx0 + 1;
-    const blk0 = Math.floor(wIdx0 / safeBlock);
-    const blk1 = Math.floor(wIdx1 / safeBlock);
+    const blk0 = Math.floor((firstBlockOffset + wIdx0) / safeBlock);
+    const blk1 = Math.floor((firstBlockOffset + wIdx1) / safeBlock);
     const s0 = decodedScales && blk0 < decodedScales.length ? decodedScales[blk0] : 1.0;
     const s1 = decodedScales && blk1 < decodedScales.length ? decodedScales[blk1] : 1.0;
 
@@ -397,11 +398,10 @@ export class TensorIO {
 
     let scaleSlice: Uint8Array | null = null;
     let scaleDtype = 'F8_E4M3';
-    let firstScaleBlock = 0;
     if (fp4Link?.scaleTensor && this.hasByteSource(fp4Link.scaleTensor.name)) {
       scaleDtype = fp4Link.scaleTensor.dtype;
       const geom = getDtypeBlockGeometry(scaleDtype);
-      firstScaleBlock = Math.floor((startByte * 2) / blockElems);
+      const firstScaleBlock = Math.floor((startByte * 2) / blockElems);
       const lastScaleBlock = Math.floor(((endByte * 2) - 1) / blockElems);
       const scaleByteStart = firstScaleBlock * geom.bytesPerBlock;
       const scaleByteEnd = Math.min(fp4Link.scaleTensor.byteLength, (lastScaleBlock + 1) * geom.bytesPerBlock);
@@ -412,13 +412,13 @@ export class TensorIO {
 
     // Align decoded buffer to startByte*2
     const alignedStartWeight = startByte * 2;
-    const localBlockOffset = Math.floor(alignedStartWeight / blockElems) - firstScaleBlock;
     const decoded = decodePackedFp4(
       packedSlice,
-      scaleSlice && localBlockOffset === 0 ? scaleSlice : scaleSlice,
+      scaleSlice,
       scale2,
       blockElems,
       scaleDtype,
+      alignedStartWeight % blockElems,
     );
 
     const dropPrefix = sWeight - alignedStartWeight;

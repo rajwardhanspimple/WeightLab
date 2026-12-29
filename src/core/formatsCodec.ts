@@ -5,7 +5,6 @@ import {
   SerializableTensor,
   StreamingSerializableTensor,
 } from './ggufCodec';
-import { encodeFloat32ToTensorBytes } from './quantCodecs';
 import {
   ByteMapSegment,
   ByteSliceSource,
@@ -20,7 +19,6 @@ import {
   UnifiedModel,
 } from './types';
 
-const TEXT_DECODER = new TextDecoder('utf-8');
 const ONNX_STRING_DECODER = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 const TEXT_ENCODER = new TextEncoder();
 
@@ -57,6 +55,36 @@ export function validateShardPaths(weightMap: Record<string, string>): { valid: 
   return { valid: true };
 }
 
+function checkedCount(shape: number[]): number {
+  let count = 1;
+  for (const d of shape) {
+    if (!Number.isSafeInteger(d) || d < 0 || !Number.isSafeInteger(count * d)) {
+      throw new Error('Invalid or unsafe tensor shape');
+    }
+    count *= d;
+  }
+  return count;
+}
+
+// JSON.parse keeps only the last occurrence of a key. Walk the already
+// validated tokens so escaped spellings cannot hide a duplicate tensor.
+function uniqueJson(text: string): unknown {
+  const parsed = JSON.parse(text);
+  const stack: Set<string>[] = [];
+  const tokens = /[{}]|"(?:[^"\\]|\\.)*"(\s*:)?/g;
+  for (const match of text.matchAll(tokens)) {
+    if (match[0] === '{') stack.push(new Set());
+    else if (match[0] === '}') stack.pop();
+    else if (match[1]) {
+      const key = JSON.parse(match[0].slice(0, -match[1].length));
+      const keys = stack[stack.length - 1];
+      if (keys.has(key)) throw new Error('Duplicate SafeTensors key: ' + key);
+      keys.add(key);
+    }
+  }
+  return parsed;
+}
+
 function parseSafetensorsHeaderInternal(
   headerBytes: Uint8Array,
   headerLen: number,
@@ -65,14 +93,15 @@ function parseSafetensorsHeaderInternal(
   fullBytes?: Uint8Array,
   source?: ByteSliceSource,
 ): UnifiedModel {
-  const headerText = TEXT_DECODER.decode(headerBytes);
-  const parsed = JSON.parse(headerText) as Record<string, unknown>;
+  if (headerBytes.length !== headerLen || headerBytes[0] !== 123) throw new Error('Invalid SafeTensors header');
+  const parsed = uniqueJson(ONNX_STRING_DECODER.decode(headerBytes)) as Record<string, unknown>;
   const dataStart = 8 + headerLen;
   const dataBytesTotal = totalFileSize - dataStart;
 
   const metadata: MetadataEntry[] = [];
   const rawMeta = parsed.__metadata__;
-  if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
+  if (rawMeta !== undefined) {
+    if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) throw new Error('Invalid SafeTensors metadata');
     for (const [k, v] of Object.entries(rawMeta as Record<string, unknown>)) {
       if (typeof v !== 'string') {
         throw new Error(`SafeTensors __metadata__["${k}"] must be a string`);
@@ -111,13 +140,14 @@ function parseSafetensorsHeaderInternal(
       throw new Error(`Unsupported SafeTensors dtype "${obj.dtype}" on tensor "${key}"`);
     }
     const [begin, end] = obj.data_offsets;
-    if (begin < 0 || end < begin || end > dataBytesTotal) {
+    if (obj.data_offsets.length !== 2 || !Number.isSafeInteger(begin) || !Number.isSafeInteger(end) ||
+        begin < 0 || end < begin || end > dataBytesTotal) {
       throw new Error(`Out-of-bounds SafeTensors data_offsets [${begin}, ${end}] for "${key}"`);
     }
     entries.push({ name: key, dtype: dtypeUpper, shape: obj.shape, begin, end });
   }
 
-  const sortedByBegin = [...entries].sort((a, b) => a.begin - b.begin);
+  const sortedByBegin = [...entries].sort((a, b) => a.begin - b.begin || a.end - b.end);
   const warnings: string[] = [];
   let cursor = 0;
   for (const e of sortedByBegin) {
@@ -125,16 +155,17 @@ function parseSafetensorsHeaderInternal(
       throw new Error(`Overlapping SafeTensors offsets detected at "${e.name}" (${e.begin} < ${cursor})`);
     }
     if (e.begin > cursor) {
-      warnings.push(`Non-contiguous gap of ${e.begin - cursor} bytes before "${e.name}"`);
+      throw new Error(`Non-contiguous gap of ${e.begin - cursor} bytes before "${e.name}"`);
     }
     cursor = e.end;
   }
 
+  if (cursor !== dataBytesTotal) throw new Error('SafeTensors has unclaimed trailing data');
   const isDiskBacked = Boolean(source);
   const tensors: TensorRecord[] = [];
   let totalParams = 0;
   for (const e of entries) {
-    const elementCount = computeElementCount(e.shape);
+    const elementCount = checkedCount(e.shape);
     totalParams += elementCount;
     const absOffset = dataStart + e.begin;
     const byteLength = e.end - e.begin;
@@ -271,7 +302,7 @@ export async function parseShardedSafetensorsStreaming(
   const warnings: string[] = [];
   let missingShardsList: string[] = [];
   if (indexJsonText) {
-    const idx = JSON.parse(indexJsonText) as { weight_map?: Record<string, string> };
+    const idx = uniqueJson(indexJsonText) as { weight_map?: Record<string, string> };
     if (idx.weight_map && typeof idx.weight_map === 'object') {
       const check = validateShardPaths(idx.weight_map);
       if (!check.valid) {
@@ -299,6 +330,7 @@ export async function parseShardedSafetensorsStreaming(
     shardModels.push(await parseSafetensorsStreaming(src, src.name));
   }
 
+  const owners = new Map<string, string>();
   const mergedTensors: TensorRecord[] = [];
   const mergedMetaMap = new Map<string, MetadataEntry>();
   const byteMapSegments: ByteMapSegment[] = [];
@@ -312,6 +344,10 @@ export async function parseShardedSafetensorsStreaming(
     }
     for (const w of sm.warnings) warnings.push(`[${sm.fileName}] ${w}`);
     for (const t of sm.tensors) {
+      if (owners.has(t.name)) {
+        throw new Error(`Duplicate tensor "${t.name}" in ${owners.get(t.name)} and ${sm.fileName}`);
+      }
+      owners.set(t.name, sm.fileName);
       mergedTensors.push(t);
       totalParams += t.elementCount;
       byteMapSegments.push({
@@ -372,10 +408,10 @@ export function serializeSafetensorsStreamingParts(
   totalBytes: number;
   dataSectionOffset: number;
 } {
-  const headerObj: Record<string, unknown> = {};
+  const headerObj: Record<string, unknown> = Object.create(null);
   const activeMeta = metadata.filter((m) => !m.isDeleted);
   if (activeMeta.length > 0) {
-    const metaMap: Record<string, string> = {};
+    const metaMap: Record<string, string> = Object.create(null);
     for (const m of activeMeta) {
       metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
     }
@@ -389,6 +425,9 @@ export function serializeSafetensorsStreamingParts(
       throw new Error(
         `Cannot serialize quantized/unsupported dtype "${t.dtype}" for tensor "${t.name}" to SafeTensors. Promote to F16/BF16/F32 first.`,
       );
+    }
+    if (t.name === '__metadata__' || Object.hasOwn(headerObj, t.name)) {
+      throw new Error('Duplicate or reserved SafeTensors name: ' + t.name);
     }
     headerObj[t.name] = {
       dtype: upper,
@@ -425,10 +464,10 @@ export function serializeSafetensorsStreamingParts(
 }
 
 export function serializeSafetensors(metadata: MetadataEntry[], tensors: SerializableTensor[]): Uint8Array {
-  const headerObj: Record<string, unknown> = {};
+  const headerObj: Record<string, unknown> = Object.create(null);
   const activeMeta = metadata.filter((m) => !m.isDeleted);
   if (activeMeta.length > 0) {
-    const metaMap: Record<string, string> = {};
+    const metaMap: Record<string, string> = Object.create(null);
     for (const m of activeMeta) {
       metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
     }
@@ -442,6 +481,9 @@ export function serializeSafetensors(metadata: MetadataEntry[], tensors: Seriali
       throw new Error(
         `Cannot serialize quantized/unsupported dtype "${t.dtype}" for tensor "${t.name}" to SafeTensors. Promote to F16/BF16/F32 first.`,
       );
+    }
+    if (t.name === '__metadata__' || Object.hasOwn(headerObj, t.name)) {
+      throw new Error('Duplicate or reserved SafeTensors name: ' + t.name);
     }
     headerObj[t.name] = {
       dtype: upper,
@@ -482,8 +524,24 @@ const ONNX_DTYPE_MAP: Record<number, string> = {
   11: 'F64',
   12: 'U32',
   13: 'U64',
+  14: 'C64',
+  15: 'C128',
   16: 'BF16',
   17: 'F8_E4M3',
+  18: 'F8_E4M3FNUZ',
+  19: 'F8_E5M2',
+  20: 'F8_E5M2FNUZ',
+  21: 'U4',
+  22: 'I4',
+  23: 'F4',
+  24: 'F8_E8M0',
+  25: 'U2',
+  26: 'I2',
+};
+
+const ONNX_RAW_BITS: Record<string, number> = {
+  C64: 64, C128: 128, F8_E4M3FNUZ: 8, F8_E5M2FNUZ: 8,
+  U4: 4, I4: 4, F4: 4, F8_E8M0: 8, U2: 2, I2: 2,
 };
 
 const DTYPE_TO_ONNX: Record<string, number> = Object.fromEntries(
@@ -506,6 +564,7 @@ function readVarint(buf: Uint8Array, pos: number): { value: bigint; next: number
   let i = pos;
   while (i < buf.byteLength) {
     const b = buf[i++];
+    if (shift === 63n && b > 1) throw new Error('Oversized protobuf varint');
     result |= BigInt(b & 0x7f) << shift;
     if ((b & 0x80) === 0) return { value: result, next: i };
     shift += 7n;
@@ -609,101 +668,94 @@ function encodeStringStringEntry(key: string, value: string): Uint8Array {
   return concatBytes([protoStringField(1, key), protoStringField(2, value)]);
 }
 
+function* protoIntegers(field: ProtoField): Generator<bigint> {
+  if (field.varint !== undefined) {
+    yield field.varint;
+  } else if (field.bytes) {
+    for (let p = 0; p < field.bytes.length;) {
+      const r = readVarint(field.bytes, p);
+      yield r.value;
+      p = r.next;
+    }
+  } else throw new Error('Invalid integer field in ONNX tensor');
+}
+
+function onnxSize(dtype: string, count: number): number {
+  const bits = SAFETENSORS_DTYPE_BITS[dtype] ?? ONNX_RAW_BITS[dtype];
+  const bytes = Math.ceil(count * bits / 8);
+  if (!Number.isSafeInteger(bytes)) throw new Error('Unsupported ONNX dtype or unsafe tensor size: ' + dtype);
+  return bytes;
+}
+
 function decodeTensorProto(buf: Uint8Array, absOffset: number): TensorRecord {
   const fields = decodeProtoFields(buf);
-  const dims: number[] = [];
-  let dataTypeId = 1;
-  let name = 'unnamed_tensor';
-  let rawData: Uint8Array | null = null;
-  const floatData: number[] = [];
-  const int32Data: number[] = [];
-  const int64Data: bigint[] = [];
-  const doubleData: number[] = [];
-  let payloadAbsOffset = absOffset;
-
+  const shape: number[] = [];
+  let dataTypeId = 0;
+  let name = '';
+  const data: ProtoField[] = [];
   for (const f of fields) {
     if (f.tag === 1) {
-      if (f.wireType === 0 && f.varint !== undefined) {
-        dims.push(Number(f.varint));
-      } else if (f.wireType === 2 && f.bytes) {
-        let p = 0;
-        while (p < f.bytes.byteLength) {
-          const r = readVarint(f.bytes, p);
-          dims.push(Number(r.value));
-          p = r.next;
-        }
-      }
+      for (const d of protoIntegers(f)) shape.push(Number(d));
     } else if (f.tag === 2 && f.varint !== undefined) {
       dataTypeId = Number(f.varint);
-    } else if (f.tag === 4) {
-      if (f.wireType === 5 && f.fixed32) {
-        floatData.push(new DataView(f.fixed32.buffer, f.fixed32.byteOffset, 4).getFloat32(0, true));
-      } else if (f.wireType === 2 && f.bytes) {
-        payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
-        const dv = new DataView(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength);
-        for (let i = 0; i + 4 <= f.bytes.byteLength; i += 4) floatData.push(dv.getFloat32(i, true));
-      }
-    } else if (f.tag === 5) {
-      if (f.wireType === 0 && f.varint !== undefined) int32Data.push(Number(f.varint));
-      else if (f.wireType === 2 && f.bytes) {
-        payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
-        let p = 0;
-        while (p < f.bytes.byteLength) {
-          const r = readVarint(f.bytes, p);
-          int32Data.push(Number(r.value));
-          p = r.next;
-        }
-      }
-    } else if (f.tag === 7) {
-      if (f.wireType === 0 && f.varint !== undefined) int64Data.push(BigInt.asIntN(64, f.varint));
-      else if (f.wireType === 2 && f.bytes) {
-        payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
-        let p = 0;
-        while (p < f.bytes.byteLength) {
-          const r = readVarint(f.bytes, p);
-          int64Data.push(BigInt.asIntN(64, r.value));
-          p = r.next;
-        }
-      }
     } else if (f.tag === 8 && f.bytes) {
       name = ONNX_STRING_DECODER.decode(f.bytes);
-    } else if (f.tag === 9 && f.bytes) {
-      payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
-      rawData = new Uint8Array(f.bytes);
-    } else if (f.tag === 10) {
-      if (f.wireType === 1 && f.fixed64) {
-        doubleData.push(new DataView(f.fixed64.buffer, f.fixed64.byteOffset, 8).getFloat64(0, true));
-      } else if (f.wireType === 2 && f.bytes) {
-        payloadAbsOffset = absOffset + (f.bytes.byteOffset - buf.byteOffset);
-        const dv = new DataView(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength);
-        for (let i = 0; i + 8 <= f.bytes.byteLength; i += 8) doubleData.push(dv.getFloat64(i, true));
-      }
+    } else if (f.tag === 3 || f.tag === 13 || (f.tag === 14 && f.varint !== 0n)) {
+      throw new Error('Segmented or external ONNX tensor data cannot be preserved');
+    } else if ([4, 5, 6, 7, 9, 10, 11].includes(f.tag)) {
+      data.push(f);
     }
   }
 
-  const dtype = ONNX_DTYPE_MAP[dataTypeId] ?? 'F32';
-  const shape = dims.length > 0 ? dims : [Math.max(1, floatData.length || int32Data.length || int64Data.length || doubleData.length || 1)];
-  const elementCount = computeElementCount(shape);
+  const dtype = ONNX_DTYPE_MAP[dataTypeId];
+  if (!dtype) throw new Error(`Unsupported ONNX data type ${dataTypeId} for "${name}"`);
+  const elementCount = checkedCount(shape);
+  const size = onnxSize(dtype, elementCount);
+  const mismatch = () => new Error(`Invalid ONNX payload for "${name}" (${dtype}, expected ${size} bytes)`);
+  const first = data[0];
+  const payload = first?.bytes ?? first?.fixed32 ?? first?.fixed64 ?? first?.rawSlice;
+  const payloadAbsOffset = absOffset + (payload ? payload.byteOffset - buf.byteOffset : 0);
 
   let finalBytes: Uint8Array;
-  if (rawData) {
-    finalBytes = rawData;
-  } else if (floatData.length > 0) {
-    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(floatData), 'F32');
-  } else if (int32Data.length > 0) {
-    finalBytes = encodeFloat32ToTensorBytes(Float32Array.from(int32Data), dtype);
-  } else if (int64Data.length > 0) {
-    finalBytes = new Uint8Array(int64Data.length * 8);
-    const dv64 = new DataView(finalBytes.buffer);
-    for (let i = 0; i < int64Data.length; i++) dv64.setBigInt64(i * 8, int64Data[i], true);
-  } else if (doubleData.length > 0) {
-    finalBytes = new Uint8Array(doubleData.length * 8);
-    const dv64 = new DataView(finalBytes.buffer);
-    for (let i = 0; i < doubleData.length; i++) dv64.setFloat64(i * 8, doubleData[i], true);
+  if (first?.tag === 9) {
+    if (data.length !== 1 || first.bytes?.length !== size) throw mismatch();
+    finalBytes = new Uint8Array(first.bytes);
   } else {
-    finalBytes = new Uint8Array(0);
+    // TensorProto stores half words and packed sub-byte values as bit patterns
+    // in int32_data. Keep all varints as bigint until the final width is known.
+    const tag = [1, 14].includes(dataTypeId) ? 4 : [11, 15].includes(dataTypeId) ? 10 :
+      dataTypeId === 7 ? 7 : [12, 13].includes(dataTypeId) ? 11 : 5;
+    const width = tag === 4 ? 4 : tag === 10 || tag === 7 || dataTypeId === 13 ? 8 :
+      [6, 12].includes(dataTypeId) ? 4 : [4, 5, 10, 16].includes(dataTypeId) ? 2 : 1;
+    // Every encoded word consumes at least one byte. Do not allocate based on unchecked dimensions.
+    if (size > buf.length * width) throw mismatch();
+    finalBytes = new Uint8Array(size);
+    const view = new DataView(finalBytes.buffer);
+    let pos = 0;
+    for (const f of data) {
+      if (f.tag !== tag) throw mismatch();
+      if (tag === 4 || tag === 10) {
+        const bytes = f.bytes ?? (tag === 4 ? f.fixed32 : f.fixed64);
+        if (!bytes || bytes.length % width || pos + bytes.length > size) throw mismatch();
+        finalBytes.set(bytes, pos);
+        pos += bytes.length;
+      } else {
+        for (const n of protoIntegers(f)) {
+          if (pos + width > size) throw mismatch();
+          if (width === 8) view.setBigUint64(pos, n, true);
+          else {
+            const value = tag === 5 ? Number(BigInt.asIntN(32, n)) : Number(n);
+            if (tag === 11 && n > 0xffffffffn) throw mismatch();
+            if (width === 4) view.setUint32(pos, value, true);
+            else if (width === 2) view.setUint16(pos, value, true);
+            else view.setUint8(pos, value);
+          }
+          pos += width;
+        }
+      }
+    }
+    if (pos !== size) throw mismatch();
   }
-
   const { layerIndex, role, group } = inferTensorLayerAndRole(name);
   return {
     name,
@@ -717,7 +769,7 @@ function decodeTensorProto(buf: Uint8Array, absOffset: number): TensorRecord {
     layerIndex,
     role,
     group,
-    isRawOnly: false,
+    isRawOnly: Object.hasOwn(ONNX_RAW_BITS, dtype),
     rawBytes: finalBytes,
   };
 }
@@ -727,7 +779,12 @@ export function encodeTensorProto(t: SerializableTensor): Uint8Array {
   for (const d of t.logicalShape) {
     parts.push(protoVarintField(1, d));
   }
-  const dt = DTYPE_TO_ONNX[t.dtype.toUpperCase()] ?? 1;
+  const dtype = t.dtype.toUpperCase();
+  const dt = DTYPE_TO_ONNX[dtype];
+  if (!dt) throw new Error(`Cannot store ${dtype} in ONNX. Convert "${t.name}" to a supported dtype first.`);
+  if (t.rawBytes.length !== onnxSize(dtype, checkedCount(t.logicalShape))) {
+    throw new Error('ONNX byte length mismatch for ' + t.name);
+  }
   parts.push(protoVarintField(2, dt));
   parts.push(protoStringField(8, t.name));
   parts.push(protoBytesField(9, t.rawBytes));
@@ -824,6 +881,7 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
   }
   const parsedNodes: ParsedNode[] = [];
   const nodeIds=new Set<string>();
+  const initializerNames = new Set<string>();
 
   const byteMapSegments: ByteMapSegment[] = [
     { id: 'onnx_hdr', label: 'ModelProto Header & Graph', kind: 'header', byteOffset: 0, byteLength: Math.min(bytes.byteLength, 128) },
@@ -858,6 +916,8 @@ export function parseONNX(buffer: ArrayBuffer | Uint8Array, fileName: string): U
     } else if (gf.tag === 5 && gf.bytes) {
       const absOff = gf.bytes.byteOffset - bytes.byteOffset;
       const t = decodeTensorProto(gf.bytes, absOff);
+      if (initializerNames.has(t.name)) throw new Error('Duplicate ONNX initializer: ' + t.name);
+      initializerNames.add(t.name);
       totalParams += t.elementCount;
       tensors.push(t);
       byteMapSegments.push({
@@ -1095,6 +1155,7 @@ export function parseNpy(buffer: ArrayBuffer | Uint8Array, fileName: string): Un
   }
   const major = bytes[6];
   const minor = bytes[7];
+  if (major < 1 || major > 3 || minor !== 0) throw new Error('Unsupported NumPy version');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let headerLen = 0;
   let headerStart = 10;
@@ -1113,27 +1174,41 @@ export function parseNpy(buffer: ArrayBuffer | Uint8Array, fileName: string): Un
     throw new Error('Truncated NumPy .npy header');
   }
 
-  const headerStr = TEXT_DECODER.decode(bytes.subarray(headerStart, dataStart)).trim();
-  const descrMatch = headerStr.match(/'descr'\s*:\s*'([^']+)'/);
-  const shapeMatch = headerStr.match(/'shape'\s*:\s*\(([^)]*)\)/);
-  const fortranMatch = headerStr.match(/'fortran_order'\s*:\s*(True|False)/);
-
-  if (!descrMatch) {
-    throw new Error('Invalid NumPy .npy header: missing descr field');
+  if (bytes[dataStart - 1] !== 10 || dataStart % 16 !== 0) throw new Error('Invalid NumPy header padding');
+  const header = ONNX_STRING_DECODER.decode(bytes.subarray(headerStart, dataStart)).trim();
+  const invalid = () => new Error('Invalid NumPy header dictionary');
+  if (!header.startsWith('{') || !header.endsWith('}')) throw invalid();
+  // Accept any order and either quote style, but consume the whole dictionary.
+  const field = /\s*(['"])(descr|shape|fortran_order)\1\s*:\s*(?:(['"])([^'"]+)\3|\(([^()]*)\)|(True|False))\s*(,|(?=\}))/y;
+  const seen = new Set<string>();
+  let descr = '';
+  let shape: number[] = [];
+  let isFortran = false;
+  let pos = 1;
+  while (header.slice(pos, -1).trim()) {
+    field.lastIndex = pos;
+    const m = field.exec(header);
+    if (!m || seen.has(m[2])) throw invalid();
+    pos = field.lastIndex;
+    seen.add(m[2]);
+    if (m[2] === 'descr' && m[4]) descr = m[4];
+    else if (m[2] === 'fortran_order' && m[6]) isFortran = m[6] === 'True';
+    else if (m[2] === 'shape' && m[5] !== undefined) {
+      const tuple = m[5].trim();
+      if (tuple) {
+        if (!tuple.includes(',')) throw invalid();
+        shape = tuple.replace(/,$/, '').split(',').map(s => {
+          if (!/^\s*(0|[1-9]\d*)\s*$/.test(s)) throw invalid();
+          return Number(s);
+        });
+      }
+    } else throw invalid();
   }
-  const descr = descrMatch[1];
+  if (seen.size !== 3) throw invalid();
   const { dtype, itemSize, isBigEndian } = parseNpyDescr(descr);
-  const shape = shapeMatch
-    ? shapeMatch[1]
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s) => parseInt(s, 10))
-    : [Math.floor((bytes.byteLength - dataStart) / itemSize)];
-
-  let rawSlice: Uint8Array = bytes.slice(dataStart);
+  let rawSlice: Uint8Array = new Uint8Array(bytes.subarray(dataStart));
   const baseName = fileName.replace(/\.npy$/i, '') || 'array';
-  const elementCount = computeElementCount(shape);
+  const elementCount = checkedCount(shape);
   const expectedBytes = elementCount * itemSize;
   if (rawSlice.byteLength < expectedBytes) {
     throw new Error(
@@ -1141,7 +1216,7 @@ export function parseNpy(buffer: ArrayBuffer | Uint8Array, fileName: string): Un
     );
   }
   if (rawSlice.byteLength > expectedBytes) {
-    rawSlice = rawSlice.slice(0, expectedBytes);
+    throw new Error('NumPy payload exceeds declared shape');
   }
 
   const warnings: string[] = [];
@@ -1149,7 +1224,6 @@ export function parseNpy(buffer: ArrayBuffer | Uint8Array, fileName: string): Un
     byteSwapElementsInPlace(rawSlice, itemSize);
     warnings.push(`Big-endian NumPy array (${descr}) normalized to little-endian ${dtype} in memory.`);
   }
-  const isFortran = fortranMatch?.[1] === 'True';
   if (isFortran && shape.length >= 2) {
     rawSlice = transposeFortranToCOrder(rawSlice, shape, itemSize);
     warnings.push('Fortran column-major NumPy array transposed into C-order row-major layout.');
