@@ -43,6 +43,8 @@ export default defineConfig(() => {
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
               {name: 'moeEngine', test: /src[\\/]core[\\/]moeEngine\./, priority: 8},
               {name: 'moe-analysis', test: /src[\\/]core[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
+              {name: 'scene3d-shared', test: /src[\\/](core[\\/](threeDispose|shape3D)|components[\\/](labelAtlas3D|Accessible3DViewport|useAccessibleOrbitControls))\./, priority: 4},
+              {name: 'ui-shared', test: /src[\\/](core[\\/]visualEncoding|components[\\/](EncodingLegend|AccessibleStatusBadge|ui[\\/]FormField|a11y[\\/](SelectableTableRow|useChartKeyboardNav|AccessibleChartFrame)))\./, priority: 4},
             ],
           },
         },

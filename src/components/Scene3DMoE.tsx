@@ -676,139 +676,74 @@ export function Scene3DMoE({
       // Pasted: circular ring collar
       addInstancedCue(capBuckets.pasted, mkTorus(0.45, 0.065, 6, 12), VISUAL_ENCODING_TOKENS.moe_pasted.color, placeCap(0.4, 0, 1.08));
       // Cross-Arch: diamond octahedral cap
-      addInstancedCue(
-        capBuckets.cross_arch,
-        new THREE.OctahedronGeometry(0.28, 0),
-        VISUAL_ENCODING_TOKENS.moe_cross_arch.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.18, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.9, 1.15, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.cross_arch, new THREE.OctahedronGeometry(0.28, 0), VISUAL_ENCODING_TOKENS.moe_cross_arch.color, placeCap(0.5, 0.18, 0.9, 0, Math.PI / 4, 1.15));
       // Ablated: flat bar cap
-      addInstancedCue(
-        capBuckets.ablated,
-        new THREE.BoxGeometry(0.76, 0.1, 0.18),
-        VISUAL_ENCODING_TOKENS.moe_ablated.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx, 1, e.sz);
-        },
-      );
+      addInstancedCue(capBuckets.ablated, new THREE.BoxGeometry(0.76, 0.1, 0.18), VISUAL_ENCODING_TOKENS.moe_ablated.color, placeCap(0.5, 0.08, 1, 0, Math.PI / 4));
     }
 
+    const addInstancedPoints = (
+      n: number,
+      pos: Float32Array,
+      geo: THREE.BufferGeometry,
+      matOpts: THREE.MeshStandardMaterialParameters,
+      rotY: number,
+      scaleY: number,
+      col: string | Float32Array,
+    ) => {
+      if (n <= 0 || pos.length < n * 3) {
+        geo.dispose();
+        return null;
+      }
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, ...matOpts }), n);
+      mesh.frustumCulled = false;
+      if (typeof col === 'string') color.set(col);
+      for (let i = 0; i < n; i++) {
+        dummy.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        dummy.scale.set(1, scaleY, 1);
+        dummy.rotation.set(0, rotY, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (typeof col !== 'string') color.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+        mesh.setColorAt(i, color);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      dynamicGroup.add(mesh);
+      return mesh;
+    };
+
+    const isFocus = layoutMode === 'layer-focus';
     // Per-layer Router Gate Hubs (octahedral metallic gate nodes)
-    const hubCount = sceneData.routerHubLayers.length;
-    if (hubCount > 0) {
-      const hubGeo = new THREE.OctahedronGeometry(layoutMode === 'layer-focus' ? 0.85 : 0.46, 0);
-      const hubMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.22,
-        metalness: 0.65,
-        emissive: new THREE.Color('#0E3A4A'),
-        emissiveIntensity: 0.45,
-      });
-      const hubMesh = new THREE.InstancedMesh(hubGeo, hubMat, hubCount);
-      hubMesh.frustumCulled = false;
-
-      color.set('#22D3EE');
-      for (let hi = 0; hi < hubCount; hi++) {
-        const hx = sceneData.routerHubPositions[hi * 3];
-        const hy = sceneData.routerHubPositions[hi * 3 + 1];
-        const hz = sceneData.routerHubPositions[hi * 3 + 2];
-        dummy.position.set(hx, hy, hz);
-        dummy.scale.set(1.0, 1.0, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(hi, dummy.matrix);
-        hubMesh.setColorAt(hi, color);
-      }
-      hubMesh.instanceMatrix.needsUpdate = true;
-      if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
-      hubMesh.computeBoundingSphere();
-      dynamicGroup.add(hubMesh);
-      h.hubMesh = hubMesh;
-    }
-
+    h.hubMesh = addInstancedPoints(
+      sceneData.routerHubLayers.length,
+      sceneData.routerHubPositions,
+      new THREE.OctahedronGeometry(isFocus ? 0.85 : 0.46, 0),
+      { roughness: 0.22, metalness: 0.65, emissive: new THREE.Color('#0E3A4A'), emissiveIntensity: 0.45 },
+      Math.PI / 4,
+      1,
+      '#22D3EE',
+    );
     // Distinct central core pillars for always-active shared experts (slot === null)
-    const sharedCount = sceneData.sharedPillarLayers.length;
-    h.sharedPillarMesh = null;
-    if (sharedCount > 0 && sceneData.sharedPillarPositions.length >= sharedCount * 3) {
-      const pillarH = layoutMode === 'layer-focus' ? 1.85 : 1.05;
-      const pillarGeo = new THREE.CylinderGeometry(
-        layoutMode === 'layer-focus' ? 0.36 : 0.24,
-        layoutMode === 'layer-focus' ? 0.42 : 0.28,
-        pillarH,
-        6,
-      );
-      const pillarMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.22,
-        metalness: 0.55,
-        emissive: new THREE.Color('#581c87'),
-        emissiveIntensity: 0.5,
-      });
-      const sharedMesh = new THREE.InstancedMesh(pillarGeo, pillarMat, sharedCount);
-      sharedMesh.frustumCulled = false;
-
-      color.set('#C084FC');
-      for (let si = 0; si < sharedCount; si++) {
-        dummy.position.set(
-          sceneData.sharedPillarPositions[si * 3],
-          sceneData.sharedPillarPositions[si * 3 + 1],
-          sceneData.sharedPillarPositions[si * 3 + 2],
-        );
-        dummy.scale.set(1, 1, 1);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        sharedMesh.setMatrixAt(si, dummy.matrix);
-        sharedMesh.setColorAt(si, color);
-      }
-      sharedMesh.instanceMatrix.needsUpdate = true;
-      if (sharedMesh.instanceColor) sharedMesh.instanceColor.needsUpdate = true;
-      sharedMesh.computeBoundingSphere();
-      dynamicGroup.add(sharedMesh);
-      h.sharedPillarMesh = sharedMesh;
-    }
-
+    h.sharedPillarMesh = addInstancedPoints(
+      sceneData.sharedPillarLayers.length,
+      sceneData.sharedPillarPositions,
+      new THREE.CylinderGeometry(isFocus ? 0.36 : 0.24, isFocus ? 0.42 : 0.28, isFocus ? 1.85 : 1.05, 6),
+      { roughness: 0.22, metalness: 0.55, emissive: new THREE.Color('#581c87'), emissiveIntensity: 0.5 },
+      0,
+      1,
+      '#C084FC',
+    );
     // 3D Binary-Changed Delta Beacons floating directly above every expert modified vs. original model base
-    const beaconCount = sceneData.changedExpertCount;
-    if (beaconCount > 0 && sceneData.changedBeaconPositions.length >= beaconCount * 3) {
-      const beaconGeo = new THREE.OctahedronGeometry(layoutMode === 'layer-focus' ? 0.34 : 0.24, 0);
-      const beaconMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.18,
-        metalness: 0.45,
-        emissive: new THREE.Color('#4A1D96'),
-        emissiveIntensity: 0.65,
-      });
-      const beaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, beaconCount);
-      beaconMesh.frustumCulled = false;
-
-      for (let bi = 0; bi < beaconCount; bi++) {
-        const bx = sceneData.changedBeaconPositions[bi * 3];
-        const by = sceneData.changedBeaconPositions[bi * 3 + 1];
-        const bz = sceneData.changedBeaconPositions[bi * 3 + 2];
-        dummy.position.set(bx, by, bz);
-        dummy.scale.set(1.0, 1.45, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        beaconMesh.setMatrixAt(bi, dummy.matrix);
-        color.setRGB(
-          sceneData.changedBeaconColors[bi * 3],
-          sceneData.changedBeaconColors[bi * 3 + 1],
-          sceneData.changedBeaconColors[bi * 3 + 2],
-        );
-        beaconMesh.setColorAt(bi, color);
-      }
-      beaconMesh.instanceMatrix.needsUpdate = true;
-      if (beaconMesh.instanceColor) beaconMesh.instanceColor.needsUpdate = true;
-      beaconMesh.computeBoundingSphere();
-      dynamicGroup.add(beaconMesh);
-      h.beaconMesh = beaconMesh;
-    }
+    h.beaconMesh = addInstancedPoints(
+      sceneData.changedExpertCount,
+      sceneData.changedBeaconPositions,
+      new THREE.OctahedronGeometry(isFocus ? 0.34 : 0.24, 0),
+      { roughness: 0.18, metalness: 0.45, emissive: new THREE.Color('#4A1D96'), emissiveIntensity: 0.65 },
+      Math.PI / 4,
+      1.45,
+      sceneData.changedBeaconColors,
+    );
 
     const camKey = `${architecture.modelId}:${layoutMode}`;
     if (lastCameraKeyRef.current !== camKey) {
@@ -827,56 +762,43 @@ export function Scene3DMoE({
     const { expertMesh, hubMesh, selectionGroup, appliedSelection } = h;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
+    const setInst = (
+      mesh: THREE.InstancedMesh,
+      idx: number,
+      pos: Float32Array,
+      sx: number,
+      sy: number,
+      sz: number,
+      rotY: number,
+      col: string | readonly [number, number, number],
+    ) => {
+      dummy.position.set(pos[idx * 3], pos[idx * 3 + 1], pos[idx * 3 + 2]);
+      dummy.scale.set(sx, sy, sz);
+      dummy.rotation.set(0, rotY, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+      if (typeof col === 'string') color.set(col);
+      else color.setRGB(col[0], col[1], col[2]);
+      mesh.setColorAt(idx, color);
+    };
 
     const nextExpertIdx = sceneData.expertInstanceLookup.get(makeExpertIdKey(selectedLayer, selectedExpert)) ?? -1;
     const nextHubIdx = sceneData.layerHubLookup.get(selectedLayer) ?? -1;
 
     // A. Update ONLY previous and newly selected expert instances
     if (expertMesh) {
-      let expertDirty = false;
+      let dirty = false;
       const prevIdx = appliedSelection.expertIdx;
       if (prevIdx >= 0 && prevIdx < sceneData.visibleExperts && prevIdx !== nextExpertIdx) {
-        dummy.position.set(
-          sceneData.positions[prevIdx * 3],
-          sceneData.positions[prevIdx * 3 + 1],
-          sceneData.positions[prevIdx * 3 + 2],
-        );
-        dummy.scale.set(
-          sceneData.scales[prevIdx * 3],
-          sceneData.scales[prevIdx * 3 + 1],
-          sceneData.scales[prevIdx * 3 + 2],
-        );
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        expertMesh.setMatrixAt(prevIdx, dummy.matrix);
-        color.setRGB(
-          sceneData.colors[prevIdx * 3],
-          sceneData.colors[prevIdx * 3 + 1],
-          sceneData.colors[prevIdx * 3 + 2],
-        );
-        expertMesh.setColorAt(prevIdx, color);
-        expertDirty = true;
+        setInst(expertMesh, prevIdx, sceneData.positions, sceneData.scales[prevIdx * 3], sceneData.scales[prevIdx * 3 + 1], sceneData.scales[prevIdx * 3 + 2], 0, [sceneData.colors[prevIdx * 3], sceneData.colors[prevIdx * 3 + 1], sceneData.colors[prevIdx * 3 + 2]]);
+        dirty = true;
       }
-
       if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
-        const px = sceneData.positions[nextExpertIdx * 3];
-        const py = sceneData.positions[nextExpertIdx * 3 + 1];
-        const pz = sceneData.positions[nextExpertIdx * 3 + 2];
-        const baseSx = sceneData.scales[nextExpertIdx * 3];
-        const sy = sceneData.scales[nextExpertIdx * 3 + 1];
-        const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
-
-        dummy.position.set(px, py, pz);
-        dummy.scale.set(selXZ, sy, selXZ);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        expertMesh.setMatrixAt(nextExpertIdx, dummy.matrix);
-        color.setRGB(0.16, 0.92, 1.0);
-        expertMesh.setColorAt(nextExpertIdx, color);
-        expertDirty = true;
+        const selXZ = getMoESelectedScaleXZ(layoutMode, sceneData.scales[nextExpertIdx * 3], sceneData.isActiveTopK[nextExpertIdx] === 1);
+        setInst(expertMesh, nextExpertIdx, sceneData.positions, selXZ, sceneData.scales[nextExpertIdx * 3 + 1], selXZ, 0, [0.16, 0.92, 1.0]);
+        dirty = true;
       }
-
-      if (expertDirty) {
+      if (dirty) {
         expertMesh.instanceMatrix.needsUpdate = true;
         if (expertMesh.instanceColor) expertMesh.instanceColor.needsUpdate = true;
       }
@@ -884,40 +806,18 @@ export function Scene3DMoE({
 
     // B. Update ONLY previous and newly selected router hub instances
     if (hubMesh) {
-      let hubDirty = false;
+      let dirty = false;
       const prevHubIdx = appliedSelection.hubIdx;
       const hubCount = sceneData.routerHubLayers.length;
       if (prevHubIdx >= 0 && prevHubIdx < hubCount && prevHubIdx !== nextHubIdx) {
-        dummy.position.set(
-          sceneData.routerHubPositions[prevHubIdx * 3],
-          sceneData.routerHubPositions[prevHubIdx * 3 + 1],
-          sceneData.routerHubPositions[prevHubIdx * 3 + 2],
-        );
-        dummy.scale.set(1.0, 1.0, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(prevHubIdx, dummy.matrix);
-        color.set('#22D3EE');
-        hubMesh.setColorAt(prevHubIdx, color);
-        hubDirty = true;
+        setInst(hubMesh, prevHubIdx, sceneData.routerHubPositions, 1, 1, 1, Math.PI / 4, '#22D3EE');
+        dirty = true;
       }
-
       if (nextHubIdx >= 0 && nextHubIdx < hubCount) {
-        dummy.position.set(
-          sceneData.routerHubPositions[nextHubIdx * 3],
-          sceneData.routerHubPositions[nextHubIdx * 3 + 1],
-          sceneData.routerHubPositions[nextHubIdx * 3 + 2],
-        );
-        dummy.scale.set(1.45, 1.45, 1.45);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(nextHubIdx, dummy.matrix);
-        color.set('#F59E0B');
-        hubMesh.setColorAt(nextHubIdx, color);
-        hubDirty = true;
+        setInst(hubMesh, nextHubIdx, sceneData.routerHubPositions, 1.45, 1.45, 1.45, Math.PI / 4, '#F59E0B');
+        dirty = true;
       }
-
-      if (hubDirty) {
+      if (dirty) {
         hubMesh.instanceMatrix.needsUpdate = true;
         if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
       }

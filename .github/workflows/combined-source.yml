@@ -2,9 +2,9 @@ name: Combined source and web verify
 on:
   push:
     branches: [main]
-    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   pull_request:
-    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
+    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -82,10 +82,20 @@ jobs:
           bun run check-bundle
           node scripts/verify-loopback.mjs
           git diff --exit-code
-      - name: Build standalone browser preview
+      - name: Build hosted and offline browser apps
         run: |
-          bun run build:offline
+          bun run build:site
           test -s dist/WeightLab.html
+          test -s dist/site/WeightLab.html
+          test -s dist/site/index.html
+          node --check dist/site/demo.js
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weightlab-static-site
+          path: dist/site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: weightlab-browser-offline
