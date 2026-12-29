@@ -4,9 +4,8 @@ import {
   applyBatchTensorOverlayTransition,
   applyGradEditOverlayTransition,
   formatGradientOpSummary,
-  isMicroLlamaDemoCompatible,
 } from './batchJournal';
-import { loadDemoGradientModel, loadDemoModel, loadDemoVariantB } from './demoModels';
+import { loadDemoGradientModel, loadDemoModel, loadDemoVariantB } from './testModelFixtures';
 import { makePatchRecord, rebuildPatchLedger } from './patchAlgebra';
 import type { JournalBatchTensorSnapshot, JournalEntry, PatchRecord } from './types';
 
@@ -196,14 +195,10 @@ test('BJ-3: grad_edit undo/redo and per-tensor revert preserve other gradient ov
   assert.match(formatGradientOpSummary('t', { kind: 'scale', factor: 0.5 }), /×0\.5/);
 });
 
-test('BJ-4: MicroLlama demo compatibility accurately distinguishes Inkling-26B from MicroLlama-4L', async () => {
-  const inkling = await loadDemoModel('inkling_26b_nvfp4');
+test('BJ-4: multi-tensor fixture matching aligns 39 merge tensors and 28 gradient tensors', async () => {
   const micro = await loadDemoModel('microllama_gguf');
   const variantB = loadDemoVariantB();
   const grads = loadDemoGradientModel();
-
-  assert.equal(isMicroLlamaDemoCompatible(inkling), false);
-  assert.equal(isMicroLlamaDemoCompatible(micro), true);
 
   // Confirm MicroLlama-4L matches 39 tensors in variantB and 28 tensors in grads
   const matchedB = micro.tensors.filter((ta) =>

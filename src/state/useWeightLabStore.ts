@@ -4,9 +4,7 @@ import {
   DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
   DemoModelId,
-  loadDemoGradientModel,
   loadDemoModel,
-  loadDemoVariantB,
 } from '../core/demoModels';
 import type {
   CrossLayerKLTrendReport,
@@ -206,7 +204,7 @@ export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
   const [hfEnabled, setHfEnabled] = useState<boolean>(false);
-  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading VisionPatch-Tiny (SafeTensors)...');
+  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading Qwen2.5-0.5B excerpt (SafeTensors)...');
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedLoad, setLastFailedLoad] = useState<
@@ -1813,28 +1811,6 @@ export function useWeightLabStore() {
   );
 
   // ---- Offline Gradients & Optimizer-State Workbench ----
-  const attachDemoGradients = useCallback(() => {
-    gradFloatCacheRef.current.clear();
-    const gm = loadDemoGradientModel();
-    setGradModel(gm);
-    gradOverlaysRef.current = new Map();
-    setGradOverlays(new Map());
-    showToast('success', `Attached ${gm.fileName} (${gm.tensors.length} gradient tensors)`);
-  }, [showToast]);
-
-  const loadPairedDemoGradients = useCallback(
-    () =>
-      switchDemo('microllama_gguf', false, true, (loaded) => {
-        gradFloatCacheRef.current.clear();
-        const gm = loadDemoGradientModel();
-        setGradModel(gm);
-        gradOverlaysRef.current = new Map();
-        setGradOverlays(new Map());
-        return `Loaded paired demo: ${loaded.fileName} + ${gm.fileName} (${gm.tensors.length} matched gradients)`;
-      }),
-    [switchDemo],
-  );
-
   const attachLocalGradientFile = useCallback(
     async (file: File) => {
       try {
@@ -1984,24 +1960,6 @@ export function useWeightLabStore() {
   );
 
   // ---- Two-Model Diff & Merge ----
-  const loadDemoCompareModel = useCallback(() => {
-    compareFloatCacheRef.current.clear();
-    const b = loadDemoVariantB();
-    setCompareModel(b);
-    showToast('success', `Loaded comparison Model B: ${b.fileName}`);
-  }, [showToast]);
-
-  const loadPairedDemoCompare = useCallback(
-    () =>
-      switchDemo('microllama_gguf', false, true, (loaded) => {
-        compareFloatCacheRef.current.clear();
-        const b = loadDemoVariantB();
-        setCompareModel(b);
-        return `Loaded paired demo: ${loaded.fileName} vs ${b.fileName}`;
-      }),
-    [switchDemo],
-  );
-
   const loadLocalCompareFile = useCallback(
     async (file: File) => {
       try {
@@ -4708,16 +4666,12 @@ export function useWeightLabStore() {
     exportMoeWmap,
     revertMoeExpert,
     clearMoeClipboard,
-    attachDemoGradients,
-    loadPairedDemoGradients,
     attachLocalGradientFile,
     getGradientFloats,
     editGradientTensor,
     revertGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
-    loadDemoCompareModel,
-    loadPairedDemoCompare,
     loadLocalCompareFile,
     getCompareFloats,
     applyModelMerge,

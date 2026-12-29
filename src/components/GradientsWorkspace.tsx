@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, Mountain, Play, RotateCcw, Search, Upload, ZapOff } from 'lucide-react';
-import { isMicroLlamaDemoCompatible } from '../core/batchJournal';
 import { formatNumber } from '../core/colormaps';
 import { UnifiedModel } from '../core/types';
 import { capturePair, gradientReviewCells, sameGradientShape, type ReviewCell } from '../core/gradientReview';
 import { GradientOpSpec } from '../core/weightMath';
-import { UnsavedSwitchConfirmBanner, WorkspaceHeader, ZeroMatchDemoBanner } from './WorkspaceHeader';
+import { WorkspaceHeader, ZeroMatchBanner } from './WorkspaceHeader';
 import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface GradientsWorkspaceProps {
@@ -16,8 +15,6 @@ interface GradientsWorkspaceProps {
   redoCount: number;
   getResolvedFloats: (name: string) => Float32Array;
   getGradientFloats: (name: string) => Float32Array | null;
-  onAttachDemoGradients: () => void;
-  onLoadPairedDemo: () => void;
   onAttachLocalGradientFile: (file: File) => void;
   onEditGradientTensor: (tensorName: string, op: GradientOpSpec) => void;
   onRevertGradientTensor: (tensorName: string) => void;
@@ -50,8 +47,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   redoCount,
   getResolvedFloats,
   getGradientFloats,
-  onAttachDemoGradients,
-  onLoadPairedDemo,
   onAttachLocalGradientFile,
   onEditGradientTensor,
   onRevertGradientTensor,
@@ -70,21 +65,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   const [clipLimit, setClipLimit] = useState('0.2');
   const [maskThresh, setMaskThresh] = useState('0.02');
   const [scaleFactor, setScaleFactor] = useState('0.5');
-  const [confirmPairedSwitch, setConfirmPairedSwitch] = useState(false);
-
-  const isMicroLlamaCompatible = useMemo(() => isMicroLlamaDemoCompatible(model), [model]);
-
-  useEffect(() => {
-    setConfirmPairedSwitch(false);
-  }, [model.id, journalCount]);
-
-  const requestPairedDemoSwitch = () => {
-    if (journalCount > 0) {
-      setConfirmPairedSwitch(true);
-    } else {
-      onLoadPairedDemo();
-    }
-  };
 
   const pairing = gradModel ? capturePair(model.metadata, gradModel.metadata) : 'untagged';
   const matchedRows = useMemo(() => {
@@ -203,14 +183,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               />
               <button
                 type="button"
-                data-testid="gradients-header-demo-btn"
-                onClick={isMicroLlamaCompatible ? onAttachDemoGradients : requestPairedDemoSwitch}
-                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium cursor-pointer"
-              >
-                {isMicroLlamaCompatible ? 'Load MicroLlama-4L Demo Gradients' : 'Load MicroLlama-4L Demo Pair'}
-              </button>
-              <button
-                type="button"
                 onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
@@ -231,56 +203,22 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
           }
         />
 
-        {confirmPairedSwitch && journalCount > 0 && (
-          <UnsavedSwitchConfirmBanner
-            activeFileName={model.fileName}
-            journalCount={journalCount}
-            testIdPrefix="gradients"
-            onCancel={() => setConfirmPairedSwitch(false)}
-            onConfirm={() => {
-              setConfirmPairedSwitch(false);
-              onLoadPairedDemo();
-            }}
-          />
-        )}
-
         {!gradModel ? (
           <div className="bg-[#0E131D] border border-border-subtle rounded-md p-8 text-center space-y-3">
             <h2 className="text-sm font-medium text-[#F8FAFC]">No Saved Gradient Archive Attached</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
-              {isMicroLlamaCompatible ? (
-                <>
-                  Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
-                </>
-              ) : (
-                <>
-                  The built-in demo gradient archive (<span className="font-mono text-[#E2E8F0]">MicroLlama-4L.grad.safetensors</span>) pairs with{' '}
-                  <span className="font-mono text-[#E2E8F0]">MicroLlama-4L.gguf</span> and does not match{' '}
-                  <span className="font-mono text-[#E2E8F0]">{model.fileName}</span>. Switch to the paired demo or attach a local gradient dump for this checkpoint.
-                </>
-              )}
+              Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor matching{' '}
+              <span className="font-mono text-[#E2E8F0]">{model.fileName}</span> to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
                 type="button"
-                data-testid="gradients-empty-demo-btn"
-                onClick={isMicroLlamaCompatible ? onAttachDemoGradients : requestPairedDemoSwitch}
-                className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold cursor-pointer"
+                onClick={() => fileRef.current?.click()}
+                className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
-                {isMicroLlamaCompatible
-                  ? 'Attach MicroLlama-4L.grad.safetensors'
-                  : 'Switch to MicroLlama-4L + Demo Gradients'}
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                Attach Local .safetensors / .npy
               </button>
-              {!isMicroLlamaCompatible && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  Attach Local .safetensors / .npy
-                </button>
-              )}
             </div>
           </div>
         ) : (
@@ -291,10 +229,10 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               </p>
             )}
             {matchedCount === 0 && (
-              <ZeroMatchDemoBanner
+              <ZeroMatchBanner
                 testIdPrefix="gradients"
-                buttonLabel="Switch to MicroLlama-4L + Demo Gradients"
-                onSwitch={requestPairedDemoSwitch}
+                buttonLabel="Attach Matching Gradients"
+                onAction={() => fileRef.current?.click()}
                 message={
                   <>
                     <strong className="text-[#F8FAFC]">0 of {matchedRows.length} gradient tensors</strong> in{' '}

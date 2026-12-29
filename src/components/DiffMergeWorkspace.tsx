@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GitCompareArrows, Layers, Search, Upload } from 'lucide-react';
-import { isMicroLlamaDemoCompatible } from '../core/batchJournal';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../core/colormaps';
 import { getMatrixDims, UnifiedModel } from '../core/types';
 import { computeModelDiffSummary, computePairwiseDiff, MergeMethod } from '../core/weightMath';
-import { UnsavedSwitchConfirmBanner, WorkspaceHeader, ZeroMatchDemoBanner } from './WorkspaceHeader';
+import { WorkspaceHeader, ZeroMatchBanner } from './WorkspaceHeader';
 import { SelectableRowTrigger, SelectableTableRow } from './a11y/SelectableTableRow';
 
 interface DiffMergeWorkspaceProps {
@@ -15,8 +14,6 @@ interface DiffMergeWorkspaceProps {
   redoCount: number;
   getFloatsA: (name: string) => Float32Array;
   getFloatsB: (name: string) => Float32Array;
-  onLoadDemoB: () => void;
-  onLoadPairedDemo: () => void;
   onLoadLocalB: (file: File) => void;
   onApplyMerge: (tensorNames: string[], method: MergeMethod, alpha: number) => void;
   onUndo: () => void;
@@ -31,8 +28,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
   redoCount,
   getFloatsA,
   getFloatsB,
-  onLoadDemoB,
-  onLoadPairedDemo,
   onLoadLocalB,
   onApplyMerge,
   onUndo,
@@ -45,21 +40,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
   const [sortBy, setSortBy] = useState<'cosine_asc' | 'max_desc' | 'name'>('cosine_asc');
   const [method, setMethod] = useState<MergeMethod>('slerp');
   const [alpha, setAlpha] = useState(0.5);
-  const [confirmPairedSwitch, setConfirmPairedSwitch] = useState(false);
-
-  const isMicroLlamaCompatible = useMemo(() => isMicroLlamaDemoCompatible(modelA), [modelA]);
-
-  useEffect(() => {
-    setConfirmPairedSwitch(false);
-  }, [modelA.id, journalCount]);
-
-  const requestPairedDemoSwitch = () => {
-    if (journalCount > 0) {
-      setConfirmPairedSwitch(true);
-    } else {
-      onLoadPairedDemo();
-    }
-  };
 
   const summary = useMemo(() => {
     if (!modelB) return [];
@@ -168,14 +148,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               />
               <button
                 type="button"
-                data-testid="diff-header-demo-btn"
-                onClick={isMicroLlamaCompatible ? onLoadDemoB : requestPairedDemoSwitch}
-                className="px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-medium cursor-pointer"
-              >
-                {isMicroLlamaCompatible ? 'Load MicroLlama-4L-Instruct (B)' : 'Load MicroLlama-4L Demo Pair'}
-              </button>
-              <button
-                type="button"
                 onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
@@ -186,66 +158,30 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
           }
         />
 
-        {confirmPairedSwitch && journalCount > 0 && (
-          <UnsavedSwitchConfirmBanner
-            activeFileName={modelA.fileName}
-            journalCount={journalCount}
-            testIdPrefix="diff"
-            onCancel={() => setConfirmPairedSwitch(false)}
-            onConfirm={() => {
-              setConfirmPairedSwitch(false);
-              onLoadPairedDemo();
-            }}
-          />
-        )}
-
         {!modelB ? (
           <div className="bg-[#0E131D] border border-border-subtle rounded-md p-8 text-center space-y-3">
             <h2 className="text-sm font-medium text-[#F8FAFC]">Load Model B to Compare & Merge</h2>
             <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
-              {isMicroLlamaCompatible ? (
-                <>
-                  Pair <span className="font-mono text-[#E2E8F0]">{modelA.fileName}</span> with{' '}
-                  <span className="font-mono text-[#E2E8F0]">MicroLlama-4L-Instruct.gguf</span> or a local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
-                </>
-              ) : (
-                <>
-                  The built-in demo Model B (<span className="font-mono text-[#E2E8F0]">MicroLlama-4L-Instruct.gguf</span>) pairs with{' '}
-                  <span className="font-mono text-[#E2E8F0]">MicroLlama-4L.gguf</span> and does not match{' '}
-                  <span className="font-mono text-[#E2E8F0]">{modelA.fileName}</span>. Switch to the paired demo or open a matching local Model B checkpoint.
-                </>
-              )}
+              Pair <span className="font-mono text-[#E2E8F0]">{modelA.fileName}</span> with a fine-tuned variant or local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
                 type="button"
-                data-testid="diff-empty-demo-btn"
-                onClick={isMicroLlamaCompatible ? onLoadDemoB : requestPairedDemoSwitch}
-                className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold cursor-pointer"
+                onClick={() => fileRef.current?.click()}
+                className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
-                {isMicroLlamaCompatible
-                  ? 'Load MicroLlama-4L-Instruct.gguf'
-                  : 'Switch to MicroLlama-4L + Instruct Demo Pair'}
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                Open Matching Local Model B
               </button>
-              {!isMicroLlamaCompatible && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  Open Matching Local Model B
-                </button>
-              )}
             </div>
           </div>
         ) : (
           <div className="space-y-4">
             {matched.length === 0 && (
-              <ZeroMatchDemoBanner
+              <ZeroMatchBanner
                 testIdPrefix="diff"
-                buttonLabel="Switch to MicroLlama-4L + Instruct Pair"
-                onSwitch={requestPairedDemoSwitch}
+                buttonLabel="Open Matching Model B"
+                onAction={() => fileRef.current?.click()}
                 message={
                   <>
                     <strong className="text-[#F8FAFC]">0 matched tensors</strong> between{' '}

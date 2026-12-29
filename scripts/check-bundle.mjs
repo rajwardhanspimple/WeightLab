@@ -19,10 +19,8 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Preserve the existing workbench budgets (+5 KiB headroom for atomic batch journal,
-  // undoable gradient edits, workspace header Undo/Redo, and paired demo flows).
-  // Track the new Explore view separately.
-  workbenchMaxGzipKb: 675,
+  // Preserve the existing workbench budgets. Track the new Explore view separately.
+  workbenchMaxGzipKb: 670,
   exploreMaxGzipKb: 8,
   exploreCssMaxBytes: 4 * 1024,
 };

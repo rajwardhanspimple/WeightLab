@@ -8,52 +8,12 @@ export interface WorkspaceHistoryControls {
   onRedo: () => void;
 }
 
-export const UnsavedSwitchConfirmBanner: React.FC<{
-  activeFileName: string;
-  journalCount: number;
-  testIdPrefix: string;
-  onCancel: () => void;
-  onConfirm: () => void;
-}> = ({ activeFileName, journalCount, testIdPrefix, onCancel, onConfirm }) => (
-  <div
-    role="alert"
-    data-testid={`${testIdPrefix}-unsaved-switch-confirm`}
-    className="bg-[#1D160A] border border-[#F59E0B]/50 rounded-md p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
-  >
-    <div className="flex items-start gap-2 text-[#FDE68A]">
-      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#F59E0B]" aria-hidden="true" />
-      <span>
-        Switching active model from <span className="font-mono text-[#F8FAFC]">{activeFileName}</span> to{' '}
-        <span className="font-mono text-[#F8FAFC]">MicroLlama-4L.gguf</span> will discard{' '}
-        <span className="font-semibold">{journalCount}</span> unsaved edit{journalCount === 1 ? '' : 's'}.
-      </span>
-    </div>
-    <div className="flex items-center gap-2 shrink-0">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="px-2.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border text-[#CBD5E1] font-mono cursor-pointer"
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        data-testid={`${testIdPrefix}-confirm-paired-switch`}
-        onClick={onConfirm}
-        className="px-3 py-1 rounded bg-[#F59E0B] hover:bg-[#FBBF24] text-[#07090E] font-semibold cursor-pointer"
-      >
-        Switch &amp; Discard {journalCount} Edit{journalCount === 1 ? '' : 's'}
-      </button>
-    </div>
-  </div>
-);
-
-export const ZeroMatchDemoBanner: React.FC<{
+export const ZeroMatchBanner: React.FC<{
   message: React.ReactNode;
   buttonLabel: string;
   testIdPrefix: string;
-  onSwitch: () => void;
-}> = ({ message, buttonLabel, testIdPrefix, onSwitch }) => (
+  onAction: () => void;
+}> = ({ message, buttonLabel, testIdPrefix, onAction }) => (
   <div
     role="alert"
     data-testid={`${testIdPrefix}-zero-match-banner`}
@@ -65,8 +25,8 @@ export const ZeroMatchDemoBanner: React.FC<{
     </div>
     <button
       type="button"
-      data-testid={`${testIdPrefix}-switch-paired-demo-btn`}
-      onClick={onSwitch}
+      data-testid={`${testIdPrefix}-zero-match-action-btn`}
+      onClick={onAction}
       className="px-3 py-1.5 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold shrink-0 cursor-pointer"
     >
       {buttonLabel}

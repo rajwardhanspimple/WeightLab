@@ -1,4 +1,4 @@
-import type { JournalBatchTensorSnapshot, JournalEntry, UnifiedModel } from './types';
+import type { JournalBatchTensorSnapshot, JournalEntry } from './types';
 import type { GradientOpSpec } from './weightMath';
 
 /**
@@ -74,22 +74,4 @@ export function applyBatchTensorOverlayTransition(
   }
 
   return { floatOverlays: nextFloats, rawOverlays: nextRaws };
-}
-
-/**
- * Returns true if the active model is compatible with the built-in MicroLlama-4L
- * demo pair (`MicroLlama-4L-Instruct.gguf` and `MicroLlama-4L.grad.safetensors`).
- */
-export function isMicroLlamaDemoCompatible(model: Pick<UnifiedModel, 'fileName' | 'tensors'>): boolean {
-  if (/^microllama-4l/i.test(model.fileName)) {
-    return true;
-  }
-  // Also accept custom-named copies that share the canonical MicroLlama-4L attention projection shape.
-  return model.tensors.some(
-    (t) =>
-      t.name === 'blk.0.attn_q.weight' &&
-      t.logicalShape.length === 2 &&
-      t.logicalShape[0] === 128 &&
-      t.logicalShape[1] === 128,
-  );
 }

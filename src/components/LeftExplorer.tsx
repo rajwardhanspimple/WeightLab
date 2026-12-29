@@ -37,7 +37,6 @@ function segmentColor(seg: ByteMapSegment, isSelected: boolean, isModified: bool
 }
 
 const COMPACT_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'compact');
-const LARGE_OFFLINE_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'large');
 const LIVE_HF_FIXTURES = DEMO_FIXTURES.filter((f) => f.group === 'live_hf');
 
 export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
@@ -56,7 +55,6 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
     getResolvedDtype,
   } = store;
 
-  const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=='SafeTensors · Live HF';
   const [query, setQuery] = useState('');
   const [hfRepoInput, setHfRepoInput] = useState('');
   const [dtypeFilter, setDtypeFilter] = useState<string>('ALL');
@@ -64,7 +62,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
   const [modifiedOnly, setModifiedOnly] = useState(false);
   const [showByteMap, setShowByteMap] = useState(false);
   const [activeSegIndex, setActiveSegIndex] = useState(0);
-  const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,syntheticFixture):null;
+  const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,false):null;
   const byteMapSegments = model?.byteMapSegments ?? [];
   const safeSegIndex = byteMapSegments.length > 0 ? Math.max(0, Math.min(activeSegIndex, byteMapSegments.length - 1)) : 0;
   const activeSeg = byteMapSegments[safeSegIndex] ?? null;
@@ -168,7 +166,6 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           {(
             [
               ['Compact Offline', COMPACT_FIXTURES],
-              ['Large Virtual & MoE (Offline)', LARGE_OFFLINE_FIXTURES],
               ...(hfEnabled ? ([['Live Hugging Face', LIVE_HF_FIXTURES]] as const) : []),
             ] as const
           ).map(([label, list]) => (
@@ -241,7 +238,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
               <span aria-hidden="true">·</span>
               <span>{formatParams(model.totalParams)} params</span>
               <span aria-hidden="true">·</span>
-              <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+              <span>{formatBytes(model.byteSize)}</span>
               {activeDtypeTerm && activeDtypeTerm.id !== formatTerm?.id && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -251,15 +248,12 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
                   </span>
                 </>
               )}
-              {syntheticFixture&&<span className="basis-full text-[#FBBF24] font-semibold" data-testid="synthetic-source-badge">Synthetic offline fixture · no downloaded weights</span>}
+              {activeDemoId === 'qwen25_excerpt' && <span>Qwen2.5-0.5B · layer 0 excerpt</span>}
               {model.isDiskBacked && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 text-[#22D3EE]">
-                    <span>{model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : syntheticFixture ? 'Virtual Stream' : 'Disk Stream'}</span>
-                    {syntheticFixture && model.formatVersion !== 'SafeTensors · Live HF' && (
-                      <TermPopover term="Virtual Stream" />
-                    )}
+                    <span>{model.formatVersion === 'SafeTensors · Live HF' ? 'HTTP Range' : 'Disk Stream'}</span>
                   </span>
                 </>
               )}
