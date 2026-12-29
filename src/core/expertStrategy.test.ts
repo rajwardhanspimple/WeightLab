@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   buildLayerAlignmentMap,
   compileExpertStrategyPlan,
@@ -35,7 +35,7 @@ test('compileExpertStrategyPlan expands multi-layer custom weighting rules and r
         id: 'r1',
         label: 'Mid Blocks Inkling Gate Graft',
         enabled: true,
-        donorDemoId: 'inkling_26b_nvfp4',
+        donorDemoId: 'custom_donor',
         targetLayerStart: 16,
         targetLayerEnd: 17,
         targetExperts: [2, 5],
@@ -54,7 +54,7 @@ test('compileExpertStrategyPlan expands multi-layer custom weighting rules and r
         id: 'r2',
         label: 'Override L16 E2 High Down',
         enabled: true,
-        donorDemoId: 'inkling_26b_nvfp4',
+        donorDemoId: 'custom_donor',
         targetLayerStart: 16,
         targetLayerEnd: 16,
         targetExperts: [2],
