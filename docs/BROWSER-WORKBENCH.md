@@ -13,11 +13,22 @@ Open **VisionPatch-Tiny**, the built-in sample that appears at startup. Each squ
 
 Explore supports single-value edits on fully available, writable F32, F16 and BF16 tensors. Choose **Advanced studio** for specialized formats, 3D views and additional editing tools. Choose **← Explore** to return with the same model and applied changes.
 
+## Find and review a weight
+
+In the current source build, choose **Go to** beside **Selected weight**. Enter a row and column, plus the slice if the tensor has several matrices. The ranges start at zero. For example, row 63 is the last row of a 64-row tensor. The heatmap or number grid moves to the right page, and the arrow keys continue from there.
+
+- After a change, choose the **edit count** beside Undo. **Edit history** lists the newest action first. Individual float edits show the previous value and the new value the file can store after rounding. Choose one to revisit its location and see the current value. This leaves your work untouched.
+- **Undo** reverses the latest action across the whole model. **Redo** reapplies it. Operations such as bulk changes have a summary in the list.
+- **Restore original** puts back just the selected number and adds an undoable edit. It appears for a changed, editable weight with a known finite original in the same precision. Other edits stay in place. Amber corners on the grid mark values that still differ from the original.
+- The count tracks actions, so editing a weight twice counts twice. The history stays in this session. Exporting a copy saves the resulting model. Reopening it starts a new history.
+
+For F64 and 32-bit or 64-bit integers, the selected value, hover label and **Numbers** grid read the stored bytes. Colors and summary statistics use a 32-bit floating-point preview, so very large, small or closely spaced values may look alike. These tensors remain read-only in Explore.
+
 ## Single-file browser app
 
 After installing dependencies, run `bun run build:offline`. Open `dist/WeightLab.html` in a modern desktop browser. This file includes the sample and runs without a server. The normal web build replaces `dist`, so copy the HTML file elsewhere if you want to keep it.
 
-Developers with Python Playwright and Chromium can run `python scripts/check-explore.py` after the offline build to test the sample edit, export and mobile reopen flow.
+Developers with Python Playwright and Chromium can run `python scripts/check-explore.py` after the offline build to test sample editing, mobile reopen, multi-slice navigation, undo, redo, restoration and exported bytes.
 
 ## Start locally
 
