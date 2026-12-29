@@ -20,7 +20,8 @@ import {
   resolveTensorByteProvenance,
 } from './provenance';
 import { getEncodingToken, getGroupTokens } from './visualEncoding';
-import { DEMO_FIXTURES, loadDemoModel } from './demoModels';
+import { DEFAULT_STARTUP_DEMO_ID, DEMO_FIXTURES } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   buildMoE3DSceneData,
   buildMoERoutingLinesByProvenance,
@@ -49,9 +50,10 @@ test('six provenance states are registered with unique non-color visual tokens',
 });
 
 test('boot splash copy separates synthetic offline fixtures from local files and remote HF streams', () => {
-  const defaultFixture = DEMO_FIXTURES.find((f) => f.id === 'inkling_26b_nvfp4');
+  const defaultFixture = DEMO_FIXTURES.find((f) => f.id === DEFAULT_STARTUP_DEMO_ID);
   assert.ok(defaultFixture);
-  assert.equal(resolveLoadingSourceForDemo(defaultFixture), 'synthetic_fixture');
+  assert.equal(resolveLoadingSourceForDemo(defaultFixture), 'local_file');
+  assert.equal(resolveLoadingSourceForDemo({ id: 'custom_synth', isLiveHf: false }), 'synthetic_fixture');
 
   const synth = getBootSplashCopy('synthetic_fixture', null);
   assert.equal(synth.provenance, 'synthetic_demo');
@@ -141,10 +143,27 @@ test('resolveTensorByteProvenance classifies loaded, sampled, synthetic, and una
 test('moeEngine preserves layer provenance and partitions routing arcs while omitting unmeasured layers', async () => {
   const baseModel = await loadDemoModel('qwen4_35b_a3b_nvfp4');
 
-  // 1. Synthetic offline demo
-  const synthArch = extractMoEArchitecture(baseModel)!;
-  assert.equal(synthArch.provenance, 'synthetic_demo');
-  assert.equal(synthArch.layers[0].provenance, 'synthetic_demo');
+  // 1. Unmeasured architecture without router metrics -> unavailable_bytes and zero routing arcs
+  const baseArch = extractMoEArchitecture(baseModel)!;
+  assert.equal(baseArch.provenance, 'unavailable_bytes');
+  assert.equal(baseArch.layers[0].provenance, 'unavailable_bytes');
+
+  // 1b. Explicit synthetic demo layer -> synthetic arc bucket only
+  const synthArch = {
+    ...baseArch,
+    provenance: 'synthetic_demo' as const,
+    layers: baseArch.layers.map((layer, idx) =>
+      idx === 0
+        ? {
+            ...layer,
+            isSyntheticDemo: true,
+            provenance: 'synthetic_demo' as const,
+            routerScores: Float32Array.from({ length: layer.expertCount }, (_, e) => (e < 8 ? 0.9 - e * 0.05 : 0.05)),
+            topKIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+          }
+        : layer,
+    ),
+  };
   const synthScene = buildMoE3DSceneData(synthArch, {
     layoutMode: 'layer-focus',
     colorMode: 'router',
@@ -344,7 +363,22 @@ test('BinaryStack and isolated BitPlanes display provenance badges and surface f
 
 test('Scene3DMoE surfaces exact active provenance in EncodingLegend, header badge, and accessibleSummary', async () => {
   const baseModel = await loadDemoModel('qwen4_35b_a3b_nvfp4');
-  const synthArch = extractMoEArchitecture(baseModel)!;
+  const baseArch = extractMoEArchitecture(baseModel)!;
+  const synthArch = {
+    ...baseArch,
+    provenance: 'synthetic_demo' as const,
+    layers: baseArch.layers.map((layer, idx) =>
+      idx === 0
+        ? {
+            ...layer,
+            isSyntheticDemo: true,
+            provenance: 'synthetic_demo' as const,
+            routerScores: Float32Array.from({ length: layer.expertCount }, (_, e) => (e < 8 ? 0.9 - e * 0.05 : 0.05)),
+            topKIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+          }
+        : layer,
+    ),
+  };
 
   const synthHtml = renderToStaticMarkup(
     createElement(Scene3DMoE, {

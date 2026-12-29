@@ -27,7 +27,7 @@ import { TermPopover } from './TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
-type Props = { store: WeightLabStore; synthetic: boolean; initialOpened?: string | null };
+type Props = { store: WeightLabStore; synthetic?: boolean; initialOpened?: string | null };
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
 const nonFiniteLabel = (kind: NonFiniteKind) =>
@@ -41,7 +41,7 @@ const PROV_VARS: Partial<Record<ProvenanceState, Style>> = {
   unavailable_bytes: pv('#64748b', '#e2e8f0', '#161f2e', 'dashed', 'rgba(148,163,184,.16)'),
 };
 
-export default function BinaryStack({ store, synthetic, initialOpened = null }: Props) {
+export default function BinaryStack({ store, synthetic = false, initialOpened = null }: Props) {
   const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames, windowedTensors } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
@@ -198,7 +198,7 @@ export default function BinaryStack({ store, synthetic, initialOpened = null }: 
                 projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(activeRaw.length) + ' loaded',
                 getEncodingToken(provenanceToEncodingKey(headerProvenance)).label].join('  ·  ')
                 : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(displayByteSize),
-                  synthetic ? 'Synthetic offline fixture' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+                  synthetic ? 'Synthetic offline fixture' : store.activeDemoId === 'qwen25_excerpt' ? 'Qwen excerpt' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
             </span>
             {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>

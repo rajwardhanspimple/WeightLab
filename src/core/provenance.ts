@@ -37,10 +37,11 @@ export function provenanceToEncodingKey(state: ProvenanceState): VisualEncodingK
 }
 
 export function resolveLoadingSourceForDemo(fixture?: {
+  id?: string;
   isLiveHf?: boolean;
   hfRepoId?: string;
 }): LoadingSourceKind {
-  return fixture?.isLiveHf || fixture?.hfRepoId ? 'remote_hf' : 'synthetic_fixture';
+  return fixture?.isLiveHf || fixture?.hfRepoId ? 'remote_hf' : fixture?.id === 'qwen25_excerpt' ? 'local_file' : 'synthetic_fixture';
 }
 
 const BOOT_COPY: Record<LoadingSourceKind, readonly [string, string, ProvenanceState, string, string]> = {
