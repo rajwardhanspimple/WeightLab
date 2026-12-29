@@ -4,7 +4,7 @@ The active browser source is at repository root, drawn from the more recent uplo
 
 ## First steps in Explore
 
-Open **VisionPatch-Tiny**, the built-in sample that appears at startup. Each square is a number in a group called a tensor. Select a square to see its value. Purple means negative, green means positive, and the darkest cells are near zero. **Numbers** shows nearby values. Use the arrow keys to move one square at a time.
+[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) to start with the built-in **VisionPatch-Tiny** sample. Each square is a number in a group called a tensor. Select a square to see its value. Purple means negative, green means positive, and the darkest cells are near zero. **Numbers** shows nearby values. Use the arrow keys to move one square at a time.
 
 1. Pick **Attention key** under **Layer 0**. On small screens, open **Tensors** first.
 2. Choose **Edit value**, enter `-0.5`, check the rounded value and choose **Apply**. **Undo** reverses the edit. Edits stay in memory until you close or replace the model.
@@ -15,7 +15,7 @@ Explore supports single-value edits on fully available, writable F32, F16 and BF
 
 ## Find and review a weight
 
-In the current source build, choose **Go to** beside **Selected weight**. Enter a row and column, plus the slice if the tensor has several matrices. The ranges start at zero. For example, row 63 is the last row of a 64-row tensor. The heatmap or number grid moves to the right page, and the arrow keys continue from there.
+Choose **Go to** beside **Selected weight**. Enter a row and column, plus the slice if the tensor has several matrices. The ranges start at zero. For example, row 63 is the last row of a 64-row tensor. The heatmap or number grid moves to the right page, and the arrow keys continue from there.
 
 - After a change, choose the **edit count** beside Undo. **Edit history** lists the newest action first. Individual float edits show the previous value and the new value the file can store after rounding. Choose one to revisit its location and see the current value. This leaves your work untouched.
 - **Undo** reverses the latest action across the whole model. **Redo** reapplies it. Operations such as bulk changes have a summary in the list.
@@ -34,7 +34,7 @@ Developers with Python Playwright and Chromium can run `python scripts/check-exp
 
 Install Node.js 22.12 or newer (the integration QA pins 24.24.0) and Bun 1.5.0. Run `bun install --frozen-lockfile --ignore-scripts`, `bun run lint`, `bun run test`, `bun run build`, `bun run check-bundle`, `bun run dev`. Visit http://127.0.0.1:3000. For production use `NODE_ENV=production` and `bun run start` after the build (set environment variable in your shell). The server binds loopback, rejects nonmatching Host/Origin and cross-site requests, and uses local system fonts. Development middleware disables Vite's separate HMR WebSocket listener; refresh the local browser after edits. No remote service is needed for local file use or synthetic verification.
 
-The source retains six original workspaces (Studio, MoE3D, Gradients, Ablation, Diff & Merge, Metadata & Ledger), seven original lenses (model, neuron, heightmap, DAG, heatmap, distribution, grid), original 3D geometry and byte layouts, copy-on-write edits, formats, export, profile/strategy and developed additional research panels. See comprehensive [root README](../README.md) and [actual code](../src/). Root commands, all source tests and bundle budget run on the canonical active implementation, not generated historical dist.
+The source retains six original workspaces (Studio, MoE3D, Gradients, Ablation, Diff & Merge, Metadata & Ledger), seven original lenses (model, neuron, heightmap, DAG, heatmap, distribution, grid), original 3D geometry and byte layouts, copy-on-write edits, formats, export, profile/strategy and developed additional research panels. See [technical reference](../REFERENCE.md) and [actual code](../src/). Root commands, all source tests and bundle budget run on the canonical active implementation, not generated historical dist.
 
 Historical [Development](history/weightsmith-browser/Development.md), [Progress](history/weightsmith-browser/Progress.md), [architecture conventions](history/weightsmith-browser/MoE_Arch_Standardization.md), [CONTEXT sections](history/weightsmith-browser/CONTEXT.md) and [known bugs](history/weightsmith-browser/BUGS.md) retain original author content. Treat claims contained in them as historical, not current verified performance, model identity or accuracy. [Original weightsmith/](../weightsmith/) remains frozen and independently built/tested for reproducibility.
 
