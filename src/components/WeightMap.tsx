@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { formatNumber } from '../core/colormaps';
+import type { wideWeights } from '../core/wideWeights';
 
 type Cell = { row: number; col: number };
 type Props = {
   values: Float32Array;
+  base: Float32Array;
+  wide?: ReturnType<typeof wideWeights>;
   offset: number;
   rows: number;
   cols: number;
@@ -22,7 +25,18 @@ export function weightColor(value: number, scale: number) {
   return `rgb(${28 + (r - 28) * t} ${34 + (g - 34) * t} ${56 + (b - 56) * t})`;
 }
 
-export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, select }: Props) {
+export function WeightMap({
+  values,
+  base,
+  wide,
+  offset,
+  rows,
+  cols,
+  scale,
+  numbers,
+  cell,
+  select,
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<Cell | null>(null);
@@ -37,7 +51,7 @@ export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, se
 
   // Bound draw work independently of the model size. Pages follow the selection.
   const { width, height } = size;
-  const across = Math.min(cols, Math.max(1, Math.floor(width / (numbers ? 83 : 4))));
+  const across = Math.min(cols, Math.max(1, Math.floor(width / (numbers ? (wide ? 184 : 83) : 4))));
   const down = Math.min(rows, Math.max(1, Math.floor(height / (numbers ? 34 : 4))));
   const left = cell.col - (cell.col % across);
   const top = cell.row - (cell.row % down);
@@ -50,7 +64,6 @@ export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, se
     setHover(null);
     select({ row: clamp(cell.row + y, rows), col: clamp(cell.col + x, cols) });
   };
-  const valueAt = ({ row, col }: Cell) => values[offset + row * cols + col];
 
   useLayoutEffect(() => {
     const el = canvas.current!;
@@ -65,21 +78,32 @@ export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, se
     ctx.font = '12px monospace';
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) {
-        const value = values[offset + (top + y) * cols + left + x];
+        const index = offset + (top + y) * cols + left + x;
+        const value = values[index];
         ctx.fillStyle = weightColor(value, scale);
         ctx.beginPath();
         ctx.roundRect(x * dx + 0.5, y * dy + 0.5, dx - 1, dy - 1, Math.min(2, dx / 6, dy / 6));
         ctx.fill();
+        if (wide ? wide.changed(index) : index < base.length && !Object.is(base[index], value)) {
+          const mark = Math.min(6, dx / 2, dy / 2);
+          ctx.fillStyle = '#ffbc69';
+          ctx.fillRect((x + 1) * dx - mark, y * dy, mark, mark);
+        }
         if (numbers) {
           ctx.fillStyle =
             value / scale > 0.13 || Math.abs(value / scale) > 0.49 || !Number.isFinite(value)
               ? '#080b19'
               : '#ffffff';
-          ctx.fillText(formatNumber(value, 4), (x + 0.5) * dx, (y + 0.5) * dy, dx - 6);
+          ctx.fillText(
+            wide?.label(index) ?? formatNumber(value, 4),
+            (x + 0.5) * dx,
+            (y + 0.5) * dy,
+            dx - 6,
+          );
         }
       }
     }
-  }, [width, height, dx, dy, nx, ny, left, top, numbers, scale, values, offset, cols]);
+  }, [width, height, dx, dy, nx, ny, left, top, numbers, scale, values, base, wide, offset, cols]);
 
   function point(event: React.MouseEvent<HTMLCanvasElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -96,6 +120,9 @@ export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, se
     hover && hover.row >= top && hover.row < top + ny && hover.col >= left && hover.col < left + nx
       ? hover
       : cell;
+  const previewIndex = offset + preview.row * cols + preview.col;
+  const tooltip = wide?.label(previewIndex) ?? formatNumber(values[previewIndex], 6);
+  const margin = Math.min(width / 2, 14 + tooltip.length * 4);
   const cx = (preview.col - left + 0.5) * dx;
   const cy = (preview.row - top + 0.5) * dy;
 
@@ -155,11 +182,11 @@ export function WeightMap({ values, offset, rows, cols, scale, numbers, cell, se
               aria-hidden="true"
               className="wm-tip"
               style={{
-                left: Math.min(width - 48, Math.max(cx, 48)),
+                left: Math.min(width - margin, Math.max(cx, margin)),
                 top: cy < 44 ? cy + 12 : cy - 41,
               }}
             >
-              {formatNumber(valueAt(preview), 6)}
+              {tooltip}
             </output>
           )}
         </div>
