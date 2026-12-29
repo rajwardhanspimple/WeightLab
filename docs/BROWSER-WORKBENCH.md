@@ -4,7 +4,7 @@ The active browser source is at repository root, drawn from the more recent uplo
 
 ## First steps in Explore
 
-[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) to start with the built-in **VisionPatch-Tiny** sample. Each square is a number in a group called a tensor. Select a square to see its value. Purple means negative, green means positive, and the darkest cells are near zero. **Numbers** shows nearby values. Use the arrow keys to move one square at a time.
+[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) to start with the built-in [Qwen2.5-0.5B excerpt](QWEN.md). Each square is a number in a group called a tensor. Select a square to see its value. Purple means negative, green means positive, and the darkest cells are near zero. **Numbers** shows nearby values. Use the arrow keys to move one square at a time.
 
 1. Pick **Attention key** under **Layer 0**. On small screens, open **Tensors** first.
 2. Choose **Edit value**, enter `-0.5`, check the rounded value and choose **Apply**. **Undo** reverses the edit. Edits stay in memory until you close or replace the model.
