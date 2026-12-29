@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -11,6 +11,7 @@ import {
   FolderOpen,
   Grid2x2,
   Hash,
+  History,
   Layers,
   Lightbulb,
   LockKeyhole,
@@ -24,11 +25,18 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatNumber, formatParams } from '../core/colormaps';
 import { DEMO_FIXTURES } from '../core/demoModels';
-import { decodeTensorBytesToFloat32, encodeScalarFloatBytes } from '../core/quantCodecs';
-import { getMatrixDims, TensorRecord, TensorStats } from '../core/types';
+import {
+  decodeTensorBytesToFloat32,
+  encodeScalarFloatBytes,
+  isWideSourceScalar,
+} from '../core/quantCodecs';
+import { wideWeights } from '../core/wideWeights';
+import { getMatrixDims, TensorRecord, TensorStats, WeightLocation } from '../core/types';
 import { WeightLabStore } from '../state/useWeightLabStore';
 import { weightColor, WeightMap } from './WeightMap';
 import './explore.css';
+
+const WeightTools = lazy(() => import('./WeightTools'));
 
 type Props = {
   store: WeightLabStore;
@@ -51,6 +59,11 @@ const labels: Record<string, string> = {
 function tensorTitle(t: TensorRecord) {
   const key = t.name.replace(/^layers\.\d+\./, '').replace(/\.weight$/, '');
   return Object.hasOwn(labels, key) ? labels[key] : t.name;
+}
+
+function tensorLabel(t: TensorRecord) {
+  const layer = t.layerIndex;
+  return tensorTitle(t) + (layer != null && layer >= 0 && layer < 9998 ? `, layer ${layer}` : '');
 }
 
 function TensorList({ store, onPick }: { store: WeightLabStore; onPick?: () => void }) {
@@ -105,12 +118,7 @@ function TensorList({ store, onPick }: { store: WeightLabStore; onPick?: () => v
             <button
               aria-current={selectedTensorName === t.name}
               title={t.name}
-              aria-label={
-                tensorTitle(t) +
-                (t.layerIndex != null && t.layerIndex >= 0 && t.layerIndex < 9998
-                  ? `, layer ${t.layerIndex}`
-                  : '')
-              }
+              aria-label={tensorLabel(t)}
               onClick={() => {
                 selectTensor(t.name);
                 onPick?.();
@@ -131,13 +139,13 @@ function TensorList({ store, onPick }: { store: WeightLabStore; onPick?: () => v
   );
 }
 
-function Summary({ stats }: { stats: TensorStats }) {
+function Summary({ stats, preview }: { stats: TensorStats; preview: boolean }) {
   const { histBins, histMin, histMax, min, max, mean } = stats;
   const peak = Math.max(1, ...histBins);
   return (
     <section className="wx-card wx-stats">
       <h2>
-        <BarChart3 /> Tensor summary
+        <BarChart3 /> {preview ? '32-bit preview' : 'Tensor summary'}
       </h2>
       <div
         className="wx-bars"
@@ -167,7 +175,7 @@ function Summary({ stats }: { stats: TensorStats }) {
         <dd>{formatNumber(max)}</dd>
         {stats.nanCount + stats.infCount > 0 && (
           <>
-            <dt>Invalid values</dt>
+            <dt>{preview ? 'Invalid or out of range' : 'Invalid values'}</dt>
             <dd>{stats.nanCount + stats.infCount}</dd>
           </>
         )}
@@ -188,7 +196,10 @@ function ValueEditor({
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
-      <button className="wx-edit" onClick={() => setDraft(String(value))}>
+      <button
+        className="wx-edit"
+        onClick={() => setDraft(Object.is(value, -0) ? '-0' : String(value))}
+      >
         <Pencil />
         Edit value
       </button>
@@ -197,11 +208,12 @@ function ValueEditor({
   const n = Number(draft);
   const stored = decodeTensorBytesToFloat32(encodeScalarFloatBytes(n, dtype), dtype, 1)[0];
   const valid = draft.trim() !== '' && Number.isFinite(n) && Number.isFinite(stored);
+  const canApply = valid && !Object.is(stored, value);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid && stored !== value) {
+        if (canApply) {
           apply(n);
           setDraft(null);
         }
@@ -221,10 +233,14 @@ function ValueEditor({
         onChange={(e) => setDraft(e.target.value)}
       />
       <p aria-live="polite">
-        {valid ? 'Stored as ' + stored : 'Enter a number that fits in ' + dtype + '.'}
+        {!valid
+          ? 'Enter a number that fits in ' + dtype + '.'
+          : canApply
+            ? 'Stored as ' + (Object.is(stored, -0) ? '-0' : stored)
+            : 'This matches the current value.'}
       </p>
       <div className="flex gap-2">
-        <button className="wx-primary" disabled={!valid || stored === value}>
+        <button className="wx-primary" disabled={!canApply}>
           Apply
         </button>
         <button type="button" onClick={() => setDraft(null)}>
@@ -235,7 +251,11 @@ function ValueEditor({
   );
 }
 
-function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
+function Inspector({
+  store,
+  onStudio,
+  onJump,
+}: Pick<Props, 'store' | 'onStudio'> & { onJump: () => void }) {
   const {
     activeTensor: t,
     model,
@@ -249,8 +269,12 @@ function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
     editSingleCellFloat,
   } = store;
   const [numbers, setNumbers] = useState(false);
+  const reading = useRef<HTMLElement>(null);
   const { rows, cols } = getMatrixDims(t?.logicalShape ?? []);
   const dtype = t ? getResolvedDtype(t.name) : '';
+  const raw = t && isWideSourceScalar(dtype) ? store.getResolvedRawBytes(t.name) : undefined;
+  const original = raw && t && t.dtype === dtype ? store.getBaseRawBytes(t.name) : undefined;
+  const wide = useMemo(() => raw && wideWeights(dtype, raw, original), [dtype, raw, original]);
   const slices = t && rows && cols ? t.elementCount / (rows * cols) : 1;
   const offset = selectedRegion.outerIndex * rows * cols;
   const index = offset + cell.row * cols + cell.col;
@@ -288,6 +312,11 @@ function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
       </section>
     );
   }
+  const base = store.activeBaseFloats;
+  const changed = wide
+    ? wide.changed(index)
+    : index < base.length && !Object.is(base[index], value);
+  const label = wide?.label(index) ?? (Object.is(value, -0) ? '-0' : formatNumber(value, 6));
   const scale = Math.max(Math.abs(stats.min), Math.abs(stats.max)) || 1;
   const editable =
     !model.isReadOnly &&
@@ -337,14 +366,22 @@ function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
         )}
         <WeightMap
           values={values}
+          base={base}
+          wide={wide}
           rows={rows}
           cols={cols}
           offset={offset}
           scale={scale}
           cell={cell}
-          select={setSelectedCell}
+          select={(next) => {
+            setSelectedCell(next);
+            if (window.matchMedia('(max-width: 740px)').matches) {
+              requestAnimationFrame(() => reading.current?.scrollIntoView({ block: 'nearest' }));
+            }
+          }}
           numbers={numbers}
         />
+        {wide && <p className="wx-preview">Colors use a 32-bit preview</p>}
         <div className="wx-legend" title="Darker squares are closer to zero">
           <span>Negative</span>
           <i
@@ -359,23 +396,47 @@ function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
         </div>
       </section>
       <aside className="wx-details">
-        <section className="wx-card wx-reading">
+        <section className="wx-card wx-reading" ref={reading}>
           <h2>
             <Crosshair /> Selected weight
+            <button className="wx-jump" aria-label="Go to weight" onClick={onJump}>
+              Go to
+            </button>
           </h2>
           <div id="weight-reading" aria-live="polite" aria-atomic="true">
             <strong
-              title={String(value)}
-              style={{ color: value < 0 ? 'var(--purple)' : 'var(--mint)' }}
+              title={wide ? label : String(value)}
+              className={wide ? 'wx-wide' : undefined}
+              style={{ color: label.startsWith('-') ? 'var(--purple)' : 'var(--mint)' }}
             >
-              {formatNumber(value, 6)}
+              {label}
             </strong>
             <p>
               Row <b>{cell.row}</b> <span>·</span> Column <b>{cell.col}</b>
+              {slices > 1 && (
+                <>
+                  {' '}
+                  <span>·</span> Slice <b>{selectedRegion.outerIndex}</b>
+                </>
+              )}
             </p>
           </div>
-          {!Object.is(store.activeBaseFloats[index], value) && (
-            <p>Original {formatNumber(store.activeBaseFloats[index], 6)}</p>
+          {changed && (
+            <div className="wx-original">
+              <p>
+                Original{' '}
+                {wide
+                  ? wide.original(index)
+                  : Object.is(base[index], -0)
+                    ? '-0'
+                    : String(base[index])}
+              </p>
+              {editable && dtype === t.dtype && Number.isFinite(base[index]) && (
+                <button onClick={() => editSingleCellFloat(cell.row, cell.col, base[index])}>
+                  <Undo2 /> Restore original
+                </button>
+              )}
+            </div>
           )}
           {editable ? (
             <ValueEditor
@@ -392,10 +453,16 @@ function Inspector({ store, onStudio }: Pick<Props, 'store' | 'onStudio'>) {
             </p>
           )}
         </section>
-        <Summary stats={stats} />
+        <Summary stats={stats} preview={!!wide} />
         <div className="wx-hint">
           <Lightbulb />
-          <p>Each square is one weight. Select a square or use the arrow keys to explore.</p>
+          <p>
+            {wide
+              ? 'Numbers show stored values. The 32-bit preview can round them or lose values outside its range.'
+              : store.modifiedTensorNames.has(t.name)
+                ? 'Amber corners mark changed values. Select the edit count to revisit a weight.'
+                : 'Each square is one weight. Select a square or use the arrow keys to explore.'}
+          </p>
         </div>
       </aside>
     </>
@@ -406,14 +473,29 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
   const { model, activeDemoId, journal, redoStack, undo, redo } = store;
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [panel, setPanel] = useState<'guide' | 'models' | 'list' | null>(null);
+  const [panel, setPanel] = useState<'guide' | 'models' | 'list' | 'history' | 'jump' | null>(null);
+  const [listVersion, setListVersion] = useState(0);
   const [drag, setDrag] = useState(false);
   const sample = activeDemoId !== 'custom' && model?.formatVersion !== 'SafeTensors · Live HF';
   const close = () => dialog.current?.close();
+  const visit = (name: string, { row, col, outerIndex }: WeightLocation) => {
+    if (name !== store.selectedTensorName) {
+      store.selectTensor(name);
+      setListVersion((v) => v + 1);
+    }
+    store.setSelectedRegion((region) => ({ ...region, outerIndex }));
+    store.setSelectedCell({ row, col });
+    const root = dialog.current?.parentElement;
+    close();
+    requestAnimationFrame(() => {
+      root?.querySelector('canvas')?.focus();
+      root?.querySelector('.wx-reading')?.scrollIntoView({ block: 'nearest' });
+    });
+  };
   useEffect(() => {
     if (panel) {
       dialog.current?.showModal();
-      if (panel === 'list') dialog.current?.querySelector('input')?.focus();
+      if (panel === 'list' || panel === 'jump') dialog.current?.querySelector('input')?.focus();
     }
   }, [panel]);
   if (!model) return null;
@@ -502,10 +584,17 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
             <button className="wx-picker" onClick={() => setPanel('list')}>
               <Table2 /> Tensors
             </button>
-            {journal.length > 0 && (
-              <small>
-                {journal.length} {journal.length === 1 ? 'edit' : 'edits'}
-              </small>
+            {(journal.length > 0 || redoStack.length > 0) && (
+              <button
+                className="wx-review"
+                aria-label="Review edits"
+                aria-description={journal.length + (journal.length === 1 ? ' edit' : ' edits')}
+                title="Review edits"
+                onClick={() => setPanel('history')}
+              >
+                <History /> {journal.length}
+                <span>{journal.length === 1 ? 'edit' : 'edits'}</span>
+              </button>
             )}
             <button
               disabled={!journal.length}
@@ -523,17 +612,22 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
             >
               <Redo2 />
             </button>
-            <button className="wx-save" onClick={onExport}>
+            <button className="wx-save" aria-label="Export copy" onClick={onExport}>
               <Download />
-              Export copy
+              <span>Export copy</span>
             </button>
           </div>
         </div>
         <div className="wx-grid">
           <div className="wx-card wx-sidebar">
-            <TensorList store={store} />
+            <TensorList store={store} key={listVersion} />
           </div>
-          <Inspector store={store} onStudio={onStudio} key={store.selectedTensorName} />
+          <Inspector
+            store={store}
+            onStudio={onStudio}
+            onJump={() => setPanel('jump')}
+            key={store.selectedTensorName}
+          />
         </div>
         <footer>
           <LockKeyhole /> Local files stay on this device. Edits only affect your working copy.
@@ -543,12 +637,25 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
         ref={dialog}
         onClose={() => setPanel(null)}
         aria-label={
-          panel === 'guide' ? 'Quick guide' : panel === 'models' ? 'Sample models' : 'Tensors'
+          (panel &&
+            {
+              guide: 'Quick guide',
+              models: 'Sample models',
+              list: 'Tensors',
+              history: 'Edit history',
+              jump: 'Go to weight',
+            }[panel]) ||
+          undefined
         }
       >
         <button className="wx-close" aria-label="Close" onClick={close}>
           <X />
         </button>
+        {(panel === 'history' || panel === 'jump') && (
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            <WeightTools store={store} mode={panel} visit={visit} tensorLabel={tensorLabel} />
+          </Suspense>
+        )}
         {panel === 'guide' && (
           <>
             <h2>Quick guide</h2>
@@ -559,7 +666,8 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
             <h3>Explore a tensor</h3>
             <p>
               Choose a tensor, then select a square. Brighter colors mean values farther from zero.
-              Rows and columns start at 0. Switch to Numbers to read nearby values.
+              Rows and columns start at 0. Choose Go to for an exact position or Numbers to read
+              nearby values.
             </p>
             {activeDemoId === 'visionpatch_safetensors' && (
               <>
@@ -575,8 +683,9 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
             <h3>Try a change</h3>
             <p>
               Choose Edit value on a weight in the sample. Enter a number and check how it rounds
-              before applying it. Undo reverses a change. Export copy checks the file before you
-              save it.
+              before applying it. Amber marks show numbers that differ from the original. Choose the
+              edit count to review your changes. Restore original puts just one weight back. Undo
+              reverses the latest edit. Export copy checks the file before you save it.
             </p>
             <h3>Open your own model</h3>
             <p>
