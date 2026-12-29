@@ -57,7 +57,7 @@ const labels: Record<string, string> = {
 };
 
 function tensorTitle(t: TensorRecord) {
-  const key = t.name.replace(/^layers\.\d+\./, '').replace(/\.weight$/, '');
+  const key = t.name.replace(/^(?:model\.)?layers\.\d+\./, '').replace(/\.weight$/, '');
   return Object.hasOwn(labels, key) ? labels[key] : t.name;
 }
 
@@ -573,7 +573,7 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
                 <span>{model.fileName.replace(/\.[^.]+$/, '')}</span>
                 <ChevronDown />
               </button>
-              {sample && <small>Sample</small>}
+              {sample && <small>Layer 0</small>}
             </h1>
             <p>
               {model.formatVersion} <span>·</span> {formatParams(model.totalParams)} weights{' '}
@@ -640,7 +640,7 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
           (panel &&
             {
               guide: 'Quick guide',
-              models: 'Sample models',
+              models: 'Model excerpt',
               list: 'Tensors',
               history: 'Edit history',
               jump: 'Go to weight',
@@ -669,14 +669,13 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
               Rows and columns start at 0. Choose Go to for an exact position or Numbers to read
               nearby values.
             </p>
-            {activeDemoId === 'visionpatch_safetensors' && (
+            {activeDemoId === 'qwen25_excerpt' && (
               <>
                 <h3>What do these names mean?</h3>
                 <p>
-                  In an image model, a patch is a small piece of an image. The embedding turns it
-                  into numbers. In each layer, attention compares queries with keys to decide which
-                  values to combine. The classifier turns the result into scores for different
-                  categories.
+                  These trained weights come from Qwen2.5-0.5B. Each matrix shows the first 64
+                  rows and columns from layer 0. Attention compares queries and keys to decide how
+                  to combine values. This excerpt cannot run the full model.
                 </p>
               </>
             )}
@@ -700,19 +699,12 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
         )}
         {panel === 'models' && (
           <>
-            <h2>Sample models</h2>
+            <h2>Model excerpt</h2>
             <p>
-              These small, synthetic examples run locally. More models are available in Advanced
-              studio.
+              Inspect original BF16 weights from Qwen2.5-0.5B. Export saves just the excerpt.
+              Use Open model for a complete checkpoint.
             </p>
-            {DEMO_FIXTURES.filter((f) =>
-              [
-                'visionpatch_safetensors',
-                'microllama_gguf',
-                'nanoclassifier_onnx',
-                'grad_dump_npy',
-              ].includes(f.id),
-            ).map((f) => (
+            {DEMO_FIXTURES.filter((f) => f.group === 'compact').map((f) => (
               <button
                 key={f.id}
                 className="wx-example"

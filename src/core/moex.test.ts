@@ -1,7 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   MOEX_ALIGNMENT,
   MOEX_EXPX_SCHEMA_PROFILE,
@@ -31,7 +29,7 @@ import {
 import { applyBulkOp, computePairwiseDiff, sha256Bytes, sha256Hex } from './weightMath';
 import { buildGGUFHeaderBytes, parseGGUF } from './ggufCodec';
 import { parseWmap } from './wmapCodec';
-import { parseNpy, parseONNX } from './formatsCodec';
+import { parseNpy, parseONNX, parseSafetensors, serializeSafetensors } from './formatsCodec';
 import {
   MoEExpertStatus,
   buildCompositeSegmentsWithExpertPatches,
@@ -42,7 +40,7 @@ import {
   readExpertProjectionBytes,
   transformExpertBinarySlice,
 } from './moeEngine';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { MetadataEntry } from './types';
 
 function makeDeterministicBytes(len: number, seed: number): Uint8Array {
@@ -502,12 +500,55 @@ async function buildSyntheticNativeMoex(
   return out;
 }
 
-test('parseMoex reads and verifies real native MOEX v2 fixture as read-only', async () => {
-  const fixturePath = join(
-    process.cwd(),
-    'studio-native/tests/fixtures/checkpoint-format/small-e0.moex',
+function buildSyntheticSmallMoESafetensors(): Uint8Array {
+  const mkF32 = (count: number, seed: number) => {
+    const buf = new Uint8Array(count * 4);
+    const dv = new DataView(buf.buffer);
+    for (let i = 0; i < count; i++) dv.setFloat32(i * 4, Math.sin((i + 1) * 0.29 + seed) * 0.5, true);
+    return buf;
+  };
+  return serializeSafetensors([], [
+    { name: 'model.layers.0.mlp.gate.weight', dtype: 'F32', logicalShape: [2, 6], rawBytes: mkF32(12, 1) },
+    { name: 'model.layers.0.mlp.experts.0.gate_proj.weight', dtype: 'F32', logicalShape: [8, 6], rawBytes: mkF32(48, 2) },
+    { name: 'model.layers.0.mlp.experts.0.up_proj.weight', dtype: 'F32', logicalShape: [8, 6], rawBytes: mkF32(48, 3) },
+    { name: 'model.layers.0.mlp.experts.0.down_proj.weight', dtype: 'F32', logicalShape: [6, 8], rawBytes: mkF32(48, 4) },
+    { name: 'model.layers.0.mlp.experts.1.gate_proj.weight', dtype: 'F32', logicalShape: [8, 6], rawBytes: mkF32(48, 5) },
+    { name: 'model.layers.0.mlp.experts.1.up_proj.weight', dtype: 'F32', logicalShape: [8, 6], rawBytes: mkF32(48, 6) },
+    { name: 'model.layers.0.mlp.experts.1.down_proj.weight', dtype: 'F32', logicalShape: [6, 8], rawBytes: mkF32(48, 7) },
+  ]);
+}
+
+async function buildSyntheticNativeV2FromModel(model: ReturnType<typeof parseSafetensors>): Promise<Uint8Array> {
+  const gate = model.tensors.find((t) => t.name === 'model.layers.0.mlp.experts.0.gate_proj.weight')!;
+  const up = model.tensors.find((t) => t.name === 'model.layers.0.mlp.experts.0.up_proj.weight')!;
+  const down = model.tensors.find((t) => t.name === 'model.layers.0.mlp.experts.0.down_proj.weight')!;
+  const gateBytes = new Uint8Array(gate.rawBytes!);
+  const upBytes = new Uint8Array(up.rawBytes!);
+  const downBytes = new Uint8Array(down.rawBytes!);
+  const [gateSha, upSha, downSha] = await Promise.all([
+    sha256Hex(gateBytes),
+    sha256Hex(upBytes),
+    sha256Hex(downBytes),
+  ]);
+  return buildSyntheticNativeMoex(
+    2,
+    {
+      schema: 'weightlab.moex/2',
+      profile: 'swiglu-v1',
+      source: { file: 'small.safetensors', layer: 0, slot: 0, precision: 'F32' },
+      chunks: [
+        { role: 'gate_proj.weight', dtype: 'F32', shape: gate.logicalShape, offset: 0, length: gateBytes.byteLength, sha256: gateSha },
+        { role: 'up_proj.weight', dtype: 'F32', shape: up.logicalShape, offset: gateBytes.byteLength, length: upBytes.byteLength, sha256: upSha },
+        { role: 'down_proj.weight', dtype: 'F32', shape: down.logicalShape, offset: gateBytes.byteLength + upBytes.byteLength, length: downBytes.byteLength, sha256: downSha },
+      ],
+    },
+    [gateBytes, upBytes, downBytes],
   );
-  const raw = new Uint8Array(readFileSync(fixturePath));
+}
+
+test('parseMoex reads and verifies native MOEX v2 archive as read-only', async () => {
+  const targetModel = parseSafetensors(buildSyntheticSmallMoESafetensors(), 'small.safetensors');
+  const raw = await buildSyntheticNativeV2FromModel(targetModel);
   const archive = await parseMoex(raw, 'small-e0.moex');
 
   assert.equal(archive.verification.valid, true);
@@ -621,17 +662,15 @@ test('parseMoex validates native MOEX v3, v4, v5, v6, and v7 archives and detect
 });
 
 test('read-only native MOEX v2, derived v3-v6, and v7 archives are blocked from writable browser staging even when shapes match', async () => {
-  const { parseSafetensors } = await import('./formatsCodec');
-  const fixtureDir = join(process.cwd(), 'studio-native/tests/fixtures/checkpoint-format');
   const targetModel = parseSafetensors(
-    new Uint8Array(readFileSync(join(fixtureDir, 'small.safetensors'))),
+    buildSyntheticSmallMoESafetensors(),
     'small.safetensors',
   );
   const targetMoE = extractMoEArchitecture(targetModel);
   assert.ok(targetMoE && targetMoE.layers.length > 0, 'small.safetensors must expose MoE architecture');
 
-  // 1) Real native MOEX v2 archive whose shapes/dtypes match small.safetensors bit-for-bit
-  const v2Raw = new Uint8Array(readFileSync(join(fixtureDir, 'small-e0.moex')));
+  // 1) Native MOEX v2 archive whose shapes/dtypes match small.safetensors bit-for-bit
+  const v2Raw = await buildSyntheticNativeV2FromModel(targetModel);
   const v2Archive = await parseMoex(v2Raw, 'small-e0.moex');
   assert.equal(v2Archive.verification.bitExactVerified, true);
   assert.equal(v2Archive.nativeFormat?.readOnly, true);
