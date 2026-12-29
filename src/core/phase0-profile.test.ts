@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { computeComparativeExpertProfile } from './expertProfile';
 import { extractMoEArchitecture, makeExpertSliceKey, readExpertProjectionBytes } from './moeEngine';
 import { decodeTensorBytesToFloat32, encodeFloat32ToTensorBytes } from './quantCodecs';
