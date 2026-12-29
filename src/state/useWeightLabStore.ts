@@ -200,26 +200,15 @@ export function checkMoexStagingAllowed(
   archive: ParsedMoEXArchive,
   model: Pick<UnifiedModel, 'isReadOnly'> | null,
 ): { allowed: true } | { allowed: false; reason: string } {
-  if (archive.nativeFormat?.readOnly || archive.nativeFormat?.rawManifest?.canStage === false) {
-    const verLabel = archive.nativeFormat ? `MOEX v${archive.nativeFormat.version}` : 'read-only MOEX';
-    const profileLabel = archive.nativeFormat?.profile ? ` (${archive.nativeFormat.profile})` : '';
+  const nf = archive.nativeFormat;
+  if (nf?.readOnly || nf?.rawManifest?.canStage === false) {
     return {
       allowed: false,
-      reason: `Read-only native ${verLabel}${profileLabel} archive cannot be staged in the browser workbench.`,
+      reason: `Read-only ${nf ? `MOEX v${nf.version}` : 'MOEX'} archive cannot be staged.`,
     };
   }
-  if (!model) {
-    return {
-      allowed: false,
-      reason: 'Load a routed MoE model first to inject a .moex expert.',
-    };
-  }
-  if (model.isReadOnly) {
-    return {
-      allowed: false,
-      reason: 'Active model is read-only; expert staging into this model is disabled.',
-    };
-  }
+  if (!model) return { allowed: false, reason: 'Load a routed MoE model first to inject a .moex expert.' };
+  if (model.isReadOnly) return { allowed: false, reason: 'Active model is read-only; staging disabled.' };
   return { allowed: true };
 }
 

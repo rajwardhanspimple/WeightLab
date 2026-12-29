@@ -11477,8 +11477,8 @@
         {
           "path": "src/core/moexCodec.ts",
           "mode": "100644",
-          "size": 119665,
-          "sha": "e919b8c20053e03e5c0c215e2e875c6611fa7454"
+          "size": 102042,
+          "sha": "c0c48861c4020f9b3f277bd252bc0a6beb7cceb8"
         }
       ]
     },
@@ -12174,8 +12174,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 181924,
-          "sha": "7f22c143af9049c07a2d587a7f6080b959a7329f"
+          "size": 181619,
+          "sha": "397259e71096bdf6983c4e57a540a3904b429b19"
         }
       ]
     },

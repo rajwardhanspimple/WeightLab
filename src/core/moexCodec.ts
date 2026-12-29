@@ -709,11 +709,17 @@ const VALID_LAYOUT_STANDARDS = new Set<string>([
   'dense_virtual_cluster',
 ]);
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const isSha = (v: unknown): v is string => typeof v === 'string' && SHA256_HEX_RE.test(v);
+const moexErr = (msg: string): never => {
+  throw new Error(`Invalid .moex file: ${msg}`);
+};
 
 /**
  * Detects the canonical GGUF or SafeTensors MoE tensor layout & indexing convention
  * of a loaded model for lossless extraction provenance.
  */
+const bytesToHex = (u: Uint8Array) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
+
 export function detectSourceTensorLayoutStandard(
   model: UnifiedModel,
   moeArch?: MoEArchitectureInfo | null,
@@ -724,177 +730,70 @@ export function detectSourceTensorLayoutStandard(
 } {
   const names = model.tensors.map((t) => t.name.toLowerCase());
   const isGguf = model.format === 'gguf';
+  const has = (sub: string) => names.some((n) => n.includes(sub));
+  const mk = (standard: MoESourceLayoutStandard, gateTensorPattern: string, expertTensorPattern: string) => ({
+    standard,
+    gateTensorPattern,
+    expertTensorPattern,
+  });
 
-  if (isGguf && names.some((n) => n.includes('ffn_gate_up_exps'))) {
-    return {
-      standard: 'gguf_fused_gate_up_3d',
-      gateTensorPattern: 'blk.{N}.ffn_gate_inp.weight',
-      expertTensorPattern: 'blk.{N}.ffn_gate_up_exps.weight + blk.{N}.ffn_down_exps.weight',
-    };
+  if (isGguf && has('ffn_gate_up_exps')) {
+    return mk('gguf_fused_gate_up_3d', 'blk.{N}.ffn_gate_inp.weight', 'blk.{N}.ffn_gate_up_exps.weight + blk.{N}.ffn_down_exps.weight');
   }
-  if (isGguf && (moeArch?.layers.length || names.some((n) => n.includes('ffn_gate_exps')))) {
-    return {
-      standard: 'gguf_packed_3d',
-      gateTensorPattern: 'blk.{N}.ffn_gate_inp.weight',
-      expertTensorPattern: 'blk.{N}.ffn_{gate,up,down}_exps.weight',
-    };
+  if (isGguf && (moeArch?.layers.length || has('ffn_gate_exps'))) {
+    return mk('gguf_packed_3d', 'blk.{N}.ffn_gate_inp.weight', 'blk.{N}.ffn_{gate,up,down}_exps.weight');
   }
-  if (names.some((n) => n.includes('block_sparse_moe.experts.'))) {
-    return {
-      standard: 'safetensors_unstacked_mixtral',
-      gateTensorPattern: 'model.layers.{i}.block_sparse_moe.gate.weight',
-      expertTensorPattern: 'model.layers.{i}.block_sparse_moe.experts.{j}.{w1,w3,w2}.weight',
-    };
+  if (has('block_sparse_moe.experts.')) {
+    return mk('safetensors_unstacked_mixtral', 'model.layers.{i}.block_sparse_moe.gate.weight', 'model.layers.{i}.block_sparse_moe.experts.{j}.{w1,w3,w2}.weight');
   }
-  if (
-    names.some((n) => n.includes('shared_experts.') || n.includes('e_score_correction_bias'))
-  ) {
-    return {
-      standard: 'safetensors_unstacked_deepseek',
-      gateTensorPattern: 'model.layers.{i}.mlp.gate.weight (+ e_score_correction_bias)',
-      expertTensorPattern: 'model.layers.{i}.mlp.experts.{j}.{gate_proj,up_proj,down_proj}.weight',
-    };
+  if (has('shared_experts.') || has('e_score_correction_bias')) {
+    return mk('safetensors_unstacked_deepseek', 'model.layers.{i}.mlp.gate.weight (+ e_score_correction_bias)', 'model.layers.{i}.mlp.experts.{j}.{gate_proj,up_proj,down_proj}.weight');
   }
   if (names.some((n) => n.includes('mlp.experts.') && n.includes('gate_proj'))) {
-    return {
-      standard: 'safetensors_unstacked_qwen',
-      gateTensorPattern: 'model.layers.{i}.mlp.gate.weight',
-      expertTensorPattern: 'model.layers.{i}.mlp.experts.{j}.{gate_proj,up_proj,down_proj}.weight',
-    };
+    return mk('safetensors_unstacked_qwen', 'model.layers.{i}.mlp.gate.weight', 'model.layers.{i}.mlp.experts.{j}.{gate_proj,up_proj,down_proj}.weight');
   }
-  if (names.some((n) => n.includes('experts.gate_up_proj'))) {
-    return {
-      standard: 'safetensors_fused_3d',
-      gateTensorPattern: 'model.layers.{i}.feed_forward.router.weight',
-      expertTensorPattern: 'model.layers.{i}.feed_forward.experts.{gate_up_proj,down_proj}',
-    };
+  if (has('experts.gate_up_proj')) {
+    return mk('safetensors_fused_3d', 'model.layers.{i}.feed_forward.router.weight', 'model.layers.{i}.feed_forward.experts.{gate_up_proj,down_proj}');
   }
-  return {
-    standard: 'dense_virtual_cluster',
-    gateTensorPattern: 'virtual_swiglu_cluster_partition',
-    expertTensorPattern: isGguf
+  return mk(
+    'dense_virtual_cluster',
+    'virtual_swiglu_cluster_partition',
+    isGguf
       ? 'blk.{N}.ffn_{gate,up,down}.weight (virtual cluster slices)'
       : 'model.layers.{i}.mlp.{gate_proj,up_proj,down_proj}.weight (virtual cluster slices)',
-  };
+  );
 }
 
 const VALID_SOURCE_FORMATS = new Set(['gguf', 'safetensors', 'onnx', 'npy', 'wmap', 'moex']);
 const VALID_ROUTING_MECHANISMS = new Set([
-  'softmax_all',
-  'topk_softmax',
-  'topk_sigmoid',
-  'expert_choice_topk',
-  'soft_slot_ot',
-  'dirichlet_gumbel',
-  'fine_grained_shared',
-  'mod_token_skip',
-  'hierarchical_task_token',
-  'modality_aware',
+  'softmax_all', 'topk_softmax', 'topk_sigmoid', 'expert_choice_topk', 'soft_slot_ot',
+  'dirichlet_gumbel', 'fine_grained_shared', 'mod_token_skip', 'hierarchical_task_token', 'modality_aware',
 ]);
 const VALID_TENSOR_ROLES = new Set([
-  'ffn_gate',
-  'ffn_up',
-  'ffn_down',
-  'ffn_gate_up_fused',
-  'router_row',
-  'router_bias',
-  'shared_gate',
-  'shared_up',
-  'shared_down',
-  'shared_router_gate',
-  'lora_a',
-  'lora_b',
-  'mod_router_row',
-  'modality_proj',
-  'bias',
-  'scale',
-  'quant_scale_sidecar',
-  'soft_slot_phi',
-  'hierarchical_coarse_router',
+  'ffn_gate', 'ffn_up', 'ffn_down', 'ffn_gate_up_fused', 'router_row', 'router_bias',
+  'shared_gate', 'shared_up', 'shared_down', 'shared_router_gate', 'lora_a', 'lora_b',
+  'mod_router_row', 'modality_proj', 'bias', 'scale', 'quant_scale_sidecar', 'soft_slot_phi', 'hierarchical_coarse_router',
 ]);
-
-const ROOT_ALLOWED_KEYS = new Set([
-  'format',
-  'specVersion',
-  'expxSchemaProfile',
-  'fileExtension',
-  'losslessGuarantee',
-  'alignmentBytes',
-  'createdAt',
-  'sourceModel',
-  'moeFamily',
-  'familyConfig',
-  'experts',
-  'integrity',
-  'researchCitations',
-]);
-const SOURCE_MODEL_ALLOWED_KEYS = new Set([
-  'fileName',
-  'format',
-  'arch',
-  'totalParams',
-  'layerCount',
-  'hiddenDim',
-  'ffnDim',
-  'sourceLayoutStandard',
-  'gateTensorPattern',
-  'expertTensorPattern',
-]);
-const EXPERT_ALLOWED_KEYS = new Set([
-  'layerIndex',
-  'expertIndex',
-  'label',
-  'isSharedExpert',
-  'isDenseVirtualCluster',
-  'modifiedFromBase',
+const ROOT_ALLOWED_KEYS = new Set<string>([...MOEX_EXPX_JSON_SCHEMA.required, 'researchCitations']);
+const SOURCE_MODEL_ALLOWED_KEYS = new Set<string>(MOEX_EXPX_JSON_SCHEMA.properties.sourceModel.required);
+const EXPERT_ALLOWED_KEYS = new Set<string>([
+  ...MOEX_EXPX_JSON_SCHEMA.properties.experts.items.required,
   'statusNote',
   'routerSaliency',
-  'sourceDtype',
-  'tensors',
 ]);
 const TENSOR_ALLOWED_KEYS = new Set([
-  'id',
-  'role',
-  'sourceTensorName',
-  'dtype',
-  'ggmlTypeId',
-  'encoding',
-  'scaleTensorId',
-  'logicalShape',
-  'ggufNe',
-  'blockElements',
-  'bytesPerBlock',
-  'payloadOffset',
-  'byteLength',
-  'sourceByteOffset',
-  'sha256',
-  'fingerprint',
-  'layoutFingerprint',
+  'id', 'role', 'sourceTensorName', 'dtype', 'ggmlTypeId', 'encoding', 'scaleTensorId',
+  'logicalShape', 'ggufNe', 'blockElements', 'bytesPerBlock', 'payloadOffset', 'byteLength',
+  'sourceByteOffset', 'sha256', 'fingerprint', 'layoutFingerprint',
 ]);
 const LAYOUT_FINGERPRINT_ALLOWED_KEYS = new Set([
-  'tensorName',
-  'archRole',
-  'logicalShape',
-  'storageOrder',
-  'dtype',
-  'quantizationScheme',
-  'blockShape',
-  'scaleLayout',
-  'transposeState',
-  'byteLength',
+  'tensorName', 'archRole', 'logicalShape', 'storageOrder', 'dtype', 'quantizationScheme',
+  'blockShape', 'scaleLayout', 'transposeState', 'byteLength',
 ]);
 const LAYOUT_FINGERPRINT_BLOCK_ALLOWED_KEYS = new Set(['blockElements', 'bytesPerBlock']);
 const VALID_STORAGE_ORDERS = new Set(['row-major', 'gguf-ne', 'column-major']);
 const VALID_TRANSPOSE_STATES = new Set(['none', 'transposed-router', 'gguf-ne-reversed']);
-const INTEGRITY_ALLOWED_KEYS = new Set([
-  'algorithm',
-  'expertCount',
-  'tensorSliceCount',
-  'totalRawTensorBytes',
-  'alignedPayloadBytes',
-  'payloadSha256',
-  'zeroBitLossVerified',
-]);
+const INTEGRITY_ALLOWED_KEYS = new Set<string>(MOEX_EXPX_JSON_SCHEMA.properties.integrity.required);
 const CITATION_ALLOWED_KEYS = new Set(['title', 'authors', 'venue', 'reference']);
 
 /**
@@ -907,8 +806,11 @@ const CITATION_ALLOWED_KEYS = new Set(['title', 'authors', 'venue', 'reference']
 export function validateMoexManifestAgainstExpxSchema(manifest: unknown): MoEXSchemaValidationResult {
   const errors: string[] = [];
   let checkedFields = 0;
+  const isObj = (v: unknown): v is Record<string, unknown> => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const isInt = (v: unknown, min: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min;
+  const isPosIntArr = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 1 && v.every((d) => isInt(d, 1));
 
-  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+  if (!isObj(manifest)) {
     return {
       valid: false,
       schemaId: MOEX_EXPX_SCHEMA_ID,
@@ -918,10 +820,26 @@ export function validateMoexManifestAgainstExpxSchema(manifest: unknown): MoEXSc
     };
   }
 
-  const m = manifest as Record<string, unknown>;
+  const m = manifest;
   const check = (cond: boolean, msg: string) => {
     checkedFields++;
     if (!cond) errors.push(msg);
+  };
+  const reqStr = (o: Record<string, unknown>, k: string, p: string) =>
+    check(typeof o[k] === 'string' && (o[k] as string).length > 0, `${p}.${k} is required.`);
+  const reqInt = (o: Record<string, unknown>, k: string, min: number, p: string) =>
+    check(isInt(o[k], min), `${p}.${k} must be an integer >= ${min}.`);
+  const reqMin = (o: Record<string, unknown>, k: string, min: number, p: string) => {
+    const ok = isInt(o[k], min);
+    check(ok, `${p}.${k} must be >= ${min}.`);
+    return ok;
+  };
+  const reqEnum = (o: Record<string, unknown>, k: string, set: Set<string>, p: string) =>
+    check(typeof o[k] === 'string' && set.has(o[k] as string), `${p}.${k} is invalid ("${String(o[k])}").`);
+  const reqShape = (o: Record<string, unknown>, k: string, p: string) => {
+    const ok = isPosIntArr(o[k]);
+    check(ok, `${p}.${k} must be a non-empty array of positive integers.`);
+    return ok;
   };
   const checkNoExtraKeys = (obj: Record<string, unknown>, allowed: Set<string>, pathLabel: string) => {
     for (const key of Object.keys(obj)) {
@@ -932,260 +850,149 @@ export function validateMoexManifestAgainstExpxSchema(manifest: unknown): MoEXSc
   checkNoExtraKeys(m, ROOT_ALLOWED_KEYS, 'manifest');
   check(m.format === 'MOEX', `format must equal "MOEX" (got ${String(m.format)}).`);
   check(m.specVersion === '1.0', `specVersion must equal "1.0" (got ${String(m.specVersion)}).`);
-  check(
-    m.expxSchemaProfile === MOEX_EXPX_SCHEMA_PROFILE,
-    `expxSchemaProfile must equal "${MOEX_EXPX_SCHEMA_PROFILE}" (got ${String(m.expxSchemaProfile)}).`,
-  );
-  check(
-    m.fileExtension === '.moex',
-    `fileExtension must equal ".moex" only — standalone .expx containers are disallowed (got ${String(m.fileExtension)}).`,
-  );
-  check(
-    m.losslessGuarantee === 'bit_exact_raw_bytes',
-    `losslessGuarantee must equal "bit_exact_raw_bytes" (got ${String(m.losslessGuarantee)}).`,
-  );
+  check(m.expxSchemaProfile === MOEX_EXPX_SCHEMA_PROFILE, `expxSchemaProfile must equal "${MOEX_EXPX_SCHEMA_PROFILE}" (got ${String(m.expxSchemaProfile)}).`);
+  check(m.fileExtension === '.moex', `fileExtension must equal ".moex" only — standalone .expx containers are disallowed (got ${String(m.fileExtension)}).`);
+  check(m.losslessGuarantee === 'bit_exact_raw_bytes', `losslessGuarantee must equal "bit_exact_raw_bytes" (got ${String(m.losslessGuarantee)}).`);
   check(m.alignmentBytes === MOEX_ALIGNMENT, `alignmentBytes must equal ${MOEX_ALIGNMENT}.`);
   check(typeof m.createdAt === 'string' && !Number.isNaN(Date.parse(m.createdAt)), 'createdAt must be an ISO-8601 timestamp.');
   check(typeof m.moeFamily === 'string' && VALID_MOE_FAMILIES.has(m.moeFamily), `Invalid moeFamily "${String(m.moeFamily)}".`);
 
-  // SourceModelHeader
-  const sm = m.sourceModel as Record<string, unknown> | undefined;
-  check(Boolean(sm && typeof sm === 'object' && !Array.isArray(sm)), 'sourceModel header is required.');
-  if (sm && typeof sm === 'object' && !Array.isArray(sm)) {
+  const sm = m.sourceModel;
+  check(isObj(sm), 'sourceModel header is required.');
+  if (isObj(sm)) {
     checkNoExtraKeys(sm, SOURCE_MODEL_ALLOWED_KEYS, 'sourceModel');
-    check(typeof sm.fileName === 'string' && sm.fileName.length > 0, 'sourceModel.fileName is required.');
-    check(
-      typeof sm.format === 'string' && VALID_SOURCE_FORMATS.has(sm.format),
-      `sourceModel.format must be a valid format enum (got "${String(sm.format)}").`,
-    );
-    check(typeof sm.arch === 'string' && sm.arch.length > 0, 'sourceModel.arch is required.');
-    check(typeof sm.totalParams === 'number' && Number.isInteger(sm.totalParams) && sm.totalParams >= 0, 'sourceModel.totalParams must be an integer >= 0.');
-    check(typeof sm.layerCount === 'number' && Number.isInteger(sm.layerCount) && sm.layerCount >= 1, 'sourceModel.layerCount must be an integer >= 1.');
-    check(typeof sm.hiddenDim === 'number' && Number.isInteger(sm.hiddenDim) && sm.hiddenDim >= 1, 'sourceModel.hiddenDim must be an integer >= 1.');
-    check(typeof sm.ffnDim === 'number' && Number.isInteger(sm.ffnDim) && sm.ffnDim >= 1, 'sourceModel.ffnDim must be an integer >= 1.');
-    check(
-      typeof sm.sourceLayoutStandard === 'string' && VALID_LAYOUT_STANDARDS.has(sm.sourceLayoutStandard),
-      `sourceModel.sourceLayoutStandard is invalid ("${String(sm.sourceLayoutStandard)}").`,
-    );
-    check(typeof sm.gateTensorPattern === 'string' && sm.gateTensorPattern.length > 0, 'sourceModel.gateTensorPattern is required.');
-    check(typeof sm.expertTensorPattern === 'string' && sm.expertTensorPattern.length > 0, 'sourceModel.expertTensorPattern is required.');
+    reqStr(sm, 'fileName', 'sourceModel');
+    reqEnum(sm, 'format', VALID_SOURCE_FORMATS, 'sourceModel');
+    reqStr(sm, 'arch', 'sourceModel');
+    reqInt(sm, 'totalParams', 0, 'sourceModel');
+    for (const k of ['layerCount', 'hiddenDim', 'ffnDim']) reqInt(sm, k, 1, 'sourceModel');
+    reqEnum(sm, 'sourceLayoutStandard', VALID_LAYOUT_STANDARDS, 'sourceModel');
+    reqStr(sm, 'gateTensorPattern', 'sourceModel');
+    reqStr(sm, 'expertTensorPattern', 'sourceModel');
   }
 
-  // FamilyConfig (additionalProperties: true per schema, but required fields + enum validated)
-  const fc = m.familyConfig as Record<string, unknown> | undefined;
-  check(Boolean(fc && typeof fc === 'object' && !Array.isArray(fc)), 'familyConfig is required.');
-  if (fc && typeof fc === 'object' && !Array.isArray(fc)) {
-    check(
-      typeof fc.routingMechanism === 'string' && VALID_ROUTING_MECHANISMS.has(fc.routingMechanism),
-      `familyConfig.routingMechanism is invalid ("${String(fc.routingMechanism)}").`,
-    );
-    check(typeof fc.topK === 'number' && Number.isInteger(fc.topK) && fc.topK >= 1, 'familyConfig.topK must be an integer >= 1.');
-    check(typeof fc.totalExpertsPerLayer === 'number' && Number.isInteger(fc.totalExpertsPerLayer) && fc.totalExpertsPerLayer >= 1, 'familyConfig.totalExpertsPerLayer must be an integer >= 1.');
+  const fc = m.familyConfig;
+  check(isObj(fc), 'familyConfig is required.');
+  if (isObj(fc)) {
+    reqEnum(fc, 'routingMechanism', VALID_ROUTING_MECHANISMS, 'familyConfig');
+    reqInt(fc, 'topK', 1, 'familyConfig');
+    reqInt(fc, 'totalExpertsPerLayer', 1, 'familyConfig');
   }
 
-  // Optional researchCitations
   if (m.researchCitations !== undefined) {
     check(Array.isArray(m.researchCitations), 'researchCitations must be an array.');
     if (Array.isArray(m.researchCitations)) {
       for (let c = 0; c < m.researchCitations.length; c++) {
-        const cit = m.researchCitations[c] as Record<string, unknown>;
-        check(Boolean(cit && typeof cit === 'object' && !Array.isArray(cit)), `researchCitations[${c}] must be an object.`);
-        if (cit && typeof cit === 'object' && !Array.isArray(cit)) {
-          checkNoExtraKeys(cit, CITATION_ALLOWED_KEYS, `researchCitations[${c}]`);
-          check(typeof cit.title === 'string' && cit.title.length >= 1, `researchCitations[${c}].title is required.`);
-          check(typeof cit.authors === 'string' && cit.authors.length >= 1, `researchCitations[${c}].authors is required.`);
-          check(typeof cit.venue === 'string' && cit.venue.length >= 1, `researchCitations[${c}].venue is required.`);
-          check(typeof cit.reference === 'string' && cit.reference.length >= 1, `researchCitations[${c}].reference is required.`);
+        const cit = m.researchCitations[c];
+        const cp = `researchCitations[${c}]`;
+        check(isObj(cit), `${cp} must be an object.`);
+        if (isObj(cit)) {
+          checkNoExtraKeys(cit, CITATION_ALLOWED_KEYS, cp);
+          for (const k of ['title', 'authors', 'venue', 'reference']) reqStr(cit, k, cp);
         }
       }
     }
   }
 
-  // Experts & Tensor Blobs
   const experts = m.experts;
   check(Array.isArray(experts) && experts.length >= 1, 'experts array must contain at least 1 extracted expert.');
   let countedTensors = 0;
   if (Array.isArray(experts)) {
     for (let i = 0; i < experts.length; i++) {
-      const exp = experts[i] as Record<string, unknown>;
-      check(Boolean(exp && typeof exp === 'object' && !Array.isArray(exp)), `experts[${i}] must be an object.`);
-      if (!exp || typeof exp !== 'object' || Array.isArray(exp)) continue;
-      checkNoExtraKeys(exp, EXPERT_ALLOWED_KEYS, `experts[${i}]`);
-      check(typeof exp.layerIndex === 'number' && Number.isInteger(exp.layerIndex) && exp.layerIndex >= 0, `experts[${i}].layerIndex must be an integer >= 0.`);
-      check(typeof exp.expertIndex === 'number' && Number.isInteger(exp.expertIndex) && exp.expertIndex >= 0, `experts[${i}].expertIndex must be an integer >= 0.`);
-      check(typeof exp.label === 'string' && exp.label.length > 0, `experts[${i}].label is required.`);
-      check(typeof exp.isSharedExpert === 'boolean', `experts[${i}].isSharedExpert must be boolean.`);
-      check(typeof exp.isDenseVirtualCluster === 'boolean', `experts[${i}].isDenseVirtualCluster must be boolean.`);
-      check(typeof exp.modifiedFromBase === 'boolean', `experts[${i}].modifiedFromBase must be boolean.`);
-      if (exp.statusNote !== undefined) {
-        check(typeof exp.statusNote === 'string', `experts[${i}].statusNote must be a string.`);
+      const exp = experts[i];
+      const ep = `experts[${i}]`;
+      check(isObj(exp), `${ep} must be an object.`);
+      if (!isObj(exp)) continue;
+      checkNoExtraKeys(exp, EXPERT_ALLOWED_KEYS, ep);
+      reqInt(exp, 'layerIndex', 0, ep);
+      reqInt(exp, 'expertIndex', 0, ep);
+      reqStr(exp, 'label', ep);
+      for (const k of ['isSharedExpert', 'isDenseVirtualCluster', 'modifiedFromBase']) {
+        check(typeof exp[k] === 'boolean', `${ep}.${k} must be boolean.`);
       }
-      if (exp.routerSaliency !== undefined) {
-        check(typeof exp.routerSaliency === 'number' && Number.isFinite(exp.routerSaliency), `experts[${i}].routerSaliency must be a finite number.`);
-      }
-      check(typeof exp.sourceDtype === 'string' && exp.sourceDtype.length > 0, `experts[${i}].sourceDtype is required.`);
+      if (exp.statusNote !== undefined) check(typeof exp.statusNote === 'string', `${ep}.statusNote must be a string.`);
+      if (exp.routerSaliency !== undefined) check(typeof exp.routerSaliency === 'number' && Number.isFinite(exp.routerSaliency), `${ep}.routerSaliency must be a finite number.`);
+      reqStr(exp, 'sourceDtype', ep);
       const tensors = exp.tensors;
-      check(Array.isArray(tensors) && tensors.length >= 1, `experts[${i}].tensors must have >= 1 tensor blob.`);
+      check(Array.isArray(tensors) && tensors.length >= 1, `${ep}.tensors must have >= 1 tensor blob.`);
       if (Array.isArray(tensors)) {
         for (let j = 0; j < tensors.length; j++) {
-          const t = tensors[j] as Record<string, unknown>;
+          const t = tensors[j];
+          const tp = `${ep}.tensors[${j}]`;
           countedTensors++;
-          check(Boolean(t && typeof t === 'object' && !Array.isArray(t)), `experts[${i}].tensors[${j}] must be an object.`);
-          if (!t || typeof t !== 'object' || Array.isArray(t)) continue;
-          checkNoExtraKeys(t, TENSOR_ALLOWED_KEYS, `experts[${i}].tensors[${j}]`);
-          check(typeof t.id === 'string' && t.id.length > 0, `experts[${i}].tensors[${j}].id is required.`);
-          check(
-            typeof t.role === 'string' && VALID_TENSOR_ROLES.has(t.role),
-            `experts[${i}].tensors[${j}].role "${String(t.role)}" is not in the MOEX schema enum.`,
-          );
-          check(typeof t.sourceTensorName === 'string' && t.sourceTensorName.length > 0, `experts[${i}].tensors[${j}].sourceTensorName is required.`);
-          check(typeof t.dtype === 'string' && t.dtype.length > 0, `experts[${i}].tensors[${j}].dtype is required.`);
-          if (t.ggmlTypeId !== undefined) {
-            check(typeof t.ggmlTypeId === 'number' && Number.isInteger(t.ggmlTypeId) && t.ggmlTypeId >= 0, `experts[${i}].tensors[${j}].ggmlTypeId must be an integer >= 0.`);
-          }
-          if (t.encoding !== undefined) {
-            check(
-              t.encoding === 'raw_quantized_exact',
-              `experts[${i}].tensors[${j}].encoding must equal "raw_quantized_exact" (got "${String(t.encoding)}").`,
-            );
-          }
-          if (t.scaleTensorId !== undefined) {
-            check(
-              typeof t.scaleTensorId === 'string' && t.scaleTensorId.length >= 1,
-              `experts[${i}].tensors[${j}].scaleTensorId must be a non-empty string.`,
-            );
-          }
-          const shapeValid =
-            Array.isArray(t.logicalShape) &&
-            t.logicalShape.length >= 1 &&
-            t.logicalShape.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 1);
-          check(shapeValid, `experts[${i}].tensors[${j}].logicalShape must be a non-empty array of positive integers.`);
-          const ggufNeValid =
-            Array.isArray(t.ggufNe) &&
-            t.ggufNe.length >= 1 &&
-            t.ggufNe.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 1);
-          check(ggufNeValid, `experts[${i}].tensors[${j}].ggufNe must be a non-empty array of positive integers.`);
+          check(isObj(t), `${tp} must be an object.`);
+          if (!isObj(t)) continue;
+          checkNoExtraKeys(t, TENSOR_ALLOWED_KEYS, tp);
+          reqStr(t, 'id', tp);
+          check(typeof t.role === 'string' && VALID_TENSOR_ROLES.has(t.role), `${tp}.role "${String(t.role)}" is not in the MOEX schema enum.`);
+          reqStr(t, 'sourceTensorName', tp);
+          reqStr(t, 'dtype', tp);
+          if (t.ggmlTypeId !== undefined) reqInt(t, 'ggmlTypeId', 0, tp);
+          if (t.encoding !== undefined) check(t.encoding === 'raw_quantized_exact', `${tp}.encoding must equal "raw_quantized_exact" (got "${String(t.encoding)}").`);
+          if (t.scaleTensorId !== undefined) check(typeof t.scaleTensorId === 'string' && t.scaleTensorId.length >= 1, `${tp}.scaleTensorId must be a non-empty string.`);
+          const shapeValid = reqShape(t, 'logicalShape', tp);
+          const ggufNeValid = reqShape(t, 'ggufNe', tp);
           if (shapeValid && ggufNeValid) {
             const ls = t.logicalShape as number[];
             const gn = t.ggufNe as number[];
-            const reverseMatches =
-              ls.length === gn.length && ls.every((d, idx) => d === gn[gn.length - 1 - idx]);
-            check(reverseMatches, `experts[${i}].tensors[${j}].ggufNe must be the reverse of logicalShape.`);
+            check(ls.length === gn.length && ls.every((d, idx) => d === gn[gn.length - 1 - idx]), `${tp}.ggufNe must be the reverse of logicalShape.`);
           }
-          const blockElemsValid = typeof t.blockElements === 'number' && Number.isInteger(t.blockElements) && t.blockElements >= 1;
-          const bytesPerBlockValid = typeof t.bytesPerBlock === 'number' && Number.isInteger(t.bytesPerBlock) && t.bytesPerBlock >= 1;
-          check(blockElemsValid, `experts[${i}].tensors[${j}].blockElements must be >= 1.`);
-          check(bytesPerBlockValid, `experts[${i}].tensors[${j}].bytesPerBlock must be >= 1.`);
-          check(typeof t.sourceByteOffset === 'number' && Number.isInteger(t.sourceByteOffset) && t.sourceByteOffset >= 0, `experts[${i}].tensors[${j}].sourceByteOffset must be >= 0.`);
-          check(typeof t.payloadOffset === 'number' && Number.isInteger(t.payloadOffset) && t.payloadOffset >= 0 && t.payloadOffset % MOEX_ALIGNMENT === 0,
-            `experts[${i}].tensors[${j}].payloadOffset must be 64-byte aligned.`);
-          check(typeof t.byteLength === 'number' && Number.isInteger(t.byteLength) && t.byteLength >= 1, `experts[${i}].tensors[${j}].byteLength must be >= 1.`);
+          const blockElemsValid = reqMin(t, 'blockElements', 1, tp);
+          const bytesPerBlockValid = reqMin(t, 'bytesPerBlock', 1, tp);
+          reqMin(t, 'sourceByteOffset', 0, tp);
+          check(isInt(t.payloadOffset, 0) && (t.payloadOffset as number) % MOEX_ALIGNMENT === 0, `${tp}.payloadOffset must be 64-byte aligned.`);
+          reqMin(t, 'byteLength', 1, tp);
           if (shapeValid && blockElemsValid && bytesPerBlockValid && typeof t.byteLength === 'number') {
-            const expectedBytes =
-              Math.ceil(computeElementCount(t.logicalShape as number[]) / (t.blockElements as number)) *
-              (t.bytesPerBlock as number);
-            check(
-              t.byteLength === expectedBytes,
-              `experts[${i}].tensors[${j}].byteLength (${t.byteLength}) does not match shape/block byte length (${expectedBytes}).`,
-            );
+            const expectedBytes = Math.ceil(computeElementCount(t.logicalShape as number[]) / (t.blockElements as number)) * (t.bytesPerBlock as number);
+            check(t.byteLength === expectedBytes, `${tp}.byteLength (${t.byteLength}) does not match shape/block byte length (${expectedBytes}).`);
           }
-          check(typeof t.sha256 === 'string' && SHA256_HEX_RE.test(t.sha256),
-            `experts[${i}].tensors[${j}].sha256 must be a 64-hex SHA-256 digest.`);
-          // Optional layout fingerprint: 64-hex layoutDigest + logical fields,
-          // recomputable from the stored fields alone (no payload bytes needed).
+          check(isSha(t.sha256), `${tp}.sha256 must be a 64-hex SHA-256 digest.`);
           if (t.fingerprint !== undefined) {
-            check(
-              typeof t.fingerprint === 'string' && SHA256_HEX_RE.test(t.fingerprint),
-              `experts[${i}].tensors[${j}].fingerprint must be a 64-hex layout digest.`,
-            );
+            check(isSha(t.fingerprint), `${tp}.fingerprint must be a 64-hex layout digest.`);
           }
           if (t.layoutFingerprint !== undefined) {
-            const lf = t.layoutFingerprint as Record<string, unknown>;
-            const lfPath = `experts[${i}].tensors[${j}].layoutFingerprint`;
-            check(
-              Boolean(lf && typeof lf === 'object' && !Array.isArray(lf)),
-              `${lfPath} must be an object.`,
-            );
-            if (lf && typeof lf === 'object' && !Array.isArray(lf)) {
+            const lf = t.layoutFingerprint;
+            const lfPath = `${tp}.layoutFingerprint`;
+            check(isObj(lf), `${lfPath} must be an object.`);
+            if (isObj(lf)) {
               checkNoExtraKeys(lf, LAYOUT_FINGERPRINT_ALLOWED_KEYS, lfPath);
-              check(typeof lf.tensorName === 'string' && lf.tensorName.length > 0, `${lfPath}.tensorName is required.`);
-              check(typeof lf.archRole === 'string' && lf.archRole.length > 0, `${lfPath}.archRole is required.`);
-              const lfShapeValid =
-                Array.isArray(lf.logicalShape) &&
-                lf.logicalShape.length >= 1 &&
-                lf.logicalShape.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 1);
-              check(lfShapeValid, `${lfPath}.logicalShape must be a non-empty array of positive integers.`);
-              check(
-                typeof lf.storageOrder === 'string' && VALID_STORAGE_ORDERS.has(lf.storageOrder),
-                `${lfPath}.storageOrder is invalid ("${String(lf.storageOrder)}").`,
-              );
-              check(typeof lf.dtype === 'string' && lf.dtype.length > 0, `${lfPath}.dtype is required.`);
-              check(
-                typeof lf.quantizationScheme === 'string' && lf.quantizationScheme.length > 0,
-                `${lfPath}.quantizationScheme is required.`,
-              );
-              const lfBlock = lf.blockShape as Record<string, unknown> | undefined;
-              check(
-                Boolean(lfBlock && typeof lfBlock === 'object' && !Array.isArray(lfBlock)),
-                `${lfPath}.blockShape is required.`,
-              );
-              if (lfBlock && typeof lfBlock === 'object' && !Array.isArray(lfBlock)) {
-                checkNoExtraKeys(lfBlock, LAYOUT_FINGERPRINT_BLOCK_ALLOWED_KEYS, `${lfPath}.blockShape`);
-                check(
-                  typeof lfBlock.blockElements === 'number' && Number.isInteger(lfBlock.blockElements) && lfBlock.blockElements >= 1,
-                  `${lfPath}.blockShape.blockElements must be >= 1.`,
-                );
-                check(
-                  typeof lfBlock.bytesPerBlock === 'number' && Number.isInteger(lfBlock.bytesPerBlock) && lfBlock.bytesPerBlock >= 1,
-                  `${lfPath}.blockShape.bytesPerBlock must be >= 1.`,
-                );
+              reqStr(lf, 'tensorName', lfPath);
+              reqStr(lf, 'archRole', lfPath);
+              const lfShapeValid = reqShape(lf, 'logicalShape', lfPath);
+              reqEnum(lf, 'storageOrder', VALID_STORAGE_ORDERS, lfPath);
+              reqStr(lf, 'dtype', lfPath);
+              reqStr(lf, 'quantizationScheme', lfPath);
+              const lfBlock = lf.blockShape;
+              check(isObj(lfBlock), `${lfPath}.blockShape is required.`);
+              if (isObj(lfBlock)) {
+                const lfBlockPath = `${lfPath}.blockShape`;
+                checkNoExtraKeys(lfBlock, LAYOUT_FINGERPRINT_BLOCK_ALLOWED_KEYS, lfBlockPath);
+                reqMin(lfBlock, 'blockElements', 1, lfBlockPath);
+                reqMin(lfBlock, 'bytesPerBlock', 1, lfBlockPath);
               }
-              check(
-                lf.scaleLayout === null || (typeof lf.scaleLayout === 'string' && lf.scaleLayout.length > 0),
-                `${lfPath}.scaleLayout must be a non-empty string or null.`,
-              );
-              check(
-                typeof lf.transposeState === 'string' && VALID_TRANSPOSE_STATES.has(lf.transposeState),
-                `${lfPath}.transposeState is invalid ("${String(lf.transposeState)}").`,
-              );
-              check(
-                typeof lf.byteLength === 'number' && Number.isInteger(lf.byteLength) && lf.byteLength >= 1,
-                `${lfPath}.byteLength must be >= 1.`,
-              );
-              // Cross-field consistency with the enclosing tensor entry.
+              check(lf.scaleLayout === null || (typeof lf.scaleLayout === 'string' && lf.scaleLayout.length > 0), `${lfPath}.scaleLayout must be a non-empty string or null.`);
+              reqEnum(lf, 'transposeState', VALID_TRANSPOSE_STATES, lfPath);
+              reqMin(lf, 'byteLength', 1, lfPath);
               if (lfShapeValid && shapeValid) {
-                check(
-                  JSON.stringify(lf.logicalShape) === JSON.stringify(t.logicalShape),
-                  `${lfPath}.logicalShape must match the tensor logicalShape.`,
-                );
+                check(JSON.stringify(lf.logicalShape) === JSON.stringify(t.logicalShape), `${lfPath}.logicalShape must match the tensor logicalShape.`);
               }
               if (typeof lf.dtype === 'string' && typeof t.dtype === 'string') {
-                check(
-                  lf.dtype.toUpperCase() === t.dtype.toUpperCase(),
-                  `${lfPath}.dtype must match the tensor dtype.`,
-                );
+                check(lf.dtype.toUpperCase() === t.dtype.toUpperCase(), `${lfPath}.dtype must match the tensor dtype.`);
               }
-              if (blockElemsValid && bytesPerBlockValid && lfBlock && typeof lfBlock === 'object' && !Array.isArray(lfBlock)) {
-                check(
-                  lfBlock.blockElements === t.blockElements && lfBlock.bytesPerBlock === t.bytesPerBlock,
-                  `${lfPath}.blockShape must match the tensor blockElements/bytesPerBlock.`,
-                );
+              if (blockElemsValid && bytesPerBlockValid && isObj(lfBlock)) {
+                check(lfBlock.blockElements === t.blockElements && lfBlock.bytesPerBlock === t.bytesPerBlock, `${lfPath}.blockShape must match the tensor blockElements/bytesPerBlock.`);
               }
               if (typeof lf.byteLength === 'number' && typeof t.byteLength === 'number') {
                 check(lf.byteLength === t.byteLength, `${lfPath}.byteLength must match the tensor byteLength.`);
               }
-              // Payload-free recomputation of the layout digest from stored fields.
-              if (typeof t.fingerprint === 'string' && SHA256_HEX_RE.test(t.fingerprint)) {
+              if (isSha(t.fingerprint)) {
                 let recomputed = '';
                 try {
                   recomputed = computeLayoutDigestHex(lf as unknown as LogicalTensorFingerprint);
                 } catch {
                   recomputed = '';
                 }
-                check(
-                  recomputed === t.fingerprint,
-                  `experts[${i}].tensors[${j}].fingerprint (${t.fingerprint}) does not match recomputed layoutDigest (${recomputed || 'uncomputable'}).`,
-                );
+                check(recomputed === t.fingerprint, `${tp}.fingerprint (${t.fingerprint}) does not match recomputed layoutDigest (${recomputed || 'uncomputable'}).`);
               }
             }
           }
@@ -1194,20 +1001,16 @@ export function validateMoexManifestAgainstExpxSchema(manifest: unknown): MoEXSc
     }
   }
 
-  // Integrity Checksum Header
-  const integ = m.integrity as Record<string, unknown> | undefined;
-  check(Boolean(integ && typeof integ === 'object' && !Array.isArray(integ)), 'integrity header is required.');
-  if (integ && typeof integ === 'object' && !Array.isArray(integ)) {
+  const integ = m.integrity;
+  check(isObj(integ), 'integrity header is required.');
+  if (isObj(integ)) {
     checkNoExtraKeys(integ, INTEGRITY_ALLOWED_KEYS, 'integrity');
     check(integ.algorithm === 'SHA-256', `integrity.algorithm must be "SHA-256" (got ${String(integ.algorithm)}).`);
-    check(typeof integ.expertCount === 'number' && Number.isInteger(integ.expertCount) && Array.isArray(experts) && integ.expertCount === experts.length,
-      `integrity.expertCount (${String(integ.expertCount)}) must match actual expert count.`);
-    check(typeof integ.totalRawTensorBytes === 'number' && Number.isInteger(integ.totalRawTensorBytes) && integ.totalRawTensorBytes >= 1,
-      'integrity.totalRawTensorBytes must be an integer >= 1.');
-    check(typeof integ.payloadSha256 === 'string' && SHA256_HEX_RE.test(integ.payloadSha256), 'integrity.payloadSha256 must be a valid 64-hex SHA-256.');
+    check(isInt(integ.expertCount, 0) && Array.isArray(experts) && integ.expertCount === experts.length, `integrity.expertCount (${String(integ.expertCount)}) must match actual expert count.`);
+    reqInt(integ, 'totalRawTensorBytes', 1, 'integrity');
+    check(isSha(integ.payloadSha256), 'integrity.payloadSha256 must be a valid 64-hex SHA-256.');
     check(integ.zeroBitLossVerified === true, 'integrity.zeroBitLossVerified must be true.');
-    check(typeof integ.alignedPayloadBytes === 'number' && Number.isInteger(integ.alignedPayloadBytes) && integ.alignedPayloadBytes >= 64 && integ.alignedPayloadBytes % MOEX_ALIGNMENT === 0,
-      'integrity.alignedPayloadBytes must be a positive multiple of 64.');
+    check(isInt(integ.alignedPayloadBytes, 64) && (integ.alignedPayloadBytes as number) % MOEX_ALIGNMENT === 0, 'integrity.alignedPayloadBytes must be a positive multiple of 64.');
     check(integ.tensorSliceCount === countedTensors, `integrity.tensorSliceCount (${String(integ.tensorSliceCount)}) must match actual tensor count (${countedTensors}).`);
   }
 
@@ -1231,126 +1034,88 @@ export function detectModelMoEFamily(
   const archLower = (model.arch || '').toLowerCase();
   const nameLower = (model.fileName || '').toLowerCase();
   const tensorNames = model.tensors.map((t) => t.name.toLowerCase());
-  const metaMap = new Map<string, string | number | boolean>();
-  for (const m of model.metadata) {
-    if (!m.isDeleted && !Array.isArray(m.value)) {
-      metaMap.set(m.key.toLowerCase(), m.value);
-    }
-  }
-
-  const hasSharedExps = tensorNames.some((n) => n.includes('shexp') || n.includes('shared_expert'));
-  const hasLora = tensorNames.some((n) => n.includes('lora_a') || n.includes('lora_b') || n.includes('hmora'));
-  const hasVision = tensorNames.some(
-    (n) => n.includes('vision') || n.includes('patch_embed') || n.includes('mm_projector') || n.includes('audio'),
-  );
-  const hasMoD = tensorNames.some((n) => n.includes('mod_router') || n.includes('depth_router'));
-
+  const anyName = (...subs: string[]) => tensorNames.some((n) => subs.some((s) => n.includes(s)));
   const totalExperts = moeArch?.expertsPerLayer ?? 32;
   const topK = moeArch?.expertsUsed ?? 8;
+  const res = (
+    family: MoEFamilyId,
+    confidence: 'exact' | 'inferred',
+    reason: string,
+    routingMechanism: MoEXRoutingMechanism,
+    extra: Partial<MoEXFamilyRoutingConfig> = {},
+  ) => ({
+    family,
+    confidence,
+    reason,
+    config: { routingMechanism, topK, totalExpertsPerLayer: totalExperts, ...extra },
+  });
 
-  if (hasSharedExps || archLower.includes('deepseek')) {
-    return {
-      family: 'fine_grained_shared',
-      confidence: 'exact',
-      reason: 'Detected isolated shared expert tensors alongside fine-grained routed experts.',
-      config: {
-        routingMechanism: 'fine_grained_shared',
-        topK,
-        totalExpertsPerLayer: totalExperts,
+  if (anyName('shexp', 'shared_expert') || archLower.includes('deepseek')) {
+    return res(
+      'fine_grained_shared',
+      'exact',
+      'Detected isolated shared expert tensors alongside fine-grained routed experts.',
+      'fine_grained_shared',
+      {
         routerActivation: 'sigmoid',
         renormalizeTopK: true,
         sharedExpertCount: 2,
         fineGrainedSegmentation: Math.max(2, Math.round(totalExperts / 16)),
       },
-    };
+    );
   }
-
-  if (hasLora || archLower.includes('hmora') || nameLower.includes('hmora')) {
-    return {
-      family: 'hierarchical_multilevel',
-      confidence: 'exact',
-      reason: 'Detected hierarchical LoRA/adapter expert weights.',
-      config: {
-        routingMechanism: 'hierarchical_task_token',
-        topK: Math.min(4, topK),
-        totalExpertsPerLayer: totalExperts,
-        hierarchyLevel: 'lora_subexpert',
-        parentClusterId: 0,
-        loraRank: 16,
-        loraAlpha: 32,
-      },
-    };
+  if (anyName('lora_a', 'lora_b', 'hmora') || archLower.includes('hmora') || nameLower.includes('hmora')) {
+    return res(
+      'hierarchical_multilevel',
+      'exact',
+      'Detected hierarchical LoRA/adapter expert weights.',
+      'hierarchical_task_token',
+      { topK: Math.min(4, topK), hierarchyLevel: 'lora_subexpert', parentClusterId: 0, loraRank: 16, loraAlpha: 32 },
+    );
   }
-
-  if (hasMoD || archLower.includes('mod') || nameLower.includes('mixture-of-depths')) {
-    return {
-      family: 'mixture_of_depths',
-      confidence: 'exact',
-      reason: 'Detected token-skip depth routing weights.',
-      config: {
-        routingMechanism: 'mod_token_skip',
-        topK,
-        totalExpertsPerLayer: totalExperts,
-        depthCapacityRatio: 0.5,
-        modCombinedWithMoE: Boolean(moeArch),
-      },
-    };
+  if (anyName('mod_router', 'depth_router') || archLower.includes('mod') || nameLower.includes('mixture-of-depths')) {
+    return res(
+      'mixture_of_depths',
+      'exact',
+      'Detected token-skip depth routing weights.',
+      'mod_token_skip',
+      { depthCapacityRatio: 0.5, modCombinedWithMoE: Boolean(moeArch) },
+    );
   }
-
-  if (hasVision || archLower.includes('llava') || archLower.includes('limoe') || archLower.includes('vit')) {
-    return {
-      family: 'multimodal_structured',
-      confidence: 'inferred',
-      reason: 'Detected vision/multimodal projection tensors alongside feed-forward experts.',
-      config: {
-        routingMechanism: 'modality_aware',
-        topK: Math.min(2, topK),
-        totalExpertsPerLayer: totalExperts,
-        modalityTag: 'cross_modal',
-        modalityRole: 'efficient_engine',
-      },
-    };
+  if (anyName('vision', 'patch_embed', 'mm_projector', 'audio') || /llava|limoe|vit/.test(archLower)) {
+    return res(
+      'multimodal_structured',
+      'inferred',
+      'Detected vision/multimodal projection tensors alongside feed-forward experts.',
+      'modality_aware',
+      { topK: Math.min(2, topK), modalityTag: 'cross_modal', modalityRole: 'efficient_engine' },
+    );
   }
-
-  if (archLower.includes('softmoe') || nameLower.includes('soft') || nameLower.includes('dot-moe') || nameLower.includes('dirmoe')) {
-    return {
-      family: 'soft_differentiable',
-      confidence: 'exact',
-      reason: 'Detected soft/differentiable or optimal-transport routing configuration.',
-      config: {
-        routingMechanism: 'soft_slot_ot',
-        topK,
-        totalExpertsPerLayer: totalExperts,
-        routerActivation: 'sinkhorn',
-        slotsPerExpert: 4,
-        sinkhornIterations: 10,
-        dirichletAlpha: 0.5,
-      },
-    };
+  if (archLower.includes('softmoe') || /soft|dot-moe|dirmoe/.test(nameLower)) {
+    return res(
+      'soft_differentiable',
+      'exact',
+      'Detected soft/differentiable or optimal-transport routing configuration.',
+      'soft_slot_ot',
+      { routerActivation: 'sinkhorn', slotsPerExpert: 4, sinkhornIterations: 10, dirichletAlpha: 0.5 },
+    );
   }
-
   if (archLower.includes('expert_choice') || nameLower.includes('expert-choice')) {
-    return {
-      family: 'expert_choice',
-      confidence: 'exact',
-      reason: 'Detected expert-choice token-selection routing configuration.',
-      config: {
-        routingMechanism: 'expert_choice_topk',
-        topK,
-        totalExpertsPerLayer: totalExperts,
-        capacityFactor: 2.0,
-        auxLoadBalanceLoss: 'none',
-      },
-    };
+    return res(
+      'expert_choice',
+      'exact',
+      'Detected expert-choice token-selection routing configuration.',
+      'expert_choice_topk',
+      { capacityFactor: 2.0, auxLoadBalanceLoss: 'none' },
+    );
   }
-
   if (moeArch && moeArch.expertsPerLayer > 1) {
-    return {
-      family: 'topk_token_choice',
-      confidence: 'exact',
-      reason: `Detected ${moeArch.layerCount}-layer ${moeArch.expertsPerLayer}-expert Top-${moeArch.expertsUsed} token-choice MoE architecture (${model.arch}).`,
-      config: {
-        routingMechanism: 'topk_softmax',
+    return res(
+      'topk_token_choice',
+      'exact',
+      `Detected ${moeArch.layerCount}-layer ${moeArch.expertsPerLayer}-expert Top-${moeArch.expertsUsed} token-choice MoE architecture (${model.arch}).`,
+      'topk_softmax',
+      {
         topK: moeArch.expertsUsed,
         totalExpertsPerLayer: moeArch.expertsPerLayer,
         capacityFactor: 1.25,
@@ -1358,20 +1123,15 @@ export function detectModelMoEFamily(
         routerActivation: 'softmax',
         renormalizeTopK: true,
       },
-    };
+    );
   }
-
-  return {
-    family: 'dense_classical',
-    confidence: 'inferred',
-    reason: `Dense transformer (${model.arch}); virtual SwiGLU neuron clusters can be extracted losslessly into any .moex family.`,
-    config: {
-      routingMechanism: 'softmax_all',
-      topK: 1,
-      totalExpertsPerLayer: 32,
-      routerActivation: 'softmax',
-    },
-  };
+  return res(
+    'dense_classical',
+    'inferred',
+    `Dense transformer (${model.arch}); virtual SwiGLU neuron clusters can be extracted losslessly into any .moex family.`,
+    'softmax_all',
+    { topK: 1, totalExpertsPerLayer: 32, routerActivation: 'softmax' },
+  );
 }
 
 /**
@@ -1564,16 +1324,11 @@ export async function extractExpertsToMoex(params: {
     hiddenDim = layer.expertGateShape[1] ?? 2048;
     ffnDim = layer.expertGateShape[0] ?? 896;
 
-    // Optional shared-expert tensors (e.g., DeepSeekMoE ffn_gate_shexp / shared_expert)
-    const sharedGateTensor = includeSharedSidecar
-      ? model.tensors.find((t) => t.layerIndex === layer.layerIndex && /ffn_gate_shexp|shared_expert.*gate/i.test(t.name))
-      : undefined;
-    const sharedUpTensor = includeSharedSidecar
-      ? model.tensors.find((t) => t.layerIndex === layer.layerIndex && /ffn_up_shexp|shared_expert.*up/i.test(t.name))
-      : undefined;
-    const sharedDownTensor = includeSharedSidecar
-      ? model.tensors.find((t) => t.layerIndex === layer.layerIndex && /ffn_down_shexp|shared_expert.*down/i.test(t.name))
-      : undefined;
+    const findShared = (re: RegExp) =>
+      includeSharedSidecar ? model.tensors.find((t) => t.layerIndex === layer.layerIndex && re.test(t.name)) : undefined;
+    const sharedGateTensor = findShared(/ffn_gate_shexp|shared_expert.*gate/i);
+    const sharedUpTensor = findShared(/ffn_up_shexp|shared_expert.*up/i);
+    const sharedDownTensor = findShared(/ffn_down_shexp|shared_expert.*down/i);
 
     for (const expIdx of uniqueIndices) {
       if (expIdx >= layer.expertCount) continue;
@@ -1585,47 +1340,22 @@ export async function extractExpertsToMoex(params: {
         readExpertProjectionBytes(layer, 'down', expIdx, expertSliceOverlays, layerBinaryOverrides, rawOverlays),
       ]);
 
-      if (gateRes) {
+      for (const [role, res, shape] of [
+        ['ffn_gate', gateRes, layer.expertGateShape],
+        ['ffn_up', upRes, layer.expertUpShape],
+        ['ffn_down', downRes, layer.expertDownShape],
+      ] as const) {
+        if (!res) continue;
         tensors.push(
           await pushRawTensor({
-            id: `blk.${layer.layerIndex}.E${expIdx}.ffn_gate`,
-            role: 'ffn_gate',
-            sourceTensorName: gateRes.tensor.name,
-            dtype: gateRes.tensor.dtype,
-            ggmlTypeId: gateRes.tensor.ggmlTypeId,
-            logicalShape: [...layer.expertGateShape],
-            sourceByteOffset: gateRes.tensor.byteOffset + gateRes.relativeByteOffset,
-            rawBytes: gateRes.rawBytes,
-          }),
-        );
-      }
-
-      if (upRes) {
-        tensors.push(
-          await pushRawTensor({
-            id: `blk.${layer.layerIndex}.E${expIdx}.ffn_up`,
-            role: 'ffn_up',
-            sourceTensorName: upRes.tensor.name,
-            dtype: upRes.tensor.dtype,
-            ggmlTypeId: upRes.tensor.ggmlTypeId,
-            logicalShape: [...layer.expertUpShape],
-            sourceByteOffset: upRes.tensor.byteOffset + upRes.relativeByteOffset,
-            rawBytes: upRes.rawBytes,
-          }),
-        );
-      }
-
-      if (downRes) {
-        tensors.push(
-          await pushRawTensor({
-            id: `blk.${layer.layerIndex}.E${expIdx}.ffn_down`,
-            role: 'ffn_down',
-            sourceTensorName: downRes.tensor.name,
-            dtype: downRes.tensor.dtype,
-            ggmlTypeId: downRes.tensor.ggmlTypeId,
-            logicalShape: [...layer.expertDownShape],
-            sourceByteOffset: downRes.tensor.byteOffset + downRes.relativeByteOffset,
-            rawBytes: downRes.rawBytes,
+            id: `blk.${layer.layerIndex}.E${expIdx}.${role}`,
+            role,
+            sourceTensorName: res.tensor.name,
+            dtype: res.tensor.dtype,
+            ggmlTypeId: res.tensor.ggmlTypeId,
+            logicalShape: [...shape],
+            sourceByteOffset: res.tensor.byteOffset + res.relativeByteOffset,
+            rawBytes: res.rawBytes,
           }),
         );
       }
@@ -1747,7 +1477,7 @@ export async function extractExpertsToMoex(params: {
         (!downRowAligned || w.colStart % downBlockElems !== 0 || w.colCount % downBlockElems !== 0)
       ) {
         throw new Error(
-          `Cannot losslessly extract raw_quantized_exact down_proj column slice [${w.colStart}, ${w.colStart + w.colCount}) from [${downRows}x${downCols}] ${dLayer.downTensor.dtype} tensor (blockElements=${downBlockElems}): slice boundaries are not block-aligned.`,
+          `Cannot extract down_proj [${w.colStart},${w.colStart + w.colCount}) from [${downRows}x${downCols}] ${dLayer.downTensor.dtype} (block=${downBlockElems}): not block-aligned.`,
         );
       }
     }
@@ -1795,7 +1525,7 @@ export async function extractExpertsToMoex(params: {
         const sliceElems = clusterFfnRows * totalCols;
         if (startElem % blockElems !== 0 || sliceElems % blockElems !== 0) {
           throw new Error(
-            `Cannot losslessly extract raw_quantized_exact row slice [${rowStart}, ${rowStart + clusterFfnRows}) from [${totalRows}x${totalCols}] ${tensor.dtype} tensor (blockElements=${blockElems}): slice boundaries are not block-aligned.`,
+            `Cannot extract row [${rowStart},${rowStart + clusterFfnRows}) from [${totalRows}x${totalCols}] ${tensor.dtype} (block=${blockElems}): not block-aligned.`,
           );
         }
         relByteOffset = (startElem / blockElems) * blockBytes;
@@ -1836,7 +1566,7 @@ export async function extractExpertsToMoex(params: {
           dBand.rawBytes.byteLength !== expectedDownSliceBytes
         ) {
           throw new Error(
-            `Extracted down_proj column band for [${downRows}x${clusterFfnRows}] ${dLayer.downTensor.dtype} is not tightly block-aligned (got ${dBand.rawBytes.byteLength} bytes, expected ${expectedDownSliceBytes}, rowAligned=${dBand.rowAligned}, localElementOffset=${dBand.localElementOffset}).`,
+            `down_proj band [${downRows}x${clusterFfnRows}] ${dLayer.downTensor.dtype} not block-aligned (${dBand.rawBytes.byteLength}B vs ${expectedDownSliceBytes}B).`,
           );
         }
         dSlice = {
@@ -1846,38 +1576,25 @@ export async function extractExpertsToMoex(params: {
         };
       }
 
-      const tensors: MoEXTensorEntry[] = [
-        await pushRawTensor({
-          id: `blk.${dLayer.layerIndex}.C${slotIdx}.ffn_gate`,
-          role: 'ffn_gate',
-          sourceTensorName: dLayer.gateTensor.name,
-          dtype: dLayer.gateTensor.dtype,
-          ggmlTypeId: dLayer.gateTensor.ggmlTypeId,
-          logicalShape: gSlice.logicalShape,
-          sourceByteOffset: gSlice.sourceByteOffset,
-          rawBytes: gSlice.rawBytes,
-        }),
-        await pushRawTensor({
-          id: `blk.${dLayer.layerIndex}.C${slotIdx}.ffn_up`,
-          role: 'ffn_up',
-          sourceTensorName: dLayer.upTensor.name,
-          dtype: dLayer.upTensor.dtype,
-          ggmlTypeId: dLayer.upTensor.ggmlTypeId,
-          logicalShape: uSlice.logicalShape,
-          sourceByteOffset: uSlice.sourceByteOffset,
-          rawBytes: uSlice.rawBytes,
-        }),
-        await pushRawTensor({
-          id: `blk.${dLayer.layerIndex}.C${slotIdx}.ffn_down`,
-          role: 'ffn_down',
-          sourceTensorName: dLayer.downTensor.name,
-          dtype: dLayer.downTensor.dtype,
-          ggmlTypeId: dLayer.downTensor.ggmlTypeId,
-          logicalShape: dSlice.logicalShape,
-          sourceByteOffset: dSlice.sourceByteOffset,
-          rawBytes: dSlice.rawBytes,
-        }),
-      ];
+      const tensors: MoEXTensorEntry[] = [];
+      for (const [role, tensor, sl] of [
+        ['ffn_gate', dLayer.gateTensor, gSlice],
+        ['ffn_up', dLayer.upTensor, uSlice],
+        ['ffn_down', dLayer.downTensor, dSlice],
+      ] as const) {
+        tensors.push(
+          await pushRawTensor({
+            id: `blk.${dLayer.layerIndex}.C${slotIdx}.${role}`,
+            role,
+            sourceTensorName: tensor.name,
+            dtype: tensor.dtype,
+            ggmlTypeId: tensor.ggmlTypeId,
+            logicalShape: sl.logicalShape,
+            sourceByteOffset: sl.sourceByteOffset,
+            rawBytes: sl.rawBytes,
+          }),
+        );
+      }
 
       extractedExperts.push({
         layerIndex: dLayer.layerIndex,
@@ -1904,9 +1621,7 @@ export async function extractExpertsToMoex(params: {
   }
 
   const payloadShaRaw = await sha256Bytes(payload);
-  const payloadShaHex = Array.from(payloadShaRaw)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const payloadShaHex = bytesToHex(payloadShaRaw);
 
   const tensorSliceCount = extractedExperts.reduce((acc, e) => acc + e.tensors.length, 0);
 
@@ -2008,19 +1723,14 @@ export async function extractExpertsToMoex(params: {
 }
 
 function mapNativeChunkRole(chunk: Record<string, unknown>, chunkName: string): MoEXTensorRole {
-  const lower = chunkName.toLowerCase();
-  const kind = typeof chunk.kind === 'string' ? chunk.kind.toLowerCase() : '';
-  const semanticRole = typeof chunk.semanticRole === 'string' ? chunk.semanticRole.toLowerCase() : '';
-  const rawRole = typeof chunk.role === 'string' ? chunk.role.toLowerCase() : '';
-  if (kind === 'scale' || rawRole === 'scale' || lower.includes('scale')) return 'scale';
-  if (semanticRole === 'gate' || lower.startsWith('gate.') || lower.includes('.w1.')) return 'ffn_gate';
-  if (semanticRole === 'up' || lower.startsWith('up.') || lower.includes('.w3.')) return 'ffn_up';
-  if (semanticRole === 'down' || lower.startsWith('down.') || lower.includes('.w2.')) return 'ffn_down';
-  if (lower === 'w1.weight_packed') return 'ffn_gate';
-  if (lower === 'w2.weight_packed') return 'ffn_down';
-  if (lower === 'w3.weight_packed') return 'ffn_up';
-  if (rawRole === 'norm' || lower.includes('norm')) return 'bias';
-  return 'modality_proj';
+  const l = chunkName.toLowerCase();
+  const s = (k: string) => (typeof chunk[k] === 'string' ? (chunk[k] as string).toLowerCase() : '');
+  const sem = s('semanticRole'), raw = s('role');
+  if (s('kind') === 'scale' || raw === 'scale' || l.includes('scale')) return 'scale';
+  if (sem === 'gate' || /^gate\.|\.w1\.|^w1\.weight_packed$/.test(l)) return 'ffn_gate';
+  if (sem === 'up' || /^up\.|\.w3\.|^w3\.weight_packed$/.test(l)) return 'ffn_up';
+  if (sem === 'down' || /^down\.|\.w2\.|^w2\.weight_packed$/.test(l)) return 'ffn_down';
+  return raw === 'norm' || l.includes('norm') ? 'bias' : 'modality_proj';
 }
 
 async function parseNativeMoexV2Plus(
@@ -2028,27 +1738,25 @@ async function parseNativeMoexV2Plus(
   fileName: string,
   majorVer: 2 | 3 | 4 | 5 | 6 | 7,
 ): Promise<ParsedMoEXArchive> {
-  if (bytes.byteLength < MOEX_HEADER_BYTES + 1) {
-    throw new Error(`Invalid .moex file: truncated native MOEX v${majorVer} archive.`);
-  }
-  if (bytes[5] !== 0 || bytes[6] !== 0 || bytes[7] !== 0) {
-    throw new Error(`Invalid .moex file: unexpected native MOEX v${majorVer} version bytes.`);
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const obj = (v: unknown): Record<string, unknown> =>
+    v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const intOr = (v: unknown, fallback: number) => (Number.isInteger(Number(v)) ? Number(v) : fallback);
+
+  if (bytes.byteLength < MOEX_HEADER_BYTES + 1 || (bytes[5] | bytes[6] | bytes[7])) {
+    moexErr(`invalid MOEX v${majorVer} header.`);
   }
   for (let i = 44; i < MOEX_HEADER_BYTES; i++) {
-    if (bytes[i] !== 0) {
-      throw new Error(`Invalid .moex file: unsupported native MOEX v${majorVer} header flags.`);
-    }
+    if (bytes[i] !== 0) moexErr(`unsupported MOEX v${majorVer} header flags.`);
   }
 
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const manifestLen = dv.getUint32(8, true);
   if (manifestLen === 0 || MOEX_HEADER_BYTES + manifestLen > bytes.byteLength) {
-    throw new Error(`Invalid .moex file: native MOEX v${majorVer} manifest length exceeds file size.`);
+    moexErr(`MOEX v${majorVer} manifest length exceeds file size.`);
   }
 
-  const headerManifestSha = Array.from(bytes.subarray(12, 44))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const headerManifestSha = bytesToHex(bytes.subarray(12, 44));
 
   const manifestSlice = bytes.subarray(MOEX_HEADER_BYTES, MOEX_HEADER_BYTES + manifestLen);
   const actualManifestSha = await sha256Hex(manifestSlice);
@@ -2056,64 +1764,39 @@ async function parseNativeMoexV2Plus(
   let rawManifest: Record<string, unknown>;
   try {
     const parsed = JSON.parse(TEXT_DECODER.decode(manifestSlice)) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('manifest root must be a JSON object');
-    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('object expected');
     rawManifest = parsed as Record<string, unknown>;
   } catch (err) {
-    throw new Error(
-      `Invalid .moex file: malformed native MOEX v${majorVer} JSON manifest (${err instanceof Error ? err.message : String(err)}).`,
-    );
+    moexErr(`malformed MOEX v${majorVer} manifest (${err instanceof Error ? err.message : String(err)}).`);
   }
 
   const expectedSchema = `weightlab.moex/${majorVer}`;
-  const declaredSchema = typeof rawManifest.schema === 'string' ? rawManifest.schema : '';
-  if (declaredSchema !== expectedSchema) {
-    throw new Error(`Invalid .moex file: expected schema "${expectedSchema}", got "${declaredSchema || '(missing)'}".`);
-  }
+  const declaredSchema = str(rawManifest!.schema);
+  if (declaredSchema !== expectedSchema) moexErr(`expected "${expectedSchema}", got "${declaredSchema}".`);
 
-  const rawChunks = rawManifest.chunks;
-  if (!Array.isArray(rawChunks) || rawChunks.length === 0) {
-    throw new Error(`Invalid .moex file: native MOEX v${majorVer} manifest contains no chunks.`);
-  }
+  const rawChunks = rawManifest!.chunks;
+  if (!Array.isArray(rawChunks) || rawChunks.length === 0) moexErr(`MOEX v${majorVer} has no chunks.`);
 
   const payloadOffsetInFile = MOEX_HEADER_BYTES + manifestLen;
   const payloadBytes = bytes.subarray(payloadOffsetInFile);
 
   const tensorEntries: MoEXTensorEntry[] = [];
   const corruptedTensors: string[] = [];
-  let checkedTensors = 0;
-  let totalVerifiedBytes = 0;
-  let totalDeclaredBytes = 0;
-  let expectedCursor = 0;
+  let checkedTensors = 0, totalVerifiedBytes = 0, totalDeclaredBytes = 0, expectedCursor = 0;
   let contiguous = true;
 
-  for (let i = 0; i < rawChunks.length; i++) {
-    const c = rawChunks[i];
-    if (!c || typeof c !== 'object' || Array.isArray(c)) {
-      throw new Error(`Invalid .moex file: malformed chunk entry at index ${i}.`);
-    }
+  for (let i = 0; i < (rawChunks as unknown[]).length; i++) {
+    const c = (rawChunks as unknown[])[i];
+    if (!c || typeof c !== 'object' || Array.isArray(c)) moexErr(`malformed chunk ${i}.`);
     const rec = c as Record<string, unknown>;
-    const chunkName =
-      typeof rec.role === 'string' && rec.role.includes('.')
-        ? rec.role
-        : typeof rec.name === 'string' && rec.name.length > 0
-          ? rec.name
-          : typeof rec.role === 'string' && rec.role.length > 0
-            ? rec.role
-            : `chunk_${i}`;
-    const dtype = typeof rec.dtype === 'string' ? rec.dtype : 'U8';
-    const shapeCandidate = Array.isArray(rec.shape)
-      ? rec.shape
-      : Array.isArray(rec.storedShape)
-        ? rec.storedShape
-        : Array.isArray(rec.logicalShape)
-          ? rec.logicalShape
-          : [];
-    const logicalShape = shapeCandidate.map((d) => Number(d));
+    const roleStr = str(rec.role);
+    const chunkName = roleStr.includes('.') ? roleStr : str(rec.name) || roleStr || `chunk_${i}`;
+    const dtype = str(rec.dtype) || 'U8';
+    const rawShape = rec.shape ?? rec.storedShape ?? rec.logicalShape;
+    const logicalShape = Array.isArray(rawShape) ? rawShape.map(Number) : [];
     const offset = Number(rec.offset);
     const length = Number(rec.length);
-    const declaredSha = typeof rec.sha256 === 'string' ? rec.sha256.toLowerCase() : '';
+    const declaredSha = str(rec.sha256).toLowerCase();
 
     checkedTensors++;
     if (
@@ -2129,9 +1812,8 @@ async function parseNativeMoexV2Plus(
       if (offset !== expectedCursor) contiguous = false;
       expectedCursor = offset + length;
       totalDeclaredBytes += length;
-      const slice = payloadBytes.subarray(offset, offset + length);
-      const actualChunkSha = await sha256Hex(slice);
-      if (!/^[0-9a-f]{64}$/.test(declaredSha) || actualChunkSha !== declaredSha) {
+      const actualChunkSha = await sha256Hex(payloadBytes.subarray(offset, offset + length));
+      if (!SHA256_HEX_RE.test(declaredSha) || actualChunkSha !== declaredSha) {
         corruptedTensors.push(chunkName);
       } else {
         totalVerifiedBytes += length;
@@ -2139,6 +1821,7 @@ async function parseNativeMoexV2Plus(
     }
 
     const spec = getDtypeSpecForName(dtype);
+    const safeOffset = Number.isFinite(offset) ? offset : 0;
     tensorEntries.push({
       id: chunkName,
       role: mapNativeChunkRole(rec, chunkName),
@@ -2148,8 +1831,8 @@ async function parseNativeMoexV2Plus(
       ggufNe: logicalShapeToGgufNe(logicalShape),
       blockElements: spec?.blockElements ?? 1,
       bytesPerBlock: spec?.bytesPerBlock ?? 1,
-      sourceByteOffset: Number.isFinite(offset) ? offset : 0,
-      payloadOffset: Number.isFinite(offset) ? offset : 0,
+      sourceByteOffset: safeOffset,
+      payloadOffset: safeOffset,
       byteLength: Number.isFinite(length) ? length : 0,
       sha256: declaredSha,
       encoding: 'raw_quantized_exact',
@@ -2160,59 +1843,26 @@ async function parseNativeMoexV2Plus(
   const manifestShaMatch = actualManifestSha === headerManifestSha;
   const actualPayloadSha = await sha256Hex(payloadBytes);
 
-  const srcObj = (rawManifest.source && typeof rawManifest.source === 'object'
-    ? rawManifest.source
-    : {}) as Record<string, unknown>;
-  const receiverObj = (rawManifest.receiver && typeof rawManifest.receiver === 'object'
-    ? rawManifest.receiver
-    : {}) as Record<string, unknown>;
-  const operatorObj = (rawManifest.operator && typeof rawManifest.operator === 'object'
-    ? rawManifest.operator
-    : {}) as Record<string, unknown>;
-
-  const profile =
-    typeof rawManifest.profile === 'string'
-      ? rawManifest.profile
-      : typeof srcObj.profile === 'string'
-        ? srcObj.profile
-        : `native-moex-v${majorVer}`;
-  const layerIndex = Number.isInteger(Number(srcObj.layer)) ? Number(srcObj.layer) : 0;
-  const expertIndex = Number.isInteger(Number(rawManifest.slot))
-    ? Number(rawManifest.slot)
-    : Number.isInteger(Number(srcObj.slot))
-      ? Number(srcObj.slot)
-      : 0;
-  const hiddenDim =
-    Number(receiverObj.hidden) ||
-    Number(srcObj.hidden) ||
-    Number(operatorObj.latentWidth) ||
-    Number(operatorObj.externalResidualWidth) ||
-    0;
-  const ffnDim =
-    Number(receiverObj.intermediate) ||
-    Number(srcObj.intermediate) ||
-    Number(operatorObj.intermediateWidth) ||
-    0;
+  const srcObj = obj(rawManifest!.source);
+  const receiverObj = obj(rawManifest!.receiver);
+  const operatorObj = obj(rawManifest!.operator);
+  const profile = str(rawManifest!.profile) || str(srcObj.profile) || `native-moex-v${majorVer}`;
+  const layerIndex = intOr(srcObj.layer, 0);
+  const expertIndex = intOr(rawManifest!.slot, intOr(srcObj.slot, 0));
+    const raw = (k: string) => Number(receiverObj[k]) || Number(srcObj[k]);
+    const hiddenDim = raw('hidden') || Number(operatorObj.latentWidth) || Number(operatorObj.externalResidualWidth) || 0;
+    const ffnDim = raw('intermediate') || Number(operatorObj.intermediateWidth) || 0;
   const topK = Number(srcObj.topK) || 1;
-  const expertIdsArr = Array.isArray(srcObj.expertIds) ? srcObj.expertIds : [];
-  const totalExpertsPerLayer = expertIdsArr.length || (Array.isArray(srcObj.slots) ? srcObj.slots.length : 1);
-  const sourceDtype =
-    typeof srcObj.precision === 'string'
-      ? srcObj.precision
-      : typeof srcObj.dtype === 'string'
-        ? srcObj.dtype
-        : tensorEntries[0]?.dtype ?? 'U8';
-  const sourceModelFile =
-    typeof srcObj.checkpoint === 'string'
-      ? srcObj.checkpoint
-      : typeof srcObj.repository === 'string'
-        ? srcObj.repository
-        : fileName;
+  const totalExpertsPerLayer =
+    (Array.isArray(srcObj.expertIds) ? srcObj.expertIds.length : 0) ||
+    (Array.isArray(srcObj.slots) ? srcObj.slots.length : 1);
+  const sourceDtype = str(srcObj.precision) || str(srcObj.dtype) || tensorEntries[0]?.dtype || 'U8';
+  const sourceModelFile = str(srcObj.checkpoint) || str(srcObj.repository) || fileName;
 
-  const specVersion = `${majorVer}.0` as MoEXManifest['specVersion'];
+  const bitExactVerified = manifestShaMatch && corruptedTensors.length === 0 && checkedTensors > 0 && payloadLengthExact;
   const manifest: MoEXManifest = {
     format: 'MOEX',
-    specVersion,
+    specVersion: `${majorVer}.0` as MoEXManifest['specVersion'],
     expxSchemaProfile: MOEX_EXPX_SCHEMA_PROFILE,
     fileExtension: MOEX_FILE_EXTENSION,
     losslessGuarantee: 'bit_exact_raw_bytes',
@@ -2231,11 +1881,7 @@ async function parseNativeMoexV2Plus(
       expertTensorPattern: `native.moex.v${majorVer}`,
     },
     moeFamily: 'topk_token_choice',
-    familyConfig: {
-      routingMechanism: 'topk_softmax',
-      topK,
-      totalExpertsPerLayer,
-    },
+    familyConfig: { routingMechanism: 'topk_softmax', topK, totalExpertsPerLayer },
     experts: [
       {
         layerIndex,
@@ -2244,7 +1890,7 @@ async function parseNativeMoexV2Plus(
         isSharedExpert: false,
         isDenseVirtualCluster: false,
         modifiedFromBase: false,
-        statusNote: `Read-only native studio-native MOEX v${majorVer} (${profile})`,
+        statusNote: `Read-only MOEX v${majorVer} (${profile})`,
         sourceDtype,
         tensors: tensorEntries,
       },
@@ -2262,53 +1908,11 @@ async function parseNativeMoexV2Plus(
   };
 
   const checks: MoEXVerificationCheck[] = [
-    {
-      id: 'header_magic',
-      label: `MOEX v${majorVer} Native 64B Header`,
-      passed: true,
-      detail: `Magic MOEX v${majorVer} · manifest ${manifestLen}B · payload offset ${payloadOffsetInFile}B (read-only)`,
-    },
-    {
-      id: 'manifest_sha256',
-      label: 'Native Manifest SHA-256',
-      passed: manifestShaMatch,
-      detail: manifestShaMatch
-        ? `Verified ${actualManifestSha.slice(0, 16)}… (${manifestLen.toLocaleString()} B)`
-        : `Mismatch: header ${headerManifestSha.slice(0, 12)}… vs computed ${actualManifestSha.slice(0, 12)}…`,
-    },
-    {
-      id: 'per_tensor_sha256',
-      label: 'Per-Chunk Bit-Exact SHA-256',
-      passed: corruptedTensors.length === 0 && checkedTensors > 0 && payloadLengthExact,
-      detail:
-        corruptedTensors.length === 0 && payloadLengthExact
-          ? `${checkedTensors}/${checkedTensors} chunks verified · ${totalVerifiedBytes.toLocaleString()} B`
-          : !payloadLengthExact
-            ? `Payload boundary mismatch (declared ${totalDeclaredBytes}B vs actual ${payloadBytes.byteLength}B)`
-            : `${corruptedTensors.length} corrupted chunk(s): ${corruptedTensors.slice(0, 3).join(', ')}`,
-    },
-    {
-      id: 'native_schema_contract',
-      label: `Native MOEX v${majorVer} Schema Contract`,
-      passed: declaredSchema === expectedSchema,
-      detail: `${declaredSchema} · profile ${profile} · read-only inspection`,
-    },
+    { id: 'header_magic', label: `MOEX v${majorVer} Header`, passed: true, detail: `${manifestLen}B manifest, offset ${payloadOffsetInFile}B (read-only)` },
+    { id: 'manifest_sha256', label: 'Manifest SHA-256', passed: manifestShaMatch, detail: manifestShaMatch ? actualManifestSha.slice(0, 16) : `${headerManifestSha.slice(0, 12)} != ${actualManifestSha.slice(0, 12)}` },
+    { id: 'per_tensor_sha256', label: 'Chunk SHA-256', passed: corruptedTensors.length === 0 && checkedTensors > 0 && payloadLengthExact, detail: `${checkedTensors - corruptedTensors.length}/${checkedTensors} ok (${totalVerifiedBytes}B)` },
+    { id: 'native_schema_contract', label: `MOEX v${majorVer} Schema`, passed: declaredSchema === expectedSchema, detail: `${declaredSchema} · ${profile}` },
   ];
-
-  const bitExactVerified = manifestShaMatch && corruptedTensors.length === 0 && checkedTensors > 0 && payloadLengthExact;
-  const verification: MoEXVerificationReport = {
-    valid: bitExactVerified && declaredSchema === expectedSchema,
-    bitExactVerified,
-    schemaValid: declaredSchema === expectedSchema,
-    schemaErrors: [],
-    expxSchemaProfile: declaredSchema,
-    corruptedTensors,
-    checkedTensors,
-    totalVerifiedBytes,
-    payloadSha256Match: manifestShaMatch,
-    alignmentValid: payloadLengthExact,
-    checks,
-  };
 
   return {
     fileName,
@@ -2317,14 +1921,26 @@ async function parseNativeMoexV2Plus(
     manifest,
     payloadOffsetInFile,
     payloadBytes,
-    verification,
+    verification: {
+      valid: bitExactVerified && declaredSchema === expectedSchema,
+      bitExactVerified,
+      schemaValid: declaredSchema === expectedSchema,
+      schemaErrors: [],
+      expxSchemaProfile: declaredSchema,
+      corruptedTensors,
+      checkedTensors,
+      totalVerifiedBytes,
+      payloadSha256Match: manifestShaMatch,
+      alignmentValid: payloadLengthExact,
+      checks,
+    },
     nativeFormat: {
       version: majorVer,
       schema: declaredSchema,
       profile,
       manifestSha256: actualManifestSha,
       readOnly: true,
-      rawManifest,
+      rawManifest: rawManifest!,
     },
     getTensorBytes: (entry: MoEXTensorEntry) =>
       payloadBytes.slice(entry.payloadOffset, entry.payloadOffset + entry.byteLength),
@@ -2337,13 +1953,9 @@ async function parseNativeMoexV2Plus(
  * and every single extracted tensor's SHA-256 to guarantee 100% bit-exact lossless integrity.
  */
 export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'): Promise<ParsedMoEXArchive> {
-  if (bytes.byteLength < MOEX_HEADER_BYTES) {
-    throw new Error('Invalid .moex file: truncated header (< 64 bytes).');
-  }
+  if (bytes.byteLength < MOEX_HEADER_BYTES) moexErr('truncated header (< 64 bytes).');
   for (let i = 0; i < 4; i++) {
-    if (bytes[i] !== MOEX_MAGIC[i]) {
-      throw new Error('Invalid .moex file: magic signature mismatch (expected "MOEX").');
-    }
+    if (bytes[i] !== MOEX_MAGIC[i]) moexErr('magic signature mismatch (expected "MOEX").');
   }
   const majorVer = bytes[4];
   if (majorVer >= 2 && majorVer <= 7) {
@@ -2359,29 +1971,27 @@ export async function parseMoex(bytes: Uint8Array, fileName = 'extracted.moex'):
   const declaredPayloadLen = Number(dv.getBigUint64(16, true));
   const headerExpertCount = dv.getUint32(24, true);
   const headerTensorCount = dv.getUint32(28, true);
-  const headerPayloadSha = Array.from(bytes.subarray(32, 64))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const headerPayloadSha = bytesToHex(bytes.subarray(32, 64));
 
   if (manifestLen === 0 || MOEX_HEADER_BYTES + manifestLen > bytes.byteLength) {
-    throw new Error('Invalid .moex file: manifest byte length exceeds file size.');
+    moexErr('manifest byte length exceeds file size.');
   }
 
   const payloadOffsetInFile = alignUp64(MOEX_HEADER_BYTES + manifestLen);
   if (declaredPayloadLen < 0 || payloadOffsetInFile + declaredPayloadLen > bytes.byteLength) {
-    throw new Error('Invalid .moex file: payload length exceeds file size.');
+    moexErr('payload length exceeds file size.');
   }
 
-  let manifest: MoEXManifest;
+  let manifest!: MoEXManifest;
   try {
     const manifestRaw = TEXT_DECODER.decode(bytes.subarray(MOEX_HEADER_BYTES, MOEX_HEADER_BYTES + manifestLen));
     manifest = JSON.parse(manifestRaw) as MoEXManifest;
   } catch (err) {
-    throw new Error(`Invalid .moex file: malformed JSON manifest (${err instanceof Error ? err.message : String(err)}).`);
+    moexErr(`malformed JSON manifest (${err instanceof Error ? err.message : String(err)}).`);
   }
 
-  if (!manifest || typeof manifest !== 'object' || !Array.isArray(manifest.experts) || !manifest.integrity) {
-    throw new Error('Invalid .moex file: manifest missing required experts or integrity fields.');
+  if (!manifest! || typeof manifest! !== 'object' || !Array.isArray(manifest!.experts) || !manifest!.integrity) {
+    moexErr('manifest missing required experts or integrity fields.');
   }
 
   const payloadBytes = bytes.subarray(payloadOffsetInFile, payloadOffsetInFile + declaredPayloadLen);
@@ -2499,7 +2109,7 @@ function shapeEquals(a: readonly number[] | undefined, b: readonly number[] | un
 }
 
 function hasValidTensorLayoutFingerprint(entry: MoEXTensorEntry): boolean {
-  if (typeof entry.fingerprint !== 'string' || !SHA256_HEX_RE.test(entry.fingerprint)) {
+  if (!isSha(entry.fingerprint)) {
     return false;
   }
   const lf = entry.layoutFingerprint;
@@ -2528,44 +2138,52 @@ export function checkMoexInjectionCompatibility(
 ): MoEXInjectionCompatibility {
   const sourceHiddenDim = archive.manifest.sourceModel.hiddenDim;
   const sourceDtype = expertRecord.sourceDtype;
+  const reject = (
+    mode: MoEXInjectionCompatibility['mode'],
+    reason: string,
+    id: MoEXInjectionCompatibility['preflight']['checks'][number]['id'],
+    label: string,
+    missing: string,
+    targetHiddenDim = 0,
+    targetDtype = 'N/A',
+    matchedTensorCount = 0,
+  ): MoEXInjectionCompatibility => ({
+    mode,
+    bitExactPossible: false,
+    reason,
+    matchedTensorCount,
+    sourceHiddenDim,
+    targetHiddenDim,
+    sourceDtype,
+    targetDtype,
+    preflight: {
+      verified: false,
+      checks: [{ id, label, passed: false, detail: missing }],
+      missingEvidence: [missing],
+    },
+  });
+
   const nativeVersion =
     archive.nativeFormat?.version ??
     (archive.manifest.specVersion !== '1.0'
       ? Number.parseInt(String(archive.manifest.specVersion), 10)
       : null);
-  const manifestDisallowsStage = archive.nativeFormat?.rawManifest?.canStage === false;
   if (
     archive.nativeFormat?.readOnly ||
-    manifestDisallowsStage ||
+    archive.nativeFormat?.rawManifest?.canStage === false ||
     archive.manifest.specVersion !== '1.0'
   ) {
     const versionLabel =
       nativeVersion !== null && Number.isFinite(nativeVersion)
         ? `v${nativeVersion}`
         : String(archive.manifest.specVersion);
-    const missing = `Native MOEX ${versionLabel} archives are read-only in the browser`;
-    return {
-      mode: 'read_only_native',
-      bitExactPossible: false,
-      reason: `Native MOEX ${versionLabel} archives are strictly read-only in the browser and cannot be staged into a target model.`,
-      matchedTensorCount: 0,
-      sourceHiddenDim,
-      targetHiddenDim: 0,
-      sourceDtype,
-      targetDtype: 'N/A',
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'native_read_only_guard',
-            label: 'Browser MOEX v1 Contract',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+    return reject(
+      'read_only_native',
+      `Native MOEX ${versionLabel} archives are strictly read-only in the browser and cannot be staged into a target model.`,
+      'native_read_only_guard',
+      'Browser MOEX v1 Contract',
+      `Native MOEX ${versionLabel} archives are read-only in the browser`,
+    );
   }
 
   const archiveVerified =
@@ -2574,81 +2192,33 @@ export function checkMoexInjectionCompatibility(
     archive.verification.schemaValid &&
     archive.manifest.experts.includes(expertRecord);
   if (!archiveVerified) {
-    const missing = 'Verified MOEX v1 SHA-256 / EXPX manifest integrity and listed expert membership';
-    return {
-      mode: 'incompatible',
-      bitExactPossible: false,
-      reason: 'Archive verification failed or the selected expert is not in its verified manifest.',
-      matchedTensorCount: 0,
-      sourceHiddenDim,
-      targetHiddenDim: 0,
-      sourceDtype,
-      targetDtype: 'N/A',
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'archive_integrity',
-            label: 'Archive Integrity & Manifest Membership',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+    return reject(
+      'incompatible',
+      'Archive verification failed or the selected expert is not in its verified manifest.',
+      'archive_integrity',
+      'Archive Integrity & Manifest Membership',
+      'Verified MOEX v1 SHA-256 / EXPX manifest integrity and listed expert membership',
+    );
   }
   if (!targetMoE || targetMoE.layers.length === 0) {
-    const missing = 'Routed MoE target checkpoint';
-    return {
-      mode: 'incompatible',
-      bitExactPossible: false,
-      reason: 'Active model is not a routed MoE model; load a MoE checkpoint (e.g., Qwen4-35B-A3B NVFP4) to inject.',
-      matchedTensorCount: 0,
-      sourceHiddenDim,
-      targetHiddenDim: 0,
-      sourceDtype,
-      targetDtype: 'N/A',
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'target_layer_witness',
-            label: 'Target MoE Layer Witness',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+    return reject(
+      'incompatible',
+      'Active model is not a routed MoE model; load a MoE checkpoint (e.g., Qwen4-35B-A3B NVFP4) to inject.',
+      'target_layer_witness',
+      'Target MoE Layer Witness',
+      'Routed MoE target checkpoint',
+    );
   }
 
   const targetLayer = targetMoE.layers.find((l) => l.layerIndex === targetLayerIndex);
   if (!targetLayer) {
-    const missing = `Target layer blk.${targetLayerIndex} in active model`;
-    return {
-      mode: 'incompatible',
-      bitExactPossible: false,
-      reason: `Target layer blk.${targetLayerIndex} is not present in the active model; no fallback layer is selected.`,
-      matchedTensorCount: 0,
-      sourceHiddenDim,
-      targetHiddenDim: 0,
-      sourceDtype,
-      targetDtype: 'N/A',
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'target_layer_witness',
-            label: 'Target MoE Layer Witness',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+    return reject(
+      'incompatible',
+      `Target layer blk.${targetLayerIndex} is not present in the active model; no fallback layer is selected.`,
+      'target_layer_witness',
+      'Target MoE Layer Witness',
+      `Target layer blk.${targetLayerIndex} in active model`,
+    );
   }
 
   const targetHiddenDim = targetLayer.expertGateShape[1] ?? 0;
@@ -2662,140 +2232,86 @@ export function checkMoexInjectionCompatibility(
   );
 
   if (!gateEntry || !upEntry || !downEntry) {
-    const missing = 'Complete Gate/Up/Down expert projection triplet';
-    return {
-      mode: 'incompatible',
-      bitExactPossible: false,
-      reason: 'Archive does not contain a complete Gate/Up/Down expert triplet.',
-      matchedTensorCount: 0,
-      sourceHiddenDim,
+    return reject(
+      'incompatible',
+      'Archive does not contain a complete Gate/Up/Down expert triplet.',
+      'tensor_axes_and_fingerprints',
+      'Projection Triplet & Fingerprints',
+      'Complete Gate/Up/Down expert projection triplet',
       targetHiddenDim,
-      sourceDtype,
       targetDtype,
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'tensor_axes_and_fingerprints',
-            label: 'Projection Triplet & Fingerprints',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+    );
   }
-
-  const gateRes = resolveMoEProjectionTensor(targetLayer, 'gate', 0);
-  const upRes = resolveMoEProjectionTensor(targetLayer, 'up', 0);
-  const downRes = resolveMoEProjectionTensor(targetLayer, 'down', 0);
-
-  const gateRange = gateRes
-    ? gateRes.isPacked
-      ? getExpertSliceByteRange(gateRes.tensor, 0, targetLayer.expertCount)
-      : { byteLength: gateRes.tensor.byteLength }
-    : null;
-  const upRange = upRes
-    ? upRes.isPacked
-      ? getExpertSliceByteRange(upRes.tensor, 0, targetLayer.expertCount)
-      : { byteLength: upRes.tensor.byteLength }
-    : null;
-  const downRange = downRes
-    ? downRes.isPacked
-      ? getExpertSliceByteRange(downRes.tensor, 0, targetLayer.expertCount)
-      : { byteLength: downRes.tensor.byteLength }
-    : null;
 
   let matched = 0;
-  if (gateRes && gateRange && gateEntry.dtype === gateRes.tensor.dtype && gateEntry.byteLength === gateRange.byteLength) {
-    matched++;
-  }
-  if (upRes && upRange && upEntry.dtype === upRes.tensor.dtype && upEntry.byteLength === upRange.byteLength) {
-    matched++;
-  }
-  if (downRes && downRange && downEntry.dtype === downRes.tensor.dtype && downEntry.byteLength === downRange.byteLength) {
-    matched++;
+  for (const [proj, entry] of [
+    ['gate', gateEntry],
+    ['up', upEntry],
+    ['down', downEntry],
+  ] as const) {
+    const res = resolveMoEProjectionTensor(targetLayer, proj, 0);
+    if (!res) continue;
+    const byteLen = res.isPacked
+      ? getExpertSliceByteRange(res.tensor, 0, targetLayer.expertCount).byteLength
+      : res.tensor.byteLength;
+    if (entry.dtype === res.tensor.dtype && entry.byteLength === byteLen) matched++;
   }
 
   if (matched < 3 || sourceHiddenDim !== targetHiddenDim) {
-    const missing = `Matching hidden width & projection byte layout (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype})`;
-    return {
-      mode: 'cross_arch_subspace_required',
-      bitExactPossible: false,
-      reason: `Width or byte-layout differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); direct raw splice is blocked without a verified transfer map.`,
-      matchedTensorCount: matched,
-      sourceHiddenDim,
+    return reject(
+      'cross_arch_subspace_required',
+      `Width or byte-layout differs (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype}); direct raw splice is blocked without a verified transfer map.`,
+      'tensor_axes_and_fingerprints',
+      'Projection Layout & Width Parity',
+      `Matching hidden width & projection byte layout (${sourceHiddenDim}d ${sourceDtype} → ${targetHiddenDim}d ${targetDtype})`,
       targetHiddenDim,
-      sourceDtype,
       targetDtype,
-      preflight: {
-        verified: false,
-        checks: [
-          {
-            id: 'tensor_axes_and_fingerprints',
-            label: 'Projection Layout & Width Parity',
-            passed: false,
-            detail: missing,
-          },
-        ],
-        missingEvidence: [missing],
-      },
-    };
+      matched,
+    );
   }
 
-  // Evaluate transfer preflight evidence for layout-matching MOEX v1 archives
   const checks: MoEXTransferPreflightCheck[] = [];
   const missingEvidence: string[] = [];
+  const addCheck = (
+    id: MoEXTransferPreflightCheck['id'],
+    label: string,
+    passed: boolean,
+    detail: string,
+    miss?: string,
+  ) => {
+    checks.push({ id, label, passed, detail });
+    if (!passed && miss) missingEvidence.push(miss);
+  };
 
-  checks.push({
-    id: 'archive_integrity',
-    label: 'Archive Integrity & Manifest',
-    passed: true,
-    detail: `SHA-256 bit-exact · ${archive.verification.checkedTensors} tensor(s) · EXPX v1 valid`,
-  });
+  addCheck('archive_integrity', 'Archive Integrity & Manifest', true, `SHA-256 bit-exact · ${archive.verification.checkedTensors} tensor(s) · EXPX v1 valid`);
 
-  // 1. Source checkpoint & architecture identity witness
-  const sourceFileMatch = archive.manifest.sourceModel.fileName === targetMoE.modelFileName;
-  const sourceArchMatch = archive.manifest.sourceModel.arch === targetMoE.arch;
-  const sourceIdentityPassed = sourceFileMatch && sourceArchMatch && !expertRecord.isDenseVirtualCluster;
+  const sourceIdentityPassed =
+    archive.manifest.sourceModel.fileName === targetMoE.modelFileName &&
+    archive.manifest.sourceModel.arch === targetMoE.arch &&
+    !expertRecord.isDenseVirtualCluster;
   const sourceIdentityDetail = sourceIdentityPassed
     ? `Matched ${targetMoE.modelFileName} (${targetMoE.arch})`
     : expertRecord.isDenseVirtualCluster
       ? 'Dense virtual cluster has no native MoE source identity witness'
       : `Source "${archive.manifest.sourceModel.fileName}" (${archive.manifest.sourceModel.arch}) ≠ target "${targetMoE.modelFileName}" (${targetMoE.arch})`;
-  checks.push({
-    id: 'source_identity',
-    label: 'Source Checkpoint Identity',
-    passed: sourceIdentityPassed,
-    detail: sourceIdentityDetail,
-  });
-  if (!sourceIdentityPassed) missingEvidence.push(`source identity (${sourceIdentityDetail})`);
+  addCheck('source_identity', 'Source Checkpoint Identity', sourceIdentityPassed, sourceIdentityDetail, `source identity (${sourceIdentityDetail})`);
 
-  // 2. Tensor axes & cryptographic layout fingerprints
   const axesMatch =
     shapeEquals(gateEntry.logicalShape, targetLayer.expertGateShape) &&
     shapeEquals(upEntry.logicalShape, targetLayer.expertUpShape) &&
     shapeEquals(downEntry.logicalShape, targetLayer.expertDownShape);
-  const fingerprintsValid =
+  const axesAndFpPassed =
+    axesMatch &&
     hasValidTensorLayoutFingerprint(gateEntry) &&
     hasValidTensorLayoutFingerprint(upEntry) &&
     hasValidTensorLayoutFingerprint(downEntry);
-  const axesAndFpPassed = axesMatch && fingerprintsValid;
   const axesAndFpDetail = axesAndFpPassed
     ? `Gate/Up/Down axes & layout fingerprints verified (${targetDtype})`
     : !axesMatch
       ? 'Gate/Up/Down logical tensor axes do not match target layer shapes'
       : 'Missing or unverified Gate/Up/Down layout fingerprints';
-  checks.push({
-    id: 'tensor_axes_and_fingerprints',
-    label: 'Tensor Axes & Layout Fingerprints',
-    passed: axesAndFpPassed,
-    detail: axesAndFpDetail,
-  });
-  if (!axesAndFpPassed) missingEvidence.push(axesAndFpDetail.toLowerCase());
+  addCheck('tensor_axes_and_fingerprints', 'Tensor Axes & Layout Fingerprints', axesAndFpPassed, axesAndFpDetail, axesAndFpDetail.toLowerCase());
 
-  // 3. Layer count & MoE routing topology witness
   const topologyPassed =
     archive.manifest.sourceModel.layerCount === targetMoE.layerCount &&
     archive.manifest.familyConfig.totalExpertsPerLayer === targetLayer.expertCount &&
@@ -2803,15 +2319,8 @@ export function checkMoexInjectionCompatibility(
   const topologyDetail = topologyPassed
     ? `${targetMoE.layerCount} layers · ${targetLayer.expertCount} experts/layer · top-${targetLayer.expertsUsed}`
     : `Archive (${archive.manifest.sourceModel.layerCount}L, ${archive.manifest.familyConfig.totalExpertsPerLayer}E, top-${archive.manifest.familyConfig.topK}) ≠ target (${targetMoE.layerCount}L, ${targetLayer.expertCount}E, top-${targetLayer.expertsUsed})`;
-  checks.push({
-    id: 'topology_witness',
-    label: 'MoE Topology Witness',
-    passed: topologyPassed,
-    detail: topologyDetail,
-  });
-  if (!topologyPassed) missingEvidence.push(`topology parity (${topologyDetail})`);
+  addCheck('topology_witness', 'MoE Topology Witness', topologyPassed, topologyDetail, `topology parity (${topologyDetail})`);
 
-  // 4. Router policy witness
   let routerPassed = true;
   let routerDetail = 'Target layer has no router tensor to bind';
   if (targetLayer.routerTensor) {
@@ -2834,46 +2343,21 @@ export function checkMoexInjectionCompatibility(
       routerDetail = `Router row verified (${routerEntry.dtype}, ${routerEntry.byteLength}B)`;
     }
   }
-  checks.push({
-    id: 'router_policy_witness',
-    label: 'Router Policy Witness',
-    passed: routerPassed,
-    detail: routerDetail,
-  });
-  if (!routerPassed) missingEvidence.push(`router witness (${routerDetail})`);
+  addCheck('router_policy_witness', 'Router Policy Witness', routerPassed, routerDetail, `router witness (${routerDetail})`);
 
-  if (missingEvidence.length === 0) {
-    return {
-      mode: 'lossless_direct_splice',
-      bitExactPossible: true,
-      reason: `Verified MOEX v1 transfer preflight passed (${targetDtype} Gate/Up/Down, source identity, axes/fingerprints, topology & router witness) — ready for 0-bit-loss binary staging.`,
-      matchedTensorCount: 3,
-      sourceHiddenDim,
-      targetHiddenDim,
-      sourceDtype,
-      targetDtype,
-      preflight: {
-        verified: true,
-        checks,
-        missingEvidence: [],
-      },
-    };
-  }
-
+  const verified = missingEvidence.length === 0;
   return {
-    mode: 'layout_match_unverified',
-    bitExactPossible: false,
-    reason: `Gate/Up/Down byte-length and dtype match (${targetDtype}), but transfer preflight is unverified — missing: ${missingEvidence.join('; ')}. Staging blocked.`,
+    mode: verified ? 'lossless_direct_splice' : 'layout_match_unverified',
+    bitExactPossible: verified,
+    reason: verified
+      ? `Verified MOEX v1 transfer preflight passed (${targetDtype} Gate/Up/Down, source identity, axes/fingerprints, topology & router witness) — ready for 0-bit-loss binary staging.`
+      : `Gate/Up/Down byte-length and dtype match (${targetDtype}), but transfer preflight is unverified — missing: ${missingEvidence.join('; ')}. Staging blocked.`,
     matchedTensorCount: 3,
     sourceHiddenDim,
     targetHiddenDim,
     sourceDtype,
     targetDtype,
-    preflight: {
-      verified: false,
-      checks,
-      missingEvidence,
-    },
+    preflight: { verified, checks, missingEvidence: verified ? [] : missingEvidence },
   };
 }
 
@@ -2897,24 +2381,29 @@ export function moexArchiveToUnifiedModel(archive: ParsedMoEXArchive): UnifiedMo
 
   const isNativeReadOnly = Boolean(archive.nativeFormat?.readOnly);
   const nativeVer = archive.nativeFormat?.version;
+  const md = (
+    k: string,
+    value: string | number | boolean,
+    valueType: MetadataEntry['valueType'] = 'STRING',
+  ): MetadataEntry => ({ key: `moex.${k}`, valueType, value });
   const metadata: MetadataEntry[] = [
-    { key: 'moex.spec_version', valueType: 'STRING', value: manifest.specVersion },
-    { key: 'moex.lossless_guarantee', valueType: 'STRING', value: manifest.losslessGuarantee },
-    { key: 'moex.family', valueType: 'STRING', value: `${familySpec.name} (${manifest.moeFamily})` },
-    { key: 'moex.routing_mechanism', valueType: 'STRING', value: manifest.familyConfig.routingMechanism },
-    { key: 'moex.source_model', valueType: 'STRING', value: manifest.sourceModel.fileName },
-    { key: 'moex.source_arch', valueType: 'STRING', value: manifest.sourceModel.arch },
-    { key: 'moex.extracted_experts', valueType: 'UINT32', value: manifest.integrity.expertCount },
-    { key: 'moex.top_k', valueType: 'UINT32', value: manifest.familyConfig.topK },
-    { key: 'moex.experts_per_layer', valueType: 'UINT32', value: manifest.familyConfig.totalExpertsPerLayer },
-    { key: 'moex.payload_sha256', valueType: 'STRING', value: manifest.integrity.payloadSha256 },
-    { key: 'moex.verified_bit_exact', valueType: 'BOOL', value: archive.verification.bitExactVerified },
+    md('spec_version', manifest.specVersion),
+    md('lossless_guarantee', manifest.losslessGuarantee),
+    md('family', `${familySpec.name} (${manifest.moeFamily})`),
+    md('routing_mechanism', manifest.familyConfig.routingMechanism),
+    md('source_model', manifest.sourceModel.fileName),
+    md('source_arch', manifest.sourceModel.arch),
+    md('extracted_experts', manifest.integrity.expertCount, 'UINT32'),
+    md('top_k', manifest.familyConfig.topK, 'UINT32'),
+    md('experts_per_layer', manifest.familyConfig.totalExpertsPerLayer, 'UINT32'),
+    md('payload_sha256', manifest.integrity.payloadSha256),
+    md('verified_bit_exact', archive.verification.bitExactVerified, 'BOOL'),
     ...(archive.nativeFormat
       ? [
-          { key: 'moex.native_schema', valueType: 'STRING' as const, value: archive.nativeFormat.schema },
-          { key: 'moex.native_profile', valueType: 'STRING' as const, value: archive.nativeFormat.profile },
-          { key: 'moex.manifest_sha256', valueType: 'STRING' as const, value: archive.nativeFormat.manifestSha256 },
-          { key: 'moex.read_only', valueType: 'BOOL' as const, value: true },
+          md('native_schema', archive.nativeFormat.schema),
+          md('native_profile', archive.nativeFormat.profile),
+          md('manifest_sha256', archive.nativeFormat.manifestSha256),
+          md('read_only', true, 'BOOL'),
         ]
       : []),
   ];
