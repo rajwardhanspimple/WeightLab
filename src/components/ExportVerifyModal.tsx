@@ -129,6 +129,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
 
   if (!isOpen) return null;
 
+  const reportError = (err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    setError(msg);
+    announce(msg, 'assertive');
+  };
+
   const handleRunVerifyExport = async () => {
     setBusy(true);
     setError(null);
@@ -146,9 +152,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         announce(`Verification failed for ${res.fileName}. Save blocked.`, 'assertive');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      announce(msg, 'assertive');
+      reportError(err);
     } finally {
       setBusy(false);
     }
@@ -170,11 +174,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
       }
       announce(doneMessage, 'polite');
     } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(msg);
-        announce(msg, 'assertive');
-      }
+      if (!(err instanceof DOMException && err.name === 'AbortError')) reportError(err);
     } finally {
       setStreamSavePct(null);
     }
@@ -218,9 +218,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         'polite',
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      announce(msg, 'assertive');
+      reportError(err);
     } finally {
       setBusy(false);
     }
@@ -232,6 +230,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setMeshStatus(null);
     try {
       const base = (meshTarget === 'tensor' && activeTensor ? activeTensor.name : model.fileName).replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const finishMesh = (bytes: Uint8Array, fileName: string, label = '') => {
+        downloadBytes(bytes, fileName);
+        const msg = `Exported ${label}${fileName} (${formatBytes(bytes.byteLength)})`;
+        setMeshStatus(msg);
+        announce(msg, 'polite');
+      };
       if (meshTarget === 'tensor' && activeTensor) {
         const vals = activeTensor.wmapTile ? activeTensor.wmapTile.signedMean : getResolvedFloats(activeTensor.name);
         const shape = activeTensor.wmapTile
@@ -239,20 +243,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           : activeTensor.logicalShape;
         const geo = buildTensorTerrainGeometry(vals, shape, colormap, 64, 2.4);
         if (fmt === 'ply') {
-          const bytes = exportGeometryToPLY(geo);
-          downloadBytes(bytes, `${base}.ply`);
-          const msg = `Exported ${base}.ply (${formatBytes(bytes.byteLength)})`;
-          setMeshStatus(msg);
-          announce(msg, 'polite');
+          finishMesh(exportGeometryToPLY(geo), `${base}.ply`);
         } else {
           const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
           const mesh = new THREE.Mesh(geo, mat);
           mesh.name = activeTensor.name;
-          const bytes = await exportSceneToGLB(mesh);
-          downloadBytes(bytes, `${base}.glb`);
-          const msg = `Exported ${base}.glb (${formatBytes(bytes.byteLength)})`;
-          setMeshStatus(msg);
-          announce(msg, 'polite');
+          finishMesh(await exportSceneToGLB(mesh), `${base}.glb`);
           mat.dispose();
         }
         geo.dispose();
@@ -260,36 +256,20 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         // UB-021 & UB-029: Stream real tensor data for full-model stack and export full group for both GLB and PLY
         const { group } = await buildFullModel3DGroupAsync(model, getResolvedFloats, colormap);
         try {
-          if (fmt === 'glb') {
-            const bytes = await exportSceneToGLB(group);
-            downloadBytes(bytes, `${base}.stack.glb`);
-            const msg = `Exported full 3D model stack ${base}.stack.glb (${formatBytes(bytes.byteLength)})`;
-            setMeshStatus(msg);
-            announce(msg, 'polite');
-          } else {
-            const bytes = exportGroupToPLY(group);
-            downloadBytes(bytes, `${base}.stack.ply`);
-            const msg = `Exported full 3D model stack ${base}.stack.ply (${formatBytes(bytes.byteLength)})`;
-            setMeshStatus(msg);
-            announce(msg, 'polite');
-          }
+          const bytes = fmt === 'glb' ? await exportSceneToGLB(group) : exportGroupToPLY(group);
+          finishMesh(bytes, `${base}.stack.${fmt}`, 'full 3D model stack ');
         } finally {
           group.traverse((obj: THREE.Object3D) => {
             if (obj instanceof THREE.Mesh) {
               obj.geometry?.dispose();
-              if (Array.isArray(obj.material)) {
-                obj.material.forEach((m) => m.dispose());
-              } else {
-                obj.material?.dispose();
-              }
+              if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+              else obj.material?.dispose();
             }
           });
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      announce(msg, 'assertive');
+      reportError(err);
     } finally {
       setBusy(false);
     }

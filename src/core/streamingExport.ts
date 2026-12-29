@@ -251,17 +251,18 @@ export async function buildDirtyShardSafetensorsExport(params: {
     }
   });
 
+  const sumReports = (fn: (r: VerificationReport) => number) => shardReports.reduce((s, r) => s + fn(r), 0);
   const report: VerificationReport = {
     passed: !blockedNoEdits && shardReports.every((r) => r.passed),
     format: 'safetensors',
     exportedBytes: artifacts.reduce((sum, a) => sum + a.streamSource.size, 0),
     isStreamingExport: true,
-    sampledUntouchedCount: shardReports.reduce((s, r) => s + (r.sampledUntouchedCount ?? 0), 0),
-    untouchedSkipped: shardReports.reduce((s, r) => s + (r.untouchedSkipped ?? 0), 0),
+    sampledUntouchedCount: sumReports((r) => r.sampledUntouchedCount ?? 0),
+    untouchedSkipped: sumReports((r) => r.untouchedSkipped ?? 0),
     invariantChecks,
-    untouchedTensorCount: dirtyShardNames.length ? shardReports.reduce((s, r) => s + r.untouchedTensorCount, 0) : model.tensors.length,
-    verifiedUntouchedCount: dirtyShardNames.length ? shardReports.reduce((s, r) => s + r.verifiedUntouchedCount, 0) : model.tensors.length,
-    modifiedTensorCount: shardReports.reduce((s, r) => s + r.modifiedTensorCount, 0),
+    untouchedTensorCount: dirtyShardNames.length ? sumReports((r) => r.untouchedTensorCount) : model.tensors.length,
+    verifiedUntouchedCount: dirtyShardNames.length ? sumReports((r) => r.verifiedUntouchedCount) : model.tensors.length,
+    modifiedTensorCount: sumReports((r) => r.modifiedTensorCount),
     hasNonFiniteBlocked: blockedNoEdits || shardReports.some((r) => r.hasNonFiniteBlocked),
     tensorDigests: shardReports.flatMap((r) => r.tensorDigests),
   };
@@ -319,6 +320,19 @@ export function downloadBytes(bytes: Uint8Array, fileName: string) {
   downloadBlob(new Blob([toBlobPart(bytes)], { type: 'application/octet-stream' }), fileName);
 }
 
+async function forEachStreamChunk(
+  source: ByteSliceSource,
+  onProgress: (pct: number) => void,
+  onChunk: (chunk: Uint8Array<ArrayBuffer>) => Promise<void> | void,
+) {
+  const total = source.size;
+  for (let off = 0; off < total; off += STREAM_CHUNK_BYTES) {
+    const end = Math.min(total, off + STREAM_CHUNK_BYTES);
+    await onChunk(toBlobPart(await source.readSlice(off, end)));
+    onProgress(Math.round((end / Math.max(1, total)) * 100));
+  }
+}
+
 export async function streamArtifactToDisk(
   artifact: StreamableArtifact,
   onProgress: (pct: number) => void,
@@ -337,11 +351,7 @@ export async function streamArtifactToDisk(
   if (artifact.isStreamingExport && typeof win?.showSaveFilePicker === 'function') {
     const writable = await (await win.showSaveFilePicker({ suggestedName: artifact.fileName })).createWritable();
     try {
-      for (let off = 0; off < total; off += STREAM_CHUNK_BYTES) {
-        const end = Math.min(total, off + STREAM_CHUNK_BYTES);
-        await writable.write(toBlobPart(await artifact.streamSource.readSlice(off, end)));
-        onProgress(Math.round((end / Math.max(1, total)) * 100));
-      }
+      await forEachStreamChunk(artifact.streamSource, onProgress, (chunk) => writable.write(chunk));
       await writable.close();
       return 'picker';
     } catch (err) {
@@ -359,11 +369,9 @@ export async function streamArtifactToDisk(
   }
   if (artifact.isStreamingExport && total <= MAX_FALLBACK_BLOB_BYTES) {
     const parts: BlobPart[] = [];
-    for (let off = 0; off < total; off += STREAM_CHUNK_BYTES) {
-      const end = Math.min(total, off + STREAM_CHUNK_BYTES);
-      parts.push(toBlobPart(await artifact.streamSource.readSlice(off, end)));
-      onProgress(Math.round((end / Math.max(1, total)) * 100));
-    }
+    await forEachStreamChunk(artifact.streamSource, onProgress, (chunk) => {
+      parts.push(chunk);
+    });
     emitBlob(new Blob(parts, { type: 'application/octet-stream' }), artifact.fileName);
     return 'blob';
   }

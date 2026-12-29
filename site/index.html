@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>WeightLab — Explore AI model weights in your browser</title>
+    <meta
+      name="description"
+      content="Open a sample neural network, inspect individual weights and save a verified copy. A free, open source browser app for SafeTensors, GGUF, ONNX and NumPy."
+    />
+    <meta property="og:title" content="WeightLab — Look inside an AI model" />
+    <meta
+      property="og:description"
+      content="Explore an interactive weight map and edit a sample neural network locally. No installation or account needed."
+    />
+    <meta
+      property="og:image"
+      content="https://rajwardhanspimple.github.io/WeightLab/weight-microscope.png"
+    />
+    <link rel="canonical" href="https://rajwardhanspimple.github.io/WeightLab/" />
+    <link rel="icon" href="./logo.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./demo.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7" /></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="11" rx="2" />
+        <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2" />
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7" /></symbol>
+      <symbol id="flip" viewBox="0 0 24 24"><path d="M3 7h8M7 3v8m-3 9L20 4m-7 13h8" /></symbol>
+    </svg>
+    <header>
+      <div class="frame bar">
+        <a class="brand" href="./"><img width="38" height="38" alt="" src="./logo.svg" />WeightLab</a>
+        <nav aria-label="Main">
+          <a class="guide" href="#guide">Quick start</a>
+          <a class="feedback" href="https://github.com/rajwardhanspimple/WeightLab/issues/212"
+            >Feedback</a
+          >
+          <a href="https://github.com/rajwardhanspimple/WeightLab"
+            >GitHub <svg><use href="#out" /></svg
+          ></a>
+          <a class="button small" href="./WeightLab.html"
+            >Open app <svg><use href="#arrow" /></svg
+          ></a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="hero frame">
+        <div class="intro">
+          <h1>Look inside<br />an AI model.</h1>
+          <p>
+            Explore the numbers behind a neural network. See each weight, change a value and verify a
+            copy, right in your browser.
+          </p>
+          <div class="actions">
+            <a class="button" href="./WeightLab.html"
+              >Open WeightLab <svg><use href="#arrow" /></svg
+            ></a>
+            <a class="download" href="./WeightLab.html" download="WeightLab.html"
+              ><svg><use href="#download" /></svg> Download offline</a
+            >
+          </div>
+          <p class="privacy">
+            <svg><use href="#lock" /></svg> Your model stays on your device.
+          </p>
+        </div>
+        <figure aria-label="Interactive sample from VisionPatch-Tiny">
+          <canvas
+            tabindex="0"
+            role="application"
+            aria-label="Sample attention weights. Use arrows to move and Space to flip the sign."
+            aria-describedby="hint selected"
+          ></canvas>
+          <div class="controls">
+            <div id="selected" aria-live="polite" aria-atomic="true">
+              <span id="position">Sample weight</span>
+              <strong id="value">…</strong>
+            </div>
+            <button id="flipSign">
+              <svg><use href="#flip" /></svg>Flip sign
+            </button>
+            <button id="reset" aria-label="Reset sample" title="Reset sample">
+              <svg><use href="#back" /></svg>
+            </button>
+          </div>
+          <figcaption id="hint">Pick a tile on the top layer, then flip its sign.</figcaption>
+          <noscript>The interactive sample and browser app require JavaScript.</noscript>
+        </figure>
+      </section>
+      <div class="formats">
+        <div class="frame">
+          <span>Supported formats</span>
+          <b>SafeTensors</b><b>GGUF</b><b>ONNX</b><b>NumPy</b>
+        </div>
+      </div>
+      <section class="frame steps" id="guide">
+        <h2>Make your first edit</h2>
+        <p>Start with the built-in sample. No account, GPU or model download needed.</p>
+        <ol>
+          <li>
+            <h3>Pick a weight</h3>
+            <p>
+              <a href="./WeightLab.html">Open the app</a> and choose any square. Each square represents
+              one number in a group called a tensor. Choose <strong>Numbers</strong> to see its
+              neighbors.
+            </p>
+          </li>
+          <li>
+            <h3>Change one number</h3>
+            <p>
+              Choose <strong>Edit value</strong> and enter <code>-0.5</code>. Check how it rounds, then
+              apply it. Open the edit count to review your changes, or undo the last one.
+            </p>
+          </li>
+          <li>
+            <h3>Save a separate copy</h3>
+            <p>
+              Choose <strong>Export copy</strong>, then <strong>Check copy</strong> and
+              <strong>Save copy</strong>. Open the saved file to inspect the change. File checks can’t
+              predict how a model will perform.
+            </p>
+          </li>
+        </ol>
+        <a class="test" href="https://github.com/rajwardhanspimple/WeightLab/issues/212"
+          >Tried it? Tell us how it went <svg><use href="#out" /></svg
+        ></a>
+      </section>
+      <section class="frame questions">
+        <h2>Good to know</h2>
+        <div>
+          <details>
+            <summary>What is the interactive sample?</summary>
+            <p>
+              The three surfaces show patches of the query, key and value matrices from the synthetic
+              VisionPatch-Tiny sample. Pick a tile on the top surface to see its weight. Mint means
+              positive and purple means negative. Flipping the sign changes this demo only. The app
+              starts with a fresh sample.
+            </p>
+          </details>
+          <details>
+            <summary>Which files can I edit?</summary>
+            <p>
+              Use <strong>Open model</strong> for a local file. Explore supports edits to fully loaded,
+              writable F32, F16 and BF16 tensors. Some files are for inspection only. For large files,
+              3D views or other formats, see the
+              <a
+                href="https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/BROWSER-WORKBENCH.md"
+                >browser guide</a
+              >.
+            </p>
+          </details>
+          <details>
+            <summary>Can I use it offline?</summary>
+            <p>
+              Yes.
+              <a href="./WeightLab.html" download="WeightLab.html">Save the single HTML file</a> and
+              open it in a modern desktop browser. The model stays in your browser. Closing the tab
+              clears your edits, so export your work first.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="frame">
+      <span>WeightLab</span
+      ><a href="https://github.com/rajwardhanspimple/WeightLab/releases">Desktop downloads</a
+      ><a href="https://github.com/rajwardhanspimple/WeightLab/blob/main/LICENSING.md">Licensing</a>
+    </footer>
+  </body>
+</html>

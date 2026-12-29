@@ -1,5 +1,10 @@
 import type { ByteSliceSource, CompositeByteSegment } from './types';
 
+function clampRange(size: number, start: number, end: number): [number, number] {
+  const s = Math.max(0, Math.min(size, start));
+  return [s, Math.max(s, Math.min(size, end))];
+}
+
 export class FileByteSliceSource implements ByteSliceSource {
   readonly name: string;
   readonly size: number;
@@ -12,16 +17,13 @@ export class FileByteSliceSource implements ByteSliceSource {
   }
 
   async readSlice(start: number, end: number): Promise<Uint8Array> {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     if (e <= s) return new Uint8Array(0);
-    const buf = await this.file.slice(s, e).arrayBuffer();
-    return new Uint8Array(buf);
+    return new Uint8Array(await this.file.slice(s, e).arrayBuffer());
   }
 
   sliceBlob(start: number, end: number): Blob {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     return this.file.slice(s, e);
   }
 }
@@ -38,14 +40,12 @@ export class MemoryByteSliceSource implements ByteSliceSource {
   }
 
   async readSlice(start: number, end: number): Promise<Uint8Array> {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     return this.bytes.slice(s, e);
   }
 
   sliceBlob(start: number, end: number): Blob {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     return new Blob([toBlobPart(this.bytes.subarray(s, e))]);
   }
 }

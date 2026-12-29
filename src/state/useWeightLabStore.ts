@@ -1555,6 +1555,9 @@ export function useWeightLabStore() {
       pushJournal({
         tensorName: activeTensor.name,
         editMode: 'float_op',
+        cellEdit: ['F32', 'F16', 'BF16'].includes(dtype)
+          ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatAfter[flatIdx] }
+          : undefined,
         summary: `Set [${row}, ${col}] = ${newValue.toFixed(5)} (quant err ${quantErr.toExponential(2)})`,
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : 0,
@@ -4058,64 +4061,41 @@ export function useWeightLabStore() {
         }
 
         // Build zero-copy composite stream source (supports BOTH real File.slice and procedural virtual streams!)
-        const compositeSegments: CompositeByteSegment[] = [];
-        let blob: Blob | undefined;
+        const isGguf = targetFormat === 'gguf';
+        const ggufHeader = isGguf
+          ? buildGGUFHeaderBytes(metadataState, streamTensors, model.alignment || 32)
+          : null;
+        const headerBytes = ggufHeader
+          ? ggufHeader.headerBytes
+          : buildSafetensorsHeaderBytes(metadataState, streamTensors).headerBytes;
+        const compositeSegments: CompositeByteSegment[] = [{ kind: 'bytes', bytes: headerBytes }];
+        let cursor = ggufHeader?.dataSectionOffset ?? 0;
+        let allSupportBlobSlice = true;
 
-        if (targetFormat === 'gguf') {
-          const { headerBytes, tensorRelOffsets, dataSectionOffset } = buildGGUFHeaderBytes(
-            metadataState,
-            streamTensors,
-            model.alignment || 32,
-          );
-          compositeSegments.push({ kind: 'bytes', bytes: headerBytes });
-          let cursor = dataSectionOffset;
-          let allSupportBlobSlice = true;
-
-          for (let i = 0; i < streamTensors.length; i++) {
-            const st = streamTensors[i];
-            const orig = model.tensors[i];
-            const targetPos = dataSectionOffset + tensorRelOffsets[i];
+        for (let i = 0; i < streamTensors.length; i++) {
+          const st = streamTensors[i];
+          const orig = model.tensors[i];
+          if (ggufHeader) {
+            const targetPos = ggufHeader.dataSectionOffset + ggufHeader.tensorRelOffsets[i];
             if (targetPos > cursor) {
               compositeSegments.push({ kind: 'zeros', length: targetPos - cursor });
               cursor = targetPos;
             }
-            const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st, {
-              rawOverlay: rawOverlays.get(orig.name),
-              isWindowed: windowedTensors.has(orig.name),
-              layerOverride: layerBinaryOverrides.get(orig.name),
-              expertPatches: getExpertPatchesForTensor(orig),
-            });
-            for (const seg of segments) compositeSegments.push(seg);
-            if (!supportsBlobSlice) allSupportBlobSlice = false;
             cursor += st.byteLength;
           }
-
-          if (allSupportBlobSlice) {
-            blob = buildBlobFromCompositeSegments(compositeSegments, 'application/octet-stream');
-          }
-        } else {
-          // SafeTensors zero-RAM streaming (single file or explicitly requested merged export)
-          const { headerBytes } = buildSafetensorsHeaderBytes(metadataState, streamTensors);
-          compositeSegments.push({ kind: 'bytes', bytes: headerBytes });
-          let allSupportBlobSlice = true;
-
-          for (let i = 0; i < streamTensors.length; i++) {
-            const st = streamTensors[i];
-            const orig = model.tensors[i];
-            const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st, {
-              rawOverlay: rawOverlays.get(orig.name),
-              isWindowed: windowedTensors.has(orig.name),
-              layerOverride: layerBinaryOverrides.get(orig.name),
-              expertPatches: getExpertPatchesForTensor(orig),
-            });
-            for (const seg of segments) compositeSegments.push(seg);
-            if (!supportsBlobSlice) allSupportBlobSlice = false;
-          }
-
-          if (allSupportBlobSlice) {
-            blob = buildBlobFromCompositeSegments(compositeSegments, 'application/octet-stream');
-          }
+          const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st, {
+            rawOverlay: rawOverlays.get(orig.name),
+            isWindowed: windowedTensors.has(orig.name),
+            layerOverride: layerBinaryOverrides.get(orig.name),
+            expertPatches: getExpertPatchesForTensor(orig),
+          });
+          compositeSegments.push(...segments);
+          if (!supportsBlobSlice) allSupportBlobSlice = false;
         }
+
+        const blob = allSupportBlobSlice
+          ? buildBlobFromCompositeSegments(compositeSegments, 'application/octet-stream')
+          : undefined;
 
         const streamSource = blob
           ? createBlobByteSource(blob, outFileName)
@@ -4317,6 +4297,7 @@ export function useWeightLabStore() {
     setColormap,
     selectedTensorName,
     selectTensor,
+    getTensor: (name: string) => modelTensorByName.get(name),
     activeTensor,
     activeFloats,
     activeBaseFloats,
