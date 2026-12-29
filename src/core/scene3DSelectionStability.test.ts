@@ -10,7 +10,7 @@ import {
   patchBinary3DGlyphSelection,
   restoreBinary3DGlyphSelection,
 } from './binary3DLayout';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   buildMoE3DSceneData,
   buildMoERoutingLines,

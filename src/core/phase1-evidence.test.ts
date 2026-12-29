@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { evaluateLayerExpertsKL } from './expertEvaluator';
 import {
   analyzeMoEExpertHealth,
@@ -104,7 +104,7 @@ test('phase1 (c): computeLayerRouterHealth without a sidecar is not exact; with 
     'no-sidecar router health must carry an evidenceNote',
   );
 
-  const sidecarLayer = { ...arch.layers[0], hasMeasuredRoutingSidecar: true };
+  const sidecarLayer = { ...arch.layers[0], isMeasured: true, hasMeasuredRoutingSidecar: true, routerScores: new Float32Array(arch.expertsPerLayer).fill(1) };
   const measured = computeLayerRouterHealth(sidecarLayer, report);
   assert.equal(measured.evidence, 'exact', 'measured routing sidecar counts are exact');
   assert.ok(measured.evidenceNote && measured.evidenceNote.trim().length > 0);

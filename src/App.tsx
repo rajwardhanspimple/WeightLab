@@ -30,7 +30,8 @@ import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/colormaps';
-import { DEMO_FIXTURES } from './core/demoModels';
+import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
+import { DEFAULT_STARTUP_DEMO_ID } from './core/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
@@ -80,6 +81,8 @@ const ArchitectureGraph = lazy(() =>
   import('./components/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
 );
 
+const Explore = lazy(() => import('./components/Explore'));
+
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
   { id: '3d-model', label: '3D Model', icon: Box },
@@ -93,6 +96,7 @@ const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
 
 function AppShell() {
   const store = useWeightLabStore();
+  const [advanced, setAdvanced] = useState(false);
   const lensTabs = useTabGroup();
   const { announce, resetThrottle } = useLiveAnnouncerControls();
   const wasLoadingRef = useRef(false);
@@ -187,12 +191,10 @@ function AppShell() {
     runBulkTransform,
     promoteTensorPrecision,
     runAblation,
-    attachDemoGradients,
     attachLocalGradientFile,
     editGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
-    loadDemoCompareModel,
     loadLocalCompareFile,
     applyModelMerge,
     updateMetadataEntry,
@@ -223,14 +225,13 @@ function AppShell() {
   }, [hasUnsavedEdits]);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
-  const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
   useEffect(() => {
     setEditing3DTensorName(null);
   }, [model?.id]);
 
-  const compactDrawerOpen = workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
+  const compactDrawerOpen = advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
 
   useEffect(() => {
     const prevPanel = prevCompactPanelRef.current;
@@ -346,24 +347,23 @@ function AppShell() {
 
   useEffect(()=>{
     const keyboard=(e:KeyboardEvent)=>{
-      if(workspaceTab!=='studio')return;
+      if(!advanced || workspaceTab!=='studio')return;
+      if(shouldLeaveNavigationKeyToTarget(e.defaultPrevented,e.isComposing,e.target as HTMLElement|null))return;
       if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
         if(document.querySelector('dialog[open]'))return;
         e.preventDefault();
         setCompactPanel(null);
         return;
       }
-      const t=e.target as HTMLElement|null;
-      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
     };
     window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
-  },[workspaceTab,compactStudio,compactPanel,canvasFocus]);
+  },[advanced,workspaceTab,compactStudio,compactPanel,canvasFocus]);
 
   // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (readOnlyLocalMoE || !(e.ctrlKey || e.metaKey)) return;
+      if (readOnlyLocalMoE || document.querySelector('dialog[open]') || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -393,7 +393,7 @@ function AppShell() {
 
   const skipTargets: SkipLinkTarget[] = [
     { id: 'main-content', label: 'Skip to main content' },
-    ...(workspaceTab === 'studio' && !loadingMessage && model
+    ...(advanced && workspaceTab === 'studio' && !loadingMessage && model
       ? [
           { id: 'studio-canvas', label: 'Skip to visualization canvas' },
           ...(visibleRight ? [{ id: 'studio-inspector', label: 'Skip to tensor inspector' }] : []),
@@ -404,8 +404,13 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
-      {/* Strict 3-zone Top Navigation Bar */}
-      <TopBar
+      {advanced && <TopBar
+        onExplore={() => {
+          setWorkspaceTab('studio');
+          setEditing3DTensorName(null);
+          setCompactPanel(null);
+          setAdvanced(false);
+        }}
         activeTab={workspaceTab}
         onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
@@ -414,7 +419,7 @@ function AppShell() {
         editCount={journal.length}
         isHighContrast={isHighContrast}
         onToggleContrast={toggleContrastMode}
-      />
+      />}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -422,7 +427,7 @@ function AppShell() {
           severity="error"
           announceMode="none"
           data-testid="model-error-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F43F5E]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
@@ -455,7 +460,7 @@ function AppShell() {
           severity="warning"
           announceMode="none"
           data-testid="model-warning-banner"
-          className="px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
+          className="max-h-36 overflow-auto px-5 py-2 rounded-none border-x-0 border-t-0 border-b-[#F59E0B]/40 flex items-center justify-between gap-4 text-xs font-mono"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
@@ -506,11 +511,13 @@ function AppShell() {
 
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
-        {loadingMessage || !model ? (
+        {!model && !loadingMessage ? (
+          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo(DEFAULT_STARTUP_DEMO_ID)}>Retry sample model</button>
+        ) : loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-[#F8FAFC]">Streaming Model Weights</span>
+                <span className="text-xs font-semibold text-[#F8FAFC]">Opening model</span>
                 {loadingPercent !== null && (
                   <span className="text-xs font-mono tabular-nums text-[#22D3EE]">{loadingPercent}%</span>
                 )}
@@ -530,7 +537,7 @@ function AppShell() {
               />
               <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-[#94A3B8]">
-                  Ultra-scale repos (100+ MB shard indexes) stream asynchronously without blocking.
+                  Large files can take a little longer to open.
                 </span>
                 {model && (
                   <button
@@ -544,6 +551,11 @@ function AppShell() {
               </div>
             </div>
           </div>
+        ) : !advanced ? (
+          <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
+            <Explore key={model.id} store={store} onStudio={() => setAdvanced(true)}
+              onOpen={openFiles} onExport={() => setExportOpen(true)} />
+          </Suspense>
         ) : (
           <>
             {/* Studio Workspace: Left Explorer + Central Multi-Lens Canvas + Right Surgical Inspector */}
@@ -649,7 +661,7 @@ function AppShell() {
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                      <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+                      <span>{formatBytes(model.byteSize)}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
                       {hydratingTensorName && (
@@ -663,7 +675,7 @@ function AppShell() {
                         </span>
                       )}
                       {model.isDiskBacked && (
-                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
+                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":"Disk Stream"}</span>
                       )}
                       {modifiedTensorNames.size > 0 && (
                         <span className="text-[#F59E0B]">
@@ -694,7 +706,7 @@ function AppShell() {
                       }
                     >
                       {studioLens === 'binary' && (
-                        <BinaryStack key={model.id} store={store} synthetic={syntheticFixture} />
+                        <BinaryStack key={model.id} store={store} />
                       )}
                       {studioLens === '3d-model' &&
                         (editing3DTensorName && activeTensor ? (
@@ -899,7 +911,6 @@ function AppShell() {
                     gradOverlays={gradOverlays}
                     getResolvedFloats={getResolvedFloats}
                     getGradientFloats={getGradientFloats}
-                    onAttachDemoGradients={attachDemoGradients}
                     onAttachLocalGradientFile={attachLocalGradientFile}
                     onEditGradientTensor={editGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
@@ -943,7 +954,6 @@ function AppShell() {
                     colormap={colormap}
                     getFloatsA={getResolvedFloats}
                     getFloatsB={getCompareFloats}
-                    onLoadDemoB={loadDemoCompareModel}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
                   />
@@ -974,6 +984,7 @@ function AppShell() {
       {model && exportOpen && !readOnlyLocalMoE && (
         <Suspense fallback={null}>
           <ExportVerifyModal
+            simple={!advanced && !model.isReadOnly && model.format !== 'moex' && model.format !== 'wmap'}
             key={model.id}
             isOpen={exportOpen}
             onClose={() => setExportOpen(false)}

@@ -4,9 +4,7 @@ import {
   DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
   DemoModelId,
-  loadDemoGradientModel,
   loadDemoModel,
-  loadDemoVariantB,
 } from '../core/demoModels';
 import type {
   CrossLayerKLTrendReport,
@@ -200,7 +198,7 @@ export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
   const [hfEnabled, setHfEnabled] = useState<boolean>(false);
-  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading VisionPatch-Tiny (SafeTensors)...');
+  const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading Qwen2.5-0.5B excerpt (SafeTensors)...');
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastFailedLoad, setLastFailedLoad] = useState<
@@ -526,6 +524,7 @@ export function useWeightLabStore() {
   // Non-blocking health probe to detect whether server-side Hugging Face streaming is explicitly enabled.
   // Defaults safely to false if the request fails or the app runs in static mode.
   useEffect(() => {
+    if (window.location.protocol === "file:" || import.meta.env.MODE === "offline") return;
     const c = new AbortController();
     fetch('/api/health', { cache: 'no-store', signal: c.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -545,6 +544,7 @@ export function useWeightLabStore() {
         const preloaded = await prehydratePreferredTensor(m);
         if (!alive) return;
         activateModel(m, DEFAULT_STARTUP_DEMO_ID, preloaded);
+        setSelectedCell({ row: 24, col: 34 });
         setLoadingMessage(null);
       } catch (err) {
         if (!alive) return;
@@ -1544,6 +1544,9 @@ export function useWeightLabStore() {
       pushJournal({
         tensorName: activeTensor.name,
         editMode: 'float_op',
+        cellEdit: ['F32', 'F16', 'BF16'].includes(dtype)
+          ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatAfter[flatIdx] }
+          : undefined,
         summary: `Set [${row}, ${col}] = ${newValue.toFixed(5)} (quant err ${quantErr.toExponential(2)})`,
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : 0,
@@ -1671,15 +1674,6 @@ export function useWeightLabStore() {
   );
 
   // ---- Offline Gradients & Optimizer-State Workbench ----
-  const attachDemoGradients = useCallback(() => {
-    gradFloatCacheRef.current.clear();
-    const gm = loadDemoGradientModel();
-    setGradModel(gm);
-    gradOverlaysRef.current = new Map();
-    setGradOverlays(new Map());
-    showToast('success', `Attached ${gm.fileName} (${gm.tensors.length} gradient tensors)`);
-  }, [showToast]);
-
   const attachLocalGradientFile = useCallback(
     async (file: File) => {
       try {
@@ -1773,13 +1767,6 @@ export function useWeightLabStore() {
   );
 
   // ---- Two-Model Diff & Merge ----
-  const loadDemoCompareModel = useCallback(() => {
-    compareFloatCacheRef.current.clear();
-    const b = loadDemoVariantB();
-    setCompareModel(b);
-    showToast('success', `Loaded comparison Model B: ${b.fileName}`);
-  }, [showToast]);
-
   const loadLocalCompareFile = useCallback(
     async (file: File) => {
       try {
@@ -4366,6 +4353,7 @@ export function useWeightLabStore() {
     setColormap,
     selectedTensorName,
     selectTensor,
+    getTensor: (name: string) => modelTensorByName.get(name),
     activeTensor,
     activeFloats,
     activeBaseFloats,
@@ -4453,13 +4441,11 @@ export function useWeightLabStore() {
     exportMoeWmap,
     revertMoeExpert,
     clearMoeClipboard,
-    attachDemoGradients,
     attachLocalGradientFile,
     getGradientFloats,
     editGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
-    loadDemoCompareModel,
     loadLocalCompareFile,
     getCompareFloats,
     applyModelMerge,

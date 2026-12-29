@@ -191,18 +191,15 @@ export function compileExpertStrategyPlan(params: {
       continue;
     }
 
-    if (dR > 0.75 && rule.donorDemoId !== 'qwen4_35b_a3b_coder_nvfp4' && rule.donorDemoId !== 'qwen4_35b_a3b_nvfp4') {
+    if (dR > 0.75) {
       warnings.push(
-        `Rule "${rule.label}": Down projection ratio ${Math.round(dR * 100)}% is aggressive for cross-arch Inkling→Qwen; keeping Down ≤ 50% helps protect the 2048d residual stream.`,
+        `Rule "${rule.label}": Down projection ratio ${Math.round(dR * 100)}% is aggressive for cross-architecture transfers.`,
       );
     }
 
     const donorInfo = donorSpecs?.[rule.donorDemoId] ?? {
-      layerCount: rule.donorDemoId === 'bigllm_2b_stream' ? 24 : rule.donorDemoId === 'microllama_gguf' ? 4 : 48,
-      slotsPerLayer:
-        rule.donorDemoId === 'qwen4_35b_a3b_coder_nvfp4' || rule.donorDemoId === 'qwen4_35b_a3b_nvfp4'
-          ? 128
-          : 32,
+      layerCount: moeArch.layers.length,
+      slotsPerLayer: moeArch.layers[0]?.expertCount ?? 1,
     };
     const donorMaxLayer = Math.max(0, donorInfo.layerCount - 1);
     const donorSlots = Math.max(1, donorInfo.slotsPerLayer);
@@ -320,12 +317,12 @@ export function createPresetStrategyRules(
     const worst = healthReport?.topWorstExperts.slice(0, 4) ?? [];
     if (worst.length > 0) {
       return {
-        name: 'Degrading Expert Rescue (Inkling SwiGLU Graft)',
+        name: 'Degrading Expert Rescue (Local donor)',
         rules: worst.map((m, idx) => ({
           id: `rule_rescue_${idx}_${m.layerIndex}_${m.expertIndex}`,
           label: `Rescue blk.${m.layerIndex}·E${m.expertIndex} (Q${m.qualityScore})`,
           enabled: true,
-          donorDemoId: 'inkling_26b_nvfp4',
+          donorDemoId: 'custom_donor',
           targetLayerStart: m.layerIndex,
           targetLayerEnd: m.layerIndex,
           targetExperts: [m.expertIndex],
@@ -350,9 +347,9 @@ export function createPresetStrategyRules(
       rules: [
         {
           id: `rule_ties_mid_${midStart}`,
-          label: `Gate-Selective Inkling → blk.${midStart}–${midEnd}`,
+          label: `Gate-Selective Donor → blk.${midStart}–${midEnd}`,
           enabled: true,
-          donorDemoId: 'inkling_26b_nvfp4',
+          donorDemoId: 'custom_donor',
           targetLayerStart: midStart,
           targetLayerEnd: midEnd,
           targetExperts: [2, 9],
@@ -373,13 +370,13 @@ export function createPresetStrategyRules(
 
   // Default: Mid-Layer Reasoning Injection (conservative Down ratio protects Qwen residual stream)
   return {
-    name: 'Qwen4 × Inkling Mid-Block Reasoning Strategy',
+    name: 'Mid-Block Donor Strategy',
     rules: [
       {
         id: `rule_reason_mid_${midStart}`,
-        label: `Inkling Clusters → Qwen blk.${midStart}–${midStart + 1}`,
+        label: `Local donor → blk.${midStart}–${midStart + 1}`,
         enabled: true,
-        donorDemoId: 'inkling_26b_nvfp4',
+        donorDemoId: 'custom_donor',
         targetLayerStart: midStart,
         targetLayerEnd: Math.min(maxL, midStart + 1),
         targetExperts: [3, 11],
@@ -873,7 +870,7 @@ export async function evaluateAlignedLayerExperts(params: {
           const healthGrade = health?.grade ?? 'n-a';
           const isTopK = topKSet.has(e);
           const hasLayerScore =
-            (activeLayer.isMeasured || Boolean(activeLayer.isSyntheticDemo)) &&
+            activeLayer.isMeasured &&
             e < activeLayer.routerScores.length;
           const routerScore: number | null = hasLayerScore ? activeLayer.routerScores[e] : null;
           const status = modifiedExperts?.get(eid);

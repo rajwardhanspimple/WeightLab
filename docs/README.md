@@ -1,6 +1,6 @@
 # Repository map and documentation
 
-This index is the navigation entry for the integrated WeightLab source. Start at the [root README](../README.md) for the complete feature and command inventory, or [Contributors](../CONTRIBUTING.md) for attribution and contribution guidelines. WeightLab is public; a reviewed branch is not a durable release. See the [original-source Apache-2.0 scope](../LICENSING.md).
+This index is the navigation entry for the integrated WeightLab source. See the [quick start](../README.md), [complete feature and command inventory](../REFERENCE.md), or [Contributors](../CONTRIBUTING.md) for attribution and contribution guidelines. WeightLab is public; a reviewed branch is not a durable release. See the [original-source Apache-2.0 scope](../LICENSING.md).
 
 ## Where each directory belongs
 
@@ -18,13 +18,13 @@ This index is the navigation entry for the integrated WeightLab source. Start at
 | [scripts/](../scripts/), [.github/workflows/](../.github/workflows/) | Actual root build/check helpers, source/history verification, local hand-off checks and hosted native/web jobs. |
 | [weightsmith/](../weightsmith/) | Exact older browser snapshot with its separate frozen build/test entry and source ancestry. Not the canonical working tree. |
 | Historical W8SMITH2- upload | [Pinned historic source identity](ARCHIVE-PROVENANCE.md#uploaded-source); redundant current-tree folder retired after functional integration. Agent configurations, logs and generated output remain historical, never active tooling. |
-| [studio-native/tests/fixtures/](../studio-native/tests/fixtures/) | Checked-in synthetic native test fixtures; no archived application dependency. |
+| [Qwen attention weights](QWEN.md) | Trained BF16 excerpts, licensing and byte checks. |
 
 Root package/lock/toolchain configuration deliberately stays at root for both entry points. Existing native compile paths, schemas and unrelated archived source bytes stay unchanged; exactly 220 requested current historical paths are retired under pinned proof. The relocated historical notes have their original bodies, with only the modern provenance-link preface rebased. See [history index](history/weightsmith-browser/README.md) for exact relocation and use.
 
 ## Current browser guide and evidence
 
-New to WeightLab? [Complete a first read-only inspection](FIRST-INSPECTION.md) with a tiny synthetic source fixture, and record what the application actually shows.
+New to WeightLab? [Complete a first read-only inspection](FIRST-INSPECTION.md) with the trained Qwen excerpt, and record what the application actually shows.
 
 | Topic | Actual guide and QA |
 | --- | --- |
