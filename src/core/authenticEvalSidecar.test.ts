@@ -30,7 +30,7 @@ import {
   evaluateLayerKL,
 } from './expertEvaluator';
 import { evaluateAlignedLayerExperts } from './expertStrategy';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { extractMoEArchitecture, analyzeMoEExpertHealth } from './moeEngine';
 import { localHessianFromByot } from './localHessianQuant';
 import { sha256BytesHex } from './sha256';

@@ -22,13 +22,13 @@ In **Native Studio**, select a layer or tensor in a single SafeTensors checkpoin
 
 ### Try it without installing anything
 
-[**Download the weight microscope**](docs/weight-microscope.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, use **Download raw file**. The demo runs offline with a tiny synthetic matrix. No model download, account or GPU required.
+[**Download the weight microscope**](docs/weight-microscope.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, use **Download raw file**. The demo opens a 14 × 20 slice of the trained Qwen2.5-0.5B query matrix offline. No model download, account or GPU required.
 
-[![WeightLab microscope showing a 14 by 20 heatmap and the FP16 sign bit changing 0.375 to −0.375](docs/weight-microscope.png)](docs/weight-microscope.html?raw=true)
+[![WeightLab microscope showing a 14 by 20 heatmap and the BF16 sign bit](docs/weight-microscope.png)](docs/weight-microscope.html?raw=true)
 
-1. Flip the first bit of the selected FP16 weight. At row 6, column 8, `0.375` becomes `-0.375`. The stored bytes change from `00 36` to `00 B6`.
+1. Flip the first bit of the selected BF16 weight. At row 6, column 8, `-0.04833984375` becomes `0.04833984375`. The stored bytes change from `46 BD` to `46 3D`.
 2. Enter `0.1` and press **Apply** to compare FP16, BF16 and FP32 rounding. Each precision keeps separate edits.
-3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open model** and select the saved file. Open **Advanced studio**. Pick `demo.weight` in the binary stack.
+3. Choose **Save .safetensors**. To inspect your matrix in the [full browser workbench](#2-run-the-integrated-browser-workbench), choose **Open model** and select the saved file. Open **Advanced studio**. Pick `model.layers.0.self_attn.q_proj.weight` in the binary stack.
 
 The demo illustrates stored values. It does not run inference or read your files. For your own checkpoints, choose a workbench below.
 
@@ -215,8 +215,8 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 - [Archived 24-article cohort](studio-native/docs/QA-FOREIGN-COHORT.json) and [matched router-policy 13-article study](studio-native/docs/QA-ROUTER-POLICY-COHORT.json): no reliable improvement. Explicitly predeclared short literal windows, unchanged controls, both maps; no skill claim.
 - [MOEX v6 two-slot composition](studio-native/docs/KIMI-MOEX-V6.md) and [exact independently audited native receipt](studio-native/docs/QA-KIMI-MOEX-V6.json): two actual authenticated original selected expert ranges, explicit pre-norm caller-fixed mixture and wrong-order control, full portable parent replay. This historical receipt was independently validated before integration via #101; no router, target edit, original kernel or useful transfer claim.
 - [Original Kimi storage/latent/outer operation](studio-native/docs/KIMI-LATENT-SITU.md), [budget study](studio-native/docs/KIMI-RESIDUAL-BUDGET.md), [full-wrapper matched policy](studio-native/docs/KIMI-WRAPPER-ROUTER.md), [authentic original Qwen selected source and exact mathematical limitation](studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md): only actual bounded original source ranges, declared isolated mathematical operators, measured unfavorable reduced-budget loss, mixed literal effects. The exact predetermined ray rejects **same-coordinate global finite bias-free standard SwiGLU equivalence**; no assertion about all approximate fits, other operators or actual Qwen/full Kimi inference.
-- [Safe source integration](docs/FULL-INTEGRATION.md) and [machine-readable every-file audit](docs/FILE-INTEGRATION-MAP.json) retain the original source tree identities, explicit per-file collision decisions, tested root capabilities and historical reproducibility. Original browser and uploaded historical source identities remain intact; see [archive provenance](docs/ARCHIVE-PROVENANCE.md). No model payloads or credentials are added. [Actual integrated local QA](docs/QA-FULL-INTEGRATION.json) records 253/253 canonical tests, 51/51 preserved legacy tests and real two-way browser/native file hand-off.
-- Earlier research-only Basalt material was removed from the current tree; [provenance and publication limits](docs/ARCHIVE-PROVENANCE.md) explain why it remains in Git history, which is now accessible through the public repository. Native tests now use [checked-in synthetic fixtures](studio-native/tests/fixtures/checkpoint-format/) without an archived application ZIP.
+- [Safe source integration](docs/FULL-INTEGRATION.md) and [machine-readable every-file audit](docs/FILE-INTEGRATION-MAP.json) retain the original source tree identities, explicit per-file collision decisions, tested root capabilities and historical reproducibility. Original browser and uploaded historical source identities remain intact; see [archive provenance](docs/ARCHIVE-PROVENANCE.md). A [Qwen excerpt](docs/QWEN.md) supplies the interactive example. [Actual integrated local QA](docs/QA-FULL-INTEGRATION.json) records 253/253 canonical tests, 51/51 preserved legacy tests and real two-way browser/native file hand-off.
+- Earlier research-only Basalt material was removed from the current tree; [provenance and publication limits](docs/ARCHIVE-PROVENANCE.md) explain why it remains in Git history, which is now accessible through the public repository. Native tests now use [historical regression controls](studio-native/tests/prepare-controls.sh) without an archived application ZIP.
 
 ## 5. Repository map
 
@@ -228,7 +228,7 @@ This project does **not** establish arbitrary cross-model expert transfer, autom
 | `docs/history/weightsmith-browser/` | Relocated historical browser notes and inherited inactive AI Studio metadata; original bodies and original uploaded snapshot preserved. |
 | `weightsmith/` | Byte-identical original older browser sources and original Git history; reproducible legacy entry retained but not active root implementation. |
 | Historical W8SMITH2- upload | [Pinned archive provenance](docs/ARCHIVE-PROVENANCE.md#uploaded-source). Original source and upload remain in exact historical Git records; the redundant current-tree folder is retired. Active root code is separately audited. |
-| `studio-native/tests/fixtures/` | Synthetic native/checkpoint test inputs, independent of the removed historical research archive. |
+| `studio-native/tests/prepare-controls.sh` | Extracts historical self-test inputs for CI only. |
 
 [Current-tree archive provenance](docs/ARCHIVE-PROVENANCE.md) · [Release-readiness checklist](docs/RELEASE-READINESS.md).
 
