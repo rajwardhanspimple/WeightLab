@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   computeLogicalFingerprint,
   computePhysicalFingerprint,

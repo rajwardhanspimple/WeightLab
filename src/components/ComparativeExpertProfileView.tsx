@@ -72,16 +72,6 @@ interface ComparativeExpertProfileViewProps {
 
 const PROFILE_DONOR_OPTIONS: { id: StrategyDonorId; label: string; tag: string }[] = [
   {
-    id: 'inkling_26b_nvfp4',
-    label: 'Inkling-2-Mini 26B · NVFP4',
-    tag: 'Dense 32 Clusters · 5120d',
-  },
-  {
-    id: 'bigllm_26b_stream',
-    label: 'Inkling-2-Mini 26B · Q4_K_M',
-    tag: 'Dense 32 Clusters · 5120d',
-  },
-  {
     id: 'deepseek_v4_1_flash_nvfp4',
     label: 'DeepSeek-V4.1-Flash · NVFP4 [Live HF]',
     tag: '40L MoE 384E+Sh · h=5120',
@@ -105,16 +95,6 @@ const PROFILE_DONOR_OPTIONS: { id: StrategyDonorId; label: string; tag: string }
     id: 'ergo_1_nvfp4',
     label: 'Amazon Ergo-1.0 · NVFP4 [Live HF]',
     tag: '64L MoE 256E · h=8192',
-  },
-  {
-    id: 'qwen4_35b_a3b_coder_nvfp4',
-    label: 'Qwen4-35B-A3B-Coder · NVFP4',
-    tag: 'MoE 128E · 2048d',
-  },
-  {
-    id: 'qwen4_35b_a3b_nvfp4',
-    label: 'Qwen4-35B-A3B · NVFP4',
-    tag: 'MoE 128E · Self Baseline',
   },
 ];
 
@@ -396,11 +376,10 @@ export function ComparativeExpertProfileView({
   const donorMaxSlot = Math.max(0, (report?.donorSlotCount ?? 32) - 1);
 
   const donorOptions = useMemo(() => {
-    if (!hasCustomDonor) return PROFILE_DONOR_OPTIONS;
     return [
       {
         id: 'custom_donor' as StrategyDonorId,
-        label: `Loaded Local Donor · ${customDonorLabel ?? 'Compare Checkpoint'}`,
+        label: hasCustomDonor ? `Loaded Local Donor · ${customDonorLabel}` : 'Attach a local donor in Compare',
         tag: 'Local Disk / Custom',
       },
       ...PROFILE_DONOR_OPTIONS,

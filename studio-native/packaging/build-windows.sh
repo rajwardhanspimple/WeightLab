@@ -2,14 +2,14 @@
 # Run under MSYS2 UCRT64 with its built native binaries. Never take Windows
 # system DLLs from the host or recursively copy an entire developer SDK.
 set -euo pipefail
-test "$#" -eq 3 || { echo "Usage: $0 BUILD_DIRECTORY FIXTURES NEW_OUTPUT_DIRECTORY" >&2; exit 2; }
+test "$#" -eq 3 || { echo "Usage: $0 BUILD_DIRECTORY QWEN_EXCERPT NEW_OUTPUT_DIRECTORY" >&2; exit 2; }
 test "${MSYSTEM:-}" = UCRT64 || { echo "UCRT64 required" >&2; exit 2; }
 self=$(cd "$(dirname "$0")/.." && pwd); source "$self/packaging/bundle-common.sh"
-build=$(realpath "$1"); fixtures=$(realpath "$2"); output="$3"; test ! -e "$output"; mkdir -p "$output"
+build=$(realpath "$1"); sample=$(realpath "$2"); output="$3"; test ! -e "$output"; mkdir -p "$output"
 root=$(realpath "$output"); prefix="${MINGW_PREFIX:?}"; systemDir=$(cygpath "${WINDIR:?}")/System32
 mkdir -p "$root/platforms" "$root/third-party"
 cp "$build/weightlab-studio.exe" "$build/WeightLabStudio.exe" "$root/"
-copy_bundle_data "$fixtures" "$root" "$self"
+copy_bundle_data "$sample" "$root" "$self"
 qmake_tool=$(command -v qmake-qt5 || command -v qmake)
 plugins=$(cygpath -u "$("$qmake_tool" -query QT_INSTALL_PLUGINS | tr -d '\r')")
 for plug in qwindows qoffscreen; do cp "$plugins/platforms/$plug.dll" "$root/platforms/"; done
@@ -38,12 +38,22 @@ for owner in "${!owners[@]}"; do
   dest="$root/third-party/$owner"; mkdir -p "$dest"
   LC_ALL=C pacman -Qi "$owner" > "$dest/PACKAGE.txt"
   printf 'https://packages.msys2.org/package/%s\n' "$owner" > "$dest/SOURCE.txt"
+  # ICU 79.1 does not supply a notice under the MSYS2 share/licenses directory.
+  # https://github.com/unicode-org/icu/blob/release-79.1/LICENSE
+  if [[ $owner == mingw-w64-ucrt-x86_64-icu ]]; then
+    version=$(LC_ALL=C pacman -Q "$owner")
+    [[ $version == "$owner 79.1-"* ]] || {
+      echo "Review the ICU notice for $version before packaging." >&2
+      exit 1
+    }
+    cp "$self/packaging/ICU-79.1-LICENSE.txt" "$dest/"
+  fi
   while IFS= read -r p; do
     [[ -f $p && $p = */share/licenses/* ]] || continue
     path="${p#*/share/licenses/}"; mkdir -p "$dest/$(dirname "$path")"; cp "$p" "$dest/$path"
   done < <(pacman -Qlq "$owner")
 done
 test -f "$root/third-party/mingw-w64-ucrt-x86_64-qt5-base/qt5-base/LICENSE.LGPL3"
-printf '%s\n' 'CI preview. Runtime libraries remain dynamically replaceable. See the source repository LICENSE and LICENSING.md for the project source grant. These vendor notices grant no additional rights or binary redistribution clearance.' > "$root/third-party/NOTICE.txt"
+printf '%s\n' 'Runtime libraries remain dynamically replaceable. See the included LICENSE, NOTICE and LICENSING.md for the project source grant. These vendor notices grant no additional rights or binary redistribution clearance.' > "$root/third-party/NOTICE.txt"
 (cd "$root" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
 printf 'Bundled %d non-system DLL imports from %d provider packages.\n' "${#bundled[@]}" "${#owners[@]}"

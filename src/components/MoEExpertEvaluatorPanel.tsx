@@ -81,11 +81,6 @@ interface MoEExpertEvaluatorPanelProps {
 
 const KL_BASELINE_OPTIONS: { id: 'self_base' | DemoModelId; label: string; tag: string }[] = [
   {
-    id: 'qwen4_35b_a3b_coder_nvfp4',
-    label: 'Qwen4-35B-A3B-Coder · NVFP4',
-    tag: 'Same-Arch MoE',
-  },
-  {
     id: 'self_base',
     label: 'Original Base (Self-Diff)',
     tag: 'Untouched Active',
@@ -115,29 +110,10 @@ const KL_BASELINE_OPTIONS: { id: 'self_base' | DemoModelId; label: string; tag: 
     label: 'Amazon Ergo-1.0 · NVFP4 [Live HF]',
     tag: '64L 256E Live HF',
   },
-  {
-    id: 'inkling_26b_nvfp4',
-    label: 'Inkling-2-Mini 26B · NVFP4',
-    tag: 'Cross-Arch Dense',
-  },
-  {
-    id: 'qwen4_35b_a3b_nvfp4',
-    label: 'Qwen4-35B-A3B · NVFP4',
-    tag: 'Same-Arch MoE',
-  },
-  {
-    id: 'bigllm_26b_stream',
-    label: 'Inkling-2-Mini 26B · Q4_K_M',
-    tag: 'Cross-Arch Dense',
-  },
 ];
 
-const COMPAT_COMPARE_OPTIONS: { id: DemoModelId; label: string; archHint: string }[] = [
-  {
-    id: 'inkling_26b_nvfp4',
-    label: 'Inkling-2-Mini 26B · NVFP4',
-    archHint: '48L Dense h=5120',
-  },
+const COMPAT_COMPARE_OPTIONS: { id: DemoModelId | 'custom_donor'; label: string; archHint: string }[] = [
+  { id: 'custom_donor', label: 'Local donor', archHint: 'Attach in Compare' },
   {
     id: 'deepseek_v4_1_flash_nvfp4',
     label: 'DeepSeek-V4.1-Flash · NVFP4 [Live HF]',
@@ -162,31 +138,6 @@ const COMPAT_COMPARE_OPTIONS: { id: DemoModelId; label: string; archHint: string
     id: 'ergo_1_nvfp4',
     label: 'Amazon Ergo-1.0 · NVFP4 [Live HF]',
     archHint: '64L MoE 256E h=8192',
-  },
-  {
-    id: 'qwen4_35b_a3b_coder_nvfp4',
-    label: 'Qwen4-35B-A3B-Coder · NVFP4',
-    archHint: '48L MoE 128E h=2048',
-  },
-  {
-    id: 'bigllm_26b_stream',
-    label: 'Inkling-2-Mini 26B · Q4_K_M',
-    archHint: '48L Dense Q4_K',
-  },
-  {
-    id: 'bigllm_2b_stream',
-    label: 'Inkling-2-Mini 2B · Q4_K_M',
-    archHint: '24L Dense h=2304',
-  },
-  {
-    id: 'qwen4_35b_a3b_nvfp4',
-    label: 'Qwen4-35B-A3B · NVFP4',
-    archHint: '48L MoE 128E h=2048',
-  },
-  {
-    id: 'microllama_gguf',
-    label: 'MicroLlama-4L (GGUF)',
-    archHint: '4L Dense Compact',
   },
 ];
 
@@ -312,10 +263,7 @@ export function MoEExpertEvaluatorPanel({
   subTabRef.current = subTab;
 
   // ---- KL Evaluator State ----
-  const defaultBaseline: 'self_base' | DemoModelId =
-    activeDemoId === 'qwen4_35b_a3b_coder_nvfp4'
-      ? 'qwen4_35b_a3b_nvfp4'
-      : 'qwen4_35b_a3b_coder_nvfp4';
+  const defaultBaseline = 'self_base';
   const [baselineId, setBaselineId] = useState<'self_base' | DemoModelId>(defaultBaseline);
   const [klReport, setKlReport] = useState<LayerKLEvaluationReport | null>(null);
   const [klLoading, setKlLoading] = useState<boolean>(false);
@@ -326,7 +274,7 @@ export function MoEExpertEvaluatorPanel({
   const [evalNonce, setEvalNonce] = useState<number>(0);
 
   // ---- Structural Compatibility & Swap Confidence State ----
-  const [compareDemoId, setCompareDemoId] = useState<DemoModelId>('inkling_26b_nvfp4');
+  const [compareDemoId, setCompareDemoId] = useState<DemoModelId | 'custom_donor'>('custom_donor');
   const [compatReport, setCompatReport] = useState<ModelStructuralCompatibilityReport | null>(null);
   const [compatLoading, setCompatLoading] = useState<boolean>(false);
   const [swapConfidence, setSwapConfidence] = useState<SwapConfidenceReport | null>(null);
@@ -338,11 +286,7 @@ export function MoEExpertEvaluatorPanel({
   // Keep default baseline non-identical when user switches active model
   useEffect(() => {
     if (baselineId !== 'self_base' && baselineId === activeDemoId) {
-      setBaselineId(
-        activeDemoId === 'qwen4_35b_a3b_coder_nvfp4'
-          ? 'qwen4_35b_a3b_nvfp4'
-          : 'qwen4_35b_a3b_coder_nvfp4',
-      );
+      setBaselineId('self_base');
     }
   }, [activeDemoId, baselineId]);
 
@@ -835,7 +779,7 @@ export function MoEExpertEvaluatorPanel({
                     type="button"
                     onClick={() =>
                       onJumpToMixer({
-                        donorDemoId: 'inkling_26b_nvfp4',
+                        donorDemoId: 'custom_donor',
                         donorLayerIndex: selectedLayer,
                         targetLayerIndex: selectedLayer,
                         targetExpertIndex: selectedMetric.expertIndex,
@@ -846,7 +790,7 @@ export function MoEExpertEvaluatorPanel({
                     className="flex-1 py-1.5 px-2 rounded bg-[#A855F7]/20 hover:bg-[#A855F7]/30 border border-[#A855F7]/50 text-[#E9D5FF] text-[10px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Bridge Fix w/ Inkling</span>
+                    <span>Use local donor</span>
                   </button>
                   <button
                     type="button"
@@ -1010,7 +954,7 @@ export function MoEExpertEvaluatorPanel({
               <select
                 id="compat-compare-select"
                 value={compareDemoId}
-                onChange={(e) => setCompareDemoId(e.target.value as DemoModelId)}
+                onChange={(e) => setCompareDemoId(e.target.value as DemoModelId | 'custom_donor')}
                 className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-[11px] font-mono text-[#F8FAFC] focus:border-[#A855F7]"
               >
                 {COMPAT_COMPARE_OPTIONS.map((opt) => (
