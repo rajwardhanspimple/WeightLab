@@ -9,8 +9,9 @@ Ubuntu 24.04 amd64 or arm64 (match dpkg --print-architecture): sudo apt install 
 Open WeightLab Studio from your applications menu, or run weightlab-studio.
 Other Linux distributions/ABIs require an appropriate native build.
 
-Choose Open checkpoint. The fixtures folder contains synthetic controls only;
-no trained checkpoint is included. No account, network access or Python is
+Choose Open checkpoint and select examples/Qwen2.5-0.5B-excerpt.safetensors.
+This excerpt contains 12,288 trained BF16 weights from three layer 0 attention
+matrices. A full model is needed for inference. No account, network or Python is
 required by the installed application. Work with your own local model files.
 Your original file is not modified. Expert staging refuses existing paths.
 See the included LICENSE, NOTICE and LICENSING.md for the project source grant.
