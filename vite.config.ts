@@ -47,19 +47,19 @@ export default defineConfig(() => {
               {name: 'moeEngine', test: /src[\\/]core[\\/]moeEngine\./, priority: 8},
               {
                 name: 'moe-analytics',
-                test: /src[\\/]core[\\/](moeHealthEngine|expertEvaluator|expertStrategy|expertProfile|hopeSolver|byotTelemetry|computeKernels)\.ts$/,
+                test: /src[\\/]core[\\/](moeHealthEngine|expertEvaluator|expertStrategy|expertProfile|hopeSolver|byotTelemetry|computeKernels|physicalMoEInventory|physicalMoEPreview|patchAlgebra)\.ts$/,
                 includeDependenciesRecursively: false,
                 priority: 5,
               },
               {
                 name: 'lazy-workspaces',
-                test: /src[\\/]components[\\/](AblationWorkspace|DiffMergeWorkspace|GradientsWorkspace|PhysicalMoEWorkspace|ArchitectureGraph|EncodingLegend)\.tsx$/,
+                test: /src[\\/]components[\\/](AblationWorkspace|DiffMergeWorkspace|GradientsWorkspace|PhysicalMoEWorkspace|ArchitectureGraph|EncodingLegend|ExportVerifyModal)\.tsx$/,
                 includeDependenciesRecursively: false,
                 priority: 4,
               },
               {
                 name: 'lazy-3d-lenses',
-                test: /src[\\/](components[\\/](Scene3DHeightmap|Scene3DTensorEditor|Scene3DNeurons)|core[\\/](binary3DLayout|tensorEditor3DLayout))\.(ts|tsx)$/,
+                test: /src[\\/](components[\\/](Scene3DHeightmap|Scene3DTensorEditor|Scene3DNeurons)|core[\\/](binary3DLayout|tensorEditor3DLayout|labelAtlas3D|shape3D|threeDispose)|hooks[\\/]useAccessibleOrbitControls)\.(ts|tsx)$/,
                 includeDependenciesRecursively: false,
                 priority: 3,
               },
