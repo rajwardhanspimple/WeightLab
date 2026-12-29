@@ -9,7 +9,7 @@ import {
   streamByteSource,
 } from './byteSource';
 import { formatNumber } from './colormaps';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { evaluateLayerExpertsKL, generateSwapConfidenceReport } from './expertEvaluator';
 import { computeComparativeExpertProfile } from './expertProfile';
 import { evaluateAlignedLayerExperts } from './expertStrategy';
@@ -627,15 +627,18 @@ test('Q3_K single-cell edits preserve all 255 untouched neighbors (zero neighbor
   }
 });
 
-test('Scientific integrity: synthetic demo isMeasured=false, unstretched HF router priors, real post-edit RMS, KL/Swap disclosures, harmonic norm regimes, and 3D float decoding', async () => {
-  // 1. Offline demo fixtures must set isMeasured=false and isSyntheticDemo=true
+test('Scientific integrity: local checkpoint without metrics, unstretched HF router priors, real post-edit RMS, KL/Swap disclosures, harmonic norm regimes, and 3D float decoding', async () => {
+  // 1. Missing observations must never create rankings.
   const qwen = await loadDemoModel('qwen4_35b_a3b_nvfp4');
   const inkling = await loadDemoModel('inkling_26b_nvfp4');
   const baseArch = extractMoEArchitecture(qwen)!;
-  assert.equal(baseArch.metricsSource, 'synthetic_demo');
+  assert.equal(baseArch.metricsSource, 'unavailable');
   for (const layer of baseArch.layers) {
     assert.equal(layer.isMeasured, false, `Demo fixture layer ${layer.layerIndex} must not claim isMeasured=true`);
-    assert.equal(layer.isSyntheticDemo, true);
+    assert.equal(layer.isSyntheticDemo, false);
+    assert.deepEqual(layer.topKIndices, []);
+    assert.ok(layer.routerScores.every((score) => score === 0));
+    assert.ok(layer.expertRms.every((rms) => rms === 0));
   }
 
   // 2. computeRealRouterMetricsFromSlice must NOT min-max stretch near-uniform router norms/biases to [0.04, 0.96]

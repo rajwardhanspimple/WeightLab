@@ -334,7 +334,7 @@ export function computeLayerRouterHealth(
   const minQuality = measuredCount > 0 ? minQ : null;
 
   const hasNonZeroPriors = layer.routerScores.some((s) => s > 0);
-  if (!layer.isMeasured && !layer.isSyntheticDemo && !hasNonZeroPriors) {
+  if (!layer.isMeasured && !hasNonZeroPriors) {
     return {
       layerIndex: layer.layerIndex,
       expertCount: E,
@@ -369,7 +369,7 @@ export function computeLayerRouterHealth(
         ? '1D router bias prior'
         : layer.realMetricKind === 'hf_router_weight_l2'
           ? '2D router weight L2 norm prior'
-          : 'synthetic demo prior';
+          : 'router measurements unavailable';
     return {
       layerIndex: layer.layerIndex,
       expertCount: E,
@@ -507,10 +507,7 @@ export function buildModelHealthOverview(
   const measuredExpertsCount = Math.max(0, healthReport.totalExperts - (healthReport.unmeasuredCount ?? 0));
   const degradingPct =
     measuredExpertsCount > 0 ? (healthReport.degradingCount / measuredExpertsCount) * 100 : 0;
-  const isSim = arch.metricsSource === 'synthetic_demo';
-  const sourceBanner = isSim
-    ? '[Synthetic Demo Fixture — Procedural priors, not measured from a trained checkpoint] '
-    : sidecarLayerCount > 0
+  const sourceBanner = sidecarLayerCount > 0
       ? '[Measured Routing Sidecar] '
       : '[Static Router Gate-Norm/Bias Priors · Token-Free] ';
 

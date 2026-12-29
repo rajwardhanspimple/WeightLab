@@ -11,12 +11,12 @@
     <title>WeightLab — Explore AI model weights in your browser</title>
     <meta
       name="description"
-      content="Open a sample neural network, inspect individual weights and save a verified copy. A free, open source browser app for SafeTensors, GGUF, ONNX and NumPy."
+      content="Open a Qwen2.5-0.5B excerpt, inspect individual weights and save a verified copy. A free, open source browser app for SafeTensors, GGUF, ONNX and NumPy."
     />
     <meta property="og:title" content="WeightLab — Look inside an AI model" />
     <meta
       property="og:description"
-      content="Explore an interactive weight map and edit a sample neural network locally. No installation or account needed."
+      content="Explore an interactive weight map and edit a Qwen2.5-0.5B excerpt locally. No installation or account needed."
     />
     <meta
       property="og:image"
@@ -61,8 +61,8 @@
         <div class="intro">
           <h1>Look inside<br />an AI model.</h1>
           <p>
-            Explore the numbers behind a neural network. See each weight, change a value and verify a
-            copy, right in your browser.
+            Inspect real weights from Qwen2.5-0.5B. Edit a value and verify a copy of the excerpt,
+            right in your browser.
           </p>
           <div class="actions">
             <a class="button" href="./WeightLab.html"
@@ -76,7 +76,7 @@
             <svg><use href="#lock" /></svg> Your model stays on your device.
           </p>
         </div>
-        <figure aria-label="Interactive sample from VisionPatch-Tiny">
+        <figure aria-label="Interactive sample from Qwen2.5-0.5B">
           <canvas
             tabindex="0"
             role="application"
@@ -107,7 +107,7 @@
       </div>
       <section class="frame steps" id="guide">
         <h2>Make your first edit</h2>
-        <p>Start with the built-in sample. No account, GPU or model download needed.</p>
+        <p>Start with the built-in Qwen excerpt. No account, GPU or model download needed.</p>
         <ol>
           <li>
             <h3>Pick a weight</h3>
@@ -143,10 +143,12 @@
           <details>
             <summary>What is the interactive sample?</summary>
             <p>
-              The three surfaces show patches of the query, key and value matrices from the synthetic
-              VisionPatch-Tiny sample. Pick a tile on the top surface to see its weight. Mint means
+              The three surfaces show patches of the query, key and value matrices from layer 0 of
+              Qwen2.5-0.5B. Pick a tile on the top surface to see its weight. Mint means
               positive and purple means negative. Flipping the sign changes this demo only. The app
               starts with a fresh sample.
+              <a href="https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/QWEN.md">Source and license</a>
+              · Copyright 2024 Alibaba Cloud.
             </p>
           </details>
           <details>
