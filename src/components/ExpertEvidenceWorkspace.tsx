@@ -107,6 +107,17 @@ export function ExpertEvidenceReadout({ view }: { view: ExpertEvidenceView }) {
 
 export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceipt }) {
   const isIdentityVerified = receipt.identityAvailable && receipt.identityPassed;
+  const stats = [
+    { label: 'Report SHA-256', value: `${receipt.reportFileSha256.slice(0, 16)}…`, title: receipt.reportFileSha256, truncate: true },
+    { label: 'Dataset SHA-256', value: `${receipt.inputSha256.slice(0, 16)}…`, title: receipt.inputSha256, truncate: true },
+    { label: 'Uncertainty', value: `${receipt.uncertaintyMethod} (${Math.round(receipt.confidence * 100)}%)` },
+    {
+      label: 'Layer telemetry',
+      value: isIdentityVerified
+        ? `${receipt.layerTelemetry.length} layer${receipt.layerTelemetry.length === 1 ? '' : 's'}`
+        : 'Withheld (unverified identity)',
+    },
+  ];
   return (
     <div
       className="space-y-3"
@@ -127,67 +138,46 @@ export function SidecarReceiptReadout({ receipt }: { receipt: VerifiedEvalReceip
             Identity control: PASS ({receipt.identityGroups} groups)
           </span>
         </div>
-      ) : !receipt.identityAvailable ? (
-        <div
-          role="alert"
-          data-testid="sidecar-receipt-identity-unavailable"
-          className="flex items-start gap-2 rounded border border-[#F59E0B]/45 bg-[#422006]/40 px-3 py-2 text-xs text-[#FDE68A]"
-        >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" aria-hidden="true" />
-          <div className="min-w-0 space-y-0.5">
-            <div className="font-semibold text-[#FCD34D]">
-              Identity Control Skipped/Unavailable — contrasts withheld
-            </div>
-            <div className="text-[11px] text-[#FDE68A]">
-              {receipt.format} · {receipt.dataset} ({receipt.runtime}) · Identity arm was not evaluated independently ({receipt.identityGroups} groups). Paired contrasts and layer telemetry are withheld.
-            </div>
-          </div>
-        </div>
       ) : (
         <div
           role="alert"
-          data-testid="sidecar-receipt-identity-failed"
-          className="flex items-start gap-2 rounded border border-[#F43F5E]/50 bg-[#F43F5E]/15 px-3 py-2 text-xs text-[#FDA4AF]"
+          data-testid={receipt.identityAvailable ? 'sidecar-receipt-identity-failed' : 'sidecar-receipt-identity-unavailable'}
+          className={
+            receipt.identityAvailable
+              ? 'flex items-start gap-2 rounded border border-[#F43F5E]/50 bg-[#F43F5E]/15 px-3 py-2 text-xs text-[#FDA4AF]'
+              : 'flex items-start gap-2 rounded border border-[#F59E0B]/45 bg-[#422006]/40 px-3 py-2 text-xs text-[#FDE68A]'
+          }
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]" aria-hidden="true" />
+          <ShieldAlert
+            className={`mt-0.5 h-4 w-4 shrink-0 ${receipt.identityAvailable ? 'text-[#F43F5E]' : 'text-[#F59E0B]'}`}
+            aria-hidden="true"
+          />
           <div className="min-w-0 space-y-0.5">
-            <div className="font-semibold text-[#FDA4AF]">
-              Identity Control Failed — contrasts withheld
+            <div className={`font-semibold ${receipt.identityAvailable ? 'text-[#FDA4AF]' : 'text-[#FCD34D]'}`}>
+              {receipt.identityAvailable
+                ? 'Identity Control Failed — contrasts withheld'
+                : 'Identity Control Skipped/Unavailable — contrasts withheld'}
             </div>
-            <div className="text-[11px] text-[#FDA4AF]">
-              {receipt.format} · {receipt.dataset} ({receipt.runtime}) · {receipt.identityMismatches}/{receipt.identityGroups} mismatching groups. Paired contrasts and layer telemetry are withheld.
+            <div className={`text-[11px] ${receipt.identityAvailable ? 'text-[#FDA4AF]' : 'text-[#FDE68A]'}`}>
+              {receipt.format} · {receipt.dataset} ({receipt.runtime}) ·{' '}
+              {receipt.identityAvailable
+                ? `${receipt.identityMismatches}/${receipt.identityGroups} mismatching groups.`
+                : `Identity arm was not evaluated independently (${receipt.identityGroups} groups).`}{' '}
+              Paired contrasts and layer telemetry are withheld.
             </div>
           </div>
         </div>
       )}
 
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded bg-[#080E18] px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Report SHA-256</dt>
-          <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.reportFileSha256}>
-            {receipt.reportFileSha256.slice(0, 16)}…
-          </dd>
-        </div>
-        <div className="rounded bg-[#080E18] px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Dataset SHA-256</dt>
-          <dd className="mt-1 truncate font-mono text-[11px] text-[#F8FAFC]" title={receipt.inputSha256}>
-            {receipt.inputSha256.slice(0, 16)}…
-          </dd>
-        </div>
-        <div className="rounded bg-[#080E18] px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Uncertainty</dt>
-          <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
-            {receipt.uncertaintyMethod} ({Math.round(receipt.confidence * 100)}%)
-          </dd>
-        </div>
-        <div className="rounded bg-[#080E18] px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">Layer telemetry</dt>
-          <dd className="mt-1 font-mono text-[11px] text-[#F8FAFC]">
-            {isIdentityVerified
-              ? `${receipt.layerTelemetry.length} layer${receipt.layerTelemetry.length === 1 ? '' : 's'}`
-              : 'Withheld (unverified identity)'}
-          </dd>
-        </div>
+        {stats.map(s => (
+          <div key={s.label} className="rounded bg-[#080E18] px-3 py-2">
+            <dt className="text-[10px] uppercase tracking-wide text-[#94A3B8]">{s.label}</dt>
+            <dd className={`mt-1 font-mono text-[11px] text-[#F8FAFC]${s.truncate ? ' truncate' : ''}`} title={s.title}>
+              {s.value}
+            </dd>
+          </div>
+        ))}
       </dl>
 
       {receipt.checkpointProvenance && (

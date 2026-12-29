@@ -184,32 +184,21 @@ export const BYOT_SYMMETRY_TOL = 1e-6;
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
 
-const V1_TOP_LEVEL_KEYS = new Set([
-  'version', 'kind', 'source', 'createdAt',
-  'hopeF', 'reapSaliency', 'imatrix', 'imatrices', 'localHessianBlocks', 'pairedActivations',
-]);
-const V2_TOP_LEVEL_KEYS = new Set([
-  'version', 'kind', 'source', 'createdAt', 'provenance',
-  'hopeF', 'reapSaliency', 'imatrices', 'localHessianBlocks', 'pairedActivations', 'sidecarFiles',
-]);
-const PROVENANCE_KEYS = new Set(['checkpoint', 'baselineCheckpoint', 'dataset', 'runtime']);
-const CHECKPOINT_PROV_KEYS = new Set(['checkpointId', 'configSha256', 'shardIndexSha256', 'shardHashes']);
-const DATASET_PROV_KEYS = new Set(['datasetId', 'inputSha256', 'tokenCount', 'sampleCount']);
-const HOPE_F_KEYS = new Set(['layerIndex', 'expertCount', 'matrix']);
-const REAP_KEYS = new Set(['layerIndex', 'expertCount', 'scores', 'routedCounts']);
-const IMATRIX_KEYS = new Set(['tensorName', 'channelSumsSq']);
-const HESSIAN_KEYS = new Set(['tensorName', 'blockSize', 'blocks']);
-const PAIRED_V1_KEYS = new Set(['tensorName', 'samples']);
-const PAIRED_V2_KEYS = new Set([
-  'layerIndex', 'tensorName', 'expertIndex',
-  'samples', 'baselineSamples', 'blobRef', 'baselineBlobRef', 'expertMetrics',
-]);
-const BLOB_REF_KEYS = new Set(['kind', 'file', 'tensorName', 'byteOffset', 'byteLength', 'shape', 'sha256']);
-const SIDECAR_FILE_KEYS = new Set(['file', 'kind', 'byteLength', 'sha256']);
-const EXPERT_METRIC_KEYS = new Set([
-  'expertIndex', 'routedTokens', 'meanOutputRms', 'baseOutputRms',
-  'cosineSimilarity', 'klForward', 'klReverse', 'jsDivergence', 'baseHist', 'expertHist',
-]);
+const ks = (s: string) => new Set(s.split(' '));
+const V1_TOP_LEVEL_KEYS = ks('version kind source createdAt hopeF reapSaliency imatrix imatrices localHessianBlocks pairedActivations');
+const V2_TOP_LEVEL_KEYS = ks('version kind source createdAt provenance hopeF reapSaliency imatrices localHessianBlocks pairedActivations sidecarFiles');
+const PROVENANCE_KEYS = ks('checkpoint baselineCheckpoint dataset runtime');
+const CHECKPOINT_PROV_KEYS = ks('checkpointId configSha256 shardIndexSha256 shardHashes');
+const DATASET_PROV_KEYS = ks('datasetId inputSha256 tokenCount sampleCount');
+const HOPE_F_KEYS = ks('layerIndex expertCount matrix');
+const REAP_KEYS = ks('layerIndex expertCount scores routedCounts');
+const IMATRIX_KEYS = ks('tensorName channelSumsSq');
+const HESSIAN_KEYS = ks('tensorName blockSize blocks');
+const PAIRED_V1_KEYS = ks('tensorName samples');
+const PAIRED_V2_KEYS = ks('layerIndex tensorName expertIndex samples baselineSamples blobRef baselineBlobRef expertMetrics');
+const BLOB_REF_KEYS = ks('kind file tensorName byteOffset byteLength shape sha256');
+const SIDECAR_FILE_KEYS = ks('file kind byteLength sha256');
+const EXPERT_METRIC_KEYS = ks('expertIndex routedTokens meanOutputRms baseOutputRms cosineSimilarity klForward klReverse jsDivergence baseHist expertHist');
 const BLOB_KINDS = new Set<ByotBinaryBlobKind>(['f32le', 'f64le', 'safetensors']);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -639,65 +628,31 @@ function collectValidation(input: unknown): { errors: string[]; value?: ByotTele
 
     checkProvenance(raw.provenance, 'provenance', errors);
 
-    if (has(raw, 'hopeF')) {
-      if (!Array.isArray(raw.hopeF)) {
-        errors.push(`hopeF: in BYOT v2 must be an array of per-layer entries, got ${fmtVal(raw.hopeF)}`);
-      } else {
-        const seen = new Set<number>();
-        raw.hopeF.forEach((entry, i) => {
-          const layerIdx = checkHopeFEntry(entry, `hopeF[${i}]`, errors, state);
-          if (layerIdx !== undefined) {
-            if (seen.has(layerIdx)) errors.push(`hopeF[${i}]: duplicate layerIndex ${layerIdx}`);
-            seen.add(layerIdx);
-          }
-        });
+    const checkUniqueList = <K extends string | number>(
+      field: string,
+      checkFn: (v: unknown, path: string, errs: string[], st: { total: number }) => K | undefined,
+      dupMsg: (k: K, idx: number) => string,
+    ): void => {
+      if (!has(raw, field)) return;
+      const list = raw[field];
+      if (!Array.isArray(list)) {
+        errors.push(`${field}: in BYOT v2 must be an array, got ${fmtVal(list)}`);
+        return;
       }
-    }
+      const seen = new Set<K>();
+      list.forEach((entry, i) => {
+        const key = checkFn(entry, `${field}[${i}]`, errors, state);
+        if (key !== undefined) {
+          if (seen.has(key)) errors.push(dupMsg(key, i));
+          seen.add(key);
+        }
+      });
+    };
 
-    if (has(raw, 'reapSaliency')) {
-      if (!Array.isArray(raw.reapSaliency)) {
-        errors.push(`reapSaliency: in BYOT v2 must be an array of per-layer entries, got ${fmtVal(raw.reapSaliency)}`);
-      } else {
-        const seen = new Set<number>();
-        raw.reapSaliency.forEach((entry, i) => {
-          const layerIdx = checkReapEntry(entry, `reapSaliency[${i}]`, errors, state);
-          if (layerIdx !== undefined) {
-            if (seen.has(layerIdx)) errors.push(`reapSaliency[${i}]: duplicate layerIndex ${layerIdx}`);
-            seen.add(layerIdx);
-          }
-        });
-      }
-    }
-
-    if (has(raw, 'imatrices')) {
-      if (!Array.isArray(raw.imatrices)) {
-        errors.push(`imatrices: must be an array, got ${fmtVal(raw.imatrices)}`);
-      } else {
-        const seen = new Set<string>();
-        raw.imatrices.forEach((entry, i) => {
-          const name = checkImatrixEntry(entry, `imatrices[${i}]`, errors, state);
-          if (name !== undefined) {
-            if (seen.has(name)) errors.push(`imatrices: duplicate tensorName ${JSON.stringify(name)}`);
-            seen.add(name);
-          }
-        });
-      }
-    }
-
-    if (has(raw, 'localHessianBlocks')) {
-      if (!Array.isArray(raw.localHessianBlocks)) {
-        errors.push(`localHessianBlocks: in BYOT v2 must be an array, got ${fmtVal(raw.localHessianBlocks)}`);
-      } else {
-        const seen = new Set<string>();
-        raw.localHessianBlocks.forEach((entry, i) => {
-          const name = checkHessianEntry(entry, `localHessianBlocks[${i}]`, errors, state);
-          if (name !== undefined) {
-            if (seen.has(name)) errors.push(`localHessianBlocks: duplicate tensorName ${JSON.stringify(name)}`);
-            seen.add(name);
-          }
-        });
-      }
-    }
+    checkUniqueList('hopeF', checkHopeFEntry, (k, i) => `hopeF[${i}]: duplicate layerIndex ${k}`);
+    checkUniqueList('reapSaliency', checkReapEntry, (k, i) => `reapSaliency[${i}]: duplicate layerIndex ${k}`);
+    checkUniqueList('imatrices', checkImatrixEntry, (k) => `imatrices: duplicate tensorName ${JSON.stringify(k)}`);
+    checkUniqueList('localHessianBlocks', checkHessianEntry, (k) => `localHessianBlocks: duplicate tensorName ${JSON.stringify(k)}`);
 
     if (has(raw, 'pairedActivations')) {
       if (!Array.isArray(raw.pairedActivations)) {
@@ -770,7 +725,7 @@ function collectValidation(input: unknown): { errors: string[]; value?: ByotTele
     }
 
     if (errors.length > 0) return { errors };
-    return { errors, value: normalizeCopiedV2(raw) };
+    return { errors, value: deepCopyClean(raw) as ByotTelemetryV2 };
   }
 
   // ---- BYOT v1 validation (strict backward compatibility) ----
@@ -825,148 +780,20 @@ function collectValidation(input: unknown): { errors: string[]; value?: ByotTele
   }
 
   if (errors.length > 0) return { errors };
-  return { errors, value: normalizeCopiedV1(raw) };
+  return { errors, value: deepCopyClean(raw) as ByotTelemetryV1 };
 }
 
-function copyHopeF(v: unknown): ByotHopeF {
-  const h = v as Record<string, unknown>;
-  return {
-    layerIndex: h.layerIndex as number,
-    expertCount: h.expertCount as number,
-    matrix: [...(h.matrix as number[])],
-  };
-}
-
-function copyReap(v: unknown): ByotReapSaliency {
-  const r = v as Record<string, unknown>;
-  return {
-    layerIndex: r.layerIndex as number,
-    expertCount: r.expertCount as number,
-    scores: [...(r.scores as number[])],
-    ...(has(r, 'routedCounts') ? { routedCounts: [...(r.routedCounts as number[])] } : {}),
-  };
-}
-
-function copyImatrix(v: unknown): ByotImatrixEntry {
-  const e = v as Record<string, unknown>;
-  return { tensorName: e.tensorName as string, channelSumsSq: [...(e.channelSumsSq as number[])] };
-}
-
-function copyHessian(v: unknown): ByotLocalHessianBlocks {
-  const hb = v as Record<string, unknown>;
-  return {
-    tensorName: hb.tensorName as string,
-    blockSize: hb.blockSize as number,
-    blocks: (hb.blocks as number[][]).map((b) => [...b]),
-  };
-}
-
-function copyBlobRef(v: unknown): ByotBinaryBlobRef {
-  const b = v as Record<string, unknown>;
-  return {
-    kind: b.kind as ByotBinaryBlobKind,
-    file: b.file as string,
-    ...(has(b, 'tensorName') ? { tensorName: b.tensorName as string } : {}),
-    byteOffset: b.byteOffset as number,
-    byteLength: b.byteLength as number,
-    shape: [...(b.shape as number[])],
-    sha256: b.sha256 as string,
-  };
-}
-
-function copyCheckpointProv(v: unknown): ByotCheckpointProvenance {
-  const c = v as Record<string, unknown>;
-  const shardHashes: Record<string, string> = {};
-  for (const k of Object.keys(c.shardHashes as Record<string, string>).sort()) {
-    shardHashes[k] = (c.shardHashes as Record<string, string>)[k];
+function deepCopyClean(v: unknown, sortKeys = false): unknown {
+  if (Array.isArray(v)) return v.map((x) => deepCopyClean(x));
+  if (isRecord(v)) {
+    const out: Record<string, unknown> = {};
+    const keys = sortKeys ? Object.keys(v).sort() : Object.keys(v);
+    for (const k of keys) {
+      if (v[k] !== undefined) out[k] = deepCopyClean(v[k], k === 'shardHashes');
+    }
+    return out;
   }
-  return {
-    ...(has(c, 'checkpointId') ? { checkpointId: c.checkpointId as string } : {}),
-    configSha256: c.configSha256 as string,
-    ...(has(c, 'shardIndexSha256') ? { shardIndexSha256: c.shardIndexSha256 as string } : {}),
-    shardHashes,
-  };
-}
-
-function normalizeCopiedV1(raw: Record<string, unknown>): ByotTelemetryV1 {
-  const out: ByotTelemetryV1 = { version: BYOT_VERSION, kind: BYOT_KIND };
-  if (has(raw, 'source')) out.source = raw.source as string;
-  if (has(raw, 'createdAt')) out.createdAt = raw.createdAt as string;
-  if (has(raw, 'hopeF')) out.hopeF = copyHopeF(raw.hopeF);
-  if (has(raw, 'reapSaliency')) out.reapSaliency = copyReap(raw.reapSaliency);
-  if (has(raw, 'imatrix')) out.imatrix = copyImatrix(raw.imatrix);
-  if (has(raw, 'imatrices')) out.imatrices = (raw.imatrices as unknown[]).map(copyImatrix);
-  if (has(raw, 'localHessianBlocks')) out.localHessianBlocks = copyHessian(raw.localHessianBlocks);
-  if (has(raw, 'pairedActivations')) {
-    const p = raw.pairedActivations as Record<string, unknown>;
-    out.pairedActivations = {
-      tensorName: p.tensorName as string,
-      samples: (p.samples as number[][]).map((row) => [...row]),
-    };
-  }
-  return out;
-}
-
-function normalizeCopiedV2(raw: Record<string, unknown>): ByotTelemetryV2 {
-  const prov = raw.provenance as Record<string, unknown>;
-  const ds = prov.dataset as Record<string, unknown>;
-  const out: ByotTelemetryV2 = {
-    version: BYOT_V2_VERSION,
-    kind: BYOT_KIND,
-    ...(has(raw, 'source') ? { source: raw.source as string } : {}),
-    ...(has(raw, 'createdAt') ? { createdAt: raw.createdAt as string } : {}),
-    provenance: {
-      checkpoint: copyCheckpointProv(prov.checkpoint),
-      ...(has(prov, 'baselineCheckpoint') ? { baselineCheckpoint: copyCheckpointProv(prov.baselineCheckpoint) } : {}),
-      dataset: {
-        datasetId: ds.datasetId as string,
-        inputSha256: ds.inputSha256 as string,
-        ...(has(ds, 'tokenCount') ? { tokenCount: ds.tokenCount as number } : {}),
-        ...(has(ds, 'sampleCount') ? { sampleCount: ds.sampleCount as number } : {}),
-      },
-      ...(has(prov, 'runtime') ? { runtime: prov.runtime as string } : {}),
-    },
-  };
-  if (has(raw, 'hopeF')) out.hopeF = (raw.hopeF as unknown[]).map(copyHopeF);
-  if (has(raw, 'reapSaliency')) out.reapSaliency = (raw.reapSaliency as unknown[]).map(copyReap);
-  if (has(raw, 'imatrices')) out.imatrices = (raw.imatrices as unknown[]).map(copyImatrix);
-  if (has(raw, 'localHessianBlocks')) out.localHessianBlocks = (raw.localHessianBlocks as unknown[]).map(copyHessian);
-  if (has(raw, 'pairedActivations')) {
-    out.pairedActivations = (raw.pairedActivations as Record<string, unknown>[]).map((p) => ({
-      layerIndex: p.layerIndex as number,
-      tensorName: p.tensorName as string,
-      ...(has(p, 'expertIndex') ? { expertIndex: p.expertIndex as number } : {}),
-      ...(has(p, 'samples') ? { samples: (p.samples as number[][]).map((row) => [...row]) } : {}),
-      ...(has(p, 'baselineSamples') ? { baselineSamples: (p.baselineSamples as number[][]).map((row) => [...row]) } : {}),
-      ...(has(p, 'blobRef') ? { blobRef: copyBlobRef(p.blobRef) } : {}),
-      ...(has(p, 'baselineBlobRef') ? { baselineBlobRef: copyBlobRef(p.baselineBlobRef) } : {}),
-      ...(has(p, 'expertMetrics')
-        ? {
-            expertMetrics: (p.expertMetrics as ByotExpertActivationMetric[]).map((m) => ({
-              expertIndex: m.expertIndex,
-              routedTokens: m.routedTokens,
-              meanOutputRms: m.meanOutputRms,
-              baseOutputRms: m.baseOutputRms,
-              cosineSimilarity: m.cosineSimilarity,
-              klForward: m.klForward,
-              klReverse: m.klReverse,
-              jsDivergence: m.jsDivergence,
-              ...(m.baseHist ? { baseHist: [...m.baseHist] } : {}),
-              ...(m.expertHist ? { expertHist: [...m.expertHist] } : {}),
-            })),
-          }
-        : {}),
-    }));
-  }
-  if (has(raw, 'sidecarFiles')) {
-    out.sidecarFiles = (raw.sidecarFiles as ByotSidecarFileEntry[]).map((sf) => ({
-      file: sf.file,
-      kind: sf.kind,
-      byteLength: sf.byteLength,
-      sha256: sf.sha256,
-    }));
-  }
-  return out;
+  return v;
 }
 
 export function isByotV2(t: ByotTelemetry): t is ByotTelemetryV2 {
@@ -1182,25 +1009,13 @@ export async function resolveByotBinaryBlob(
       `Binary sidecar SHA-256 mismatch for ${blobRef.file}@${blobRef.byteOffset}: expected ${blobRef.sha256}, got ${actualSha}`,
     );
   }
-  if (dtypeKind === 'f64le') {
-    const out = new Float64Array(elemCount);
-    const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
-    for (let i = 0; i < elemCount; i++) {
-      const v = dv.getFloat64(i * 8, true);
-      if (!Number.isFinite(v)) {
-        throw new ByotTelemetryError(`Non-finite float64 value at index ${i} in sidecar ${blobRef.file}`);
-      }
-      out[i] = v;
-    }
-    return { values: out, shape: [...blobRef.shape] };
-  }
-
-  const out = new Float32Array(elemCount);
+  const isF64 = dtypeKind === 'f64le';
+  const out = isF64 ? new Float64Array(elemCount) : new Float32Array(elemCount);
   const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
   for (let i = 0; i < elemCount; i++) {
-    const v = dv.getFloat32(i * 4, true);
+    const v = isF64 ? dv.getFloat64(i * 8, true) : dv.getFloat32(i * 4, true);
     if (!Number.isFinite(v)) {
-      throw new ByotTelemetryError(`Non-finite float32 value at index ${i} in sidecar ${blobRef.file}`);
+      throw new ByotTelemetryError(`Non-finite float${isF64 ? 64 : 32} value at index ${i} in sidecar ${blobRef.file}`);
     }
     out[i] = v;
   }
@@ -1408,41 +1223,27 @@ function mergeByotV2(b: ByotTelemetryV2, inc: ByotTelemetryV2): ByotMergeResult 
   }
 
   const replaced = new Set<number>();
+  const mergeBy = <T, K>(baseArr: T[] | undefined, incArr: T[] | undefined, keyFn: (x: T) => K, layerFn?: (x: T) => number): Map<K, T> => {
+    const m = new Map<K, T>();
+    for (const item of baseArr ?? []) m.set(keyFn(item), item);
+    for (const item of incArr ?? []) {
+      const k = keyFn(item);
+      if (layerFn && m.has(k)) replaced.add(layerFn(item));
+      m.set(k, item);
+    }
+    return m;
+  };
 
-  // Merge hopeF by layerIndex
-  const hopeMap = new Map<number, ByotHopeF>();
-  for (const h of b.hopeF ?? []) hopeMap.set(h.layerIndex, h);
-  for (const h of inc.hopeF ?? []) {
-    if (hopeMap.has(h.layerIndex)) replaced.add(h.layerIndex);
-    hopeMap.set(h.layerIndex, h);
-  }
-
-  // Merge reapSaliency by layerIndex
-  const reapMap = new Map<number, ByotReapSaliency>();
-  for (const r of b.reapSaliency ?? []) reapMap.set(r.layerIndex, r);
-  for (const r of inc.reapSaliency ?? []) {
-    if (reapMap.has(r.layerIndex)) replaced.add(r.layerIndex);
-    reapMap.set(r.layerIndex, r);
-  }
-
-  // Merge imatrices by tensorName
-  const imatrixMap = new Map<string, ByotImatrixEntry>();
-  for (const e of b.imatrices ?? []) imatrixMap.set(e.tensorName, e);
-  for (const e of inc.imatrices ?? []) imatrixMap.set(e.tensorName, e);
-
-  // Merge localHessianBlocks by tensorName
-  const hessianMap = new Map<string, ByotLocalHessianBlocks>();
-  for (const hb of b.localHessianBlocks ?? []) hessianMap.set(hb.tensorName, hb);
-  for (const hb of inc.localHessianBlocks ?? []) hessianMap.set(hb.tensorName, hb);
-
-  // Merge pairedActivations by (layerIndex, tensorName, expertIndex)
-  const pairedKey = (p: ByotPairedActivationsV2) => `${p.layerIndex}::${p.tensorName}::${p.expertIndex ?? 'all'}`;
-  const pairedMap = new Map<string, ByotPairedActivationsV2>();
-  for (const p of b.pairedActivations ?? []) pairedMap.set(pairedKey(p), p);
-  for (const p of inc.pairedActivations ?? []) {
-    if (pairedMap.has(pairedKey(p))) replaced.add(p.layerIndex);
-    pairedMap.set(pairedKey(p), p);
-  }
+  const hopeMap = mergeBy(b.hopeF, inc.hopeF, (x) => x.layerIndex, (x) => x.layerIndex);
+  const reapMap = mergeBy(b.reapSaliency, inc.reapSaliency, (x) => x.layerIndex, (x) => x.layerIndex);
+  const imatrixMap = mergeBy(b.imatrices, inc.imatrices, (x) => x.tensorName);
+  const hessianMap = mergeBy(b.localHessianBlocks, inc.localHessianBlocks, (x) => x.tensorName);
+  const pairedMap = mergeBy(
+    b.pairedActivations,
+    inc.pairedActivations,
+    (p) => `${p.layerIndex}::${p.tensorName}::${p.expertIndex ?? 'all'}`,
+    (p) => p.layerIndex,
+  );
 
   // Merge sidecarFiles by filename, failing closed on hash conflict
   const sidecarMap = new Map<string, ByotSidecarFileEntry>();
