@@ -1,5 +1,7 @@
 # Install WeightLab Studio
 
+For a first look without installing Studio, [open the browser app](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html). It runs on your device and starts with a sample. Studio is a separate desktop application.
+
 ## Preview 3
 
 Choose the [Preview 3 release](https://github.com/rajwardhanspimple/WeightLab/releases/tag/v0.1.0-preview.3) and compare the download with its `SHA256SUMS.txt`.
