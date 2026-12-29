@@ -13566,8 +13566,8 @@
     {
       "path": ".github/workflows/android.yml",
       "mode": "100644",
-      "size": 2674,
-      "sha": "be220dbe69438c45460665ef4046be728e34822c"
+      "size": 2759,
+      "sha": "c558dd77a2bd76428fb33c424c9676b889ea9ce5"
     },
     {
       "path": "src/core/formatIntegrity.test.ts",

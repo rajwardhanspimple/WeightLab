@@ -16,7 +16,7 @@ jobs:
       - name: Prepare SDK, Qwen codec dependencies and Qt kits
         run: |
           set -euo pipefail
-          sdkmanager 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;default;x86_64' 'emulator'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;default;x86_64' 'emulator'
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "QT_ROOT=$RUNNER_TEMP/Qt/6.8.3" >> "$GITHUB_ENV"
           echo "BUILD_DIR=$RUNNER_TEMP/build" >> "$GITHUB_ENV"
@@ -33,8 +33,8 @@ jobs:
       - name: Exercise the installed APK on Android 15
         run: |
           set -euo pipefail
-          sudo chmod a+rw /dev/kvm
-          echo no | avdmanager create avd -n weightlab -k 'system-images;android-35;default;x86_64'
+          sudo chown "$USER" /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n weightlab -k 'system-images;android-35;default;x86_64'
           "$ANDROID_HOME/emulator/emulator" @weightlab -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 240 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
