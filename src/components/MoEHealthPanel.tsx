@@ -402,7 +402,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
       id: `rule_health_rescue_${Date.now()}_L${selectedLayer}`,
       label: `Health Rescue blk.${selectedLayer} (${uniqueTargets.length} weak experts)`,
       enabled: true,
-      donorDemoId: 'inkling_26b_nvfp4',
+      donorDemoId: 'custom_donor',
       targetLayerStart: selectedLayer,
       targetLayerEnd: selectedLayer,
       targetExperts: uniqueTargets,
@@ -430,15 +430,15 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   return (
     <div className="space-y-4" data-testid="moe-health-panel">
       {/* 0. Metrics Provenance Disclosure Banner */}
-      {moeArchitecture.metricsSource === 'synthetic_demo' ? (
+      {moeArchitecture.metricsSource === 'unavailable' ? (
         <div
           data-testid="moe-health-source-disclosure"
           className="p-2.5 rounded border border-accent-amber/50 bg-surface-amber text-[10.5px] text-accent-amber-soft leading-snug"
         >
           <div className="font-mono font-bold uppercase tracking-wider text-accent-amber mb-0.5">
-            Synthetic Demo Fixture (Unmeasured Priors)
+            Router measurements unavailable
           </div>
-          Router priors, expert RMS, REAP/HOPE scores, and pruning candidates in this offline fixture are procedural estimates—not measured from a trained checkpoint. Load a local checkpoint or Live HF preset for real weight norms.
+          WeightLab leaves missing routing scores and expert rankings blank. Inspect the tensor bytes directly or load measured router data.
         </div>
       ) : (
         <div
@@ -458,7 +458,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
           <div className="flex items-center gap-1.5 min-w-0">
             <VerdictIcon className={`w-4 h-4 shrink-0 ${verdictStyle.text}`} aria-hidden="true" />
             <span className={`text-xs font-semibold ${verdictStyle.text}`}>
-              {moeArchitecture.metricsSource === 'synthetic_demo' ? 'Demo Prior Triage: ' : 'Static Prior Health: '}
+              {moeArchitecture.metricsSource === 'unavailable' ? 'Unmeasured: ' : 'Static Prior Health: '}
               {verdictStyle.label}
             </span>
           </div>
@@ -479,7 +479,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
         <div className="grid grid-cols-4 gap-1.5 font-mono tabular-nums pt-1 border-t border-border-subtle/80">
           <div>
             <div className="text-[9px] text-text-muted">
-              {moeArchitecture.metricsSource === 'synthetic_demo' ? 'Sim Quality' : 'Prior Quality'}
+              {moeArchitecture.metricsSource === 'unavailable' ? 'Unavailable' : 'Prior Quality'}
             </div>
             <div className="text-xs font-bold text-text-bright">
               {moeHealthReport.avgQuality !== null ? `${moeHealthReport.avgQuality}/100` : 'n-a'}
@@ -995,7 +995,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                   disabled={Boolean(busyLabel)}
                   onClick={() =>
                     onJumpToMixer({
-                      donorDemoId: 'inkling_26b_nvfp4',
+                      donorDemoId: 'custom_donor',
                       donorLayerIndex: Math.max(0, selectedLayer),
                       targetLayerIndex: selectedLayer,
                       targetExpertIndex: selectedExpert,

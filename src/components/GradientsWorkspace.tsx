@@ -13,7 +13,6 @@ interface GradientsWorkspaceProps {
   gradOverlays: Map<string, Float32Array>;
   getResolvedFloats: (name: string) => Float32Array;
   getGradientFloats: (name: string) => Float32Array | null;
-  onAttachDemoGradients: () => void;
   onAttachLocalGradientFile: (file: File) => void;
   onEditGradientTensor: (tensorName: string, op: GradientOpSpec) => void;
   onCommitOfflineStep: (tensorNames: string[], learningRate: number) => void;
@@ -41,7 +40,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
   gradOverlays,
   getResolvedFloats,
   getGradientFloats,
-  onAttachDemoGradients,
   onAttachLocalGradientFile,
   onEditGradientTensor,
   onCommitOfflineStep,
@@ -161,13 +159,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
               />
               <button
                 type="button"
-                onClick={onAttachDemoGradients}
-                className="px-3 py-1.5 rounded bg-accent-cyan/20 hover:bg-accent-cyan/30 border border-accent-cyan/50 text-accent-cyan-bright text-xs font-medium"
-              >
-                Load Matching Demo Gradients
-              </button>
-              <button
-                type="button"
                 onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary text-xs font-medium flex items-center gap-1.5"
               >
@@ -194,13 +185,6 @@ export const GradientsWorkspace: React.FC<GradientsWorkspaceProps> = ({
             <p className="text-xs text-text-muted max-w-lg mx-auto">
               Attach a saved PyTorch / SafeTensors gradient dump or NumPy <span className="font-mono">.npy</span> tensor to inspect per-layer gradient norms, clip outliers, visualize <span className="font-mono">-η·G</span> in 3D, and commit an offline step directly to your copy-on-write weight overlay.
             </p>
-            <button
-              type="button"
-              onClick={onAttachDemoGradients}
-              className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold"
-            >
-              Attach MicroLlama-4L.grad.safetensors
-            </button>
           </div>
         ) : (
           <div className="space-y-4">

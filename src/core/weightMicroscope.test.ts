@@ -32,24 +32,31 @@ test('microscope agrees with workbench decoding for every half and bfloat word',
 });
 
 test('saved microscope edits reopen in the workbench at the selected cell only', () => {
+  const source = readFileSync(new URL('./Qwen2.5-0.5B-excerpt.safetensors', import.meta.url));
+  const query = parseSafetensors(Uint8Array.from(source), 'qwen.safetensors').tensors[0];
+  const view = new DataView(query.rawBytes!.buffer, query.rawBytes!.byteOffset, query.rawBytes!.length);
+  const wordsBF16 = lab.fixture('BF16');
+  for (let i = 0; i < wordsBF16.length; i++) {
+    assert.equal(wordsBF16[i], view.getUint16((Math.floor(i / 20) * 64 + i % 20) * 2, true));
+  }
   for (const type of ['F16', 'BF16', 'F32']) {
     const width = type === 'F32' ? 4 : 2;
     const words = lab.fixture(type);
     const i = 6 * 20 + 8;
-    assert.equal(lab.decode(words[i], type), 0.375);
+    assert.equal(lab.decode(words[i], type), -0.04833984375);
     const before = Uint8Array.from(lab.checkpoint(words, type));
     words[i] = (words[i] ^ (1 << (8 * width - 1))) >>> 0;
     const after = Uint8Array.from(lab.checkpoint(words, type));
     const model = parseSafetensors(after, 'sample.safetensors');
     assert.equal(model.tensors.length, 1);
     const [tensor] = model.tensors;
-    assert.equal(tensor.name, 'demo.weight');
+    assert.equal(tensor.name, 'model.layers.0.self_attn.q_proj.weight');
     assert.equal(tensor.dtype, type);
     assert.deepEqual(tensor.physicalShape, [14, 20]);
     assert.ok(tensor.rawBytes);
     const bytes = tensor.rawBytes.subarray(i * width, (i + 1) * width);
-    assert.equal(decodeIEEE754Bits(bytes, type).decodedValue, -0.375);
-    if (type === 'F16') assert.deepEqual([...bytes], [0x00, 0xb6]);
+    assert.equal(decodeIEEE754Bits(bytes, type).decodedValue, 0.04833984375);
+    if (type === 'F16') assert.deepEqual([...bytes], [48, 42]);
     before[tensor.byteOffset + (i + 1) * width - 1] ^= 0x80;
     assert.deepEqual(after, before);
   }

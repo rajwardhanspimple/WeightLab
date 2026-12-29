@@ -12,7 +12,6 @@ interface DiffMergeWorkspaceProps {
   colormap: ColormapName;
   getFloatsA: (name: string) => Float32Array;
   getFloatsB: (name: string) => Float32Array;
-  onLoadDemoB: () => void;
   onLoadLocalB: (file: File) => void;
   onApplyMerge: (tensorNames: string[], method: MergeMethod, alpha: number) => void;
 }
@@ -23,7 +22,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
   colormap,
   getFloatsA,
   getFloatsB,
-  onLoadDemoB,
   onLoadLocalB,
   onApplyMerge,
 }) => {
@@ -136,13 +134,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
               />
               <button
                 type="button"
-                onClick={onLoadDemoB}
-                className="px-3 py-1.5 rounded bg-accent-cyan/20 hover:bg-accent-cyan/30 border border-accent-cyan/50 text-accent-cyan-bright text-xs font-medium"
-              >
-                Load MicroLlama-4L-Instruct (B)
-              </button>
-              <button
-                type="button"
                 onClick={() => fileRef.current?.click()}
                 className="px-3 py-1.5 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary text-xs font-medium flex items-center gap-1.5"
               >
@@ -159,13 +150,6 @@ export const DiffMergeWorkspace: React.FC<DiffMergeWorkspaceProps> = ({
             <p className="text-xs text-text-muted max-w-lg mx-auto">
               Pair the active model with a fine-tuned variant or a local checkpoint file to compute per-tensor cosine similarity, L2 divergence, and interactive SLERP / LERP weight merges.
             </p>
-            <button
-              type="button"
-              onClick={onLoadDemoB}
-              className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold"
-            >
-              Load MicroLlama-4L-Instruct.gguf
-            </button>
           </div>
         ) : (
           <div className="space-y-4">

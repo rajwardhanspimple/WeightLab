@@ -48,16 +48,11 @@ interface LayerAlignmentMapViewProps {
 }
 
 const ALIGNMENT_DONOR_OPTIONS: { id: StrategyDonorId; label: string; tag: string }[] = [
-  { id: 'inkling_26b_nvfp4', label: 'Inkling-2-Mini 26B · NVFP4', tag: '48L Dense 40Q/8KV · 32 Clusters' },
-  { id: 'bigllm_26b_stream', label: 'Inkling-2-Mini 26B · Q4_K_M', tag: '48L Dense 40Q/8KV · Q4_K' },
   { id: 'deepseek_v4_1_flash_nvfp4', label: 'DeepSeek-V4.1-Flash · NVFP4 [Live HF]', tag: '40L CED · 384E+Shared' },
   { id: 'kimi_k3_1_pro_nvfp4', label: 'Kimi-K3.1-Pro · NVFP4 [Live HF]', tag: '93L KDA/DSA · 896E+Shared' },
   { id: 'glm_5_3_nvfp4', label: 'GLM-5.3 · NVFP4 [Live HF]', tag: '78L DSA · 256E+Shared' },
   { id: 'qwen4_nvfp4', label: 'Qwen4-35B-A3B · NVFP4 [Live HF]', tag: '40L Hybrid · 256E' },
   { id: 'ergo_1_nvfp4', label: 'Amazon Ergo-1.0 · NVFP4 [Live HF]', tag: '64L Ergo · 256E' },
-  { id: 'qwen4_35b_a3b_coder_nvfp4', label: 'Qwen4-35B-A3B-Coder · NVFP4', tag: '48L MoE 32Q/4KV · 128E' },
-  { id: 'bigllm_2b_stream', label: 'Inkling-2-Mini 2B · Q4_K_M', tag: '24L Dense 16Q/4KV' },
-  { id: 'qwen4_35b_a3b_nvfp4', label: 'Qwen4-35B-A3B · NVFP4', tag: '48L MoE 32Q/4KV · 128E' },
 ];
 
 type SuitabilityFilter = 'all' | 'prime_swap' | 'compatible' | 'selected';
@@ -285,11 +280,10 @@ export function LayerAlignmentMapView({
     Math.max(0, moeArchitecture.layerCount - 1);
 
   const donorOptions = useMemo(() => {
-    if (!hasCustomDonor) return ALIGNMENT_DONOR_OPTIONS;
     return [
       {
         id: 'custom_donor' as StrategyDonorId,
-        label: `Loaded Local Donor · ${customDonorLabel ?? 'Compare Checkpoint'}`,
+        label: hasCustomDonor ? `Loaded Local Donor · ${customDonorLabel}` : 'Attach a local donor in Compare',
         tag: 'Local Disk / Custom',
       },
       ...ALIGNMENT_DONOR_OPTIONS,
