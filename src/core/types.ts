@@ -600,6 +600,12 @@ export interface SparseFloatDelta {
   after: Float32Array;
 }
 
+export interface WeightLocation {
+  row: number;
+  col: number;
+  outerIndex: number;
+}
+
 export interface JournalEntry {
   id: string;
   seq: number;
@@ -610,6 +616,8 @@ export interface JournalEntry {
   affectedCount: number;
   maxAbsDelta: number;
   hasNonFinite: boolean;
+  /** Snapshot of one scalar edit, after storage rounding. Other operations have no single location. */
+  cellEdit?: WeightLocation & { before: number; after: number };
   /** Prior float overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeFloat?: Float32Array;
   afterFloat?: Float32Array;
