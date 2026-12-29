@@ -39,7 +39,7 @@ export const MOEX_REPRESENTATION_REFERENCES: readonly MoexRepresentationReferenc
     compatibilityBoundary: 'Distinct from native v2–v6. No automatic interchange, executable model or receiver compatibility follows from a v1 declaration.',
     historicalSourceIds: [], relatedEvidenceIds: [],
     citations: [cite('schemas/moex.schema.json','fad5b9823755ffe9662f8b226c27d285a3a8aafd'),
-      cite('docs/BROWSER-WORKBENCH.md','cf643fc77fd42fa7fd643fd5f9b22773426418fa')],
+      cite('docs/BROWSER-WORKBENCH.md','51076bb719122897740fff7ef9620c2ca63e5561')],
   },
   {
     id: 'native-v2', label: 'Native MOEX v2', version: 2, family: 'Native',
@@ -48,7 +48,7 @@ export const MOEX_REPRESENTATION_REFERENCES: readonly MoexRepresentationReferenc
     provenanceBoundary: 'Archive integrity, source attestation and separately witnessed binding are distinct. A standalone header, matching digest or same apparent width does not establish a shared basis.',
     compatibilityBoundary: 'Only previous explicitly witnessed narrow source or same-basis cases are documented. The OLMoE archive-only contract stays archive-only; this reference never issues a binding or transfer authority.',
     historicalSourceIds: [OLMOE, GRANITE], relatedEvidenceIds: ['olmoeNatural','olmoeMatched'],
-    citations: [cite('studio-native/README.md','6dca97bb72df5b02759b00c4d968976c7303c27b'),
+    citations: [cite('studio-native/README.md','5a7b6174d520b5abdd7e7ffdd45b5ffe2051700f'),
       cite('studio-native/docs/EXPERT-INTERCHANGE.md','e6e2f2a4abd199e33b94ddcedf51953e3caab0f5'),
       cite('studio-native/docs/GRANITE-EXPERT-EXPORT.md','e6bc84d15d8ad1b7f8d78041f674bfeb25ec9e1e'),
       cite('studio-native/docs/OLMOE-SHARD-EXPORT.md','1516dcb2d4ac63c11f434fcdcd9d5c1c64e33f9d')],

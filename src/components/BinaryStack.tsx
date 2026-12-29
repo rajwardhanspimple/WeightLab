@@ -23,7 +23,6 @@ import './binaryStack.css';
 type Style = CSSProperties & Record<`--${string}`, number | string>;
 type Props = {
   store: WeightLabStore;
-  synthetic: boolean;
   initialIsolated?: boolean;
   returnTo3DLabel?: string;
   onOpenIn3D?: (openBitEditor: boolean) => void;
@@ -33,7 +32,7 @@ const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(
 const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
-export default function BinaryStack({ store, synthetic, initialIsolated, returnTo3DLabel, onOpenIn3D }: Props) {
+export default function BinaryStack({ store, initialIsolated, returnTo3DLabel, onOpenIn3D }: Props) {
   const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
@@ -173,7 +172,7 @@ export default function BinaryStack({ store, synthetic, initialIsolated, returnT
               {isolated ? [activeDtype, activeTensor.logicalShape.join(' × ') || 'Scalar',
                 projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
                 : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(displayByteSize),
-                  synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+                  store.activeDemoId === 'qwen25_excerpt' ? 'Qwen excerpt' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
             </span>
             {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>

@@ -32,7 +32,7 @@ import {
   loadStructureVerifier,
   loadWmapCodec,
 } from './lazyEngines';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
