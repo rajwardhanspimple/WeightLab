@@ -93,29 +93,19 @@ export default function BinaryStack({ store, synthetic }: Props) {
   const group = entries.slice(start, start + STACK_SIZE);
 
   const visiblePreviewKey = useMemo(() => {
-    if (!model || !model.isDiskBacked || group.length === 0) return '';
-    const names: string[] = [];
-    if (whole) {
-      for (let i = 0; i < group.length; i++) {
-        const layer = groups[i + start];
-        if (!layer) continue;
-        for (const role of STORED_ROLE_ORDER) {
-          const members = layer.byRole.get(role);
-          if (members?.[0]) names.push(members[0].name);
-        }
-      }
-    } else {
-      for (const t of group) {
-        if (t) names.push(t.name);
-      }
-    }
+    if (!model?.isDiskBacked || group.length === 0) return '';
+    const names = whole
+      ? group.flatMap((_, i) =>
+          STORED_ROLE_ORDER.map((r) => groups[i + start]?.byRole.get(r)?.[0]?.name).filter((n): n is string => Boolean(n)),
+        )
+      : group.map((t) => t.name);
     return names.join('\0');
   }, [model, whole, groups, start, group]);
 
-  useEffect(() => {
-    if (!visiblePreviewKey) return;
-    return requestTensorPreviews(visiblePreviewKey.split('\0'));
-  }, [visiblePreviewKey, requestTensorPreviews]);
+  useEffect(() => (visiblePreviewKey ? requestTensorPreviews(visiblePreviewKey.split('\0')) : undefined), [
+    visiblePreviewKey,
+    requestTensorPreviews,
+  ]);
 
   if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
   const previous = () => selectTensor(entries[Math.max(0, start - 3)].name);

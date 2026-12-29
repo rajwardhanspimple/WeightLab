@@ -47,10 +47,6 @@ export class ByteBoundedLruCache<V> {
     return this.map.has(key);
   }
 
-  keys(): IterableIterator<string> {
-    return this.map.keys();
-  }
-
   get(key: string): V | undefined {
     const val = this.map.get(key);
     if (val === undefined) return undefined;
@@ -69,23 +65,18 @@ export class ByteBoundedLruCache<V> {
     this.map.set(key, value);
     this._totalBytes += this.sizeOf(value);
 
-    let rotatedProtected = false;
+    let rotated = false;
     while (this._totalBytes > this.maxBytes && this.map.size > 1) {
-      const oldestKey = this.map.keys().next().value as string | undefined;
-      if (oldestKey === undefined) break;
-      if (oldestKey === protectedKey && !rotatedProtected && this.map.size > 1) {
-        const val = this.map.get(oldestKey)!;
-        this.map.delete(oldestKey);
+      const oldestKey = this.map.keys().next().value as string;
+      const val = this.map.get(oldestKey)!;
+      this.map.delete(oldestKey);
+      if (oldestKey === protectedKey && !rotated) {
         this.map.set(oldestKey, val);
-        rotatedProtected = true;
+        rotated = true;
         continue;
       }
-      const evicted = this.map.get(oldestKey);
-      this.map.delete(oldestKey);
-      if (evicted !== undefined) {
-        this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(evicted));
-        this.onEvict?.(oldestKey, evicted);
-      }
+      this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(val));
+      this.onEvict?.(oldestKey, val);
     }
   }
 
@@ -113,17 +104,13 @@ export class ByteBoundedLruCache<V> {
  * Independent count-bounded LRU cache (e.g. for donor models).
  */
 export class CountBoundedLruCache<V> extends ByteBoundedLruCache<V> {
-  constructor(
-    public readonly maxEntries: number,
-    onEvict?: (key: string, value: V) => void,
-  ) {
+  constructor(maxEntries: number, onEvict?: (key: string, value: V) => void) {
     super(maxEntries, () => 1, onEvict);
   }
 }
 
 export interface PreviewCacheEntry {
   bytes: Uint8Array;
-  rms?: number;
   tensor: TensorRecord;
 }
 
@@ -169,19 +156,15 @@ export async function loadTensorPreviewIntoCache(
 
   let sumSq = 0;
   let cnt = 0;
-  for (let k = 0; k < sampleFloats.length; k++) {
-    const v = sampleFloats[k];
+  for (const v of sampleFloats) {
     if (Number.isFinite(v)) {
       sumSq += v * v;
       cnt++;
     }
   }
-  const rms = cnt > 0 ? Math.sqrt(sumSq / cnt) : undefined;
   tensor.previewBytes = head;
-  if (rms !== undefined) {
-    tensor.previewRms = rms;
-  }
-  cache.set(tensor.name, { bytes: head, rms, tensor });
+  if (cnt > 0) tensor.previewRms = Math.sqrt(sumSq / cnt);
+  cache.set(tensor.name, { bytes: head, tensor });
   return true;
 }
 
@@ -201,22 +184,12 @@ export function selectDemandPreviewTensorNames(
   studioLens: string,
   moeHydrationRequested: boolean,
 ): string[] {
-  if (!model || !model.isDiskBacked) return [];
-  if (model.formatVersion === 'SafeTensors · Live HF') return [];
-
-  if (workspaceTab === 'studio' && (studioLens === '3d-model' || studioLens === '3d-neurons')) {
-    return model.tensors
-      .filter((t) => !t.previewBytes && !t.rawBytes && Boolean(t.source))
-      .map((t) => t.name);
-  }
-
-  if (workspaceTab === 'moe' || moeHydrationRequested) {
-    return model.tensors
-      .filter((t) => !t.previewBytes && !t.rawBytes && Boolean(t.source) && MOE_PREVIEW_ROLES.has(t.role))
-      .map((t) => t.name);
-  }
-
-  return [];
+  if (!model?.isDiskBacked || model.formatVersion === 'SafeTensors · Live HF') return [];
+  const is3d = workspaceTab === 'studio' && (studioLens === '3d-model' || studioLens === '3d-neurons');
+  if (!is3d && workspaceTab !== 'moe' && !moeHydrationRequested) return [];
+  return model.tensors
+    .filter((t) => !t.previewBytes && !t.rawBytes && Boolean(t.source) && (is3d || MOE_PREVIEW_ROLES.has(t.role)))
+    .map((t) => t.name);
 }
 
 /**
@@ -230,22 +203,27 @@ export async function loadGradientFileModel(
   parseWmapFallback?: (buf: Uint8Array, name: string) => Promise<UnifiedModel>,
 ): Promise<UnifiedModel> {
   const fmt = await detectModelFormatFromFile(file);
-  if (fmt === 'unknown') {
-    throw new Error(formatUnsupportedModelError(file.name));
-  }
   if (fmt === 'gguf' && file.size > thresholdBytes) {
     return parseGGUFStreaming(createFileByteSource(file), file.name);
   }
   if (fmt === 'safetensors' && file.size > thresholdBytes) {
     return parseSafetensorsStreaming(createFileByteSource(file), file.name);
   }
+  if (fmt === 'unknown' || (fmt === 'wmap' && !parseWmapFallback) || fmt === 'moex') {
+    throw new Error(formatUnsupportedModelError(file.name));
+  }
   const buf = new Uint8Array(await file.arrayBuffer());
-  if (fmt === 'safetensors') return parseSafetensors(buf, file.name);
-  if (fmt === 'npy') return parseNpy(buf, file.name);
-  if (fmt === 'gguf') return parseGGUF(buf, file.name);
-  if (fmt === 'onnx') return parseONNX(buf, file.name);
-  if (fmt === 'wmap' && parseWmapFallback) return parseWmapFallback(buf, file.name);
-  throw new Error(formatUnsupportedModelError(file.name));
+  const parse =
+    fmt === 'safetensors'
+      ? parseSafetensors
+      : fmt === 'npy'
+        ? parseNpy
+        : fmt === 'gguf'
+          ? parseGGUF
+          : fmt === 'onnx'
+            ? parseONNX
+            : parseWmapFallback!;
+  return parse(buf, file.name);
 }
 
 /**

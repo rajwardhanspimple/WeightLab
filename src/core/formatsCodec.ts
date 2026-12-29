@@ -285,11 +285,7 @@ export async function parseShardedSafetensorsStreaming(
     throw new Error('No SafeTensors shard files provided');
   }
   if (sources.length === 1 && !indexJsonText) {
-    return parseSafetensorsStreaming(
-      sources[0],
-      sources[0].name,
-      options?.buildGraph ? { buildGraph: options.buildGraph } : undefined,
-    );
+    return parseSafetensorsStreaming(sources[0], sources[0].name, options);
   }
 
   const warnings: string[] = [];
@@ -321,18 +317,14 @@ export async function parseShardedSafetensorsStreaming(
   const shardModels = new Array<UnifiedModel>(orderedSources.length);
   const concurrency = Math.max(
     1,
-    Math.min(
-      Math.floor(options?.concurrency ?? DEFAULT_SHARD_PARSE_CONCURRENCY),
-      orderedSources.length,
-    ),
+    Math.min(Math.floor(options?.concurrency ?? DEFAULT_SHARD_PARSE_CONCURRENCY), orderedSources.length),
   );
   let nextIdx = 0;
   let failed = false;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      while (!failed) {
+      while (!failed && nextIdx < orderedSources.length) {
         const idx = nextIdx++;
-        if (idx >= orderedSources.length) return;
         const src = orderedSources[idx];
         try {
           shardModels[idx] = await parseSafetensorsStreaming(src, src.name, { skipGraph: true });
