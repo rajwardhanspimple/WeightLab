@@ -2,13 +2,13 @@
 
 **[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html)** · [Try the interactive demo](https://rajwardhanspimple.github.io/WeightLab/) · [Desktop downloads](https://github.com/rajwardhanspimple/WeightLab/releases) · [Give feedback](https://github.com/rajwardhanspimple/WeightLab/issues/212)
 
-See the numbers inside an AI model. Pick a weight, change its value and save a separate copy. The browser app starts with a small synthetic sample. No installation, account, GPU or trained model required.
+See the numbers inside an AI model. Pick a weight, change its value and save a separate copy. Start with [12,288 trained BF16 weights from Qwen2.5-0.5B](docs/QWEN.md). The excerpt contains the first 64 rows and columns of three attention matrices. No installation, account or GPU required.
 
 [![WeightLab showing colorful layers of model weights and the selected value](docs/weightlab-demo.png)](https://rajwardhanspimple.github.io/WeightLab/)
 
 ## Make your first edit
 
-1. [Open the sample](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html). Each square is a weight. Choose **Numbers** to read the values around it.
+1. [Open the Qwen excerpt](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html). Each square is a weight. Choose **Numbers** to read the values around it.
 2. Pick a square and choose **Edit value**. Enter `-0.5`, check how it rounds and choose **Apply**. Select the edit count to revisit the weight. **Restore original** puts just that one value back.
 3. Choose **Export copy → Check copy → Save copy**. Reopen the saved file to see the result. Keep the original. File checks cannot predict how a model will perform.
 

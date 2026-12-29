@@ -21,13 +21,13 @@ import { TermPopover } from './TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
-type Props = { store: WeightLabStore; synthetic: boolean };
+type Props = { store: WeightLabStore };
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
 const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
-export default function BinaryStack({ store, synthetic }: Props) {
+export default function BinaryStack({ store }: Props) {
   const {
     model,
     activeTensor,
@@ -167,7 +167,7 @@ export default function BinaryStack({ store, synthetic }: Props) {
               {isolated ? [activeDtype, activeTensor.logicalShape.join(' × ') || 'Scalar',
                 projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
                 : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(displayByteSize),
-                  synthetic ? 'Synthetic demo' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+                  store.activeDemoId === 'qwen25_excerpt' ? 'Qwen excerpt' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
             </span>
             {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>

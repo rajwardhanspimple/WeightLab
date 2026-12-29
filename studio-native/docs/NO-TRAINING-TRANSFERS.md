@@ -22,7 +22,8 @@ For the three contracts above, the checkpoint name and revision, basis digest, l
 
 ### Reproduce without a display
 
-    weightlab-studio --plan-transfer studio-native/tests/fixtures/checkpoint-format/small-e0.moex studio-native/tests/fixtures/checkpoint-format/derived.safetensors studio-native/tests/fixtures/checkpoint-format/derived.binding.json 2
+    bash studio-native/tests/prepare-controls.sh test-controls
+    weightlab-studio --plan-transfer test-controls/small-e0.moex test-controls/derived.safetensors test-controls/derived.binding.json 2
 
 Run from the repository root or use absolute paths. This command **never writes an output model**. Exit 0 is an allowed operation, not a model-quality verdict; exit 3 reports incompatible verified inputs and exit 1 reports invalid input or I/O. Staging is deliberate in the native UI. The integrated self-test includes whole-file output oracles across all six mixed precision directions, finite overflow refusal, mismatched witness, original hash protection and rounding boundary cases. All transfer fixtures in these tests are synthetic.
 
