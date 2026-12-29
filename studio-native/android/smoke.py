@@ -22,7 +22,7 @@ def find(label, click=False):
         adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
         for node in tree.iter("node"):
-            if node.get("text", "").startswith(label):
+            if node.get("text", "").lower().startswith(label.lower()):
                 if click:
                     x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
                     adb("shell", "input", "tap", str((x+right)//2), str((y+bottom)//2))
@@ -37,8 +37,7 @@ find("0.032958984375")
 capture("qwen")
 find("Edit value", True)
 adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-for _ in range(16):
-    adb("shell", "input", "keyevent", "KEYCODE_DEL")
+adb("shell", "input", "keyevent", *(["KEYCODE_DEL"] * 16))
 adb("shell", "input", "text", "0.5")
 find("Check value", True)
 find("Apply", True)

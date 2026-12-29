@@ -13566,8 +13566,8 @@
     {
       "path": ".github/workflows/android.yml",
       "mode": "100644",
-      "size": 2759,
-      "sha": "c558dd77a2bd76428fb33c424c9676b889ea9ce5"
+      "size": 3436,
+      "sha": "0db35f6c36f00f690182361ceab16902d53ac89f"
     },
     {
       "path": "src/core/formatIntegrity.test.ts",
@@ -13656,8 +13656,8 @@
     {
       "path": "studio-native/android/smoke.py",
       "mode": "100644",
-      "size": 1761,
-      "sha": "573a0caa0ff6068fa0fa583760911570e513318e"
+      "size": 1763,
+      "sha": "fa8dbe8ad0e44445b4082c954327c86677dc59df"
     },
     {
       "path": "studio-native/android/utf8.js",
