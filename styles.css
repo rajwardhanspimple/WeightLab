@@ -165,6 +165,8 @@ h1 {
   height: 16px;
 }
 figure {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   display: grid;
   justify-items: center;
@@ -483,6 +485,7 @@ footer span {
     width: min(365px, 100%);
   }
   #selected {
+    width: auto;
     min-width: 0;
     flex: 1;
   }
