@@ -1,6 +1,6 @@
 # Repository map and documentation
 
-This index is the navigation entry for the integrated WeightLab source. Start at the [root README](../README.md) for the complete feature and command inventory, or [Contributors](../CONTRIBUTING.md) for attribution and contribution guidelines. WeightLab is public; a reviewed branch is not a durable release. See the [original-source Apache-2.0 scope](../LICENSING.md).
+This index is the navigation entry for the integrated WeightLab source. See the [quick start](../README.md), [complete feature and command inventory](../REFERENCE.md), or [Contributors](../CONTRIBUTING.md) for attribution and contribution guidelines. WeightLab is public; a reviewed branch is not a durable release. See the [original-source Apache-2.0 scope](../LICENSING.md).
 
 ## Where each directory belongs
 
