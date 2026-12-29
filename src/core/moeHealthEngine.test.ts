@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   analyzeMoEExpertHealth,
   extractMoEArchitecture,
@@ -160,7 +160,10 @@ test('buildModelHealthOverview returns null Entropy/Gini/N_eff on static priors 
   // With measured routing sidecar enabled -> Entropy/Gini/N_eff and regime classification work as expected
   const sidecarArch = {
     ...arch,
-    layers: arch.layers.map((l) => ({ ...l, hasMeasuredRoutingSidecar: true })),
+    layers: arch.layers.map((l) => ({
+      ...l, hasMeasuredRoutingSidecar: true, isMeasured: true,
+      routerScores: Float32Array.from({ length: l.expertCount }, (_, i) => i + 1),
+    })),
   };
   const sidecarOverview = buildModelHealthOverview(sidecarArch, report);
   assert.ok(
