@@ -1,7 +1,7 @@
 namespace {
 QJsonObject policyCohortInputs(const QString&path){
     QFile f(path);require(f.open(QIODevice::ReadOnly)&&f.size()>0&&f.size()<=32768,"Choose the pinned 13-article router policy manifest");const auto bytes=f.readAll(),canon=QByteArray(bytes).replace("\r\n","\n");require(digest(canon)=="ba61ec6fe2380fd0617b65612c74953dac97557650f88e59e17be2cdf7039263","Policy manifest differs from pre-score design");auto o=object(canon);
-    require(o["schema"]=="weightlab.router-policy-article-inputs/1"&&o["groups"].toArray().size()==13&&o["addSpecialTokens"]==false&&o["bodyWindowZeroBased"]==QJsonArray{4,8},"Wrong prespecified policy cohort");o["canonicalSHA256"]=digest(canon);o["actualSHA256"]=digest(bytes);return o;
+    require(o["schema"]=="weightlab.router-policy-article-inputs/1"&&o["groups"].toArray().size()==13&&o["addSpecialTokens"]==false&&o["bodyWindowZeroBased"].toArray()==QJsonArray{4,8},"Wrong prespecified policy cohort");o["canonicalSHA256"]=digest(canon);o["actualSHA256"]=digest(bytes);return o;
 }
 }
 QJsonObject runRouterPolicyCohort(const QString&index,const QString&source,const QString&ledger,const Progress&pg){
