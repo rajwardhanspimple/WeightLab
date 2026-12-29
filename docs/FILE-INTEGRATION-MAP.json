@@ -2623,12 +2623,12 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1224,
-        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
+        "size": 1257,
+        "sha": "7c9cf597207ace1a5837f75c4bd00e941081f41f"
       }
     },
     {
@@ -2643,12 +2643,12 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
         "mode": "100755",
-        "size": 3209,
-        "sha": "2fdb30de4d4a8c617ad024097fd5651d015a32fa"
+        "size": 3196,
+        "sha": "987aa89ee93ebef587fb6e1507a41c3f4cc1cdbd"
       }
     },
     {
@@ -2656,7 +2656,13 @@
       "sha": "3e5e9534184db7267acc74224425d341bec4c64e",
       "mode": "100755",
       "size": 1334,
-      "decision": "preserve-exact"
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
+      "current": {
+        "path": "studio-native/packaging/bundle-common.sh",
+        "mode": "100755",
+        "size": 1547,
+        "sha": "c5bfc94cf14732024b0bcb22001d695a67a10240"
+      }
     },
     {
       "path": "studio-native/packaging/io.weightlab.Studio.desktop",
@@ -5331,12 +5337,12 @@
       "sha": "36f5a204c006f091ff86322a1495452b5307cd4d",
       "mode": "100644",
       "size": 1079,
-      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
         "mode": "100644",
-        "size": 1224,
-        "sha": "cc1ef11d149c71ddbf2587c299b22c101a77455a"
+        "size": 1257,
+        "sha": "7c9cf597207ace1a5837f75c4bd00e941081f41f"
       }
     },
     {
@@ -5351,12 +5357,12 @@
       "sha": "c4910ee0a800f6002ddd6ab56641d13616c120d7",
       "mode": "100755",
       "size": 3099,
-      "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
         "mode": "100755",
-        "size": 3209,
-        "sha": "2fdb30de4d4a8c617ad024097fd5651d015a32fa"
+        "size": 3196,
+        "sha": "987aa89ee93ebef587fb6e1507a41c3f4cc1cdbd"
       }
     },
     {
@@ -5364,7 +5370,13 @@
       "sha": "3e5e9534184db7267acc74224425d341bec4c64e",
       "mode": "100755",
       "size": 1334,
-      "decision": "exact-accepted-native"
+      "decision": "Bundle the project notices and clarify unsigned installation instructions. Original identity retained.",
+      "current": {
+        "path": "studio-native/packaging/bundle-common.sh",
+        "mode": "100755",
+        "size": 1547,
+        "sha": "c5bfc94cf14732024b0bcb22001d695a67a10240"
+      }
     },
     {
       "path": "studio-native/packaging/io.weightlab.Studio.desktop",

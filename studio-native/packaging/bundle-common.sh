@@ -8,6 +8,10 @@ copy_bundle_data() {
     test -f "$fixtures/$f" || { echo "Missing synthetic fixture: $f" >&2; return 1; }
     cp "$fixtures/$f" "$dest/fixtures/$f"
   done
+  for f in LICENSE NOTICE LICENSING.md; do
+    test -f "$self/../$f" && ! test -L "$self/../$f" || { echo "Missing or linked project notice: $f" >&2; return 1; }
+    cp "$self/../$f" "$dest/$f" || return 1
+  done
   cp "$self/README.md" "$dest/README.md"
   # Explicit text-only allowlist, shared by the Linux and Windows packagers.
   # Never recursively include a checkpoint, fixture capture or private workspace.
