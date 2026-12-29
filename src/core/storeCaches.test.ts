@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import {
   parseSafetensorsStreaming,
   parseShardedSafetensorsStreaming,

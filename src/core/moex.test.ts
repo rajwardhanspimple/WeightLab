@@ -38,7 +38,7 @@ import {
   readExpertProjectionBytes,
   transformExpertBinarySlice,
 } from './moeEngine';
-import { loadDemoModel } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { MetadataEntry } from './types';
 
 function makeDeterministicBytes(len: number, seed: number): Uint8Array {
