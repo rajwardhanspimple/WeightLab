@@ -65,16 +65,11 @@ interface MoEStrategyPanelProps {
 }
 
 const STRATEGY_DONOR_OPTIONS: { id: StrategyDonorId; label: string }[] = [
-  { id: 'inkling_26b_nvfp4', label: 'Inkling-2-Mini 26B · NVFP4 (Dense 32 Clusters)' },
-  { id: 'bigllm_26b_stream', label: 'Inkling-2-Mini 26B · Q4_K_M (Dense 32 Clusters)' },
   { id: 'deepseek_v4_1_flash_nvfp4', label: 'DeepSeek-V4.1-Flash · NVFP4 [Live HF] (40L 384E)' },
   { id: 'kimi_k3_1_pro_nvfp4', label: 'Kimi-K3.1-Pro · NVFP4 [Live HF] (93L 896E)' },
   { id: 'glm_5_3_nvfp4', label: 'GLM-5.3 · NVFP4 [Live HF] (78L 256E)' },
   { id: 'qwen4_nvfp4', label: 'Qwen4-35B-A3B · NVFP4 [Live HF] (40L 256E)' },
   { id: 'ergo_1_nvfp4', label: 'Amazon Ergo-1.0 · NVFP4 [Live HF] (64L 256E)' },
-  { id: 'qwen4_35b_a3b_coder_nvfp4', label: 'Qwen4-35B-A3B-Coder · NVFP4 (MoE 128E)' },
-  { id: 'bigllm_2b_stream', label: 'Inkling-2-Mini 2B · Q4_K_M (24L Dense)' },
-  { id: 'qwen4_35b_a3b_nvfp4', label: 'Qwen4-35B-A3B · NVFP4 (MoE 128E)' },
 ];
 
 const BRIDGE_OPTIONS: { id: CrossArchAlignmentMethod; label: string }[] = [
@@ -106,14 +101,13 @@ export function MoEStrategyPanel({
   const prevWarningsRef = useRef<string>('');
   const [subTab, setSubTab] = useState<StrategySubTab>('builder');
   const strategyTabs = useTabGroup();
-  const [alignmentDonorId, setAlignmentDonorId] = useState<StrategyDonorId>('inkling_26b_nvfp4');
+  const [alignmentDonorId, setAlignmentDonorId] = useState<StrategyDonorId>('custom_donor');
 
   const donorOptions = useMemo(() => {
-    if (!hasCustomDonor) return STRATEGY_DONOR_OPTIONS;
     return [
       {
         id: 'custom_donor' as StrategyDonorId,
-        label: `Loaded Local Donor · ${customDonorLabel ?? 'Compare Checkpoint'}`,
+        label: hasCustomDonor ? `Loaded Local Donor · ${customDonorLabel}` : 'Attach a local donor in Compare',
       },
       ...STRATEGY_DONOR_OPTIONS,
     ];
@@ -157,7 +151,7 @@ export function MoEStrategyPanel({
   const compiledPlan = useMemo(
     () =>
       compileExpertStrategyPlan({
-        strategyName: strategyName.trim() || 'Custom Qwen × Inkling Strategy',
+        strategyName: strategyName.trim() || 'Custom donor strategy',
         moeArch: moeArchitecture,
         rules,
       }),

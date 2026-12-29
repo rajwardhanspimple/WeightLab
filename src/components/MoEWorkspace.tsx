@@ -223,8 +223,6 @@ const ALL_PROJECTIONS: { id: MoEProjectionKey; label: string }[] = [
 ];
 
 const CROSS_ARCH_DONOR_OPTIONS: { id: DemoModelId; label: string; archTag: string; isLiveHf?: boolean }[] = [
-  { id: 'inkling_26b_nvfp4', label: 'Inkling-2-Mini 26B · NVFP4', archTag: 'Dense SwiGLU 29440×5120' },
-  { id: 'bigllm_26b_stream', label: 'Inkling-2-Mini 26B · Q4_K_M', archTag: 'Dense SwiGLU 29440×5120' },
   ...DEMO_FIXTURES.filter((f) => f.isMoE).map((f) => ({
     id: f.id,
     label: f.label.replace(/\s*\(Offline Fixture\)/, ''),
@@ -364,7 +362,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   });
 
   // Native Cross-Architecture Specific-Expert Mixer (Inkling <-> Qwen, No MergeKit)
-  const [donorDemoId, setDonorDemoId] = useState<import('../core/expertStrategy').StrategyDonorId>('inkling_26b_nvfp4');
+  const [donorDemoId, setDonorDemoId] = useState<import('../core/expertStrategy').StrategyDonorId>('custom_donor');
   const [donorSummary, setDonorSummary] = useState<CrossArchDonorSummary | null>(null);
   const [donorLayerIdx, setDonorLayerIdx] = useState<number>(0);
   const [donorSlotIdx, setDonorSlotIdx] = useState<number>(0);
@@ -772,20 +770,19 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               className="border-b-0 pb-0 items-start"
               subtitle={
                 <span className="block max-w-3xl">
-                  <span className="font-mono text-[#E2E8F0]">{model?.fileName}</span> is dense (no routed experts). Load
-                  offline <span className="font-mono text-[#CBD5E1]">Qwen4-35B-A3B</span> or open a local MoE file.
+                  <span className="font-mono text-[#E2E8F0]">{model?.fileName}</span> has no routed experts. Open a local MoE checkpoint to inspect its experts.
                   {!hfEnabled && ' Set WEIGHTLAB_ENABLE_HF=1 for Live HF.'}
                 </span>
               }
               actions={
                 <button
                   type="button"
-                  data-testid="load-offline-moe-btn"
-                  onClick={() => switchDemo('qwen4_35b_a3b_nvfp4')}
+                  data-testid="open-local-moe-btn"
+                  onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/60 text-xs font-mono text-[#22D3EE] shrink-0 cursor-pointer"
                 >
                   <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Load Qwen4-35B-A3B MoE</span>
+                  <span>Open MoE file</span>
                 </button>
               }
             />
@@ -1110,11 +1107,11 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   </span>
                 ) : isSelectedTopK ? (
                   <span className="text-[10px] font-mono text-[#34D399]">
-                    {moeArchitecture.metricsSource === 'synthetic_demo' ? `Sim Top-${routerRank + 1}` : `Prior Top-${routerRank + 1}`}
+                    {moeArchitecture.metricsSource === 'unavailable' ? 'Unmeasured' : `Prior Top-${routerRank + 1}`}
                   </span>
                 ) : (
                   <span className="text-[10px] font-mono text-text-muted">
-                    {moeArchitecture.metricsSource === 'synthetic_demo' ? 'Sim Dormant' : 'Lower Prior'}
+                    {moeArchitecture.metricsSource === 'unavailable' ? 'Unmeasured' : 'Lower Prior'}
                   </span>
                 )}
                 {selectedHealth && (
@@ -1132,7 +1129,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     }`}
                   >
                     {selectedHealth.qualityScore !== null
-                      ? `${moeArchitecture.metricsSource === 'synthetic_demo' ? 'Sim ' : ''}Q${selectedHealth.qualityScore} · ${selectedHealth.grade}`
+                      ? `Q${selectedHealth.qualityScore} · ${selectedHealth.grade}`
                       : 'Q n-a'}
                   </span>
                 )}
@@ -1140,7 +1137,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               <div className="text-[11px] font-mono text-[#94A3B8] tabular-nums mt-0.5">
                 {activeLayerRec
                   ? `${activeLayerRec.dtype} · ${formatBytes(activeLayerRec.totalBytesPerExpert)}/E · ${
-                      moeArchitecture.metricsSource === 'synthetic_demo' ? 'Sim Prior' : 'Static Prior'
+                      moeArchitecture.metricsSource === 'unavailable' ? 'Unmeasured' : 'Static Prior'
                     } ${(activeLayerRec.routerScores[selectedExpert] ?? 0).toFixed(3)}`
                   : ''}
               </div>
@@ -1161,13 +1158,13 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
           </div>
 
           {/* Metrics Provenance & Scientific Integrity Disclosure */}
-          {moeArchitecture.metricsSource === 'synthetic_demo' ? (
+          {moeArchitecture.metricsSource === 'unavailable' ? (
             <div
-              data-testid="moe-synthetic-demo-disclosure"
+              data-testid="moe-unavailable-disclosure"
               className="mt-2 px-2.5 py-1.5 rounded border border-[#F59E0B]/45 bg-[#1C160D] text-[10px] text-[#FDE68A] leading-snug"
             >
-              <strong className="font-mono uppercase tracking-wider text-[#FBBF24]">Synthetic Demo Fixture (Unmeasured):</strong>{' '}
-              Router priors, expert RMS, REAP/HOPE scores, and pruning grades are procedural offline demo estimates—not measured from a trained checkpoint.
+              <strong className="font-mono uppercase tracking-wider text-[#FBBF24]">Router measurements unavailable</strong>{' '}
+              WeightLab leaves missing routing scores and expert rankings blank. Inspect the tensor bytes directly or load measured router data.
             </div>
           ) : (
             <div
@@ -1669,7 +1666,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
 
                 <p className="text-[11px] text-[#CBD5E1] leading-snug">
                   Extract a specific coupled SwiGLU neuron cluster from a different architecture (e.g., dense{' '}
-                  <span className="font-mono text-[#E9D5FF]">Inkling 26B</span>) and transplant into{' '}
+                  <span className="font-mono text-[#E9D5FF]">local donor</span>) and transplant into{' '}
                   <span className="font-mono text-[#22D3EE]">
                     L{selectedLayer}·E{selectedExpert}
                   </span>
@@ -1686,6 +1683,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     }
                     className="w-full bg-[#0B0F17] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs text-[#F8FAFC] focus:border-[#A855F7]"
                   >
+                    {!store.compareModel && <option value="custom_donor">Attach a local donor in Compare</option>}
                     {store.compareModel && (
                       <option value="custom_donor">
                         Loaded Local Donor · {store.compareModel.fileName} (Local Disk / Custom)
@@ -2327,11 +2325,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                 rmsEnergyMatch,
                 alignmentMethod: nextMethod,
               }) => {
-                const donorTag = nextDonor.includes('inkling')
-                  ? 'Inkling'
-                  : nextDonor.includes('coder')
-                    ? 'Qwen-Coder'
-                    : 'Donor';
+                const donorTag = nextDonor === 'custom_donor' ? 'Local donor' : 'Live donor';
                 setQueuedStrategyRule({
                   id: `rule_prof_${Date.now()}_${nextTargetLayer}_${nextTargetExpert}`,
                   label: `Profile-Calibrated ${donorTag} blk.${nextDonorLayer} #${nextDonorSlot} → blk.${nextTargetLayer} E${nextTargetExpert}`,
@@ -2454,9 +2448,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               }}
               onRevertExpert={revertMoeExpert}
               onRepairWithDonor={async (layerIdx, expertIdx) => {
-                await runAsyncAction(`Repairing L${layerIdx}·E${expertIdx} with Inkling 26B…`, () =>
+                await runAsyncAction(`Repairing L${layerIdx}·E${expertIdx} with local donor…`, () =>
                   mixCrossArchExpert({
-                    donorDemoId: 'inkling_26b_nvfp4',
+                    donorDemoId: 'custom_donor',
                     donorLayerIndex: Math.max(0, layerIdx),
                     donorSlotIndex: expertIdx % 32,
                     targetLayerIndex: layerIdx,
