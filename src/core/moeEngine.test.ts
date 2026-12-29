@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEMO_FIXTURES, DemoModelId, loadDemoModel } from './demoModels';
+import { DEMO_FIXTURES, DemoModelId } from './demoModels';
+import { loadDemoModel } from './testModelFixtures';
 import { buildUnifiedModelFromHfManifest, HF_LIVE_PRESETS } from './hfLiveLoader';
 import { MAX_HF_SLICE_BYTES, type HfModelManifestResponse } from './hfProxyCore';
 import {
@@ -48,7 +49,9 @@ test('extractMoEArchitecture detects all 48x128=6,144 experts in Qwen4-35B-A3B N
   assert.equal(baseArch.layers[0].bytesPerExpertProjection.gate, 1_032_192);
   assert.equal(baseArch.layers[0].bytesPerExpertProjection.up, 1_032_192);
   assert.equal(baseArch.layers[0].bytesPerExpertProjection.down, 1_032_192);
-  assert.equal(baseArch.layers[0].topKIndices.length, 8);
+  assert.deepEqual(baseArch.layers[0].topKIndices, []);
+  assert.equal(baseArch.metricsSource, 'unavailable');
+  assert.equal(analyzeMoEExpertHealth(baseArch).bestCount, 0);
 
   const coderArch = extractMoEArchitecture(coderModel);
   assert.ok(coderArch, 'Expected MoE architecture for Qwen4-35B-A3B-Coder NVFP4');
@@ -63,9 +66,25 @@ test('extractMoEArchitecture detects all 48x128=6,144 experts in Qwen4-35B-A3B N
   assert.notEqual(await sha256Hex(baseSlice.rawBytes), await sha256Hex(coderSlice.rawBytes));
 });
 
+// Give the two ranking tests explicit router observations. Inspecting a shape
+// alone should never produce any scores, routes or expert health grades.
+function withRouterPriors(model: Awaited<ReturnType<typeof loadDemoModel>>) {
+  const arch = extractMoEArchitecture(model)!;
+  const layers = Object.fromEntries(arch.layers.map(({ layerIndex, expertCount }) => {
+    const values = Array.from({ length: expertCount }, (_, i) => (i + 1) / expertCount);
+    return [layerIndex, {
+      layerIndex, metricKind: 'hf_router_weight_l2' as const,
+      sourceTensor: `blk.${layerIndex}.ffn_gate_inp.weight`,
+      routerScores: values, expertRms: values, minRaw: values[0], maxRaw: 1,
+    }];
+  }));
+  return { ...model, realMoEMetrics: { sourceLabel: 'Test router observations', layers } };
+}
+
 test('buildMoE3DSceneData emits all 6,144 experts in stack & cylinder and 128 in layer-focus with finite coordinates', async () => {
   const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
-  const arch = extractMoEArchitecture(model)!;
+  const arch = extractMoEArchitecture(withRouterPriors(model))!;
+  assert.equal(arch.layers[0].topKIndices.length, 8);
   const modified = new Map<string, MoEExpertStatus>([
     [makeExpertIdKey(0, 3), 'edited'],
     [makeExpertIdKey(1, 7), 'pasted'],
@@ -216,7 +235,8 @@ test('cross-model single-expert & full-layer binary copy/paste achieves bit-exac
 
 test('analyzeMoEExpertHealth ranks best core specialists vs degrading experts and emits 3D health colors + binary-change beacons', async () => {
   const model = await loadDemoModel('qwen4_35b_a3b_nvfp4');
-  const arch = extractMoEArchitecture(model)!;
+  const arch = extractMoEArchitecture(withRouterPriors(model))!;
+  assert.equal(arch.layers[0].topKIndices.length, 8);
 
   const modified = new Map<string, MoEExpertStatus>([
     [makeExpertIdKey(0, 4), 'ablated'],

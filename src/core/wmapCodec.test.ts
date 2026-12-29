@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMicroLlamaGGUFBytes, loadDemoModel } from './demoModels';
+import { buildMicroLlamaGGUFBytes, loadDemoModel } from './testModelFixtures';
 import { parseGGUF } from './ggufCodec';
 import { extractMoEArchitecture, makeExpertIdKey, makeExpertSliceKey, MoEExpertStatus } from './moeEngine';
 import { TensorStats } from './types';

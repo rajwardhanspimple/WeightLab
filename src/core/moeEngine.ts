@@ -186,7 +186,7 @@ export interface MoEArchitectureInfo {
   totalExperts: number;
   totalMoEBytes: number;
   dtype: string;
-  metricsSource: 'hf_real' | 'synthetic_demo';
+  metricsSource: 'hf_real' | 'unavailable';
   metricsLabel: string;
   layers: MoELayerRecord[];
 }
@@ -543,13 +543,11 @@ export function extractMoEArchitecture(
     let realMetricsSourceTensor: string | undefined;
     let expertRmsKind: 'router_derived' | 'ffn_weight' | 'unavailable' = 'unavailable';
     let isMeasured = false;
-    let isSyntheticDemo = false;
     let hasMeasuredRoutingSidecar = false;
 
     if (realLayer && realLayer.routerScores.length === expertsPerLayer) {
       // 100% REAL Hugging Face static router priors (zero PRNG, zero fake edit multipliers)
       isMeasured = true;
-      isSyntheticDemo = false;
       hasMeasuredRoutingSidecar = Boolean(
         realLayer.hasMeasuredRoutingSidecar || realLayer.metricKind === 'measured_routing_sidecar',
       );
@@ -589,50 +587,15 @@ export function extractMoEArchitecture(
         }
         scored.push({ e, score: adjustedScore });
       }
-    } else if (model.realMoEMetrics) {
-      // US-004: Unmeasured HF layer — explicitly flag isMeasured=false and NEVER copy/rotate another layer's router scores
-      isMeasured = false;
-      isSyntheticDemo = false;
-      hasMeasuredRoutingSidecar = false;
-      expertRmsKind = 'unavailable';
     } else {
-      // Offline synthetic fixture — NEVER mark synthetic demo router scores as isMeasured=true!
-      isMeasured = false;
-      isSyntheticDemo = true;
-      expertRmsKind = 'ffn_weight';
-      const previewSeedBytes = routerT?.previewBytes ?? gateT?.previewBytes;
-      const baseSeed =
-        (layerIndex + 1) * 2654435761 ^
-        (previewSeedBytes && previewSeedBytes.byteLength >= 4
-          ? (previewSeedBytes[0] |
-              (previewSeedBytes[1] << 8) |
-              (previewSeedBytes[2] << 16) |
-              (previewSeedBytes[3] << 24))
-          : model.fileName.length * 9187);
-      const rng = mulberry32(baseSeed >>> 0);
-      const baseRms = gateT?.previewRms ?? upT?.previewRms ?? 0.14;
-
+      // A tensor layout alone gives no evidence of routing or expert strength.
+      // Preserve any individually measured edit without inferring a layer ranking.
       for (let e = 0; e < expertsPerLayer; e++) {
-        const raw = Math.pow(rng(), 1.65);
-        const simRms = baseRms * (0.72 + rng() * 0.56);
-        const idKey = makeExpertIdKey(layerIndex, e);
-        const status = modifiedExperts?.get(idKey);
-        const diff = expertBinaryDiffs?.get(idKey);
-        const adjustedScore =
-          status === 'ablated'
-            ? 0.0
-            : diff?.measuredRouterRms !== undefined
-              ? Math.min(1, diff.measuredRouterRms)
-              : raw;
-        routerScores[e] = adjustedScore;
-        if (status === 'ablated') {
-          expertRms[e] = 0.0;
-        } else if (diff?.measuredRms !== undefined) {
-          expertRms[e] = diff.measuredRms;
-        } else {
-          expertRms[e] = simRms;
+        const key = makeExpertIdKey(layerIndex, e);
+        const rms = expertBinaryDiffs?.get(key)?.measuredRms;
+        if (rms !== undefined && Number.isFinite(rms) && modifiedExperts?.get(key) !== 'ablated') {
+          expertRms[e] = rms;
         }
-        scored.push({ e, score: adjustedScore });
       }
     }
 
@@ -664,7 +627,7 @@ export function extractMoEArchitecture(
       topKIndices,
       expertRms,
       isMeasured,
-      isSyntheticDemo,
+      isSyntheticDemo: false,
       hasMeasuredRoutingSidecar,
       expertRmsKind,
       realMetricKind,
@@ -672,11 +635,11 @@ export function extractMoEArchitecture(
     };
   });
 
-  const metricsSource: 'hf_real' | 'synthetic_demo' = realProfiledLayers > 0 ? 'hf_real' : 'synthetic_demo';
+  const metricsSource = realProfiledLayers > 0 ? 'hf_real' : 'unavailable';
   const metricsLabel =
     realProfiledLayers > 0
       ? model.realMoEMetrics?.sourceLabel ?? `Live HF Router Metrics · ${realProfiledLayers}/${layers.length}L`
-      : 'Synthetic Demo Metrics';
+      : 'Router measurements unavailable';
 
   return {
     modelId: model.id,
@@ -2416,7 +2379,7 @@ export function analyzeMoEExpertHealth(
       const diff = expertBinaryDiffs?.get(idKey);
 
       // Unmeasured HF layers return qualityScore: null and grade: 'n-a', and are excluded from counts & averages
-      if (!layer.isMeasured && !layer.isSyntheticDemo && status !== 'ablated') {
+      if (!layer.isMeasured && status !== 'ablated') {
         const metric: MoEExpertHealthMetric = {
           layerIndex: layer.layerIndex,
           expertIndex: e,
@@ -2434,8 +2397,6 @@ export function analyzeMoEExpertHealth(
         continue;
       }
 
-      const isSim = Boolean(layer.isSyntheticDemo || arch.metricsSource === 'synthetic_demo');
-      const simPrefix = isSim ? '[Synthetic Demo Prior — Not Measured] ' : '';
       const routerScore = layer.routerScores[e] ?? 0;
       const rms = hasRms ? (layer.expertRms[e] ?? meanRms) : 0;
       const isTopK = topKSet.has(e);
@@ -2552,7 +2513,7 @@ export function analyzeMoEExpertHealth(
       const qualityScore = Math.max(minNonAblatedScore, Math.min(100, Math.round(rawScore)));
 
       let grade: MoEExpertHealthGrade = 'healthy';
-      let reason = `${simPrefix}Balanced REAP static prior and stable energy profile.`;
+      let reason = `Balanced REAP static prior and stable energy profile.`;
 
       if (status === 'ablated') {
         grade = 'degrading';
@@ -2561,16 +2522,14 @@ export function analyzeMoEExpertHealth(
         grade = 'degrading';
         reason =
           kurtosisRisk >= 0.64
-            ? `${simPrefix}Severe norm/prior anomaly (z=${anomalyZ.toFixed(1)}σ) — inspect with Deep Spectral Audit.`
-            : `${simPrefix}Collapsed REAP static prior and low energy harmony — inspect or replace.`;
+            ? `Severe norm/prior anomaly (z=${anomalyZ.toFixed(1)}σ) — inspect with Deep Spectral Audit.`
+            : `Collapsed REAP static prior and low energy harmony — inspect or replace.`;
       } else if (qualityScore >= 72 && isTopK) {
         grade = 'best';
-        reason = `${simPrefix}Top-K static prior specialist: REAP (${reapScore.toFixed(2)}) & distinct prior profile (${hopeUniqueness.toFixed(2)}).`;
+        reason = `Top-K static prior specialist: REAP (${reapScore.toFixed(2)}) & distinct prior profile (${hopeUniqueness.toFixed(2)}).`;
       } else if (qualityScore < 44 && !isTopK) {
         grade = 'redundant';
-        reason = isSim
-          ? `${simPrefix}Simulated low REAP prior (${reapScore.toFixed(2)}) in procedural fixture (not a real pruning candidate).`
-          : `Low static REAP prior (${reapScore.toFixed(2)}) — verify with token-corpus activation before pruning.`;
+        reason = `Low static REAP prior (${reapScore.toFixed(2)}) — verify with token-corpus activation before pruning.`;
       }
 
       if (grade === 'best') bestCount++;
