@@ -2365,6 +2365,9 @@ export function useWeightLabStore() {
       pushJournal({
         tensorName: activeTensor.name,
         editMode: 'float_op',
+        cellEdit: ['F32', 'F16', 'BF16'].includes(dtype)
+          ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatAfter[flatIdx] }
+          : undefined,
         summary: `Set [${row}, ${col}] = ${newValue.toFixed(5)} (quant err ${quantErr.toExponential(2)})`,
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : 0,
@@ -4946,6 +4949,7 @@ export function useWeightLabStore() {
     setColormap,
     selectedTensorName,
     selectTensor,
+    getTensor: (name: string) => modelTensorByName.get(name),
     activeTensor,
     activeFloats,
     activeBaseFloats,
