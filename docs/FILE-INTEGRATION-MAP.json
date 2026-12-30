@@ -2005,7 +2005,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "preserve-exact"
+      "decision": "preserve-exact; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1242,
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -2641,7 +2647,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b613f6fbbb7646bd62a6ab1333e593c6e4236380"
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -3258,7 +3264,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
+        "sha": "d61a8d29f2a42dd034c0405331f4394712da9e38"
       }
     },
     {
@@ -3694,8 +3700,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 87222,
-        "sha": "36d9d36f5dd5d78009c04a0d8fefd466cb99f554"
+        "size": 87251,
+        "sha": "86099b8d090f11421ede86f68c793bac006acde7"
       }
     },
     {
@@ -4323,8 +4329,8 @@
       "current": {
         "path": ".github/workflows/combined-source.yml",
         "mode": "100644",
-        "size": 5223,
-        "sha": "c14a32c8471b32f0a8c3aba883231975bfbba48e"
+        "size": 6246,
+        "sha": "b519270ac804d5d356929e206918093e49038d49"
       }
     },
     {
@@ -4337,7 +4343,7 @@
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
         "size": 21042,
-        "sha": "08ef1011d39473050241b984909a9caa860e3943"
+        "sha": "8ad5da9ca53fbb39a8e9bc14a843dc035b56146c"
       }
     },
     {
@@ -4356,8 +4362,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 3140,
-        "sha": "a0a5053fa93787f35915bc27915e1a18411c35d9"
+        "size": 3730,
+        "sha": "f3ceeac15ade058be0293fb30d5491aa8e94d73e"
       }
     },
     {
@@ -4520,7 +4526,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1242,
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -5361,7 +5373,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b613f6fbbb7646bd62a6ab1333e593c6e4236380"
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -6117,7 +6129,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
+        "sha": "d61a8d29f2a42dd034c0405331f4394712da9e38"
       }
     },
     {
@@ -6551,8 +6563,8 @@
       "current": {
         "path": "studio-native/src/studio.cpp",
         "mode": "100644",
-        "size": 87222,
-        "sha": "36d9d36f5dd5d78009c04a0d8fefd466cb99f554"
+        "size": 87251,
+        "sha": "86099b8d090f11421ede86f68c793bac006acde7"
       }
     },
     {
@@ -9391,14 +9403,14 @@
         {
           "path": ".github/workflows/combined-source.yml",
           "mode": "100644",
-          "size": 5223,
-          "sha": "c14a32c8471b32f0a8c3aba883231975bfbba48e"
+          "size": 6246,
+          "sha": "b519270ac804d5d356929e206918093e49038d49"
         },
         {
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
           "size": 21042,
-          "sha": "08ef1011d39473050241b984909a9caa860e3943"
+          "sha": "8ad5da9ca53fbb39a8e9bc14a843dc035b56146c"
         }
       ]
     },
@@ -9758,8 +9770,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 3140,
-          "sha": "a0a5053fa93787f35915bc27915e1a18411c35d9"
+          "size": 3730,
+          "sha": "f3ceeac15ade058be0293fb30d5491aa8e94d73e"
         }
       ]
     },
@@ -10369,7 +10381,7 @@
           "path": "package.json",
           "mode": "100644",
           "size": 1730,
-          "sha": "ef398540bc982c0fbeda123258dc393aa46415e3"
+          "sha": "463721628294b4a85e0a24357313f1c1a9b4be97"
         }
       ]
     },
@@ -10472,8 +10484,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 47704,
-          "sha": "1855ad34fef94512b81ae55c0470136ac094e8ab"
+          "size": 48116,
+          "sha": "2fa0788a5e79eaf4c5659d0251b46d11909bd20d"
         }
       ]
     },
@@ -10812,8 +10824,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 44263,
-          "sha": "5d01111ef254207b451a06210bbc2844e35f5ebd"
+          "size": 44428,
+          "sha": "7e65ed37e90965e1e4fb7caf51ecf7352fe5b756"
         }
       ]
     },
@@ -13332,8 +13344,8 @@
     {
       "path": ".github/workflows/ubuntu-arm64.yml",
       "mode": "100644",
-      "size": 3593,
-      "sha": "f6fe6a0c628250fbd499dd0d35d1d6a34ed8e6f2"
+      "size": 3666,
+      "sha": "41c3e8c348bed6c17046812e750dc070498acb36"
     },
     {
       "path": "scripts/css-bundle-budget.mjs",
@@ -13404,8 +13416,8 @@
     {
       "path": ".github/workflows/stage-preview.yml",
       "mode": "100644",
-      "size": 3467,
-      "sha": "8099585c4a00a68ede89826f1996d98d9d51f22b"
+      "size": 3666,
+      "sha": "af855c637cfeb31a663fdf06efefd9a0f0b375bb"
     },
     {
       "path": "scripts/build-offline.mjs",
@@ -13422,8 +13434,8 @@
     {
       "path": "src/components/Explore.tsx",
       "mode": "100644",
-      "size": 24735,
-      "sha": "13e418812c63d28721602a5b24fd4dc562bbcf68"
+      "size": 24980,
+      "sha": "c2075d17551cf86971ab6485bc375366d08ad2d4"
     },
     {
       "path": "src/components/WeightMap.tsx",
@@ -13560,8 +13572,8 @@
     {
       "path": "pyproject.toml",
       "mode": "100644",
-      "size": 319,
-      "sha": "7f9c2a997f3bb86d28344aedd086f0b684a39696"
+      "size": 521,
+      "sha": "9f3d98c9d4f826d26ba85c0df542fa3977db21e6"
     },
     {
       "path": "scripts/test_expert_translation.py",
@@ -13572,8 +13584,8 @@
     {
       "path": "src/components/ExpertTranslation.tsx",
       "mode": "100644",
-      "size": 12747,
-      "sha": "9a357de57c14d8da17746e9ffd1ad76527c5adf2"
+      "size": 13941,
+      "sha": "0d9bb82e7c3ea43de398c264f973b3b463dc2d80"
     },
     {
       "path": "src/core/expertPatch.test.ts",
@@ -13584,20 +13596,20 @@
     {
       "path": "src/core/expertPatch.ts",
       "mode": "100644",
-      "size": 9487,
-      "sha": "13769bb70f39cde0e51011309a31546d51ea5be0"
+      "size": 9794,
+      "sha": "e5d71a750047e9a5a0ccad8277cfe61c7c0e2a78"
     },
     {
       "path": "src/translationServer.ts",
       "mode": "100644",
-      "size": 3675,
-      "sha": "8192d93f397bb990ce583ff1128717b4c558dbcc"
+      "size": 5135,
+      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
     },
     {
       "path": "studio-native/src/expert-translation.inc",
       "mode": "100644",
-      "size": 6266,
-      "sha": "4bd361dd023b6e7219f9112c2c1c48bac0fc0641"
+      "size": 10484,
+      "sha": "62a365c6e1b98a795e5a1260b1037dbdfc735e81"
     },
     {
       "path": "weightlab_translation/__init__.py",
@@ -13608,14 +13620,14 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 6535,
-      "sha": "d2f7b4d95d4a78ba11763b1b8e4cfa7768e3b456"
+      "size": 7992,
+      "sha": "2d405521916be6401a786cb8499656443cc2932b"
     },
     {
       "path": "weightlab_translation/artifacts.py",
       "mode": "100644",
-      "size": 8644,
-      "sha": "b5f6164c50e54b3c7ebae6f1fbbc659db2a0dd9f"
+      "size": 9166,
+      "sha": "84d405cc4aa121dacdacc2f9b4a83010eeaab82e"
     },
     {
       "path": "weightlab_translation/evidence.py",
@@ -13626,20 +13638,188 @@
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8317,
-      "sha": "e623eb8635cbec4040d7e63a887178bce7f888ab"
+      "size": 8396,
+      "sha": "c8cc452279353ea913673b07b5cc668751e8854c"
     },
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 4924,
-      "sha": "63fcf91d0966e859d4391f2c3bf15490620e27bd"
+      "size": 5179,
+      "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
     },
     {
       "path": "weightlab_translation/storage.py",
       "mode": "100644",
-      "size": 13568,
-      "sha": "0baa37b44924a7e4512f551c86b5ffde9bbb9914"
+      "size": 14222,
+      "sha": "0e01dbae19ec42f94fd9bd5754e707882c92f129"
+    },
+    {
+      "path": "docs/SIMULATION.md",
+      "mode": "100644",
+      "size": 9575,
+      "sha": "7dbb4adc62c49025ef751cc03e2a0b5eb9429622"
+    },
+    {
+      "path": "scripts/test_simulation.py",
+      "mode": "100644",
+      "size": 4379,
+      "sha": "9e51f28a75450fae3083d877feb3f90764ac2696"
+    },
+    {
+      "path": "src/components/SimulationPanel.tsx",
+      "mode": "100644",
+      "size": 8506,
+      "sha": "d6cbc4f9ac8777d770888969e8f4c7550f09bd76"
+    },
+    {
+      "path": "weightlab_translation/benchmark.py",
+      "mode": "100644",
+      "size": 3708,
+      "sha": "55b6e15dbf50e839566a6c679c1662f912a5ee9a"
+    },
+    {
+      "path": "weightlab_translation/implant.py",
+      "mode": "100644",
+      "size": 2767,
+      "sha": "e0d5ef147d9093c994841fad361158bb361c5562"
+    },
+    {
+      "path": "weightlab_translation/probe.py",
+      "mode": "100644",
+      "size": 6621,
+      "sha": "ffb4c6a8d2f26fcd15ae7a5b3904b6262b6de0ca"
+    },
+    {
+      "path": "weightlab_translation/simulation.py",
+      "mode": "100644",
+      "size": 15786,
+      "sha": "e009fadde7675939828dfe31919e667fc28e4382"
+    },
+    {
+      "path": "docs/EXPERT-ZERO.md",
+      "mode": "100644",
+      "size": 10830,
+      "sha": "4daea84217a0a44c71a915f0f88d78b5bda909da"
+    },
+    {
+      "path": "scripts/test_expert_zero.py",
+      "mode": "100644",
+      "size": 4310,
+      "sha": "3c0128ca3c6b1dceb3e197674c03d4044a95b253"
+    },
+    {
+      "path": "src/components/ExpertZero.tsx",
+      "mode": "100644",
+      "size": 10906,
+      "sha": "b7a5aac0d68180e5a5562f5f1b9653055f147204"
+    },
+    {
+      "path": "src/core/expert-zero/deepseek.json",
+      "mode": "100644",
+      "size": 5491,
+      "sha": "62b25841804f25c751821bb9f69ddad9c918b0d3"
+    },
+    {
+      "path": "src/core/expert-zero/kimi.json",
+      "mode": "100644",
+      "size": 5504,
+      "sha": "06522cc461b1472b2633a324d2f9a2963c18c939"
+    },
+    {
+      "path": "src/core/expert-zero/slot0.json",
+      "mode": "100644",
+      "size": 3961,
+      "sha": "2c69d50f07b01a56225afadd47520d0df279d5dd"
+    },
+    {
+      "path": "weightlab_translation/expert_zero.py",
+      "mode": "100644",
+      "size": 12544,
+      "sha": "fe5c0d86e8cbba21cea1d5519f1c9205abca5e2d"
+    },
+    {
+      "path": "weightlab_translation/selection.py",
+      "mode": "100644",
+      "size": 3025,
+      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
+    },
+    {
+      "path": "weightlab_translation/zero_training.py",
+      "mode": "100644",
+      "size": 4636,
+      "sha": "49bc04b03cd81393605dee100692d0f8319e12ad"
+    },
+    {
+      "path": ".github/workflows/streamed-evaluation.yml",
+      "mode": "100644",
+      "size": 1817,
+      "sha": "0271144e93c4ad8878b4e084722563e54986d38b"
+    },
+    {
+      "path": "docs/WEIGHT-SPACE.md",
+      "mode": "100644",
+      "size": 5944,
+      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
+    },
+    {
+      "path": "scripts/streamed_evaluation.py",
+      "mode": "100644",
+      "size": 9340,
+      "sha": "7b41117bdf253301ea35ee99c1fedfec5f1b3bdf"
+    },
+    {
+      "path": "scripts/test_factuality.py",
+      "mode": "100644",
+      "size": 2564,
+      "sha": "23a5c1234b952d294e45785c845a51a839910fa5"
+    },
+    {
+      "path": "src/components/FactualityInspector.tsx",
+      "mode": "100644",
+      "size": 11328,
+      "sha": "2c0c5ab20552df6baf910b6ab07b21d6871efc9a"
+    },
+    {
+      "path": "src/core/expert-zero/inkling.json",
+      "mode": "100644",
+      "size": 5821,
+      "sha": "9ab972c5468bbbc53ac44e01e17482f03c59ace1"
+    },
+    {
+      "path": "src/core/expert-zero/qwen4.json",
+      "mode": "100644",
+      "size": 5682,
+      "sha": "a05419da10697a8546acf7e21307967b607e29c6"
+    },
+    {
+      "path": "src/core/factuality.test.ts",
+      "mode": "100644",
+      "size": 1841,
+      "sha": "aca8180191c4a4cf08e9cb6472d586d11cdbcddd"
+    },
+    {
+      "path": "src/core/factuality.ts",
+      "mode": "100644",
+      "size": 4764,
+      "sha": "ae5a98211d67438b6f5ef7c2f562a9a6329ca692"
+    },
+    {
+      "path": "src/core/qwen-factuality.json",
+      "mode": "100644",
+      "size": 11005,
+      "sha": "b643a0ac655ad0c3ae69da38c1d4a490842b1b3a"
+    },
+    {
+      "path": "weightlab_translation/factuality.py",
+      "mode": "100644",
+      "size": 11854,
+      "sha": "92b59310ce56b62bfc739464450721c97393cd30"
+    },
+    {
+      "path": "weightlab_translation/inkling.py",
+      "mode": "100644",
+      "size": 2978,
+      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

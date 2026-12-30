@@ -5,7 +5,7 @@ test "$#" -ge 3 && test "$#" -le 4 || { echo "Usage: $0 BINARY QWEN_EXCERPT OUTP
 self=$(cd "$(dirname "$0")/.." && pwd)
 source "$self/packaging/bundle-common.sh"
 bin=$(realpath "$1"); sample=$(realpath "$2"); mkdir -p "$3"; out=$(realpath "$3")
-version=${4:-0.1.0}; [[ $version =~ ^[0-9][0-9a-zA-Z.+:~-]*$ ]] || exit 2
+version=${4:-0.4.0}; [[ $version =~ ^[0-9][0-9a-zA-Z.+:~-]*$ ]] || exit 2
 arch=$(dpkg --print-architecture); tmp=$(mktemp -d); trap 'rm -rf -- "$tmp"' EXIT
 root="$tmp/root"; share="$root/usr/share/weightlab-studio"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/scalable/apps" "$tmp/debian"

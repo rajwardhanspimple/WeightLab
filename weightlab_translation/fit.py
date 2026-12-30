@@ -44,7 +44,11 @@ def silu(x):
 
 def features(x, weights, profile):
     g, u = (x @ weights[k].T for k in ("gate", "up"))
-    if profile == "kimi":
+    return activate(g, u, profile)
+
+
+def activate(g, u, profile):
+    if profile in ("kimi", "inkling"):
         return 4*np.tanh(g/4)/(1+np.exp(-np.clip(g, -60, 60))) * (25*np.tanh(u/25))
     if profile == "deepseek":
         g, u = np.minimum(g, 10), np.clip(u, -10, 10)
