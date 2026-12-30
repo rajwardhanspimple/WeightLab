@@ -4,9 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "weightlab-translation"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26,<3"]
+
+[project.scripts]
+expert-zero = "weightlab_translation.expert_zero:main"
 
 [project.optional-dependencies]
 gguf = ["gguf==0.19.0"]
