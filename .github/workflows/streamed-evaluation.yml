@@ -1,0 +1,52 @@
+name: Streamed model evaluation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/streamed-evaluation.yml'
+      - 'scripts/streamed_evaluation.py'
+      - 'weightlab_translation/**'
+      - 'pyproject.toml'
+permissions:
+  contents: read
+concurrency:
+  group: streamed-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  evaluate:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [experts, factuality]
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - name: Install CPU worker
+        run: |
+          python3 -m venv "$RUNNER_TEMP/worker"
+          source "$RUNNER_TEMP/worker/bin/activate"
+          if [[ "${{ matrix.suite }}" == factuality ]]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
+            python -m pip install '.[facts]' numpy==2.3.5
+          else
+            python -m pip install . numpy==2.3.5
+          fi
+      - name: Stream pinned weights and evaluate
+        run: |
+          echo "Commit $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/worker/bin/python" -m scripts.streamed_evaluation "${{ matrix.suite }}" reports
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: measured-${{ matrix.suite }}
+          path: reports/*.json
+          if-no-files-found: warn
+          retention-days: 30
