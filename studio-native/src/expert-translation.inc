@@ -28,6 +28,7 @@ void showExpertTranslation(QWidget *parent) {
     auto *expert = number("Donor &expert",383);
     auto *target = number("&Qwen4 layer",39);
     auto *slot = number("Replace &slot",255);
+    slot->setValue(174);
     auto *method = new QComboBox;
     method->addItems({"Automatic refit","Whole-expert learning"});
     form->addRow("&Method",method);
@@ -45,18 +46,24 @@ void showExpertTranslation(QWidget *parent) {
         row->addWidget(b);
     }
     form->addRow(row);
+    auto *zero = button("Train Expert Zero · compare outputs on layer 0");
+    zero->setAutoDefault(false);
+    form->addRow(zero);
+    QObject::connect(target,qOverload<int>(&QSpinBox::valueChanged),zero,[zero](int n) {
+        zero->setEnabled(n==0);
+    });
     auto *simulate = button("Simulate layer 0 · stream 6,144 token inputs");
     simulate->setAutoDefault(false);
     form->addRow(simulate);
     auto *log = new QPlainTextEdit;
     log->setReadOnly(true);
     log->setAccessibleName("Translation result");
-    log->setPlainText("The router stays fixed. Weight refitting alone cannot establish a skill gain.");
+    log->setPlainText("Expert Zero streams 6,144 inputs and checks the trained expert before export. Skill gains are untested.");
     layout->addWidget(log,1);
     auto *close = button("Close");
     layout->addWidget(close);
     QProcess worker;
-    auto run = [&](QStringList args) {
+    auto run = [&](QStringList args, bool trainZero=false) {
         controls->setEnabled(false);
         close->setText("Cancel and close");
         log->setPlainText("Checking formats and processing the selected slot…");
@@ -69,7 +76,7 @@ void showExpertTranslation(QWidget *parent) {
         const QString executable = "python3";
 #endif
         worker.start(qEnvironmentVariable("WEIGHTLAB_PYTHON",executable),
-                     QStringList{"-I","-m","weightlab_translation"} + args);
+                     QStringList{"-I","-m",trainZero?"weightlab_translation.expert_zero":"weightlab_translation"} + args);
     };
     QObject::connect(&worker,&QProcess::errorOccurred,&dialog,[&](QProcess::ProcessError err) {
         if (err == QProcess::FailedToStart) {
@@ -96,6 +103,13 @@ void showExpertTranslation(QWidget *parent) {
             } else {
                 summary += "Experimental replay stability "+QString::number(result["replayScore"].toDouble())+"/100";
             }
+            const auto scores = result["comparison"].toObject();
+            if (!scores.isEmpty()) {
+                summary += "\nOutput error against mapped donor (lower is closer)";
+                for (QString key : {"original","expertZero","stabilized"})
+                    if (scores.contains(key))
+                        summary += "\n"+key+"  "+QString::number(scores[key].toObject()["relativeL2"].toDouble(),'f',4);
+            }
             log->setPlainText(summary+"\n"+worker.arguments().last());
         } else if (result.contains("output")) {
             log->setPlainText("Verified copy\n"+result["output"].toString()+"\nSHA-256 "+result["sha256"].toString());
@@ -116,6 +130,18 @@ void showExpertTranslation(QWidget *parent) {
         run({"translate","--source",kimi?"kimi":"deepseek","--layer",layer->text(),"--expert",expert->text(),
              "--target-layer",target->text(),"--slot",slot->text(),"--method",method->currentIndex()?"learn":"auto",
              "--skill",kimi?"three-d":"reasoning","--out",out});
+    });
+    QObject::connect(zero,&QPushButton::clicked,&dialog,[&] {
+        auto folder = QFileDialog::getExistingDirectory(&dialog,"Choose parent directory for Expert Zero");
+        if (folder.isEmpty()) return;
+        bool kimi = donor->currentIndex()==1;
+        QStringList args{"--source",kimi?"kimi":"deepseek","--layer",layer->text(),"--expert",expert->text(),
+                         "--slot",slot->text(),"--skill",kimi?"three-d":"reasoning"};
+        if (QMessageBox::question(&dialog,"Expert Zero","Try adjusting one router row using response strength?",
+                                  QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
+            args << "--tune-router";
+        args << "--out" << QDir(folder).filePath("expert-zero-"+QUuid::createUuid().toString(QUuid::WithoutBraces));
+        run(args,true);
     });
     QObject::connect(simulate,&QPushButton::clicked,&dialog,[&] {
         auto patch = QFileDialog::getOpenFileName(&dialog,"Select a layer-zero patch",{},"WeightLab (*.moepatch)");
