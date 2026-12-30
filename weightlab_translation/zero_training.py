@@ -1,7 +1,7 @@
 """Whole-donor distillation. The student has the receiver's physical dimensions."""
 import numpy as np
 
-from .fit import adapters, features, match, reduce_width, relative, ridge, rms, teacher, train_student
+from .fit import activate, adapters, features, match, reduce_width, relative, ridge, rms, teacher, train_student
 from .quant import decode, encode
 from .simulation import forward
 from .storage import ROLES, require
@@ -18,7 +18,7 @@ def resize(x, width):
     return np.repeat(x/np.sqrt(counts.astype(np.float32)), counts, axis=1)
 
 
-def reference(src, raw, donor, x, base, split, paired=None):
+def reference(src, raw, donor, x, base, split, width, paired=None):
     # Unpaired mode lifts receiver inputs into donor coordinates. Execute the
     # actual donor-width matrices before any student channel reduction.
     kimi = src["profile"] == "kimi"
@@ -28,7 +28,11 @@ def reference(src, raw, donor, x, base, split, paired=None):
         if kimi:
             down, up, norm = adapters(raw)
             internal = a @ down.T
-        hidden = features(internal, donor, src["profile"])
+        g, u = (internal @ donor[k].T for k in ("gate", "up"))
+        # Pool before applying the donor-specific nonlinearity, reusing the full projections.
+        z = np.hstack([resize(v[:split], width) for v in (g, u)])
+        hidden = activate(g, u, src["profile"])
+        del g, u
         response = hidden @ donor["down"].T
         if kimi:
             # Isolated unit-mass response. No other expert activations are invented.
@@ -38,9 +42,10 @@ def reference(src, raw, donor, x, base, split, paired=None):
         a, context = paired
         hidden, response = teacher(src, donor, raw, a, context)
         internal = a @ adapters(raw)[0].T if kimi else a
+        z = np.hstack([resize(internal[:split] @ donor[k].T, width) for k in ("gate", "up")])
         aligned = response @ ridge(a[:split], x[:split])
     require(np.isfinite(aligned).all(), "Non-finite donor response")
-    return internal[:split], scale_reference(aligned, base, split)
+    return z, scale_reference(aligned, base, split)
 
 
 def scale_reference(aligned, base, split):
@@ -64,10 +69,9 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     require(x.shape[1] == t["hidden"] and np.isfinite(x).all(), "Invalid receiver activations")
     donor, receiver = decode(src, raw), decode(t, original)
     base = forward(x, receiver)
-    internal, expected = reference(src, raw, donor, x, base, split, paired)
+    z, expected = reference(src, raw, donor, x, base, split, t["inner"], paired)
     # Every feature contributes to initialization. The output loss uses the
     # complete nonlinear teacher response including every down column.
-    z = np.hstack([resize(internal @ donor[k].T, t["inner"]) for k in ("gate", "up")])
     inputs = x[:split]
     regressors = ridge(inputs, z, damping=.02).T
     initial = {k: match(v, receiver[k]) for k, v in zip(("gate", "up"), np.split(regressors, 2))}
