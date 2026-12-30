@@ -9,7 +9,7 @@ from .quant import decode
 from .storage import (MiB, PINS, ROLES, bf16, bind, canonical, gguf, header, layout,
                       local, names, parse, read_expert, require, sha)
 
-MAGIC = {"moex": b"MOEX\x07\0\0\0", "patch": b"MPAT\x01\0\0\0"}
+MAGIC = {"implant": b"WIMP\x01\0\0\0", "moex": b"MOEX\x07\0\0\0", "patch": b"MPAT\x01\0\0\0"}
 PREFIX = struct.Struct("<8sI32s20x")
 
 
@@ -34,7 +34,7 @@ def load(path, kind):
         manifest = file.read(length)
         require(len(manifest) == length and hashlib.sha256(manifest).digest() == digest, "Manifest mismatch")
         m = parse(manifest)
-        require(m["schema"] == ("weightlab.moex/7" if kind == "moex" else "weightlab.patch/1")
+        require(m["schema"] == "weightlab."+kind+("/7" if kind == "moex" else "/1")
                 and canonical(m) == manifest, "Invalid artifact schema")
         data = {}
         total = 0
@@ -134,10 +134,13 @@ def rebind(path, desc):
 
 def stage(artifact, checkpoint, output, rollback=False):
     m, old, new = patch(artifact)
+    return copy_slot(checkpoint, output, rollback, m["target"], old, new, rebind)
+
+
+def copy_slot(checkpoint, output, rollback, target, old, new, verify):
     if rollback:
         old, new = new, old
-    target = m["target"]
-    rebind(checkpoint, target)
+    verify(checkpoint, target)
     require(read_expert(target, checkpoint) == old, "Wrong slot bytes or patch already applied")
     digest = hashlib.sha256()
     output = Path(output)
@@ -169,7 +172,7 @@ def stage(artifact, checkpoint, output, rollback=False):
             require(not src.read(1), "Source size changed")
             dest.flush()
             os.fsync(dest.fileno())
-        rebind(pending, target)
+        verify(pending, target)
         require(read_expert(target, pending) == new, "Staged expert failed readback")
         with pending.open("rb") as file:
             require(hashlib.file_digest(file, "sha256").digest() == digest.digest(), "Copy failed readback")
