@@ -75,10 +75,10 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/weightlab-worker"
           "$RUNNER_TEMP/weightlab-worker/bin/python" -m pip install .
-          "$RUNNER_TEMP/weightlab-worker/bin/python" -m unittest -v scripts.test_expert_translation scripts.test_simulation scripts.test_expert_zero
+          "$RUNNER_TEMP/weightlab-worker/bin/python" -m unittest -v scripts.test_expert_translation scripts.test_simulation scripts.test_expert_zero scripts.test_factuality
           "$RUNNER_TEMP/weightlab-worker/bin/python" -m pip wheel . --no-deps --wheel-dir "$RUNNER_TEMP/zero"
           "$RUNNER_TEMP/weightlab-worker/bin/expert-zero" --help
-          zip -j "$RUNNER_TEMP/zero/Expert-Zero-Reports.zip" src/core/expert-zero/*.json docs/EXPERT-ZERO.md
+          zip -j "$RUNNER_TEMP/zero/Expert-Zero-Reports.zip" src/core/expert-zero/*.json src/core/qwen-factuality.json docs/EXPERT-ZERO.md docs/WEIGHT-SPACE.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: weightlab-worker
