@@ -12450,8 +12450,8 @@
     {
       "path": "scripts/test_weightlab_capture.py",
       "mode": "100644",
-      "size": 8488,
-      "sha": "9a7fa978078072da509a7cf033605609d292518e"
+      "size": 8590,
+      "sha": "c2ccbe9f6b37dbb634c00364cbb130be3a090fef"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
