@@ -3,6 +3,8 @@ import { sha256Hex } from './weightMath';
 export const RECEIVER = 'RadixArk/Qwen4-35B-A3B-NVFP4';
 export const RECEIVER_REV = 'b5e5f103d0413640b83981af5b9cb932fd0e6d53';
 export const donors = {
+  qwen4: { name: 'Qwen4 35B-A3B', repo: RECEIVER, rev: RECEIVER_REV, hidden: 2048, inner: 512, layers: 40, experts: 256 },
+  inkling: { name: 'Inkling 2 Small', repo: 'thinkingmachines/Inkling-2-Small', rev: '885d78bfca61a7e9a498e33cfa7ad35850533b8c', hidden: 4608, inner: 2304, layers: 40, experts: 384 },
   deepseek: { name: 'DeepSeek V4.1 Flash', repo: 'nvidia/DeepSeek-V4.1-Flash-NVFP4', rev: 'c48dca0146b56d64c8116dbb6fcace8b7cc835f8', hidden: 5120, inner: 2304, layers: 40, experts: 384 },
   kimi: { name: 'Kimi K3.1 Pro', repo: 'nvidia/Kimi-K3.1-Pro-NVFP4', rev: '3af0462972c9cc07e5ba6e0867b44f961ce95e9b', hidden: 3584, inner: 3072, layers: 93, experts: 896 },
 };

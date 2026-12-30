@@ -9,7 +9,7 @@ from .quant import decode
 from .storage import (MiB, PINS, ROLES, bf16, bind, canonical, gguf, header, layout,
                       local, names, parse, read_expert, require, sha)
 
-MAGIC = {"moex": b"MOEX\x07\0\0\0", "patch": b"MPAT\x01\0\0\0"}
+MAGIC = {"implant": b"WIMP\x01\0\0\0", "moex": b"MOEX\x07\0\0\0", "patch": b"MPAT\x01\0\0\0"}
 PREFIX = struct.Struct("<8sI32s20x")
 
 
@@ -34,7 +34,7 @@ def load(path, kind):
         manifest = file.read(length)
         require(len(manifest) == length and hashlib.sha256(manifest).digest() == digest, "Manifest mismatch")
         m = parse(manifest)
-        require(m["schema"] == ("weightlab.moex/7" if kind == "moex" else "weightlab.patch/1")
+        require(m["schema"] == "weightlab."+kind+("/7" if kind == "moex" else "/1")
                 and canonical(m) == manifest, "Invalid artifact schema")
         data = {}
         total = 0
@@ -63,10 +63,17 @@ def validate(desc, data):
         require((repo, rev, config, index) == tuple(desc[k] for k in
                 ("repo", "revision", "configSha256", "indexSha256")), "Unknown source revision")
         h, w, first, layers, slots = {"qwen4": (2048, 512, 0, 40, 256),
+                                     "inkling": (4608, 2304, 0, 40, 384),
                                      "deepseek": (5120, 2304, 0, 40, 384),
                                      "kimi": (3584, 3072, 1, 93, 896)}[desc["profile"]]
         require((desc["hidden"], desc["inner"]) == (h, w) and first <= desc["layer"] < layers
                 and desc["slot"] < slots, "Out of range expert or geometry")
+        if desc["profile"] == "inkling":
+            from .inkling import validate as validate_inkling
+            require(desc["container"] == "safetensors" and desc["encoding"] == "NVFP4", "Inkling needs NVFP4")
+            validate_inkling(desc)
+            decode(desc, data)
+            return
         keys = names(desc["profile"], desc["layer"], desc["slot"])
         require(desc["encoding"] == "NVFP4" and desc["container"] == "safetensors" and
                 keys == {k: v["name"] for k, v in records.items()}, "Inconsistent expert profile")
@@ -134,10 +141,13 @@ def rebind(path, desc):
 
 def stage(artifact, checkpoint, output, rollback=False):
     m, old, new = patch(artifact)
+    return copy_slot(checkpoint, output, rollback, m["target"], old, new, rebind)
+
+
+def copy_slot(checkpoint, output, rollback, target, old, new, verify):
     if rollback:
         old, new = new, old
-    target = m["target"]
-    rebind(checkpoint, target)
+    verify(checkpoint, target)
     require(read_expert(target, checkpoint) == old, "Wrong slot bytes or patch already applied")
     digest = hashlib.sha256()
     output = Path(output)
@@ -169,7 +179,7 @@ def stage(artifact, checkpoint, output, rollback=False):
             require(not src.read(1), "Source size changed")
             dest.flush()
             os.fsync(dest.fileno())
-        rebind(pending, target)
+        verify(pending, target)
         require(read_expert(target, pending) == new, "Staged expert failed readback")
         with pending.open("rb") as file:
             require(hashlib.file_digest(file, "sha256").digest() == digest.digest(), "Copy failed readback")
