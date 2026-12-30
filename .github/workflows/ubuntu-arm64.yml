@@ -1,4 +1,5 @@
 name: Ubuntu ARM64 package
+# Release 0.1.5: package version bumped; integration-map pins refreshed.
 
 on:
   workflow_dispatch:
@@ -35,7 +36,7 @@ jobs:
           readelf -h "$binary" | grep -E 'Machine: +AArch64'
           fixtures=test-controls
           QT_QPA_PLATFORM=offscreen "$binary" --self-test "$fixtures" --proof-dir "$RUNNER_TEMP/arm64-proof"
-          studio-native/packaging/build-deb.sh "$binary" src/core/Qwen2.5-0.5B-excerpt.safetensors dist "0.1.0+g${GITHUB_SHA:0:10}"
+          studio-native/packaging/build-deb.sh "$binary" src/core/Qwen2.5-0.5B-excerpt.safetensors dist "0.1.5+g${GITHUB_SHA:0:10}"
           test "$(dpkg-deb -f dist/*.deb Architecture)" = arm64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
