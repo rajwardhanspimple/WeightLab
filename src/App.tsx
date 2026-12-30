@@ -37,6 +37,7 @@ import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
+const ExpertTranslation = lazy(() => import('./components/ExpertTranslation'));
 const DistributionView = lazy(() =>
   import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
 );
@@ -225,6 +226,7 @@ function AppShell() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedEdits]);
+  const [translating, setTranslating] = useState(false);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const bootSplashCopy = getBootSplashCopy(loadingSource, loadingMessage);
@@ -407,7 +409,11 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
+      {translating && <Suspense fallback={<p role="status">Opening translation…</p>}>
+        <ExpertTranslation onClose={() => setTranslating(false)}/>
+      </Suspense>}
       {advanced && <TopBar
+        onTranslate={() => setTranslating(true)}
         onExplore={() => {
           setWorkspaceTab('studio');
           setEditing3DTensorName(null);
@@ -585,7 +591,7 @@ function AppShell() {
           </div>
         ) : !advanced ? (
           <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
-            <Explore key={model.id} store={store} onStudio={() => setAdvanced(true)}
+            <Explore onTranslate={() => setTranslating(true)} key={model.id} store={store} onStudio={() => setAdvanced(true)}
               onOpen={openFiles} onExport={() => setExportOpen(true)} />
           </Suspense>
         ) : (
