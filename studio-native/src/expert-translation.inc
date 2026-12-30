@@ -45,6 +45,9 @@ void showExpertTranslation(QWidget *parent) {
         row->addWidget(b);
     }
     form->addRow(row);
+    auto *simulate = button("Simulate layer 0 · stream 6,144 token inputs");
+    simulate->setAutoDefault(false);
+    form->addRow(simulate);
     auto *log = new QPlainTextEdit;
     log->setReadOnly(true);
     log->setAccessibleName("Translation result");
@@ -83,6 +86,17 @@ void showExpertTranslation(QWidget *parent) {
         const auto error = QString::fromUtf8(worker.readAllStandardError()).trimmed();
         if (code || status != QProcess::NormalExit || result.isEmpty()) {
             log->setPlainText(error.isEmpty() ? "Worker failed. Check the Python installation and memory." : error);
+        } else if (result.contains("replayScore")) {
+            const auto router = result["router"].toObject();
+            auto summary = QString("Held-out hits %1 → %2 of %3. Whole model unscored.\n")
+                .arg(router["beforeHits"].toInt()).arg(router["hits"].toInt()).arg(result["holdoutRows"].toInt());
+            if (result["status"].toString()=="blocked") {
+                summary += "Blocked";
+                for (const auto &reason : result["blocks"].toArray()) summary += " · "+reason.toString();
+            } else {
+                summary += "Experimental replay stability "+QString::number(result["replayScore"].toDouble())+"/100";
+            }
+            log->setPlainText(summary+"\n"+worker.arguments().last());
         } else if (result.contains("output")) {
             log->setPlainText("Verified copy\n"+result["output"].toString()+"\nSHA-256 "+result["sha256"].toString());
         } else {
@@ -103,8 +117,24 @@ void showExpertTranslation(QWidget *parent) {
              "--target-layer",target->text(),"--slot",slot->text(),"--method",method->currentIndex()?"learn":"auto",
              "--skill",kimi?"three-d":"reasoning","--out",out});
     });
+    QObject::connect(simulate,&QPushButton::clicked,&dialog,[&] {
+        auto patch = QFileDialog::getOpenFileName(&dialog,"Select a layer-zero patch",{},"WeightLab (*.moepatch)");
+        if (patch.isEmpty()) return;
+        QStringList args{"simulate",patch,"--stream"};
+        if (QMessageBox::question(&dialog,"Student training","Train a fresh student from the donor archive?")==QMessageBox::Yes) {
+            auto source = QFileDialog::getOpenFileName(&dialog,"Select matching donor",{},"Donor (*.moex)");
+            if (source.isEmpty()) return;
+            args << "--student" << source;
+        }
+        if (QMessageBox::question(&dialog,"Router","Try a bounded router adjustment? This uses response strength as a proxy.",
+                                  QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes) args << "--tune-router";
+        auto folder = QFileDialog::getExistingDirectory(&dialog,"Choose parent directory for simulation");
+        if (folder.isEmpty()) return;
+        args << "--out" << QDir(folder).filePath("simulation-"+QUuid::createUuid().toString(QUuid::WithoutBraces));
+        run(args);
+    });
     auto copy = [&](QString op) {
-        auto patch = QFileDialog::getOpenFileName(&dialog,"Select patch",{},"WeightLab (*.moepatch)");
+        auto patch = QFileDialog::getOpenFileName(&dialog,"Select patch",{},"WeightLab (*.moepatch *.moeimplant)");
         if (patch.isEmpty()) return;
         auto file = QFileDialog::getOpenFileName(&dialog,op=="apply"?"Select original shard":"Select patched shard",
                                                  {},"Checkpoint (*.safetensors *.gguf)");
