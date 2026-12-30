@@ -12,22 +12,8 @@ from .benchmark import benchmark
 from .implant import read_implant, stage_implant
 from .probe import probe
 from .simulation import simulate
-from .storage import bf16, canonical, gguf, pinned, read_expert, require, sha
-
-
-def select(name, layer, slot, folder):
-    if name in ("deepseek", "kimi", "qwen4"):
-        return pinned(name, layer, slot, folder), folder
-    path = Path(name)
-    require(path.is_file(), "Provide an existing checkpoint or a supported Hub profile")
-    return (gguf if path.suffix.lower() == ".gguf" else bf16)(path, layer, slot), path
-
-
-def metadata(desc):
-    records = desc["records"]
-    return {**{k: v for k, v in desc.items() if k != "records"},
-            "bytes": sum(r["length"] for r in records.values()),
-            "shards": sorted({r["shard"] for r in records.values()})}
+from .selection import metadata, select
+from .storage import canonical, read_expert, require, sha
 
 
 def translate(args):
