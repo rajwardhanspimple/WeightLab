@@ -121,10 +121,12 @@ def build(args, folder, report, src, raw, t, old):
     archive(folder/"expert-zero.moex")
     if t["container"] == "safetensors":
         write_student(folder/"expert-zero.safetensors", t, packed)
+    if args.search_blends:
+        report["strategy"] = "search"
     if paired is None:
         manifest["candidateId"] = student_id
         sim, accepted, after, y = replay(manifest, old, receiver, base, actual, student, packed,
-                                         expected, meta, x, gate, args.tune_router, proposal_outputs=actual)
+                                         expected, meta, x, gate, args.tune_router, proposal_outputs=actual, search=args.search_blends)
         sim["mode"] = "Expert Zero"
         del sim["originalPatch"]
         compare_final(scores, accepted, y, expected[split:], sim["blocks"])
@@ -139,7 +141,7 @@ def build(args, folder, report, src, raw, t, old):
                                            "blocks", "status", "blends", "routerObjective", "stabilized")})
     else:
         # Trace contract contains only genuinely routed positions. No router inference.
-        accepted, blends = stabilize(t, old, receiver, student, expected, x, base, split, np.ones(split, bool))
+        accepted, blends = stabilize(t, old, receiver, student, expected, x, base, split, np.ones(split, bool), search=args.search_blends)
         blocks, y = [], None
         if accepted is None:
             blocks.append("no safe training blend")
@@ -188,6 +190,7 @@ def options(argv):
     parser.add_argument("--traces", help="Matched forward traces for local receivers")
     parser.add_argument("--steps", default=32, type=int)
     parser.add_argument("--skill", choices=SKILLS, default="reasoning", help="Label for later evaluation only")
+    parser.add_argument("--search-blends", action="store_true", help="Rank six guarded blends on training rows only")
     parser.add_argument("--compare-refit", action="store_true", help="Measure the fast refit on the same holdout")
     parser.add_argument("--tune-router", action="store_true", help="Allow one bounded Qwen4 router row update")
     mode = parser.add_mutually_exclusive_group()

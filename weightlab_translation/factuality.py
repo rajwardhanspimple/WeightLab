@@ -48,7 +48,7 @@ def metrics(margins, answers, temperature=1.):
     p = probabilities(margins, temperature)
     wrong = (margins > 0) != answers
     confidence = np.maximum(p, 1-p)
-    return dict(count=len(answers), correct=int((~wrong).sum()),
+    return dict(count=len(answers), choseB=int((margins > 0).sum()), correct=int((~wrong).sum()),
                 confidentErrors=int((wrong & (confidence >= .8)).sum()),
                 meanConfidence=float(confidence.mean()), brier=float(np.mean((p-answers)**2)))
 
