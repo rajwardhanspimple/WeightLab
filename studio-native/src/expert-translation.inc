@@ -1,0 +1,125 @@
+// Native controls for the optional, separately installed translation worker.
+namespace {
+void showExpertTranslation(QWidget *parent) {
+    QDialog dialog(parent);
+    dialog.setWindowTitle("WeightLab · Expert translation");
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(label("EXPERIMENTAL   /   NVFP4","eyebrow"));
+    layout->addWidget(label("Replace one Qwen4 expert","hero"));
+    auto *note = label("Stream contacts Hugging Face for the selected weights and metadata. "
+                       "Apply and restore use local files. Each operation writes a new copy. "
+                       "Install weightlab-translation into your Python environment first.","small");
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    auto *controls = new QWidget;
+    layout->addWidget(controls);
+    auto *form = new QFormLayout(controls);
+    auto *donor = new QComboBox;
+    donor->addItems({"DeepSeek V4.1 Flash","Kimi K3.1 Pro"});
+    form->addRow("&Donor",donor);
+    auto number = [&](const QString &title,int high) {
+        auto *box = new QSpinBox;
+        box->setRange(0,high);
+        form->addRow(title,box);
+        return box;
+    };
+    auto *layer = number("Donor &layer",39);
+    layer->setValue(6);
+    auto *expert = number("Donor &expert",383);
+    auto *target = number("&Qwen4 layer",39);
+    auto *slot = number("Replace &slot",255);
+    auto *method = new QComboBox;
+    method->addItems({"Automatic refit","Whole-expert learning"});
+    form->addRow("&Method",method);
+    QObject::connect(donor,qOverload<int>(&QComboBox::currentIndexChanged),&dialog,[&](int index) {
+        layer->setRange(index?1:0,index?92:39);
+        layer->setValue(index?1:6);
+        expert->setMaximum(index?895:383);
+    });
+    auto *row = new QHBoxLayout;
+    auto *create = button("Stream and translate","primary");
+    auto *apply = button("Apply patch");
+    auto *restore = button("Restore original");
+    for (auto *b : {create,apply,restore}) {
+        b->setAutoDefault(false);
+        row->addWidget(b);
+    }
+    form->addRow(row);
+    auto *log = new QPlainTextEdit;
+    log->setReadOnly(true);
+    log->setAccessibleName("Translation result");
+    log->setPlainText("The router stays fixed. Weight refitting alone cannot establish a skill gain.");
+    layout->addWidget(log,1);
+    auto *close = button("Close");
+    layout->addWidget(close);
+    QProcess worker;
+    auto run = [&](QStringList args) {
+        controls->setEnabled(false);
+        close->setText("Cancel and close");
+        log->setPlainText("Checking formats and processing the selected slot…");
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("OPENBLAS_NUM_THREADS","2");
+        worker.setProcessEnvironment(env);
+#ifdef Q_OS_WIN
+        const QString executable = "python.exe";
+#else
+        const QString executable = "python3";
+#endif
+        worker.start(qEnvironmentVariable("WEIGHTLAB_PYTHON",executable),
+                     QStringList{"-I","-m","weightlab_translation"} + args);
+    };
+    QObject::connect(&worker,&QProcess::errorOccurred,&dialog,[&](QProcess::ProcessError err) {
+        if (err == QProcess::FailedToStart) {
+            log->setPlainText("Set WEIGHTLAB_PYTHON to the Python executable with weightlab-translation installed.");
+            controls->setEnabled(true);
+            close->setText("Close");
+        }
+    });
+    QObject::connect(&worker,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),&dialog,
+                     [&](int code,QProcess::ExitStatus status) {
+        controls->setEnabled(true);
+        close->setText("Close");
+        const auto result = QJsonDocument::fromJson(worker.readAllStandardOutput()).object();
+        const auto error = QString::fromUtf8(worker.readAllStandardError()).trimmed();
+        if (code || status != QProcess::NormalExit || result.isEmpty()) {
+            log->setPlainText(error.isEmpty() ? "Worker failed. Check the Python installation and memory." : error);
+        } else if (result.contains("output")) {
+            log->setPlainText("Verified copy\n"+result["output"].toString()+"\nSHA-256 "+result["sha256"].toString());
+        } else {
+            QString report = "Experimental candidate · skill untested\n"+worker.arguments().last();
+            const auto projections = result["projections"].toObject();
+            for (QString key : {"gate","up","down"})
+                report += "\n"+key+" packing error "+QString::number(
+                    100*projections[key].toObject()["packingRelativeL2"].toDouble(),'f',2)+"%";
+            log->setPlainText(report);
+        }
+    });
+    QObject::connect(create,&QPushButton::clicked,&dialog,[&] {
+        auto folder = QFileDialog::getExistingDirectory(&dialog,"Choose parent directory for new translation");
+        if (folder.isEmpty()) return;
+        auto out = QDir(folder).filePath("translation-"+QUuid::createUuid().toString(QUuid::WithoutBraces));
+        bool kimi = donor->currentIndex()==1;
+        run({"translate","--source",kimi?"kimi":"deepseek","--layer",layer->text(),"--expert",expert->text(),
+             "--target-layer",target->text(),"--slot",slot->text(),"--method",method->currentIndex()?"learn":"auto",
+             "--skill",kimi?"three-d":"reasoning","--out",out});
+    });
+    auto copy = [&](QString op) {
+        auto patch = QFileDialog::getOpenFileName(&dialog,"Select patch",{},"WeightLab (*.moepatch)");
+        if (patch.isEmpty()) return;
+        auto file = QFileDialog::getOpenFileName(&dialog,op=="apply"?"Select original shard":"Select patched shard",
+                                                 {},"Checkpoint (*.safetensors *.gguf)");
+        if (file.isEmpty()) return;
+        auto output = QFileDialog::getSaveFileName(&dialog,"Save as a new file");
+        if (!output.isEmpty()) run({op,patch,file,output});
+    };
+    QObject::connect(apply,&QPushButton::clicked,&dialog,[&]{copy("apply");});
+    QObject::connect(restore,&QPushButton::clicked,&dialog,[&]{copy("rollback");});
+    QObject::connect(close,&QPushButton::clicked,&dialog,&QDialog::reject);
+    dialog.resize(560,590);
+    dialog.exec();
+    if (worker.state()!=QProcess::NotRunning) {
+        worker.kill();
+        worker.waitForFinished();
+    }
+}
+}
