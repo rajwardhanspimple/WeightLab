@@ -2,11 +2,16 @@
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from .artifacts import archive, identity, patch, save, stage
 from .evidence import SKILLS, discover, evaluate, read_json, read_traces
 from .fit import fit
+from .benchmark import benchmark
+from .implant import read_implant, stage_implant
+from .probe import probe
+from .simulation import simulate
 from .storage import bf16, canonical, gguf, pinned, read_expert, require, sha
 
 
@@ -103,6 +108,22 @@ def main():
             cli.add_argument("--skill", choices=SKILLS, default="reasoning")
             if command == "translate":
                 cli.add_argument("--traces", help="Matched forward capture directory")
+    cli = sub.add_parser("probe", help="Stream Qwen4 prefix weights for one-token replay")
+    cli.add_argument("patch")
+    cli.add_argument("--out", required=True)
+    cli.add_argument("--count", type=int, default=6144)
+    cli = sub.add_parser("simulate", help="Replay one slot and save only candidates passing local guards")
+    cli.add_argument("patch")
+    inputs = cli.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--inputs", help="Existing router capture directory")
+    inputs.add_argument("--stream", action="store_true", help="Stream 6144 Qwen4 one-token prefixes")
+    cli.add_argument("--out", required=True)
+    cli.add_argument("--student", help="Train a fresh student from the corresponding source.moex")
+    cli.add_argument("--tune-router", action="store_true", help="Attempt bounded row training")
+    cli = sub.add_parser("benchmark", help="Score externally reviewed paired model runs")
+    cli.add_argument("implant")
+    cli.add_argument("results")
+    cli.add_argument("--out", required=True)
     for command in ("apply", "rollback"):
         cli = sub.add_parser(command)
         cli.add_argument("patch")
@@ -114,7 +135,22 @@ def main():
     cli.add_argument("results")
     args = parser.parse_args()
     if args.command in ("apply", "rollback"):
-        result = stage(args.patch, args.checkpoint, args.output, args.command == "rollback")
+        writer = stage_implant if args.patch.endswith(".moeimplant") else stage
+        result = writer(args.patch, args.checkpoint, args.output, args.command == "rollback")
+    elif args.command == "probe":
+        result = probe(patch(args.patch)[0], args.out, args.count)
+    elif args.command == "simulate":
+        if args.stream:
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)/"inputs"
+                probe(patch(args.patch)[0], folder, 6144)
+                result = simulate(args.patch, folder, args.out, args.student, args.tune_router)
+        else:
+            result = simulate(args.patch, args.inputs, args.out, args.student, args.tune_router)
+    elif args.command == "benchmark":
+        result = benchmark(read_implant(args.implant)[3], read_json(args.results))
+        with Path(args.out).open("xb") as out:
+            out.write(canonical(result))
     elif args.command == "discover":
         result = discover(read_json(args.routing))
     elif args.command == "evaluate":
