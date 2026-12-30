@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          studio-native/packaging/build-deb.sh build-native/weightlab-studio src/core/Qwen2.5-0.5B-excerpt.safetensors dist "0.1.5+g${GITHUB_SHA:0:10}"
+          studio-native/packaging/build-deb.sh build-native/weightlab-studio src/core/Qwen2.5-0.5B-excerpt.safetensors dist "0.2.0+g${GITHUB_SHA:0:10}"
           dpkg-deb -I dist/*.deb
           dpkg-deb -x dist/*.deb build-native/guide-package
           node studio-native/tests/workflow-audit.mjs build-native/weightlab-studio --package build-native/guide-package/usr/share/weightlab-studio --fixtures test-controls > proof/workflow-audit.json

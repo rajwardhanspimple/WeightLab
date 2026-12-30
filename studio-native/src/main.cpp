@@ -531,7 +531,7 @@ int main(int argc,char**argv){
   const QByteArray first=argc>1?QByteArray(argv[1]):QByteArray();
   if(first=="--workflow-guide"||first=="--help"||first=="-h"||first=="--version"||first=="-v"){
     QCoreApplication cli(argc,argv);const auto args=cli.arguments();
-    if(first=="--version"||first=="-v"){if(args.size()!=2)return 2;std::cout<<"WeightLab Studio 0.1.5\n";return 0;}
+    if(first=="--version"||first=="-v"){if(args.size()!=2)return 2;std::cout<<"WeightLab Studio 0.2.0\n";return 0;}
     if(args.size()==2){std::cout<<workflowHelp().toStdString()<<'\n';return 0;}
     if(args.size()==3&&first=="--workflow-guide"&&args[2]=="--json"){std::cout<<QJsonDocument(workflowDirectory()).toJson().toStdString();return 0;}
     if(args.size()==3){for(auto v:workflowDirectory()["workflows"].toArray())if(v.toObject()["command"]==args[2]){std::cout<<workflowDescription(v.toObject()).toStdString()<<'\n';return 0;}}
@@ -709,7 +709,7 @@ int main(int argc,char**argv){
         std::cout<<QJsonDocument(p.json()).toJson(QJsonDocument::Indented).toStdString();return p.allowed?0:3;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
   }
-  QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.1.5");installTheme(app);
+  QApplication app(argc,argv);QCoreApplication::setApplicationName("WeightLab Studio");QCoreApplication::setApplicationVersion("0.2.0");installTheme(app);
   QCommandLineParser parser;parser.setApplicationDescription("Native checkpoint atlas, controlled no-training studies, and verified new-file workflows. Use --help for the full offline directory.");parser.addHelpOption();parser.addVersionOption();
   parser.addOption({{"o","open"},"Open a local checkpoint.","path"});parser.addOption({"self-test","Run private integration checks using original synthetic controls.","fixture-directory"});parser.addOption({"proof-dir","Directory for self-test PNGs.","directory"});parser.addOption({"report","Open an existing measured evaluation report in native Evidence Desk.","path"});parser.addOption({"ui-smoke","Show the actual window and save one native capture to a NEW PNG before quitting.","new-png"});parser.process(app);
   try{if(parser.isSet("self-test")){require(parser.isSet("proof-dir"),"--self-test requires --proof-dir");return selfTest(app,parser.value("self-test"),parser.value("proof-dir"));}
