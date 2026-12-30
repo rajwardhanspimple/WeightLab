@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const files = ['source.moex', 'candidate.moepatch', 'report.json'];
+const files = ['source.moex', 'candidate.moepatch', 'report.json', 'simulation.json', 'candidate.moeimplant', 'student.safetensors',
+  'expert-zero.safetensors', 'expert-zero.moex', 'comparison.json', 'selection.json'];
 
 // Mounted behind the existing loopback Host, Origin and Fetch Metadata checks.
 // No endpoint accepts local paths, Hub URLs, arbitrary arguments or model code.
@@ -30,10 +31,22 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       return;
     }
     const { source, layer, expert, targetLayer, slot, method, skill } = req.body ?? {};
+    const { parent, student, tuneRouter, steps, search = false } = req.body ?? {};
+    const sourceJob = jobs.get(parent);
+    if (parent !== undefined && (!sourceJob || typeof student !== 'boolean' || typeof tuneRouter !== 'boolean')) {
+      res.status(400).json({error:'Expired translation or invalid simulation options.'});
+      return;
+    }
+    const zero = method === 'expert-zero';
+    if (zero && (parent !== undefined || targetLayer !== 0 || typeof search !== 'boolean' || typeof tuneRouter !== 'boolean' ||
+        !Number.isSafeInteger(steps) || steps < 1 || steps > 128)) {
+      res.status(400).json({error:'Choose layer 0 and 1–128 steps for Expert Zero.'});
+      return;
+    }
     const coords = [layer, expert, targetLayer, slot];
-    if (!['deepseek', 'kimi'].includes(source) || !['auto', 'learn'].includes(method) ||
+    if (!sourceJob && (!['deepseek', 'kimi', 'inkling', 'qwen4'].includes(source) || !['auto', 'learn', 'expert-zero'].includes(method) ||
         !['reasoning', 'three-d'].includes(skill) ||
-        !coords.every(n => Number.isSafeInteger(n) && n >= 0 && n < 65536)) {
+        !coords.every(n => Number.isSafeInteger(n) && n >= 0 && n < 65536))) {
       res.status(400).json({error:'Check the expert coordinates and method.'});
       return;
     }
@@ -47,10 +60,15 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
     let dir: string | undefined;
     try {
       dir = await mkdtemp(join(tmpdir(), 'weightlab-'));
-      const {stdout} = await run(process.env.WEIGHTLAB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
-        ['-m', 'weightlab_translation', 'translate', '--source', source, '--layer', String(layer),
+      const args = sourceJob ? ['simulate', join(sourceJob,'out','candidate.moepatch'), '--stream',
+          ...(student ? ['--student',join(sourceJob,'out','source.moex')] : []), ...(tuneRouter ? ['--tune-router'] : [])]
+        : zero ? ['--source', source, '--layer', String(layer), '--expert', String(expert),
+          '--slot', String(slot), '--steps', String(steps), '--skill', skill, '--compare-refit', ...(search ? ['--search-blends'] : []), ...(tuneRouter ? ['--tune-router'] : [])]
+        : ['translate', '--source', source, '--layer', String(layer),
           '--expert', String(expert), '--target-layer', String(targetLayer), '--slot', String(slot),
-          '--method', method, '--skill', skill, '--out', join(dir,'out')],
+          '--method', method, '--skill', skill];
+      const {stdout} = await run(process.env.WEIGHTLAB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+        ['-m', zero ? 'weightlab_translation.expert_zero' : 'weightlab_translation', ...args, '--out', join(dir,'out')],
         {cwd:root, timeout:600_000, signal:controller.signal, maxBuffer:1024*1024,
          env:{...process.env, OPENBLAS_NUM_THREADS:'2'}});
       const report = JSON.parse(stdout);
