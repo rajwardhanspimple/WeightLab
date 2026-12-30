@@ -24,6 +24,7 @@ The hosted browser app processes local files on your device. Closing the tab cle
 
 - [Translate one expert](docs/EXPERT-TRANSLATION.md) streams a DeepSeek or Kimi expert into a reversible Qwen4 NVFP4 patch. Experimental. Generation requires the local Python worker.
 - [Browser guide](docs/BROWSER-WORKBENCH.md) covers navigation, editing and file limits.
+- [Simulate an implant](docs/SIMULATION.md) checks router traffic, trains an optional student, and tests output drift before saving a combined patch. Open reports in **Translate expert → Simulate routing & review scores**.
 - [Native Studio](studio-native/docs/INSTALLING.md) runs separately on Windows x64 and Ubuntu 24.04 x64 or ARM64. Check the [release notes](https://github.com/rajwardhanspimple/WeightLab/releases) for available packages.
 - [Technical reference](REFERENCE.md) covers the binary editor, native commands, builds and research tools. See the [documentation index](docs/README.md) for more guides.
 
