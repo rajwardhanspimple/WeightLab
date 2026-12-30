@@ -4,6 +4,7 @@ import { WorkspaceTab } from '../state/useWeightLabStore';
 import { ModalDialog } from './ModalDialog';
 
 interface TopBarProps {
+  onTranslate: () => void;
   onExplore: () => void;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
@@ -24,7 +25,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
   { id: 'metadata', label: 'Metadata & Ledger' },
 ];
 
-export function TopBar({ onExplore,
+export function TopBar({ onExplore, onTranslate,
   activeTab,
   onSelectTab,
   onOpenExport,
@@ -54,6 +55,7 @@ export function TopBar({ onExplore,
       </a>
 
       <nav aria-label="Workspace views" className="flex items-center gap-6 overflow-x-auto no-scrollbar">
+        <button onClick={onTranslate} className="whitespace-nowrap">Translate expert</button>
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -85,7 +87,8 @@ export function TopBar({ onExplore,
       </nav>
 
       <select aria-label="Workspace" className="wl-mobile-nav" value={activeTab}
-        onChange={event => onSelectTab(event.target.value as WorkspaceTab)}>
+        onChange={event => event.target.value === "translate" ? onTranslate() : onSelectTab(event.target.value as WorkspaceTab)}>
+        <option value="translate">Translate expert</option>
         {NAV_ITEMS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
 
