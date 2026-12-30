@@ -35,6 +35,7 @@ void MainWindow::chooseAction(){
     add("Expert","Probe Kimi unit-mix residual counterfactual","Compute actual shared BF16 adapters and post-unit-mix norm around the saved latent operator. No router.",opened&&model_->kimiLatentCapsule,"Open the pinned Kimi v4 capsule; original shared adapter range is required.",[this]{chooseKimiResidualProbe();});
     add("Expert","Probe saved Kimi latent capsule","Run the same isolated SiTU math directly from a verified v4 source.",opened&&model_->kimiLatentCapsule,"Open a pinned Kimi MOEX v4 capsule.",[this]{chooseKimiCapsuleProbe();});
     add("Expert","Probe pinned Kimi latent SiTU","Evaluate one authenticated L1/E0 range on explicit latent coordinates. No router or target writes.",true,{},[this]{chooseKimiLatent();});
+    add("Expert","Translate one routed expert","Refit DeepSeek or Kimi into a Qwen4 NVFP4 slot with the optional Python worker. Apply or restore a patch locally.",true,{},[this]{showExpertTranslation(this);});
     add("Catalog","Open index catalog without weights","Explore named tensor membership by shard and layer; local weight files not required.",true,{},[this]{chooseCatalog();});
     add("Files","Combine local shards","Write a verified new single-file checkpoint, preserving each tensor.",opened&&!model_->shards.isEmpty(),"Open a local .safetensors.index.json set first.",[this]{chooseMaterialization();});
     add("Atlas","Search tensor hierarchy","Focus the explorer search field.",opened,"Open a checkpoint first.",[this]{showNarrowSide(false);search_->setFocus();search_->selectAll();});

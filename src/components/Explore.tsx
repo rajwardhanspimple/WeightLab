@@ -39,6 +39,7 @@ import './explore.css';
 const WeightTools = lazy(() => import('./WeightTools'));
 
 type Props = {
+  onTranslate: () => void;
   store: WeightLabStore;
   onStudio: () => void;
   onExport: () => void;
@@ -469,7 +470,7 @@ function Inspector({
   );
 }
 
-export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
+export default function Explore({ store, onTranslate, onStudio, onExport, onOpen }: Props) {
   const { model, activeDemoId, journal, redoStack, undo, redo } = store;
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -532,6 +533,7 @@ export default function Explore({ store, onStudio, onExport, onOpen }: Props) {
               <Compass />
               Explore
             </span>
+            <button onClick={onTranslate}>Translate expert</button>
             <button onClick={onStudio}>
               <SlidersHorizontal />
               Advanced studio
