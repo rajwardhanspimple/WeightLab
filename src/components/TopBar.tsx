@@ -5,6 +5,7 @@ import { ModalDialog } from './ModalDialog';
 import { ResponsiveToolbar, ResponsiveToolbarItem } from './ResponsiveToolbar';
 
 interface TopBarProps {
+  onTranslate: () => void;
   onExplore: () => void;
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
@@ -25,7 +26,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string }[] = [
   { id: 'metadata', label: 'Metadata & Ledger' },
 ];
 
-export function TopBar({ onExplore,
+export function TopBar({ onExplore, onTranslate,
   activeTab,
   onSelectTab,
   onOpenExport,
@@ -39,8 +40,37 @@ export function TopBar({ onExplore,
   const [guideOpen, setGuideOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const primaryItems = useMemo<ResponsiveToolbarItem[]>(
-    () =>
-      NAV_ITEMS.map((item) => {
+    () => [
+      {
+        id: 'translate',
+        label: 'Translate expert',
+        active: false,
+        pinned: false,
+        renderInline: () => (
+          <button
+            type="button"
+            data-testid="nav-action-translate"
+            onClick={onTranslate}
+            className="relative py-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer text-text-muted hover:text-[#E2E8F0]"
+          >
+            <span>Translate expert</span>
+          </button>
+        ),
+        renderOverflow: ({ closeMenu }) => (
+          <button
+            type="button"
+            data-testid="nav-action-translate"
+            onClick={() => {
+              onTranslate();
+              closeMenu();
+            }}
+            className="w-full text-left px-2.5 py-2 rounded text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer text-[#E2E8F0] hover:bg-[#141B29] border border-transparent"
+          >
+            <span>Translate expert</span>
+          </button>
+        ),
+      },
+      ...NAV_ITEMS.map((item): ResponsiveToolbarItem => {
         const isActive = activeTab === item.id;
         return {
           id: item.id,
@@ -96,7 +126,8 @@ export function TopBar({ onExplore,
           ),
         };
       }),
-    [activeTab, editCount, onSelectTab],
+    ],
+    [activeTab, editCount, onSelectTab, onTranslate],
   );
 
   const trailingItems = useMemo<ResponsiveToolbarItem[]>(() => {
