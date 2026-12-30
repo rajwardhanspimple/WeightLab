@@ -22,6 +22,7 @@ The hosted browser app processes local files on your device. Closing the tab cle
 
 ## Choose your setup
 
+- [Train Expert Zero](docs/EXPERT-ZERO.md) learns from a complete donor expert and compares it with the original receiver. Open **Translate expert → Expert Zero** to explore three real runs.
 - [Translate one expert](docs/EXPERT-TRANSLATION.md) streams a DeepSeek or Kimi expert into a reversible Qwen4 NVFP4 patch. Experimental. Generation requires the local Python worker.
 - [Browser guide](docs/BROWSER-WORKBENCH.md) covers navigation, editing and file limits.
 - [Simulate an implant](docs/SIMULATION.md) checks router traffic, trains an optional student, and tests output drift before saving a combined patch. Open reports in **Translate expert → Simulate routing & review scores**.

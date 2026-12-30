@@ -264,7 +264,7 @@ def gguf(path, layer, slot):
                 container="gguf", encoding=codec, records=records)
 
 
-def read_expert(desc, path=None):
+def read_expert(desc, path=None, *, hub_base=None):
     """Coalesce only adjacent ranges belonging to this expert. No gap reads."""
     records = desc["records"]
     groups = []
@@ -280,7 +280,9 @@ def read_expert(desc, path=None):
         data = bytearray()
         for a in range(begin, end, 8*MiB):
             size = min(end-a, 8*MiB)
-            if path:
+            if hub_base:
+                chunk, total = fetch(hub_base+shard, size, a)
+            elif path:
                 file = Path(path)
                 chunk, total = local(file/shard if file.is_dir() else file, a, size)
             else:
