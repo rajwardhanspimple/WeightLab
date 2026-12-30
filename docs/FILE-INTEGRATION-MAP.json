@@ -13548,8 +13548,8 @@
     {
       "path": "pyproject.toml",
       "mode": "100644",
-      "size": 393,
-      "sha": "79adc7b8dffdc2346923543a84b568442702bc14"
+      "size": 521,
+      "sha": "a18ddc43ea1df4ca8dd3db08b254211b5b8532dd"
     },
     {
       "path": "scripts/test_expert_translation.py",
@@ -13596,14 +13596,14 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 7972,
-      "sha": "c613616f46597bb01ab54aef332916ea23674741"
+      "size": 7992,
+      "sha": "2d405521916be6401a786cb8499656443cc2932b"
     },
     {
       "path": "weightlab_translation/artifacts.py",
       "mode": "100644",
-      "size": 8793,
-      "sha": "a5d3fc89d9e8155e955ad7c3c608e25a21d9a814"
+      "size": 9166,
+      "sha": "84d405cc4aa121dacdacc2f9b4a83010eeaab82e"
     },
     {
       "path": "weightlab_translation/evidence.py",
@@ -13614,20 +13614,20 @@
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8317,
-      "sha": "e623eb8635cbec4040d7e63a887178bce7f888ab"
+      "size": 8396,
+      "sha": "c8cc452279353ea913673b07b5cc668751e8854c"
     },
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 4924,
-      "sha": "63fcf91d0966e859d4391f2c3bf15490620e27bd"
+      "size": 5179,
+      "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
     },
     {
       "path": "weightlab_translation/storage.py",
       "mode": "100644",
-      "size": 13675,
-      "sha": "e5ac1be37df2833a0b5cd784c63c5e1a262dfdd2"
+      "size": 14222,
+      "sha": "0e01dbae19ec42f94fd9bd5754e707882c92f129"
     },
     {
       "path": "docs/SIMULATION.md",
@@ -13668,8 +13668,8 @@
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 14623,
-      "sha": "714337ca43b8b534822a4c9d77237c6a7562f325"
+      "size": 14758,
+      "sha": "89f5b140276615451cdf37729d918fdc9c4e0450"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
@@ -13710,20 +13710,44 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 11646,
-      "sha": "7d3b91907a570337548b34aa10df5a5d5dda1268"
+      "size": 12307,
+      "sha": "a20d92bfaaa4a6b55f4b82bcb95f0f0494167924"
     },
     {
       "path": "weightlab_translation/selection.py",
       "mode": "100644",
-      "size": 3014,
-      "sha": "fbc223320a029a00e94e37c3434e1320e7850f49"
+      "size": 3025,
+      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
     },
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4393,
-      "sha": "bf9fa2d741a1c70572ed3b9722176f268ed86200"
+      "size": 4636,
+      "sha": "49bc04b03cd81393605dee100692d0f8319e12ad"
+    },
+    {
+      "path": ".github/workflows/streamed-evaluation.yml",
+      "mode": "100644",
+      "size": 1757,
+      "sha": "f0b24f4260d9f52370527c897a1d652b904f5328"
+    },
+    {
+      "path": "scripts/streamed_evaluation.py",
+      "mode": "100644",
+      "size": 8191,
+      "sha": "870e1a57b58f445a8479eb3d2f4a879ce90249ca"
+    },
+    {
+      "path": "weightlab_translation/factuality.py",
+      "mode": "100644",
+      "size": 11821,
+      "sha": "191224e6b97002c910c29934eb865443e8fcc54b"
+    },
+    {
+      "path": "weightlab_translation/inkling.py",
+      "mode": "100644",
+      "size": 2978,
+      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

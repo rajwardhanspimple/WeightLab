@@ -187,7 +187,7 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
     return result
 
 
-def replay(m, original, receiver, base, raw, proposal, student_data, mentor, meta, x, raw_gate, tune_router):
+def replay(m, original, receiver, base, raw, proposal, student_data, mentor, meta, x, raw_gate, tune_router, *, proposal_outputs=None):
     """Shared, training-only stabilization and one final veto on the held-out set."""
     t = m["target"]
     student = student_data is not None
@@ -196,14 +196,14 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     labels = None if meta["focus"] is None else np.asarray(meta["focus"])
     train_labels = None if labels is None else labels[:split]
     test_labels = None if labels is None else labels[split:]
-    proposed = forward(x, proposal)
+    proposed = forward(x, proposal) if proposal_outputs is None else proposal_outputs
     initial = routes(x @ gate.T)
     trials = []
     new_gate = gate.copy()
     if tune_router:
         new_gate[slot], trials = tune(x[:split], gate, slot, train_labels, proposed[:split])
     final_gate = bf_encode(new_gate)
-    routed = routes(x @ new_gate.T)
+    routed = initial if final_gate == raw_gate else routes(x @ new_gate.T)
     train_mask = routed[:split, slot] > 0
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)
@@ -258,6 +258,7 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
     attempts = []
     accepted = None
     train_inputs = x[:split][train_mask]
+    train_base = base[:split][train_mask]
     # Fit gain and choose the largest safe interpolation using training data.
     for fraction in (1., .75, .5, .25, .125):
         mixed = {k: (1-fraction)*receiver[k]+fraction*proposal[k] for k in ROLES}
@@ -265,8 +266,8 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         # unrelated channels can collapse response energy. Calibrate each
         # packed blend independently on the routed training population.
         preview = decode(t, encode(t, original, mixed))
-        trial = forward(x[:split][train_mask], preview)
-        gain = np.clip(rms(base[:split][train_mask])/max(rms(trial), 1e-12), .5, 2)
+        trial = forward(train_inputs, preview)
+        gain = np.clip(rms(train_base)/max(rms(trial), 1e-12), .5, 2)
         mixed["down"] = mixed["down"]*np.float32(gain)
         correction = 1.
         if mentor is not None and fraction <= .25:
@@ -279,11 +280,11 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
             # Recalibrate after the residual solve, which changes the output scale.
             solved = decode(t, encode(t, original, mixed))
             current = forward(train_inputs, solved)
-            correction = np.clip(rms(base[:split][train_mask])/max(rms(current), 1e-12), .75, 1.5)
+            correction = np.clip(rms(train_base)/max(rms(current), 1e-12), .75, 1.5)
             mixed["down"] *= np.float32(correction)
         packed = encode(t, original, mixed)
-        pred = forward(x[:split], decode(t, packed))
-        stats = expert_stats(base[:split], pred, train_mask)
+        pred = forward(train_inputs, decode(t, packed))
+        stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
         attempts.append(dict(blend=fraction, gain=float(gain), correction=float(correction), **stats))
         if not expert_blocks(stats) and packed != original:
             accepted = packed

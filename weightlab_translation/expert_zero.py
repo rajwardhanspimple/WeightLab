@@ -9,6 +9,7 @@ import numpy as np
 
 from .artifacts import archive, identity, patch, save, validate
 from .evidence import SKILLS, read_traces
+from .fit import fit
 from .implant import read_implant, write_implant
 from .probe import probe, read_capture
 from .quant import decode
@@ -58,6 +59,9 @@ def resolve(args):
         t, target_file = select(target, args.target_layer or 0, slot, args.target_dir)
     report = requirements(src, t)
     if not args.check and not args.prepare:
+        if args.compare_refit:
+            require(src["hidden"] >= t["hidden"] and src["inner"] >= t["inner"],
+                    "The fast refit comparison needs a donor at least as wide as the receiver")
         require(1 <= args.steps <= 128, "Choose 1–128 training steps")
         if t["profile"] == "qwen4":
             require(not args.traces, "Use --inputs with a Qwen4 router capture")
@@ -102,6 +106,10 @@ def build(args, folder, report, src, raw, t, old):
         report.update(kind="paired", captureSha256=sha((Path(args.traces)/"capture.json").read_bytes()))
     receiver, base, expected, student, actual, packed, scores, projections = train(
         src, raw, t, old, x, split, paired, args.steps)
+    if args.compare_refit:
+        # Compare the fast coupled-channel baseline on precisely the same teacher and rows.
+        fast, _ = fit(src, raw, t, old, "auto")
+        scores["refit"] = output_metrics(forward(x[split:], decode(t, fast)), expected[split:])
     student_id = identity(t, packed)
     require(student_id != report["baselineId"], "Training left the expert unchanged")
     report.update(schema="weightlab.expert-zero/1", skill=args.skill, steps=args.steps,
@@ -116,7 +124,7 @@ def build(args, folder, report, src, raw, t, old):
     if paired is None:
         manifest["candidateId"] = student_id
         sim, accepted, after, y = replay(manifest, old, receiver, base, actual, student, packed,
-                                         expected, meta, x, gate, args.tune_router)
+                                         expected, meta, x, gate, args.tune_router, proposal_outputs=actual)
         sim["mode"] = "Expert Zero"
         del sim["originalPatch"]
         compare_final(scores, accepted, y, expected[split:], sim["blocks"])
@@ -167,7 +175,7 @@ def run(args):
 
 def options(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", default="deepseek", help="deepseek, kimi, qwen4, hf://owner/repo@commit, .moex or local checkpoint")
+    parser.add_argument("--source", default="deepseek", help="deepseek, kimi, inkling, qwen4, hf://owner/repo@commit, .moex or local checkpoint")
     parser.add_argument("--layer", type=int)
     parser.add_argument("--expert", type=int)
     parser.add_argument("--source-dir", help="Local copy of pinned donor repository")
@@ -180,6 +188,7 @@ def options(argv):
     parser.add_argument("--traces", help="Matched forward traces for local receivers")
     parser.add_argument("--steps", default=32, type=int)
     parser.add_argument("--skill", choices=SKILLS, default="reasoning", help="Label for later evaluation only")
+    parser.add_argument("--compare-refit", action="store_true", help="Measure the fast refit on the same holdout")
     parser.add_argument("--tune-router", action="store_true", help="Allow one bounded Qwen4 router row update")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check architecture and format before streaming tensors")
@@ -196,8 +205,8 @@ def main():
             def ask(prompt, default):
                 return input(f"{prompt} [{default}] ").strip() or default
             print("Expert Zero • CPU training from one donor into Qwen4 layer 0. Downloads real weights.")
-            source = ask("Donor (deepseek, kimi, qwen4)", "deepseek")
-            require(source in ("deepseek", "kimi", "qwen4"), "For other checkpoints use --help")
+            source = ask("Donor (deepseek, kimi, inkling, qwen4)", "deepseek")
+            require(source in ("deepseek", "kimi", "inkling", "qwen4"), "For other checkpoints use --help")
             argv = ["--source", source, "--layer", ask("Layer", {"deepseek": "6", "kimi": "1"}.get(source, "0")),
                     "--expert", ask("Expert", "0"), "--slot", ask("Receiver slot", "174"),
                     "--out", ask("New output folder", "expert-zero")]
