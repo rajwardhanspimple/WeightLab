@@ -1,3 +1,4 @@
+import ExpertZero from './ExpertZero';
 import {SimulationPanel} from './SimulationPanel';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowRight, ArrowDownToLine, X} from 'lucide-react';
@@ -40,6 +41,7 @@ function Distribution({patch}:{patch:ExpertPatch}) {
 
 export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
   const [source,setSource] = useState<keyof typeof donors>('deepseek');
+  const [zero,setZero] = useState(false);
   const [method,setMethod] = useState('auto');
   const [skill,setSkill] = useState('reasoning');
   const [coords,setCoords] = useState(['6','0','0','0']);
@@ -93,7 +95,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
     setSaved('Checked all 12 tensors. Save the copy in a separate checkpoint directory under the original shard name.');
   }
   const coord=(i:number,name:string,max:number)=><label className="min-w-0 flex-1">{name}
-    <input className={field} type="number" aria-label={name} value={coords[i]} min={i===0&&source==='kimi'?1:0} max={max-1}
+    <input className={field} type="number" aria-label={name} value={coords[i]} disabled={zero && i===2} min={i===0&&source==='kimi'?1:0} max={max-1}
       onChange={e=>setCoords(coords.map((x,j)=>i===j?e.target.value:x))}/></label>;
   const rec=patch?.changes[0].entry;
   return <ModalDialog isOpen onClose={onClose} ariaLabel="Expert translation" className="w-[min(42rem,calc(100vw-2rem))]">
@@ -104,7 +106,13 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
         <button onClick={onClose} aria-label="Close translation" className={secondary}><X size={17}/></button>
       </div>
       {!patch ? <fieldset disabled={!!busy} className="min-w-0 space-y-4">
-        <p>Refit one routed expert into a Qwen4 slot. The router, other experts and original files stay unchanged.</p>
+        <div className="flex gap-2" aria-label="Workflow">
+          {['Translate','Expert Zero'].map((name,i)=><button key={name} aria-pressed={zero===!!i}
+            className={zero===!!i?primary:secondary} onClick={()=>{
+              if(zero!==!!i) { setZero(!!i); setError(''); setCoords([coords[0],coords[1],'0',i?'174':'0']); }
+            }}>{name}</button>)}
+        </div>
+        {zero ? <p>Train a new expert from every donor channel. Compare it with both originals before saving a separate implant.</p> : <p>Refit one routed expert into a Qwen4 slot. The router, other experts and original files stay unchanged.</p>}
         <div className="grid sm:grid-cols-2 gap-3">
           <div className={tile}>
             <label>Donor expert
@@ -127,6 +135,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
           <span className="text-teal-300">3.15M weights</span><span>{d.hidden*d.inner/(2048*512)}× smaller</span>
           <span>SafeTensors · 4-bit groups of 16</span>
         </div>
+        {zero ? <ExpertZero {...{source, layer, expert, slot, worker, valid, run, cancel}}/> : <>
         <div className="grid sm:grid-cols-2 gap-3">
           <label>Method<select className={field} value={method} onChange={e=>setMethod(e.target.value)}>
             <option value="auto">Automatic refit</option><option value="learn">Whole-expert learning</option></select></label>
@@ -149,6 +158,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
           const selected=e.target.files?.[0];e.target.value='';
           if(selected) void run('Checking patch…', async()=>setPatch(await readExpertPatch(selected)));
         }}/>
+        </>}
       </fieldset> : rec && <div className="space-y-4">
         <div className="rounded-xl bg-teal-950 p-4 text-teal-200">
           <strong>Qwen4 · Layer {patch.report.target.layer} · Slot {patch.report.target.slot}</strong>
@@ -175,7 +185,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
       </div>}
       {busy && <p className="mt-3 text-teal-200" role="status">{busy}</p>}
       {error && <p className="text-amber-300 mt-3 break-words" role="alert">{error}</p>}
-      <a href={guide} target="_blank" rel="noreferrer" className="inline-block mt-4 text-xs underline text-slate-300">Setup, supported formats and verification</a>
+      <a href={zero?guide.replace('EXPERT-TRANSLATION','EXPERT-ZERO'):guide} target="_blank" rel="noreferrer" className="inline-block mt-4 text-xs underline text-slate-300">Setup, supported formats and verification</a>
     </div>
   </ModalDialog>;
 }
