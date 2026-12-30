@@ -2,9 +2,9 @@ name: Combined source and web verify
 on:
   push:
     branches: [main]
-    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
+    paths: ['weightlab_translation/**', 'pyproject.toml', 'studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   pull_request:
-    paths: ['studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
+    paths: ['weightlab_translation/**', 'pyproject.toml', 'studio-native/**', 'CMakeLists.txt', '.github/workflows/native-studio.yml', 'src/**', 'site/**', 'public/**', 'schemas/**', 'server.ts', 'index.html', 'package.json', 'bun.lock', 'vite.config.ts', 'tsconfig.json', '.node-version', '.env.example', 'scripts/**', 'weightsmith/**', 'imports/**', '.github/workflows/combined-source.yml', 'docs/**', 'README.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -71,6 +71,19 @@ jobs:
       - name: Audit every original and accepted native source in the merged root
         shell: bash
         run: node scripts/verify-source-integration.mjs
+      - name: Check translation and simulator without model downloads
+        run: |
+          python3 -m venv "$RUNNER_TEMP/weightlab-worker"
+          "$RUNNER_TEMP/weightlab-worker/bin/python" -m pip install .
+          "$RUNNER_TEMP/weightlab-worker/bin/python" -m unittest -v scripts.test_expert_translation scripts.test_simulation scripts.test_expert_zero scripts.test_factuality
+          "$RUNNER_TEMP/weightlab-worker/bin/python" -m pip wheel . --no-deps --wheel-dir "$RUNNER_TEMP/zero"
+          "$RUNNER_TEMP/weightlab-worker/bin/expert-zero" --help
+          zip -j "$RUNNER_TEMP/zero/Expert-Zero-Reports.zip" src/core/expert-zero/*.json src/core/qwen-factuality.json docs/EXPERT-ZERO.md docs/WEIGHT-SPACE.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weightlab-worker
+          path: ${{ runner.temp }}/zero
+          if-no-files-found: error
       - name: Build and test complete canonical root workbench
         shell: bash
         run: |
