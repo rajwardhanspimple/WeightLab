@@ -5,7 +5,7 @@ from .storage import bf16, gguf, pinned, require
 
 
 def select(name, layer, slot, folder):
-    if name in ("deepseek", "kimi", "qwen4"):
+    if name in ("deepseek", "kimi", "qwen4", "inkling"):
         return pinned(name, layer, slot, folder), folder
     path = Path(name)
     require(path.is_file(), "Provide an existing checkpoint or a supported Hub profile")

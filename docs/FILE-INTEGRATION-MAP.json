@@ -2010,7 +2010,7 @@
         "path": "studio-native/CMakeLists.txt",
         "mode": "100644",
         "size": 1242,
-        "sha": "c4eed61c0033adde252cfcc967f18ac19f0e29b0"
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
       }
     },
     {
@@ -2647,7 +2647,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b16ab70800cecbcbbc9e68ffa144724d0c5a96b1"
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -3264,7 +3264,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "d1f67eb692fc6912946a39223b6a707e836276dd"
+        "sha": "d61a8d29f2a42dd034c0405331f4394712da9e38"
       }
     },
     {
@@ -4329,8 +4329,8 @@
       "current": {
         "path": ".github/workflows/combined-source.yml",
         "mode": "100644",
-        "size": 6171,
-        "sha": "dee075eb8fc83cae6c7abfb3a129ab576c8d4156"
+        "size": 6246,
+        "sha": "b519270ac804d5d356929e206918093e49038d49"
       }
     },
     {
@@ -4343,7 +4343,7 @@
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
         "size": 21042,
-        "sha": "c95da76c9a3565c208be46e06b5c4a6f778b4621"
+        "sha": "8ad5da9ca53fbb39a8e9bc14a843dc035b56146c"
       }
     },
     {
@@ -4362,8 +4362,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 3558,
-        "sha": "d3245ff25beaae8520dd74c151488e446cc1baee"
+        "size": 3730,
+        "sha": "f3ceeac15ade058be0293fb30d5491aa8e94d73e"
       }
     },
     {
@@ -4531,7 +4531,7 @@
         "path": "studio-native/CMakeLists.txt",
         "mode": "100644",
         "size": 1242,
-        "sha": "c4eed61c0033adde252cfcc967f18ac19f0e29b0"
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
       }
     },
     {
@@ -5373,7 +5373,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b16ab70800cecbcbbc9e68ffa144724d0c5a96b1"
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -6129,7 +6129,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "d1f67eb692fc6912946a39223b6a707e836276dd"
+        "sha": "d61a8d29f2a42dd034c0405331f4394712da9e38"
       }
     },
     {
@@ -9403,14 +9403,14 @@
         {
           "path": ".github/workflows/combined-source.yml",
           "mode": "100644",
-          "size": 6171,
-          "sha": "dee075eb8fc83cae6c7abfb3a129ab576c8d4156"
+          "size": 6246,
+          "sha": "b519270ac804d5d356929e206918093e49038d49"
         },
         {
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
           "size": 21042,
-          "sha": "c95da76c9a3565c208be46e06b5c4a6f778b4621"
+          "sha": "8ad5da9ca53fbb39a8e9bc14a843dc035b56146c"
         }
       ]
     },
@@ -9770,8 +9770,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 3558,
-          "sha": "d3245ff25beaae8520dd74c151488e446cc1baee"
+          "size": 3730,
+          "sha": "f3ceeac15ade058be0293fb30d5491aa8e94d73e"
         }
       ]
     },
@@ -10381,7 +10381,7 @@
           "path": "package.json",
           "mode": "100644",
           "size": 1879,
-          "sha": "7031f79aa1b92bb44f6d6efc5020c19efa446ae7"
+          "sha": "a50b9772abfdd1c4f2a9786e8e3d2293d91d901e"
         }
       ]
     },
@@ -10484,8 +10484,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 47918,
-          "sha": "fab0a322c8632c5ff81a5f41bef1af614c8241b9"
+          "size": 48330,
+          "sha": "3c3361d8a6cf971b829ea09673061c1d56ddbdcd"
         }
       ]
     },
@@ -10824,8 +10824,8 @@
         {
           "path": "src/components/RightInspector.tsx",
           "mode": "100644",
-          "size": 44763,
-          "sha": "f0b7d7b31cda66192d551bfa2beb0c6de1829a77"
+          "size": 44928,
+          "sha": "7a9995188fac43e577a184bdfc5b5b67569d9e50"
         }
       ]
     },
@@ -12244,22 +12244,46 @@
       "sha": "af855c637cfeb31a663fdf06efefd9a0f0b375bb"
     },
     {
+      "path": ".github/workflows/streamed-evaluation.yml",
+      "mode": "100644",
+      "size": 1817,
+      "sha": "0271144e93c4ad8878b4e084722563e54986d38b"
+    },
+    {
       "path": ".github/workflows/ubuntu-arm64.yml",
       "mode": "100644",
       "size": 3666,
-      "sha": "5e1f63fc3e6726aee267326ed370a6703221eeb3"
-    },
-    {
-      "path": "CMakeLists.txt",
-      "mode": "100644",
-      "size": 244,
-      "sha": "0c6ffcafaf834032e64e9306c37e0c24b8744e15"
+      "sha": "41c3e8c348bed6c17046812e750dc070498acb36"
     },
     {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
       "size": 3177,
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3401,
+      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 750,
+      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
+    },
+    {
+      "path": "REFERENCE.md",
+      "mode": "100644",
+      "size": 31230,
+      "sha": "ed097310f4ce8ccbfac6b2f108f71cffcc06519b"
     },
     {
       "path": "design-tokens/tokens.json",
@@ -12278,18 +12302,6 @@
       "mode": "100644",
       "size": 5073,
       "sha": "0a8daa29972c4526a19fe50a8a28e80940f528e3"
-    },
-    {
-      "path": "docs/binary-edit.webp",
-      "mode": "100644",
-      "size": 63974,
-      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
-    },
-    {
-      "path": "docs/binary-stack.webp",
-      "mode": "100644",
-      "size": 89398,
-      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
     },
     {
       "path": "docs/BROWSER-EXACT-BYTE-ADDRESS.md",
@@ -12360,8 +12372,8 @@
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 9304,
-      "sha": "76797f5ea7733257562d5f661558a47e3c5e2e12"
+      "size": 10830,
+      "sha": "4daea84217a0a44c71a915f0f88d78b5bda909da"
     },
     {
       "path": "docs/FIRST-INSPECTION.md",
@@ -12374,12 +12386,6 @@
       "mode": "100644",
       "size": 10434,
       "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
-    },
-    {
-      "path": "docs/history/weightsmith-browser/README.md",
-      "mode": "100644",
-      "size": 2550,
-      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
@@ -12496,6 +12502,30 @@
       "sha": "bdc98a486463d87024b9606681814744ecaeaf4f"
     },
     {
+      "path": "docs/WEIGHT-SPACE.md",
+      "mode": "100644",
+      "size": 5944,
+      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
+    },
+    {
+      "path": "docs/binary-edit.webp",
+      "mode": "100644",
+      "size": 63974,
+      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
+    },
+    {
+      "path": "docs/binary-stack.webp",
+      "mode": "100644",
+      "size": 89398,
+      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
+    },
+    {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
+    },
+    {
       "path": "docs/weight-microscope.html",
       "mode": "100644",
       "size": 20503,
@@ -12514,34 +12544,10 @@
       "sha": "376c23c909917303b7f50912c095ccd276014cb6"
     },
     {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3401,
-      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 750,
-      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
-    },
-    {
       "path": "pyproject.toml",
       "mode": "100644",
-      "size": 393,
-      "sha": "79adc7b8dffdc2346923543a84b568442702bc14"
-    },
-    {
-      "path": "REFERENCE.md",
-      "mode": "100644",
-      "size": 31230,
-      "sha": "ed097310f4ce8ccbfac6b2f108f71cffcc06519b"
+      "size": 521,
+      "sha": "9f3d98c9d4f826d26ba85c0df542fa3977db21e6"
     },
     {
       "path": "scripts/build-offline.mjs",
@@ -12598,6 +12604,18 @@
       "sha": "03d09aebea49898548ed7d5ff9dac2709a2afce4"
     },
     {
+      "path": "scripts/streamed_evaluation.py",
+      "mode": "100644",
+      "size": 9340,
+      "sha": "7b41117bdf253301ea35ee99c1fedfec5f1b3bdf"
+    },
+    {
+      "path": "scripts/test-release-freshness-git.sh",
+      "mode": "100644",
+      "size": 1680,
+      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
+    },
+    {
       "path": "scripts/test_expert_translation.py",
       "mode": "100644",
       "size": 6352,
@@ -12610,6 +12628,12 @@
       "sha": "3c0128ca3c6b1dceb3e197674c03d4044a95b253"
     },
     {
+      "path": "scripts/test_factuality.py",
+      "mode": "100644",
+      "size": 2564,
+      "sha": "23a5c1234b952d294e45785c845a51a839910fa5"
+    },
+    {
       "path": "scripts/test_simulation.py",
       "mode": "100644",
       "size": 4379,
@@ -12620,12 +12644,6 @@
       "mode": "100644",
       "size": 8488,
       "sha": "9a7fa978078072da509a7cf033605609d292518e"
-    },
-    {
-      "path": "scripts/test-release-freshness-git.sh",
-      "mode": "100644",
-      "size": 1680,
-      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
@@ -12694,30 +12712,6 @@
       "sha": "ebe285c8ce073da10ee4c57d81e4ddb62d5342ae"
     },
     {
-      "path": "src/components/a11y/AccessibleChartFrame.tsx",
-      "mode": "100644",
-      "size": 1537,
-      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
-    },
-    {
-      "path": "src/components/a11y/SelectableRosterRow.tsx",
-      "mode": "100644",
-      "size": 1670,
-      "sha": "535a0e2e22fef7d66786216ce00ff180cb44ff98"
-    },
-    {
-      "path": "src/components/a11y/SelectableTableRow.tsx",
-      "mode": "100644",
-      "size": 2657,
-      "sha": "2adec61b74f75337fc682217d4c514dd96b3650a"
-    },
-    {
-      "path": "src/components/a11y/useChartKeyboardNav.ts",
-      "mode": "100644",
-      "size": 5030,
-      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
-    },
-    {
       "path": "src/components/Accessible3DViewport.tsx",
       "mode": "100644",
       "size": 10936,
@@ -12730,22 +12724,10 @@
       "sha": "383d1b035fda380cf73152050a4f3441165d4941"
     },
     {
-      "path": "src/components/binaryStack.css",
-      "mode": "100644",
-      "size": 21613,
-      "sha": "b50f46e08dc0d8b0757aaaff449865623db672ef"
-    },
-    {
       "path": "src/components/BinaryStack.tsx",
       "mode": "100644",
       "size": 29163,
       "sha": "c28056fce064ff659aee322a3b04dd60b47a2663"
-    },
-    {
-      "path": "src/components/byteMapPresentation.ts",
-      "mode": "100644",
-      "size": 3938,
-      "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
     },
     {
       "path": "src/components/EncodingLegend.tsx",
@@ -12762,38 +12744,32 @@
     {
       "path": "src/components/ExpertTranslation.tsx",
       "mode": "100644",
-      "size": 13718,
-      "sha": "0bbde00bbcc2c87452f7239dfc1c81e71f212f38"
+      "size": 13944,
+      "sha": "23db1a1ed6a7d37d34371e2b93f4822806465586"
     },
     {
       "path": "src/components/ExpertZero.tsx",
       "mode": "100644",
-      "size": 8874,
-      "sha": "749ccce2ef1daceb17420ae12003de112ad41c7a"
-    },
-    {
-      "path": "src/components/explore.css",
-      "mode": "100644",
-      "size": 14147,
-      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
+      "size": 10909,
+      "sha": "cf60639e2e610e7d818359316d6b791158c51b11"
     },
     {
       "path": "src/components/Explore.tsx",
       "mode": "100644",
-      "size": 24735,
-      "sha": "13e418812c63d28721602a5b24fd4dc562bbcf68"
+      "size": 24980,
+      "sha": "c2075d17551cf86971ab6485bc375366d08ad2d4"
+    },
+    {
+      "path": "src/components/FactualityInspector.tsx",
+      "mode": "100644",
+      "size": 11331,
+      "sha": "cfc1a7ccc903915a55abd6c6be3348c82e2b4fdc"
     },
     {
       "path": "src/components/InlineAlert.tsx",
       "mode": "100644",
       "size": 2343,
       "sha": "2d4db6a4b3a0d4a53b2af1d0f6ffd8e6b46bc69b"
-    },
-    {
-      "path": "src/components/labelAtlas3D.ts",
-      "mode": "100644",
-      "size": 14677,
-      "sha": "801f7c7e2ceff1d35e6279353b0c582e294a3175"
     },
     {
       "path": "src/components/LiveAnnouncer.tsx",
@@ -12856,6 +12832,78 @@
       "sha": "d134360b9ffc4f69337a76baca414964c546abf2"
     },
     {
+      "path": "src/components/UnsavedEditsDialog.tsx",
+      "mode": "100644",
+      "size": 2317,
+      "sha": "9eeea86b808c574d7ffa712791cbbd1eaa892626"
+    },
+    {
+      "path": "src/components/WeightMap.tsx",
+      "mode": "100644",
+      "size": 8117,
+      "sha": "4f45d575c5b8f29ab08857452266996acfab721f"
+    },
+    {
+      "path": "src/components/WeightTools.tsx",
+      "mode": "100644",
+      "size": 4853,
+      "sha": "1f83938297b8c147a5473d3d6da2b81647e64c27"
+    },
+    {
+      "path": "src/components/WorkspaceHeader.tsx",
+      "mode": "100644",
+      "size": 1095,
+      "sha": "3ae83d109975947e5807f0343ed4642daed8b7c3"
+    },
+    {
+      "path": "src/components/a11y/AccessibleChartFrame.tsx",
+      "mode": "100644",
+      "size": 1537,
+      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
+    },
+    {
+      "path": "src/components/a11y/SelectableRosterRow.tsx",
+      "mode": "100644",
+      "size": 1670,
+      "sha": "535a0e2e22fef7d66786216ce00ff180cb44ff98"
+    },
+    {
+      "path": "src/components/a11y/SelectableTableRow.tsx",
+      "mode": "100644",
+      "size": 2657,
+      "sha": "2adec61b74f75337fc682217d4c514dd96b3650a"
+    },
+    {
+      "path": "src/components/a11y/useChartKeyboardNav.ts",
+      "mode": "100644",
+      "size": 5030,
+      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
+    },
+    {
+      "path": "src/components/binaryStack.css",
+      "mode": "100644",
+      "size": 21613,
+      "sha": "b50f46e08dc0d8b0757aaaff449865623db672ef"
+    },
+    {
+      "path": "src/components/byteMapPresentation.ts",
+      "mode": "100644",
+      "size": 3938,
+      "sha": "a712b75667e536a5431fc2115ca4ce1ae5c85f67"
+    },
+    {
+      "path": "src/components/explore.css",
+      "mode": "100644",
+      "size": 14147,
+      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
+    },
+    {
+      "path": "src/components/labelAtlas3D.ts",
+      "mode": "100644",
+      "size": 14677,
+      "sha": "801f7c7e2ceff1d35e6279353b0c582e294a3175"
+    },
+    {
       "path": "src/components/ui/AccessibleListbox.tsx",
       "mode": "100644",
       "size": 4330,
@@ -12886,12 +12934,6 @@
       "sha": "1e7c9e50a410a2d4234e7435da1fbba15073f565"
     },
     {
-      "path": "src/components/ui/index.ts",
-      "mode": "100644",
-      "size": 296,
-      "sha": "34be117830721f8793e29a7286b9292500966f9c"
-    },
-    {
       "path": "src/components/ui/TabList.tsx",
       "mode": "100644",
       "size": 4479,
@@ -12904,10 +12946,10 @@
       "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
     },
     {
-      "path": "src/components/UnsavedEditsDialog.tsx",
+      "path": "src/components/ui/index.ts",
       "mode": "100644",
-      "size": 2317,
-      "sha": "9eeea86b808c574d7ffa712791cbbd1eaa892626"
+      "size": 296,
+      "sha": "34be117830721f8793e29a7286b9292500966f9c"
     },
     {
       "path": "src/components/useAccessibleOrbitControls.ts",
@@ -12916,22 +12958,10 @@
       "sha": "376cee8247f069d63d9f0247299e831b434373d8"
     },
     {
-      "path": "src/components/WeightMap.tsx",
+      "path": "src/core/Qwen2.5-0.5B-excerpt.safetensors",
       "mode": "100644",
-      "size": 8117,
-      "sha": "4f45d575c5b8f29ab08857452266996acfab721f"
-    },
-    {
-      "path": "src/components/WeightTools.tsx",
-      "mode": "100644",
-      "size": 4853,
-      "sha": "1f83938297b8c147a5473d3d6da2b81647e64c27"
-    },
-    {
-      "path": "src/components/WorkspaceHeader.tsx",
-      "mode": "100644",
-      "size": 1095,
-      "sha": "3ae83d109975947e5807f0343ed4642daed8b7c3"
+      "size": 25120,
+      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
     },
     {
       "path": "src/core/accessibleOrbitControls.test.ts",
@@ -13012,10 +13042,22 @@
       "sha": "62b25841804f25c751821bb9f69ddad9c918b0d3"
     },
     {
+      "path": "src/core/expert-zero/inkling.json",
+      "mode": "100644",
+      "size": 5821,
+      "sha": "9ab972c5468bbbc53ac44e01e17482f03c59ace1"
+    },
+    {
       "path": "src/core/expert-zero/kimi.json",
       "mode": "100644",
       "size": 5504,
       "sha": "06522cc461b1472b2633a324d2f9a2963c18c939"
+    },
+    {
+      "path": "src/core/expert-zero/qwen4.json",
+      "mode": "100644",
+      "size": 5682,
+      "sha": "a05419da10697a8546acf7e21307967b607e29c6"
     },
     {
       "path": "src/core/expert-zero/slot0.json",
@@ -13050,8 +13092,20 @@
     {
       "path": "src/core/expertPatch.ts",
       "mode": "100644",
-      "size": 9487,
-      "sha": "13769bb70f39cde0e51011309a31546d51ea5be0"
+      "size": 9794,
+      "sha": "e5d71a750047e9a5a0ccad8277cfe61c7c0e2a78"
+    },
+    {
+      "path": "src/core/factuality.test.ts",
+      "mode": "100644",
+      "size": 1841,
+      "sha": "aca8180191c4a4cf08e9cb6472d586d11cdbcddd"
+    },
+    {
+      "path": "src/core/factuality.ts",
+      "mode": "100644",
+      "size": 4764,
+      "sha": "ae5a98211d67438b6f5ef7c2f562a9a6329ca692"
     },
     {
       "path": "src/core/framedMetadata.test.ts",
@@ -13252,10 +13306,10 @@
       "sha": "0a0bafdc89139f0ab1e5a91be5ca3924588d9b49"
     },
     {
-      "path": "src/core/Qwen2.5-0.5B-excerpt.safetensors",
+      "path": "src/core/qwen-factuality.json",
       "mode": "100644",
-      "size": 25120,
-      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
+      "size": 11005,
+      "sha": "b643a0ac655ad0c3ae69da38c1d4a490842b1b3a"
     },
     {
       "path": "src/core/qwenWeights.test.ts",
@@ -13494,134 +13548,8 @@
     {
       "path": "src/translationServer.ts",
       "mode": "100644",
-      "size": 5009,
-      "sha": "478cd0f6a46d6652b46b6e5dd74fa0fab52b6f2a"
-    },
-    {
-      "path": "studio-native/.gitignore",
-      "mode": "100644",
-      "size": 48,
-      "sha": "d2fc97369a05c999b7c52d2665ff961dcac920c0"
-    },
-    {
-      "path": "studio-native/build-linux-local.sh",
-      "mode": "100755",
-      "size": 949,
-      "sha": "986ec175c6f512916ed198d2d932c66623d194e9"
-    },
-    {
-      "path": "studio-native/docs/ARCHITECTURE-COVERAGE.md",
-      "mode": "100644",
-      "size": 4423,
-      "sha": "48a9053a3425d6d63074ea3d2b81f16600ecf4be"
-    },
-    {
-      "path": "studio-native/docs/CANVAS-FOCUS.md",
-      "mode": "100644",
-      "size": 1649,
-      "sha": "71caef53179b01edd44081825119b2c0adbf811e"
-    },
-    {
-      "path": "studio-native/docs/CAUSAL-BLOCK-REPLAY.md",
-      "mode": "100644",
-      "size": 5282,
-      "sha": "c623e5aee70bce3cba433f500c8794d72b8030bd"
-    },
-    {
-      "path": "studio-native/docs/COMBINE-SHARDS.md",
-      "mode": "100644",
-      "size": 2476,
-      "sha": "93af31cd797b11a5503691f3f30672611b282f67"
-    },
-    {
-      "path": "studio-native/docs/COORDINATE-PROJECTION.md",
-      "mode": "100644",
-      "size": 4096,
-      "sha": "caa44cc2976450a01012213bbac4071ba6e6bdab"
-    },
-    {
-      "path": "studio-native/docs/DERIVED-EXPERT.md",
-      "mode": "100644",
-      "size": 4067,
-      "sha": "b8be2ae3ca5db792f9a6720b2ed6dca1503f856d"
-    },
-    {
-      "path": "studio-native/docs/DEVELOPMENT.md",
-      "mode": "100644",
-      "size": 7089,
-      "sha": "2bcf255269ff42735768decdc1996a35f7944332"
-    },
-    {
-      "path": "studio-native/docs/EVIDENCE-DESK.md",
-      "mode": "100644",
-      "size": 3277,
-      "sha": "70ce07e5a7af331ba1ec4197b6ad622f5d187d13"
-    },
-    {
-      "path": "studio-native/docs/EXACT-CHANNEL-FOLD.md",
-      "mode": "100644",
-      "size": 4541,
-      "sha": "10ccf6bfce1f81e0ec9f6d9ffddb2e6137e1d352"
-    },
-    {
-      "path": "studio-native/docs/EXPERT-INTERCHANGE.md",
-      "mode": "100644",
-      "size": 5222,
-      "sha": "e6e2f2a4abd199e33b94ddcedf51953e3caab0f5"
-    },
-    {
-      "path": "studio-native/docs/EXPERT-ORBIT.md",
-      "mode": "100644",
-      "size": 3393,
-      "sha": "da8d87dcc83f9c736ac0373bef4013d17d3139f0"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-COHORT.md",
-      "mode": "100644",
-      "size": 6959,
-      "sha": "f412ca2e089180a9c9bc6c2bd079fb66dadc1f53"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-ROUTER-FACTORIAL.md",
-      "mode": "100644",
-      "size": 4039,
-      "sha": "897b62e5eddb07831d97e369e32c053fb450eecb"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-TOKEN-TRIAL.md",
-      "mode": "100644",
-      "size": 4964,
-      "sha": "4a8e63545617310a1d6ff2bd2950d8e3d18daf0c"
-    },
-    {
-      "path": "studio-native/docs/GRANITE-EXPERT-EXPORT.md",
-      "mode": "100644",
-      "size": 3768,
-      "sha": "e6bc84d15d8ad1b7f8d78041f674bfeb25ec9e1e"
-    },
-    {
-      "path": "studio-native/docs/HISTORICAL-VERIFIED-RUNS.md",
-      "mode": "100644",
-      "size": 5732,
-      "sha": "f9788fb50a6fee018682a52293e385da9ca1b02b"
-    },
-    {
-      "path": "studio-native/docs/INDEX-CATALOG.md",
-      "mode": "100644",
-      "size": 4492,
-      "sha": "e9d3dadd4a74207e49342f69579f3315186824ec"
-    },
-    {
-      "path": "studio-native/docs/KIMI-EXPERT-PREFLIGHT.md",
-      "mode": "100644",
-      "size": 4491,
-      "sha": "2e923dfe52de9adb1d1a1310eda48e3eb2332d9b"
-    },
-    {
-      "path": "studio-native/docs/KIMI-LATENT-SITU.md",
-      "mode": "100644",
-      "size": 4017,
-      "sha": "683afd706b5de935db2d688ab02f68e83582dcb6"
+      "size": 5135,
+      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
     },
     {
       "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
@@ -13630,220 +13558,10 @@
       "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
     },
     {
-      "path": "studio-native/docs/KIMI-MOEX-V4.md",
-      "mode": "100644",
-      "size": 5381,
-      "sha": "b408926055417ab1e652e1b9e3a807154606e027"
-    },
-    {
-      "path": "studio-native/docs/KIMI-MOEX-V5.md",
-      "mode": "100644",
-      "size": 5307,
-      "sha": "0a5f797c9d5eb1340330a5030324dee7d51e1b19"
-    },
-    {
       "path": "studio-native/docs/KIMI-MOEX-V6.md",
       "mode": "100644",
       "size": 5907,
       "sha": "7b81962f071c37f81032461f792936ea6e4aa600"
-    },
-    {
-      "path": "studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md",
-      "mode": "100644",
-      "size": 6796,
-      "sha": "778458e25c90cc6ac2f824844126c9995c10628a"
-    },
-    {
-      "path": "studio-native/docs/KIMI-RESIDUAL-BUDGET.md",
-      "mode": "100644",
-      "size": 4804,
-      "sha": "eee6bbaacc550ed67876d528815eaed418974211"
-    },
-    {
-      "path": "studio-native/docs/KIMI-UNIT-RESIDUAL.md",
-      "mode": "100644",
-      "size": 4957,
-      "sha": "42ffe85a54d989ba8540f47c0325e775491a2672"
-    },
-    {
-      "path": "studio-native/docs/KIMI-WRAPPER-RECEIVER.md",
-      "mode": "100644",
-      "size": 5825,
-      "sha": "8a815bd2e9fa514a101c1209b844b43c54ff580f"
-    },
-    {
-      "path": "studio-native/docs/LINKED-ATLAS.md",
-      "mode": "100644",
-      "size": 4059,
-      "sha": "1a24b9c52f401be82571ee8c113dc2ff1233e7ac"
-    },
-    {
-      "path": "studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md",
-      "mode": "100644",
-      "size": 10409,
-      "sha": "b2eeb4b3c430da30b5ad3a985db3e5a20b9dee97"
-    },
-    {
-      "path": "studio-native/docs/NEOX-ATLAS.md",
-      "mode": "100644",
-      "size": 1795,
-      "sha": "14ccf79c2de61b089f7f0c5d78523559740d6c84"
-    },
-    {
-      "path": "studio-native/docs/OBSERVED-ROUTING.md",
-      "mode": "100644",
-      "size": 2390,
-      "sha": "3838eaaa705e82e52496a3758f05db1987394027"
-    },
-    {
-      "path": "studio-native/docs/OLMOE-SHARD-CUTAWAY.md",
-      "mode": "100644",
-      "size": 2909,
-      "sha": "f6bab7827c43f1bb30f606400cd1e8f9a4f71f03"
-    },
-    {
-      "path": "studio-native/docs/OLMOE-SHARD-EXPORT.md",
-      "mode": "100644",
-      "size": 5320,
-      "sha": "1516dcb2d4ac63c11f434fcdcd9d5c1c64e33f9d"
-    },
-    {
-      "path": "studio-native/docs/PROBE-LAB.md",
-      "mode": "100644",
-      "size": 2807,
-      "sha": "584e09daf5a57c138d9b7cf2740920e5fbba2a0a"
-    },
-    {
-      "path": "studio-native/docs/QA-CANVAS-FOCUS.json",
-      "mode": "100644",
-      "size": 1250,
-      "sha": "152600a6e69c6f2e6eac1838fe51982126114d53"
-    },
-    {
-      "path": "studio-native/docs/QA-CATALOG-FINDER.json",
-      "mode": "100644",
-      "size": 2003,
-      "sha": "ae7950b57d35a43298c31ec3c8bc67ac805b7385"
-    },
-    {
-      "path": "studio-native/docs/QA-COORDINATE-PROJECTION.json",
-      "mode": "100644",
-      "size": 3355,
-      "sha": "0faed942bbcbb167d4724eef2d4efc23e92c6cd7"
-    },
-    {
-      "path": "studio-native/docs/QA-DERIVED-EXPERT.json",
-      "mode": "100644",
-      "size": 1119,
-      "sha": "94ffb93a4f29b6c5dafcbdba4df14e733d3397ac"
-    },
-    {
-      "path": "studio-native/docs/QA-EXACT-CHANNEL-FOLD.json",
-      "mode": "100644",
-      "size": 1492,
-      "sha": "fc327b69e09df2a453c2718eee7d82883eb58ac8"
-    },
-    {
-      "path": "studio-native/docs/QA-EXPERT-INTERCHANGE.json",
-      "mode": "100644",
-      "size": 1953,
-      "sha": "bac99dbfe3ab841cadb80a764eba9820a1a8c5ad"
-    },
-    {
-      "path": "studio-native/docs/QA-EXPERT-ORBIT.json",
-      "mode": "100644",
-      "size": 1362,
-      "sha": "5e1b7328bcb45275cae8ce68c90c953c7c99b979"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-COHORT-INPUTS.json",
-      "mode": "100644",
-      "size": 8907,
-      "sha": "1adae8503e85d80cf73c773ff9ba91fa303b01cc"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-COHORT.json",
-      "mode": "100644",
-      "size": 1192,
-      "sha": "4ad2d5b4b19850d35cef24aa1f134ce01dac0c4a"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-ROUTER-FACTORIAL.json",
-      "mode": "100644",
-      "size": 16220,
-      "sha": "50c2eea8d25150d07ae9836310c855a7a2792e13"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-TOKEN-TRIAL.json",
-      "mode": "100644",
-      "size": 2306,
-      "sha": "f614b52f221d182611c84a0d2cb91298891648e0"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-CAUSAL-BLOCK.json",
-      "mode": "100644",
-      "size": 2069,
-      "sha": "59010cd0d5028c5efcf16e222d62169dd837f0f0"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-EXPERT.json",
-      "mode": "100644",
-      "size": 1410,
-      "sha": "17ffaed98519665cf9cdb7f1340c05f3a9b742ec"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-PROBES.json",
-      "mode": "100644",
-      "size": 563,
-      "sha": "924f761952b11028fbb2b1943fed621059ab6eef"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-ROUTED-STUDY.json",
-      "mode": "100644",
-      "size": 3817,
-      "sha": "2f62d77f777180a41225cde9c4cfd7046bd7a97d"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-ROUTER.json",
-      "mode": "100644",
-      "size": 485,
-      "sha": "57d77662d74e1557fe29b9be1338a5136dde5a1e"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-TOKEN-SCORE.json",
-      "mode": "100644",
-      "size": 1262,
-      "sha": "c2906ada159f12e3dde55af512a53242f64effdf"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-WIDTH-STUDY.json",
-      "mode": "100644",
-      "size": 5492,
-      "sha": "74f6ab05e1632468fd7fc7aee3b8c2e8496c6d29"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-CATALOG.json",
-      "mode": "100644",
-      "size": 867,
-      "sha": "b4befe4f5a3a4a6a0ba703c7f2813086e9784477"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-LATENT-SITU.json",
-      "mode": "100644",
-      "size": 2970,
-      "sha": "926599bbc4a88a8ed094399f86db921e454f72ad"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MOEX-V4.json",
-      "mode": "100644",
-      "size": 4889,
-      "sha": "f72823957d95f87ab471f220c63af4aa905d8374"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MOEX-V5.json",
-      "mode": "100644",
-      "size": 3746,
-      "sha": "e0f698cb3a85fc21931334229d7fde2f522c6230"
     },
     {
       "path": "studio-native/docs/QA-KIMI-MOEX-V6.json",
@@ -13852,274 +13570,10 @@
       "sha": "f07e369a8bf7688e4b5dc5177fb4f5a86d6ed47f"
     },
     {
-      "path": "studio-native/docs/QA-KIMI-MXFP4-RANGES.json",
-      "mode": "100644",
-      "size": 1999,
-      "sha": "042fefe499dd59dbb74343da189ebb9267121a77"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MXFP4.json",
-      "mode": "100644",
-      "size": 868,
-      "sha": "05f0a87db2ea74c491f62ff8455d8d30077f4e8c"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-QWEN36-INPUTS.json",
-      "mode": "100644",
-      "size": 1750,
-      "sha": "62703649743bb6380aa9e2a45d56792a83cc5825"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-QWEN36.json",
-      "mode": "100644",
-      "size": 7390,
-      "sha": "8dc0cc48bacc5c42a6291fabcf25a8fcb8b6863e"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-RESIDUAL-BUDGET.json",
-      "mode": "100644",
-      "size": 4084,
-      "sha": "56bdf347b198075842d81df1fb24b1c3a0ed5173"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-UNIT-RESIDUAL.json",
-      "mode": "100644",
-      "size": 5248,
-      "sha": "584f6a38be26a5d4711d76b1380e764f5ae04b51"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-RECEIVER-INPUTS.json",
-      "mode": "100644",
-      "size": 1325,
-      "sha": "ddfb077319d4c699bff3520a11fe261c4a6f77f4"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-RECEIVER.json",
-      "mode": "100644",
-      "size": 10943,
-      "sha": "92bb7f9886b0fa526b16a9a540b2193cdbca8611"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-ROUTER-INPUTS.json",
-      "mode": "100644",
-      "size": 2984,
-      "sha": "ecbf1c3a52efc1c76ca40b5d661a819f43b9ac82"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-ROUTER.json",
-      "mode": "100644",
-      "size": 9847,
-      "sha": "c983d002757c3168142d5af66ae829eb77f741d3"
-    },
-    {
-      "path": "studio-native/docs/QA-NATIVE-REACHABILITY.json",
-      "mode": "100644",
-      "size": 1602,
-      "sha": "02d3129e1004762c31ea41cc366cfe4b423e4ed9"
-    },
-    {
-      "path": "studio-native/docs/QA-NEOX-ATLAS.json",
-      "mode": "100644",
-      "size": 1624,
-      "sha": "1b3ee3af20d36429a754cd745221de0d8ecffaa2"
-    },
-    {
-      "path": "studio-native/docs/QA-OBSERVED-ROUTING.json",
-      "mode": "100644",
-      "size": 678,
-      "sha": "370b588e85f03336cf75252f699127aa5eae6dfc"
-    },
-    {
-      "path": "studio-native/docs/QA-OLMOE-CUTAWAY.json",
-      "mode": "100644",
-      "size": 983,
-      "sha": "6a5996c8d8f93b0e7a91fa59905409a9a8ab3b59"
-    },
-    {
-      "path": "studio-native/docs/QA-OLMOE-SHARD.json",
-      "mode": "100644",
-      "size": 1564,
-      "sha": "7c534a6772b8d6f2047de538eb01d52412471dda"
-    },
-    {
-      "path": "studio-native/docs/QA-QUANT-LENS.json",
-      "mode": "100644",
-      "size": 1064,
-      "sha": "70ce6ade3f6c889defb10f2cc3da1c0722821082"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-OFFSET.json",
-      "mode": "100644",
-      "size": 2416,
-      "sha": "878fc3cda032bd6649fe95a229d50ee846ebb1f1"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-POLICY-COHORT-INPUTS.json",
-      "mode": "100644",
-      "size": 6099,
-      "sha": "833abf280db232acf5e20a44fe5c80042304c209"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-POLICY-COHORT.json",
-      "mode": "100644",
-      "size": 2098,
-      "sha": "85c0de361e9386732d7b47306d8ad5576bda245a"
-    },
-    {
-      "path": "studio-native/docs/QA-SCOPE-DECKS.json",
-      "mode": "100644",
-      "size": 1750,
-      "sha": "b0c2035e929585fa050f005074affa050af393de"
-    },
-    {
-      "path": "studio-native/docs/QA-SMOLLM2.json",
-      "mode": "100644",
-      "size": 815,
-      "sha": "75a34602bfef9d01226f5a53827f022e7503d7fe"
-    },
-    {
-      "path": "studio-native/docs/QA-T5-DENSE.json",
-      "mode": "100644",
-      "size": 547,
-      "sha": "5f5e05894be1fa92f2a659febd1690556302ed4f"
-    },
-    {
-      "path": "studio-native/docs/QA-TENSOR-FOCUS.json",
-      "mode": "100644",
-      "size": 1436,
-      "sha": "a401f473356ab3b29f475d147e24d5d20f29fa53"
-    },
-    {
-      "path": "studio-native/docs/QA-TOKEN-CONDITIONS.json",
-      "mode": "100644",
-      "size": 6628,
-      "sha": "49a86c16f9d61a24ab7e14cdd061caf24603c368"
-    },
-    {
-      "path": "studio-native/docs/QA-VERIFIED-FORWARD.json",
-      "mode": "100644",
-      "size": 2333,
-      "sha": "640ee24865836fc1dc70ddb2a59a3910beeed73a"
-    },
-    {
-      "path": "studio-native/docs/QA-WELCOME-WORKSPACE.json",
-      "mode": "100644",
-      "size": 1023,
-      "sha": "4dba076fc3eb1621f57feb11da26f60d131d26db"
-    },
-    {
-      "path": "studio-native/docs/QUANT-LENS.md",
-      "mode": "100644",
-      "size": 3151,
-      "sha": "6956eb3f902b9cc9d7a07d95e2a8f73e22dd313d"
-    },
-    {
-      "path": "studio-native/docs/ROUTED-STUDY.md",
-      "mode": "100644",
-      "size": 3048,
-      "sha": "452befc5ce8a15207acfc3a3e0240f645ec17763"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-COHORT-PROTOCOL.md",
-      "mode": "100644",
-      "size": 4174,
-      "sha": "13b09f3185a2b8f1c0f65cb6907ea6426bc6f6a9"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-OFFSET.md",
-      "mode": "100644",
-      "size": 4267,
-      "sha": "67db99bfffb283e59f38d649c69955b4bd136bd1"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-REDIRECT.md",
-      "mode": "100644",
-      "size": 2369,
-      "sha": "10f6a89e52c83362523b675359e4ba9d59047e44"
-    },
-    {
-      "path": "studio-native/docs/SCOPE-DECKS.md",
-      "mode": "100644",
-      "size": 2365,
-      "sha": "de9aa20b2562d83b001b74bfb151c9bcde21d0d5"
-    },
-    {
-      "path": "studio-native/docs/T5-DENSE.md",
-      "mode": "100644",
-      "size": 1707,
-      "sha": "b94733cb939e1cbedae3fef5b4a554eefa5ad90e"
-    },
-    {
-      "path": "studio-native/docs/TENSOR-FOCUS.md",
-      "mode": "100644",
-      "size": 3291,
-      "sha": "1b22f3641e44201b29bee1964cbcebea25b27cf7"
-    },
-    {
-      "path": "studio-native/docs/TOKEN-CONDITIONS.md",
-      "mode": "100644",
-      "size": 4295,
-      "sha": "e46d200851d8a1fe48ea6c13214ea0641505f55b"
-    },
-    {
-      "path": "studio-native/docs/VERIFIED-FORWARD-PASSES.md",
-      "mode": "100644",
-      "size": 3396,
-      "sha": "8c7130e9f45674d2e4f9daee55a9c718992cd260"
-    },
-    {
-      "path": "studio-native/docs/WELCOME-WORKSPACE.md",
-      "mode": "100644",
-      "size": 2153,
-      "sha": "a699205493d16421901f25c6e174c67dc7f1f316"
-    },
-    {
-      "path": "studio-native/docs/WHOLE-TOKEN-SCORE.md",
-      "mode": "100644",
-      "size": 4254,
-      "sha": "456ff2e433108a848d059a7e552b0bce3fe0411a"
-    },
-    {
-      "path": "studio-native/docs/WIDTH-STUDY.md",
-      "mode": "100644",
-      "size": 4822,
-      "sha": "3911859cc9a1a28ba10f87f40161f703b53ed308"
-    },
-    {
       "path": "studio-native/packaging/ICU-79.1-LICENSE.txt",
       "mode": "100644",
       "size": 27718,
       "sha": "fec99457b941a38283b6b2f6e128470182c73dc0"
-    },
-    {
-      "path": "studio-native/packaging/io.weightlab.Studio.desktop",
-      "mode": "100644",
-      "size": 280,
-      "sha": "3a6d732140f60a0f6e3cd67a6fc452d340c7134a"
-    },
-    {
-      "path": "studio-native/packaging/io.weightlab.Studio.svg",
-      "mode": "100644",
-      "size": 585,
-      "sha": "5a0ca0e40f901d5cf8f8537396df6e4ebaa216c5"
-    },
-    {
-      "path": "studio-native/src/action-tests.inc",
-      "mode": "100644",
-      "size": 2654,
-      "sha": "2c509283077e0c4d24b99365746737a8f3cef4ff"
-    },
-    {
-      "path": "studio-native/src/atlas-scope-layout.hpp",
-      "mode": "100644",
-      "size": 3419,
-      "sha": "8425df7127d3912086e7798424777a42b0142a4b"
-    },
-    {
-      "path": "studio-native/src/batch-plan-tests.inc",
-      "mode": "100644",
-      "size": 1675,
-      "sha": "88441251487f099ff5f8d0d0fa81e605bc1053f7"
     },
     {
       "path": "studio-native/src/binary-page.hpp",
@@ -14134,358 +13588,22 @@
       "sha": "6a7cba89529461f94d4fecd72ba5f7639ceebfce"
     },
     {
-      "path": "studio-native/src/canvas-focus-tests.inc",
-      "mode": "100644",
-      "size": 4369,
-      "sha": "d7c0aa4d0a644cd0d6f4acc83613ee46d3f436b6"
-    },
-    {
-      "path": "studio-native/src/canvas-focus.inc",
-      "mode": "100644",
-      "size": 3145,
-      "sha": "9ffd50cad38c37bdac1633adcc3e003bc5694418"
-    },
-    {
-      "path": "studio-native/src/catalog-classifier.inc",
-      "mode": "100644",
-      "size": 1167,
-      "sha": "f9b4a3178e6222afef0fbd9686978675b15557a8"
-    },
-    {
-      "path": "studio-native/src/catalog-core.inc",
-      "mode": "100644",
-      "size": 7743,
-      "sha": "1706841ea24afe3e6027277baa878ccabbd20fed"
-    },
-    {
-      "path": "studio-native/src/catalog-finder.inc",
-      "mode": "100644",
-      "size": 5708,
-      "sha": "b2e27d9f07cd0b5f0d1543a7b4174302d8707510"
-    },
-    {
-      "path": "studio-native/src/catalog-tests.inc",
-      "mode": "100644",
-      "size": 2901,
-      "sha": "00a10443f6ef28b28e77eb56bcb04d9e3dec0da4"
-    },
-    {
-      "path": "studio-native/src/catalog.hpp",
-      "mode": "100644",
-      "size": 812,
-      "sha": "f3d69585fc79eb39db502fafe4c213b774ff3e8e"
-    },
-    {
-      "path": "studio-native/src/causal-prefix.hpp",
-      "mode": "100644",
-      "size": 3062,
-      "sha": "b51ca871c382280fcb2d24c690cd8db0d3cf3417"
-    },
-    {
-      "path": "studio-native/src/causal-replay-core.inc",
-      "mode": "100644",
-      "size": 2843,
-      "sha": "b7ec52bbc4856f5a8555d12cf8fcee5c43f9b6dc"
-    },
-    {
-      "path": "studio-native/src/causal-replay-tests.inc",
-      "mode": "100644",
-      "size": 4390,
-      "sha": "38cda7d0aef742616ece331e4e0710b170b0fa48"
-    },
-    {
-      "path": "studio-native/src/causal-view.inc",
-      "mode": "100644",
-      "size": 7622,
-      "sha": "62171d23dc39495618fc60ce663243de0a14167d"
-    },
-    {
-      "path": "studio-native/src/cohort-statistics.hpp",
-      "mode": "100644",
-      "size": 1324,
-      "sha": "64d2d5f7e87c061d4895eb0451dadc46b7e085ed"
-    },
-    {
-      "path": "studio-native/src/cohort-tests.inc",
-      "mode": "100644",
-      "size": 3205,
-      "sha": "82b08e931d46d58d29f1f9bdb697f8bda7e2d868"
-    },
-    {
-      "path": "studio-native/src/cohort-view.inc",
-      "mode": "100644",
-      "size": 8569,
-      "sha": "446cde5d520651fb587aaec7ec63090ec3e82183"
-    },
-    {
-      "path": "studio-native/src/coordinate-projection.inc",
-      "mode": "100644",
-      "size": 7749,
-      "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125"
-    },
-    {
-      "path": "studio-native/src/coordinate-tests.inc",
-      "mode": "100644",
-      "size": 4642,
-      "sha": "540c422e9ac80743bd637ddb7970a96aa6e221a7"
-    },
-    {
-      "path": "studio-native/src/coordinate-view.inc",
-      "mode": "100644",
-      "size": 10079,
-      "sha": "9ff339dc4f9674a40924f78cdf3e8bcf0fce5be9"
-    },
-    {
-      "path": "studio-native/src/derived-export.inc",
-      "mode": "100644",
-      "size": 7285,
-      "sha": "2f799642dbe3f103d62ba2ad755d769faef7bd20"
-    },
-    {
-      "path": "studio-native/src/derived-reader.inc",
-      "mode": "100644",
-      "size": 4167,
-      "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2"
-    },
-    {
-      "path": "studio-native/src/derived-tests.inc",
-      "mode": "100644",
-      "size": 3256,
-      "sha": "5b365cd048bc8fe12bbef11a129a8baf06696cfb"
-    },
-    {
-      "path": "studio-native/src/derived-view.inc",
-      "mode": "100644",
-      "size": 6218,
-      "sha": "d41a1457adf445a980590ea1b02fb54f517b327c"
-    },
-    {
       "path": "studio-native/src/design-tokens.hpp",
       "mode": "100644",
       "size": 4589,
       "sha": "72125ce7c48cec2361ee2b0516a47f8ff47c6988"
     },
     {
-      "path": "studio-native/src/evidence-core.inc",
-      "mode": "100644",
-      "size": 5063,
-      "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8"
-    },
-    {
-      "path": "studio-native/src/evidence-tests.inc",
-      "mode": "100644",
-      "size": 5849,
-      "sha": "9b24b1f2a53758f7401813a0b9e967c5ed5c898b"
-    },
-    {
-      "path": "studio-native/src/evidence-view.inc",
-      "mode": "100644",
-      "size": 7759,
-      "sha": "3546e22bfaff1fe4f677f95a1893eba91e44ba3d"
-    },
-    {
-      "path": "studio-native/src/exact-channel-fold.inc",
-      "mode": "100644",
-      "size": 2690,
-      "sha": "e7c997c4f49bcb0b8cc740962b4ac67b0e3a6e4e"
-    },
-    {
-      "path": "studio-native/src/exact-fold-tests.inc",
-      "mode": "100644",
-      "size": 5642,
-      "sha": "3e9acaee784e03e0579ffe12f2022cb6112fd60d"
-    },
-    {
-      "path": "studio-native/src/exact-fold-view.inc",
-      "mode": "100644",
-      "size": 4740,
-      "sha": "89bd93dd0f6a0f04a7ac9911978db8bca96e6322"
-    },
-    {
-      "path": "studio-native/src/expert-orbit-core.inc",
-      "mode": "100644",
-      "size": 3615,
-      "sha": "1a3311d97c8cf7ca5a9d6e1664cab16142233980"
-    },
-    {
-      "path": "studio-native/src/expert-orbit-tests.inc",
-      "mode": "100644",
-      "size": 2546,
-      "sha": "07d97f45ada715f6e38006d82a810b32274246ec"
-    },
-    {
-      "path": "studio-native/src/expert-orbit-view.inc",
-      "mode": "100644",
-      "size": 11968,
-      "sha": "c35a0e1fb6f5515628d116da0a53923f116d7c1d"
-    },
-    {
       "path": "studio-native/src/expert-translation.inc",
       "mode": "100644",
-      "size": 9998,
-      "sha": "d986fedbceb584d73bfc37356233040cb1049233"
-    },
-    {
-      "path": "studio-native/src/exploded-layout.hpp",
-      "mode": "100644",
-      "size": 1304,
-      "sha": "e69c2a7daf6659efeb62f03e6d3eb33241fa3868"
-    },
-    {
-      "path": "studio-native/src/finder-tests.inc",
-      "mode": "100644",
-      "size": 2437,
-      "sha": "af408ffce156ff02f9ef6faf806f0e94e3d76a0f"
-    },
-    {
-      "path": "studio-native/src/foreign-cohort-core.inc",
-      "mode": "100644",
-      "size": 4214,
-      "sha": "5e569841268617b709094591ccf9d73802585445"
-    },
-    {
-      "path": "studio-native/src/foreign-token-tests.inc",
-      "mode": "100644",
-      "size": 3584,
-      "sha": "ac4f0319176f1fc1ee7424feb718864e1b9fd42d"
-    },
-    {
-      "path": "studio-native/src/full-score-core.inc",
-      "mode": "100644",
-      "size": 5562,
-      "sha": "c05a6db65c904fc4b9929c181ca57a582bba5844"
-    },
-    {
-      "path": "studio-native/src/full-score-tests.inc",
-      "mode": "100644",
-      "size": 2748,
-      "sha": "6d167db9cc4154f3db50590f42da28cc8143cf8a"
-    },
-    {
-      "path": "studio-native/src/full-score-view.inc",
-      "mode": "100644",
-      "size": 6732,
-      "sha": "a057fe9f316efa9d34e8876f5a30f27279a6c57f"
-    },
-    {
-      "path": "studio-native/src/granite-preset.inc",
-      "mode": "100644",
-      "size": 1734,
-      "sha": "fc2ab74105fb6b48d0bd854c18d8f6f7ded24501"
-    },
-    {
-      "path": "studio-native/src/granite-slot.inc",
-      "mode": "100644",
-      "size": 2581,
-      "sha": "6b93499d2bfa247885f8c99e8c574745e431abad"
-    },
-    {
-      "path": "studio-native/src/granite-tests.inc",
-      "mode": "100644",
-      "size": 5438,
-      "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0"
-    },
-    {
-      "path": "studio-native/src/hierarchy-tests.inc",
-      "mode": "100644",
-      "size": 3949,
-      "sha": "3781bc72e2711a80e76f925b3357fb163984317f"
-    },
-    {
-      "path": "studio-native/src/interchange-quant-tests.inc",
-      "mode": "100644",
-      "size": 2837,
-      "sha": "78f1736092ed78785599b4ef526e9fac4a04d483"
-    },
-    {
-      "path": "studio-native/src/interchange-tests.inc",
-      "mode": "100644",
-      "size": 5134,
-      "sha": "726a9db76c91c388e48121b9cbcec370a9fe7f2d"
-    },
-    {
-      "path": "studio-native/src/interchange-view.inc",
-      "mode": "100644",
-      "size": 3497,
-      "sha": "416aac86ad9d9ce04b892e24f3f5207ede490b1b"
+      "size": 10484,
+      "sha": "62a365c6e1b98a795e5a1260b1037dbdfc735e81"
     },
     {
       "path": "studio-native/src/io-metrics.hpp",
       "mode": "100644",
       "size": 255,
       "sha": "6cffec5176333107fbfc1619d9c47df1595f0d61"
-    },
-    {
-      "path": "studio-native/src/kimi-asymptote.inc",
-      "mode": "100644",
-      "size": 7713,
-      "sha": "ae4b4e1bb54a3bc79ee0d2f5c550b9239cdedb3b"
-    },
-    {
-      "path": "studio-native/src/kimi-block-tests.inc",
-      "mode": "100644",
-      "size": 2477,
-      "sha": "aaa7b7ac8ab2ef4c9ceedfa42764ae2d52fcb111"
-    },
-    {
-      "path": "studio-native/src/kimi-budget-core.inc",
-      "mode": "100644",
-      "size": 15066,
-      "sha": "b680d43686be829a180d945114af0039ae089eca"
-    },
-    {
-      "path": "studio-native/src/kimi-budget-tests.inc",
-      "mode": "100644",
-      "size": 1875,
-      "sha": "4b9dd427ab7e5b8f282f98f7297474630208c875"
-    },
-    {
-      "path": "studio-native/src/kimi-budget-view.inc",
-      "mode": "100644",
-      "size": 10612,
-      "sha": "bea44b9a9815445d21883a6fcb99a7e7590703cf"
-    },
-    {
-      "path": "studio-native/src/kimi-capsule-core.inc",
-      "mode": "100644",
-      "size": 7926,
-      "sha": "8cb66b2684918792b99ed6c6aa18b0561fd12d36"
-    },
-    {
-      "path": "studio-native/src/kimi-capsule-reader.inc",
-      "mode": "100644",
-      "size": 5747,
-      "sha": "ccbe70da6856eee67d24da652040d63c9ba3eb1a"
-    },
-    {
-      "path": "studio-native/src/kimi-capsule-tests.inc",
-      "mode": "100644",
-      "size": 3002,
-      "sha": "479f56da571ef4cc50850140d70a4838ec2b8782"
-    },
-    {
-      "path": "studio-native/src/kimi-capsule-view.inc",
-      "mode": "100644",
-      "size": 8875,
-      "sha": "6d410759a47a692095c36133f6c996014b1feed9"
-    },
-    {
-      "path": "studio-native/src/kimi-coordinate-map.inc",
-      "mode": "100644",
-      "size": 561,
-      "sha": "1cda99bbf06756a25422e03eecf442aa78de98d7"
-    },
-    {
-      "path": "studio-native/src/kimi-latent-core.inc",
-      "mode": "100644",
-      "size": 7214,
-      "sha": "8df4c16e5a751367b8958ce88e0fb685fdf4c9d4"
-    },
-    {
-      "path": "studio-native/src/kimi-latent-tests.inc",
-      "mode": "100644",
-      "size": 1747,
-      "sha": "d06cd1953cc5eb53b54dbf309d4967040368688b"
     },
     {
       "path": "studio-native/src/kimi-local-fold-core.inc",
@@ -14530,544 +13648,10 @@
       "sha": "51afb0a0154a9ed27be757a169482d6068afd710"
     },
     {
-      "path": "studio-native/src/kimi-plane-view.inc",
-      "mode": "100644",
-      "size": 4305,
-      "sha": "d0d09c8287c5774ee7730f6a4175787ed3186918"
-    },
-    {
-      "path": "studio-native/src/kimi-preflight-view.inc",
-      "mode": "100644",
-      "size": 10520,
-      "sha": "fe316082099bee6e24f7cb59987497ffbd156e8c"
-    },
-    {
-      "path": "studio-native/src/kimi-residual-core.inc",
-      "mode": "100644",
-      "size": 10569,
-      "sha": "bf1f3ac8f9f9c4291621909df72226fdefeceaaf"
-    },
-    {
-      "path": "studio-native/src/kimi-residual-tests.inc",
-      "mode": "100644",
-      "size": 1484,
-      "sha": "f9cb9eb41e7fd5cb6db8bd32095b18e514238fa1"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-core.inc",
-      "mode": "100644",
-      "size": 10696,
-      "sha": "d8f767eebcdf1be62761765f9388cc18919e7994"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-factorial-tests.inc",
-      "mode": "100644",
-      "size": 3837,
-      "sha": "e1231ba8f0c4503be9f12df96838ee212ad12771"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-reader.inc",
-      "mode": "100644",
-      "size": 6978,
-      "sha": "c2bfdc9104b7bd5d1429884f379c1b9ed3d7c0c5"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-receiver-core.inc",
-      "mode": "100644",
-      "size": 4807,
-      "sha": "395304141bc68ad045c1f81aa35efc000686de83"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-receiver-tests.inc",
-      "mode": "100644",
-      "size": 3908,
-      "sha": "3b93a0fc701c281fded8800be3628c4f64fb498b"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-receiver-view.inc",
-      "mode": "100644",
-      "size": 5149,
-      "sha": "423cf7f8cbc33f1cc6c82baf740c1b2627f2e59c"
-    },
-    {
-      "path": "studio-native/src/kimi-wrapper-tests.inc",
-      "mode": "100644",
-      "size": 1973,
-      "sha": "fc0a01d6cdc0b37f9dda5a195c69cf6af4a97adf"
-    },
-    {
-      "path": "studio-native/src/linked-atlas-tests.inc",
-      "mode": "100644",
-      "size": 3502,
-      "sha": "a48e2a6a6a3e4bb65d220c90e9eeb4ac1c20adf4"
-    },
-    {
-      "path": "studio-native/src/linked-atlas-view.inc",
-      "mode": "100644",
-      "size": 6866,
-      "sha": "37cad626b7826b7945f6ae33f91724c36ef83f6c"
-    },
-    {
-      "path": "studio-native/src/narrow-tests.inc",
-      "mode": "100644",
-      "size": 4276,
-      "sha": "d701f5b4ad94d9ee2eac0a8886d3e133620dd811"
-    },
-    {
-      "path": "studio-native/src/neutral-width-tests.inc",
-      "mode": "100644",
-      "size": 7167,
-      "sha": "a5893ed85f6bbf01bad50debf5817f8801e9fda3"
-    },
-    {
-      "path": "studio-native/src/numeric-oracle-tests.inc",
-      "mode": "100644",
-      "size": 6110,
-      "sha": "1d07bac22b70339f72273d0d967612a3444d7061"
-    },
-    {
-      "path": "studio-native/src/observed-routes-core.inc",
-      "mode": "100644",
-      "size": 7671,
-      "sha": "06090c3d602438b1a1c993ff9f9cca9d94f773dc"
-    },
-    {
-      "path": "studio-native/src/observed-routes-tests.inc",
-      "mode": "100644",
-      "size": 5370,
-      "sha": "cd2c8eb13f7bc2a3c1cba1fe9c9baa4d7ac370c8"
-    },
-    {
-      "path": "studio-native/src/observed-routes-view.inc",
-      "mode": "100644",
-      "size": 9166,
-      "sha": "22f6aa2fe619ccbcdaddbdf4b80c3f8fcc2d0883"
-    },
-    {
-      "path": "studio-native/src/offline-guide-reader.inc",
-      "mode": "100644",
-      "size": 4514,
-      "sha": "6c5eb57919c0201e20a63efc6acc4abf1cd92604"
-    },
-    {
-      "path": "studio-native/src/olmoe-coverage-tests.inc",
-      "mode": "100644",
-      "size": 3441,
-      "sha": "4ad58623b6ed36795364fa9a0f304210c55ea2c7"
-    },
-    {
-      "path": "studio-native/src/olmoe-coverage-view.inc",
-      "mode": "100644",
-      "size": 11290,
-      "sha": "a6844ed4b20d845782f29c10fba3c3a5dec163ae"
-    },
-    {
-      "path": "studio-native/src/olmoe-coverage.inc",
-      "mode": "100644",
-      "size": 4601,
-      "sha": "e6860ba0fd9936b97491d820b7ba73c30ac1e37e"
-    },
-    {
-      "path": "studio-native/src/olmoe-export.inc",
-      "mode": "100644",
-      "size": 6577,
-      "sha": "1387416044e5050b63f150517b3fdeafe9284005"
-    },
-    {
-      "path": "studio-native/src/olmoe-shard-ids.hpp",
-      "mode": "100644",
-      "size": 746,
-      "sha": "7759bcc6c636cc48b564a74fcc07fca23ab76462"
-    },
-    {
-      "path": "studio-native/src/olmoe-tests.inc",
-      "mode": "100644",
-      "size": 2298,
-      "sha": "07a6cabb6c5bb19bff33858c59508ec2e3bac83f"
-    },
-    {
-      "path": "studio-native/src/olmoe-view.inc",
-      "mode": "100644",
-      "size": 4848,
-      "sha": "2ff32998974c5a123f73bfbedbdf0aebddd8cf72"
-    },
-    {
-      "path": "studio-native/src/policy-cohort-core.inc",
-      "mode": "100644",
-      "size": 5533,
-      "sha": "fb38b5752c340f619faf899fa6352e82eaf2fa39"
-    },
-    {
-      "path": "studio-native/src/policy-cohort-stats.hpp",
-      "mode": "100644",
-      "size": 1513,
-      "sha": "8f8919bc1c35852ef44b9b42a0dac32e0e85b682"
-    },
-    {
-      "path": "studio-native/src/policy-cohort-tests.inc",
-      "mode": "100644",
-      "size": 2250,
-      "sha": "00a5778340459fef08285c84930bd520ccadb41f"
-    },
-    {
-      "path": "studio-native/src/policy-cohort-view.inc",
-      "mode": "100644",
-      "size": 8260,
-      "sha": "d8b159f9081162ad77c89530e9834ddc27159a18"
-    },
-    {
-      "path": "studio-native/src/probe-core.inc",
-      "mode": "100644",
-      "size": 5590,
-      "sha": "0290868ffa079c1717a12443e0a071640c5fba9d"
-    },
-    {
-      "path": "studio-native/src/probe-tests.inc",
-      "mode": "100644",
-      "size": 3337,
-      "sha": "d7ecfc05b53dfa9f1c519eb6985d52071b758cd8"
-    },
-    {
-      "path": "studio-native/src/probe-view.inc",
-      "mode": "100644",
-      "size": 6320,
-      "sha": "b719b9f0125ab12b177eb58e985b351c8423e5dd"
-    },
-    {
-      "path": "studio-native/src/quant-lens-core.inc",
-      "mode": "100644",
-      "size": 4772,
-      "sha": "56c5435ed6018fe67eb6009d54a2bf4c7d419446"
-    },
-    {
-      "path": "studio-native/src/quant-lens-tests.inc",
-      "mode": "100644",
-      "size": 4401,
-      "sha": "b2ba5d704cc9786d632bfe74f42e4387725c910a"
-    },
-    {
-      "path": "studio-native/src/quant-lens-view.inc",
-      "mode": "100644",
-      "size": 7588,
-      "sha": "73fcc05cd2ce55d66755ffe2346dfc7a0ae36be2"
-    },
-    {
-      "path": "studio-native/src/quant-lens.hpp",
-      "mode": "100644",
-      "size": 523,
-      "sha": "814f4934484f7d5beeece1446ad50cb7ac1e2d0d"
-    },
-    {
-      "path": "studio-native/src/qwen36-source-core.inc",
-      "mode": "100644",
-      "size": 10880,
-      "sha": "32b7c6e6d91d8f07b495feae22463423b5b5ece2"
-    },
-    {
-      "path": "studio-native/src/qwen36-tests.inc",
-      "mode": "100644",
-      "size": 4639,
-      "sha": "abf620e9327c16ac7e8a29f770c4835ed8cebb7e"
-    },
-    {
-      "path": "studio-native/src/qwen36-view.inc",
-      "mode": "100644",
-      "size": 13609,
-      "sha": "76b08368434e82d95f82a2da7c91c4a108f5a2ac"
-    },
-    {
-      "path": "studio-native/src/redirect-tests.inc",
-      "mode": "100644",
-      "size": 3756,
-      "sha": "59e9cb011cda66734c521fc0e14badaf990c2501"
-    },
-    {
-      "path": "studio-native/src/routed-lab.inc",
-      "mode": "100644",
-      "size": 9349,
-      "sha": "09c01d09d2e432ce18295f5da36950cd7c9c92e6"
-    },
-    {
-      "path": "studio-native/src/routed-solver-tests.inc",
-      "mode": "100644",
-      "size": 2489,
-      "sha": "5234bf44d162abaa75eeff11c58daf6c168adb86"
-    },
-    {
-      "path": "studio-native/src/routed-solver.hpp",
-      "mode": "100644",
-      "size": 3657,
-      "sha": "ee9aa64d2b3dc39ee35e430cff6c3fbe19167d91"
-    },
-    {
-      "path": "studio-native/src/routed-study-view.inc",
-      "mode": "100644",
-      "size": 5912,
-      "sha": "cd24f1af436f3eb2f9e105f9ecde621e9ac2f7c5"
-    },
-    {
-      "path": "studio-native/src/router-audition.inc",
-      "mode": "100644",
-      "size": 1665,
-      "sha": "e99645232613308af9d15a2cdee95001667134f1"
-    },
-    {
-      "path": "studio-native/src/router-bias-core.inc",
-      "mode": "100644",
-      "size": 3510,
-      "sha": "cc21c8f8b81a9ee43d48284deed1e04486ab0905"
-    },
-    {
-      "path": "studio-native/src/router-bias-tests.inc",
-      "mode": "100644",
-      "size": 2989,
-      "sha": "266ff45be3d9159185f60b715d189994f4135515"
-    },
-    {
-      "path": "studio-native/src/router-bias-view.inc",
-      "mode": "100644",
-      "size": 8403,
-      "sha": "95ec609fcc9caf36a0217d6ac2326eca7ff19c0c"
-    },
-    {
-      "path": "studio-native/src/router-bias.hpp",
-      "mode": "100644",
-      "size": 2376,
-      "sha": "1f9f04faaffd26f43263e41ec550e02a37b140d5"
-    },
-    {
-      "path": "studio-native/src/router-dialog.inc",
-      "mode": "100644",
-      "size": 6491,
-      "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0"
-    },
-    {
-      "path": "studio-native/src/router-factorial-tests.inc",
-      "mode": "100644",
-      "size": 3449,
-      "sha": "4cb1662c299335f46965ae274302100026c56544"
-    },
-    {
-      "path": "studio-native/src/router-tests.inc",
-      "mode": "100644",
-      "size": 13248,
-      "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c"
-    },
-    {
-      "path": "studio-native/src/scope-deck-tests.inc",
-      "mode": "100644",
-      "size": 2613,
-      "sha": "d72bbc182da34fe1a39171672f0b09580bbbf473"
-    },
-    {
-      "path": "studio-native/src/scope-tests.inc",
-      "mode": "100644",
-      "size": 2561,
-      "sha": "e194621d17fa630a061594a8da16025ec798506a"
-    },
-    {
-      "path": "studio-native/src/scoped-index.inc",
-      "mode": "100644",
-      "size": 2000,
-      "sha": "bc249b244fcf96eda84363a46d3827c30423cae7"
-    },
-    {
-      "path": "studio-native/src/score-math.hpp",
-      "mode": "100644",
-      "size": 1232,
-      "sha": "97491f8233e77befbb578ac0aadadf79c57708c4"
-    },
-    {
-      "path": "studio-native/src/shard-tests.inc",
-      "mode": "100644",
-      "size": 3503,
-      "sha": "214a0dc7d5117df53b3b519794a9e5318d2b908f"
-    },
-    {
       "path": "studio-native/src/streaming-tests.inc",
       "mode": "100644",
       "size": 36106,
       "sha": "b4be306d3405ef7b535dbd28c8d5e2c76936ab5a"
-    },
-    {
-      "path": "studio-native/src/t5-dense-tests.inc",
-      "mode": "100644",
-      "size": 2231,
-      "sha": "1032da6c2b826a4bc0adaaccf9fbcd9b57b8aa7f"
-    },
-    {
-      "path": "studio-native/src/tensor-focus-tests.inc",
-      "mode": "100644",
-      "size": 4603,
-      "sha": "3f084a49f2eaf026cfbee5bc742f6bb8cba731ef"
-    },
-    {
-      "path": "studio-native/src/tensor-focus.inc",
-      "mode": "100644",
-      "size": 12379,
-      "sha": "a664096227d6370307feb967231373873913613d"
-    },
-    {
-      "path": "studio-native/src/token-contrast-core.inc",
-      "mode": "100644",
-      "size": 3537,
-      "sha": "47dc4f2dc2fea8053cd4206a07cc9a75548a654b"
-    },
-    {
-      "path": "studio-native/src/token-contrast-tests.inc",
-      "mode": "100644",
-      "size": 2198,
-      "sha": "915e2ebd80c15297a4884113d10544c5bfaaca7d"
-    },
-    {
-      "path": "studio-native/src/transfer-review.cpp",
-      "mode": "100644",
-      "size": 6691,
-      "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b"
-    },
-    {
-      "path": "studio-native/src/transfer-review.hpp",
-      "mode": "100644",
-      "size": 260,
-      "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4"
-    },
-    {
-      "path": "studio-native/src/transfer-tests.inc",
-      "mode": "100644",
-      "size": 8640,
-      "sha": "a2256a19369ba9894ad4b975f35fe2acf12e464d"
-    },
-    {
-      "path": "studio-native/src/welcome-tests.inc",
-      "mode": "100644",
-      "size": 5284,
-      "sha": "aa33b340389a74c76a5b23d3ec59fff09dee3d11"
-    },
-    {
-      "path": "studio-native/src/welcome-view.inc",
-      "mode": "100644",
-      "size": 6007,
-      "sha": "d64720492118444194f4092ef3a8cd9260df7879"
-    },
-    {
-      "path": "studio-native/src/width-study-core.inc",
-      "mode": "100644",
-      "size": 4075,
-      "sha": "582fceea28aefd0c2b4f090c45a616b1910c1dc0"
-    },
-    {
-      "path": "studio-native/src/width-study-tests.inc",
-      "mode": "100644",
-      "size": 5583,
-      "sha": "efc3ecd23c6ae01690c6a7b1332c9306f7ea5c94"
-    },
-    {
-      "path": "studio-native/src/width-study-view.inc",
-      "mode": "100644",
-      "size": 9512,
-      "sha": "68a1b6b5db781244874e7bc3cbd94866f7e6f87c"
-    },
-    {
-      "path": "studio-native/src/workflow-guide-tests.inc",
-      "mode": "100644",
-      "size": 5539,
-      "sha": "92a99ad80515f65c60927a19809cf9b10833865c"
-    },
-    {
-      "path": "studio-native/src/workflow-guide-view.inc",
-      "mode": "100644",
-      "size": 5040,
-      "sha": "028392f4f8df9fb5a5581c8fd78f2bea677c74ac"
-    },
-    {
-      "path": "studio-native/tests/canvas-focus-key-witness.cpp",
-      "mode": "100644",
-      "size": 2553,
-      "sha": "989d1b4bb9e711644d842f04aa068df7cc78c72d"
-    },
-    {
-      "path": "studio-native/tests/catalog-semantic-snapshot.cpp",
-      "mode": "100644",
-      "size": 1597,
-      "sha": "497528d6a2c04341b3097213e439666c5651fedd"
-    },
-    {
-      "path": "studio-native/tests/causal-onnx-witness.cpp",
-      "mode": "100644",
-      "size": 2650,
-      "sha": "0638c70ebdb1e442ec134b05220d465bd0bbce37"
-    },
-    {
-      "path": "studio-native/tests/causal-reference-graph.mjs",
-      "mode": "100644",
-      "size": 4212,
-      "sha": "c344f0fd23f5e55ea7f22fdb5666e8edbe200e5e"
-    },
-    {
-      "path": "studio-native/tests/causal-replay-witness.cpp",
-      "mode": "100644",
-      "size": 3891,
-      "sha": "e414d12e08c535dbad179e5b7260a46a32e65b90"
-    },
-    {
-      "path": "studio-native/tests/cohort-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4178,
-      "sha": "dafc082aac3a80cd1eb19ea6d5513e4c1fd229c0"
-    },
-    {
-      "path": "studio-native/tests/coordinate-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4166,
-      "sha": "cbc4056a27af9ccc4138c2e22ced4318497d7c25"
-    },
-    {
-      "path": "studio-native/tests/coordinate-source-oracle.mjs",
-      "mode": "100644",
-      "size": 6192,
-      "sha": "e18ccafa229fdd280853520e2f5a8487549d13f0"
-    },
-    {
-      "path": "studio-native/tests/derived-qt-witness.cpp",
-      "mode": "100644",
-      "size": 5540,
-      "sha": "a71e3e9a77e1448af7b50dc1b77d81c7bceba86d"
-    },
-    {
-      "path": "studio-native/tests/evidence-report-check.mjs",
-      "mode": "100644",
-      "size": 1680,
-      "sha": "c799f053e4dfd22481cc7ba1a9265ee08c7013e6"
-    },
-    {
-      "path": "studio-native/tests/exact-fold-witness.cpp",
-      "mode": "100644",
-      "size": 6207,
-      "sha": "4c318a048ba6984d3d642668bee68e610ebc2663"
-    },
-    {
-      "path": "studio-native/tests/expert-interchange-oracle.mjs",
-      "mode": "100644",
-      "size": 3255,
-      "sha": "08676af07d62b10e161f2ad4b97f20f6971ac236"
-    },
-    {
-      "path": "studio-native/tests/expert-orbit-oracle.mjs",
-      "mode": "100644",
-      "size": 5889,
-      "sha": "ec5fb29b4b18b5b0eae26a7d56dcd74c0c6f0f56"
-    },
-    {
-      "path": "studio-native/tests/expert-orbit-witness.cpp",
-      "mode": "100644",
-      "size": 5953,
-      "sha": "c4c06c0d30e890fd12d2176b79ed09238a0ab742"
-    },
-    {
-      "path": "studio-native/tests/factorial-compact-replay.cpp",
-      "mode": "100644",
-      "size": 4012,
-      "sha": "6cd49276bc06866406048613d27beb86c8cc72c4"
     },
     {
       "path": "studio-native/tests/fixtures/checkpoint-format/build_mathematical_controls.py",
@@ -15196,84 +13780,6 @@
       "sha": "d8d203b085559b1f30f0b34714ac7963d8327d53"
     },
     {
-      "path": "studio-native/tests/foreign-token-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4189,
-      "sha": "0194fa23404262b332211d360005258f0b6d6d91"
-    },
-    {
-      "path": "studio-native/tests/granite-causal-oracle.mjs",
-      "mode": "100644",
-      "size": 6648,
-      "sha": "a1bafca2bb11a00a57fa4f242b792e64265a85c6"
-    },
-    {
-      "path": "studio-native/tests/granite-index-roles.mjs",
-      "mode": "100644",
-      "size": 2280,
-      "sha": "f9136ad4f6e566222f890924e093a0870939b68f"
-    },
-    {
-      "path": "studio-native/tests/granite-response-oracle.mjs",
-      "mode": "100644",
-      "size": 3732,
-      "sha": "b85468fc9b49180ba0cd8fd409114ed6b73a8cee"
-    },
-    {
-      "path": "studio-native/tests/granite-routed-study.mjs",
-      "mode": "100644",
-      "size": 4941,
-      "sha": "6f975ebf07b1a57ca39c2ed8466ccd9eeda61cbf"
-    },
-    {
-      "path": "studio-native/tests/granite-router-redirect.mjs",
-      "mode": "100644",
-      "size": 3759,
-      "sha": "3a36fdef431bdf4276644ffd142af543c22dc2bc"
-    },
-    {
-      "path": "studio-native/tests/granite-token-score-oracle.mjs",
-      "mode": "100644",
-      "size": 14857,
-      "sha": "c35682e74dfc1bd9d1e8d8874140d53bf5969b75"
-    },
-    {
-      "path": "studio-native/tests/granite-trained-export.mjs",
-      "mode": "100644",
-      "size": 4438,
-      "sha": "917ede0ce03b6a399554e61026a3b6344122e98d"
-    },
-    {
-      "path": "studio-native/tests/granite-width-study.mjs",
-      "mode": "100644",
-      "size": 5094,
-      "sha": "75ea7dd7e306ce7a42c7fae8bea0ef436ddadce7"
-    },
-    {
-      "path": "studio-native/tests/interchange-reference-reader.cpp",
-      "mode": "100644",
-      "size": 954,
-      "sha": "7edefedd46863c9184238c28dfcacb371d1d3fa8"
-    },
-    {
-      "path": "studio-native/tests/kimi-block-witness.cpp",
-      "mode": "100644",
-      "size": 5032,
-      "sha": "dab6856c8b203923fd218ba7695fd20683d032d9"
-    },
-    {
-      "path": "studio-native/tests/kimi-descriptor-oracle.cpp",
-      "mode": "100644",
-      "size": 2963,
-      "sha": "142bdbd9918291f5dde049d1ed7a714aa9c5de73"
-    },
-    {
-      "path": "studio-native/tests/kimi-index-catalog.mjs",
-      "mode": "100644",
-      "size": 2510,
-      "sha": "03461e3a5c71312c87dbe2ffadeaf88a733363f8"
-    },
-    {
       "path": "studio-native/tests/kimi-mixture-atomic-witness.cpp",
       "mode": "100644",
       "size": 2746,
@@ -15286,322 +13792,10 @@
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
     },
     {
-      "path": "studio-native/tests/kimi-preflight-witness.cpp",
-      "mode": "100644",
-      "size": 4329,
-      "sha": "c1bd54a4191b369b2b29d00a1467123d271b7cf4"
-    },
-    {
-      "path": "studio-native/tests/kimi-residual-cancel-witness.cpp",
-      "mode": "100644",
-      "size": 1017,
-      "sha": "5d9ef0f2ef81b66a2cf936b2ef57652c34f4f8fe"
-    },
-    {
-      "path": "studio-native/tests/kimi-source-words.mjs",
-      "mode": "100644",
-      "size": 3491,
-      "sha": "f24dafe3a44804cc184a0a44db46889e78d65315"
-    },
-    {
-      "path": "studio-native/tests/kimi-v4-stage-witness.cpp",
-      "mode": "100644",
-      "size": 1880,
-      "sha": "e1ebdfc6d00b9413f3f670c7c13e21ac07570ceb"
-    },
-    {
-      "path": "studio-native/tests/kimi-wrapper-atomic-witness.cpp",
-      "mode": "100644",
-      "size": 2108,
-      "sha": "ec37df1a63646ac1d99846a1a9499870e32883e9"
-    },
-    {
-      "path": "studio-native/tests/kimi-wrapper-receiver-cancel.cpp",
-      "mode": "100644",
-      "size": 782,
-      "sha": "186970a525436680f8774795b4328882e8551a00"
-    },
-    {
-      "path": "studio-native/tests/kimi-wrapper-setup-witness.cpp",
-      "mode": "100644",
-      "size": 2700,
-      "sha": "9073bc590f30750624110773c5d333c4399ba1b0"
-    },
-    {
-      "path": "studio-native/tests/linked-atlas-witness.cpp",
-      "mode": "100644",
-      "size": 7171,
-      "sha": "3b6afadea52aaba6d57f1f0308b26ff8858a0d4c"
-    },
-    {
-      "path": "studio-native/tests/materialize-metadata.mjs",
-      "mode": "100644",
-      "size": 1802,
-      "sha": "2a8594f169d63156c181f3834fd4a498da607a0e"
-    },
-    {
-      "path": "studio-native/tests/materialized-reference.mjs",
-      "mode": "100644",
-      "size": 2752,
-      "sha": "f725cf12809ecb44124e90f4b030f0b332dc360a"
-    },
-    {
-      "path": "studio-native/tests/narrow-workspace-witness.cpp",
-      "mode": "100644",
-      "size": 3509,
-      "sha": "ff61f651e37f4dddf6a8c90345d7c41ad532cbeb"
-    },
-    {
-      "path": "studio-native/tests/native-reachability.mjs",
-      "mode": "100644",
-      "size": 3786,
-      "sha": "c1984522e2b273913ab48e9fd3e25c3d8224a3b3"
-    },
-    {
-      "path": "studio-native/tests/neox-role-oracle.mjs",
-      "mode": "100644",
-      "size": 2949,
-      "sha": "768c41bbec0ef339256ab2a78f677ea66168a1b8"
-    },
-    {
-      "path": "studio-native/tests/neox-role-witness.cpp",
-      "mode": "100644",
-      "size": 2280,
-      "sha": "05cd000bd6c22d8eb316f8f9592f54427d89eb21"
-    },
-    {
-      "path": "studio-native/tests/observed-routes-check.mjs",
-      "mode": "100644",
-      "size": 5064,
-      "sha": "279a29acf72c1debbed26decc138b2b46c5821c9"
-    },
-    {
-      "path": "studio-native/tests/olmoe-coverage-oracle.mjs",
-      "mode": "100644",
-      "size": 4717,
-      "sha": "b23f2140a8e1e266f89b57934944e96c3a7fd059"
-    },
-    {
-      "path": "studio-native/tests/olmoe-cutaway-qt.cpp",
-      "mode": "100644",
-      "size": 3923,
-      "sha": "436d32d83ef62b099c426b9cb0eae8849086f758"
-    },
-    {
-      "path": "studio-native/tests/olmoe-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4400,
-      "sha": "3d25d1a7a92e9bf8539623993c8348e29e225ada"
-    },
-    {
-      "path": "studio-native/tests/olmoe-source-oracle.mjs",
-      "mode": "100644",
-      "size": 7623,
-      "sha": "49312677862c482e47a6ee86c28cea5547ba900c"
-    },
-    {
-      "path": "studio-native/tests/policy-cohort-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4478,
-      "sha": "1b2755cc2380a33d2d3447b34d0f07fd51d83ab2"
-    },
-    {
       "path": "studio-native/tests/prepare-controls.sh",
       "mode": "100644",
       "size": 497,
       "sha": "d49d649649a238e4a57b92a1c9d230b8f6141ce2"
-    },
-    {
-      "path": "studio-native/tests/prepare-foreign-cohort.mjs",
-      "mode": "100644",
-      "size": 4456,
-      "sha": "3273d066bd5edd2b85508a96c6b719b9545f278c"
-    },
-    {
-      "path": "studio-native/tests/prepare-router-policy-cohort.mjs",
-      "mode": "100644",
-      "size": 5396,
-      "sha": "540cad2d1b4de4e00055ade60a9ad562e2298f26"
-    },
-    {
-      "path": "studio-native/tests/quant-lens-oracle.mjs",
-      "mode": "100644",
-      "size": 5886,
-      "sha": "58bcbc9a946d11e7906bf0665f93acaa39a898a0"
-    },
-    {
-      "path": "studio-native/tests/replay-derived-words.mjs",
-      "mode": "100644",
-      "size": 4091,
-      "sha": "47a8863356413ac8e3c4d17d5bf4b1af8db916e7"
-    },
-    {
-      "path": "studio-native/tests/route-field-witness.cpp",
-      "mode": "100644",
-      "size": 7579,
-      "sha": "01b9c24c7096163c71d1777ebf86f34cb0701b5f"
-    },
-    {
-      "path": "studio-native/tests/route-table-compact-witness.cpp",
-      "mode": "100644",
-      "size": 2543,
-      "sha": "c07a61b8e166d57d4d2569c48d72c054055c2221"
-    },
-    {
-      "path": "studio-native/tests/routed-study-witness.cpp",
-      "mode": "100644",
-      "size": 3274,
-      "sha": "6c01a21823854149fa8a7026fb7bdf766161b7cc"
-    },
-    {
-      "path": "studio-native/tests/router-bias-witness.cpp",
-      "mode": "100644",
-      "size": 4368,
-      "sha": "9227aa0468396c4bd93113b1b15ff934ddbb7890"
-    },
-    {
-      "path": "studio-native/tests/router-factorial-qt-witness.cpp",
-      "mode": "100644",
-      "size": 5451,
-      "sha": "55b56f91e4d30b3eae9dd0d84ea658a63ea230d4"
-    },
-    {
-      "path": "studio-native/tests/scope-deck-witness.cpp",
-      "mode": "100644",
-      "size": 2576,
-      "sha": "05269b229f7bd2dc9ce42cda39d82098b9c75c4c"
-    },
-    {
-      "path": "studio-native/tests/smollm2-inspection.mjs",
-      "mode": "100644",
-      "size": 3670,
-      "sha": "f9fd999cbd8031066bd752b20b4a5405b41429d8"
-    },
-    {
-      "path": "studio-native/tests/stage-transfer-witness.cpp",
-      "mode": "100644",
-      "size": 523,
-      "sha": "3d31b5557a67058d3f4e51df94842c901a59a721"
-    },
-    {
-      "path": "studio-native/tests/t5-role-oracle.mjs",
-      "mode": "100644",
-      "size": 2260,
-      "sha": "3d13e3c47a3547eb217c800dd01ee5c9ac0b3833"
-    },
-    {
-      "path": "studio-native/tests/t5-role-witness.cpp",
-      "mode": "100644",
-      "size": 2131,
-      "sha": "210f5c58652b33dc6581a20f592fba7a88b3579e"
-    },
-    {
-      "path": "studio-native/tests/tensor-focus-check.mjs",
-      "mode": "100644",
-      "size": 2295,
-      "sha": "759d8a604a4d2883390de1bcce63847d60d9d1bc"
-    },
-    {
-      "path": "studio-native/tests/tensor-focus-witness.cpp",
-      "mode": "100644",
-      "size": 2937,
-      "sha": "321ddfd43d03b18e3bd16d2cf81d8cb059ec79d5"
-    },
-    {
-      "path": "studio-native/tests/token-contrast-witness.cpp",
-      "mode": "100644",
-      "size": 3789,
-      "sha": "464ac26371168175f0da2e6c11aa270c3a2ae74a"
-    },
-    {
-      "path": "studio-native/tests/token-score-witness.cpp",
-      "mode": "100644",
-      "size": 2762,
-      "sha": "f95ce82e7ebed99838a43f677c79f1ac6e7fe4fa"
-    },
-    {
-      "path": "studio-native/tests/token-study-profile.cpp",
-      "mode": "100644",
-      "size": 1884,
-      "sha": "cfd8abb5221c25df4b1a4158b8b25202ef585b20"
-    },
-    {
-      "path": "studio-native/tests/trained-duplicate-fold.mjs",
-      "mode": "100644",
-      "size": 6796,
-      "sha": "860377a130bc7ca1961da848312690bc0e88a832"
-    },
-    {
-      "path": "studio-native/tests/verify-article-cohort.mjs",
-      "mode": "100644",
-      "size": 4258,
-      "sha": "b8034f5d8a12fdf6365119d5c456ffe8d7f57c76"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-budget.mjs",
-      "mode": "100644",
-      "size": 7687,
-      "sha": "04d7995cd1b31979b82425aa877e54ed9eba438f"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-capsule.mjs",
-      "mode": "100644",
-      "size": 3719,
-      "sha": "c677b4b72fb6916c2ed284e257d61bd026a49a5f"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-latent.mjs",
-      "mode": "100644",
-      "size": 3940,
-      "sha": "3bd9b0339619dbde898ef2c945112ee43ead2e39"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-matched-controls.mjs",
-      "mode": "100644",
-      "size": 6865,
-      "sha": "ee27c30f0bbb99b9cf6f98030ab6cc2b520199e5"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-receiver-controls.mjs",
-      "mode": "100644",
-      "size": 4950,
-      "sha": "d76b7fd2a7fc24eba16624133bf9d43eda536dc8"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-unit-residual.mjs",
-      "mode": "100644",
-      "size": 5025,
-      "sha": "c3743fb5fd422b8d9affdbaf467473468fe2a592"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-wrapper.mjs",
-      "mode": "100644",
-      "size": 3861,
-      "sha": "d38157a979258d5e71f51863630ec204b963bb22"
-    },
-    {
-      "path": "studio-native/tests/verify-router-policy-cohort.mjs",
-      "mode": "100644",
-      "size": 3691,
-      "sha": "4aad6c6173bd30df10630f3169d2c498240223cf"
-    },
-    {
-      "path": "studio-native/tests/welcome-workspace-witness.cpp",
-      "mode": "100644",
-      "size": 704,
-      "sha": "f5088096f958cd3139e53be67579e97ebb96654a"
-    },
-    {
-      "path": "studio-native/tests/width-study-witness.cpp",
-      "mode": "100644",
-      "size": 4473,
-      "sha": "f3c49bada5078944158d14022cd648d4ca5fba23"
-    },
-    {
-      "path": "studio-native/tests/workflow-audit.mjs",
-      "mode": "100644",
-      "size": 7413,
-      "sha": "2dfebd47e862e4f536640acef0479ec2e5179d8b"
     },
     {
       "path": "weightlab_translation/__init__.py",
@@ -15612,14 +13806,14 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 7972,
-      "sha": "c613616f46597bb01ab54aef332916ea23674741"
+      "size": 7992,
+      "sha": "2d405521916be6401a786cb8499656443cc2932b"
     },
     {
       "path": "weightlab_translation/artifacts.py",
       "mode": "100644",
-      "size": 8793,
-      "sha": "a5d3fc89d9e8155e955ad7c3c608e25a21d9a814"
+      "size": 9166,
+      "sha": "84d405cc4aa121dacdacc2f9b4a83010eeaab82e"
     },
     {
       "path": "weightlab_translation/benchmark.py",
@@ -15636,20 +13830,32 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 11646,
-      "sha": "7d3b91907a570337548b34aa10df5a5d5dda1268"
+      "size": 12544,
+      "sha": "fe5c0d86e8cbba21cea1d5519f1c9205abca5e2d"
+    },
+    {
+      "path": "weightlab_translation/factuality.py",
+      "mode": "100644",
+      "size": 11854,
+      "sha": "92b59310ce56b62bfc739464450721c97393cd30"
     },
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8317,
-      "sha": "e623eb8635cbec4040d7e63a887178bce7f888ab"
+      "size": 8396,
+      "sha": "c8cc452279353ea913673b07b5cc668751e8854c"
     },
     {
       "path": "weightlab_translation/implant.py",
       "mode": "100644",
       "size": 2767,
       "sha": "e0d5ef147d9093c994841fad361158bb361c5562"
+    },
+    {
+      "path": "weightlab_translation/inkling.py",
+      "mode": "100644",
+      "size": 2978,
+      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
     },
     {
       "path": "weightlab_translation/probe.py",
@@ -15660,428 +13866,32 @@
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 4924,
-      "sha": "63fcf91d0966e859d4391f2c3bf15490620e27bd"
+      "size": 5179,
+      "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
     },
     {
       "path": "weightlab_translation/selection.py",
       "mode": "100644",
-      "size": 3014,
-      "sha": "fbc223320a029a00e94e37c3434e1320e7850f49"
+      "size": 3025,
+      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
     },
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 14623,
-      "sha": "714337ca43b8b534822a4c9d77237c6a7562f325"
+      "size": 15786,
+      "sha": "e009fadde7675939828dfe31919e667fc28e4382"
     },
     {
       "path": "weightlab_translation/storage.py",
       "mode": "100644",
-      "size": 13675,
-      "sha": "e5ac1be37df2833a0b5cd784c63c5e1a262dfdd2"
+      "size": 14222,
+      "sha": "0e01dbae19ec42f94fd9bd5754e707882c92f129"
     },
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4393,
-      "sha": "bf9fa2d741a1c70572ed3b9722176f268ed86200"
-    },
-    {
-      "path": "weightsmith/.env.example",
-      "mode": "100644",
-      "size": 445,
-      "sha": "7a550fe79a56f6953f6afc76b0a10864d8956e25"
-    },
-    {
-      "path": "weightsmith/.gitignore",
-      "mode": "100644",
-      "size": 73,
-      "sha": "5a86d2a8aeff6b6a27008e3e5f15000b27897f78"
-    },
-    {
-      "path": "weightsmith/bun.lock",
-      "mode": "100644",
-      "size": 69932,
-      "sha": "13bb8ed9f8dddb561dfc1c31e4e08026742717e1"
-    },
-    {
-      "path": "weightsmith/Development.md",
-      "mode": "100644",
-      "size": 50919,
-      "sha": "398da6fd96579f9056ab940ec0d43b014f1b743d"
-    },
-    {
-      "path": "weightsmith/index.html",
-      "mode": "100644",
-      "size": 1400,
-      "sha": "a811df0a604a7a4d56d35bf43950ab187fa9674f"
-    },
-    {
-      "path": "weightsmith/metadata.json",
-      "mode": "100644",
-      "size": 444,
-      "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728"
-    },
-    {
-      "path": "weightsmith/MoE_Arch_Standardization.md",
-      "mode": "100644",
-      "size": 18910,
-      "sha": "e27dd172594a211fac3329c519e36d6d241188e6"
-    },
-    {
-      "path": "weightsmith/package.json",
-      "mode": "100644",
-      "size": 944,
-      "sha": "a569676c2e647a5d9ac8bd47e95b09e98fc8e85b"
-    },
-    {
-      "path": "weightsmith/Progress.md",
-      "mode": "100644",
-      "size": 45742,
-      "sha": "b45f39b49ae9ba96edf635a0951348e5d4efcd98"
-    },
-    {
-      "path": "weightsmith/public/assets/aistudio/weightlab_master_plan_6569df18.md",
-      "mode": "100644",
-      "size": 41024,
-      "sha": "b6ffc761cd19d01d50b2c817573458a9fc877377"
-    },
-    {
-      "path": "weightsmith/schemas/moex.schema.json",
-      "mode": "100644",
-      "size": 11906,
-      "sha": "fae34583a7b2b021d7846d4631f64df22267042e"
-    },
-    {
-      "path": "weightsmith/src/App.tsx",
-      "mode": "100644",
-      "size": 22496,
-      "sha": "10a383d716f72e55b512923b0b63f7537b03f297"
-    },
-    {
-      "path": "weightsmith/src/components/AblationWorkspace.tsx",
-      "mode": "100644",
-      "size": 12846,
-      "sha": "46c68b35fdc6003d2f08e320d20f30be1a735db6"
-    },
-    {
-      "path": "weightsmith/src/components/ArchitectureGraph.tsx",
-      "mode": "100644",
-      "size": 9926,
-      "sha": "076f979b5aa7228f32b371e5331b2625b69f8729"
-    },
-    {
-      "path": "weightsmith/src/components/ComparativeExpertProfileView.tsx",
-      "mode": "100644",
-      "size": 46232,
-      "sha": "46719d9e722a8e720ff1e43a9ad2db902c48784e"
-    },
-    {
-      "path": "weightsmith/src/components/DiffMergeWorkspace.tsx",
-      "mode": "100644",
-      "size": 12515,
-      "sha": "5df4e3a6513914ed7241267f947f095b541cfb9b"
-    },
-    {
-      "path": "weightsmith/src/components/DistributionView.tsx",
-      "mode": "100644",
-      "size": 9025,
-      "sha": "6fc2d338932e3dc78f257b1a67f1049b21ae630e"
-    },
-    {
-      "path": "weightsmith/src/components/ExportVerifyModal.tsx",
-      "mode": "100644",
-      "size": 26533,
-      "sha": "d77d59fa46446d7607358c3a1804499eb5b6609d"
-    },
-    {
-      "path": "weightsmith/src/components/GradientsWorkspace.tsx",
-      "mode": "100644",
-      "size": 16725,
-      "sha": "26be6b85190a73bb6ddcc62170c576b31c783ab5"
-    },
-    {
-      "path": "weightsmith/src/components/HeatmapCanvas.tsx",
-      "mode": "100644",
-      "size": 14232,
-      "sha": "40646bb8852884fab80ed2de4a067923b0b3516d"
-    },
-    {
-      "path": "weightsmith/src/components/KLLayerTrendChart.tsx",
-      "mode": "100644",
-      "size": 9655,
-      "sha": "9c1fa18fe605cf958cb67abb9690f3b22140f1ea"
-    },
-    {
-      "path": "weightsmith/src/components/LayerAlignmentMapView.tsx",
-      "mode": "100644",
-      "size": 38205,
-      "sha": "3d8acc940da5144454aa071fb3ab0892202fa156"
-    },
-    {
-      "path": "weightsmith/src/components/LeftExplorer.tsx",
-      "mode": "100644",
-      "size": 18935,
-      "sha": "f6bab02e7baed9a72d9e637f79ab65c6d70657db"
-    },
-    {
-      "path": "weightsmith/src/components/MetadataLedgerWorkspace.tsx",
-      "mode": "100644",
-      "size": 17004,
-      "sha": "1498d4ea390e3eeb4da5f7dc7851214cdb06d895"
-    },
-    {
-      "path": "weightsmith/src/components/MoEExpertEvaluatorPanel.tsx",
-      "mode": "100644",
-      "size": 69107,
-      "sha": "2ae735978d90cf7ea98104edac8723f6fdf8f913"
-    },
-    {
-      "path": "weightsmith/src/components/MoEStrategyPanel.tsx",
-      "mode": "100644",
-      "size": 35270,
-      "sha": "95c5f03b59c4c19205e00bad8a67e46ab55027ae"
-    },
-    {
-      "path": "weightsmith/src/components/MoEWorkspace.tsx",
-      "mode": "100644",
-      "size": 103688,
-      "sha": "4d0e255f41d85211855bddc9855ddd3f241321b4"
-    },
-    {
-      "path": "weightsmith/src/components/MoEXExtractorPanel.tsx",
-      "mode": "100644",
-      "size": 40868,
-      "sha": "e2b07c91903ca95d62fc4641ba533a838de59ee2"
-    },
-    {
-      "path": "weightsmith/src/components/NumericGrid.tsx",
-      "mode": "100644",
-      "size": 8398,
-      "sha": "f27ccd8504ee85d7187f3635c118da1f4bf757d2"
-    },
-    {
-      "path": "weightsmith/src/components/ProjectDocsViewer.tsx",
-      "mode": "100644",
-      "size": 10118,
-      "sha": "262c9663d8631cd9e689fe95089006d67b596fdf"
-    },
-    {
-      "path": "weightsmith/src/components/RightInspector.tsx",
-      "mode": "100644",
-      "size": 38279,
-      "sha": "d3ba3bb71327d980d869963e3d2bae5d66c7b7b1"
-    },
-    {
-      "path": "weightsmith/src/components/Scene3DHeightmap.tsx",
-      "mode": "100644",
-      "size": 21687,
-      "sha": "ec5aa2138ebf6cdbaece823041705da91ca79a3f"
-    },
-    {
-      "path": "weightsmith/src/components/Scene3DModel.tsx",
-      "mode": "100644",
-      "size": 46464,
-      "sha": "ef686968d6c58516ef52048a5de20c2c9a7e3e80"
-    },
-    {
-      "path": "weightsmith/src/components/Scene3DMoE.tsx",
-      "mode": "100644",
-      "size": 35973,
-      "sha": "1c277bb52981ec344bc1cc3e42e7aa1874b38f5e"
-    },
-    {
-      "path": "weightsmith/src/components/Scene3DNeurons.tsx",
-      "mode": "100644",
-      "size": 64183,
-      "sha": "3ab28a69f90d0ff17bc9a98b65575104457e2956"
-    },
-    {
-      "path": "weightsmith/src/components/Scene3DTensorEditor.tsx",
-      "mode": "100644",
-      "size": 39655,
-      "sha": "60d17c9c134c6ff7a9fa1a2d1cd3a8d926274d6d"
-    },
-    {
-      "path": "weightsmith/src/components/TopBar.tsx",
-      "mode": "100644",
-      "size": 2950,
-      "sha": "b16fca56b13a5a23cd9ffd3245fcf346254dfa0d"
-    },
-    {
-      "path": "weightsmith/src/core/binary3DLayout.ts",
-      "mode": "100644",
-      "size": 53376,
-      "sha": "61be19f0bb417d9b5d8d52226b2a7308e5e7a9f3"
-    },
-    {
-      "path": "weightsmith/src/core/codecs.test.ts",
-      "mode": "100644",
-      "size": 53140,
-      "sha": "7259c4c45d6c3dd724247d005efa9b0aef14de29"
-    },
-    {
-      "path": "weightsmith/src/core/colormaps.ts",
-      "mode": "100644",
-      "size": 2836,
-      "sha": "96b303803717f32fb2a55efc1a1430550efa25ec"
-    },
-    {
-      "path": "weightsmith/src/core/demoModels.ts",
-      "mode": "100644",
-      "size": 37365,
-      "sha": "ff98e367d2a51ea1b294191b1722658239af409f"
-    },
-    {
-      "path": "weightsmith/src/core/expertEvaluator.test.ts",
-      "mode": "100644",
-      "size": 14128,
-      "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73"
-    },
-    {
-      "path": "weightsmith/src/core/expertEvaluator.ts",
-      "mode": "100644",
-      "size": 86944,
-      "sha": "ff291f4211d358c09467787175e9af906f04331c"
-    },
-    {
-      "path": "weightsmith/src/core/expertProfile.test.ts",
-      "mode": "100644",
-      "size": 5773,
-      "sha": "a7e0cf295a32609f9cd5ebcb222aaaea369eb5fb"
-    },
-    {
-      "path": "weightsmith/src/core/expertProfile.ts",
-      "mode": "100644",
-      "size": 29291,
-      "sha": "9f3837775948e0bd4db158e7de619ddd9c448978"
-    },
-    {
-      "path": "weightsmith/src/core/expertStrategy.test.ts",
-      "mode": "100644",
-      "size": 7090,
-      "sha": "d3b605b76718ae3a784068716795dd1b3c12639b"
-    },
-    {
-      "path": "weightsmith/src/core/expertStrategy.ts",
-      "mode": "100644",
-      "size": 36628,
-      "sha": "5af1dd445a14bc6202cd0065473ff339de63d335"
-    },
-    {
-      "path": "weightsmith/src/core/formatsCodec.ts",
-      "mode": "100644",
-      "size": 37778,
-      "sha": "7c6184d06c8bc6c4221f6da2c6376103d454ba75"
-    },
-    {
-      "path": "weightsmith/src/core/ggufCodec.ts",
-      "mode": "100644",
-      "size": 26646,
-      "sha": "f0974b689bcd36792f0cd30b9b9694e571b86045"
-    },
-    {
-      "path": "weightsmith/src/core/meshExport.ts",
-      "mode": "100644",
-      "size": 4822,
-      "sha": "04810361f67a290b6d4ee85f17aa2d9483e29370"
-    },
-    {
-      "path": "weightsmith/src/core/moeEngine.test.ts",
-      "mode": "100644",
-      "size": 16903,
-      "sha": "5448dccce5b817ad54917237939eb8969f2a4acb"
-    },
-    {
-      "path": "weightsmith/src/core/moeEngine.ts",
-      "mode": "100644",
-      "size": 82035,
-      "sha": "d9eda9dcffd234fa4f0bd287fef71fea0a0b7885"
-    },
-    {
-      "path": "weightsmith/src/core/moexCodec.test.ts",
-      "mode": "100644",
-      "size": 12403,
-      "sha": "106ab6bf9265e0b213e79588e46acca432c3dd1b"
-    },
-    {
-      "path": "weightsmith/src/core/moexCodec.ts",
-      "mode": "100644",
-      "size": 70798,
-      "sha": "702798c7a1f85775b8e570a505ebce928f86d14f"
-    },
-    {
-      "path": "weightsmith/src/core/neuron3DLayout.ts",
-      "mode": "100644",
-      "size": 58191,
-      "sha": "fab9f5aaf0884ecf492828413c10042ff0f50346"
-    },
-    {
-      "path": "weightsmith/src/core/quantCodecs.ts",
-      "mode": "100644",
-      "size": 56628,
-      "sha": "c6dde104f8241d095ff8958c10103ba4fa56da02"
-    },
-    {
-      "path": "weightsmith/src/core/shape3D.ts",
-      "mode": "100644",
-      "size": 5081,
-      "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6"
-    },
-    {
-      "path": "weightsmith/src/core/tensorEditor3DLayout.ts",
-      "mode": "100644",
-      "size": 23898,
-      "sha": "6abd170af0ebf8b93954d7a9ac5824a568ac1f84"
-    },
-    {
-      "path": "weightsmith/src/core/types.ts",
-      "mode": "100644",
-      "size": 22814,
-      "sha": "a28a4bc738fc53160cab6c60a0f8cbe24d6042ee"
-    },
-    {
-      "path": "weightsmith/src/core/weightMath.ts",
-      "mode": "100644",
-      "size": 30807,
-      "sha": "b898d4e4e584ce42c0adbb658dc9a34edb3d63c2"
-    },
-    {
-      "path": "weightsmith/src/core/wmapCodec.ts",
-      "mode": "100644",
-      "size": 25522,
-      "sha": "78fff63d959d93d8eb50071c5a310d71e0648ac6"
-    },
-    {
-      "path": "weightsmith/src/index.css",
-      "mode": "100644",
-      "size": 1253,
-      "sha": "855968daccd8c8bfe3d5e55aedce93fad279d044"
-    },
-    {
-      "path": "weightsmith/src/main.tsx",
-      "mode": "100644",
-      "size": 159,
-      "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c"
-    },
-    {
-      "path": "weightsmith/src/state/useWeightLabStore.ts",
-      "mode": "100644",
-      "size": 125188,
-      "sha": "df4b30792df56cacd12f40f52ea655c8ced66011"
-    },
-    {
-      "path": "weightsmith/tsconfig.json",
-      "mode": "100644",
-      "size": 561,
-      "sha": "fca23493e5d16909e0185dde78d031c7edc0180f"
-    },
-    {
-      "path": "weightsmith/vite.config.ts",
-      "mode": "100644",
-      "size": 1476,
-      "sha": "8f86cd019c906ed42545641bd8d1fd7761a76278"
+      "size": 4636,
+      "sha": "49bc04b03cd81393605dee100692d0f8319e12ad"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

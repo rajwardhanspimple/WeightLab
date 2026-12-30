@@ -118,8 +118,8 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
             <label>Donor expert
               <select className={field} value={source} onChange={e=>{
                 const k=e.target.value as keyof typeof donors;
-                setSource(k); setSkill(k==='kimi'?'three-d':'reasoning'); setCoords([k==='kimi'?'1':'6','0',coords[2],coords[3]]);
-              }}><option value="deepseek">DeepSeek V4.1 Flash</option><option value="kimi">Kimi K3.1 Pro</option></select>
+                setSource(k); setSkill(k==='kimi'?'three-d':'reasoning'); setCoords([k==='kimi'?'1':k==='qwen4'?'0':'6',k==='qwen4'?'58':'0',coords[2],coords[3]]);
+              }}><option value="deepseek">DeepSeek V4.1 Flash</option><option value="kimi">Kimi K3.1 Pro</option><option value="inkling">Inkling 2 Small</option><option value="qwen4">Qwen4 35B-A3B</option></select>
             </label>
             <div className="flex gap-3 mt-3 mb-3">{coord(0,'Donor layer',d.layers)}{coord(1,'Expert',d.experts)}</div>
             <a href={'https://huggingface.co/'+d.repo+'/tree/'+d.rev} target="_blank" rel="noreferrer" className="text-xs text-teal-300 underline">{d.hidden} × {d.inner} · NVFP4</a>
@@ -132,7 +132,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
         </div>
         <div className="flex items-center gap-3 flex-wrap text-xs">
           <span className="text-white">{(3*d.hidden*d.inner/1e6).toFixed(2)}M weights</span><ArrowRight size={16}/>
-          <span className="text-teal-300">3.15M weights</span><span>{d.hidden*d.inner/(2048*512)}× smaller</span>
+          <span className="text-teal-300">3.15M weights</span><span>{source==='qwen4'?'Same size':(d.hidden*d.inner/(2048*512))+'× smaller'}</span>
           <span>SafeTensors · 4-bit groups of 16</span>
         </div>
         {zero ? <ExpertZero {...{source, layer, expert, slot, worker, valid, run, cancel}}/> : <>
@@ -145,7 +145,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
         <p className="text-xs">{method==='learn'?'Learns a common subspace from all three weight matrices. Add paired traces in the worker for distillation.':'Keeps coupled gate, up and down channels together and matches the receiver’s weight scale.'} The goal labels a future benchmark. It does not establish a specialty.</p>
         {!valid && <p role="alert" className="text-amber-300">Choose a valid routed layer and slot. Numbering starts at zero. Kimi starts at layer 1.</p>}
         {worker ? <>
-          <p className="text-xs">Streams {source==='kimi'?'about 116 MiB including shared adapters':'about 19 MiB'} of donor weights, a Qwen4 slot and Hub metadata. No inference. Downloads expire after 15 minutes.</p>
+          <p className="text-xs">Streams {source==='kimi'?'about 116 MiB including shared adapters':source==='inkling'?'about 17 MiB':source==='qwen4'?'about 1.7 MiB':'about 19 MiB'} of donor weights, a Qwen4 slot and Hub metadata. No inference. Downloads expire after 15 minutes.</p>
           <button className={primary+" mr-2"} disabled={!valid} onClick={()=>run('Streaming, fitting and checking the patch…',translate)}>Translate expert</button>
         </> : <div className={tile}>
           <h3 className="text-white font-medium">Create with the local worker</h3>

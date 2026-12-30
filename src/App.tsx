@@ -36,6 +36,7 @@ import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
+const FactualityInspector = lazy(() => import('./components/FactualityInspector'));
 const ExpertTranslation = lazy(() => import('./components/ExpertTranslation'));
 const DistributionView = lazy(() =>
   import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
@@ -224,6 +225,7 @@ function AppShell() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedEdits]);
+  const [inspecting,setInspecting] = useState(false);
   const [translating, setTranslating] = useState(false);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
@@ -406,6 +408,9 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-obsidian text-text-bright antialiased">
       <SkipLinks targets={skipTargets} />
+      {inspecting && <Suspense fallback={<p role="status">Opening inspector…</p>}>
+        <FactualityInspector store={store} onClose={()=>setInspecting(false)}/>
+      </Suspense>}
       {translating && <Suspense fallback={<p role="status">Opening translation…</p>}>
         <ExpertTranslation onClose={() => setTranslating(false)}/>
       </Suspense>}
@@ -559,7 +564,7 @@ function AppShell() {
           </div>
         ) : !advanced ? (
           <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
-            <Explore onTranslate={() => setTranslating(true)} key={model.id} store={store} onStudio={() => setAdvanced(true)}
+            <Explore onInspect={()=>setInspecting(true)} onTranslate={() => setTranslating(true)} key={model.id} store={store} onStudio={() => setAdvanced(true)}
               onOpen={openFiles} onExport={() => setExportOpen(true)} />
           </Suspense>
         ) : (
@@ -846,6 +851,7 @@ function AppShell() {
 
                 <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
                 <RightInspector
+                  onInspect={()=>setInspecting(true)}
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
                   isPromoted={activeTensor ? promotedDtypes.has(activeTensor.name) : false}
