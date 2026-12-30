@@ -28,7 +28,7 @@ import { ToggleChip } from './ui/ToggleChip';
 import { resolveGlossaryTerm } from '../core/glossary';
 import { TermPopover } from './TermPopover';
 
-export const RightInspector: React.FC<{ store: WeightLabStore }> = ({ store }) => {
+export const RightInspector: React.FC<{ store: WeightLabStore; onInspect?: () => void }> = ({ store, onInspect }) => {
   const {
     model,
     activeTensor: tensor,
@@ -245,6 +245,7 @@ export const RightInspector: React.FC<{ store: WeightLabStore }> = ({ store }) =
           )}
         </div>
 
+        {onInspect && <button onClick={onInspect} className="mt-2 text-xs text-teal-300 underline">Check factuality</button>}
         {/* Active Expert / Outer Slice Selector for 3D+ MoE Tensors */}
         {dims.outerDims.length > 0 && (() => {
           const outerCount = dims.outerDims.reduce((a, b) => a * b, 1);
