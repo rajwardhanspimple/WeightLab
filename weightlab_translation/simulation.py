@@ -165,11 +165,8 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
     m, original, candidate = patch(artifact)
     t = m["target"]
     meta, x, raw_gate = read_capture(folder, m)
-    gate = bf_decode(raw_gate).reshape(ROUTER_SIZE)
-    split, slot = meta["split"], t["slot"]
-    labels = None if meta["focus"] is None else np.asarray(meta["focus"])
-    train_labels = None if labels is None else labels[:split]
-    test_labels = None if labels is None else labels[split:]
+    split = meta["split"]
+    student_data = None
     receiver = decode(t, original)
     base = forward(x, receiver)
     proposal = decode(t, candidate)
@@ -177,6 +174,28 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
     mentor = None
     if student:
         proposal, mentor, student_data = distill(student, m["report"], x, base, receiver, t, original, split)
+    result, accepted, final_gate, _ = replay(m, original, receiver, base, raw, proposal, student_data,
+                                             mentor, meta, x, raw_gate, tune_router)
+    out = Path(output)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    if not result["blocks"]:
+        if student:
+            write_student(out/"student.safetensors", t, student_data)
+        write_implant(out/"candidate.moeimplant", t, original, accepted, raw_gate, final_gate, result)
+    result.pop("sampleHashes")
+    (out/"simulation.json").write_bytes(canonical(result))
+    return result
+
+
+def replay(m, original, receiver, base, raw, proposal, student_data, mentor, meta, x, raw_gate, tune_router):
+    """Shared, training-only stabilization and one final veto on the held-out set."""
+    t = m["target"]
+    student = student_data is not None
+    gate = bf_decode(raw_gate).reshape(ROUTER_SIZE)
+    split, slot = meta["split"], t["slot"]
+    labels = None if meta["focus"] is None else np.asarray(meta["focus"])
+    train_labels = None if labels is None else labels[:split]
+    test_labels = None if labels is None else labels[split:]
     proposed = forward(x, proposal)
     initial = routes(x @ gate.T)
     trials = []
@@ -189,40 +208,9 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)
     blocked = route_blocks(train_stats)
-    attempts = []
-    accepted = None
+    accepted, attempts = None, []
     if not blocked:
-        train_inputs = x[:split][train_mask]
-        # Fit gain and choose the largest safe interpolation using training data.
-        for fraction in (1., .75, .5, .25, .125):
-            mixed = {k: (1-fraction)*receiver[k]+fraction*proposal[k] for k in ROLES}
-            # Gate/up/down interact multiplicatively. A linear interpolation of
-            # unrelated channels can collapse response energy. Calibrate each
-            # packed blend independently on the routed training population.
-            preview = decode(t, encode(t, original, mixed))
-            trial = forward(x[:split][train_mask], preview)
-            gain = np.clip(rms(base[:split][train_mask])/max(rms(trial), 1e-12), .5, 2)
-            mixed["down"] = mixed["down"]*np.float32(gain)
-            correction = 1.
-            if student and fraction <= .25:
-                # Preserve a donor signal after weight interpolation. Fit a residual
-                # on training rows only, anchored to the receiver's response.
-                basis = features(x[:split], preview, "qwen4")
-                aim = .7*base[:split]+.3*mentor[:split]
-                residual = aim - basis @ mixed["down"].T
-                mixed["down"] += ridge(basis, residual, damping=.1).T
-                # Recalibrate after the residual solve, which changes the output scale.
-                solved = decode(t, encode(t, original, mixed))
-                current = forward(train_inputs, solved)
-                correction = np.clip(rms(base[:split][train_mask])/max(rms(current), 1e-12), .75, 1.5)
-                mixed["down"] *= np.float32(correction)
-            packed = encode(t, original, mixed)
-            pred = forward(x[:split], decode(t, packed))
-            stats = expert_stats(base[:split], pred, train_mask)
-            attempts.append(dict(blend=fraction, gain=float(gain), correction=float(correction), **stats))
-            if not expert_blocks(stats) and packed != original:
-                accepted = packed
-                break
+        accepted, attempts = stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask)
         if accepted is None:
             blocked.append("no safe training blend")
     # Held-out results can veto a proposal. Never search again on those rows.
@@ -261,13 +249,43 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
         result["studentId"] = identity(t, student_data)
         result["teacherError"] = dict(original=relative(ref, target), student=relative(proposed[split:], target),
                                       final=relative(final, target) if accepted else None)
-    out = Path(output)
-    out.mkdir(mode=0o700, parents=True, exist_ok=False)
     if not blocked:
         result["implantId"] = combined_id(t, accepted, final_gate)
-        if student:
-            write_student(out/"student.safetensors", t, student_data)
-        write_implant(out/"candidate.moeimplant", t, original, accepted, raw_gate, final_gate, result)
-    result.pop("sampleHashes")
-    (out/"simulation.json").write_bytes(canonical(result))
-    return result
+    return result, accepted, final_gate, final
+
+
+def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask):
+    attempts = []
+    accepted = None
+    train_inputs = x[:split][train_mask]
+    # Fit gain and choose the largest safe interpolation using training data.
+    for fraction in (1., .75, .5, .25, .125):
+        mixed = {k: (1-fraction)*receiver[k]+fraction*proposal[k] for k in ROLES}
+        # Gate/up/down interact multiplicatively. A linear interpolation of
+        # unrelated channels can collapse response energy. Calibrate each
+        # packed blend independently on the routed training population.
+        preview = decode(t, encode(t, original, mixed))
+        trial = forward(x[:split][train_mask], preview)
+        gain = np.clip(rms(base[:split][train_mask])/max(rms(trial), 1e-12), .5, 2)
+        mixed["down"] = mixed["down"]*np.float32(gain)
+        correction = 1.
+        if mentor is not None and fraction <= .25:
+            # Preserve a donor signal after weight interpolation. Fit a residual
+            # on training rows only, anchored to the receiver's response.
+            basis = features(x[:split], preview, "qwen4")
+            aim = .7*base[:split]+.3*mentor[:split]
+            residual = aim - basis @ mixed["down"].T
+            mixed["down"] += ridge(basis, residual, damping=.1).T
+            # Recalibrate after the residual solve, which changes the output scale.
+            solved = decode(t, encode(t, original, mixed))
+            current = forward(train_inputs, solved)
+            correction = np.clip(rms(base[:split][train_mask])/max(rms(current), 1e-12), .75, 1.5)
+            mixed["down"] *= np.float32(correction)
+        packed = encode(t, original, mixed)
+        pred = forward(x[:split], decode(t, packed))
+        stats = expert_stats(base[:split], pred, train_mask)
+        attempts.append(dict(blend=fraction, gain=float(gain), correction=float(correction), **stats))
+        if not expert_blocks(stats) and packed != original:
+            accepted = packed
+            break
+    return accepted, attempts
