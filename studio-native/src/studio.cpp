@@ -4,6 +4,7 @@
 #include <QtCore/QUuid>
 #include <QtCore/QDir>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonArray>
 #include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QFormLayout>
 #include "olmoe-shard-ids.hpp"
