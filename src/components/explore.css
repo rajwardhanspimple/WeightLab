@@ -247,3 +247,11 @@
 }
 
 :root[data-contrast=high] .wx {--line: #7d8aa2; --muted: #e1edff;}
+@media(max-width:1050px) {
+  .wx nav {gap: 7px; margin-left: 0;}
+  .wx .wx-help span {display: none;}
+}
+@media(max-width:480px) {
+  .wx nav button,.wx nav span {font-size: 12px; padding-inline: 2px;}
+  .wx nav svg {display: none;}
+}
