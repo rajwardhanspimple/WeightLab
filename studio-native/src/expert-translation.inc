@@ -15,7 +15,8 @@ void showExpertTranslation(QWidget *parent) {
     layout->addWidget(controls);
     auto *form = new QFormLayout(controls);
     auto *donor = new QComboBox;
-    donor->addItems({"DeepSeek V4.1 Flash","Kimi K3.1 Pro"});
+    donor->addItems({"DeepSeek V4.1 Flash","Kimi K3.1 Pro","Inkling 2 Small","Qwen4 35B-A3B"});
+    const QStringList profiles{"deepseek","kimi","inkling","qwen4"};
     form->addRow("&Donor",donor);
     auto number = [&](const QString &title,int high) {
         auto *box = new QSpinBox;
@@ -33,9 +34,10 @@ void showExpertTranslation(QWidget *parent) {
     method->addItems({"Automatic refit","Whole-expert learning"});
     form->addRow("&Method",method);
     QObject::connect(donor,qOverload<int>(&QComboBox::currentIndexChanged),&dialog,[&](int index) {
-        layer->setRange(index?1:0,index?92:39);
-        layer->setValue(index?1:6);
-        expert->setMaximum(index?895:383);
+        layer->setRange(index==1?1:0,index==1?92:39);
+        layer->setValue(index==1?1:index==3?0:6);
+        expert->setMaximum(index==1?895:index==3?255:383);
+        expert->setValue(index==3?58:0);
     });
     auto *row = new QHBoxLayout;
     auto *create = button("Stream and translate","primary");
@@ -46,6 +48,9 @@ void showExpertTranslation(QWidget *parent) {
         row->addWidget(b);
     }
     form->addRow(row);
+    auto *strategy = new QComboBox;
+    strategy->addItems({"First passing blend","Search six blends on training rows"});
+    form->addRow("Expert Zero &strategy",strategy);
     auto *zero = button("Train Expert Zero · compare outputs on layer 0");
     zero->setAutoDefault(false);
     form->addRow(zero);
@@ -106,7 +111,7 @@ void showExpertTranslation(QWidget *parent) {
             const auto scores = result["comparison"].toObject();
             if (!scores.isEmpty()) {
                 summary += "\nOutput error against mapped donor (lower is closer)";
-                for (QString key : {"original","expertZero","stabilized"})
+                for (QString key : {"original","refit","expertZero","stabilized"})
                     if (scores.contains(key))
                         summary += "\n"+key+"  "+QString::number(scores[key].toObject()["relativeL2"].toDouble(),'f',4);
             }
@@ -127,7 +132,7 @@ void showExpertTranslation(QWidget *parent) {
         if (folder.isEmpty()) return;
         auto out = QDir(folder).filePath("translation-"+QUuid::createUuid().toString(QUuid::WithoutBraces));
         bool kimi = donor->currentIndex()==1;
-        run({"translate","--source",kimi?"kimi":"deepseek","--layer",layer->text(),"--expert",expert->text(),
+        run({"translate","--source",profiles.at(donor->currentIndex()),"--layer",layer->text(),"--expert",expert->text(),
              "--target-layer",target->text(),"--slot",slot->text(),"--method",method->currentIndex()?"learn":"auto",
              "--skill",kimi?"three-d":"reasoning","--out",out});
     });
@@ -135,8 +140,10 @@ void showExpertTranslation(QWidget *parent) {
         auto folder = QFileDialog::getExistingDirectory(&dialog,"Choose parent directory for Expert Zero");
         if (folder.isEmpty()) return;
         bool kimi = donor->currentIndex()==1;
-        QStringList args{"--source",kimi?"kimi":"deepseek","--layer",layer->text(),"--expert",expert->text(),
+        QStringList args{"--source",profiles.at(donor->currentIndex()),"--layer",layer->text(),"--expert",expert->text(),
                          "--slot",slot->text(),"--skill",kimi?"three-d":"reasoning"};
+        args << "--compare-refit";
+        if (strategy->currentIndex()) args << "--search-blends";
         if (QMessageBox::question(&dialog,"Expert Zero","Try adjusting one router row using response strength?",
                                   QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
             args << "--tune-router";

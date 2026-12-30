@@ -33,6 +33,7 @@ import { resolveGlossaryTerm } from '../core/glossary';
 import { TermPopover } from './TermPopover';
 
 interface RightInspectorProps {
+  onInspect?: () => void;
   tensor: TensorRecord | null;
   resolvedDtype: string;
   isPromoted: boolean;
@@ -80,6 +81,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onEditSingleCellFloat,
   onRunBulkTransform,
   onPromotePrecision,
+  onInspect,
   onRevertTensor,
 }) => {
   const announce = useAnnounce();
@@ -252,6 +254,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           )}
         </div>
 
+        {onInspect && <button onClick={onInspect} className="mt-2 text-xs text-teal-300 underline">Check factuality</button>}
         {/* Active Expert / Outer Slice Selector for 3D+ MoE Tensors */}
         {dims.outerDims.length > 0 && (() => {
           const outerCount = dims.outerDims.reduce((a, b) => a * b, 1);
