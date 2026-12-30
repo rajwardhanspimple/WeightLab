@@ -187,7 +187,7 @@ def simulate(artifact, folder, output, student=None, tune_router=False):
     return result
 
 
-def replay(m, original, receiver, base, raw, proposal, student_data, mentor, meta, x, raw_gate, tune_router):
+def replay(m, original, receiver, base, raw, proposal, student_data, mentor, meta, x, raw_gate, tune_router, *, proposal_outputs=None, search=False):
     """Shared, training-only stabilization and one final veto on the held-out set."""
     t = m["target"]
     student = student_data is not None
@@ -196,21 +196,21 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     labels = None if meta["focus"] is None else np.asarray(meta["focus"])
     train_labels = None if labels is None else labels[:split]
     test_labels = None if labels is None else labels[split:]
-    proposed = forward(x, proposal)
+    proposed = forward(x, proposal) if proposal_outputs is None else proposal_outputs
     initial = routes(x @ gate.T)
     trials = []
     new_gate = gate.copy()
     if tune_router:
         new_gate[slot], trials = tune(x[:split], gate, slot, train_labels, proposed[:split])
     final_gate = bf_encode(new_gate)
-    routed = routes(x @ new_gate.T)
+    routed = initial if final_gate == raw_gate else routes(x @ new_gate.T)
     train_mask = routed[:split, slot] > 0
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)
     blocked = route_blocks(train_stats)
     accepted, attempts = None, []
     if not blocked:
-        accepted, attempts = stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask)
+        accepted, attempts = stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, search=search)
         if accepted is None:
             blocked.append("no safe training blend")
     # Held-out results can veto a proposal. Never search again on those rows.
@@ -254,38 +254,59 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     return result, accepted, final_gate, final
 
 
-def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask):
+def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, *, search=False):
     attempts = []
     accepted = None
     train_inputs = x[:split][train_mask]
-    # Fit gain and choose the largest safe interpolation using training data.
-    for fraction in (1., .75, .5, .25, .125):
+    train_base = base[:split][train_mask]
+    require(not search or mentor is not None, "Blend search needs a donor reference")
+    best = float("inf")
+    winner = None
+    # Select only on routed training inputs, before observing any holdout result.
+    for fraction in ((.25, .125) if search else (1., .75, .5, .25, .125)):
         mixed = {k: (1-fraction)*receiver[k]+fraction*proposal[k] for k in ROLES}
         # Gate/up/down interact multiplicatively. A linear interpolation of
         # unrelated channels can collapse response energy. Calibrate each
         # packed blend independently on the routed training population.
         preview = decode(t, encode(t, original, mixed))
-        trial = forward(x[:split][train_mask], preview)
-        gain = np.clip(rms(base[:split][train_mask])/max(rms(trial), 1e-12), .5, 2)
+        trial = forward(train_inputs, preview)
+        gain = np.clip(rms(train_base)/max(rms(trial), 1e-12), .5, 2)
         mixed["down"] = mixed["down"]*np.float32(gain)
-        correction = 1.
-        if mentor is not None and fraction <= .25:
-            # Preserve a donor signal after weight interpolation. Fit a residual
-            # on training rows only, anchored to the receiver's response.
+        adjust = mentor is not None and fraction <= .25
+        anchor = mixed["down"]
+        if adjust:
             basis = features(x[:split], preview, "qwen4")
-            aim = .7*base[:split]+.3*mentor[:split]
-            residual = aim - basis @ mixed["down"].T
-            mixed["down"] += ridge(basis, residual, damping=.1).T
-            # Recalibrate after the residual solve, which changes the output scale.
-            solved = decode(t, encode(t, original, mixed))
-            current = forward(train_inputs, solved)
-            correction = np.clip(rms(base[:split][train_mask])/max(rms(current), 1e-12), .75, 1.5)
-            mixed["down"] *= np.float32(correction)
-        packed = encode(t, original, mixed)
-        pred = forward(x[:split], decode(t, packed))
-        stats = expert_stats(base[:split], pred, train_mask)
-        attempts.append(dict(blend=fraction, gain=float(gain), correction=float(correction), **stats))
-        if not expert_blocks(stats) and packed != original:
-            accepted = packed
-            break
+            # The ridge solve is linear in its targets. Reuse two directions for all strengths.
+            if search:
+                start = anchor + ridge(basis, base[:split] - basis @ anchor.T, damping=.1).T
+                direction = ridge(basis, mentor[:split]-base[:split], damping=.1).T
+        for share in ((.3, .45, .6) if search else (.3 if adjust else 0.,)):
+            correction = 1.
+            if adjust:
+                if search:
+                    mixed["down"] = start + np.float32(share)*direction
+                else:
+                    aim = .7*base[:split]+.3*mentor[:split]
+                    mixed["down"] = anchor + ridge(basis, aim - basis @ anchor.T, damping=.1).T
+                solved = decode(t, encode(t, original, mixed))
+                current = forward(train_inputs, solved)
+                correction = np.clip(rms(train_base)/max(rms(current), 1e-12), .75, 1.5)
+                mixed["down"] *= np.float32(correction)
+            packed = encode(t, original, mixed)
+            pred = forward(train_inputs, decode(t, packed))
+            stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
+            trial = dict(blend=fraction, gain=float(gain), correction=float(correction), **stats)
+            attempts.append(trial)
+            blocks = expert_blocks(stats)
+            if packed == original:
+                blocks.append("no change")
+            if search:
+                loss = relative(pred, mentor[:split][train_mask])
+                trial.update(donorShare=share, trainingError=loss, blocks=blocks, selected=False)
+                if not blocks and loss < best:
+                    best, winner, accepted = loss, trial, packed
+            elif not blocks:
+                return packed, attempts
+    if winner is not None:
+        winner["selected"] = True
     return accepted, attempts
