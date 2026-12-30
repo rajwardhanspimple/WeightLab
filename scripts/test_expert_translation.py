@@ -14,7 +14,7 @@ from weightlab_translation.fit import fit, relative
 from weightlab_translation.quant import LEVELS, bf_decode, bf_encode, nearest, nv_decode, nv_encode, q4k_encode
 from weightlab_translation.storage import bind, canonical, header, layout, local, names, parse, read_expert
 
-EXCERPT = Path(__file__).resolve().parents[1]/"src/core/Qwen2.5-0.5B-excerpt.safetensors"
+EXCERPT = Path(__file__).resolve().parents[1]/"src/data/Qwen2.5-0.5B-excerpt.safetensors"
 PATCH = os.environ.get("WEIGHTLAB_TEST_PATCH")
 
 

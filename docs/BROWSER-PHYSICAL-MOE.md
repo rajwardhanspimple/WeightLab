@@ -28,7 +28,7 @@ Total **6,219 exact original header-backed role address records** (layer/slot/ro
 
 ```sh
 npm run typecheck
-node --import tsx --test src/core/physicalMoEInventory.test.ts
+node --import tsx --test tests/browser/storage/physicalMoEInventory.test.ts
 npm test
 npm run build
 npm run check-bundle
