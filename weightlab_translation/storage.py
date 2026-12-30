@@ -19,6 +19,9 @@ MiB = 1024 * 1024
 ROLES = ("gate", "up", "down")
 # Immutable publisher metadata. Never use UI presets or sampled tensors as a layout witness.
 PINS = {
+    "inkling": ("thinkingmachines/Inkling-2-Small", "885d78bfca61a7e9a498e33cfa7ad35850533b8c",
+                "58211cb34baf5e71ef4cc12c2f17466775a0bfb2c23d5abae9ecc3bd44f770fb",
+                "380049228e9932948bcb1e45b99834d2153fce4dc85df6d5eeeb74a92cbc0bb4"),
     "deepseek": ("nvidia/DeepSeek-V4.1-Flash-NVFP4", "c48dca0146b56d64c8116dbb6fcace8b7cc835f8",
                  "fbb1660e71f4d05dad68aa1849188791a1e80a8b1d2a031ce543ff24c65a448e",
                  "050c4552828f5a7160823fab529d0fa7a8c02651d1e8c9d85eed20017357faa0"),
@@ -82,7 +85,9 @@ def fetch(url, limit, start=None):
                             int(match[2])+1 == start+limit <= int(match[3]), "Expected exact HTTP 206 range")
                     total = int(match[3])
                 data = response.read(limit+1)
-                require(len(data) <= limit and (start is None or len(data) == limit), "Incorrect response length")
+                if start is not None and len(data) < limit:
+                    raise OSError("Short Hub range")
+                require(len(data) <= limit, "Incorrect response length")
                 return data, total
         except OSError as exc:
             if attempt == 2 or (isinstance(exc, urllib.error.HTTPError) and exc.code not in (429, 502, 503, 504)):
@@ -186,6 +191,10 @@ def pinned(profile, layer, slot, folder=None):
 
     cfg = metadata("config.json", config_hash, 4*MiB)
     c = cfg.get("text_config", cfg)
+    if profile == "inkling":
+        from .inkling import select
+        index = metadata("model.safetensors.index.json", index_hash, 4*MiB)["weight_map"]
+        return select(base, folder, layer, slot, index)
     wanted = names(profile, layer, slot)
     require(c.get("first_k_dense_replace", 0) <= layer < c["num_hidden_layers"] and
             slot < c.get("num_experts", c.get("n_routed_experts")), "No such routed expert")
