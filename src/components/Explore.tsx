@@ -40,6 +40,7 @@ const WeightTools = lazy(() => import('./WeightTools'));
 
 type Props = {
   onTranslate: () => void;
+  onInspect: () => void;
   store: WeightLabStore;
   onStudio: () => void;
   onExport: () => void;
@@ -255,8 +256,9 @@ function ValueEditor({
 function Inspector({
   store,
   onStudio,
+  onInspect,
   onJump,
-}: Pick<Props, 'store' | 'onStudio'> & { onJump: () => void }) {
+}: Pick<Props, 'store' | 'onStudio' | 'onInspect'> & { onJump: () => void }) {
   const {
     activeTensor: t,
     model,
@@ -454,6 +456,9 @@ function Inspector({
             </p>
           )}
         </section>
+        <button className="wx-edit" style={{margin:0,flexShrink:0}} onClick={onInspect}>
+          <Crosshair /> Check factuality
+        </button>
         <Summary stats={stats} preview={!!wide} />
         <div className="wx-hint">
           <Lightbulb />
@@ -470,7 +475,7 @@ function Inspector({
   );
 }
 
-export default function Explore({ store, onTranslate, onStudio, onExport, onOpen }: Props) {
+export default function Explore({ store, onTranslate, onInspect, onStudio, onExport, onOpen }: Props) {
   const { model, activeDemoId, journal, redoStack, undo, redo } = store;
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -625,6 +630,7 @@ export default function Explore({ store, onTranslate, onStudio, onExport, onOpen
             <TensorList store={store} key={listVersion} />
           </div>
           <Inspector
+            onInspect={onInspect}
             store={store}
             onStudio={onStudio}
             onJump={() => setPanel('jump')}

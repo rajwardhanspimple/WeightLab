@@ -63,10 +63,17 @@ def validate(desc, data):
         require((repo, rev, config, index) == tuple(desc[k] for k in
                 ("repo", "revision", "configSha256", "indexSha256")), "Unknown source revision")
         h, w, first, layers, slots = {"qwen4": (2048, 512, 0, 40, 256),
+                                     "inkling": (4608, 2304, 0, 40, 384),
                                      "deepseek": (5120, 2304, 0, 40, 384),
                                      "kimi": (3584, 3072, 1, 93, 896)}[desc["profile"]]
         require((desc["hidden"], desc["inner"]) == (h, w) and first <= desc["layer"] < layers
                 and desc["slot"] < slots, "Out of range expert or geometry")
+        if desc["profile"] == "inkling":
+            from .inkling import validate as validate_inkling
+            require(desc["container"] == "safetensors" and desc["encoding"] == "NVFP4", "Inkling needs NVFP4")
+            validate_inkling(desc)
+            decode(desc, data)
+            return
         keys = names(desc["profile"], desc["layer"], desc["slot"])
         require(desc["encoding"] == "NVFP4" and desc["container"] == "safetensors" and
                 keys == {k: v["name"] for k, v in records.items()}, "Inconsistent expert profile")

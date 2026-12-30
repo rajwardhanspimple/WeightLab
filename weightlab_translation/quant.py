@@ -78,6 +78,11 @@ def q4k_encode(x):
 
 
 def decode(desc, data):
+    if desc["profile"] == "inkling":
+        from .inkling import decode as decode_inkling
+        weights = decode_inkling(data)
+        require(all(np.isfinite(v).all() for v in weights.values()), "Non-finite Inkling projection")
+        return weights
     result = {}
     for role in ROLES:
         shape = (desc["inner"], desc["hidden"])
