@@ -2005,7 +2005,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "preserve-exact"
+      "decision": "preserve-exact; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1242,
+        "sha": "b8fabdf2d7bdbe375ae269585481ed0c35fb26c7"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -2641,7 +2647,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b613f6fbbb7646bd62a6ab1333e593c6e4236380"
+        "sha": "0012dc1a6154eaed123275de2d49680df24fa0f3"
       }
     },
     {
@@ -3258,7 +3264,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
+        "sha": "ce0e7b1e67634b2e99515f75a419ebd448d2b52c"
       }
     },
     {
@@ -4337,7 +4343,7 @@
         "path": ".github/workflows/native-studio.yml",
         "mode": "100644",
         "size": 21042,
-        "sha": "08ef1011d39473050241b984909a9caa860e3943"
+        "sha": "e485e9635df7a3b756fcabd1afb4899a32aa1137"
       }
     },
     {
@@ -4520,7 +4526,13 @@
       "sha": "820c665e78edce4e2d64d0e5140c27800fbc51fb",
       "mode": "100644",
       "size": 1242,
-      "decision": "exact-accepted-native"
+      "decision": "exact-accepted-native; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
+      "current": {
+        "path": "studio-native/CMakeLists.txt",
+        "mode": "100644",
+        "size": 1242,
+        "sha": "b8fabdf2d7bdbe375ae269585481ed0c35fb26c7"
+      }
     },
     {
       "path": "studio-native/README.md",
@@ -5361,7 +5373,7 @@
         "path": "studio-native/packaging/build-deb.sh",
         "mode": "100755",
         "size": 2247,
-        "sha": "b613f6fbbb7646bd62a6ab1333e593c6e4236380"
+        "sha": "0012dc1a6154eaed123275de2d49680df24fa0f3"
       }
     },
     {
@@ -6117,7 +6129,7 @@
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
         "size": 81068,
-        "sha": "f81306a06cc826a3c98bbc971f5ca0f3d7230497"
+        "sha": "ce0e7b1e67634b2e99515f75a419ebd448d2b52c"
       }
     },
     {
@@ -9398,7 +9410,7 @@
           "path": ".github/workflows/native-studio.yml",
           "mode": "100644",
           "size": 21042,
-          "sha": "08ef1011d39473050241b984909a9caa860e3943"
+          "sha": "e485e9635df7a3b756fcabd1afb4899a32aa1137"
         }
       ]
     },
@@ -10369,7 +10381,7 @@
           "path": "package.json",
           "mode": "100644",
           "size": 1730,
-          "sha": "ef398540bc982c0fbeda123258dc393aa46415e3"
+          "sha": "e3ae4f8408dd2f995e8ac115e81822e1c561bc2d"
         }
       ]
     },
@@ -13332,8 +13344,8 @@
     {
       "path": ".github/workflows/ubuntu-arm64.yml",
       "mode": "100644",
-      "size": 3593,
-      "sha": "f6fe6a0c628250fbd499dd0d35d1d6a34ed8e6f2"
+      "size": 3666,
+      "sha": "aa592bc586a17c1357ed0cea619ca6473daa91ae"
     },
     {
       "path": "scripts/css-bundle-budget.mjs",
@@ -13537,7 +13549,7 @@
       "path": "pyproject.toml",
       "mode": "100644",
       "size": 319,
-      "sha": "7f9c2a997f3bb86d28344aedd086f0b684a39696"
+      "sha": "c780754a6792cfb73145ca436ce41da9137a6ad6"
     },
     {
       "path": "scripts/test_expert_translation.py",
