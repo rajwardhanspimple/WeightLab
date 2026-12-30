@@ -31,7 +31,7 @@ def translate(args):
         require(dst["profile"] in ("qwen4", "split-swiglu", "gguf-swiglu"), "Unsupported destination")
         require((src["container"], src["encoding"]) == (dst["container"], dst["encoding"]),
                 "Format mismatch. Match both container and encoding.")
-        require((src["profile"] in ("kimi", "deepseek", "qwen4")) == (dst["profile"] == "qwen4"),
+        require((src["profile"] in ("kimi", "deepseek", "inkling", "qwen4")) == (dst["profile"] == "qwen4"),
                 "This translation requires a matching storage profile")
         require(src["hidden"] >= dst["hidden"] and src["inner"] >= dst["inner"],
                 "Widening a donor is unsupported")
@@ -79,7 +79,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("inspect", "extract", "translate"):
         cli = sub.add_parser(command)
-        cli.add_argument("--source", required=True, help="deepseek, kimi, qwen4, a v7 .moex or local split BF16 / stacked GGUF")
+        cli.add_argument("--source", required=True, help="deepseek, kimi, inkling, qwen4, a v7 .moex or local split BF16 / stacked GGUF")
         cli.add_argument("--layer", type=int)
         cli.add_argument("--expert", type=int)
         cli.add_argument("--source-dir", help="Use a local copy of the pinned Hub repository")

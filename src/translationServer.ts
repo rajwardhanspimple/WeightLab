@@ -31,20 +31,20 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       return;
     }
     const { source, layer, expert, targetLayer, slot, method, skill } = req.body ?? {};
-    const { parent, student, tuneRouter, steps } = req.body ?? {};
+    const { parent, student, tuneRouter, steps, search = false } = req.body ?? {};
     const sourceJob = jobs.get(parent);
     if (parent !== undefined && (!sourceJob || typeof student !== 'boolean' || typeof tuneRouter !== 'boolean')) {
       res.status(400).json({error:'Expired translation or invalid simulation options.'});
       return;
     }
     const zero = method === 'expert-zero';
-    if (zero && (parent !== undefined || targetLayer !== 0 || typeof tuneRouter !== 'boolean' ||
+    if (zero && (parent !== undefined || targetLayer !== 0 || typeof search !== 'boolean' || typeof tuneRouter !== 'boolean' ||
         !Number.isSafeInteger(steps) || steps < 1 || steps > 128)) {
       res.status(400).json({error:'Choose layer 0 and 1–128 steps for Expert Zero.'});
       return;
     }
     const coords = [layer, expert, targetLayer, slot];
-    if (!sourceJob && (!['deepseek', 'kimi'].includes(source) || !['auto', 'learn', 'expert-zero'].includes(method) ||
+    if (!sourceJob && (!['deepseek', 'kimi', 'inkling', 'qwen4'].includes(source) || !['auto', 'learn', 'expert-zero'].includes(method) ||
         !['reasoning', 'three-d'].includes(skill) ||
         !coords.every(n => Number.isSafeInteger(n) && n >= 0 && n < 65536))) {
       res.status(400).json({error:'Check the expert coordinates and method.'});
@@ -63,7 +63,7 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       const args = sourceJob ? ['simulate', join(sourceJob,'out','candidate.moepatch'), '--stream',
           ...(student ? ['--student',join(sourceJob,'out','source.moex')] : []), ...(tuneRouter ? ['--tune-router'] : [])]
         : zero ? ['--source', source, '--layer', String(layer), '--expert', String(expert),
-          '--slot', String(slot), '--steps', String(steps), '--skill', skill, ...(tuneRouter ? ['--tune-router'] : [])]
+          '--slot', String(slot), '--steps', String(steps), '--skill', skill, '--compare-refit', ...(search ? ['--search-blends'] : []), ...(tuneRouter ? ['--tune-router'] : [])]
         : ['translate', '--source', source, '--layer', String(layer),
           '--expert', String(expert), '--target-layer', String(targetLayer), '--slot', String(slot),
           '--method', method, '--skill', skill];
