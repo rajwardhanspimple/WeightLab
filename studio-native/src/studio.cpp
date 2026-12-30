@@ -1,5 +1,11 @@
 #include "router-bias.hpp"
 #include <QtGui/QTextBlock>
+#include <QtCore/QProcess>
+#include <QtCore/QUuid>
+#include <QtCore/QDir>
+#include <QtCore/QJsonDocument>
+#include <QtWidgets/QPlainTextEdit>
+#include <QtWidgets/QFormLayout>
 #include "olmoe-shard-ids.hpp"
 #include <QtWidgets/QTextBrowser>
 #include <QtWidgets/QScrollBar>
@@ -524,6 +530,7 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){
 #include "coordinate-view.inc"
 #include "derived-view.inc"
 #include "workspace-scope-view.inc"
+#include "expert-translation.inc"
 #include "action-picker.inc"
 void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;WeightLab evaluation report (*.json);;All files (*)");if(p.isEmpty())return;if(p.endsWith(".safetensors.index.json",Qt::CaseInsensitive)){chooseIndexMode(p);return;}if(p.endsWith(".json",Qt::CaseInsensitive)){try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}return;}openModelAsync(p);}
 void MainWindow::chooseGranitePreset(){

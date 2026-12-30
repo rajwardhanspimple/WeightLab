@@ -1,0 +1,131 @@
+"""Run with python -m weightlab_translation --help."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .artifacts import archive, identity, patch, save, stage
+from .evidence import SKILLS, discover, evaluate, read_json, read_traces
+from .fit import fit
+from .storage import bf16, canonical, gguf, pinned, read_expert, require, sha
+
+
+def select(name, layer, slot, folder):
+    if name in ("deepseek", "kimi", "qwen4"):
+        return pinned(name, layer, slot, folder), folder
+    path = Path(name)
+    require(path.is_file(), "Provide an existing checkpoint or a supported Hub profile")
+    return (gguf if path.suffix.lower() == ".gguf" else bf16)(path, layer, slot), path
+
+
+def metadata(desc):
+    records = desc["records"]
+    return {**{k: v for k, v in desc.items() if k != "records"},
+            "bytes": sum(r["length"] for r in records.values()),
+            "shards": sorted({r["shard"] for r in records.values()})}
+
+
+def translate(args):
+    donor = None
+    if args.source.endswith(".moex"):
+        require(args.layer is None and args.expert is None, "Archived donor coordinates are fixed")
+        src, donor = archive(args.source)
+    else:
+        require(args.layer is not None and args.expert is not None, "Select a donor layer and expert")
+        src, source_path = select(args.source, args.layer, args.expert, args.source_dir)
+    summary = dict(source=metadata(src))
+    if args.command != "extract":
+        require(not args.target.endswith(".moex"), "A destination must be a checkpoint")
+        dst, target_path = select(args.target, args.target_layer, args.slot, args.target_dir)
+        require(dst["profile"] in ("qwen4", "split-swiglu", "gguf-swiglu"), "Unsupported destination")
+        require((src["container"], src["encoding"]) == (dst["container"], dst["encoding"]),
+                "Format mismatch. Match both container and encoding.")
+        require((src["profile"] in ("kimi", "deepseek", "qwen4")) == (dst["profile"] == "qwen4"),
+                "This translation requires a matching storage profile")
+        require(src["hidden"] >= dst["hidden"] and src["inner"] >= dst["inner"],
+                "Widening a donor is unsupported")
+        require(len(metadata(dst)["shards"]) == 1, "A destination slot must fit in one shard")
+        summary.update(target=metadata(dst), skill=args.skill, method=args.method,
+                       compression=src["hidden"]*src["inner"]/(dst["hidden"]*dst["inner"]))
+        if args.command == "inspect":
+            return summary
+    out = Path(args.out)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    try:
+        if donor is None:
+            donor = read_expert(src, source_path)
+        save(out/"source.moex", "moex", dict(source=src), donor)
+        src, donor = archive(out/"source.moex")
+        summary.update(sourceId=identity(src, donor))
+        if args.command == "extract":
+            return summary
+        receiver = read_expert(dst, target_path)
+        summary.update(baselineId=identity(dst, receiver))
+        traces = None
+        if args.traces:
+            traces = read_traces(args.traces, src, dst, summary["sourceId"], summary["baselineId"])
+            summary.update(captureSha256=sha((Path(args.traces)/"capture.json").read_bytes()))
+        changed, metrics = fit(src, donor, dst, receiver, args.method, traces)
+        summary.update(metrics, candidateId=identity(dst, changed), recommended=False,
+                       status="Experimental candidate. Skill and general quality untested.")
+        require(summary["baselineId"] != summary["candidateId"], "No slot change")
+        binary = out/"candidate.moepatch"
+        chunks = {p+k: v for p, values in (("old/", receiver), ("new/", changed)) for k, v in values.items()}
+        save(binary, "patch", dict(source=metadata(src), target=dst, report=summary,
+                                   baselineId=summary["baselineId"], candidateId=summary["candidateId"]), chunks)
+        patch(binary)
+        (out/"report.json").write_bytes(canonical(summary))
+        return summary
+    except BaseException:
+        for file in ("source.moex", "candidate.moepatch", "report.json"):
+            (out/file).unlink(missing_ok=True)
+        out.rmdir()
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description="WeightLab expert translation, experimental offline worker")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for command in ("inspect", "extract", "translate"):
+        cli = sub.add_parser(command)
+        cli.add_argument("--source", required=True, help="deepseek, kimi, qwen4, a v7 .moex or local split BF16 / stacked GGUF")
+        cli.add_argument("--layer", type=int)
+        cli.add_argument("--expert", type=int)
+        cli.add_argument("--source-dir", help="Use a local copy of the pinned Hub repository")
+        if command != "inspect":
+            cli.add_argument("--out", required=True, help="A new directory")
+        if command != "extract":
+            cli.add_argument("--target", default="qwen4")
+            cli.add_argument("--target-dir")
+            cli.add_argument("--target-layer", type=int, required=True)
+            cli.add_argument("--slot", type=int, required=True)
+            cli.add_argument("--method", choices=["auto", "learn"], default="auto")
+            cli.add_argument("--skill", choices=SKILLS, default="reasoning")
+            if command == "translate":
+                cli.add_argument("--traces", help="Matched forward capture directory")
+    for command in ("apply", "rollback"):
+        cli = sub.add_parser(command)
+        cli.add_argument("patch")
+        cli.add_argument("checkpoint")
+        cli.add_argument("output")
+    sub.add_parser("discover").add_argument("routing")
+    cli = sub.add_parser("evaluate")
+    cli.add_argument("patch")
+    cli.add_argument("results")
+    args = parser.parse_args()
+    if args.command in ("apply", "rollback"):
+        result = stage(args.patch, args.checkpoint, args.output, args.command == "rollback")
+    elif args.command == "discover":
+        result = discover(read_json(args.routing))
+    elif args.command == "evaluate":
+        result = evaluate(patch(args.patch)[0]["report"], read_json(args.results))
+    else:
+        result = translate(args)
+    print(json.dumps(result, allow_nan=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, OSError, TypeError, IndexError, ImportError, RuntimeError) as exc:
+        sys.exit(f"Translation stopped: {exc}")
