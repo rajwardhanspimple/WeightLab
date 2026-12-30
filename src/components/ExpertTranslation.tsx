@@ -1,3 +1,4 @@
+import {SimulationPanel} from './SimulationPanel';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowRight, ArrowDownToLine, X} from 'lucide-react';
 import {donors, ExpertPatch, readExpertPatch, RECEIVER, RECEIVER_REV, stageExpertPatch} from '../core/expertPatch';
@@ -142,6 +143,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
           <p className="my-2 text-xs">Run from the WeightLab repository with Python 3.11+ and NumPy. Open the resulting candidate.moepatch below.</p>
           {valid && <code className="block text-xs text-teal-200 break-all">{command}</code>}
         </div>}
+        <SimulationPanel job="" busy={!!busy}/>
         <button className={secondary} onClick={()=>input.current?.click()}>Open .moepatch</button>
         <input hidden ref={input} type="file" accept=".moepatch" onChange={e=>{
           const selected=e.target.files?.[0];e.target.value='';
@@ -153,6 +155,7 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
           <p className="text-xs mt-1">{patch.report.source.repo} · L{patch.report.source.layer} / E{patch.report.source.slot} · {patch.report.method==='learn'?'Whole-expert learning':'Automatic refit'}</p>
         </div>
         <Distribution patch={patch}/>
+        <SimulationPanel job={job} layer={patch.report.target.layer} busy={!!busy}/>
         <p className="text-xs">Packing error measures how much the refitted weights changed when encoded. {patch.report.calibrated?'This run used paired activation traces.':'No paired activation traces were used.'} No skill gain is verified.</p>
         {job && <div className="flex flex-wrap gap-2">{['candidate.moepatch','report.json','source.moex'].map(f=>
           <a key={f} className={secondary} href={job+f} download><ArrowDownToLine size={15}/>{f}</a>)}</div>}
