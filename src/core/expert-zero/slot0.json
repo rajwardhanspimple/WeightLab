@@ -1,0 +1,120 @@
+{
+    "artifact": null,
+    "baselineId": "196cf87cc94f0c08f7e47b7d8afb53ce1a7f3684327f18dc0198b04cbd615dde",
+    "blends": [],
+    "blocks": [
+        "insufficient routed examples",
+        "activation scale outside limits",
+        "expert output drift"
+    ],
+    "calibration": "automatic Qwen4 prefix or --inputs",
+    "captureSha256": "fae4163d47bd8051578fab2e1fd66c923e58aabee52e7b08f1c5bd7fa76a20b5",
+    "comparison": {
+        "donor": {
+            "cosine": 0.9999999999816587,
+            "outputRms": 0.0338068980168316,
+            "p95RowRmse": 0.0,
+            "relativeL2": 0.0
+        },
+        "expertZero": {
+            "cosine": 0.6600628586995487,
+            "outputRms": 0.02567663186629693,
+            "p95RowRmse": 0.031743629379292454,
+            "relativeL2": 0.7577641389410914
+        },
+        "original": {
+            "cosine": 0.0052687862916118555,
+            "outputRms": 0.034956966891293975,
+            "p95RowRmse": 0.05826352485900043,
+            "relativeL2": 1.4346772306181732
+        }
+    },
+    "donorParameters": 35389440,
+    "holdoutRows": 2048,
+    "implantId": null,
+    "kind": "single-token",
+    "modelScore": null,
+    "projections": {
+        "down": {
+            "donorRms": 0.022464830994330623,
+            "expertZeroRms": 0.01391876201203668,
+            "packingError": 0.09742860338807993,
+            "receiverRms": 0.02588403359941215
+        },
+        "gate": {
+            "donorRms": 0.02290478721542978,
+            "expertZeroRms": 0.027196575984729708,
+            "packingError": 0.09531965199462691,
+            "receiverRms": 0.02722281755850177
+        },
+        "up": {
+            "donorRms": 0.02280076942740719,
+            "expertZeroRms": 0.026768858292717187,
+            "packingError": 0.09539672110269563,
+            "receiverRms": 0.026785710178292736
+        }
+    },
+    "reference": "mapped donor proxy",
+    "replayScore": null,
+    "router": {
+        "beforeHits": 3,
+        "beforeRate": 0.00146484375,
+        "busiestRate": 0.3125,
+        "busiestSlot": 58,
+        "churn": 0.0,
+        "dropped": 0,
+        "hits": 3,
+        "mass": 0.00014508591266348958,
+        "maxTV": 0.0,
+        "meanTV": 0.0,
+        "newlyRouted": 0,
+        "rate": 0.00146484375,
+        "retention": 1.0,
+        "unusedSlots": 34
+    },
+    "routerChanged": false,
+    "routerObjective": "frozen",
+    "schema": "weightlab.expert-zero/1",
+    "skill": "reasoning",
+    "source": {
+        "bytes": 19906584,
+        "configSha256": "fbb1660e71f4d05dad68aa1849188791a1e80a8b1d2a031ce543ff24c65a448e",
+        "container": "safetensors",
+        "encoding": "NVFP4",
+        "hidden": 5120,
+        "indexSha256": "050c4552828f5a7160823fab529d0fa7a8c02651d1e8c9d85eed20017357faa0",
+        "inner": 2304,
+        "layer": 6,
+        "profile": "deepseek",
+        "repo": "nvidia/DeepSeek-V4.1-Flash-NVFP4",
+        "revision": "c48dca0146b56d64c8116dbb6fcace8b7cc835f8",
+        "shards": [
+            "model-00009-of-00048.safetensors"
+        ],
+        "slot": 0
+    },
+    "sourceId": "49145cef5648faf2c82c4f9c6a9548fc00d10becbc952f24609c329cdd53cd7d",
+    "stabilized": null,
+    "status": "blocked",
+    "steps": 32,
+    "studentId": "7d92b705b9b9b7268c9cb360af6287bf9b035828212e9015c156a82469207f67",
+    "studentParameters": 3145728,
+    "target": {
+        "bytes": 1769496,
+        "configSha256": "a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7",
+        "container": "safetensors",
+        "encoding": "NVFP4",
+        "hidden": 2048,
+        "indexSha256": "d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c",
+        "inner": 512,
+        "layer": 0,
+        "profile": "qwen4",
+        "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+        "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+        "shards": [
+            "model-00006-of-00011.safetensors"
+        ],
+        "slot": 0
+    },
+    "trainRows": 4096
+}
