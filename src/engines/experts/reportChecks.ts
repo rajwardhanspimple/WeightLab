@@ -166,3 +166,31 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
   }
   return r;
 }
+
+export type FullTrial = typeof import('../../data/full-model.json');
+export function readFullTrial(r:FullTrial):FullTrial {
+  const fail = new Error('Choose a consistent full-model trial report.');
+  const digest=(s:string)=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+  if(r?.schema!=='weightlab.full-model-trial/1'||r.modelScore!==null||r.restored!==true||
+     ![r.modelSha256,r.datasetSha256,r.donorId,r.editId].every(digest)||
+     !['qwen2','llama','mistral'].includes(r.modelType)||!natural(r.layer)||!natural(r.layers)||r.layer>=r.layers||
+     r.width!==512||!natural(r.calibration)||r.calibration<32||r.calibration>1024||
+     !strings(r.blocks)||!natural(r.fixed)||!natural(r.broken)||r.generations!==12||
+     !natural(r.changed)||r.changed>r.generations||!Array.isArray(r.generationStats)||r.generationStats.length!==2||
+     !r.generationStats.every(g=>g&&digest(g.digest)&&natural(g.empty)&&natural(g.loops)&&g.empty+g.loops<=12)) throw fail;
+  const {before:a,after:b}=r;
+  for(const m of [a,b]) {
+    if(!m||m.count!==r.calibration||!natural(m.correct)||m.correct>m.count||
+       !natural(m.confidentErrors)||m.confidentErrors>m.count-m.correct||!unit(m.brier)) throw fail;
+  }
+  const [old,next]=r.generationStats;
+  const flags=[
+    b.correct<a.correct&&'fewer correct answers',
+    b.confidentErrors>a.confidentErrors&&'more confident errors',
+    b.brier>a.brier&&'higher probability error',
+    (next.empty>0||next.loops>old.loops)&&'empty or more repetitive continuations'
+  ].filter(Boolean);
+  if(r.fixed>a.count-a.correct||r.broken>a.correct||a.correct+r.fixed-r.broken!==b.correct||
+     (r.changed===0)!==(old.digest===next.digest)||JSON.stringify(flags)!==JSON.stringify(r.blocks)) throw fail;
+  return r;
+}

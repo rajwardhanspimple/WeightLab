@@ -12288,8 +12288,8 @@
         {
           "path": "src/components/moe/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 70112,
-          "sha": "513669dd88c5b56ff78dab9ac3ba1771e5eb76e7"
+          "size": 70245,
+          "sha": "10217b8145ead57b2d73381b621e08123a5c381b"
         }
       ]
     },
@@ -12849,8 +12849,8 @@
         {
           "path": "src/engines/experts/hopeSolver.ts",
           "mode": "100644",
-          "size": 17044,
-          "sha": "23a5c8a7a83868c9953b7dee22b87ac5217c5338"
+          "size": 17621,
+          "sha": "0be024521577db874737d3ca689761b279391e7c"
         }
       ]
     },
@@ -13325,8 +13325,8 @@
         {
           "path": "tests/browser/experts/phase3-hope.test.ts",
           "mode": "100644",
-          "size": 5239,
-          "sha": "b63279186066815c8f772ca005712e1df2c1bd1e"
+          "size": 5724,
+          "sha": "3a197fad20e3effc9abef145beaf7a93b046cdc9"
         }
       ]
     },
@@ -13359,8 +13359,8 @@
         {
           "path": "tests/browser/experts/phase3-procrustes.test.ts",
           "mode": "100644",
-          "size": 20846,
-          "sha": "b5d36319565bd5a87667d29e85d12b18ba9b82b0"
+          "size": 20137,
+          "sha": "85f77a29ba8143d97d1f545e78899e306ac36298"
         }
       ]
     },
@@ -13478,8 +13478,8 @@
         {
           "path": "src/engines/translation/procrustesTransport.ts",
           "mode": "100644",
-          "size": 24681,
-          "sha": "28c803071836164385fa4622f01cfcc568ca684b"
+          "size": 25342,
+          "sha": "56dacef63219efbfe9bc1ba2ffd46f5f53467652"
         }
       ]
     },
@@ -13750,8 +13750,8 @@
         {
           "path": "vite.config.ts",
           "mode": "100644",
-          "size": 2880,
-          "sha": "1d9f44b163ab3a8b74019bc5cf5c10887ea03345"
+          "size": 3046,
+          "sha": "ae3d29d909acbe4692391a0094dcf5940950dd7e"
         }
       ]
     },
@@ -14952,8 +14952,8 @@
     {
       "path": "scripts/build-offline.mjs",
       "mode": "100644",
-      "size": 1774,
-      "sha": "54ff70dc7270b6a5a6ec0eb12a51cb621aa1fa8a"
+      "size": 1800,
+      "sha": "39ef4f04aacfefe3fd183db91ef38ed01e324bd4"
     },
     {
       "path": "scripts/check-explore.py",
@@ -15126,8 +15126,8 @@
     {
       "path": "src/server/translationServer.ts",
       "mode": "100644",
-      "size": 5135,
-      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
+      "size": 5223,
+      "sha": "65bda63c40d5812e2625af0544c37d53c3ee24cc"
     },
     {
       "path": "studio-native/src/views/app/expert-translation.inc",
@@ -15162,14 +15162,14 @@
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8587,
-      "sha": "b27040802c9b096c970a1903001ea0ca5ad0bf09"
+      "size": 8729,
+      "sha": "293aeebab11045b4b18ad0789fce64ef2ccc568e"
     },
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 5179,
-      "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
+      "size": 6261,
+      "sha": "ad61cc8acb473180f3f50f819f61b76c7c7b65ab"
     },
     {
       "path": "weightlab_translation/storage.py",
@@ -15210,32 +15210,32 @@
     {
       "path": "weightlab_translation/probe.py",
       "mode": "100644",
-      "size": 6817,
-      "sha": "90f5083d13b3d86dd793450a46e1ae8a8e65e465"
+      "size": 7192,
+      "sha": "961cf8011448c879459671a20ff98082cd0fd143"
     },
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 20376,
-      "sha": "e57a9a8f0a617f71f2e4e4fb07e5da529ac11095"
+      "size": 20269,
+      "sha": "4d2241d8e2893771394583928627189134536905"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 13245,
-      "sha": "5b6366cf67ccbb6525588ea7b4643548b4322b21"
+      "size": 16737,
+      "sha": "8c3daa822f1510c64d6ca67fc647b6d54282e6c7"
     },
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 6012,
-      "sha": "cd87db42be1627757417358e87982f1a07175c9e"
+      "size": 8294,
+      "sha": "6cdae891b4f29e0d763e067b9282e0b06b2fcbea"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 10075,
-      "sha": "2708045623adefd7cfd19979b6a02d0007fe4771"
+      "size": 12873,
+      "sha": "2213d90913a20654c6eb293cf6a33b75287391fc"
     },
     {
       "path": "src/data/expert-zero/deepseek.json",
@@ -15258,8 +15258,8 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 13260,
-      "sha": "bf02ea0f2cc1e32366337ce4168ef2c7249388b4"
+      "size": 13510,
+      "sha": "e916d4276137b36cfd064cbc7573a5cb93470a8f"
     },
     {
       "path": "weightlab_translation/selection.py",
@@ -15270,8 +15270,8 @@
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4956,
-      "sha": "9b470052826a84d140de6124b37649235d4cceb3"
+      "size": 5897,
+      "sha": "005d4fd2f8c0fa4bb480c93a13680a19c9d6e620"
     },
     {
       "path": ".github/workflows/streamed-evaluation.yml",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 13838,
-      "sha": "c098af9b056563d9969cb342ae35ec8fde502796"
+      "size": 16290,
+      "sha": "2f53db81197456e06e4ce6b395d350c5471eac05"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -15348,8 +15348,8 @@
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 10698,
-      "sha": "4c75c2803164b951526b6dfed3d3a38322ac03dc"
+      "size": 12441,
+      "sha": "5d85f230f9c88cf2554351dd5f97ae05c45a3e84"
     },
     {
       "path": "tests/browser/formats/precision.test.ts",
@@ -15360,8 +15360,8 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 3158,
-      "sha": "414bbe4f98afde2c5828883bbf28026e2bc545a9"
+      "size": 3655,
+      "sha": "c17d0eed526b89c646dc8e4131e44b504f469b25"
     },
     {
       "path": "docs/EXPERT-MAP.md",
@@ -15372,8 +15372,8 @@
     {
       "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 8020,
-      "sha": "a7086e5389bcf7e50b75e89cd4b2dc94e457a6ee"
+      "size": 8854,
+      "sha": "9ae451b8f54a4015a1a4e6f5e0ff022be56bd612"
     },
     {
       "path": "src/components/experts/ExpertMapPanel.tsx",
@@ -15456,8 +15456,8 @@
     {
       "path": "weightlab_translation/channel_fusion.py",
       "mode": "100644",
-      "size": 4548,
-      "sha": "d4106046ef2b0aea9fa0ce3fb19304cc5fc784fd"
+      "size": 5391,
+      "sha": "78bdd08c6dd70e62a79940b6b7142354df90cfe9"
     },
     {
       "path": "weightlab_translation/identification.py",
@@ -15482,6 +15482,24 @@
       "mode": "100644",
       "size": 1669,
       "sha": "3da1a012920a86cf9b3d716a9791f3527f784604"
+    },
+    {
+      "path": "src/data/expert-zero/energy.json",
+      "mode": "100644",
+      "size": 10290,
+      "sha": "85823584a858bee0b78f7c8e80b381f3a8c437b4"
+    },
+    {
+      "path": "src/data/full-model.json",
+      "mode": "100644",
+      "size": 2170,
+      "sha": "c582a69c6855e7187b134045750bb3cdfc3fdde7"
+    },
+    {
+      "path": "weightlab_translation/full_model.py",
+      "mode": "100644",
+      "size": 9430,
+      "sha": "607089e513ae172858aa8b43bb47ad74fae3c628"
     },
     {
       "path": "src/core/floatLruCache.ts",
