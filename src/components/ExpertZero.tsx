@@ -1,3 +1,4 @@
+import {readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../core/reportChecks';
 import {useRef, useState, type RefObject} from 'react';
 import deepseek from '../core/expert-zero/deepseek.json';
 import kimi from '../core/expert-zero/kimi.json';
@@ -12,42 +13,10 @@ const rows = [
   ['donor','Mapped donor','#93c5fd'], ['original','Original receiver','#b7a9ff'],
   ['refit','Fast refit','#93c5fd'], ['expertZero','Expert Zero','#5eead4'], ['stabilized','Stabilized blend','#facc87']
 ] as const;
-type Slot = {profile:string,repo?:string,layer:number,slot:number};
-type Metric = {cosine:number,relativeL2:number,outputRms:number,p95RowRmse:number};
-type Report = {
-  schema:string,source:Slot,target:Slot,trainRows:number,holdoutRows:number,steps:number,
-  comparison:Record<string,Metric>,blocks:string[],router?:{beforeHits:number,hits:number},
-  status:string,routerChanged:boolean,kind:string,
-  blends?:{blend:number,relativeDrift:number,donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
-};
 type Props = {
   source:string,layer:number,expert:number,slot:number,worker:boolean,valid:boolean,
   run:(label:string,action:()=>Promise<void>)=>Promise<void>,cancel:RefObject<AbortController|null>
 };
-
-function validate(r:Report):Report {
-  const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0;
-  const validSlot=(s:Slot)=>s && typeof s.profile==='string' && (!s.repo||typeof s.repo==='string')
-    && natural(s.layer) && natural(s.slot);
-  if (r?.schema!=='weightlab.expert-zero/1' || !validSlot(r.source) || !validSlot(r.target)
-    || ![r.trainRows,r.holdoutRows,r.steps].every(n=>natural(n)&&n>0)
-    || !Array.isArray(r.blocks) || !r.blocks.every(b=>typeof b==='string')
-    || r.status!==(r.blocks.length?'blocked':'experimental') || typeof r.routerChanged!=='boolean'
-    || (r.router && ![r.router.hits,r.router.beforeHits].every(natural))
-    || (r.blends!==undefined && (!Array.isArray(r.blends)||r.blends.length>16||!r.blends.every(b=>
-      Number.isFinite(b?.blend)&&Number.isFinite(b.relativeDrift)&&
-      (b.trainingError===undefined||Number.isFinite(b.trainingError))&&
-      (b.donorShare===undefined||Number.isFinite(b.donorShare))&&
-      (b.blocks===undefined||Array.isArray(b.blocks)&&b.blocks.every(x=>typeof x==='string')))))
-    || !rows.every(([key])=>{
-      const v=r.comparison?.[key];
-      if(key==='refit'&&v===undefined) return true;
-      if(key==='stabilized' && !v && r.blocks.length) return true;
-      return v && Number.isFinite(v.cosine) && Math.abs(v.cosine)<=1 &&
-        [v.relativeL2,v.outputRms,v.p95RowRmse].every(n=>Number.isFinite(n)&&n>=0);
-    })) throw Error('Select a complete Expert Zero comparison.json report.');
-  return r;
-}
 
 function Comparison({report:r,label}:{report:Report,label:string}) {
   const [metric,setMetric] = useState<keyof Metric>('relativeL2');
