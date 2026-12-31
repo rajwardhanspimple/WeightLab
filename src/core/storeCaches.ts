@@ -7,8 +7,8 @@ import {
   parseONNX,
   parseSafetensors,
   parseSafetensorsStreaming,
-} from './formatsCodec';
-import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './quantCodecs';
+} from './formats/formatsCodec';
+import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './formats/quantCodecs';
 import { createFileByteSource, type TensorRecord, type UnifiedModel } from './types';
 
 export const MAX_PREVIEW_LRU_BYTES = 16 * 1024 * 1024; // 16 MB bounded preview LRU cache

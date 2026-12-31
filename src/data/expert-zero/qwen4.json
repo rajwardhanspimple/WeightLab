@@ -1,0 +1,171 @@
+{
+    "artifact": "candidate.moeimplant",
+    "baselineId": "2d5d5a7ae38dae8ba01e7a9e09236b1686f1d6cb4f0e034cd69eb433cd8c8236",
+    "blends": [
+        {
+            "blend": 1.0,
+            "correction": 1.0,
+            "cosine": 0.02376052737236023,
+            "gain": 2.0,
+            "peakRatio": 1.2155524492263794,
+            "relativeDrift": 1.3666012439220483,
+            "rmsRatio": 0.9555134588691081
+        },
+        {
+            "blend": 0.75,
+            "correction": 1.0,
+            "cosine": 0.03868274763226509,
+            "gain": 2.0,
+            "peakRatio": 0.67600017786026,
+            "relativeDrift": 1.1157995997740697,
+            "rmsRatio": 0.5351755440546663
+        },
+        {
+            "blend": 0.5,
+            "correction": 1.0,
+            "cosine": 0.39929813146591187,
+            "gain": 2.0,
+            "peakRatio": 0.4223936200141907,
+            "relativeDrift": 0.9173077366724558,
+            "rmsRatio": 0.429172781020078
+        },
+        {
+            "blend": 0.25,
+            "correction": 1.4524503567838707,
+            "cosine": 0.9620688557624817,
+            "gain": 2.0,
+            "peakRatio": 1.0372881889343262,
+            "relativeDrift": 0.27549235369298924,
+            "rmsRatio": 1.0004425352413415
+        }
+    ],
+    "blocks": [],
+    "calibration": "automatic Qwen4 prefix or --inputs",
+    "captureSha256": "4d987987de84f3dc85144e75c19c209903d5f76995f8267b333af356eeae2a93",
+    "comparison": {
+        "donor": {
+            "cosine": 1.0,
+            "outputRms": 0.045940754788572395,
+            "p95RowRmse": 0.0,
+            "relativeL2": 0.0
+        },
+        "expertZero": {
+            "cosine": 0.9876368612882795,
+            "outputRms": 0.04336311422554174,
+            "p95RowRmse": 0.010019369292251142,
+            "relativeL2": 0.16274838515329051
+        },
+        "original": {
+            "cosine": 0.008291139798506637,
+            "outputRms": 0.04337831142940308,
+            "p95RowRmse": 0.07516413647588484,
+            "relativeL2": 1.3696347922869538
+        },
+        "refit": {
+            "cosine": 0.9939024651798892,
+            "outputRms": 0.03908167079297391,
+            "p95RowRmse": 0.010444532894839913,
+            "relativeL2": 0.1807363879836237
+        },
+        "stabilized": {
+            "cosine": 0.24224297326784935,
+            "outputRms": 0.046161199478106416,
+            "p95RowRmse": 0.069215710743097,
+            "relativeL2": 1.2340215582750158
+        }
+    },
+    "donorParameters": 3145728,
+    "elapsedSeconds": 8.33,
+    "holdoutRows": 2048,
+    "implantId": "ac50d78c7c2fe283220d10a0e3b046b9b9db99e45b0dd89d06704cc45de99ff4",
+    "kind": "single-token",
+    "modelScore": null,
+    "projections": {
+        "down": {
+            "donorRms": 0.02658293017685549,
+            "expertZeroRms": 0.020800161505433533,
+            "packingError": 0.09893898707547827,
+            "receiverRms": 0.02580150027411378
+        },
+        "gate": {
+            "donorRms": 0.02559345482550808,
+            "expertZeroRms": 0.0279458186064259,
+            "packingError": 0.09443581484592287,
+            "receiverRms": 0.027937058977843064
+        },
+        "up": {
+            "donorRms": 0.027262388630600595,
+            "expertZeroRms": 0.027239736147208305,
+            "packingError": 0.09283744467751709,
+            "receiverRms": 0.027133051058382
+        }
+    },
+    "reference": "mapped donor proxy",
+    "replayScore": 91.12,
+    "router": {
+        "beforeHits": 51,
+        "beforeRate": 0.02490234375,
+        "busiestRate": 0.3125,
+        "busiestSlot": 58,
+        "churn": 0.0,
+        "dropped": 0,
+        "hits": 51,
+        "mass": 0.003951968625187874,
+        "maxTV": 0.0,
+        "meanTV": 0.0,
+        "newlyRouted": 0,
+        "rate": 0.02490234375,
+        "retention": 1.0,
+        "unusedSlots": 34
+    },
+    "routerChanged": false,
+    "routerObjective": "response proxy",
+    "schema": "weightlab.expert-zero/1",
+    "skill": "reasoning",
+    "source": {
+        "bytes": 1769496,
+        "configSha256": "a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7",
+        "container": "safetensors",
+        "encoding": "NVFP4",
+        "hidden": 2048,
+        "indexSha256": "d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c",
+        "inner": 512,
+        "layer": 0,
+        "profile": "qwen4",
+        "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+        "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+        "shards": [
+            "model-00006-of-00011.safetensors"
+        ],
+        "slot": 58
+    },
+    "sourceId": "bd61e5d9a76983afbc73f8797df5c0829b358d48914d2529b497e549871e0e5a",
+    "stabilized": {
+        "cosine": 0.9426493048667908,
+        "peakRatio": 0.8814265131950378,
+        "relativeDrift": 0.335951859465624,
+        "rmsRatio": 0.9807467248227937
+    },
+    "status": "experimental",
+    "steps": 32,
+    "studentId": "267490e6897abd4092d6810619b0763445989affbbf48e50dfa23e4eb4190488",
+    "studentParameters": 3145728,
+    "target": {
+        "bytes": 1769496,
+        "configSha256": "a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7",
+        "container": "safetensors",
+        "encoding": "NVFP4",
+        "hidden": 2048,
+        "indexSha256": "d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c",
+        "inner": 512,
+        "layer": 0,
+        "profile": "qwen4",
+        "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+        "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+        "shards": [
+            "model-00006-of-00011.safetensors"
+        ],
+        "slot": 174
+    },
+    "trainRows": 4096
+}
