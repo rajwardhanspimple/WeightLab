@@ -32,3 +32,12 @@ test('scan respects slice offsets and scans the real Qwen excerpt without modify
   await assert.rejects(scanWeights(data,64,64,0,ctrl.signal));
   assert.deepEqual(data,backup);
 });
+
+test('factuality reports require possible binary confidence, channel coordinates and error examples', () => {
+  const {errors,channels,before} = recorded;
+  assert.throws(()=>readEvidence({...recorded,before:{...before,meanConfidence:.25}}));
+  assert.throws(()=>readEvidence({...recorded,channels:[{...channels[0],peakRow:recorded.intervention.shape[0]},...channels.slice(1)]}));
+  assert.throws(()=>readEvidence({...recorded,errors:[errors[0],...errors.slice(0,-1)]}));
+  assert.throws(()=>readEvidence({...recorded,errors:[{...errors[0],correct:true,afterCorrect:true},...errors.slice(1)]}));
+  assert.throws(()=>readEvidence({...recorded,errors:[{...errors[0],afterCorrect:true},...errors.slice(1)]}));
+});
