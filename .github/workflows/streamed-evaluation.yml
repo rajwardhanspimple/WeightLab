@@ -20,9 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [experts, factuality]
+        suite: [experts, factuality, subjects]
     env:
       OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
       TOKENIZERS_PARALLELISM: 'false'
       HF_HUB_DISABLE_TELEMETRY: '1'
     steps:
@@ -33,9 +34,13 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/worker"
           source "$RUNNER_TEMP/worker/bin/activate"
-          if [[ "${{ matrix.suite }}" == factuality ]]; then
+          if [[ "${{ matrix.suite }}" != experts ]]; then
             python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
-            python -m pip install '.[facts]' numpy==2.3.5
+            if [[ "${{ matrix.suite }}" == subjects ]]; then
+              python -m pip install '.[atlas]' numpy==2.3.5 pyarrow==19.0.1
+            else
+              python -m pip install '.[facts]' numpy==2.3.5
+            fi
           else
             python -m pip install . numpy==2.3.5
           fi
