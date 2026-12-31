@@ -26,7 +26,7 @@ Original authored rank3 F32 tensor [2,2,2], values [1,2,3,4,100,200,300,400], se
 An independently authored rank3 Q4_0 exact packed control tests a selected upper-nibble coefficient that shares its byte with a different lower-nibble coefficient; correct exact address is B24 for outer1 col20, not adjacent block or low-lane scalar. The actual editor must expose both physical selection and representative status. Direct raw bits are the authority. Wide F64/64-bit integer tests use actual raw words, not a Float32 preview; exact full-file comparison is separate from sample-only UI descriptions.
 
 ```sh
-node --import tsx --test src/core/editorAddress.test.ts src/core/matrixEvidence.test.ts src/core/storedMatrixConnectivity.test.ts
+node --import tsx --test tests/browser/storage/editorAddress.test.ts tests/browser/storage/matrixEvidence.test.ts tests/browser/storage/storedMatrixConnectivity.test.ts
 npm run typecheck
 npm test
 npm run build

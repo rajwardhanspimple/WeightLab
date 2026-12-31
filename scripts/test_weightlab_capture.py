@@ -138,7 +138,8 @@ class CaptureTests(unittest.TestCase):
         model = torch.nn.Module().eval()
         model.w = torch.nn.Parameter(torch.zeros(2, 3, 4, dtype=torch.bfloat16))
         model.tied = model.w
-        info = capture_run(model, lambda: model.w.sum(), self.run, expected=torch.tensor(1.),
+        # Match the Float32 loss target while keeping the tied parameters and gradients BF16.
+        info = capture_run(model, lambda: model.w.sum().float(), self.run, expected=torch.tensor(1.),
                            loss_fn=torch.nn.functional.mse_loss, top_k=2)
         self.assertEqual([p["index"] for p in info["candidates"]], [[0, 0, 0], [0, 0, 1]])
         edited = load_file(self.run / "state.safetensors")
