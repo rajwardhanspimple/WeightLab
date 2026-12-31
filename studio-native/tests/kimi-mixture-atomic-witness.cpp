@@ -1,6 +1,6 @@
 // Optional local original-source test. No checkpoint writes or original range mutation.
 // args: exact V5, V4, index, config, header, original adapters, E1 capture.
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>

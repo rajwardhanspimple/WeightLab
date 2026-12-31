@@ -20,7 +20,7 @@ const BUDGETS = {
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
   // Preserve the existing workbench budgets. Track the new Explore view separately.
-  workbenchMaxGzipKb: 675,
+  workbenchMaxGzipKb: 670,
   exploreMaxGzipKb: 8,
   exploreCssMaxBytes: 4 * 1024,
 };

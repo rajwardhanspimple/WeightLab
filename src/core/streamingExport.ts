@@ -4,10 +4,10 @@ import {
   PriorityBytePatch,
   segmentsSupportBlobSlice,
   toBlobPart,
-} from './byteSource';
-import { formatBytes } from './colormaps';
-import { buildSafetensorsHeaderBytes } from './formatsCodec';
-import type { StreamingSerializableTensor } from './ggufCodec';
+} from './storage/byteSource';
+import { formatBytes } from './visualization/colormaps';
+import { buildSafetensorsHeader } from './formats/formatsCodec';
+import type { StreamingSerializableTensor } from './formats/ggufCodec';
 import {
   ByteSliceSource,
   CompositeByteSegment,
@@ -38,6 +38,9 @@ export function buildMergedStreamingTensorSegments(
   const overRaw = options?.rawOverlay;
   const layerOverride = options?.layerOverride;
   const expertPatches = options?.expertPatches ?? [];
+  if (expertPatches.length && st.dtype !== orig.dtype) {
+    throw Error('Cannot apply expert bytes after a dtype change: ' + orig.name);
+  }
   const hasWindowedRaw = Boolean(options?.isWindowed && overRaw);
 
   if (layerOverride || expertPatches.length > 0 || (hasWindowedRaw && overRaw)) {
@@ -165,8 +168,9 @@ export async function buildDirtyShardSafetensorsExport(params: {
 
   for (const shardName of dirtyShardNames) {
     const items = shardItemsMap.get(shardName)!;
-    const { headerBytes } = buildSafetensorsHeaderBytes(shardMetadata, items.map((x) => x.st));
+    const { headerBytes } = buildSafetensorsHeader(shardMetadata, items.map((x) => x.st));
     const compositeSegments: CompositeByteSegment[] = [{ kind: 'bytes', bytes: headerBytes }];
+    const shardEdits = new Map<string, { offset: number; bytes: Uint8Array }[]>();
     let allSupportBlobSlice = true;
 
     for (const { orig, st, expertPatches } of items) {
@@ -176,7 +180,17 @@ export async function buildDirtyShardSafetensorsExport(params: {
         layerOverride: layerBinaryOverrides.get(orig.name),
         expertPatches,
       });
-      compositeSegments.push(...segments);
+      let offset = 0;
+      const spans: { offset: number; bytes: Uint8Array }[] = [];
+      for (const seg of segments) {
+        if (seg.kind === 'bytes' && modifiedTensorNames.has(st.name)) {
+          spans.push({ offset, bytes: seg.bytes });
+        }
+        offset += seg.kind === 'bytes' ? seg.bytes.length : seg.length;
+        compositeSegments.push(seg);
+      }
+      if (offset !== st.byteLength) throw Error('Incomplete streaming payload: ' + st.name);
+      if (spans.length) shardEdits.set(st.name, spans);
       if (!supportsBlobSlice) allSupportBlobSlice = false;
       if (orig.byteLength !== st.byteLength || orig.dtype.toUpperCase() !== st.dtype.toUpperCase()) {
         indexUpdated = true;
@@ -201,6 +215,7 @@ export async function buildDirtyShardSafetensorsExport(params: {
       hasAnyNonFinite,
       allowNonFinite,
       shardMetadata,
+      shardEdits,
     );
     shardReports.push(shardReport);
     artifacts.push({

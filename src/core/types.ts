@@ -2,7 +2,7 @@ import {
   CompositeByteSliceSource,
   FileByteSliceSource,
   MemoryByteSliceSource,
-} from './byteSource';
+} from './storage/byteSource';
 
 export type ModelFormat = 'gguf' | 'safetensors' | 'onnx' | 'npy' | 'wmap' | 'moex';
 export type DetectedModelFormat = ModelFormat | 'unknown';
@@ -422,6 +422,7 @@ export interface UnifiedModel {
   rawSource?: {
     onnxUnknownFields?: Uint8Array[];
     onnxNodesRaw?: Uint8Array[];
+    onnxTensorFields?: Map<string, Uint8Array[]>;
     onnxGraphUnknownFields?: Uint8Array[];
     onnxGraphName?: string;
     onnxMeta?: {
