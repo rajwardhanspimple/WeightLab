@@ -15,7 +15,7 @@ from weightlab_translation.quant import bf_decode
 from weightlab_translation.selection import hub_bf16
 from weightlab_translation.zero_training import output_metrics, resize, scale_reference
 
-REPORTS = Path(__file__).resolve().parents[1]/"src/core/expert-zero"
+REPORTS = Path(__file__).resolve().parents[1]/"src/data/expert-zero"
 RESULTS = os.getenv("WEIGHTLAB_TEST_ZERO")
 
 

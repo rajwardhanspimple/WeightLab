@@ -17,47 +17,73 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { InlineAlert } from './components/InlineAlert';
-import { LeftExplorer } from './components/LeftExplorer';
-import { LiveAnnouncer, useLiveAnnouncerControls } from './components/LiveAnnouncer';
-import { getFocusableElements } from './components/ModalDialog';
-import { ProgressBar } from './components/ProgressBar';
-import { RightInspector } from './components/RightInspector';
-import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
-import { TopBar } from './components/TopBar';
-import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
+import { InlineAlert } from './components/ui/InlineAlert';
+import { LeftExplorer } from './components/shell/LeftExplorer';
+import { LiveAnnouncer, useLiveAnnouncerControls } from './components/a11y/LiveAnnouncer';
+import { getFocusableElements } from './components/ui/ModalDialog';
+import { ProgressBar } from './components/ui/ProgressBar';
+import { RightInspector } from './components/shell/RightInspector';
+import { SkipLinks, SkipLinkTarget } from './components/a11y/SkipLinks';
+import { TopBar } from './components/shell/TopBar';
+import { UnsavedEditsDialog } from './components/editing/UnsavedEditsDialog';
 import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
-import { WorkspaceHeader } from './components/WorkspaceHeader';
-import { ColormapName, formatBytes, formatParams } from './core/colormaps';
-import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
-import { DEFAULT_STARTUP_DEMO_ID } from './core/demoModels';
+import { WorkspaceHeader } from './components/shell/WorkspaceHeader';
+import { ColormapName, formatBytes, formatParams } from './core/visualization/colormaps';
+import { shouldLeaveNavigationKeyToTarget } from './core/interface/studioNavigationKeys';
+import { DEFAULT_STARTUP_DEMO_ID } from './data/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
-const lazyNamed = <T extends Record<string, any>, K extends keyof T>(load: () => Promise<T>, key: K) =>
-  lazy(() => load().then((m) => ({ default: m[key] })));
-const FactualityInspector = lazy(() => import('./components/FactualityInspector'));
-const ExpertTranslation = lazy(() => import('./components/ExpertTranslation'));
-const DistributionView = lazy(() => import('./components/DistributionView').then((m) => ({ default: m.DistributionView })));
-const HeatmapCanvas = lazy(() => import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })));
-const NumericGrid = lazy(() => import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })));
-const LocalPhysicalMoEEntry = lazyNamed(() => import('./components/PhysicalMoEWorkspace'), 'LocalPhysicalMoEEntry');
-const MoEWorkspace = lazyNamed(() => import('./components/MoEWorkspace'), 'MoEWorkspace');
-const GradientsWorkspace = lazyNamed(() => import('./components/GradientsWorkspace'), 'GradientsWorkspace');
-const AblationWorkspace = lazyNamed(() => import('./components/AblationWorkspace'), 'AblationWorkspace');
-const DiffMergeWorkspace = lazyNamed(() => import('./components/DiffMergeWorkspace'), 'DiffMergeWorkspace');
-const MetadataLedgerWorkspace = lazyNamed(() => import('./components/MetadataLedgerWorkspace'), 'MetadataLedgerWorkspace');
-const ExportVerifyModal = lazyNamed(() => import('./components/ExportVerifyModal'), 'ExportVerifyModal');
-const BinaryStack = lazy(() => import('./components/BinaryStack'));
-const Scene3DModel = lazyNamed(() => import('./components/Scene3DModel'), 'Scene3DModel');
-const Scene3DNeurons = lazyNamed(() => import('./components/Scene3DNeurons'), 'Scene3DNeurons');
-const Scene3DHeightmap = lazyNamed(() => import('./components/Scene3DHeightmap'), 'Scene3DHeightmap');
-const Scene3DTensorEditor = lazyNamed(() => import('./components/Scene3DTensorEditor'), 'Scene3DTensorEditor');
-const ArchitectureGraph = lazyNamed(() => import('./components/ArchitectureGraph'), 'ArchitectureGraph');
+const FactualityInspector = lazy(() => import('./components/experts/FactualityInspector'));
+const ExpertTranslation = lazy(() => import('./components/experts/ExpertTranslation'));
+const DistributionView = lazy(() =>
+  import('./components/inspection/DistributionView').then((m) => ({ default: m.DistributionView })),
+);
+const HeatmapCanvas = lazy(() =>
+  import('./components/inspection/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
+);
+const NumericGrid = lazy(() =>
+  import('./components/inspection/NumericGrid').then((m) => ({ default: m.NumericGrid })),
+);
+const LocalPhysicalMoEEntry=lazy(()=>import('./components/moe/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
+const MoEWorkspace = lazy(() =>
+  import('./components/moe/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
+);
+const GradientsWorkspace = lazy(() =>
+  import('./components/editing/GradientsWorkspace').then((m) => ({ default: m.GradientsWorkspace })),
+);
+const AblationWorkspace = lazy(() =>
+  import('./components/editing/AblationWorkspace').then((m) => ({ default: m.AblationWorkspace })),
+);
+const DiffMergeWorkspace = lazy(() =>
+  import('./components/editing/DiffMergeWorkspace').then((m) => ({ default: m.DiffMergeWorkspace })),
+);
+const MetadataLedgerWorkspace = lazy(() =>
+  import('./components/editing/MetadataLedgerWorkspace').then((m) => ({ default: m.MetadataLedgerWorkspace })),
+);
+const ExportVerifyModal = lazy(() =>
+  import('./components/editing/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
+);
+const BinaryStack = lazy(() => import('./components/inspection/BinaryStack'));
+const Scene3DModel = lazy(() =>
+  import('./components/spatial/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
+);
+const Scene3DNeurons = lazy(() =>
+  import('./components/spatial/Scene3DNeurons').then((m) => ({ default: m.Scene3DNeurons })),
+);
+const Scene3DHeightmap = lazy(() =>
+  import('./components/spatial/Scene3DHeightmap').then((m) => ({ default: m.Scene3DHeightmap })),
+);
+const Scene3DTensorEditor = lazy(() =>
+  import('./components/spatial/Scene3DTensorEditor').then((m) => ({ default: m.Scene3DTensorEditor })),
+);
+const ArchitectureGraph = lazy(() =>
+  import('./components/inspection/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
+);
 
-const Explore = lazy(() => import('./components/Explore'));
+const Explore = lazy(() => import('./components/shell/Explore'));
 
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
