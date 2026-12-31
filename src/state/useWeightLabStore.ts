@@ -1,40 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ColormapName } from '../core/colormaps';
+import { ColormapName } from '../core/visualization/colormaps';
 import {
   DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
   DemoModelId,
   loadDemoModel,
-} from '../core/demoModels';
+} from '../data/demoModels';
 import type {
   CrossLayerKLTrendReport,
   LayerKLEvaluationReport,
   ModelStructuralCompatibilityReport,
   SwapConfidenceReport,
-} from '../core/expertEvaluator';
+} from '../engines/experts/expertEvaluator';
 import {
   buildPriorityTensorSegments,
   PriorityBytePatch,
-} from '../core/byteSource';
+} from '../core/storage/byteSource';
 import type {
   AlignedExpertCandidate,
   CompiledExpertStrategyPlan,
   ModelLayerAlignmentMap,
   StrategyDonorId,
-} from '../core/expertStrategy';
+} from '../engines/experts/expertStrategy';
 import type {
   ComparativeExpertProfileReport,
-} from '../core/expertProfile';
+} from '../engines/experts/expertProfile';
 import type {
   ExpertSpectralScan,
   LayerDeepScanReport,
-} from '../core/moeHealthEngine';
+} from '../engines/moe/moeHealthEngine';
 import type {
   MoEXExtractedExpertRecord,
   MoEXExtractionOptions,
   MoEXExtractionResult,
   ParsedMoEXArchive,
-} from '../core/moexCodec';
+} from '../core/formats/moexCodec';
 import {
   buildSafetensorsHeader,
   supportsNpyDtype,
@@ -54,14 +54,14 @@ import {
   serializeONNX,
   serializeSafetensors,
   serializeSafetensorsStreamingParts,
-} from '../core/formatsCodec';
+} from '../core/formats/formatsCodec';
 import {
   buildGGUFHeaderBytes,
   SerializableTensor,
   serializeGGUF,
   serializeGGUFStreamingParts,
   StreamingSerializableTensor,
-} from '../core/ggufCodec';
+} from '../core/formats/ggufCodec';
 import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
@@ -76,7 +76,7 @@ import {
   patchQuantizedBlockField,
   summarizeQuantCertificates,
   toggleIEEE754Bit,
-} from '../core/quantCodecs';
+} from '../core/formats/quantCodecs';
 import {
   BlockInspectionResult,
   BlockQuantCertificate,
@@ -99,7 +99,7 @@ import {
 import {
   applyOverlayMapPatch,
   applyOverlayTransition,
-} from '../core/journalHistory';
+} from '../core/editing/journalHistory';
 import {
   applyBulkOp,
   applyGradientOp,
@@ -126,20 +126,20 @@ import type {
   MoEHealthReport,
   MoEProjectionKey,
   MoETransferProvenance,
-} from '../core/moeEngine';
-import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from '../core/moeKeys';
-import { resolveBaseTensorFloats } from '../core/tensorFloatHelpers';
-import type { MoEWmapValidationReport } from '../core/wmapCodec';
-import type { PatchRecord } from '../core/patchAlgebra';
-import type { ByotTelemetry } from '../core/byotTelemetry';
-import type { HopeSolveResult } from '../core/hopeSolver';
+} from '../engines/moe/moeEngine';
+import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from '../engines/moe/moeKeys';
+import { resolveBaseTensorFloats } from '../core/storage/tensorValues';
+import type { MoEWmapValidationReport } from '../core/formats/wmapCodec';
+import type { PatchRecord } from '../engines/patchAlgebra';
+import type { ByotTelemetry } from '../engines/experts/byotTelemetry';
+import type { HopeSolveResult } from '../engines/experts/hopeSolver';
 import {
   createTensorRevisionTracker,
   executePatchGuardedEdit,
   registerPatchRecords,
   type PatchAlgebraLike,
-} from '../core/patchEditGuard';
-import { computeUnsavedEditSummary } from '../core/unsavedEdits';
+} from '../core/editing/patchEditGuard';
+import { computeUnsavedEditSummary } from '../core/editing/unsavedEdits';
 import {
   getLoadedByotTelemetry,
   getLoadedHopeSolver,
@@ -158,7 +158,7 @@ import {
   loadPatchAlgebra,
   loadStructureVerifier,
   loadWmapCodec,
-} from '../core/lazyEngines';
+} from '../engines/lazyEngines';
 
 const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
 const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window

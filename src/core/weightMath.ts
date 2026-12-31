@@ -1,6 +1,6 @@
-import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
-import { type SerializableTensor, equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
-import { decodeTensorBytesToFloat32 } from './quantCodecs';
+import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formats/formatsCodec';
+import { type SerializableTensor, equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './formats/ggufCodec';
+import { decodeTensorBytesToFloat32 } from './formats/quantCodecs';
 import { Sha256, sha256BytesHex } from './sha256';
 import {
   ByteSliceSource,
