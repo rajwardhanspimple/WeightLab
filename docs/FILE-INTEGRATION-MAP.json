@@ -4998,8 +4998,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 3857,
-        "sha": "0ce7169ba3e308df710f2b042500e05470c79687"
+        "size": 4146,
+        "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
       }
     },
     {
@@ -11336,8 +11336,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 3857,
-          "sha": "0ce7169ba3e308df710f2b042500e05470c79687"
+          "size": 4146,
+          "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
         }
       ]
     },
@@ -12288,8 +12288,8 @@
         {
           "path": "src/components/moe/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 66747,
-          "sha": "ea0ac5e7c63683af2c3daa1cfb3295be02d82d2a"
+          "size": 70138,
+          "sha": "5338fc2471f75a50b9db629a9a2278b0360635b1"
         }
       ]
     },
@@ -15096,8 +15096,8 @@
     {
       "path": "pyproject.toml",
       "mode": "100644",
-      "size": 521,
-      "sha": "9f3d98c9d4f826d26ba85c0df542fa3977db21e6"
+      "size": 594,
+      "sha": "e9454ece623f4a401a4645eb4736b85800fb4161"
     },
     {
       "path": "scripts/test_expert_translation.py",
@@ -15108,8 +15108,8 @@
     {
       "path": "src/components/experts/ExpertTranslation.tsx",
       "mode": "100644",
-      "size": 13963,
-      "sha": "af1d66d870700cd4325e82f0788a03dda14c126c"
+      "size": 14160,
+      "sha": "330f71599e9d99a6f0dcf38d30312895ad3c0829"
     },
     {
       "path": "tests/browser/experts/expertPatch.test.ts",
@@ -15144,8 +15144,8 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 7992,
-      "sha": "2d405521916be6401a786cb8499656443cc2932b"
+      "size": 9621,
+      "sha": "d223b4a7e7916e14121d6ebf8dc9efc1fe020e82"
     },
     {
       "path": "weightlab_translation/artifacts.py",
@@ -15156,14 +15156,14 @@
     {
       "path": "weightlab_translation/evidence.py",
       "mode": "100644",
-      "size": 6586,
-      "sha": "cd62a44164dc8f58431b877f203410d9357182b8"
+      "size": 6750,
+      "sha": "f305ebfe325888a2535bafc87aa6467d9ea65e85"
     },
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8396,
-      "sha": "c8cc452279353ea913673b07b5cc668751e8854c"
+      "size": 8587,
+      "sha": "b27040802c9b096c970a1903001ea0ca5ad0bf09"
     },
     {
       "path": "weightlab_translation/quant.py",
@@ -15186,20 +15186,20 @@
     {
       "path": "scripts/test_simulation.py",
       "mode": "100644",
-      "size": 4379,
-      "sha": "9e51f28a75450fae3083d877feb3f90764ac2696"
+      "size": 8392,
+      "sha": "3feb4cc3531e030c658267088feb04751ba6b2f2"
     },
     {
       "path": "src/components/experts/SimulationPanel.tsx",
       "mode": "100644",
-      "size": 6383,
-      "sha": "1a805ef400383d207db0101aa65f1df2c60cb960"
+      "size": 6603,
+      "sha": "d1b326a375710a26bec57300cae4053fec6a056e"
     },
     {
       "path": "weightlab_translation/benchmark.py",
       "mode": "100644",
-      "size": 3708,
-      "sha": "55b6e15dbf50e839566a6c679c1662f912a5ee9a"
+      "size": 5548,
+      "sha": "d55cfb5341db0cac48630186ba1162e33872399b"
     },
     {
       "path": "weightlab_translation/implant.py",
@@ -15210,32 +15210,32 @@
     {
       "path": "weightlab_translation/probe.py",
       "mode": "100644",
-      "size": 6621,
-      "sha": "ffb4c6a8d2f26fcd15ae7a5b3904b6262b6de0ca"
+      "size": 6817,
+      "sha": "90f5083d13b3d86dd793450a46e1ae8a8e65e465"
     },
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 15786,
-      "sha": "e009fadde7675939828dfe31919e667fc28e4382"
+      "size": 20376,
+      "sha": "e57a9a8f0a617f71f2e4e4fb07e5da529ac11095"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 10830,
-      "sha": "4daea84217a0a44c71a915f0f88d78b5bda909da"
+      "size": 13245,
+      "sha": "5b6366cf67ccbb6525588ea7b4643548b4322b21"
     },
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 4310,
-      "sha": "03872f6768805aa2e63b18156e0bfa1265e2d305"
+      "size": 6012,
+      "sha": "cd87db42be1627757417358e87982f1a07175c9e"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 9043,
-      "sha": "0eab30d39fe60789352e976862f11756407042f4"
+      "size": 10075,
+      "sha": "2708045623adefd7cfd19979b6a02d0007fe4771"
     },
     {
       "path": "src/data/expert-zero/deepseek.json",
@@ -15258,8 +15258,8 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 12544,
-      "sha": "fe5c0d86e8cbba21cea1d5519f1c9205abca5e2d"
+      "size": 13260,
+      "sha": "bf02ea0f2cc1e32366337ce4168ef2c7249388b4"
     },
     {
       "path": "weightlab_translation/selection.py",
@@ -15270,14 +15270,14 @@
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4636,
-      "sha": "49bc04b03cd81393605dee100692d0f8319e12ad"
+      "size": 4956,
+      "sha": "9b470052826a84d140de6124b37649235d4cceb3"
     },
     {
       "path": ".github/workflows/streamed-evaluation.yml",
       "mode": "100644",
-      "size": 1817,
-      "sha": "0271144e93c4ad8878b4e084722563e54986d38b"
+      "size": 2022,
+      "sha": "a7acdab0856ec19f03a439256f804e7d4897fd8d"
     },
     {
       "path": "docs/WEIGHT-SPACE.md",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 9340,
-      "sha": "7b41117bdf253301ea35ee99c1fedfec5f1b3bdf"
+      "size": 13838,
+      "sha": "c098af9b056563d9969cb342ae35ec8fde502796"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -15300,8 +15300,8 @@
     {
       "path": "src/components/experts/FactualityInspector.tsx",
       "mode": "100644",
-      "size": 11350,
-      "sha": "ee4d4c8b27d69d6b9b70800e1180d27d4e73bbb0"
+      "size": 11934,
+      "sha": "47afcf9ffda34ad4a9a640d2aa48d10cdf909834"
     },
     {
       "path": "src/data/expert-zero/inkling.json",
@@ -15324,8 +15324,8 @@
     {
       "path": "src/engines/factuality.ts",
       "mode": "100644",
-      "size": 5550,
-      "sha": "93f7ecd21046f32e4fb666b752b7dc298c4b2819"
+      "size": 6381,
+      "sha": "52a21ed1146a3cb792f6248f87ae9f68edb34b93"
     },
     {
       "path": "src/data/qwen-factuality.json",
@@ -15336,8 +15336,8 @@
     {
       "path": "weightlab_translation/factuality.py",
       "mode": "100644",
-      "size": 11854,
-      "sha": "92b59310ce56b62bfc739464450721c97393cd30"
+      "size": 12805,
+      "sha": "c3ac38aa010265f66980788747512465e90c74f0"
     },
     {
       "path": "weightlab_translation/inkling.py",
@@ -15348,8 +15348,8 @@
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 8383,
-      "sha": "752feaae72b9fdf9affb0b21d694fec737b1c62a"
+      "size": 10698,
+      "sha": "4c75c2803164b951526b6dfed3d3a38322ac03dc"
     },
     {
       "path": "tests/browser/formats/precision.test.ts",
@@ -15360,8 +15360,128 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 2466,
-      "sha": "284ac8daecd4a7c6c3f0e17fe2db79488f9a708d"
+      "size": 3158,
+      "sha": "414bbe4f98afde2c5828883bbf28026e2bc545a9"
+    },
+    {
+      "path": "docs/EXPERT-MAP.md",
+      "mode": "100644",
+      "size": 5362,
+      "sha": "1e9cb3f7b92835d76a56a0359ce5a2f8176d0a06"
+    },
+    {
+      "path": "docs/NEURAL-ENGINES.md",
+      "mode": "100644",
+      "size": 8020,
+      "sha": "a7086e5389bcf7e50b75e89cd4b2dc94e457a6ee"
+    },
+    {
+      "path": "src/components/experts/ExpertMapPanel.tsx",
+      "mode": "100644",
+      "size": 5825,
+      "sha": "2f3747306bf7a8f9844880630568998ea8d46094"
+    },
+    {
+      "path": "src/data/expert-maps/olmoe.json",
+      "mode": "100644",
+      "size": 6801,
+      "sha": "916727c38786fd43d568095ea58cbb57ac209b1f"
+    },
+    {
+      "path": "src/data/expert-maps/qwen4.json",
+      "mode": "100644",
+      "size": 5820,
+      "sha": "4f2f206dbae99b42babf9814b40f12880aec43ee"
+    },
+    {
+      "path": "src/data/expert-zero/channel-mix.json",
+      "mode": "100644",
+      "size": 8548,
+      "sha": "0ffcdef31bd2858e0c56bd221fafb7641333183e"
+    },
+    {
+      "path": "src/engines/experts/expertMap.ts",
+      "mode": "100644",
+      "size": 4758,
+      "sha": "c10bb7f084d78ed4cc6ef29517f5b5552f691e0f"
+    },
+    {
+      "path": "src/engines/neural/calibration.ts",
+      "mode": "100644",
+      "size": 4579,
+      "sha": "ec536818f344bfdb297ccc92169051353e1848c5"
+    },
+    {
+      "path": "src/engines/neural/routeAdvice.ts",
+      "mode": "100644",
+      "size": 4668,
+      "sha": "5169a2824505437b47e3f1444a03c8ef75856be6"
+    },
+    {
+      "path": "tests/browser/integration/expertMap.test.ts",
+      "mode": "100644",
+      "size": 1322,
+      "sha": "45ab4a9f3df47f93ff501ab5af5cfae7b2053f9c"
+    },
+    {
+      "path": "tests/browser/integration/neural.test.ts",
+      "mode": "100644",
+      "size": 4269,
+      "sha": "f125321a8833180bdbf66858caa0b6095174408c"
+    },
+    {
+      "path": "tests/fixtures/qwen4-prefix.f32",
+      "mode": "100644",
+      "size": 33024,
+      "sha": "48cc552f3d5e0539187d00c6ee5bb2a296caec08"
+    },
+    {
+      "path": "tests/fixtures/qwen4-routes.json",
+      "mode": "100644",
+      "size": 8540,
+      "sha": "09630d399cf79ff253b8dce961559ffd0269a8df"
+    },
+    {
+      "path": "tests/fixtures/qwen4-sensitivity.json",
+      "mode": "100644",
+      "size": 6077,
+      "sha": "cdb43973a6db57fae1c42251caf935f0ee63e162"
+    },
+    {
+      "path": "weightlab_translation/atlas.py",
+      "mode": "100644",
+      "size": 9202,
+      "sha": "ba85e082a963ca9c98a5641af76d9891c83010a7"
+    },
+    {
+      "path": "weightlab_translation/channel_fusion.py",
+      "mode": "100644",
+      "size": 4548,
+      "sha": "d4106046ef2b0aea9fa0ce3fb19304cc5fc784fd"
+    },
+    {
+      "path": "weightlab_translation/identification.py",
+      "mode": "100644",
+      "size": 7139,
+      "sha": "02f6e1dda59bd085d71dedbea9f850330e73d5a8"
+    },
+    {
+      "path": "weightlab_translation/neural.py",
+      "mode": "100644",
+      "size": 4488,
+      "sha": "8ed9f5b8b1728a948aacd36a75f9127fd4370adb"
+    },
+    {
+      "path": "weightlab_translation/refinement.py",
+      "mode": "100644",
+      "size": 2164,
+      "sha": "6646562ee2c73ee01687188bbc58b6a9914315f3"
+    },
+    {
+      "path": "weightlab_translation/sensitivity.py",
+      "mode": "100644",
+      "size": 1669,
+      "sha": "3da1a012920a86cf9b3d716a9791f3527f784604"
     },
     {
       "path": "src/core/visualization/cameraTween.ts",
