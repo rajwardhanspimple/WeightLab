@@ -1,42 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Routing = {beforeHits:number; hits:number; dropped:number; newlyRouted:number; churn:number};
-type Replay = {
-  schema:'weightlab.simulation/1'; layer:number; slot:number; holdoutRows:number; source:string;
-  router:Routing; routerChanged:boolean; mode:string; replayScore:number|null; blocks:string[];
-  stabilized:null|{relativeDrift:number; rmsRatio:number};
-  teacherError?:{original:number; student:number; final:number|null};
-  alternatives:Array<{slot:number}>; kind:string;
-};
-type Benchmark = {
-  schema:'weightlab.benchmark/1'; baselineScore:number; modelScore:number; alarms:string[];
-  tasks:Record<string,{count:number; before:number; after:number; afterRates:{hallucinated:number;failed:number}}>;
-};
-type Report = Replay|Benchmark;
+import {readSimulationReport as validate, type SimulationReport as Report} from '../core/reportChecks';
 const button='rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 disabled:opacity-50';
 const percent=(n:number)=>(n*100).toFixed(2)+'%';
-const validScore=(n:number)=>Number.isFinite(n)&&n>=0&&n<=100;
-const strings=(v:string[])=>Array.isArray(v)&&v.length<=64&&v.every(x=>typeof x==='string');
-
-function validate(r:Report): Report {
-  const fail = new Error('Choose a simulation.json or benchmark report produced by WeightLab.');
-  if (r?.schema==='weightlab.simulation/1') {
-    if (!strings(r.blocks)||typeof r.source!=='string'||typeof r.mode!=='string'||
-      ![r.layer,r.slot,r.holdoutRows,r.router?.beforeHits,r.router?.hits,r.router?.dropped,r.router?.newlyRouted]
-        .every(n=>Number.isSafeInteger(n)&&n>=0)||!Number.isFinite(r.router.churn)||
-      (r.replayScore!==null&&!validScore(r.replayScore))||
-      (r.stabilized && ![r.stabilized.rmsRatio,r.stabilized.relativeDrift].every(Number.isFinite))||
-      (r.teacherError && ![r.teacherError.original,r.teacherError.student,r.teacherError.final??0].every(Number.isFinite))||
-      !Array.isArray(r.alternatives)||!r.alternatives.every(v=>Number.isInteger(v.slot))) throw fail;
-  } else if (r?.schema==='weightlab.benchmark/1') {
-    if (!strings(r.alarms)||!validScore(r.modelScore)||!validScore(r.baselineScore)||
-        !r.tasks||!Object.keys(r.tasks).includes('general')||Object.keys(r.tasks).length>3||
-        !Object.values(r.tasks).every(t=>Number.isInteger(t.count)&&t.count>=100&&
-          [t.before,t.after,t.afterRates?.hallucinated,t.afterRates?.failed].every(x=>Number.isFinite(x)&&x>=0&&x<=1))) throw fail;
-  } else throw fail;
-  return r;
-}
-
 function Results({data:r}:{data:Report}) {
   if (r.schema==='weightlab.benchmark/1') return <>
     <h3 className="text-white font-semibold">Whole model · {r.baselineScore} → {r.modelScore} / 100</h3>

@@ -321,9 +321,12 @@ function parseGGUFInternal(
     relOffset: number;
   }
   const rawInfos: RawTensorInfo[] = [];
+  const tensorNames = new Set<string>();
 
   for (let i = 0; i < tensorCount; i++) {
     const name = reader.str();
+    if (tensorNames.has(name)) throw Error('Duplicate GGUF tensor: ' + name);
+    tensorNames.add(name);
     const nameBytes = TEXT_ENCODER.encode(name).byteLength;
     if (nameBytes > 64) {
       warnings.push(`Tensor "${name}" exceeds GGML_MAX_NAME (64 bytes).`);
@@ -385,6 +388,7 @@ function parseGGUFInternal(
     const spec = getGGMLTypeSpec(info.typeId);
     const logicalShape = ggufNeToLogicalShape(info.ne);
     const elementCount = computeElementCount(logicalShape);
+    if (!Number.isSafeInteger(elementCount)) throw Error('Unsafe GGUF element count for ' + info.name);
     totalParams += elementCount;
 
     let byteLength = 0;
@@ -416,6 +420,9 @@ function parseGGUFInternal(
       }
     }
 
+    if (byteLength > (nextOffsetByName.get(info.name) ?? 0) && info.relOffset + byteLength <= totalFileSize - dataStart) {
+      throw Error('Overlapping GGUF tensor data: ' + info.name);
+    }
     const absOffset = dataStart + info.relOffset;
     // Strict CVE-2026-133610 OOB bounds check against full 64-bit file size
     if (absOffset < 0 || byteLength < 0 || absOffset + byteLength > totalFileSize) {
@@ -738,11 +745,18 @@ export function buildGGUFHeaderBytes(
     }
   }
 
+  const tensorTypes = new Map<string,number>();
   for (const t of tensors) {
+    if (tensorTypes.has(t.name)) throw Error('Duplicate GGUF tensor: ' + t.name);
     if (TEXT_ENCODER.encode(t.name).byteLength > 64) {
       throw new Error(`Tensor name "${t.name}" exceeds GGML_MAX_NAME (64 bytes)`);
     }
-    const typeId = t.ggmlTypeId ?? dtypeNameToGGMLType(t.dtype) ?? GGMLType.F32;
+    const typeId = t.ggmlTypeId ?? dtypeNameToGGMLType(t.dtype);
+    if (typeId === undefined || !Number.isInteger(typeId) || typeId < 0 || typeId > 0xffffffff ||
+        getGGMLTypeSpec(typeId).name !== t.dtype.toUpperCase()) {
+      throw Error('Unsupported or inconsistent GGUF type for ' + t.name + ': ' + t.dtype);
+    }
+    tensorTypes.set(t.name, typeId);
     const spec = getGGMLTypeSpec(typeId);
     if (spec.blockElements > 0 && spec.bytesPerBlock > 0) {
       const elemCount = t.logicalShape.reduce((acc, d) => acc * d, 1);
@@ -789,8 +803,7 @@ export function buildGGUFHeaderBytes(
     const ne = logicalShapeToGgufNe(t.logicalShape);
     writer.u32(ne.length);
     for (const d of ne) writer.u64(d);
-    const typeId = t.ggmlTypeId ?? dtypeNameToGGMLType(t.dtype) ?? GGMLType.F32;
-    writer.u32(typeId);
+    writer.u32(tensorTypes.get(t.name)!);
     writer.u64(tensorRelOffsets[i]);
   }
 

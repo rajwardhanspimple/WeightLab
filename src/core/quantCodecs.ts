@@ -88,22 +88,27 @@ export function f8E4M3ToF32(byte: number): number {
   return (s ? -1 : 1) * Math.pow(2, e - 7) * (1 + m / 8);
 }
 
+// The positive finite codes are ordered. Binary search avoids a full
+// decode sweep per scalar and makes the retained low bit explicit at ties.
+function nearestFp8(abs: number, values: Float32Array): number {
+  let lo = 0, hi = values.length - 1;
+  if (abs >= values[hi]) return hi;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1;
+    if (values[mid] <= abs) lo = mid;
+    else hi = mid;
+  }
+  const left = abs - values[lo], right = values[hi] - abs;
+  return left === right ? lo + (lo & 1) : left < right ? lo : hi;
+}
+
+const E4M3_FINITE = Float32Array.from({length:127}, (_,i) => f8E4M3ToF32(i));
+const E5M2_FINITE = Float32Array.from({length:124}, (_,i) => f8E5M2ToF32(i));
+
 export function f32ToF8E4M3(val: number): number {
   if (Number.isNaN(val)) return 0x7f;
   const sign = val < 0 || Object.is(val, -0) ? 0x80 : 0;
-  const abs = Math.min(Math.abs(val), 448);
-  if (abs === 0) return sign;
-  let best = 0;
-  let bestErr = Infinity;
-  for (let i = 0; i < 127; i++) {
-    const candidate = f8E4M3ToF32(i);
-    const err = Math.abs(candidate - abs);
-    if (err < bestErr) {
-      bestErr = err;
-      best = i;
-    }
-  }
-  return sign | best;
+  return sign | nearestFp8(Math.abs(val), E4M3_FINITE);
 }
 
 export function f8E5M2ToF32(byte: number): number {
@@ -119,19 +124,7 @@ export function f32ToF8E5M2(val: number): number {
   if (Number.isNaN(val)) return 0x7f;
   const sign = val < 0 || Object.is(val, -0) ? 0x80 : 0;
   if (!Number.isFinite(val)) return sign | 0x7c;
-  const abs = Math.min(Math.abs(val), 57344);
-  if (abs === 0) return sign;
-  let best = 0;
-  let bestErr = Infinity;
-  for (let i = 0; i < 124; i++) {
-    const candidate = f8E5M2ToF32(i);
-    const err = Math.abs(candidate - abs);
-    if (err < bestErr) {
-      bestErr = err;
-      best = i;
-    }
-  }
-  return sign | best;
+  return sign | nearestFp8(Math.abs(val), E5M2_FINITE);
 }
 
 // Precomputed 256-entry UE4M3 micro-scale LUT for zero-allocation NVFP4 encoding & decoding.

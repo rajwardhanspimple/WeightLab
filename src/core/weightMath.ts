@@ -1,5 +1,5 @@
 import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formatsCodec';
-import { equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
+import { type SerializableTensor, equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './ggufCodec';
 import { decodeTensorBytesToFloat32 } from './quantCodecs';
 import { Sha256, sha256BytesHex } from './sha256';
 import {
@@ -803,8 +803,42 @@ function verifyONNXMetadataIntegrity(original:UnifiedModel,actual:UnifiedModel,i
   let nFrames=0;
   for(const kind of frameSets){const a=original.rawSource?.[kind]??[],b=actual.rawSource?.[kind]??[];nFrames+=a.length;
     if(a.length!==b.length||a.some((bytes,i)=>bytes.byteLength!==b[i]?.byteLength||sha256BytesHex(bytes)!==sha256BytesHex(b[i])))failures.push(kind+' changed');}
+  for (const t of original.tensors) {
+    const before = original.rawSource?.onnxTensorFields?.get(t.name) ?? [];
+    const after = actual.rawSource?.onnxTensorFields?.get(t.name) ?? [];
+    if (before.length !== after.length || before.some((b,i) => !equalBytes(b,after[i]))) {
+      failures.push(t.name + ' initializer fields changed');
+    }
+  }
   if(original.rawSource?.onnxGraphName!==actual.rawSource?.onnxGraphName)failures.push('declared graph name changed');
   return {name:'ONNX Framed Metadata and Declared Graph Preservation',passed:failures.length===0,detail:checked+'/'+desired.length+' intended metadata entries; '+nFrames+' retained original graph/model frames compared.'+(failures.length?' '+failures.slice(0,3).join('; '):'')};
+}
+
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i=0; i<a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// Compare every descriptor even when the payload check only samples a large file.
+function verifyTensorInventory(
+  expected: TensorRecord[], actual: UnifiedModel, sameFormat: boolean, promoted: Set<string>,
+  intended?: Map<string,SerializableTensor>,
+): VerificationReport['invariantChecks'][number] {
+  const byName = new Map(actual.tensors.map(t => [t.name,t]));
+  const unique = new Set(expected.map(t => t.name));
+  const bad = expected.find(t => {
+    const out = byName.get(t.name);
+    if (!out) return true;
+    const shape = actual.format === 'gguf' && !t.logicalShape.length ? [1] : t.logicalShape;
+    if (shape.length !== out.logicalShape.length || shape.some((d,i) => d !== out.logicalShape[i])) return true;
+    const dtype = intended?.get(t.name)?.dtype ?? (sameFormat && !promoted.has(t.name) ? t.dtype : undefined);
+    return dtype !== undefined && dtype.toUpperCase() !== out.dtype.toUpperCase();
+  });
+  const passed = !bad && expected.length === unique.size && actual.tensors.length === byName.size &&
+    unique.size === byName.size && (!intended || (intended.size === unique.size && expected.every(t=>intended.has(t.name))));
+  return {name:'Tensor names, shapes and types', passed, detail:bad ? 'Missing or changed tensor: '+bad.name :
+    expected.length+' expected, '+byName.size+' unique tensors exported.'};
 }
 
 /**
@@ -820,6 +854,7 @@ export async function verifyExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  intendedTensors?: SerializableTensor[],
 ): Promise<VerificationReport> {
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
@@ -897,6 +932,15 @@ export async function verifyExportIntegrity(
   }
   if(targetFormat==='onnx'&&originalModel.format==='onnx')invariantChecks.push(verifyONNXMetadataIntegrity(originalModel,reparsed,intendedMetadata));
 
+  // NPY stores no tensor name. Bind it to the selected source, never the download filename.
+  let expected = originalModel.tensors;
+  if (targetFormat === 'npy') {
+    const selected = intendedTensors?.[0]?.name ?? (expected.length === 1 ? expected[0].name : undefined);
+    expected = expected.filter(t => t.name === selected);
+    if (selected !== undefined) reparsed.tensors[0].name = selected;
+  }
+  const intended = intendedTensors && new Map(intendedTensors.map(t => [t.name,t]));
+  invariantChecks.push(verifyTensorInventory(expected,reparsed,originalModel.format===targetFormat,promotedTensorNames,intended));
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
   const tensorDigests: VerificationReport['tensorDigests'] = [];
   let untouchedTensorCount = 0;
@@ -905,17 +949,18 @@ export async function verifyExportIntegrity(
 
   const sameFormat = originalModel.format === targetFormat;
 
-  for (const orig of originalModel.tensors) {
+  for (const orig of expected) {
     const exp = reparsedMap.get(orig.name);
-    if (!exp) {
-      if (targetFormat !== 'npy') {
-        modifiedIntegrityPassed = false;
-        tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: 'present', sha256After: 'missing' });
-      }
+    const desired = intended?.get(orig.name);
+    const before = orig.rawBytes ?? (orig.source && targetFormat === 'npy'
+      ? await orig.source.readSlice(orig.byteOffset,orig.byteOffset+orig.byteLength) : undefined);
+    if (!before || !exp?.rawBytes || (desired && !equalBytes(desired.rawBytes,exp.rawBytes))) {
+      modifiedIntegrityPassed = false;
+      tensorDigests.push({ name:orig.name, status:'mismatch', sha256Before:before ? sha256BytesHex(before) : 'missing',
+        sha256After:exp?.rawBytes ? sha256BytesHex(exp.rawBytes) : 'missing' });
       continue;
     }
-    if (!orig.rawBytes || !exp.rawBytes) continue;
-    const beforeHash = sha256BytesHex(orig.rawBytes);
+    const beforeHash = sha256BytesHex(before);
     const afterHash = sha256BytesHex(exp.rawBytes);
 
     if (promotedTensorNames.has(orig.name)) {
@@ -943,15 +988,15 @@ export async function verifyExportIntegrity(
         matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
       } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
         // Cross-format with dtype promotion/re-encoding: verify decoded float parity
-        const aVals = decodeTensorBytesToFloat32(orig.rawBytes, orig.dtype, orig.elementCount);
+        const aVals = decodeTensorBytesToFloat32(before, orig.dtype, orig.elementCount);
         const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
         matched = aVals.length === bVals.length;
         for (let i = 0; matched && i < aVals.length; i++) {
           const av = aVals[i];
           const bv = bVals[i];
-          if (Number.isNaN(av) !== Number.isNaN(bv)) {
-            matched = false;
-          } else if (Number.isFinite(av) && Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
+          if (!Number.isFinite(av) || !Number.isFinite(bv)) {
+            matched = Object.is(av, bv);
+          } else if (Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
             matched = false;
           }
         }
@@ -970,7 +1015,7 @@ export async function verifyExportIntegrity(
   invariantChecks.push({
     name: 'Per-Tensor SHA-256 Untouched Integrity',
     passed: shaPassed,
-    detail: sameFormat
+    detail: !modifiedIntegrityPassed ? 'A tensor payload is missing or differs from the intended edit.' : sameFormat
       ? `${verifiedUntouchedCount}/${untouchedTensorCount} untouched tensors byte-identical (full 256-bit SHA-256).`
       : `Cross-format export to ${targetFormat.toUpperCase()} verified (${verifiedUntouchedCount}/${untouchedTensorCount} untouched tensors parity-verified).`,
   });
@@ -991,8 +1036,8 @@ export async function verifyExportIntegrity(
 
 /**
  * Zero-RAM streaming integrity verifier for multi-GB GGUF & SafeTensors exports.
- * Re-parses ONLY the exported header via ByteSliceSource and SHA-256 checks all modified
- * tensors plus sampled slices of untouched tensors without loading gigabytes into RAM.
+ * Verifies all descriptors, compares supplied literal edits in bounded slices and
+ * samples untouched tensors. Passthrough data does not need full hydration.
  */
 export async function verifyStreamingExportIntegrity(
   originalModel: UnifiedModel,
@@ -1003,6 +1048,7 @@ export async function verifyStreamingExportIntegrity(
   hasNonFinite: boolean,
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
+  intendedEdits?: ReadonlyMap<string, {offset:number,bytes:Uint8Array}[]>,
 ): Promise<VerificationReport> {
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
@@ -1080,6 +1126,7 @@ export async function verifyStreamingExportIntegrity(
     }
   }
 
+  invariantChecks.push(verifyTensorInventory(originalModel.tensors,reparsed,originalModel.format===targetFormat,promotedTensorNames));
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
   const tensorDigests: VerificationReport['tensorDigests'] = [];
   const untouchedTensors = originalModel.tensors.filter(
@@ -1138,6 +1185,32 @@ export async function verifyStreamingExportIntegrity(
       sha256Before: beforeHash,
       sha256After: afterHash,
     });
+  }
+
+  // Head/tail sampling cannot see an expert patch in the middle of a large tensor.
+  if (intendedEdits) {
+    let checked = 0;
+    let failure: string | undefined;
+    spans: for (const [name,edits] of intendedEdits) {
+      const exp = reparsedMap.get(name);
+      for (const {offset,bytes} of edits) {
+        if (!exp || !Number.isSafeInteger(offset) || offset<0 || offset+bytes.length>exp.byteLength) {
+          failure = name;
+          break spans;
+        }
+        for (let start=0; start<bytes.length; start+=1024*1024) {
+          const chunk = bytes.subarray(start,start+1024*1024);
+          const pos = exp.byteOffset+offset+start;
+          if (!equalBytes(chunk,await exportedSource.readSlice(pos,pos+chunk.length))) {
+            failure = name;
+            break spans;
+          }
+          checked+=chunk.length;
+        }
+      }
+    }
+    invariantChecks.push({name:'Edited byte ranges',passed:failure===undefined,
+      detail:failure===undefined ? checked+' literal edit bytes verified.' : 'Changed or missing edit in '+failure});
   }
 
   // Record all modified / promoted tensors with byteLength validation
