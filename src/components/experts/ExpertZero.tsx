@@ -1,11 +1,13 @@
-import {readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../../engines/experts/reportChecks';
+import fullTrial from '../../data/full-model.json';
+import energy from '../../data/expert-zero/energy.json';
+import {readFullTrial, readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../../engines/experts/reportChecks';
 import {useRef, useState, type RefObject} from 'react';
-import channelMix from '../../data/expert-zero/channel-mix.json';
-import deepseek from '../../data/expert-zero/deepseek.json';
-import kimi from '../../data/expert-zero/kimi.json';
-import inkling from '../../data/expert-zero/inkling.json';
-import qwen4 from '../../data/expert-zero/qwen4.json';
-import slot0 from '../../data/expert-zero/slot0.json';
+import channelMix from '../../data/expert-zero/channel-mix.json?url';
+import deepseek from '../../data/expert-zero/deepseek.json?url';
+import kimi from '../../data/expert-zero/kimi.json?url';
+import inkling from '../../data/expert-zero/inkling.json?url';
+import qwen4 from '../../data/expert-zero/qwen4.json?url';
+import slot0 from '../../data/expert-zero/slot0.json?url';
 
 const tile = 'rounded-xl border border-slate-700 bg-slate-900 p-4';
 const button = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800';
@@ -22,6 +24,8 @@ type Props = {
 
 function Comparison({report:r,label}:{report:Report,label:string}) {
   const mix=r.channelComparison;
+  const regression=mix&&((mix.candidate.drift??0)>(mix.previous.drift??0)||
+    (mix.candidate.routedError??0)>(mix.previous.routedError??0));
   const [metric,setMetric] = useState<keyof Metric>('relativeL2');
   const options = {relativeL2:'Output error · lower is closer',cosine:'Cosine · higher is closer',
     outputRms:'Output RMS · compare scale',p95RowRmse:'95th percentile error · lower is closer'};
@@ -53,13 +57,14 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
       {r.router?`Router hits ${r.router.beforeHits} → ${r.router.hits}. ${r.routerChanged?'One row adjusted.':'Router unchanged.'}`:'Router untested.'}</p>
     {mix&&<div className={tile+' mt-3'}>
       <strong className="text-teal-300">Channel mix · {mix.channels} of {mix.width} from Expert Zero</strong>
+      {regression&&<p className="text-amber-300">This result fails the current drift or routed error check.</p>}
       <p className="text-xs my-2">Compared with the best weight blend on the same held-out inputs. Lower is better.</p>
       <p>Donor error · {mix.previous.error.toFixed(4)} → {mix.candidate.error.toFixed(4)}</p>
       {mix.hits>0&&<p>Receiver drift · {percentDrift(mix.previous.drift!)} → {percentDrift(mix.candidate.drift!)} on {mix.hits} routed inputs</p>}
       {mix.previous.routedError!==undefined&&mix.candidate.routedError!==undefined&&<p>Routed donor error · {mix.previous.routedError.toFixed(4)} → {mix.candidate.routedError.toFixed(4)}</p>}
     </div>}
     {r.blocks.length?<p className="text-amber-300 mt-2">Implant blocked · {r.blocks.join(' · ')}</p>:
-      <p className="text-teal-200 mt-2">Experimental implant passed local checks.</p>}
+      !regression&&<p className="text-teal-200 mt-2">Experimental implant passed local checks.</p>}
     {!!r.blends?.length&&<details className="mt-2 text-xs">
       <summary className="cursor-pointer text-white">Training trials · {r.blends.length} candidates</summary>
       <p className="my-2">Each trial mixes the original and trained weights. Lower drift preserves more of the receiver’s response. Training error measures donor agreement.</p>
@@ -74,21 +79,28 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
 }
 
 export default function ExpertZero({source,layer,expert,slot,worker,valid,run,cancel}:Props) {
+  const [trial,setTrial]=useState(fullTrial);
   const [steps,setSteps]=useState('32');
+  const [expanded,setExpanded]=useState(false);
   const [search,setSearch]=useState(false);
   const [tune,setTune]=useState(false);
-  const [show,setShow]=useState<{report:Report,label:string,job?:string}>({report:deepseek,label:'Recorded run · DeepSeek'});
+  const [show,setShow]=useState<{report:Report,label:string,job?:string}>({report:energy,label:'Energy-ranked DeepSeek'});
   const latest=useRef<typeof show|null>(null);
   const file=useRef<HTMLInputElement>(null);
   const ok=valid && /^\d+$/.test(steps) && +steps>=1 && +steps<=128;
   const skill=source==='kimi'?'three-d':'reasoning';
-  const command=`expert-zero --source ${source} --layer ${layer} --expert ${expert} --slot ${slot} --steps ${+steps} --skill ${skill} --compare-refit${search?' --search-blends':''}${tune?' --tune-router':''} --out zero-${source}-${layer}-${expert}-${slot}`;
+  const command=`expert-zero --source ${source} --layer ${layer} --expert ${expert} --slot ${slot} --steps ${+steps} --skill ${skill} --compare-refit${expanded?' --expanded':''}${search?' --search-blends':''}${tune?' --tune-router':''} --out zero-${source}-${layer}-${expert}-${slot}`;
+  async function example(name:string,url:string){
+    const response=await fetch(url);
+    if(!response.ok) throw Error('Could not load the saved comparison.');
+    setShow({report:validate(await response.json()),label:'Recorded run · '+name});
+  }
   async function train(){
     const controller=new AbortController();
     cancel.current=controller;
     const res=await fetch('/api/translation',{method:'POST',signal:controller.signal,
       headers:{'Content-Type':'application/json','X-WeightLab':'translate'},
-      body:JSON.stringify({source,layer,expert,slot,skill,targetLayer:0,steps:+steps,tuneRouter:tune,search,method:'expert-zero'})});
+      body:JSON.stringify({source,layer,expert,slot,skill,targetLayer:0,steps:+steps,tuneRouter:tune,expanded,search,method:'expert-zero'})});
     const result=await res.json();
     if(!res.ok) throw Error(result.error);
     latest.current={report:validate(result.report),label:'Your run',job:'/api/translation/'+result.id+'/'};
@@ -100,12 +112,15 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
         type="number" min="1" max="128" value={steps} onChange={e=>setSteps(e.target.value)}/></label>
       <label><input type="checkbox" checked={tune} onChange={e=>setTune(e.target.checked)}/> Try adjusting one router row</label>
     </div>
+    <label className="block"><input type="checkbox" checked={expanded} onChange={e=>setExpanded(e.target.checked)}/> Train on 6,144 inputs
+      <span className="block text-xs mt-1">Adds 2,048 training tokens and keeps the same 2,048 test tokens. Uses more memory and time.</span>
+    </label>
     <label className="block"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Compare weight blends and channel mixes
       <span className="block text-xs mt-1">Tests six blends, then tries replacing the least active receiver channels. Held-out inputs can still block export.</span>
     </label>
     {!ok && <p role="alert" className="text-amber-300">Check the donor layer, expert, receiver slot and step count (1–128).</p>}
     <p className="text-xs">Automatic training streams the selected weights and Qwen4 layer 0 inputs. Other layers need a local capture. The slot is yours to choose.</p>
-    {worker?<button disabled={!ok} className={primary} onClick={()=>run('Streaming, training and replaying 6,144 inputs…',train)}>Train Expert Zero</button>:
+    {worker?<button disabled={!ok} className={primary} onClick={()=>run(`Streaming, training and replaying ${expanded?'8,192':'6,144'} inputs…`,train)}>Train Expert Zero</button>:
       <div className={tile}>
         <a className="text-white underline" href="https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/EXPERT-ZERO.md" target="_blank" rel="noreferrer">Install the local CPU trainer</a>
         <p className="my-2 text-xs">Run this command, then open comparison.json. The hosted app only reads reports.</p>
@@ -121,10 +136,30 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
           setShow({report:validate(JSON.parse(await selected.text())),label:'Local report'});
         });
       }}/>
-      {([['Channel mix',channelMix],['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,report])=>
-        <button className={button} key={name} onClick={()=>setShow({report,label:'Recorded run · '+name})}>{name}</button>)}
+      <button className={button} onClick={()=>setShow({report:energy,label:'Energy-ranked DeepSeek'})}>Energy-ranked DeepSeek</button>
+      {([['Earlier channel mix',channelMix],['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,url])=>
+        <button className={button} key={name} onClick={()=>run('Checking saved report…',()=>example(name,url))}>{name}</button>)}
     </div>
     <Comparison {...show}/>
+    <details className={tile}>
+      <summary className="cursor-pointer text-white">Full-model trial · separate BF16 experiment</summary>
+      <p className="mt-2 text-xs">{trial===fullTrial?'Qwen2.5-0.5B with OLMoE expert 0':trial.modelType+' · imported trial'} · {trial.layers} layers</p>
+      <p className="text-xs">Temporarily edited 512 dense channels in layer {trial.layer}. This test has no MoE router and does not validate the Qwen4 implant above.</p>
+      <p className="mt-2">Correct · {trial.before.correct} → {trial.after.correct} of {trial.after.count}</p>
+      <p>Confident errors · {trial.before.confidentErrors} → {trial.after.confidentErrors}</p>
+      <p>Brier loss · {trial.before.brier.toFixed(4)} → {trial.after.brier.toFixed(4)} (lower is better)</p>
+      <p>{trial.changed} of {trial.generations} continuations changed. Their quality is ungraded.</p>
+      <p className="my-2 text-amber-300">{trial.blocks.length?'Flagged · '+trial.blocks.join(' · '):'No regression detected on this sample.'} Original weights restored.</p>
+      <label className="text-xs">Open full-model.json
+        <input type="file" className="block w-full" accept="application/json" onChange={e=>{
+          const f=e.target.files?.[0]; e.target.value='';
+          if(f) void run('Checking full-model trial…',async()=>{
+            if(f.size>1024*1024) throw Error('Report must be smaller than 1 MiB.');
+            setTrial(readFullTrial(JSON.parse(await f.text())));
+          });
+        }}/>
+      </label>
+    </details>
     {show.job && <>
       <p className="text-xs">Save files within 15 minutes. Only a .moeimplant can be applied to a checkpoint copy.</p>
       <div className="flex gap-2 flex-wrap">{['comparison.json','expert-zero.safetensors','expert-zero.moex','simulation.json','source.moex',
