@@ -26,7 +26,7 @@ The 24 entries below are capabilities. They share a competitive classifier, a qu
 | 11. Router geometry | Highlight near-duplicate pairs involving protected slots and expose active zero-norm rows | Health panel and API |
 | 12. Router audition | Compare four step sizes for ridge and neural proposals on labelled replay | Python simulator only. The separate native C++ audition remains unchanged |
 | 13. Simulation | Refit distilled students and replay the selected packed result | Python worker |
-| 14. Stabilization | Compare output refitting and two [channel mixes](EXPERT-ZERO.md#how-the-fixed-width-channel-mix-works) against six blends. Reject increased routed training drift | Python worker |
+| 14. Stabilization | Compare output refitting and two [channel mixes](EXPERT-ZERO.md#how-the-fixed-width-channel-mix-works) against six blends. Reject increased routed training or held-out drift | Python worker |
 | 15. Benchmark | Optionally prioritize failures using separate reviewed calibration cases. Scores and alarms remain independent | Worker and report viewer |
 | 16. Factuality | Learn error risk from pooled layer activations and logit margin | Worker and report viewer |
 | 17. Neural readout | Compute integrated gradients for centered class logits and compare with shuffled labels | Python |
@@ -53,6 +53,12 @@ The 24 entries below are capabilities. They share a competitive classifier, a qu
 [Calibration experiments](../src/engines/neural/calibration.ts) recheck the ordered case and route digests with `activationWeights`. Training weights range from 1 to 2. `alignedTransport` requires explicit widths. `quantizationAudit` expects one 64-value weight block and aligned activations with at least 32 held-out rows. The returned errors do not authorize format conversion. These functions are opt-in research APIs.
 
 [Regression tests](../tests/browser/integration/neural.test.ts) use the [Qwen4 token IDs](../tests/fixtures/qwen4-routes.json). The little-endian float32 fixture contains the first 64 layer-zero input coordinates for each of 128 corresponding rows, then the first 64 entries of router row 64. The pinned RadixArk/Qwen4-35B-A3B-NVFP4 source is Apache-2.0. The extracted slice is decoded to float32 for the tests. The solver test uses empirical co-selection to check indexing only. Production HOPE requires its own measured interaction matrix.
+
+## Updated experiments
+
+- [Expert Zero](EXPERT-ZERO.md#training-coverage-and-packing) selects complete donor neuron pairs on calibration inputs, covers more training rows and searches adjacent NVFP4 scales. The [full-model trial](EXPERT-ZERO.md#full-model-trial) executes a separate dense edit through all 24 Qwen2.5 layers.
+- HOPE scans for improving one-for-one swaps until stable or until a layer-sized scan budget expires. The UI reports stability separately from convergence of the continuous relaxation. Local stability makes no global optimality claim.
+- Narrowing Procrustes starts at the cross-covariance polar factor. Bounded projected descent on column-orthonormal maps accepts only lower paired residuals. Large problems can exhaust the compute budget before any refinement. Widening retains the closed form.
 
 ## Next validation
 
