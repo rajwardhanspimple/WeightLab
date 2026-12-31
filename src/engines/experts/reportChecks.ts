@@ -109,14 +109,17 @@ export function readSimulationReport(r:SimulationReport): SimulationReport {
   return r;
 }
 
-export type Slot = {profile:string,repo?:string,layer:number,slot:number};
+export type Slot = {inner?:number,profile:string,repo?:string,layer:number,slot:number};
 export type Metric = {cosine:number,relativeL2:number,outputRms:number,p95RowRmse:number};
+type MeasuredOutput = {error:number;drift?:number;routedError?:number};
+type ChannelComparison = {channels:number;width:number;hits:number;previous:MeasuredOutput;candidate:MeasuredOutput};
 export type ExpertReport = {
+  channelComparison?:ChannelComparison;
   schema:string,source:Slot,target:Slot,trainRows:number,holdoutRows:number,steps:number,
   comparison:Record<string,Metric>,blocks:string[],router?:Routing,
   replayScore?:number|null,stabilized?:Output|null,implantId?:string|null,
   status:string,routerChanged:boolean,kind:string,
-  blends?:{blend:number,relativeDrift:number,refinement?:{changedRows:number},donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
+  blends?:{blend:number,channels?:number,allTrainingError?:number,previousTrainingError?:number,relativeDrift:number,refinement?:{changedRows:number},donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
 };
 export function readExpertReport(r:ExpertReport):ExpertReport {
   const validSlot=(s:Slot)=>s && typeof s.profile==='string' && (!s.repo||typeof s.repo==='string')
@@ -128,6 +131,10 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
     || (r.router!==undefined ? !validReplay(r as ExpertReport & ReplayFields) : r.routerChanged || r.target.profile==='qwen4')
     || (r.blends!==undefined && (!Array.isArray(r.blends)||r.blends.length>16||!r.blends.every(b=>
       unit(b?.blend)&&positiveOrZero(b.relativeDrift)&&
+      (b.channels===undefined||(natural(b.channels)&&b.channels>0&&r.target.inner!==undefined&&
+        [Math.floor(r.target.inner/4),Math.floor(r.target.inner/8)].includes(b.channels)&&
+        near(b.blend,b.channels/r.target.inner)&&positiveOrZero(b.allTrainingError!)&&
+        positiveOrZero(b.previousTrainingError!)&&(!b.selected||b.allTrainingError!<b.previousTrainingError!)))&&
       (b.selected===undefined||typeof b.selected==='boolean')&&
       (!b.selected||b.blocks?.length===0)&&
       (b.trainingError===undefined||positiveOrZero(b.trainingError))&&
@@ -142,6 +149,17 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
     })) throw Error('Select a complete Expert Zero comparison.json report.');
   const candidates = r.blends?.filter(b=>b.selected!==undefined) ?? [];
   const chosen = candidates.filter(b=>b.selected);
+  const c=r.channelComparison;
+  if(c!==undefined || chosen[0]?.channels!==undefined) {
+    if(!c||!natural(c.width)||c.width!==r.target.inner||!natural(c.channels)||
+      c.channels!==chosen[0]?.channels||!natural(c.hits)||c.hits!==(r.router?.hits??r.holdoutRows)||
+      ![c.previous,c.candidate].every(p=>p&&positiveOrZero(p.error)&&(!c.hits||positiveOrZero(p.drift!))&&
+        (p.routedError===undefined||positiveOrZero(p.routedError)))||
+      !near(c.candidate.error,r.comparison.stabilized?.relativeL2)||
+      (c.hits&&(!r.stabilized||!near(c.candidate.drift!,r.stabilized.relativeDrift)))||
+      (!r.blocks.length&&c.candidate.error>=c.previous.error))
+      throw Error('The selected channel mix conflicts with its held-out comparison.');
+  }
   if (chosen.length>1 || (!r.blocks.length && ((candidates.length && !chosen.length) ||
       ['expertZero','stabilized'].some(k=>r.comparison[k].relativeL2>=r.comparison.original.relativeL2)))) {
     throw Error('The Expert Zero decision conflicts with its reported measurements.');

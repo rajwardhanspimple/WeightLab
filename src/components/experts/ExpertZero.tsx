@@ -1,5 +1,6 @@
 import {readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../../engines/experts/reportChecks';
 import {useRef, useState, type RefObject} from 'react';
+import channelMix from '../../data/expert-zero/channel-mix.json';
 import deepseek from '../../data/expert-zero/deepseek.json';
 import kimi from '../../data/expert-zero/kimi.json';
 import inkling from '../../data/expert-zero/inkling.json';
@@ -9,6 +10,7 @@ import slot0 from '../../data/expert-zero/slot0.json';
 const tile = 'rounded-xl border border-slate-700 bg-slate-900 p-4';
 const button = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800';
 const primary = 'rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-[#07090E] hover:brightness-125 disabled:opacity-50';
+const percentDrift=(x:number)=>(100*x).toFixed(1)+"%";
 const rows = [
   ['donor','Mapped donor','#93c5fd'], ['original','Original receiver','#b7a9ff'],
   ['refit','Fast refit','#93c5fd'], ['beforeRefinement','Before output refit','#94a3b8'], ['expertZero','Expert Zero','#5eead4'], ['stabilized','Stabilized blend','#facc87']
@@ -19,6 +21,7 @@ type Props = {
 };
 
 function Comparison({report:r,label}:{report:Report,label:string}) {
+  const mix=r.channelComparison;
   const [metric,setMetric] = useState<keyof Metric>('relativeL2');
   const options = {relativeL2:'Output error · lower is closer',cosine:'Cosine · higher is closer',
     outputRms:'Output RMS · compare scale',p95RowRmse:'95th percentile error · lower is closer'};
@@ -48,13 +51,20 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
     })}
     <p className="text-xs mt-3">{r.kind==='paired'?'Paired activations':'Mapped donor proxy'} · {metric==='cosine'?'Scale −1 to +1. ':''}
       {r.router?`Router hits ${r.router.beforeHits} → ${r.router.hits}. ${r.routerChanged?'One row adjusted.':'Router unchanged.'}`:'Router untested.'}</p>
+    {mix&&<div className={tile+' mt-3'}>
+      <strong className="text-teal-300">Channel mix · {mix.channels} of {mix.width} from Expert Zero</strong>
+      <p className="text-xs my-2">Compared with the best weight blend on the same held-out inputs. Lower is better.</p>
+      <p>Donor error · {mix.previous.error.toFixed(4)} → {mix.candidate.error.toFixed(4)}</p>
+      {mix.hits>0&&<p>Receiver drift · {percentDrift(mix.previous.drift!)} → {percentDrift(mix.candidate.drift!)} on {mix.hits} routed inputs</p>}
+      {mix.previous.routedError!==undefined&&mix.candidate.routedError!==undefined&&<p>Routed donor error · {mix.previous.routedError.toFixed(4)} → {mix.candidate.routedError.toFixed(4)}</p>}
+    </div>}
     {r.blocks.length?<p className="text-amber-300 mt-2">Implant blocked · {r.blocks.join(' · ')}</p>:
       <p className="text-teal-200 mt-2">Experimental implant passed local checks.</p>}
     {!!r.blends?.length&&<details className="mt-2 text-xs">
-      <summary className="cursor-pointer text-white">Training trials · {r.blends.length} blends</summary>
+      <summary className="cursor-pointer text-white">Training trials · {r.blends.length} candidates</summary>
       <p className="my-2">Each trial mixes the original and trained weights. Lower drift preserves more of the receiver’s response. Training error measures donor agreement.</p>
       {r.blends.map((b,index)=><p className="mt-1" key={index}>
-        {Math.round(b.blend*1000)/10}% blend{b.refinement?' + output refit':''} · {(b.relativeDrift*100).toFixed(1)}% drift
+        {b.channels?b.channels+' student channels':Math.round(b.blend*1000)/10+'% blend'}{b.refinement?' + output refit':''} · {(b.relativeDrift*100).toFixed(1)}% drift
         {b.donorShare!==undefined&&<> · {Math.round(b.donorShare*100)}% donor target · {b.trainingError?.toFixed(3)} error</>}
         {b.selected&&<strong className="text-teal-300"> · selected for replay</strong>}
         {!!b.blocks?.length&&<span className="text-amber-300"> · {b.blocks.join(', ')}</span>}</p>)}
@@ -90,8 +100,8 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
         type="number" min="1" max="128" value={steps} onChange={e=>setSteps(e.target.value)}/></label>
       <label><input type="checkbox" checked={tune} onChange={e=>setTune(e.target.checked)}/> Try adjusting one router row</label>
     </div>
-    <label className="block"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Search six blends and refit the best on training inputs
-      <span className="block text-xs mt-1">Tries two weight mixes and three donor targets. Closer donor agreement can increase drift. Held-out inputs can still block export.</span>
+    <label className="block"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Compare weight blends and channel mixes
+      <span className="block text-xs mt-1">Tests six blends, then tries replacing the least active receiver channels. Held-out inputs can still block export.</span>
     </label>
     {!ok && <p role="alert" className="text-amber-300">Check the donor layer, expert, receiver slot and step count (1–128).</p>}
     <p className="text-xs">Automatic training streams the selected weights and Qwen4 layer 0 inputs. Other layers need a local capture. The slot is yours to choose.</p>
@@ -111,7 +121,7 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
           setShow({report:validate(JSON.parse(await selected.text())),label:'Local report'});
         });
       }}/>
-      {([['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,report])=>
+      {([['Channel mix',channelMix],['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,report])=>
         <button className={button} key={name} onClick={()=>setShow({report,label:'Recorded run · '+name})}>{name}</button>)}
     </div>
     <Comparison {...show}/>

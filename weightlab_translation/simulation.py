@@ -224,9 +224,9 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)
     blocked = route_blocks(train_stats)
-    accepted, attempts = None, []
+    accepted, attempts, control = None, [], {}
     if not blocked:
-        accepted, attempts = stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, search=search)
+        accepted, attempts = stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, search=search, control=control)
         if accepted is None:
             blocked.append("no safe training blend")
     # Held-out results can veto a proposal. Never search again on those rows.
@@ -243,6 +243,11 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
              for i in np.argsort(-magnitude)[:5] if magnitude[i] > 0]
     hits = (initial[:split] > 0).sum(0)
     alternatives = sorted(range(256), key=lambda i: abs(hits[i]-split*TOP/256))
+    from .channel_fusion import compare_control
+    comparison = compare_control(control, x[split:], mentor[split:] if mentor is not None else None,
+                                 ref, final, test_mask, t)
+    if comparison and comparison["candidate"]["error"] >= comparison["previous"]["error"]:
+        blocked.append("channel mix did not improve held-out donor agreement")
     result = dict(schema="weightlab.simulation/1", layer=t["layer"], slot=slot,
                   source=m["report"]["source"]["repo"], revision=t["revision"], skill=m["report"]["skill"],
                   baselineId=m["baselineId"], parentId=m["candidateId"], sourceId=m["report"]["sourceId"],
@@ -260,6 +265,8 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
                   largestSlotChanges=worst, blocks=list(dict.fromkeys(blocked)),
                   status="blocked" if blocked else "experimental",
                   replayScore=replay_score(rt, stats) if accepted else None, modelScore=None)
+    if comparison:
+        result["channelComparison"] = comparison
     # Diagnostics only. Never feed held-out associations back into route tuning or blend selection.
     if labels is not None and all(min(sum(v), len(v)-sum(v)) >= 32 for v in (train_labels, test_labels)):
         from .identification import identify
@@ -277,7 +284,7 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     return result, accepted, final_gate, final
 
 
-def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, *, search=False):
+def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mask, *, search=False, control=None):
     attempts = []
     accepted = None
     train_inputs = x[:split][train_mask]
@@ -350,6 +357,31 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
             trial = dict(winner, **stats, refinement=update, trainingError=loss, blocks=blocks)
             attempts.append(trial)
             if not blocks and loss < best:
-                winner, accepted = trial, refined
+                best, winner, accepted = loss, trial, refined
+        # Keep a fixed incumbent. Candidate iteration order must never loosen the drift cap.
+        from .channel_fusion import channel_candidates
+        incumbent, control_weights = winner, accepted
+        teacher = mentor[:split]
+        current = forward(x[:split], decode(t, accepted))
+        full_error = relative(current, teacher)
+        for packed, outputs, trial in channel_candidates(
+                t, original, receiver, proposal, x[:split], base[:split], teacher, train_mask, incumbent):
+            stats = expert_stats(base[:split], outputs, train_mask)
+            blocks = expert_blocks(stats)
+            loss = relative(outputs[train_mask], teacher[train_mask])
+            overall = relative(outputs, teacher)
+            if packed == original:
+                blocks.append("no change")
+            if stats["relativeDrift"] > incumbent["relativeDrift"]:
+                blocks.append("channel mix increased routed training drift")
+            if overall >= full_error:
+                blocks.append("no overall training improvement")
+            trial.update(**stats, trainingError=loss, allTrainingError=overall,
+                         previousTrainingError=full_error, blocks=blocks)
+            attempts.append(trial)
+            if not blocks and loss < best:
+                best, winner, accepted = loss, trial, packed
+        if control is not None and "channels" in winner:
+            control.update(packed=control_weights, channels=winner["channels"])
         winner["selected"] = True
     return accepted, attempts

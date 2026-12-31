@@ -26,7 +26,7 @@ The 24 entries below are capabilities. They share a competitive classifier, a qu
 | 11. Router geometry | Highlight near-duplicate pairs involving protected slots and expose active zero-norm rows | Health panel and API |
 | 12. Router audition | Compare four step sizes for ridge and neural proposals on labelled replay | Python simulator only. The separate native C++ audition remains unchanged |
 | 13. Simulation | Refit distilled students and replay the selected packed result | Python worker |
-| 14. Stabilization | Test one extra refit of the best of six blends when it changes rows. Reject increased routed training drift | Python worker |
+| 14. Stabilization | Compare output refitting and two [channel mixes](EXPERT-ZERO.md#how-the-fixed-width-channel-mix-works) against six blends. Reject increased routed training drift | Python worker |
 | 15. Benchmark | Optionally prioritize failures using separate reviewed calibration cases. Scores and alarms remain independent | Worker and report viewer |
 | 16. Factuality | Learn error risk from pooled layer activations and logit margin | Worker and report viewer |
 | 17. Neural readout | Compute integrated gradients for centered class logits and compare with shuffled labels | Python |

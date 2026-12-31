@@ -125,15 +125,16 @@ def subjects(work, reports):
 
 def experts(work, reports):
     summary("## Expert Zero · Qwen4 layer 0\n\n"
-            "Each comparison uses 4,096 training and 2,048 disjoint test inputs. Relative L2 against the "
+            "Each comparison uses 4,096 training inputs and 2,048 or 4,096 disjoint test inputs. Relative L2 against the "
             "mapped donor, lower is better. This measures isolated expert agreement and routing, not task quality.\n\n"
-            "The six-blend search chooses only on routed training inputs. "
-            "Fresh uses token IDs 6144–8191 rather than 4096–6143 for the holdout.\n\n"
-            "| Source | Slot | Original | Fast refit | Before output refit | Expert Zero | Stabilized | Drift | Hits | Replay /100 | Decision |\n"
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+            "The six blends, output refit and channel candidates use training data only. "
+            "Test IDs are 4096–6143, fresh uses 6144–8191 and audit uses 8192–12287.\n\n"
+            "| Source | Slot | Original | Fast refit | Before output refit | Expert Zero | Previous blend | Stabilized | Drift | Hits | Replay /100 | Decision |\n"
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
     trials = [("deepseek", 6, 0, 174), ("inkling", 6, 0, 174), ("qwen4", 0, 58, 174),
               ("kimi", 1, 0, 174), ("low-traffic", 6, 0, 0), ("fresh", 6, 0, 174)]
-    # Stream the shared prefix once. Both sets use identical training rows in identical order.
+    # Repeat all four trials with previously unused token IDs. Reuse donor archives.
+    trials += [("audit-"+name, layer, expert, slot) for name, layer, expert, slot in trials[:4]]
     initial, _, _, target, _ = resolve(options(["--source", "deepseek", "--slot", "174", "--prepare"]))
     first = dict(target=target, baselineId=initial["baselineId"])
     probe(first, work/"prefix", 8192)
@@ -146,12 +147,20 @@ def experts(work, reports):
 
     subset(first, work/"shared", 4096)
     subset(first, work/"unseen", 6144)
+    probe(first, work/"window", 4096, start_token=8192)
+    window, extra, extra_gate = read_capture(work/"window", first)
+    require(extra_gate == gate and not set(meta["sampleIds"]).intersection(window["sampleIds"]),
+            "Audit must use the same gate and unseen token IDs")
+    digest = sha(canonical([meta["prefixSha256"], window["prefixSha256"]]))
+    capture(work/"audit", first, np.vstack((x[:4096], extra)), gate,
+            meta["sampleIds"][:4096]+window["sampleIds"], 4096, kind=meta["kind"], digest=digest)
     for key, layer, expert, slot in trials:
         started = time.monotonic()
-        name = "deepseek" if key in ("low-traffic", "fresh") else key
+        audit = key.startswith("audit-")
+        name = "deepseek" if key in ("low-traffic", "fresh") else key.removeprefix("audit-")
         folder = work/key
         argv = ["--out", str(folder), "--slot", str(slot), "--compare-refit", "--search-blends"]
-        inputs = work/"unseen" if key == "fresh" else work/"shared"
+        inputs = work/("audit" if audit else "unseen" if key == "fresh" else "shared")
         if key != name:
             argv += ["--source", str(work/name/"source.moex")]
         else:
@@ -164,13 +173,13 @@ def experts(work, reports):
             inputs = work/"control"
             subset(dict(target=target, baselineId=selection["baselineId"]), inputs, 4096)
         result = run(options(argv+["--inputs", str(inputs)]))
-        if key == "fresh":
-            ref = read_json(reports/"deepseek.json")
+        if key == "fresh" or audit:
+            ref = read_json(reports/(name+".json"))
             require(result["captureSha256"] != ref["captureSha256"] and result["studentId"] == ref["studentId"]
                     and result["blends"] == ref["blends"], "Holdout affected training or candidate selection")
             if not result["blocks"] and not ref["blocks"]:
                 require(result["implantId"] == ref["implantId"], "Holdout changed the implant")
-        require(result["trainRows"] == 4096 and result["holdoutRows"] == 2048
+        require(result["trainRows"] == 4096 and result["holdoutRows"] == (4096 if audit else 2048)
                 and result["modelScore"] is None and result["source"]["profile"] == name
                 and result["source"]["layer"] == layer and result["source"]["slot"] == expert
                 and result["target"]["slot"] == slot, "Wrong replay scope")
@@ -189,8 +198,19 @@ def experts(work, reports):
                     "Unverified implant or worse than original")
         result["elapsedSeconds"] = round(time.monotonic()-started, 2)
         (reports/(key+".json")).write_bytes(canonical(result))
+        comparison = result.get("channelComparison")
+        if comparison:
+            require(comparison["candidate"]["error"] == c["stabilized"]["relativeL2"]
+                    and comparison["hits"] == router["hits"]
+                    and any(b["selected"] and b.get("channels")==comparison["channels"] for b in result["blends"]),
+                    "Inconsistent channel comparison")
+            if not result["blocks"]:
+                require(comparison["candidate"]["error"] < comparison["previous"]["error"],
+                        "Channel candidate failed its holdout control")
+        previous = f"{comparison['previous']['error']:.4f}" if comparison else "—"
         metrics = " | ".join(f"{c[k]['relativeL2']:.4f}" if k in c else "—"
-                             for k in ("original", "refit", "beforeRefinement", "expertZero", "stabilized"))
+                             for k in ("original", "refit", "beforeRefinement", "expertZero"))
+        metrics += f" | {previous} | " + (f"{c['stabilized']['relativeL2']:.4f}" if "stabilized" in c else "—")
         decision = ", ".join(result["blocks"]) or "Experimental"
         drift = f"{result['stabilized']['relativeDrift']:.4f}" if result["stabilized"] else "—"
         summary(f"| {key} L{layer} E{expert} | {slot} | {metrics} | {drift} | {router['beforeHits']} → "

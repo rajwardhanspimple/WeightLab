@@ -4998,8 +4998,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 4143,
-        "sha": "b8b5fe919ec10f9c42c1182f035b1525b3472073"
+        "size": 4146,
+        "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
       }
     },
     {
@@ -11336,8 +11336,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 4143,
-          "sha": "b8b5fe919ec10f9c42c1182f035b1525b3472073"
+          "size": 4146,
+          "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
         }
       ]
     },
@@ -15210,32 +15210,32 @@
     {
       "path": "weightlab_translation/probe.py",
       "mode": "100644",
-      "size": 6621,
-      "sha": "ffb4c6a8d2f26fcd15ae7a5b3904b6262b6de0ca"
+      "size": 6817,
+      "sha": "90f5083d13b3d86dd793450a46e1ae8a8e65e465"
     },
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 18383,
-      "sha": "3e3b1e8573b571f6ca1e3ed577491d43384f3361"
+      "size": 20376,
+      "sha": "e57a9a8f0a617f71f2e4e4fb07e5da529ac11095"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 10830,
-      "sha": "4daea84217a0a44c71a915f0f88d78b5bda909da"
+      "size": 13245,
+      "sha": "5b6366cf67ccbb6525588ea7b4643548b4322b21"
     },
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 4310,
-      "sha": "03872f6768805aa2e63b18156e0bfa1265e2d305"
+      "size": 6012,
+      "sha": "cd87db42be1627757417358e87982f1a07175c9e"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 9151,
-      "sha": "2bc4accc0d0ddea50c74dc498aa7ac5cfb5dd153"
+      "size": 10075,
+      "sha": "2708045623adefd7cfd19979b6a02d0007fe4771"
     },
     {
       "path": "src/data/expert-zero/deepseek.json",
@@ -15258,8 +15258,8 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 12626,
-      "sha": "04cd3aa8744396d57832bc7330bc029c2cdb8d5b"
+      "size": 13260,
+      "sha": "bf02ea0f2cc1e32366337ce4168ef2c7249388b4"
     },
     {
       "path": "weightlab_translation/selection.py",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 12274,
-      "sha": "50d699b892d2bc120967de5b24666de48e1b4422"
+      "size": 13838,
+      "sha": "c098af9b056563d9969cb342ae35ec8fde502796"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -15348,8 +15348,8 @@
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 9238,
-      "sha": "a8fe8da51a510cb4e666ce3c89382d883687c45d"
+      "size": 10698,
+      "sha": "4c75c2803164b951526b6dfed3d3a38322ac03dc"
     },
     {
       "path": "tests/browser/formats/precision.test.ts",
@@ -15360,8 +15360,8 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 2466,
-      "sha": "284ac8daecd4a7c6c3f0e17fe2db79488f9a708d"
+      "size": 3158,
+      "sha": "414bbe4f98afde2c5828883bbf28026e2bc545a9"
     },
     {
       "path": "docs/EXPERT-MAP.md",
@@ -15372,8 +15372,8 @@
     {
       "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 7966,
-      "sha": "8a6f0a81873fdda5debe84e745d989fc24455d78"
+      "size": 8020,
+      "sha": "a7086e5389bcf7e50b75e89cd4b2dc94e457a6ee"
     },
     {
       "path": "src/components/experts/ExpertMapPanel.tsx",
@@ -15392,6 +15392,12 @@
       "mode": "100644",
       "size": 5820,
       "sha": "4f2f206dbae99b42babf9814b40f12880aec43ee"
+    },
+    {
+      "path": "src/data/expert-zero/channel-mix.json",
+      "mode": "100644",
+      "size": 8548,
+      "sha": "0ffcdef31bd2858e0c56bd221fafb7641333183e"
     },
     {
       "path": "src/engines/experts/expertMap.ts",
@@ -15446,6 +15452,12 @@
       "mode": "100644",
       "size": 9202,
       "sha": "ba85e082a963ca9c98a5641af76d9891c83010a7"
+    },
+    {
+      "path": "weightlab_translation/channel_fusion.py",
+      "mode": "100644",
+      "size": 4548,
+      "sha": "d4106046ef2b0aea9fa0ce3fb19304cc5fc784fd"
     },
     {
       "path": "weightlab_translation/identification.py",
