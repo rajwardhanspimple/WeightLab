@@ -25,8 +25,8 @@ writeFileSync(output + '/.nojekyll', '');
 
 // Sample a 16×16 patch of each layer-0 attention projection. Decode from
 // the Qwen excerpt, so the numbers match the precision seen in Explore.
-const { loadDemoModel } = await import('../src/core/demoModels.ts');
-const { decodeTensorBytesToFloat32 } = await import('../src/core/quantCodecs.ts');
+const { loadDemoModel } = await import('../src/data/demoModels.ts');
+const { decodeTensorBytesToFloat32 } = await import('../src/core/formats/quantCodecs.ts');
 const model = await loadDemoModel('qwen25_excerpt');
 const sample = ['q', 'k', 'v'].map((role) => {
   const tensor = model.tensors.find((t) => t.name === 'model.layers.0.self_attn.' + role + '_proj.weight');

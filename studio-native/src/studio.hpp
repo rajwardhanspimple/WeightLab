@@ -1,9 +1,9 @@
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <QtWidgets/QSlider>
 #pragma once
 #include "core.hpp"
-#include "catalog.hpp"
-#include "quant-lens.hpp"
+#include "catalog/catalog.hpp"
+#include "inspection/quant-lens.hpp"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QWidget>
