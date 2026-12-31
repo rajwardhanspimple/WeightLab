@@ -16,10 +16,10 @@ export const MAX_GRAD_FLOAT_LRU_BYTES = 64 * 1024 * 1024; // 64 MB bounded gradi
 export const MAX_COMPARE_FLOAT_LRU_BYTES = 64 * 1024 * 1024; // 64 MB bounded compare float LRU cache
 export const MAX_DONOR_MODEL_CACHE_ENTRIES = 2; // Bounded donor model cache entry cap
 
-const DEFAULT_STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024;
-const DEFAULT_MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024;
-const DEFAULT_MAX_HYDRATED_TENSOR_ELEMENTS = 32 * 1024 * 1024;
-const DEFAULT_WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
+export const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024;
+export const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024;
+export const MAX_HYDRATED_TENSOR_ELEMENTS = 32 * 1024 * 1024;
+export const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
 
 /**
  * Independent byte-bounded LRU cache. Keeps each store cache capped locally
@@ -48,30 +48,31 @@ export class ByteBoundedLruCache<V> {
   }
 
   get(key: string): V | undefined {
-    const val = this.map.get(key);
+    const m = this.map;
+    const val = m.get(key);
     if (val === undefined) return undefined;
-    // Refresh recency (MRU end)
-    this.map.delete(key);
-    this.map.set(key, val);
+    m.delete(key);
+    m.set(key, val);
     return val;
   }
 
   set(key: string, value: V, protectedKey?: string): void {
-    const existing = this.map.get(key);
+    const m = this.map;
+    const existing = m.get(key);
     if (existing !== undefined) {
       this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(existing));
-      this.map.delete(key);
+      m.delete(key);
     }
-    this.map.set(key, value);
+    m.set(key, value);
     this._totalBytes += this.sizeOf(value);
 
     let rotated = false;
-    while (this._totalBytes > this.maxBytes && this.map.size > 1) {
-      const oldestKey = this.map.keys().next().value as string;
-      const val = this.map.get(oldestKey)!;
-      this.map.delete(oldestKey);
+    while (this._totalBytes > this.maxBytes && m.size > 1) {
+      const oldestKey = m.keys().next().value as string;
+      const val = m.get(oldestKey)!;
+      m.delete(oldestKey);
       if (oldestKey === protectedKey && !rotated) {
-        this.map.set(oldestKey, val);
+        m.set(oldestKey, val);
         rotated = true;
         continue;
       }
@@ -91,9 +92,7 @@ export class ByteBoundedLruCache<V> {
 
   clear(): void {
     if (this.onEvict) {
-      for (const [key, value] of this.map.entries()) {
-        this.onEvict(key, value);
-      }
+      for (const [k, v] of this.map) this.onEvict(k, v);
     }
     this.map.clear();
     this._totalBytes = 0;
@@ -148,22 +147,23 @@ export async function loadTensorPreviewIntoCache(
   if (targetLen <= 0) return false;
 
   const head = await tensor.source.readSlice(tensor.byteOffset, tensor.byteOffset + targetLen);
-  const sampleElems = Math.min(tensor.elementCount, Math.max(64, spec.blockElements * 2));
-  const sampleFloats =
-    tensor.dtype === 'U8' || tensor.isRawOnly
-      ? new Float32Array(0)
-      : decodeTensorBytesToFloat32(head, tensor.dtype, sampleElems, 512);
-
-  let sumSq = 0;
-  let cnt = 0;
-  for (const v of sampleFloats) {
-    if (Number.isFinite(v)) {
-      sumSq += v * v;
-      cnt++;
-    }
-  }
   tensor.previewBytes = head;
-  if (cnt > 0) tensor.previewRms = Math.sqrt(sumSq / cnt);
+  if (tensor.dtype !== 'U8' && !tensor.isRawOnly) {
+    let sumSq = 0;
+    let cnt = 0;
+    for (const v of decodeTensorBytesToFloat32(
+      head,
+      tensor.dtype,
+      Math.min(tensor.elementCount, Math.max(64, spec.blockElements * 2)),
+      512,
+    )) {
+      if (Number.isFinite(v)) {
+        sumSq += v * v;
+        cnt++;
+      }
+    }
+    if (cnt > 0) tensor.previewRms = Math.sqrt(sumSq / cnt);
+  }
   cache.set(tensor.name, { bytes: head, tensor });
   return true;
 }
@@ -199,20 +199,13 @@ export function selectDemandPreviewTensorNames(
  */
 export async function loadGradientFileModel(
   file: File,
-  thresholdBytes = DEFAULT_STREAMING_THRESHOLD_BYTES,
+  thresholdBytes = STREAMING_THRESHOLD_BYTES,
   parseWmapFallback?: (buf: Uint8Array, name: string) => Promise<UnifiedModel>,
 ): Promise<UnifiedModel> {
   const fmt = await detectModelFormatFromFile(file);
-  if (fmt === 'gguf' && file.size > thresholdBytes) {
-    return parseGGUFStreaming(createFileByteSource(file), file.name);
+  if (file.size > thresholdBytes && (fmt === 'gguf' || fmt === 'safetensors')) {
+    return (fmt === 'gguf' ? parseGGUFStreaming : parseSafetensorsStreaming)(createFileByteSource(file), file.name);
   }
-  if (fmt === 'safetensors' && file.size > thresholdBytes) {
-    return parseSafetensorsStreaming(createFileByteSource(file), file.name);
-  }
-  if (fmt === 'unknown' || (fmt === 'wmap' && !parseWmapFallback) || fmt === 'moex') {
-    throw new Error(formatUnsupportedModelError(file.name));
-  }
-  const buf = new Uint8Array(await file.arrayBuffer());
   const parse =
     fmt === 'safetensors'
       ? parseSafetensors
@@ -222,8 +215,11 @@ export async function loadGradientFileModel(
           ? parseGGUF
           : fmt === 'onnx'
             ? parseONNX
-            : parseWmapFallback!;
-  return parse(buf, file.name);
+            : fmt === 'wmap'
+              ? parseWmapFallback
+              : undefined;
+  if (!parse) throw new Error(formatUnsupportedModelError(file.name));
+  return parse(new Uint8Array(await file.arrayBuffer()), file.name);
 }
 
 /**
@@ -232,9 +228,9 @@ export async function loadGradientFileModel(
  */
 export async function readDiskBackedTensorSlice(
   rec: TensorRecord,
-  maxBytes = DEFAULT_MAX_HYDRATED_TENSOR_BYTES,
-  maxElements = DEFAULT_MAX_HYDRATED_TENSOR_ELEMENTS,
-  windowBytes = DEFAULT_WINDOWED_HYDRATE_BYTES,
+  maxBytes = MAX_HYDRATED_TENSOR_BYTES,
+  maxElements = MAX_HYDRATED_TENSOR_ELEMENTS,
+  windowBytes = WINDOWED_HYDRATE_BYTES,
 ): Promise<{ bytes: Uint8Array; isWindowed: boolean }> {
   const blockBytes = Math.max(1, getDtypeSpecForName(rec.dtype).bytesPerBlock);
   const isWindowed = rec.byteLength > maxBytes || rec.elementCount > maxElements;

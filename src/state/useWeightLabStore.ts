@@ -32,9 +32,13 @@ import {
   MAX_COMPARE_FLOAT_LRU_BYTES,
   MAX_DONOR_MODEL_CACHE_ENTRIES,
   MAX_GRAD_FLOAT_LRU_BYTES,
+  MAX_HYDRATED_TENSOR_BYTES,
+  MAX_HYDRATED_TENSOR_ELEMENTS,
   MAX_PREVIEW_LRU_BYTES,
   readDiskBackedTensorSlice,
   selectDemandPreviewTensorNames,
+  STREAMING_THRESHOLD_BYTES,
+  WINDOWED_HYDRATE_BYTES,
 } from '../core/storeCaches';
 import type {
   ComparativeExpertProfileReport,
@@ -175,10 +179,6 @@ const readModelTensorSlice = (rec: TensorRecord, m: UnifiedModel, liveHfCap: num
   return readDiskBackedTensorSlice(rec, isLiveHf ? maxWindow : MAX_HYDRATED_TENSOR_BYTES, MAX_HYDRATED_TENSOR_ELEMENTS, maxWindow);
 };
 
-const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
-const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window
-const MAX_HYDRATED_TENSOR_ELEMENTS = 32 * 1024 * 1024; // Cap full decoded Float32 buffer at 128 MB (32M floats) so ultra-low-bit tensors never blow browser RAM
-const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
 const MAX_RAW_LRU_BYTES = 192 * 1024 * 1024; // Bounded 192 MB LRU cache for disk-backed raw bytes
 const MAX_FLOAT_LRU_BYTES = 256 * 1024 * 1024; // Bounded 256 MB LRU cache for decoded Float32Arrays
 
@@ -1029,37 +1029,38 @@ export function useWeightLabStore() {
     (tensorNames: string[]): (() => void) => {
       if (!model?.isDiskBacked || model.formatVersion === 'SafeTensors · Live HF') return () => {};
       const actSeq = activationSeqRef.current;
+      const inFlight = inFlightPreviewNamesRef.current;
+      const cache = previewLruCacheRef.current;
       const targets: TensorRecord[] = [];
       for (const name of new Set(tensorNames)) {
         const rec = modelTensorByName.get(name);
-        if (rec && !rec.previewBytes && !rec.rawBytes && rec.source && !inFlightPreviewNamesRef.current.has(name)) {
+        if (rec && !rec.previewBytes && !rec.rawBytes && rec.source && !inFlight.has(name)) {
           targets.push(rec);
         }
       }
-      if (targets.length === 0) return () => {};
+      if (!targets.length) return () => {};
 
       let cancelled = false;
       const isStale = () => cancelled || activationSeqRef.current !== actSeq;
-      const BATCH = 12;
       void (async () => {
-        for (let i = 0; i < targets.length; i += BATCH) {
+        for (let i = 0; i < targets.length; i += 12) {
           if (isStale()) return;
           let batchUpdated = false;
           await Promise.all(
-            targets.slice(i, i + BATCH).map(async (t) => {
-              if (isStale() || inFlightPreviewNamesRef.current.has(t.name)) return;
-              inFlightPreviewNamesRef.current.add(t.name);
+            targets.slice(i, i + 12).map(async (t) => {
+              if (isStale() || inFlight.has(t.name)) return;
+              inFlight.add(t.name);
               try {
-                const loaded = await loadTensorPreviewIntoCache(t, previewLruCacheRef.current);
+                const loaded = await loadTensorPreviewIntoCache(t, cache);
                 if (isStale()) {
-                  previewLruCacheRef.current.delete(t.name);
+                  cache.delete(t.name);
                   return;
                 }
                 if (loaded) batchUpdated = true;
               } catch {
                 // Ignore individual preview read error
               } finally {
-                inFlightPreviewNamesRef.current.delete(t.name);
+                inFlight.delete(t.name);
               }
             }),
           );
@@ -1630,19 +1631,16 @@ export function useWeightLabStore() {
   );
 
   // ---- Offline Gradients & Optimizer-State Workbench ----
-  const resetGradModel = useCallback((parsed: UnifiedModel) => {
-    gradFloatCacheRef.current.clear();
-    inFlightGradHydrationsRef.current.clear();
-    gradModelSeqRef.current += 1;
-    setGradModel(parsed);
-    gradOverlaysRef.current = new Map();
-    setGradOverlays(new Map());
-  }, []);
   const attachLocalGradientFile = useCallback(
     async (file: File) => {
       try {
         const parsed = await loadGradientFileModel(file, STREAMING_THRESHOLD_BYTES);
-        resetGradModel(parsed);
+        gradFloatCacheRef.current.clear();
+        inFlightGradHydrationsRef.current.clear();
+        gradModelSeqRef.current += 1;
+        setGradModel(parsed);
+        gradOverlaysRef.current = new Map();
+        setGradOverlays(new Map());
         showToast(
           'success',
           `Attached gradient file ${file.name} (${parsed.tensors.length} tensors${parsed.isDiskBacked ? ' · streamed' : ''})`,
@@ -1651,7 +1649,7 @@ export function useWeightLabStore() {
         showToast('error', `Failed to load gradients: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [resetGradModel, showToast],
+    [showToast],
   );
 
   const hydrateGradientTensor = useCallback(async (rec: TensorRecord): Promise<Float32Array | null> => {
@@ -1659,15 +1657,14 @@ export function useWeightLabStore() {
     if (cached) return cached;
     if (!rec.source) return null;
 
-    const existing = inFlightGradHydrationsRef.current.get(rec.name);
+    const inFlight = inFlightGradHydrationsRef.current;
+    const existing = inFlight.get(rec.name);
     if (existing) return existing;
 
     const seq = gradModelSeqRef.current;
     const promise = hydrateDiskBackedTensorFloats(rec)
       .then((decoded) => {
-        if (inFlightGradHydrationsRef.current.get(rec.name) === promise) {
-          inFlightGradHydrationsRef.current.delete(rec.name);
-        }
+        if (inFlight.get(rec.name) === promise) inFlight.delete(rec.name);
         if (gradModelSeqRef.current !== seq) return null;
         gradFloatCacheRef.current.set(rec.name, decoded, selectedTensorNameRef.current);
         setHydrationRevision((r) => r + 1);
@@ -1675,18 +1672,9 @@ export function useWeightLabStore() {
       })
       .catch(() => null);
 
-    inFlightGradHydrationsRef.current.set(rec.name, promise);
+    inFlight.set(rec.name, promise);
     return promise;
   }, []);
-
-  // Hydrate selected tensor's gradient slice on demand if gradModel is disk-backed
-  useEffect(() => {
-    if (!gradModel || !gradModel.isDiskBacked || !selectedTensorName) return;
-    if (gradOverlays.has(selectedTensorName) || gradFloatCacheRef.current.has(selectedTensorName)) return;
-    const rec = gradModel.tensors.find((t) => t.name === selectedTensorName);
-    if (!rec || rec.rawBytes || !rec.source) return;
-    void hydrateGradientTensor(rec);
-  }, [gradModel, selectedTensorName, gradOverlays, hydrateGradientTensor]);
 
   const getGradientFloats = useCallback(
     (tensorName: string): Float32Array | null => {
@@ -1698,9 +1686,7 @@ export function useWeightLabStore() {
       const rec = gradModel.tensors.find((t) => t.name === tensorName);
       if (!rec) return null;
       if (!rec.rawBytes && !rec.wmapTile && rec.source) {
-        if (!inFlightGradHydrationsRef.current.has(tensorName)) {
-          void hydrateGradientTensor(rec);
-        }
+        void hydrateGradientTensor(rec);
         return null;
       }
       const decoded = resolveBaseTensorFloats(rec);
@@ -1709,6 +1695,11 @@ export function useWeightLabStore() {
     },
     [gradModel, gradOverlays, hydrationRevision, hydrateGradientTensor],
   );
+
+  // Hydrate selected tensor's gradient slice on demand if gradModel is disk-backed
+  useEffect(() => {
+    if (gradModel?.isDiskBacked && selectedTensorName) getGradientFloats(selectedTensorName);
+  }, [gradModel, selectedTensorName, getGradientFloats]);
 
   const editGradientTensor = useCallback(
     (tensorName: string, op: GradientOpSpec) => {

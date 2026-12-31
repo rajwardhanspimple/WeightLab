@@ -77,8 +77,6 @@ export interface ParseShardedSafetensorsOptions {
   buildGraph?: typeof buildInferredArchitectureGraph;
 }
 
-const DEFAULT_SHARD_PARSE_CONCURRENCY = 6;
-
 // JSON.parse silently replaces duplicate keys. Scan validated JSON strings so
 // escaped names, nested metadata and braces inside strings are handled alike.
 function manifest(text: string): Record<string, unknown> {
@@ -361,21 +359,17 @@ export async function parseShardedSafetensorsStreaming(
 
   const orderedSources = [...sources].sort((a, b) => a.name.localeCompare(b.name));
   const shardModels = new Array<UnifiedModel>(orderedSources.length);
-  const concurrency = Math.max(
-    1,
-    Math.min(Math.floor(options?.concurrency ?? DEFAULT_SHARD_PARSE_CONCURRENCY), orderedSources.length),
-  );
+  const concurrency = Math.max(1, Math.min(Math.floor(options?.concurrency ?? 6), orderedSources.length));
   let nextIdx = 0;
-  let failed = false;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      while (!failed && nextIdx < orderedSources.length) {
+      while (nextIdx < orderedSources.length) {
         const idx = nextIdx++;
         const src = orderedSources[idx];
         try {
           shardModels[idx] = await parseSafetensorsStreaming(src, src.name, { skipGraph: true });
         } catch (err) {
-          failed = true;
+          nextIdx = orderedSources.length;
           throw err;
         }
       }
