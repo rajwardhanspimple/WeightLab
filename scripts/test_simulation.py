@@ -88,3 +88,41 @@ class JointCopy(unittest.TestCase):
             save(path, "implant", dict(target=manifest["target"], report=manifest["report"]), chunks)
             with self.assertRaisesRegex(ValueError, "multi-row"):
                 read_implant(path)
+
+
+class ExpertIdentification(unittest.TestCase):
+    """Actual layer-zero Qwen4 top-8 dispatches. Token IDs identify the measured rows."""
+
+    def setUp(self):
+        from weightlab_translation.evidence import read_json
+        path = Path(__file__).resolve().parents[1]/"tests/fixtures/qwen4-routes.json"
+        self.options = read_json(path)
+        ids, labels, slots = zip(*self.options.pop("rows"))
+        self.ids, self.labels = list(ids), list(labels)
+        self.routes = np.eye(256)[np.asarray(slots)].sum(1)
+
+    def test_holdout_cannot_choose_slots(self):
+        from weightlab_translation.identification import identify
+        def run(labels):
+            return identify(self.routes, labels, self.ids, **self.options)
+        def picks(report):
+            return [(s["slot"], s["trainGap"]) for g in report["groups"] for s in g["slots"]]
+        original = run(self.labels)
+        self.assertEqual(run(self.labels), original)
+        self.assertGreater(original["balancedAccuracy"], original["nullAccuracy"])
+        self.assertTrue(any(s["supported"] for g in original["groups"] for s in g["slots"]))
+        reversed_test = run(self.labels[:64]+self.labels[64:][::-1])
+        self.assertEqual(picks(original), picks(reversed_test))
+        self.assertFalse(any(s["supported"] for g in reversed_test["groups"] for s in g["slots"]))
+
+    def test_invalid_inputs(self):
+        from weightlab_translation.identification import identify, from_cases
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            identify(self.routes, self.labels, self.ids[:127]+self.ids[:1], **self.options)
+        with self.assertRaisesRegex(ValueError, "32 training"):
+            labels = self.labels.copy()
+            labels[31] = labels[32]
+            identify(self.routes, labels, self.ids, **self.options)
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            from_cases(dict(schema="weightlab.routing-cases/1", realForwardPass=True, width=256,
+                            top=2, cases=[dict(routes=[[64, 64]])]*128))

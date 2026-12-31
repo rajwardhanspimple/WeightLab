@@ -13,6 +13,7 @@ import numpy as np
 from urllib.request import urlopen
 
 from weightlab_translation.artifacts import archive, identity
+from weightlab_translation.atlas import extract_supported, lexical, olmo
 from weightlab_translation.evidence import read_json
 from weightlab_translation.expert_zero import options, resolve, run
 from weightlab_translation.implant import read_implant
@@ -85,6 +86,31 @@ def factuality(work, reports):
             "Calibration changes the original answer probabilities only. No open-ended hallucination rate is inferred.")
 
 
+def measure_map(report, work, reports, name):
+    files = extract_supported(report, work/"verified-experts")
+    report["archives"] = files
+    expected = {next(s["slot"] for s in g["slots"] if s["supported"]) for g in report["groups"]
+                if any(s["supported"] for s in g["slots"])}
+    require({f["slot"] for f in files} == expected, "Missing expert readback")
+    (reports/f"{name}-map.json").write_bytes(canonical(report))
+    require(report["balancedAccuracy"] > max(1/len(report["groups"]), report["nullAccuracy"]) and files,
+            "Pinned routing experiment did not beat controls or recover any supported experts")
+    summary(f"## Neural identification · {report['model']} / layer {report['layer']}\n\n"
+            f"Measured {report['holdout']} held-out {report['scope']} cases. Balanced accuracy "
+            f"{report['balancedAccuracy']:.2%}, nearest mean {report['baselineAccuracy']:.2%}, "
+            f"shuffled training labels {report['nullAccuracy']:.2%}. "
+            f"Verified {len(files)} native archives in temporary storage.\n\n"
+            "Routing associations do not certify answer quality.\n\n"
+            "| Label | Correct | Supported slots |\n|---|---:|---|")
+    for g in report["groups"]:
+        picks = ', '.join(str(s["slot"]) for s in g["slots"] if s["supported"])
+        summary(f"| {g['label']} | {g['correct']}/{g['holdout']} | {picks or 'None'} |")
+
+
+def subjects(work, reports):
+    measure_map(olmo(), work, reports, "olmoe")
+
+
 def experts(work, reports):
     summary("## Expert Zero · Qwen4 layer 0\n\n"
             "Each comparison uses 4,096 training and 2,048 disjoint test inputs. Relative L2 against the "
@@ -155,14 +181,15 @@ def experts(work, reports):
                 f"{router['hits']} | {result['replayScore'] or '—'} | {decision} |")
         if slot == 0:
             require("insufficient routed examples" in result["blocks"], "Starvation control failed")
+    measure_map(lexical(meta, x, gate), work, reports, "qwen4")
     summary("\nPassing CI verifies the experiment and the export guards. A blocked edit is a valid result.")
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("suite", choices=("experts", "factuality"))
+    cli.add_argument("suite", choices=("experts", "factuality", "subjects"))
     cli.add_argument("reports", type=Path)
     args = cli.parse_args()
     args.reports.mkdir(exist_ok=False)
     with tempfile.TemporaryDirectory() as temp:
-        {"experts": experts, "factuality": factuality}[args.suite](Path(temp), args.reports)
+        {"experts": experts, "factuality": factuality, "subjects": subjects}[args.suite](Path(temp), args.reports)

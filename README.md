@@ -23,6 +23,7 @@ The hosted browser app processes local files on your device. Closing the tab cle
 ## Choose your setup
 
 - [Check factuality](docs/WEIGHT-SPACE.md) shows which changes helped or hurt on held-out questions. Open **Check factuality** to inspect a real Qwen trial.
+- [Find an expert](docs/EXPERT-MAP.md) in **Translate expert → Expert map**. Compare which slots the router selects for different subjects and token patterns.
 - [Train Expert Zero](docs/EXPERT-ZERO.md) learns from a complete donor expert and compares it with the original receiver. Open **Translate expert → Expert Zero** to explore five real runs.
 - [Translate one expert](docs/EXPERT-TRANSLATION.md) streams a DeepSeek, Inkling, Qwen4 or Kimi expert into a reversible Qwen4 NVFP4 patch. Experimental. Generation requires the local Python worker.
 - [Browser guide](docs/BROWSER-WORKBENCH.md) covers navigation, editing and file limits.

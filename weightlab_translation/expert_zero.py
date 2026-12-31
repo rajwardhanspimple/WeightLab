@@ -128,6 +128,8 @@ def build(args, folder, report, src, raw, t, old):
         sim, accepted, after, y = replay(manifest, old, receiver, base, actual, student, packed,
                                          expected, meta, x, gate, args.tune_router, proposal_outputs=actual, search=args.search_blends)
         sim["mode"] = "Expert Zero"
+        if "expertMap" in sim:
+            report["expertMap"] = sim["expertMap"]
         del sim["originalPatch"]
         compare_final(scores, accepted, y, expected[split:], sim["blocks"])
         if sim["blocks"]:

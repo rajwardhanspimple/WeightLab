@@ -1,0 +1,181 @@
+{
+  "balancedAccuracy": 0.9036857453152183,
+  "baselineAccuracy": 0.7647581607316335,
+  "gateSha256": "5f15094df25c2d8d8cef4c7b15fe72ba92daf3b25c01bc1e97fea68f72453a9a",
+  "groups": [
+    {
+      "baselineCorrect": 629,
+      "correct": 799,
+      "holdout": 913,
+      "label": "Initial capital",
+      "nullCorrect": 146,
+      "slots": [
+        {
+          "adjustedP": 0.012,
+          "control": 0.03022508038585209,
+          "rate": 0.8313253012048193,
+          "readoutDrop": 0.28962784164349753,
+          "slot": 64,
+          "support": 759,
+          "supported": true,
+          "trainGap": 0.8771773803088823
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.0090032154340836,
+          "rate": 0.2617743702081051,
+          "readoutDrop": 0.010223466887438866,
+          "slot": 26,
+          "support": 239,
+          "supported": true,
+          "trainGap": 0.4923635038597699
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.010610932475884245,
+          "rate": 0.16210295728368018,
+          "readoutDrop": 0.0071919396703666386,
+          "slot": 53,
+          "support": 148,
+          "supported": true,
+          "trainGap": 0.23566892444836343
+        }
+      ],
+      "train": 601
+    },
+    {
+      "baselineCorrect": 911,
+      "correct": 968,
+      "holdout": 1087,
+      "label": "Other lowercase",
+      "nullCorrect": 398,
+      "slots": [
+        {
+          "adjustedP": 0.012,
+          "control": 0.043596730245231606,
+          "rate": 0.6991720331186753,
+          "readoutDrop": 0.046276176835728745,
+          "slot": 162,
+          "support": 760,
+          "supported": true,
+          "trainGap": 0.7106421481254176
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.1093324250681199,
+          "rate": 0.3578656853725851,
+          "readoutDrop": -0.0027633124020646034,
+          "slot": 131,
+          "support": 389,
+          "supported": false,
+          "trainGap": 0.3208297695918727
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.26873297002724794,
+          "rate": 0.48114075436982523,
+          "readoutDrop": -0.003902799497156763,
+          "slot": 58,
+          "support": 523,
+          "supported": false,
+          "trainGap": 0.1897670564474884
+        }
+      ],
+      "train": 1579
+    },
+    {
+      "baselineCorrect": 1142,
+      "correct": 1162,
+      "holdout": 1297,
+      "label": "Space then lowercase",
+      "nullCorrect": 348,
+      "slots": [
+        {
+          "adjustedP": 0.012,
+          "control": 0.13316214233308876,
+          "rate": 0.6013878180416345,
+          "readoutDrop": 0.10017790931276022,
+          "slot": 22,
+          "support": 780,
+          "supported": true,
+          "trainGap": 0.5757964886299421
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.02090975788701394,
+          "rate": 0.14572089437162683,
+          "readoutDrop": 0.006933858586755148,
+          "slot": 139,
+          "support": 189,
+          "supported": true,
+          "trainGap": 0.16710639983891606
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.022377109317681585,
+          "rate": 0.1141094834232845,
+          "readoutDrop": 0.004026653177190255,
+          "slot": 42,
+          "support": 148,
+          "supported": true,
+          "trainGap": 0.11995654630838479
+        }
+      ],
+      "train": 1095
+    },
+    {
+      "baselineCorrect": 473,
+      "correct": 692,
+      "holdout": 726,
+      "label": "Symbols, digits or mixed",
+      "nullCorrect": 132,
+      "slots": [
+        {
+          "adjustedP": 0.012,
+          "control": 0.18744313011828936,
+          "rate": 0.5137741046831956,
+          "readoutDrop": -0.00413478792191192,
+          "slot": 86,
+          "support": 373,
+          "supported": false,
+          "trainGap": 0.4856561020388443
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.019714892326357293,
+          "rate": 0.7451790633608816,
+          "readoutDrop": 0.425856114099491,
+          "slot": 253,
+          "support": 541,
+          "supported": true,
+          "trainGap": 0.4625253647695429
+        },
+        {
+          "adjustedP": 0.012,
+          "control": 0.011222323324234153,
+          "rate": 0.18732782369146006,
+          "readoutDrop": -0.0018584790301869733,
+          "slot": 120,
+          "support": 136,
+          "supported": false,
+          "trainGap": 0.267682867909943
+        }
+      ],
+      "train": 632
+    }
+  ],
+  "holdout": 4023,
+  "layer": 0,
+  "model": "RadixArk/Qwen4-35B-A3B-NVFP4",
+  "nullAccuracy": 0.2440468502083014,
+  "prefixSha256": "940a454207f3a64b4165b3aa4cd8227e6fa94eff60032165499902e6e3f4f553",
+  "ratesSha256": "ede5a39bc7d2235de17360e7e219491c4999c2e681223330ffd02321b6c526a2",
+  "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+  "sampleSha256": "ef86fe70dfd87c5eaad8b157c0ee88fbc75cd5748f349e9f0904b41c21f8a804",
+  "schema": "weightlab.expert-map/1",
+  "scope": "single-token",
+  "tokenizerSha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315",
+  "top": 8,
+  "train": 3907,
+  "width": 256
+}

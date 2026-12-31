@@ -244,6 +244,13 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
                   largestSlotChanges=worst, blocks=list(dict.fromkeys(blocked)),
                   status="blocked" if blocked else "experimental",
                   replayScore=replay_score(rt, stats) if accepted else None, modelScore=None)
+    # Diagnostics only. Never feed held-out associations back into route tuning or blend selection.
+    if labels is not None and all(min(sum(v), len(v)-sum(v)) >= 32 for v in (train_labels, test_labels)):
+        from .identification import identify
+        result["expertMap"] = identify(routed > 0, ["Focus" if f else "Control" for f in labels],
+                                       result["sampleHashes"], split, model=t["repo"], revision=t["revision"],
+                                       layer=t["layer"], top=TOP, scope="forward")
+        result["expertMap"]["gateSha256"] = sha(final_gate)
     if mentor is not None:
         target = mentor[split:]
         result["studentId"] = identity(t, student_data)
