@@ -37,6 +37,8 @@ export default defineConfig(() => {
       format: 'es' as const,
     },
     build: {
+      // Historical reports load on demand. The offline build inlines them separately.
+      assetsInlineLimit: (file) => file.endsWith(".json") ? false : undefined,
       rolldownOptions: {
         output: {
           codeSplitting: {

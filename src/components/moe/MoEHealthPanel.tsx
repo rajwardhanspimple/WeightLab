@@ -1161,6 +1161,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div>
                   objective <span className="text-[#22D3EE]">{hopeResult.objective.toFixed(4)}</span> ·
                   greedy <span className="text-[#E2E8F0]">{hopeResult.greedyObjective.toFixed(4)}</span> ·
+                  {hopeResult.swaps} single swaps · {hopeResult.swapStable ? 'no improving single swap' : 'swap budget reached'} ·
                   converged{' '}
                   <span className={hopeResult.converged ? 'text-[#34D399]' : 'text-[#FDE68A]'}>
                     {hopeResult.converged ? 'yes' : 'no'}
