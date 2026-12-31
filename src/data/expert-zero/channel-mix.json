@@ -1,0 +1,296 @@
+{
+  "artifact": "candidate.moeimplant",
+  "baselineId": "2d5d5a7ae38dae8ba01e7a9e09236b1686f1d6cb4f0e034cd69eb433cd8c8236",
+  "blends": [
+    {
+      "blend": 0.25,
+      "blocks": [],
+      "correction": 1.4339469965664025,
+      "cosine": 0.9654607176780701,
+      "donorShare": 0.3,
+      "gain": 2.0,
+      "peakRatio": 1.0099648237228394,
+      "relativeDrift": 0.2628027336959467,
+      "rmsRatio": 0.9998084544255438,
+      "selected": false,
+      "trainingError": 1.8799501562518635
+    },
+    {
+      "blend": 0.25,
+      "blocks": [],
+      "correction": 1.5,
+      "cosine": 0.9188827276229858,
+      "donorShare": 0.45,
+      "gain": 2.0,
+      "peakRatio": 0.8307762145996094,
+      "relativeDrift": 0.39600851321887265,
+      "rmsRatio": 0.8847039508774617,
+      "selected": false,
+      "trainingError": 1.5910999433442918
+    },
+    {
+      "blend": 0.25,
+      "blocks": [],
+      "correction": 1.5,
+      "cosine": 0.8132433891296387,
+      "donorShare": 0.6,
+      "gain": 2.0,
+      "peakRatio": 0.6077839136123657,
+      "relativeDrift": 0.5845515364111337,
+      "rmsRatio": 0.7578771461910091,
+      "selected": false,
+      "trainingError": 1.2591057949141076
+    },
+    {
+      "blend": 0.125,
+      "blocks": [],
+      "correction": 1.3751363623865287,
+      "cosine": 0.9735646843910217,
+      "donorShare": 0.3,
+      "gain": 1.4656809836989788,
+      "peakRatio": 1.0835915803909302,
+      "relativeDrift": 0.229737192246089,
+      "rmsRatio": 0.9982081292591464,
+      "selected": false,
+      "trainingError": 1.8808759119345784
+    },
+    {
+      "blend": 0.125,
+      "blocks": [],
+      "correction": 1.5,
+      "cosine": 0.9281692504882812,
+      "donorShare": 0.45,
+      "gain": 1.4656809836989788,
+      "peakRatio": 0.8880988359451294,
+      "relativeDrift": 0.3722756057518759,
+      "rmsRatio": 0.918826029359092,
+      "selected": false,
+      "trainingError": 1.644864111504403
+    },
+    {
+      "blend": 0.125,
+      "blocks": [],
+      "correction": 1.5,
+      "cosine": 0.8257111310958862,
+      "donorShare": 0.6,
+      "gain": 1.4656809836989788,
+      "peakRatio": 0.6512683629989624,
+      "relativeDrift": 0.5655638133097156,
+      "rmsRatio": 0.7849527403133149,
+      "selected": false,
+      "trainingError": 1.2998584175805639
+    },
+    {
+      "blend": 0.25,
+      "blocks": [
+        "activation scale outside limits",
+        "refit increased training drift"
+      ],
+      "correction": 1.5,
+      "cosine": 0.7936875224113464,
+      "donorShare": 0.6,
+      "gain": 2.0,
+      "peakRatio": 0.45938360691070557,
+      "refinement": {
+        "after": 0.6124800905093383,
+        "before": 0.7356343188510736,
+        "changedRows": 2003,
+        "fit": 3277,
+        "selection": 819
+      },
+      "relativeDrift": 0.6421448280434522,
+      "rmsRatio": 0.5880425062095818,
+      "selected": false,
+      "trainingError": 1.0529707825224823
+    },
+    {
+      "allTrainingError": 0.9148524241412439,
+      "blend": 0.125,
+      "blocks": [],
+      "channels": 64,
+      "correction": 1.0,
+      "cosine": 0.8183181881904602,
+      "donorShare": 0.5856704711914062,
+      "gain": 1.4967072005849746,
+      "peakRatio": 0.61324542760849,
+      "previousTrainingError": 0.9459410361654451,
+      "relativeDrift": 0.5780784991286703,
+      "rmsRatio": 0.7565169052129481,
+      "selected": false,
+      "trainingError": 1.233390671665946
+    },
+    {
+      "allTrainingError": 0.9073267537017133,
+      "blend": 0.25,
+      "blocks": [],
+      "channels": 128,
+      "correction": 1.0,
+      "cosine": 0.818907618522644,
+      "donorShare": 0.5836639404296875,
+      "gain": 1.4961942036811615,
+      "peakRatio": 0.6863130927085876,
+      "previousTrainingError": 0.9459410361654451,
+      "relativeDrift": 0.5772443969640905,
+      "rmsRatio": 0.7570954310808755,
+      "selected": true,
+      "trainingError": 1.2320517744715969
+    }
+  ],
+  "blocks": [],
+  "calibration": "automatic Qwen4 prefix or --inputs",
+  "captureSha256": "dc32e70e593869a73ca2b2a9d27221d31c967e374fd78ff3437749145cb459a5",
+  "channelComparison": {
+    "candidate": {
+      "drift": 0.6055919486617378,
+      "error": 0.9610524470823449,
+      "routedError": 1.40407054448024
+    },
+    "channels": 128,
+    "hits": 75,
+    "previous": {
+      "drift": 0.5969921450079695,
+      "error": 1.0053182068942084,
+      "routedError": 1.4438918792607895
+    },
+    "width": 512
+  },
+  "comparison": {
+    "beforeRefinement": {
+      "cosine": 0.6392765795644257,
+      "outputRms": 0.03531704251045066,
+      "p95RowRmse": 0.04408463860732265,
+      "relativeL2": 0.7768382677696276
+    },
+    "donor": {
+      "cosine": 1.0,
+      "outputRms": 0.047119937812134347,
+      "p95RowRmse": 0.0,
+      "relativeL2": 0.0
+    },
+    "expertZero": {
+      "cosine": 0.6393231289287897,
+      "outputRms": 0.03531048765010845,
+      "p95RowRmse": 0.044074687276582244,
+      "relativeL2": 0.7767736334175799
+    },
+    "original": {
+      "cosine": 0.0024370665828347764,
+      "outputRms": 0.0430893756187151,
+      "p95RowRmse": 0.07503379232905596,
+      "relativeL2": 1.3534337381965198
+    },
+    "refit": {
+      "cosine": 0.5443484295244658,
+      "outputRms": 0.03253032481549474,
+      "p95RowRmse": 0.04613293182561545,
+      "relativeL2": 0.8514739648540243
+    },
+    "stabilized": {
+      "cosine": 0.45625629874170753,
+      "outputRms": 0.038604773659055944,
+      "p95RowRmse": 0.05296902915305058,
+      "relativeL2": 0.9610524470823449
+    }
+  },
+  "donorParameters": 35389440,
+  "holdoutRows": 4096,
+  "implantId": "e9ccbeecf8ec8149be3170f48882237528dd025aaed635520861f88e04c3f928",
+  "kind": "single-token",
+  "modelScore": null,
+  "projections": {
+    "down": {
+      "donorRms": 0.022464830994330623,
+      "expertZeroRms": 0.01833730357908806,
+      "packingError": 0.09733312051946397,
+      "receiverRms": 0.02580150027411378,
+      "refinement": {
+        "after": 0.6364405007055166,
+        "before": 0.6366589326507089,
+        "changedRows": 39,
+        "fit": 3277,
+        "selection": 819
+      }
+    },
+    "gate": {
+      "donorRms": 0.02290478721542978,
+      "expertZeroRms": 0.027912937330856927,
+      "packingError": 0.09538452983605215,
+      "receiverRms": 0.027937058977843064
+    },
+    "up": {
+      "donorRms": 0.02280076942740719,
+      "expertZeroRms": 0.027118621684523923,
+      "packingError": 0.0954240866085222,
+      "receiverRms": 0.027133051058382
+    }
+  },
+  "reference": "mapped donor proxy",
+  "replayScore": 78.97,
+  "router": {
+    "beforeHits": 73,
+    "beforeRate": 0.017822265625,
+    "busiestRate": 0.3671875,
+    "busiestSlot": 58,
+    "churn": 0.00048828125,
+    "dropped": 0,
+    "hits": 75,
+    "mass": 0.0028295982629060745,
+    "maxTV": 0.10073559731245041,
+    "meanTV": 8.028937736526132e-05,
+    "newlyRouted": 2,
+    "rate": 0.018310546875,
+    "retention": 1.0,
+    "unusedSlots": 23
+  },
+  "routerChanged": true,
+  "routerObjective": "response proxy",
+  "schema": "weightlab.expert-zero/1",
+  "skill": "reasoning",
+  "source": {
+    "bytes": 19906584,
+    "configSha256": "fbb1660e71f4d05dad68aa1849188791a1e80a8b1d2a031ce543ff24c65a448e",
+    "container": "safetensors",
+    "encoding": "NVFP4",
+    "hidden": 5120,
+    "indexSha256": "050c4552828f5a7160823fab529d0fa7a8c02651d1e8c9d85eed20017357faa0",
+    "inner": 2304,
+    "layer": 6,
+    "profile": "deepseek",
+    "repo": "nvidia/DeepSeek-V4.1-Flash-NVFP4",
+    "revision": "c48dca0146b56d64c8116dbb6fcace8b7cc835f8",
+    "shards": [
+      "model-00009-of-00048.safetensors"
+    ],
+    "slot": 0
+  },
+  "sourceId": "49145cef5648faf2c82c4f9c6a9548fc00d10becbc952f24609c329cdd53cd7d",
+  "stabilized": {
+    "cosine": 0.7964016795158386,
+    "peakRatio": 0.5819146633148193,
+    "relativeDrift": 0.6055919486617378,
+    "rmsRatio": 0.7648229259259637
+  },
+  "status": "experimental",
+  "steps": 32,
+  "strategy": "search",
+  "studentId": "e1798635a1ec73e459c9c83f8081f99e4756e48b210a97ebece77f27355bf6ee",
+  "studentParameters": 3145728,
+  "target": {
+    "bytes": 1769496,
+    "configSha256": "a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7",
+    "container": "safetensors",
+    "encoding": "NVFP4",
+    "hidden": 2048,
+    "indexSha256": "d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c",
+    "inner": 512,
+    "layer": 0,
+    "profile": "qwen4",
+    "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+    "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+    "shards": [
+      "model-00006-of-00011.safetensors"
+    ],
+    "slot": 174
+  },
+  "trainRows": 4096
+}
