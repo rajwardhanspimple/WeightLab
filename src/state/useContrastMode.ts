@@ -5,7 +5,7 @@ import {
   readStoredContrastPreference,
   resolveEffectiveHighContrast,
   writeStoredContrastPreference,
-} from '../core/contrastMode';
+} from '../core/interface/contrastMode';
 
 const PREFERS_CONTRAST_QUERY = '(prefers-contrast: more)';
 
