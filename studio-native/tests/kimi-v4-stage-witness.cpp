@@ -1,6 +1,6 @@
 // Optional genuine local original range test for atomic late collision and cancellation.
 // No original data is bundled. Arguments: INDEX CONFIG HEADER RANGE NEW_DIRECTORY
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <iostream>
 using namespace wl;
 int main(int argc,char**argv){
