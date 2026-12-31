@@ -1,4 +1,4 @@
-import type { TensorIO } from './tensorIO';
+import type { TensorIO } from './storage/tensorIO';
 import { DiffTensorSummary, getMatrixDims, TensorRecord, UnifiedModel } from './types';
 import {
   accumulatePairwiseDiffChunk,

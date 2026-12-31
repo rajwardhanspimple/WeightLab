@@ -32,7 +32,7 @@ The hosted browser app processes local files on your device. Closing the tab cle
 
 ## Develop locally
 
-Use Node.js 22.12+ and Bun 1.5.0.
+Use Node.js 22.12+ and Bun 1.5.0. The [repository map](docs/README.md#where-each-directory-belongs) shows where to find the browser, desktop, engines and tests.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts

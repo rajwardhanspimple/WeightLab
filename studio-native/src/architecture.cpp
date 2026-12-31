@@ -3,7 +3,7 @@
 namespace wl {
 QStringList roleOrder(){return {"Embedding","Norm","Attention","Router","Expert","Shared","Shared gate","Feedforward","Scale","Output","Auxiliary","Other"};}
 
-#include "catalog-classifier.inc"
+#include "catalog/catalog-classifier.inc"
 void classifyTensor(Tensor&t){
     if(quickStoredExpert(t))return;
     QString n=t.name.toLower();
