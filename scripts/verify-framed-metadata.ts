@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {parseGGUF,serializeGGUF,parseGGUFStreaming,buildGGUFHeaderBytes} from '../src/core/ggufCodec';
+import {parseGGUF,serializeGGUF,parseGGUFStreaming,buildGGUFHeaderBytes} from '../src/core/formats/ggufCodec';
 import {createMemoryByteSource,createCompositeByteSource,CompositeByteSegment} from '../src/core/types';
 import {verifyExportIntegrity,verifyStreamingExportIntegrity} from '../src/core/weightMath';
 const path=process.argv[2];if(!path)throw new Error('Usage: node --import tsx scripts/verify-framed-metadata.ts LOCAL_PINNED_TINYSTORIES_GGUF');

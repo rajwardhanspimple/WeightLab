@@ -5,7 +5,7 @@ The [included excerpt](QWEN.md) contains the first 64 rows and columns from thre
 ## 1. Open the same input
 
 - [Open the browser app](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) to start with the excerpt.
-- For [Native Studio](../studio-native/docs/INSTALLING.md), use the [Qwen2.5-0.5B excerpt](../src/core/Qwen2.5-0.5B-excerpt.safetensors). Download the raw file or open the matching file under `examples/` in packages that include it.
+- For [Native Studio](../studio-native/docs/INSTALLING.md), use the [Qwen2.5-0.5B excerpt](../src/data/Qwen2.5-0.5B-excerpt.safetensors). Download the raw file or open the matching file under `examples/` in packages that include it.
 
 Choose **Attention query**. The trained value at row 24, column 34 is `0.032958984375`. The display may round it.
 
