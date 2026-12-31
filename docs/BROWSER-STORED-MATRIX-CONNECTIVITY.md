@@ -20,7 +20,7 @@ F64 and I32/U32 read exact original words directly as Number; I64/U64 retain exa
 Independent raw-source oracle: two unrelated matrices ten actual coefficient links; singleton one; known Encoder0 versus Decoder0; actual rank-three outer0 six observed with four finite/two nonfinite and outer1 six finite. All shape×layout combinations preserve coordinates and edge identities. Source-wide exact controls include near one F64, 1e100, 1e-100, negative zero, maximal finite values, exact signed and unsigned wide integer labels with explicit approximation where needed. Actual browser pointer/keyboard selection, known finite links, source-specific inspector raw bytes, stable incident focus on external tensor and outer changes verified against independent known sources. No original source payload committed.
 
 ```sh
-node --import tsx --test src/core/storedMatrixConnectivity.test.ts src/core/codecs.test.ts
+node --import tsx --test tests/browser/storage/storedMatrixConnectivity.test.ts tests/browser/formats/codecs.test.ts
 npm run typecheck
 npm test
 npm run build
