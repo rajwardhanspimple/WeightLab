@@ -17,7 +17,7 @@ from weightlab_translation.atlas import extract_supported, lexical, olmo
 from weightlab_translation.evidence import read_json
 from weightlab_translation.expert_zero import options, resolve, run
 from weightlab_translation.implant import read_implant
-from weightlab_translation.probe import capture, probe, read_capture
+from weightlab_translation.probe import capture, expanded_indices, probe, read_capture
 from weightlab_translation.storage import MiB, canonical, fetch, require, sha
 
 QWEN = "Qwen/Qwen2.5-0.5B"
@@ -92,6 +92,32 @@ def factuality(work, reports):
             "Calibration changes the original answer probabilities only. No open-ended hallucination rate is inferred.")
 
 
+    # Reuse the pinned dense checkpoint. Reserve a different block of questions for the edit.
+    from weightlab_translation.artifacts import save
+    from weightlab_translation.atlas import OLMO, REV as olmo_revision
+    from weightlab_translation.full_model import run as trial
+    from weightlab_translation.selection import hub_bf16
+    from weightlab_translation.storage import read_expert
+
+    donor, hub = hub_bf16(f"hf://{OLMO}@{olmo_revision}", 0, 0)
+    path = work/"donor.moex"
+    donor_weights = read_expert(donor, hub_base=hub)
+    save(path, "moex", dict(source=donor), donor_weights)
+    result = trial(root, path, cases, offset=256)
+    a, b = result["before"], result["after"]
+    require(result["modelSha256"] == MODEL_HASH and result["datasetSha256"] == DATA_HASH
+            and result["donorId"] == identity(donor, donor_weights) and result["restored"]
+            and result["layers"] == 24 and result["generations"] == 12
+            and a["count"] == b["count"] == 64 and a["correct"]+result["fixed"]-result["broken"] == b["correct"]
+            and result["modelScore"] is None, "Invalid full-model trial")
+    (reports/"full-model.json").write_bytes(canonical(result))
+    summary(f"## {QWEN} · all 24 layers · temporary BF16 edit from {OLMO}\n\n"
+            f"Correct {a['correct']} → {b['correct']} of 64, Brier {a['brier']:.5f} → {b['brier']:.5f}. "
+            f"{result['changed']}/12 greedy continuations changed. Original weights restored. "
+            f"Flags: {', '.join(result['blocks']) or 'none'}. "
+            "Dense channel trial only. Continuations have no quality grade.")
+
+
 def measure_map(report, work, reports, name):
     sensitivity = report["sensitivity"]
     def balanced(key):
@@ -125,7 +151,7 @@ def subjects(work, reports):
 
 def experts(work, reports):
     summary("## Expert Zero · Qwen4 layer 0\n\n"
-            "Each comparison uses 4,096 training inputs and 2,048 or 4,096 disjoint test inputs. Relative L2 against the "
+            "Each comparison uses 4,096 training inputs (6,144 for expanded) and 2,048 or 4,096 disjoint test inputs. Relative L2 against the "
             "mapped donor, lower is better. This measures isolated expert agreement and routing, not task quality.\n\n"
             "The six blends, output refit and channel candidates use training data only. "
             "Test IDs are 4096–6143, fresh uses 6144–8191 and audit uses 8192–12287.\n\n"
@@ -135,6 +161,7 @@ def experts(work, reports):
               ("kimi", 1, 0, 174), ("low-traffic", 6, 0, 0), ("fresh", 6, 0, 174)]
     # Repeat all four trials with previously unused token IDs. Reuse donor archives.
     trials += [("audit-"+name, layer, expert, slot) for name, layer, expert, slot in trials[:4]]
+    trials.append(("expanded", 6, 0, 174))
     initial, _, _, target, _ = resolve(options(["--source", "deepseek", "--slot", "174", "--prepare"]))
     first = dict(target=target, baselineId=initial["baselineId"])
     probe(first, work/"prefix", 8192)
@@ -147,6 +174,9 @@ def experts(work, reports):
 
     subset(first, work/"shared", 4096)
     subset(first, work/"unseen", 6144)
+    order = expanded_indices()
+    capture(work/"more", first, x[order], gate, [meta["sampleIds"][i] for i in order],
+            6144, kind=meta["kind"], digest=meta["prefixSha256"])
     probe(first, work/"window", 4096, start_token=8192)
     window, extra, extra_gate = read_capture(work/"window", first)
     require(extra_gate == gate and not set(meta["sampleIds"]).intersection(window["sampleIds"]),
@@ -157,10 +187,12 @@ def experts(work, reports):
     for key, layer, expert, slot in trials:
         started = time.monotonic()
         audit = key.startswith("audit-")
-        name = "deepseek" if key in ("low-traffic", "fresh") else key.removeprefix("audit-")
+        name = "deepseek" if key in ("low-traffic", "fresh", "expanded") else key.removeprefix("audit-")
         folder = work/key
         argv = ["--out", str(folder), "--slot", str(slot), "--compare-refit", "--search-blends"]
         inputs = work/("audit" if audit else "unseen" if key == "fresh" else "shared")
+        if key == "expanded":
+            inputs = work/"more"
         if key != name:
             argv += ["--source", str(work/name/"source.moex")]
         else:
@@ -179,13 +211,17 @@ def experts(work, reports):
                     and result["blends"] == ref["blends"], "Holdout affected training or candidate selection")
             if not result["blocks"] and not ref["blocks"]:
                 require(result["implantId"] == ref["implantId"], "Holdout changed the implant")
-        require(result["trainRows"] == 4096 and result["holdoutRows"] == (4096 if audit else 2048)
+        require(result["trainRows"] == (6144 if key == "expanded" else 4096) and result["holdoutRows"] == (4096 if audit else 2048)
                 and result["modelScore"] is None and result["source"]["profile"] == name
                 and result["source"]["layer"] == layer and result["source"]["slot"] == expert
                 and result["target"]["slot"] == slot, "Wrong replay scope")
         require(identity(*archive(folder/"expert-zero.moex")) == result["studentId"], "Student readback failed")
         artifact = folder/"candidate.moeimplant"
         c, router = result["comparison"], result["router"]
+        projections = result["projections"]
+        require(projections["gate"]["gradientRows"] == result["trainRows"] and
+                all(v["packingError"] <= v["centerPackingError"]+1e-7 for v in projections.values()),
+                "Missing gradient coverage or worse NVFP4 packing")
         adjustment = result["projections"]["down"]["refinement"]
         require(adjustment["fit"]+adjustment["selection"] == result["trainRows"] and
                 adjustment["after"] <= adjustment["before"] and "beforeRefinement" in c,
@@ -205,7 +241,9 @@ def experts(work, reports):
                     and any(b["selected"] and b.get("channels")==comparison["channels"] for b in result["blends"]),
                     "Inconsistent channel comparison")
             if not result["blocks"]:
-                require(comparison["candidate"]["error"] < comparison["previous"]["error"],
+                before, after = comparison["previous"], comparison["candidate"]
+                require(after["error"] < before["error"] and after["drift"] <= before["drift"]
+                        and after["routedError"] <= before["routedError"],
                         "Channel candidate failed its holdout control")
         previous = f"{comparison['previous']['error']:.4f}" if comparison else "—"
         metrics = " | ".join(f"{c[k]['relativeL2']:.4f}" if k in c else "—"
