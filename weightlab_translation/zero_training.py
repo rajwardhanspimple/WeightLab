@@ -19,6 +19,16 @@ def resize(x, width):
     return np.repeat(x/np.sqrt(counts.astype(np.float32)), counts, axis=1)
 
 
+def seed_channels(g, u, hidden, down, width):
+    """Preserve coupled gate/up neurons with high observed contribution energy."""
+    if g.shape[1] <= width:
+        return np.hstack([resize(v, width) for v in (g, u)])
+    energy = np.sum(hidden**2, axis=0, dtype=np.float64)*np.sum(down**2, axis=0, dtype=np.float64)
+    require(np.isfinite(energy).all(), "Non-finite donor neuron energy")
+    keep = np.argsort(-energy, kind="stable")[:width]
+    return np.hstack([g[:, keep], u[:, keep]])
+
+
 def reference(src, raw, donor, x, base, split, width, paired=None):
     # Unpaired mode lifts receiver inputs into donor coordinates. Execute the
     # actual donor-width matrices before any student channel reduction.
@@ -30,9 +40,8 @@ def reference(src, raw, donor, x, base, split, width, paired=None):
             down, up, norm = adapters(raw)
             internal = a @ down.T
         g, u = (internal @ donor[k].T for k in ("gate", "up"))
-        # Pool before applying the donor-specific nonlinearity, reusing the full projections.
-        z = np.hstack([resize(v[:split], width) for v in (g, u)])
         hidden = activate(g, u, src["profile"])
+        z = seed_channels(g[:split], u[:split], hidden[:split], donor["down"], width)
         del g, u
         response = hidden @ donor["down"].T
         if kimi:
@@ -43,7 +52,8 @@ def reference(src, raw, donor, x, base, split, width, paired=None):
         a, context = paired
         hidden, response = teacher(src, donor, raw, a, context)
         internal = a @ adapters(raw)[0].T if kimi else a
-        z = np.hstack([resize(internal[:split] @ donor[k].T, width) for k in ("gate", "up")])
+        g, u = (internal[:split] @ donor[k].T for k in ("gate", "up"))
+        z = seed_channels(g, u, hidden[:split], donor["down"], width)
         aligned = response @ ridge(a[:split], x[:split])
     require(np.isfinite(aligned).all(), "Non-finite donor response")
     return z, scale_reference(aligned, base, split)
@@ -77,9 +87,10 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     regressors = ridge(inputs, z, damping=.02).T
     initial = {k: match(v, receiver[k]) for k, v in zip(("gate", "up"), np.split(regressors, 2))}
     initial["down"] = ridge(features(inputs, initial, "qwen4"), expected[:split], damping=.05).T
-    # Interleave across the entire training partition even with a short refinement budget.
-    order = np.linspace(0, split, min(split, steps*64), endpoint=False, dtype=int)
-    weights = train_student(inputs[order], expected[order], initial, t, original, steps=steps)
+    # Cover all 4,096 default rows in 32 steps, with a bounded gradient batch.
+    batch = min(256, split, max(64, (split+steps-1)//steps))
+    order = np.linspace(0, split, min(split, steps*batch), endpoint=False, dtype=int)
+    weights = train_student(inputs[order], expected[order], initial, t, original, steps=steps, batch_size=batch)
     prior = decode(t, encode(t, original, weights))
     weights, packed, adjustment = refine(weights, inputs, expected[:split], t, original)
     student = decode(t, packed)
@@ -93,6 +104,13 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     projections = {k: dict(donorRms=rms(donor[k]), receiverRms=rms(receiver[k]),
                            expertZeroRms=rms(student[k]), packingError=relative(student[k], weights[k]))
                    for k in ROLES}
+    projections["gate"]["initialization"] = "energy" if src["inner"] > t["inner"] else "resize"
+    projections["gate"]["gradientRows"] = len(order)
+    projections["gate"]["batchSize"] = batch
+    if t["encoding"] == "NVFP4":
+        center = decode(t, encode(t, original, weights, search=False))
+        for k in ROLES:
+            projections[k]["centerPackingError"] = relative(center[k], weights[k])
     if adjustment:
         projections["down"]["refinement"] = adjustment
     return receiver, base, expected, student, actual, packed, comparison, projections
