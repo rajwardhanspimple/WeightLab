@@ -3,6 +3,7 @@ import numpy as np
 
 from .fit import activate, adapters, features, match, reduce_width, relative, ridge, rms, teacher, train_student
 from .quant import decode, encode
+from .refinement import refine
 from .simulation import forward
 from .storage import ROLES, require
 
@@ -79,14 +80,19 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     # Interleave across the entire training partition even with a short refinement budget.
     order = np.linspace(0, split, min(split, steps*64), endpoint=False, dtype=int)
     weights = train_student(inputs[order], expected[order], initial, t, original, steps=steps)
-    packed = encode(t, original, weights)
+    prior = decode(t, encode(t, original, weights))
+    weights, packed, adjustment = refine(weights, inputs, expected[:split], t, original)
     student = decode(t, packed)
     actual = forward(x, student)
     hold = slice(split, None)
     comparison = dict(donor=output_metrics(expected[hold], expected[hold]),
                       original=output_metrics(base[hold], expected[hold]),
                       expertZero=output_metrics(actual[hold], expected[hold]))
+    if adjustment:
+        comparison["beforeRefinement"] = output_metrics(forward(x[hold], prior), expected[hold])
     projections = {k: dict(donorRms=rms(donor[k]), receiverRms=rms(receiver[k]),
                            expertZeroRms=rms(student[k]), packingError=relative(student[k], weights[k]))
                    for k in ROLES}
+    if adjustment:
+        projections["down"]["refinement"] = adjustment
     return receiver, base, expected, student, actual, packed, comparison, projections

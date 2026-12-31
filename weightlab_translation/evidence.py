@@ -68,6 +68,9 @@ def record_traces(folder, report, sample_ids, split, **arrays):
 
 
 def discover(data):
+    if isinstance(data, dict) and data.get("schema") == "weightlab.routing-cases/1":
+        from .identification import from_cases
+        return from_cases(data)
     require(data["schema"] == "weightlab.routing/1" and data["realForwardPass"] is True
             and data["skill"] in SKILLS and data["revision"], "Need real, revision-bound routing counts")
     ranked = []
