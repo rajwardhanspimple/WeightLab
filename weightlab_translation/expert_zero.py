@@ -128,6 +128,10 @@ def build(args, folder, report, src, raw, t, old):
         sim, accepted, after, y = replay(manifest, old, receiver, base, actual, student, packed,
                                          expected, meta, x, gate, args.tune_router, proposal_outputs=actual, search=args.search_blends)
         sim["mode"] = "Expert Zero"
+        if "expertMap" in sim:
+            report["expertMap"] = sim["expertMap"]
+        if "channelComparison" in sim:
+            report["channelComparison"] = sim["channelComparison"]
         del sim["originalPatch"]
         compare_final(scores, accepted, y, expected[split:], sim["blocks"])
         if sim["blocks"]:
@@ -141,7 +145,8 @@ def build(args, folder, report, src, raw, t, old):
                                            "blocks", "status", "blends", "routerObjective", "stabilized")})
     else:
         # Trace contract contains only genuinely routed positions. No router inference.
-        accepted, blends = stabilize(t, old, receiver, student, expected, x, base, split, np.ones(split, bool), search=args.search_blends)
+        control = {}
+        accepted, blends = stabilize(t, old, receiver, student, expected, x, base, split, np.ones(split, bool), search=args.search_blends, control=control)
         blocks, y = [], None
         if accepted is None:
             blocks.append("no safe training blend")
@@ -149,6 +154,13 @@ def build(args, folder, report, src, raw, t, old):
             y = forward(x[split:], decode(t, accepted))
             report["stabilized"] = expert_stats(base[split:], y, np.ones(len(y), bool))
             blocks.extend(expert_blocks(report["stabilized"]))
+            if control:
+                from .channel_fusion import compare_control
+                comparison = compare_control(control, x[split:], expected[split:], base[split:], y,
+                                             np.ones(len(y), bool), t)
+                report["channelComparison"] = comparison
+                if comparison["candidate"]["error"] >= comparison["previous"]["error"]:
+                    blocks.append("channel mix did not improve held-out donor agreement")
         compare_final(scores, accepted, y, expected[split:], blocks)
         report.update(blends=blends, blocks=blocks, status="blocked" if blocks else "experimental")
         if not blocks:
