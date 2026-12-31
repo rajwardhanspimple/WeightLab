@@ -46,3 +46,12 @@ test('channel mixes require matching measured controls, slots and preserved deci
   ]) assert.throws(()=>readExpertReport({...run,channelComparison:change}));
   assert.throws(()=>readExpertReport({...run,channelComparison:undefined}));
 });
+
+test('full-model reports preserve regression flags and cannot issue a model score',async()=>{
+  const {readFullTrial}=await import('../../../src/engines/experts/reportChecks');
+  const {default:trial}=await import('../../../src/data/full-model.json',{with:{type:'json'}});
+  assert.equal(readFullTrial(trial).fixed,1);
+  for (const edit of [{blocks:[]},{changed:0},{broken:1},{restored:false},{modelScore:100}]) {
+    assert.throws(()=>readFullTrial({...trial,...edit} as typeof trial));
+  }
+});

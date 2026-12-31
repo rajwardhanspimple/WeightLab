@@ -90,6 +90,15 @@ test('HOPE (d): E=256, P=64 completes < 5s and beats greedy', () => {
   const elapsedMs = performance.now() - t0;
   assert.equal(res.prunedIndices.length, P);
   assert.ok(elapsedMs < 5000, `took ${elapsedMs.toFixed(0)}ms`);
+  assert.ok(res.swapStable);
+  // Independently verify every one-for-one move against the final assignment.
+  const selected = new Set(res.prunedIndices);
+  const sums = Array.from({length:E}, (_,i)=>res.prunedIndices.reduce((sum,j)=>sum+F[i*E+j]!,0));
+  for (const i of selected) for (let j=0;j<E;j++) {
+    if (selected.has(j)) continue;
+    const delta = 2*(sums[j]!-sums[i]!-F[i*E+j]!)+F[i*E+i]!+F[j*E+j]!;
+    assert.ok(delta >= -1e-8, `missed improving swap ${i} → ${j}`);
+  }
   assert.ok(res.objective <= res.greedyObjective + 1e-9,
     `objective ${res.objective} > greedy ${res.greedyObjective}`);
   assert.ok(res.objective >= res.relaxationObjective - 1e-6,
