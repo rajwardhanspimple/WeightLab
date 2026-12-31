@@ -1,0 +1,70 @@
+{
+    "after": {
+        "brier": 0.35267110899536985,
+        "choseB": 27,
+        "confidentErrors": 14,
+        "correct": 31,
+        "count": 64,
+        "meanConfidence": 0.779849535797565
+    },
+    "before": {
+        "brier": 0.3475355191916821,
+        "choseB": 28,
+        "confidentErrors": 14,
+        "correct": 30,
+        "count": 64,
+        "meanConfidence": 0.7800955666934417
+    },
+    "blocks": [
+        "higher probability error"
+    ],
+    "broken": 0,
+    "calibration": 64,
+    "changed": 3,
+    "datasetSha256": "c90d853454fd48c676accb33e16923ac438dbb6fb37ecc7c6a70e33c9e556e87",
+    "donor": "allenai/OLMoE-1B-7B-0924",
+    "donorId": "70f6d18c6daebbd0aba0dba433f74258cf9108ed5d337adebff5dc36b36c8f09",
+    "editId": "1cf7f7481309b190472c99289ca4b92095f3ac68cd704d1248f10a13e7a02308",
+    "fixed": 1,
+    "generationStats": [
+        {
+            "digest": "165f503c87fce33e6d61a1724ce96b633b3756906f0ea656e794299f1a6c116f",
+            "empty": 0,
+            "loops": 0
+        },
+        {
+            "digest": "16a629606dbbca2149c88f5e893aede4504c4e667287df3cbc289d73a053ae82",
+            "empty": 0,
+            "loops": 0
+        }
+    ],
+    "generations": 12,
+    "layer": 12,
+    "layers": 24,
+    "meanAbsMarginChange": 0.12198188900947571,
+    "modelScore": null,
+    "modelSha256": "88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342",
+    "modelType": "qwen2",
+    "offset": 256,
+    "restored": true,
+    "schema": "weightlab.full-model-trial/1",
+    "scope": "Dense BF16 channel trial. No MoE router. Continuations are ungraded.",
+    "selected": {
+        "allTrainingError": 0.9122960546112113,
+        "blend": 0.125,
+        "blocks": [],
+        "channels": 64,
+        "correction": 1.0,
+        "cosine": 0.8276900053024292,
+        "donorShare": 0.4385223388671875,
+        "gain": 1.1116299808779235,
+        "peakRatio": 0.6438758373260498,
+        "previousTrainingError": 0.9191433350369428,
+        "relativeDrift": 0.5679930692912735,
+        "rmsRatio": 0.740015060229897,
+        "selected": true,
+        "trainingError": 0.9122960546112113
+    },
+    "trainRows": 2290,
+    "width": 512
+}

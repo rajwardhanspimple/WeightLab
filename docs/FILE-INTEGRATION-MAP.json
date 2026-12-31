@@ -2008,9 +2008,9 @@
       "decision": "preserve-exact; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
       "current": {
         "path": "studio-native/CMakeLists.txt",
-        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14",
         "mode": "100644",
-        "size": 1242
+        "size": 1242,
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
       }
     },
     {
@@ -2021,9 +2021,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/README.md",
-        "sha": "5a7b6174d520b5abdd7e7ffdd45b5ffe2051700f",
         "mode": "100644",
-        "size": 27126
+        "size": 27126,
+        "sha": "5a7b6174d520b5abdd7e7ffdd45b5ffe2051700f"
       }
     },
     {
@@ -2048,9 +2048,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/CI.md",
-        "sha": "781f2700511f183b9b91c37cbba3a385a19d7ea4",
         "mode": "100644",
-        "size": 2499
+        "size": 2499,
+        "sha": "781f2700511f183b9b91c37cbba3a385a19d7ea4"
       }
     },
     {
@@ -2068,9 +2068,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9",
         "mode": "100644",
-        "size": 28213
+        "size": 28213,
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9"
       }
     },
     {
@@ -2095,9 +2095,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/docs/DESIGN.md",
-        "sha": "aae91286ff862c7999447fbb9b90510dfe0e2a47",
         "mode": "100644",
-        "size": 5952
+        "size": 5952,
+        "sha": "aae91286ff862c7999447fbb9b90510dfe0e2a47"
       }
     },
     {
@@ -2143,9 +2143,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/docs/FILE-SCOPE.md",
-        "sha": "bc828fc1f09d074aaeb2d780b959e2897b28a954",
         "mode": "100644",
-        "size": 2982
+        "size": 2982,
+        "sha": "bc828fc1f09d074aaeb2d780b959e2897b28a954"
       }
     },
     {
@@ -2191,9 +2191,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
-        "sha": "f1f72963a1f459889cb2eaf4b0d550723e481160",
         "mode": "100644",
-        "size": 8111
+        "size": 8111,
+        "sha": "f1f72963a1f459889cb2eaf4b0d550723e481160"
       }
     },
     {
@@ -2204,9 +2204,9 @@
       "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
-        "sha": "02de85a731867494f52e2081d048ee67167ccae9",
         "mode": "100644",
-        "size": 12663
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
       }
     },
     {
@@ -2224,9 +2224,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/docs/KIMI-MXFP4.md",
-        "sha": "ce7a2512d6e4971aa20d09ecbc3ac3976748d661",
         "mode": "100644",
-        "size": 3866
+        "size": 3866,
+        "sha": "ce7a2512d6e4971aa20d09ecbc3ac3976748d661"
       }
     },
     {
@@ -2244,9 +2244,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/NO-TRAINING-TRANSFERS.md",
-        "sha": "b2d1ff55faca6d0d23a8021735c3327ba8a080cb",
         "mode": "100644",
-        "size": 9792
+        "size": 9792,
+        "sha": "b2d1ff55faca6d0d23a8021735c3327ba8a080cb"
       }
     },
     {
@@ -2523,9 +2523,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/docs/ROUTE-FIELD.md",
-        "sha": "63ee9023893446486c85ca874a40c7a14b44c13b",
         "mode": "100644",
-        "size": 3872
+        "size": 3872,
+        "sha": "63ee9023893446486c85ca874a40c7a14b44c13b"
       }
     },
     {
@@ -2564,9 +2564,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/RUN-LEDGER.md",
-        "sha": "2220ca80c89335477bf6b999087c972144031ace",
         "mode": "100644",
-        "size": 17656
+        "size": 17656,
+        "sha": "2220ca80c89335477bf6b999087c972144031ace"
       }
     },
     {
@@ -2619,9 +2619,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
-        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953",
         "mode": "100644",
-        "size": 2372
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -2632,9 +2632,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
-        "sha": "5e6bc7a4ed53e1ec89dc4c1e5516c25c7f457a30",
         "mode": "100644",
-        "size": 1341
+        "size": 1341,
+        "sha": "5e6bc7a4ed53e1ec89dc4c1e5516c25c7f457a30"
       }
     },
     {
@@ -2645,9 +2645,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-deb.sh",
-        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127",
         "mode": "100755",
-        "size": 2247
+        "size": 2247,
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -2658,9 +2658,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
-        "sha": "1185ec342bc843139140978d3640d8f69c20ba5f",
         "mode": "100755",
-        "size": 3629
+        "size": 3629,
+        "sha": "1185ec342bc843139140978d3640d8f69c20ba5f"
       }
     },
     {
@@ -2671,9 +2671,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/bundle-common.sh",
-        "sha": "129d27e0ed08a68f1abc7312bfcecc7e94008d62",
         "mode": "100755",
-        "size": 1488
+        "size": 1488,
+        "sha": "129d27e0ed08a68f1abc7312bfcecc7e94008d62"
       }
     },
     {
@@ -2698,9 +2698,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/app/action-picker.inc",
-        "sha": "527b6d8959dee19fd65b0821ed0886df2a54632c",
         "mode": "100644",
-        "size": 18886
+        "size": 18886,
+        "sha": "527b6d8959dee19fd65b0821ed0886df2a54632c"
       }
     },
     {
@@ -2711,9 +2711,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/app/action-tests.inc",
-        "sha": "2c509283077e0c4d24b99365746737a8f3cef4ff",
         "mode": "100644",
-        "size": 2654
+        "size": 2654,
+        "sha": "2c509283077e0c4d24b99365746737a8f3cef4ff"
       }
     },
     {
@@ -2724,9 +2724,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/architecture.cpp",
-        "sha": "24987fa8400230ac212c232259f349df00bf443e",
         "mode": "100644",
-        "size": 8634
+        "size": 8634,
+        "sha": "24987fa8400230ac212c232259f349df00bf443e"
       }
     },
     {
@@ -2737,9 +2737,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/batch-plan-tests.inc",
-        "sha": "88441251487f099ff5f8d0d0fa81e605bc1053f7",
         "mode": "100644",
-        "size": 1675
+        "size": 1675,
+        "sha": "88441251487f099ff5f8d0d0fa81e605bc1053f7"
       }
     },
     {
@@ -2750,9 +2750,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/scoring/batch-plan.hpp",
-        "sha": "eba140af89da36896f3e6028bb1b5f92b905f269",
         "mode": "100644",
-        "size": 2276
+        "size": 2276,
+        "sha": "eba140af89da36896f3e6028bb1b5f92b905f269"
       }
     },
     {
@@ -2763,9 +2763,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/scoring/batched-forward.inc",
-        "sha": "124c4c642d4b324be7153b3705cab20f5080ddff",
         "mode": "100644",
-        "size": 10872
+        "size": 10872,
+        "sha": "124c4c642d4b324be7153b3705cab20f5080ddff"
       }
     },
     {
@@ -2776,9 +2776,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/catalog/catalog-classifier.inc",
-        "sha": "f9b4a3178e6222afef0fbd9686978675b15557a8",
         "mode": "100644",
-        "size": 1167
+        "size": 1167,
+        "sha": "f9b4a3178e6222afef0fbd9686978675b15557a8"
       }
     },
     {
@@ -2789,9 +2789,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/catalog/catalog-core.inc",
-        "sha": "1706841ea24afe3e6027277baa878ccabbd20fed",
         "mode": "100644",
-        "size": 7743
+        "size": 7743,
+        "sha": "1706841ea24afe3e6027277baa878ccabbd20fed"
       }
     },
     {
@@ -2802,9 +2802,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/catalog/catalog-finder.inc",
-        "sha": "b2e27d9f07cd0b5f0d1543a7b4174302d8707510",
         "mode": "100644",
-        "size": 5708
+        "size": 5708,
+        "sha": "b2e27d9f07cd0b5f0d1543a7b4174302d8707510"
       }
     },
     {
@@ -2815,9 +2815,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/catalog/catalog-tests.inc",
-        "sha": "00a10443f6ef28b28e77eb56bcb04d9e3dec0da4",
         "mode": "100644",
-        "size": 2901
+        "size": 2901,
+        "sha": "00a10443f6ef28b28e77eb56bcb04d9e3dec0da4"
       }
     },
     {
@@ -2828,9 +2828,9 @@
       "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/views/catalog/catalog-view.inc",
-        "sha": "0d560e1a28cb1902910e327e18ed26b65bbd7c77",
         "mode": "100644",
-        "size": 12153
+        "size": 12153,
+        "sha": "0d560e1a28cb1902910e327e18ed26b65bbd7c77"
       }
     },
     {
@@ -2841,9 +2841,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/catalog.hpp",
-        "sha": "97cea6e07504701ddab841d24a5e49a3fec6d3fa",
         "mode": "100644",
-        "size": 815
+        "size": 815,
+        "sha": "97cea6e07504701ddab841d24a5e49a3fec6d3fa"
       }
     },
     {
@@ -2854,9 +2854,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/causal-prefix.hpp",
-        "sha": "0070fc3560d1f7fcbec7c932a2c0a159012320b1",
         "mode": "100644",
-        "size": 3068
+        "size": 3068,
+        "sha": "0070fc3560d1f7fcbec7c932a2c0a159012320b1"
       }
     },
     {
@@ -2867,9 +2867,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/scoring/causal-replay-core.inc",
-        "sha": "b7ec52bbc4856f5a8555d12cf8fcee5c43f9b6dc",
         "mode": "100644",
-        "size": 2843
+        "size": 2843,
+        "sha": "b7ec52bbc4856f5a8555d12cf8fcee5c43f9b6dc"
       }
     },
     {
@@ -2880,9 +2880,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/causal-replay-tests.inc",
-        "sha": "38cda7d0aef742616ece331e4e0710b170b0fa48",
         "mode": "100644",
-        "size": 4390
+        "size": 4390,
+        "sha": "38cda7d0aef742616ece331e4e0710b170b0fa48"
       }
     },
     {
@@ -2893,9 +2893,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/scoring/causal-view.inc",
-        "sha": "62171d23dc39495618fc60ce663243de0a14167d",
         "mode": "100644",
-        "size": 7622
+        "size": 7622,
+        "sha": "62171d23dc39495618fc60ce663243de0a14167d"
       }
     },
     {
@@ -2906,9 +2906,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/cohort-statistics.hpp",
-        "sha": "e3df84409a55c21f12213c1b88bab7dd15794a54",
         "mode": "100644",
-        "size": 1330
+        "size": 1330,
+        "sha": "e3df84409a55c21f12213c1b88bab7dd15794a54"
       }
     },
     {
@@ -2919,9 +2919,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/cohort-tests.inc",
-        "sha": "82b08e931d46d58d29f1f9bdb697f8bda7e2d868",
         "mode": "100644",
-        "size": 3205
+        "size": 3205,
+        "sha": "82b08e931d46d58d29f1f9bdb697f8bda7e2d868"
       }
     },
     {
@@ -2932,9 +2932,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/scoring/cohort-view.inc",
-        "sha": "446cde5d520651fb587aaec7ec63090ec3e82183",
         "mode": "100644",
-        "size": 8569
+        "size": 8569,
+        "sha": "446cde5d520651fb587aaec7ec63090ec3e82183"
       }
     },
     {
@@ -2945,9 +2945,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/coordinate-projection.inc",
-        "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125",
         "mode": "100644",
-        "size": 7749
+        "size": 7749,
+        "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125"
       }
     },
     {
@@ -2958,9 +2958,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/coordinate-tests.inc",
-        "sha": "540c422e9ac80743bd637ddb7970a96aa6e221a7",
         "mode": "100644",
-        "size": 4642
+        "size": 4642,
+        "sha": "540c422e9ac80743bd637ddb7970a96aa6e221a7"
       }
     },
     {
@@ -2971,9 +2971,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/coordinate-view.inc",
-        "sha": "9ff339dc4f9674a40924f78cdf3e8bcf0fce5be9",
         "mode": "100644",
-        "size": 10079
+        "size": 10079,
+        "sha": "9ff339dc4f9674a40924f78cdf3e8bcf0fce5be9"
       }
     },
     {
@@ -2984,9 +2984,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
-        "sha": "a6baf615fb7556fc248c4db26f9ff23b574bd023",
         "mode": "100644",
-        "size": 44387
+        "size": 44387,
+        "sha": "a6baf615fb7556fc248c4db26f9ff23b574bd023"
       }
     },
     {
@@ -2997,9 +2997,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1",
         "mode": "100644",
-        "size": 9201
+        "size": 9201,
+        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
       }
     },
     {
@@ -3010,9 +3010,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/derived-export.inc",
-        "sha": "2f799642dbe3f103d62ba2ad755d769faef7bd20",
         "mode": "100644",
-        "size": 7285
+        "size": 7285,
+        "sha": "2f799642dbe3f103d62ba2ad755d769faef7bd20"
       }
     },
     {
@@ -3023,9 +3023,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/derived-reader.inc",
-        "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2",
         "mode": "100644",
-        "size": 4167
+        "size": 4167,
+        "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2"
       }
     },
     {
@@ -3036,9 +3036,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/derived-tests.inc",
-        "sha": "5b365cd048bc8fe12bbef11a129a8baf06696cfb",
         "mode": "100644",
-        "size": 3256
+        "size": 3256,
+        "sha": "5b365cd048bc8fe12bbef11a129a8baf06696cfb"
       }
     },
     {
@@ -3049,9 +3049,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/derived-view.inc",
-        "sha": "d41a1457adf445a980590ea1b02fb54f517b327c",
         "mode": "100644",
-        "size": 6218
+        "size": 6218,
+        "sha": "d41a1457adf445a980590ea1b02fb54f517b327c"
       }
     },
     {
@@ -3062,9 +3062,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/catalog/evidence-core.inc",
-        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
         "mode": "100644",
-        "size": 5063
+        "size": 5063,
+        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8"
       }
     },
     {
@@ -3075,9 +3075,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/evidence-tests.inc",
-        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b",
         "mode": "100644",
-        "size": 5860
+        "size": 5860,
+        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b"
       }
     },
     {
@@ -3088,9 +3088,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/catalog/evidence-view.inc",
-        "sha": "d9cf6cb800a797832588cc336495503dad36609e",
         "mode": "100644",
-        "size": 7770
+        "size": 7770,
+        "sha": "d9cf6cb800a797832588cc336495503dad36609e"
       }
     },
     {
@@ -3101,9 +3101,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/exact-channel-fold.inc",
-        "sha": "e7c997c4f49bcb0b8cc740962b4ac67b0e3a6e4e",
         "mode": "100644",
-        "size": 2690
+        "size": 2690,
+        "sha": "e7c997c4f49bcb0b8cc740962b4ac67b0e3a6e4e"
       }
     },
     {
@@ -3114,9 +3114,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/exact-fold-tests.inc",
-        "sha": "3e9acaee784e03e0579ffe12f2022cb6112fd60d",
         "mode": "100644",
-        "size": 5642
+        "size": 5642,
+        "sha": "3e9acaee784e03e0579ffe12f2022cb6112fd60d"
       }
     },
     {
@@ -3127,9 +3127,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/exact-fold-view.inc",
-        "sha": "89bd93dd0f6a0f04a7ac9911978db8bca96e6322",
         "mode": "100644",
-        "size": 4740
+        "size": 4740,
+        "sha": "89bd93dd0f6a0f04a7ac9911978db8bca96e6322"
       }
     },
     {
@@ -3140,9 +3140,9 @@
       "decision": "preserve-exact; support streamed 64-bit projection ranges and their verification (#190).",
       "current": {
         "path": "studio-native/src/engines/transfer/expert-interchange.inc",
-        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6",
         "mode": "100644",
-        "size": 7476
+        "size": 7476,
+        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6"
       }
     },
     {
@@ -3153,9 +3153,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/inspection/expert-orbit-core.inc",
-        "sha": "1a3311d97c8cf7ca5a9d6e1664cab16142233980",
         "mode": "100644",
-        "size": 3615
+        "size": 3615,
+        "sha": "1a3311d97c8cf7ca5a9d6e1664cab16142233980"
       }
     },
     {
@@ -3166,9 +3166,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/expert-orbit-tests.inc",
-        "sha": "07d97f45ada715f6e38006d82a810b32274246ec",
         "mode": "100644",
-        "size": 2546
+        "size": 2546,
+        "sha": "07d97f45ada715f6e38006d82a810b32274246ec"
       }
     },
     {
@@ -3179,9 +3179,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/inspection/expert-orbit-view.inc",
-        "sha": "c35a0e1fb6f5515628d116da0a53923f116d7c1d",
         "mode": "100644",
-        "size": 11968
+        "size": 11968,
+        "sha": "c35a0e1fb6f5515628d116da0a53923f116d7c1d"
       }
     },
     {
@@ -3192,9 +3192,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/inspection/exploded-layout.hpp",
-        "sha": "e69c2a7daf6659efeb62f03e6d3eb33241fa3868",
         "mode": "100644",
-        "size": 1304
+        "size": 1304,
+        "sha": "e69c2a7daf6659efeb62f03e6d3eb33241fa3868"
       }
     },
     {
@@ -3205,9 +3205,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/catalog/finder-tests.inc",
-        "sha": "af408ffce156ff02f9ef6faf806f0e94e3d76a0f",
         "mode": "100644",
-        "size": 2437
+        "size": 2437,
+        "sha": "af408ffce156ff02f9ef6faf806f0e94e3d76a0f"
       }
     },
     {
@@ -3218,9 +3218,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/float-transfer.inc",
-        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb",
         "mode": "100644",
-        "size": 3904
+        "size": 3904,
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
       }
     },
     {
@@ -3231,9 +3231,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/scoring/foreign-cohort-core.inc",
-        "sha": "5e569841268617b709094591ccf9d73802585445",
         "mode": "100644",
-        "size": 4214
+        "size": 4214,
+        "sha": "5e569841268617b709094591ccf9d73802585445"
       }
     },
     {
@@ -3244,9 +3244,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/scoring/foreign-token-core.inc",
-        "sha": "1b1c0c8f12ce6a828d60b5160cfa638be7f0af23",
         "mode": "100644",
-        "size": 6068
+        "size": 6068,
+        "sha": "1b1c0c8f12ce6a828d60b5160cfa638be7f0af23"
       }
     },
     {
@@ -3257,9 +3257,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/foreign-token-tests.inc",
-        "sha": "ac4f0319176f1fc1ee7424feb718864e1b9fd42d",
         "mode": "100644",
-        "size": 3584
+        "size": 3584,
+        "sha": "ac4f0319176f1fc1ee7424feb718864e1b9fd42d"
       }
     },
     {
@@ -3270,9 +3270,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/views/scoring/foreign-token-view.inc",
-        "sha": "baf9f451736f9f886449ca2385719075f9c597af",
         "mode": "100644",
-        "size": 7000
+        "size": 7000,
+        "sha": "baf9f451736f9f886449ca2385719075f9c597af"
       }
     },
     {
@@ -3283,9 +3283,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/full-score-core.inc",
-        "sha": "a45a233a9672f8dbfdd110b7808a3e0ad7536115",
         "mode": "100644",
-        "size": 5595
+        "size": 5595,
+        "sha": "a45a233a9672f8dbfdd110b7808a3e0ad7536115"
       }
     },
     {
@@ -3296,9 +3296,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/full-score-tests.inc",
-        "sha": "6d167db9cc4154f3db50590f42da28cc8143cf8a",
         "mode": "100644",
-        "size": 2748
+        "size": 2748,
+        "sha": "6d167db9cc4154f3db50590f42da28cc8143cf8a"
       }
     },
     {
@@ -3309,9 +3309,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/scoring/full-score-view.inc",
-        "sha": "a057fe9f316efa9d34e8876f5a30f27279a6c57f",
         "mode": "100644",
-        "size": 6732
+        "size": 6732,
+        "sha": "a057fe9f316efa9d34e8876f5a30f27279a6c57f"
       }
     },
     {
@@ -3322,9 +3322,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/models/granite-preset.inc",
-        "sha": "fc2ab74105fb6b48d0bd854c18d8f6f7ded24501",
         "mode": "100644",
-        "size": 1734
+        "size": 1734,
+        "sha": "fc2ab74105fb6b48d0bd854c18d8f6f7ded24501"
       }
     },
     {
@@ -3335,9 +3335,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/models/granite-slot.inc",
-        "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
         "mode": "100644",
-        "size": 2581
+        "size": 2581,
+        "sha": "6b93499d2bfa247885f8c99e8c574745e431abad"
       }
     },
     {
@@ -3348,9 +3348,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/models/granite-tests.inc",
-        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
         "mode": "100644",
-        "size": 5438
+        "size": 5438,
+        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0"
       }
     },
     {
@@ -3361,9 +3361,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/hierarchy-tests.inc",
-        "sha": "3781bc72e2711a80e76f925b3357fb163984317f",
         "mode": "100644",
-        "size": 3949
+        "size": 3949,
+        "sha": "3781bc72e2711a80e76f925b3357fb163984317f"
       }
     },
     {
@@ -3374,9 +3374,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/inspection/hierarchy.inc",
-        "sha": "a59fb9a9939cd5e97f4587b817ee3faada0296a7",
         "mode": "100644",
-        "size": 6266
+        "size": 6266,
+        "sha": "a59fb9a9939cd5e97f4587b817ee3faada0296a7"
       }
     },
     {
@@ -3387,9 +3387,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/interchange-quant-tests.inc",
-        "sha": "78f1736092ed78785599b4ef526e9fac4a04d483",
         "mode": "100644",
-        "size": 2837
+        "size": 2837,
+        "sha": "78f1736092ed78785599b4ef526e9fac4a04d483"
       }
     },
     {
@@ -3400,9 +3400,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/interchange-tests.inc",
-        "sha": "726a9db76c91c388e48121b9cbcec370a9fe7f2d",
         "mode": "100644",
-        "size": 5134
+        "size": 5134,
+        "sha": "726a9db76c91c388e48121b9cbcec370a9fe7f2d"
       }
     },
     {
@@ -3413,9 +3413,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/interchange-view.inc",
-        "sha": "416aac86ad9d9ce04b892e24f3f5207ede490b1b",
         "mode": "100644",
-        "size": 3497
+        "size": 3497,
+        "sha": "416aac86ad9d9ce04b892e24f3f5207ede490b1b"
       }
     },
     {
@@ -3426,9 +3426,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/kimi/routing/kimi-block-core.inc",
-        "sha": "2e253b160866fad9fe64c5c0a31b4ae78bc947db",
         "mode": "100644",
-        "size": 6580
+        "size": 6580,
+        "sha": "2e253b160866fad9fe64c5c0a31b4ae78bc947db"
       }
     },
     {
@@ -3439,9 +3439,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-block-tests.inc",
-        "sha": "aaa7b7ac8ab2ef4c9ceedfa42764ae2d52fcb111",
         "mode": "100644",
-        "size": 2477
+        "size": 2477,
+        "sha": "aaa7b7ac8ab2ef4c9ceedfa42764ae2d52fcb111"
       }
     },
     {
@@ -3452,9 +3452,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-block-view.inc",
-        "sha": "ade2a0ba644f19e4ad240367b2fb7186745a871e",
         "mode": "100644",
-        "size": 7507
+        "size": 7507,
+        "sha": "ade2a0ba644f19e4ad240367b2fb7186745a871e"
       }
     },
     {
@@ -3465,9 +3465,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-plane-view.inc",
-        "sha": "d0d09c8287c5774ee7730f6a4175787ed3186918",
         "mode": "100644",
-        "size": 4305
+        "size": 4305,
+        "sha": "d0d09c8287c5774ee7730f6a4175787ed3186918"
       }
     },
     {
@@ -3478,9 +3478,9 @@
       "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-preflight-core.inc",
-        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff",
         "mode": "100644",
-        "size": 8947
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
       }
     },
     {
@@ -3491,9 +3491,9 @@
       "decision": "accepted-native-descendant; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-preflight-tests.inc",
-        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b",
         "mode": "100644",
-        "size": 1351
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
       }
     },
     {
@@ -3504,9 +3504,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-preflight-view.inc",
-        "sha": "fe316082099bee6e24f7cb59987497ffbd156e8c",
         "mode": "100644",
-        "size": 10520
+        "size": 10520,
+        "sha": "fe316082099bee6e24f7cb59987497ffbd156e8c"
       }
     },
     {
@@ -3517,9 +3517,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-preflight.hpp",
-        "sha": "0a3fbecd4abfe06d1d325d552e6b45a03da73328",
         "mode": "100644",
-        "size": 5292
+        "size": 5292,
+        "sha": "0a3fbecd4abfe06d1d325d552e6b45a03da73328"
       }
     },
     {
@@ -3530,9 +3530,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/linked-atlas-tests.inc",
-        "sha": "a48e2a6a6a3e4bb65d220c90e9eeb4ac1c20adf4",
         "mode": "100644",
-        "size": 3502
+        "size": 3502,
+        "sha": "a48e2a6a6a3e4bb65d220c90e9eeb4ac1c20adf4"
       }
     },
     {
@@ -3543,9 +3543,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/inspection/linked-atlas-view.inc",
-        "sha": "37cad626b7826b7945f6ae33f91724c36ef83f6c",
         "mode": "100644",
-        "size": 6866
+        "size": 6866,
+        "sha": "37cad626b7826b7945f6ae33f91724c36ef83f6c"
       }
     },
     {
@@ -3556,9 +3556,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8",
         "mode": "100644",
-        "size": 82114
+        "size": 82114,
+        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8"
       }
     },
     {
@@ -3569,9 +3569,9 @@
       "decision": "preserve-exact; support streamed 64-bit projection ranges and their verification (#190).",
       "current": {
         "path": "studio-native/src/checks/transfer/materialize-tests.inc",
-        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70",
         "mode": "100644",
-        "size": 3753
+        "size": 3753,
+        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70"
       }
     },
     {
@@ -3582,9 +3582,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/materialize.inc",
-        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743",
         "mode": "100644",
-        "size": 8995
+        "size": 8995,
+        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743"
       }
     },
     {
@@ -3595,9 +3595,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/narrow-tests.inc",
-        "sha": "d701f5b4ad94d9ee2eac0a8886d3e133620dd811",
         "mode": "100644",
-        "size": 4276
+        "size": 4276,
+        "sha": "d701f5b4ad94d9ee2eac0a8886d3e133620dd811"
       }
     },
     {
@@ -3608,9 +3608,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/neutral-width-tests.inc",
-        "sha": "a5893ed85f6bbf01bad50debf5817f8801e9fda3",
         "mode": "100644",
-        "size": 7167
+        "size": 7167,
+        "sha": "a5893ed85f6bbf01bad50debf5817f8801e9fda3"
       }
     },
     {
@@ -3621,9 +3621,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/neutral-width.inc",
-        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e",
         "mode": "100644",
-        "size": 5994
+        "size": 5994,
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
       }
     },
     {
@@ -3634,9 +3634,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/numeric-oracle-tests.inc",
-        "sha": "1d07bac22b70339f72273d0d967612a3444d7061",
         "mode": "100644",
-        "size": 6110
+        "size": 6110,
+        "sha": "1d07bac22b70339f72273d0d967612a3444d7061"
       }
     },
     {
@@ -3647,9 +3647,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/routing/observed-routes-core.inc",
-        "sha": "06090c3d602438b1a1c993ff9f9cca9d94f773dc",
         "mode": "100644",
-        "size": 7671
+        "size": 7671,
+        "sha": "06090c3d602438b1a1c993ff9f9cca9d94f773dc"
       }
     },
     {
@@ -3660,9 +3660,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/observed-routes-tests.inc",
-        "sha": "cd2c8eb13f7bc2a3c1cba1fe9c9baa4d7ac370c8",
         "mode": "100644",
-        "size": 5370
+        "size": 5370,
+        "sha": "cd2c8eb13f7bc2a3c1cba1fe9c9baa4d7ac370c8"
       }
     },
     {
@@ -3673,9 +3673,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/routing/observed-routes-view.inc",
-        "sha": "22f6aa2fe619ccbcdaddbdf4b80c3f8fcc2d0883",
         "mode": "100644",
-        "size": 9166
+        "size": 9166,
+        "sha": "22f6aa2fe619ccbcdaddbdf4b80c3f8fcc2d0883"
       }
     },
     {
@@ -3686,9 +3686,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/app/offline-guide-reader.inc",
-        "sha": "6c5eb57919c0201e20a63efc6acc4abf1cd92604",
         "mode": "100644",
-        "size": 4514
+        "size": 4514,
+        "sha": "6c5eb57919c0201e20a63efc6acc4abf1cd92604"
       }
     },
     {
@@ -3699,9 +3699,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/models/olmoe-coverage-tests.inc",
-        "sha": "4ad58623b6ed36795364fa9a0f304210c55ea2c7",
         "mode": "100644",
-        "size": 3441
+        "size": 3441,
+        "sha": "4ad58623b6ed36795364fa9a0f304210c55ea2c7"
       }
     },
     {
@@ -3712,9 +3712,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/models/olmoe-coverage-view.inc",
-        "sha": "a6844ed4b20d845782f29c10fba3c3a5dec163ae",
         "mode": "100644",
-        "size": 11290
+        "size": 11290,
+        "sha": "a6844ed4b20d845782f29c10fba3c3a5dec163ae"
       }
     },
     {
@@ -3725,9 +3725,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-coverage.inc",
-        "sha": "e6860ba0fd9936b97491d820b7ba73c30ac1e37e",
         "mode": "100644",
-        "size": 4601
+        "size": 4601,
+        "sha": "e6860ba0fd9936b97491d820b7ba73c30ac1e37e"
       }
     },
     {
@@ -3738,9 +3738,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-export.inc",
-        "sha": "1387416044e5050b63f150517b3fdeafe9284005",
         "mode": "100644",
-        "size": 6577
+        "size": 6577,
+        "sha": "1387416044e5050b63f150517b3fdeafe9284005"
       }
     },
     {
@@ -3751,9 +3751,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-shard-ids.hpp",
-        "sha": "7759bcc6c636cc48b564a74fcc07fca23ab76462",
         "mode": "100644",
-        "size": 746
+        "size": 746,
+        "sha": "7759bcc6c636cc48b564a74fcc07fca23ab76462"
       }
     },
     {
@@ -3764,9 +3764,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/models/olmoe-tests.inc",
-        "sha": "07a6cabb6c5bb19bff33858c59508ec2e3bac83f",
         "mode": "100644",
-        "size": 2298
+        "size": 2298,
+        "sha": "07a6cabb6c5bb19bff33858c59508ec2e3bac83f"
       }
     },
     {
@@ -3777,9 +3777,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/models/olmoe-view.inc",
-        "sha": "2ff32998974c5a123f73bfbedbdf0aebddd8cf72",
         "mode": "100644",
-        "size": 4848
+        "size": 4848,
+        "sha": "2ff32998974c5a123f73bfbedbdf0aebddd8cf72"
       }
     },
     {
@@ -3790,9 +3790,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/routing/policy-cohort-core.inc",
-        "sha": "fb38b5752c340f619faf899fa6352e82eaf2fa39",
         "mode": "100644",
-        "size": 5533
+        "size": 5533,
+        "sha": "fb38b5752c340f619faf899fa6352e82eaf2fa39"
       }
     },
     {
@@ -3803,9 +3803,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/policy-cohort-stats.hpp",
-        "sha": "1dab3bc844b3aafee2bbfe2978d657b60bde4284",
         "mode": "100644",
-        "size": 1519
+        "size": 1519,
+        "sha": "1dab3bc844b3aafee2bbfe2978d657b60bde4284"
       }
     },
     {
@@ -3816,9 +3816,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/policy-cohort-tests.inc",
-        "sha": "00a5778340459fef08285c84930bd520ccadb41f",
         "mode": "100644",
-        "size": 2250
+        "size": 2250,
+        "sha": "00a5778340459fef08285c84930bd520ccadb41f"
       }
     },
     {
@@ -3829,9 +3829,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/routing/policy-cohort-view.inc",
-        "sha": "d8b159f9081162ad77c89530e9834ddc27159a18",
         "mode": "100644",
-        "size": 8260
+        "size": 8260,
+        "sha": "d8b159f9081162ad77c89530e9834ddc27159a18"
       }
     },
     {
@@ -3842,9 +3842,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/probe-core.inc",
-        "sha": "0290868ffa079c1717a12443e0a071640c5fba9d",
         "mode": "100644",
-        "size": 5590
+        "size": 5590,
+        "sha": "0290868ffa079c1717a12443e0a071640c5fba9d"
       }
     },
     {
@@ -3855,9 +3855,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/probe-tests.inc",
-        "sha": "d7ecfc05b53dfa9f1c519eb6985d52071b758cd8",
         "mode": "100644",
-        "size": 3337
+        "size": 3337,
+        "sha": "d7ecfc05b53dfa9f1c519eb6985d52071b758cd8"
       }
     },
     {
@@ -3868,9 +3868,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/probe-view.inc",
-        "sha": "b719b9f0125ab12b177eb58e985b351c8423e5dd",
         "mode": "100644",
-        "size": 6320
+        "size": 6320,
+        "sha": "b719b9f0125ab12b177eb58e985b351c8423e5dd"
       }
     },
     {
@@ -3881,9 +3881,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/inspection/quant-lens-core.inc",
-        "sha": "56c5435ed6018fe67eb6009d54a2bf4c7d419446",
         "mode": "100644",
-        "size": 4772
+        "size": 4772,
+        "sha": "56c5435ed6018fe67eb6009d54a2bf4c7d419446"
       }
     },
     {
@@ -3894,9 +3894,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/quant-lens-tests.inc",
-        "sha": "b2ba5d704cc9786d632bfe74f42e4387725c910a",
         "mode": "100644",
-        "size": 4401
+        "size": 4401,
+        "sha": "b2ba5d704cc9786d632bfe74f42e4387725c910a"
       }
     },
     {
@@ -3907,9 +3907,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/inspection/quant-lens-view.inc",
-        "sha": "73fcc05cd2ce55d66755ffe2346dfc7a0ae36be2",
         "mode": "100644",
-        "size": 7588
+        "size": 7588,
+        "sha": "73fcc05cd2ce55d66755ffe2346dfc7a0ae36be2"
       }
     },
     {
@@ -3920,9 +3920,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/quant-lens.hpp",
-        "sha": "1ac5870ccc68c87892d12f432ffa2eead846f210",
         "mode": "100644",
-        "size": 526
+        "size": 526,
+        "sha": "1ac5870ccc68c87892d12f432ffa2eead846f210"
       }
     },
     {
@@ -3933,9 +3933,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/redirect-tests.inc",
-        "sha": "59e9cb011cda66734c521fc0e14badaf990c2501",
         "mode": "100644",
-        "size": 3756
+        "size": 3756,
+        "sha": "59e9cb011cda66734c521fc0e14badaf990c2501"
       }
     },
     {
@@ -3946,9 +3946,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/inspection/reindex-impl.inc",
-        "sha": "13316ca311a4bc4328513ffdedd6109a1e2612f7",
         "mode": "100644",
-        "size": 21269
+        "size": 21269,
+        "sha": "13316ca311a4bc4328513ffdedd6109a1e2612f7"
       }
     },
     {
@@ -3959,9 +3959,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/checks/routing/route-field-tests.inc",
-        "sha": "4a0cdbe9c52423deb9e403808e0883b4ce6e3605",
         "mode": "100644",
-        "size": 4344
+        "size": 4344,
+        "sha": "4a0cdbe9c52423deb9e403808e0883b4ce6e3605"
       }
     },
     {
@@ -3972,9 +3972,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/views/routing/route-field-view.inc",
-        "sha": "400fa3af9404b2c5ba62a28d6c70d0ddbca99fdc",
         "mode": "100644",
-        "size": 15920
+        "size": 15920,
+        "sha": "400fa3af9404b2c5ba62a28d6c70d0ddbca99fdc"
       }
     },
     {
@@ -3985,9 +3985,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/routing/route-field.hpp",
-        "sha": "fc99a2e3aa629f7196b4decf96e8246a625b75f2",
         "mode": "100644",
-        "size": 4621
+        "size": 4621,
+        "sha": "fc99a2e3aa629f7196b4decf96e8246a625b75f2"
       }
     },
     {
@@ -3998,9 +3998,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/routing/routed-lab.inc",
-        "sha": "09c01d09d2e432ce18295f5da36950cd7c9c92e6",
         "mode": "100644",
-        "size": 9349
+        "size": 9349,
+        "sha": "09c01d09d2e432ce18295f5da36950cd7c9c92e6"
       }
     },
     {
@@ -4011,9 +4011,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/routed-solver-tests.inc",
-        "sha": "5234bf44d162abaa75eeff11c58daf6c168adb86",
         "mode": "100644",
-        "size": 2489
+        "size": 2489,
+        "sha": "5234bf44d162abaa75eeff11c58daf6c168adb86"
       }
     },
     {
@@ -4024,9 +4024,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/routed-solver.hpp",
-        "sha": "9f9acf1d4f21ec7ba57bacde12eaa51d0a0806a1",
         "mode": "100644",
-        "size": 3663
+        "size": 3663,
+        "sha": "9f9acf1d4f21ec7ba57bacde12eaa51d0a0806a1"
       }
     },
     {
@@ -4037,9 +4037,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/routing/routed-study-view.inc",
-        "sha": "cd24f1af436f3eb2f9e105f9ecde621e9ac2f7c5",
         "mode": "100644",
-        "size": 5912
+        "size": 5912,
+        "sha": "cd24f1af436f3eb2f9e105f9ecde621e9ac2f7c5"
       }
     },
     {
@@ -4050,9 +4050,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/routing/router-audition.inc",
-        "sha": "e99645232613308af9d15a2cdee95001667134f1",
         "mode": "100644",
-        "size": 1665
+        "size": 1665,
+        "sha": "e99645232613308af9d15a2cdee95001667134f1"
       }
     },
     {
@@ -4063,9 +4063,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/routing/router-bias-core.inc",
-        "sha": "cc21c8f8b81a9ee43d48284deed1e04486ab0905",
         "mode": "100644",
-        "size": 3510
+        "size": 3510,
+        "sha": "cc21c8f8b81a9ee43d48284deed1e04486ab0905"
       }
     },
     {
@@ -4076,9 +4076,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/router-bias-tests.inc",
-        "sha": "266ff45be3d9159185f60b715d189994f4135515",
         "mode": "100644",
-        "size": 2989
+        "size": 2989,
+        "sha": "266ff45be3d9159185f60b715d189994f4135515"
       }
     },
     {
@@ -4089,9 +4089,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/routing/router-bias-view.inc",
-        "sha": "95ec609fcc9caf36a0217d6ac2326eca7ff19c0c",
         "mode": "100644",
-        "size": 8403
+        "size": 8403,
+        "sha": "95ec609fcc9caf36a0217d6ac2326eca7ff19c0c"
       }
     },
     {
@@ -4102,9 +4102,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/router-bias.hpp",
-        "sha": "0e3f337e61fad6f8c49b5dca2706b88c17e237b3",
         "mode": "100644",
-        "size": 2382
+        "size": 2382,
+        "sha": "0e3f337e61fad6f8c49b5dca2706b88c17e237b3"
       }
     },
     {
@@ -4115,9 +4115,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/routing/router-dialog.inc",
-        "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
         "mode": "100644",
-        "size": 6491
+        "size": 6491,
+        "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0"
       }
     },
     {
@@ -4128,9 +4128,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/engines/routing/router-factorial-core.inc",
-        "sha": "657035c0b97315f52e01c245ceb106c66451516a",
         "mode": "100644",
-        "size": 5992
+        "size": 5992,
+        "sha": "657035c0b97315f52e01c245ceb106c66451516a"
       }
     },
     {
@@ -4141,9 +4141,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/router-factorial-tests.inc",
-        "sha": "4cb1662c299335f46965ae274302100026c56544",
         "mode": "100644",
-        "size": 3449
+        "size": 3449,
+        "sha": "4cb1662c299335f46965ae274302100026c56544"
       }
     },
     {
@@ -4154,9 +4154,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/views/routing/router-factorial-view.inc",
-        "sha": "1fdbbe7297eb7904ba3a5c22e9ac0e1eaac23f7e",
         "mode": "100644",
-        "size": 9797
+        "size": 9797,
+        "sha": "1fdbbe7297eb7904ba3a5c22e9ac0e1eaac23f7e"
       }
     },
     {
@@ -4167,9 +4167,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/routing/router-tests.inc",
-        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
         "mode": "100644",
-        "size": 13248
+        "size": 13248,
+        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c"
       }
     },
     {
@@ -4180,9 +4180,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/scope-tests.inc",
-        "sha": "e194621d17fa630a061594a8da16025ec798506a",
         "mode": "100644",
-        "size": 2561
+        "size": 2561,
+        "sha": "e194621d17fa630a061594a8da16025ec798506a"
       }
     },
     {
@@ -4193,9 +4193,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/inspection/scoped-index.inc",
-        "sha": "bc249b244fcf96eda84363a46d3827c30423cae7",
         "mode": "100644",
-        "size": 2000
+        "size": 2000,
+        "sha": "bc249b244fcf96eda84363a46d3827c30423cae7"
       }
     },
     {
@@ -4206,9 +4206,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/score-math.hpp",
-        "sha": "b2b1a9c62516042e3055d6a399e63e3909c63b62",
         "mode": "100644",
-        "size": 1238
+        "size": 1238,
+        "sha": "b2b1a9c62516042e3055d6a399e63e3909c63b62"
       }
     },
     {
@@ -4219,9 +4219,9 @@
       "decision": "preserve-exact; track canonical shard identity and metadata for cached sample reads (#179).",
       "current": {
         "path": "studio-native/src/inspection/shard-inspection.inc",
-        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052",
         "mode": "100644",
-        "size": 4799
+        "size": 4799,
+        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052"
       }
     },
     {
@@ -4232,9 +4232,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/shard-tests.inc",
-        "sha": "214a0dc7d5117df53b3b519794a9e5318d2b908f",
         "mode": "100644",
-        "size": 3503
+        "size": 3503,
+        "sha": "214a0dc7d5117df53b3b519794a9e5318d2b908f"
       }
     },
     {
@@ -4245,9 +4245,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "ff2dadc25ed2966e16e18481264b2186bd303cfe",
         "mode": "100644",
-        "size": 90514
+        "size": 90514,
+        "sha": "ff2dadc25ed2966e16e18481264b2186bd303cfe"
       }
     },
     {
@@ -4258,9 +4258,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.hpp",
-        "sha": "0e79a8d122238a66535bc28ad5c13bf2fc1f40fe",
         "mode": "100644",
-        "size": 12006
+        "size": 12006,
+        "sha": "0e79a8d122238a66535bc28ad5c13bf2fc1f40fe"
       }
     },
     {
@@ -4271,9 +4271,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/t5-dense-tests.inc",
-        "sha": "1032da6c2b826a4bc0adaaccf9fbcd9b57b8aa7f",
         "mode": "100644",
-        "size": 2231
+        "size": 2231,
+        "sha": "1032da6c2b826a4bc0adaaccf9fbcd9b57b8aa7f"
       }
     },
     {
@@ -4284,9 +4284,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/inspection/tensor-focus-tests.inc",
-        "sha": "3f084a49f2eaf026cfbee5bc742f6bb8cba731ef",
         "mode": "100644",
-        "size": 4603
+        "size": 4603,
+        "sha": "3f084a49f2eaf026cfbee5bc742f6bb8cba731ef"
       }
     },
     {
@@ -4297,9 +4297,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/inspection/tensor-focus.inc",
-        "sha": "a664096227d6370307feb967231373873913613d",
         "mode": "100644",
-        "size": 12379
+        "size": 12379,
+        "sha": "a664096227d6370307feb967231373873913613d"
       }
     },
     {
@@ -4310,9 +4310,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/scoring/token-contrast-core.inc",
-        "sha": "47dc4f2dc2fea8053cd4206a07cc9a75548a654b",
         "mode": "100644",
-        "size": 3537
+        "size": 3537,
+        "sha": "47dc4f2dc2fea8053cd4206a07cc9a75548a654b"
       }
     },
     {
@@ -4323,9 +4323,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/scoring/token-contrast-tests.inc",
-        "sha": "915e2ebd80c15297a4884113d10544c5bfaaca7d",
         "mode": "100644",
-        "size": 2198
+        "size": 2198,
+        "sha": "915e2ebd80c15297a4884113d10544c5bfaaca7d"
       }
     },
     {
@@ -4336,9 +4336,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/views/scoring/token-contrast-view.inc",
-        "sha": "05eff6647b323f68a6d5fb28cd24d215faea7125",
         "mode": "100644",
-        "size": 7885
+        "size": 7885,
+        "sha": "05eff6647b323f68a6d5fb28cd24d215faea7125"
       }
     },
     {
@@ -4349,9 +4349,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/transfer-impl.inc",
-        "sha": "52cc82659094fc491be3548126f6572df044d114",
         "mode": "100644",
-        "size": 14894
+        "size": 14894,
+        "sha": "52cc82659094fc491be3548126f6572df044d114"
       }
     },
     {
@@ -4376,9 +4376,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/transfer-tests.inc",
-        "sha": "a2256a19369ba9894ad4b975f35fe2acf12e464d",
         "mode": "100644",
-        "size": 8640
+        "size": 8640,
+        "sha": "a2256a19369ba9894ad4b975f35fe2acf12e464d"
       }
     },
     {
@@ -4389,9 +4389,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/engines/transfer/width-study-core.inc",
-        "sha": "582fceea28aefd0c2b4f090c45a616b1910c1dc0",
         "mode": "100644",
-        "size": 4075
+        "size": 4075,
+        "sha": "582fceea28aefd0c2b4f090c45a616b1910c1dc0"
       }
     },
     {
@@ -4402,9 +4402,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/transfer/width-study-tests.inc",
-        "sha": "efc3ecd23c6ae01690c6a7b1332c9306f7ea5c94",
         "mode": "100644",
-        "size": 5583
+        "size": 5583,
+        "sha": "efc3ecd23c6ae01690c6a7b1332c9306f7ea5c94"
       }
     },
     {
@@ -4415,9 +4415,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/transfer/width-study-view.inc",
-        "sha": "68a1b6b5db781244874e7bc3cbd94866f7e6f87c",
         "mode": "100644",
-        "size": 9512
+        "size": 9512,
+        "sha": "68a1b6b5db781244874e7bc3cbd94866f7e6f87c"
       }
     },
     {
@@ -4428,9 +4428,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/app/workflow-directory.hpp",
-        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847",
         "mode": "100644",
-        "size": 33094
+        "size": 33094,
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847"
       }
     },
     {
@@ -4441,9 +4441,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/checks/app/workflow-guide-tests.inc",
-        "sha": "92a99ad80515f65c60927a19809cf9b10833865c",
         "mode": "100644",
-        "size": 5539
+        "size": 5539,
+        "sha": "92a99ad80515f65c60927a19809cf9b10833865c"
       }
     },
     {
@@ -4454,9 +4454,9 @@
       "decision": "adapted-from-baseline",
       "current": {
         "path": "studio-native/src/views/app/workflow-guide-view.inc",
-        "sha": "028392f4f8df9fb5a5581c8fd78f2bea677c74ac",
         "mode": "100644",
-        "size": 5040
+        "size": 5040,
+        "sha": "028392f4f8df9fb5a5581c8fd78f2bea677c74ac"
       }
     },
     {
@@ -4467,9 +4467,9 @@
       "decision": "accepted-native-descendant",
       "current": {
         "path": "studio-native/src/checks/app/workspace-scope-tests.inc",
-        "sha": "d6cc2c1111c92b21eb6da941a5380914812e6697",
         "mode": "100644",
-        "size": 4560
+        "size": 4560,
+        "sha": "d6cc2c1111c92b21eb6da941a5380914812e6697"
       }
     },
     {
@@ -4480,9 +4480,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/app/workspace-scope-view.inc",
-        "sha": "19759a6abdf804d30dcda375eba774b6bc59c880",
         "mode": "100644",
-        "size": 6805
+        "size": 6805,
+        "sha": "19759a6abdf804d30dcda375eba774b6bc59c880"
       }
     },
     {
@@ -4493,9 +4493,9 @@
       "decision": "accepted-native-descendant; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/app/workspace-scope.hpp",
-        "sha": "e49575f2d1931669a0f3aee18554753bb92c7f75",
         "mode": "100644",
-        "size": 7633
+        "size": 7633,
+        "sha": "e49575f2d1931669a0f3aee18554753bb92c7f75"
       }
     },
     {
@@ -4506,9 +4506,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/catalog-semantic-snapshot.cpp",
-        "sha": "e0bec91bb5e248c7b237802f3c2470d6d9eb5e3e",
         "mode": "100644",
-        "size": 1605
+        "size": 1605,
+        "sha": "e0bec91bb5e248c7b237802f3c2470d6d9eb5e3e"
       }
     },
     {
@@ -4687,9 +4687,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/kimi-descriptor-oracle.cpp",
-        "sha": "176a24008c34552f859258b4eec3ca3f74fef1f4",
         "mode": "100644",
-        "size": 2983
+        "size": 2983,
+        "sha": "176a24008c34552f859258b4eec3ca3f74fef1f4"
       }
     },
     {
@@ -4749,9 +4749,9 @@
       "decision": "Update source locations for the reorganized tree.",
       "current": {
         "path": "studio-native/tests/native-reachability.mjs",
-        "sha": "8acf5d5c981da435e16b41a93533bd4cc288eabc",
         "mode": "100644",
-        "size": 3829
+        "size": 3829,
+        "sha": "8acf5d5c981da435e16b41a93533bd4cc288eabc"
       }
     },
     {
@@ -4951,9 +4951,9 @@
       "decision": "Update source locations for the reorganized tree.",
       "current": {
         "path": "studio-native/tests/workflow-audit.mjs",
-        "sha": "c9476c0dde35634825ece1b7a6de236a1a1c2380",
         "mode": "100644",
-        "size": 7423
+        "size": 7423,
+        "sha": "c9476c0dde35634825ece1b7a6de236a1a1c2380"
       }
     },
     {
@@ -4964,9 +4964,9 @@
       "decision": "merge-real-native-and-browser-verification",
       "current": {
         "path": ".github/workflows/combined-source.yml",
-        "sha": "394c4e1772e6c3a26871708fd0438beea675ea04",
         "mode": "100644",
-        "size": 6357
+        "size": 6357,
+        "sha": "394c4e1772e6c3a26871708fd0438beea675ea04"
       }
     },
     {
@@ -4977,9 +4977,9 @@
       "decision": "merge-real-native-and-browser-verification",
       "current": {
         "path": ".github/workflows/native-studio.yml",
-        "sha": "77a9989132dcd79313ff42c35a7dcba6875aaeaa",
         "mode": "100644",
-        "size": 21042
+        "size": 21042,
+        "sha": "77a9989132dcd79313ff42c35a7dcba6875aaeaa"
       }
     },
     {
@@ -4997,9 +4997,9 @@
       "decision": "comprehensive-integrated-project-entry; #84 verified browser physical storage / declared graph correction or exact final integration QA.; #85 guarded exact framed metadata or documented verification.; #87 actual physical member scope and own-source 3D evidence correction.; actual v6 caller-fixed two-slot source composition or current verified QA.; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.; #92 actual stored matrix architecture/cross-scope selection correction or current documentation.; #93 actual physical outer-coordinate 3D byte editor and wide source precision correction or exact evidence documentation.; #95 strictly read-only original architecture atlas, responsive view-only panels and exact current evidence documentation.; read-only expert evidence documentation/navigation.; metadata-only MOEX representation reference documentation.",
       "current": {
         "path": "README.md",
-        "sha": "b717338970d19a3ec470b1000575bb055719c7fb",
         "mode": "100644",
-        "size": 4146
+        "size": 4146,
+        "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
       }
     },
     {
@@ -5024,9 +5024,9 @@
       "decision": "native-fixture-path-retarget; original historical blob retained",
       "current": {
         "path": "docs/REPOSITORY-INTEGRATION.md",
-        "sha": "49b08c263d45540d1ab0075bcbcc599baf72dcf8",
         "mode": "100644",
-        "size": 3903
+        "size": 3903,
+        "sha": "49b08c263d45540d1ab0075bcbcc599baf72dcf8"
       }
     },
     {
@@ -5165,9 +5165,9 @@
       "decision": "exact-accepted-native; project version bumped to 0.1.5 for the v0.1.5 release, original identity retained.",
       "current": {
         "path": "studio-native/CMakeLists.txt",
-        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14",
         "mode": "100644",
-        "size": 1242
+        "size": 1242,
+        "sha": "8e93818175ff0764e75a9d85ff0289c5254abb14"
       }
     },
     {
@@ -5178,9 +5178,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/README.md",
-        "sha": "5a7b6174d520b5abdd7e7ffdd45b5ffe2051700f",
         "mode": "100644",
-        "size": 27126
+        "size": 27126,
+        "sha": "5a7b6174d520b5abdd7e7ffdd45b5ffe2051700f"
       }
     },
     {
@@ -5219,9 +5219,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/CI.md",
-        "sha": "781f2700511f183b9b91c37cbba3a385a19d7ea4",
         "mode": "100644",
-        "size": 2499
+        "size": 2499,
+        "sha": "781f2700511f183b9b91c37cbba3a385a19d7ea4"
       }
     },
     {
@@ -5239,9 +5239,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/docs/COMMANDS.md",
-        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9",
         "mode": "100644",
-        "size": 28213
+        "size": 28213,
+        "sha": "bd55a5efed512d618cbe4bd44ead5430d141eff9"
       }
     },
     {
@@ -5357,9 +5357,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/INSTALLING.md",
-        "sha": "f1f72963a1f459889cb2eaf4b0d550723e481160",
         "mode": "100644",
-        "size": 8111
+        "size": 8111,
+        "sha": "f1f72963a1f459889cb2eaf4b0d550723e481160"
       }
     },
     {
@@ -5370,9 +5370,9 @@
       "decision": "maintainer-authorized current public-status/preview wording only; exact historical original identity retained",
       "current": {
         "path": "studio-native/docs/INTEGRATION-CANDIDATE.md",
-        "sha": "02de85a731867494f52e2081d048ee67167ccae9",
         "mode": "100644",
-        "size": 12663
+        "size": 12663,
+        "sha": "02de85a731867494f52e2081d048ee67167ccae9"
       }
     },
     {
@@ -5446,9 +5446,9 @@
       "decision": "historical QA label erratum only; original accepted native identity retained; unchanged numeric receipt.",
       "current": {
         "path": "studio-native/docs/KIMI-WRAPPER-ROUTER.md",
-        "sha": "f11438051e9330a88cc95402d7917d266ca10b6e",
         "mode": "100644",
-        "size": 4461
+        "size": 4461,
+        "sha": "f11438051e9330a88cc95402d7917d266ca10b6e"
       }
     },
     {
@@ -5480,9 +5480,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/NO-TRAINING-TRANSFERS.md",
-        "sha": "b2d1ff55faca6d0d23a8021735c3327ba8a080cb",
         "mode": "100644",
-        "size": 9792
+        "size": 9792,
+        "sha": "b2d1ff55faca6d0d23a8021735c3327ba8a080cb"
       }
     },
     {
@@ -5864,9 +5864,9 @@
       "decision": "add-exact-accepted-81-82-lineage-and-repair-table; #90 actual live matrix/complete portable pattern source evidence or current exact run documentation.",
       "current": {
         "path": "studio-native/docs/RECENT-VERIFIED-RUNS.md",
-        "sha": "8583e0d3218a23a128361004366bc9bc2793764e",
         "mode": "100644",
-        "size": 6672
+        "size": 6672,
+        "sha": "8583e0d3218a23a128361004366bc9bc2793764e"
       }
     },
     {
@@ -5912,9 +5912,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/docs/RUN-LEDGER.md",
-        "sha": "2220ca80c89335477bf6b999087c972144031ace",
         "mode": "100644",
-        "size": 17656
+        "size": 17656,
+        "sha": "2220ca80c89335477bf6b999087c972144031ace"
       }
     },
     {
@@ -5981,9 +5981,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/packaging/GUIDE-FILES.txt",
-        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953",
         "mode": "100644",
-        "size": 2372
+        "size": 2372,
+        "sha": "c9fbc52b683aab2a5904cce4f377d6d28ce61953"
       }
     },
     {
@@ -5994,9 +5994,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/USAGE.txt",
-        "sha": "5e6bc7a4ed53e1ec89dc4c1e5516c25c7f457a30",
         "mode": "100644",
-        "size": 1341
+        "size": 1341,
+        "sha": "5e6bc7a4ed53e1ec89dc4c1e5516c25c7f457a30"
       }
     },
     {
@@ -6007,9 +6007,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-deb.sh",
-        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127",
         "mode": "100755",
-        "size": 2247
+        "size": 2247,
+        "sha": "c71f29528b9a1a6df1f31e2a5cf3080e66255127"
       }
     },
     {
@@ -6020,9 +6020,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/build-windows.sh",
-        "sha": "1185ec342bc843139140978d3640d8f69c20ba5f",
         "mode": "100755",
-        "size": 3629
+        "size": 3629,
+        "sha": "1185ec342bc843139140978d3640d8f69c20ba5f"
       }
     },
     {
@@ -6033,9 +6033,9 @@
       "decision": "Use the pinned Qwen excerpt and isolate regression inputs. Original identity retained.",
       "current": {
         "path": "studio-native/packaging/bundle-common.sh",
-        "sha": "129d27e0ed08a68f1abc7312bfcecc7e94008d62",
         "mode": "100755",
-        "size": 1488
+        "size": 1488,
+        "sha": "129d27e0ed08a68f1abc7312bfcecc7e94008d62"
       }
     },
     {
@@ -6060,9 +6060,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/app/action-picker.inc",
-        "sha": "527b6d8959dee19fd65b0821ed0886df2a54632c",
         "mode": "100644",
-        "size": 18886
+        "size": 18886,
+        "sha": "527b6d8959dee19fd65b0821ed0886df2a54632c"
       }
     },
     {
@@ -6073,9 +6073,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/app/action-tests.inc",
-        "sha": "2c509283077e0c4d24b99365746737a8f3cef4ff",
         "mode": "100644",
-        "size": 2654
+        "size": 2654,
+        "sha": "2c509283077e0c4d24b99365746737a8f3cef4ff"
       }
     },
     {
@@ -6086,9 +6086,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/architecture.cpp",
-        "sha": "24987fa8400230ac212c232259f349df00bf443e",
         "mode": "100644",
-        "size": 8634
+        "size": 8634,
+        "sha": "24987fa8400230ac212c232259f349df00bf443e"
       }
     },
     {
@@ -6099,9 +6099,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/atlas-scope-layout.hpp",
-        "sha": "100b2cb6ce5c846f67b3e9f0de430eba8a131da7",
         "mode": "100644",
-        "size": 3422
+        "size": 3422,
+        "sha": "100b2cb6ce5c846f67b3e9f0de430eba8a131da7"
       }
     },
     {
@@ -6112,9 +6112,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/batch-plan-tests.inc",
-        "sha": "88441251487f099ff5f8d0d0fa81e605bc1053f7",
         "mode": "100644",
-        "size": 1675
+        "size": 1675,
+        "sha": "88441251487f099ff5f8d0d0fa81e605bc1053f7"
       }
     },
     {
@@ -6125,9 +6125,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/batch-plan.hpp",
-        "sha": "eba140af89da36896f3e6028bb1b5f92b905f269",
         "mode": "100644",
-        "size": 2276
+        "size": 2276,
+        "sha": "eba140af89da36896f3e6028bb1b5f92b905f269"
       }
     },
     {
@@ -6138,9 +6138,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/batched-forward.inc",
-        "sha": "124c4c642d4b324be7153b3705cab20f5080ddff",
         "mode": "100644",
-        "size": 10872
+        "size": 10872,
+        "sha": "124c4c642d4b324be7153b3705cab20f5080ddff"
       }
     },
     {
@@ -6151,9 +6151,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/canvas-focus-tests.inc",
-        "sha": "d7c0aa4d0a644cd0d6f4acc83613ee46d3f436b6",
         "mode": "100644",
-        "size": 4369
+        "size": 4369,
+        "sha": "d7c0aa4d0a644cd0d6f4acc83613ee46d3f436b6"
       }
     },
     {
@@ -6164,9 +6164,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/canvas-focus.inc",
-        "sha": "9ffd50cad38c37bdac1633adcc3e003bc5694418",
         "mode": "100644",
-        "size": 3145
+        "size": 3145,
+        "sha": "9ffd50cad38c37bdac1633adcc3e003bc5694418"
       }
     },
     {
@@ -6177,9 +6177,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/catalog-classifier.inc",
-        "sha": "f9b4a3178e6222afef0fbd9686978675b15557a8",
         "mode": "100644",
-        "size": 1167
+        "size": 1167,
+        "sha": "f9b4a3178e6222afef0fbd9686978675b15557a8"
       }
     },
     {
@@ -6190,9 +6190,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/catalog-core.inc",
-        "sha": "1706841ea24afe3e6027277baa878ccabbd20fed",
         "mode": "100644",
-        "size": 7743
+        "size": 7743,
+        "sha": "1706841ea24afe3e6027277baa878ccabbd20fed"
       }
     },
     {
@@ -6203,9 +6203,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/catalog-finder.inc",
-        "sha": "b2e27d9f07cd0b5f0d1543a7b4174302d8707510",
         "mode": "100644",
-        "size": 5708
+        "size": 5708,
+        "sha": "b2e27d9f07cd0b5f0d1543a7b4174302d8707510"
       }
     },
     {
@@ -6216,9 +6216,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/catalog-tests.inc",
-        "sha": "00a10443f6ef28b28e77eb56bcb04d9e3dec0da4",
         "mode": "100644",
-        "size": 2901
+        "size": 2901,
+        "sha": "00a10443f6ef28b28e77eb56bcb04d9e3dec0da4"
       }
     },
     {
@@ -6229,9 +6229,9 @@
       "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/views/catalog/catalog-view.inc",
-        "sha": "0d560e1a28cb1902910e327e18ed26b65bbd7c77",
         "mode": "100644",
-        "size": 12153
+        "size": 12153,
+        "sha": "0d560e1a28cb1902910e327e18ed26b65bbd7c77"
       }
     },
     {
@@ -6242,9 +6242,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/catalog.hpp",
-        "sha": "97cea6e07504701ddab841d24a5e49a3fec6d3fa",
         "mode": "100644",
-        "size": 815
+        "size": 815,
+        "sha": "97cea6e07504701ddab841d24a5e49a3fec6d3fa"
       }
     },
     {
@@ -6255,9 +6255,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/causal-prefix.hpp",
-        "sha": "0070fc3560d1f7fcbec7c932a2c0a159012320b1",
         "mode": "100644",
-        "size": 3068
+        "size": 3068,
+        "sha": "0070fc3560d1f7fcbec7c932a2c0a159012320b1"
       }
     },
     {
@@ -6268,9 +6268,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/causal-replay-core.inc",
-        "sha": "b7ec52bbc4856f5a8555d12cf8fcee5c43f9b6dc",
         "mode": "100644",
-        "size": 2843
+        "size": 2843,
+        "sha": "b7ec52bbc4856f5a8555d12cf8fcee5c43f9b6dc"
       }
     },
     {
@@ -6281,9 +6281,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/causal-replay-tests.inc",
-        "sha": "38cda7d0aef742616ece331e4e0710b170b0fa48",
         "mode": "100644",
-        "size": 4390
+        "size": 4390,
+        "sha": "38cda7d0aef742616ece331e4e0710b170b0fa48"
       }
     },
     {
@@ -6294,9 +6294,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/scoring/causal-view.inc",
-        "sha": "62171d23dc39495618fc60ce663243de0a14167d",
         "mode": "100644",
-        "size": 7622
+        "size": 7622,
+        "sha": "62171d23dc39495618fc60ce663243de0a14167d"
       }
     },
     {
@@ -6307,9 +6307,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/cohort-statistics.hpp",
-        "sha": "e3df84409a55c21f12213c1b88bab7dd15794a54",
         "mode": "100644",
-        "size": 1330
+        "size": 1330,
+        "sha": "e3df84409a55c21f12213c1b88bab7dd15794a54"
       }
     },
     {
@@ -6320,9 +6320,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/cohort-tests.inc",
-        "sha": "82b08e931d46d58d29f1f9bdb697f8bda7e2d868",
         "mode": "100644",
-        "size": 3205
+        "size": 3205,
+        "sha": "82b08e931d46d58d29f1f9bdb697f8bda7e2d868"
       }
     },
     {
@@ -6333,9 +6333,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/scoring/cohort-view.inc",
-        "sha": "446cde5d520651fb587aaec7ec63090ec3e82183",
         "mode": "100644",
-        "size": 8569
+        "size": 8569,
+        "sha": "446cde5d520651fb587aaec7ec63090ec3e82183"
       }
     },
     {
@@ -6346,9 +6346,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/coordinate-projection.inc",
-        "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125",
         "mode": "100644",
-        "size": 7749
+        "size": 7749,
+        "sha": "a832874170c26e56ce5e18c60e7092db7fb4e125"
       }
     },
     {
@@ -6359,9 +6359,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/coordinate-tests.inc",
-        "sha": "540c422e9ac80743bd637ddb7970a96aa6e221a7",
         "mode": "100644",
-        "size": 4642
+        "size": 4642,
+        "sha": "540c422e9ac80743bd637ddb7970a96aa6e221a7"
       }
     },
     {
@@ -6372,9 +6372,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/coordinate-view.inc",
-        "sha": "9ff339dc4f9674a40924f78cdf3e8bcf0fce5be9",
         "mode": "100644",
-        "size": 10079
+        "size": 10079,
+        "sha": "9ff339dc4f9674a40924f78cdf3e8bcf0fce5be9"
       }
     },
     {
@@ -6385,9 +6385,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.cpp",
-        "sha": "a6baf615fb7556fc248c4db26f9ff23b574bd023",
         "mode": "100644",
-        "size": 44387
+        "size": 44387,
+        "sha": "a6baf615fb7556fc248c4db26f9ff23b574bd023"
       }
     },
     {
@@ -6398,9 +6398,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/core.hpp",
-        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1",
         "mode": "100644",
-        "size": 9201
+        "size": 9201,
+        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
       }
     },
     {
@@ -6411,9 +6411,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/derived-export.inc",
-        "sha": "2f799642dbe3f103d62ba2ad755d769faef7bd20",
         "mode": "100644",
-        "size": 7285
+        "size": 7285,
+        "sha": "2f799642dbe3f103d62ba2ad755d769faef7bd20"
       }
     },
     {
@@ -6424,9 +6424,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/derived-reader.inc",
-        "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2",
         "mode": "100644",
-        "size": 4167
+        "size": 4167,
+        "sha": "3e62d880875f3366779fe1eb4dbdc628165141a2"
       }
     },
     {
@@ -6437,9 +6437,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/derived-tests.inc",
-        "sha": "5b365cd048bc8fe12bbef11a129a8baf06696cfb",
         "mode": "100644",
-        "size": 3256
+        "size": 3256,
+        "sha": "5b365cd048bc8fe12bbef11a129a8baf06696cfb"
       }
     },
     {
@@ -6450,9 +6450,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/derived-view.inc",
-        "sha": "d41a1457adf445a980590ea1b02fb54f517b327c",
         "mode": "100644",
-        "size": 6218
+        "size": 6218,
+        "sha": "d41a1457adf445a980590ea1b02fb54f517b327c"
       }
     },
     {
@@ -6463,9 +6463,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/evidence-core.inc",
-        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
         "mode": "100644",
-        "size": 5063
+        "size": 5063,
+        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8"
       }
     },
     {
@@ -6476,9 +6476,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/evidence-tests.inc",
-        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b",
         "mode": "100644",
-        "size": 5860
+        "size": 5860,
+        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b"
       }
     },
     {
@@ -6489,9 +6489,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/catalog/evidence-view.inc",
-        "sha": "d9cf6cb800a797832588cc336495503dad36609e",
         "mode": "100644",
-        "size": 7770
+        "size": 7770,
+        "sha": "d9cf6cb800a797832588cc336495503dad36609e"
       }
     },
     {
@@ -6502,9 +6502,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/exact-channel-fold.inc",
-        "sha": "e7c997c4f49bcb0b8cc740962b4ac67b0e3a6e4e",
         "mode": "100644",
-        "size": 2690
+        "size": 2690,
+        "sha": "e7c997c4f49bcb0b8cc740962b4ac67b0e3a6e4e"
       }
     },
     {
@@ -6515,9 +6515,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/exact-fold-tests.inc",
-        "sha": "3e9acaee784e03e0579ffe12f2022cb6112fd60d",
         "mode": "100644",
-        "size": 5642
+        "size": 5642,
+        "sha": "3e9acaee784e03e0579ffe12f2022cb6112fd60d"
       }
     },
     {
@@ -6528,9 +6528,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/exact-fold-view.inc",
-        "sha": "89bd93dd0f6a0f04a7ac9911978db8bca96e6322",
         "mode": "100644",
-        "size": 4740
+        "size": 4740,
+        "sha": "89bd93dd0f6a0f04a7ac9911978db8bca96e6322"
       }
     },
     {
@@ -6541,9 +6541,9 @@
       "decision": "exact-accepted-native; support streamed 64-bit projection ranges and their verification (#190).",
       "current": {
         "path": "studio-native/src/engines/transfer/expert-interchange.inc",
-        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6",
         "mode": "100644",
-        "size": 7476
+        "size": 7476,
+        "sha": "a32e242b680bcf15e18ef2525c2a649bf308a9a6"
       }
     },
     {
@@ -6554,9 +6554,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/expert-orbit-core.inc",
-        "sha": "1a3311d97c8cf7ca5a9d6e1664cab16142233980",
         "mode": "100644",
-        "size": 3615
+        "size": 3615,
+        "sha": "1a3311d97c8cf7ca5a9d6e1664cab16142233980"
       }
     },
     {
@@ -6567,9 +6567,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/expert-orbit-tests.inc",
-        "sha": "07d97f45ada715f6e38006d82a810b32274246ec",
         "mode": "100644",
-        "size": 2546
+        "size": 2546,
+        "sha": "07d97f45ada715f6e38006d82a810b32274246ec"
       }
     },
     {
@@ -6580,9 +6580,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/inspection/expert-orbit-view.inc",
-        "sha": "c35a0e1fb6f5515628d116da0a53923f116d7c1d",
         "mode": "100644",
-        "size": 11968
+        "size": 11968,
+        "sha": "c35a0e1fb6f5515628d116da0a53923f116d7c1d"
       }
     },
     {
@@ -6593,9 +6593,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/exploded-layout.hpp",
-        "sha": "e69c2a7daf6659efeb62f03e6d3eb33241fa3868",
         "mode": "100644",
-        "size": 1304
+        "size": 1304,
+        "sha": "e69c2a7daf6659efeb62f03e6d3eb33241fa3868"
       }
     },
     {
@@ -6606,9 +6606,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/finder-tests.inc",
-        "sha": "af408ffce156ff02f9ef6faf806f0e94e3d76a0f",
         "mode": "100644",
-        "size": 2437
+        "size": 2437,
+        "sha": "af408ffce156ff02f9ef6faf806f0e94e3d76a0f"
       }
     },
     {
@@ -6619,9 +6619,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/float-transfer.inc",
-        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb",
         "mode": "100644",
-        "size": 3904
+        "size": 3904,
+        "sha": "b5bfbc61cd54b68e4b093b07251e2e2d968f4cbb"
       }
     },
     {
@@ -6632,9 +6632,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/foreign-cohort-core.inc",
-        "sha": "5e569841268617b709094591ccf9d73802585445",
         "mode": "100644",
-        "size": 4214
+        "size": 4214,
+        "sha": "5e569841268617b709094591ccf9d73802585445"
       }
     },
     {
@@ -6645,9 +6645,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/foreign-token-core.inc",
-        "sha": "1b1c0c8f12ce6a828d60b5160cfa638be7f0af23",
         "mode": "100644",
-        "size": 6068
+        "size": 6068,
+        "sha": "1b1c0c8f12ce6a828d60b5160cfa638be7f0af23"
       }
     },
     {
@@ -6658,9 +6658,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/foreign-token-tests.inc",
-        "sha": "ac4f0319176f1fc1ee7424feb718864e1b9fd42d",
         "mode": "100644",
-        "size": 3584
+        "size": 3584,
+        "sha": "ac4f0319176f1fc1ee7424feb718864e1b9fd42d"
       }
     },
     {
@@ -6671,9 +6671,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/scoring/foreign-token-view.inc",
-        "sha": "baf9f451736f9f886449ca2385719075f9c597af",
         "mode": "100644",
-        "size": 7000
+        "size": 7000,
+        "sha": "baf9f451736f9f886449ca2385719075f9c597af"
       }
     },
     {
@@ -6684,9 +6684,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/full-score-core.inc",
-        "sha": "a45a233a9672f8dbfdd110b7808a3e0ad7536115",
         "mode": "100644",
-        "size": 5595
+        "size": 5595,
+        "sha": "a45a233a9672f8dbfdd110b7808a3e0ad7536115"
       }
     },
     {
@@ -6697,9 +6697,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/full-score-tests.inc",
-        "sha": "6d167db9cc4154f3db50590f42da28cc8143cf8a",
         "mode": "100644",
-        "size": 2748
+        "size": 2748,
+        "sha": "6d167db9cc4154f3db50590f42da28cc8143cf8a"
       }
     },
     {
@@ -6710,9 +6710,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/scoring/full-score-view.inc",
-        "sha": "a057fe9f316efa9d34e8876f5a30f27279a6c57f",
         "mode": "100644",
-        "size": 6732
+        "size": 6732,
+        "sha": "a057fe9f316efa9d34e8876f5a30f27279a6c57f"
       }
     },
     {
@@ -6723,9 +6723,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/granite-preset.inc",
-        "sha": "fc2ab74105fb6b48d0bd854c18d8f6f7ded24501",
         "mode": "100644",
-        "size": 1734
+        "size": 1734,
+        "sha": "fc2ab74105fb6b48d0bd854c18d8f6f7ded24501"
       }
     },
     {
@@ -6736,9 +6736,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/granite-slot.inc",
-        "sha": "6b93499d2bfa247885f8c99e8c574745e431abad",
         "mode": "100644",
-        "size": 2581
+        "size": 2581,
+        "sha": "6b93499d2bfa247885f8c99e8c574745e431abad"
       }
     },
     {
@@ -6749,9 +6749,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/models/granite-tests.inc",
-        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0",
         "mode": "100644",
-        "size": 5438
+        "size": 5438,
+        "sha": "f17ebba3d5869e5bf44a67b8c217ffe963ad05d0"
       }
     },
     {
@@ -6762,9 +6762,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/hierarchy-tests.inc",
-        "sha": "3781bc72e2711a80e76f925b3357fb163984317f",
         "mode": "100644",
-        "size": 3949
+        "size": 3949,
+        "sha": "3781bc72e2711a80e76f925b3357fb163984317f"
       }
     },
     {
@@ -6775,9 +6775,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/hierarchy.inc",
-        "sha": "a59fb9a9939cd5e97f4587b817ee3faada0296a7",
         "mode": "100644",
-        "size": 6266
+        "size": 6266,
+        "sha": "a59fb9a9939cd5e97f4587b817ee3faada0296a7"
       }
     },
     {
@@ -6788,9 +6788,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/interchange-quant-tests.inc",
-        "sha": "78f1736092ed78785599b4ef526e9fac4a04d483",
         "mode": "100644",
-        "size": 2837
+        "size": 2837,
+        "sha": "78f1736092ed78785599b4ef526e9fac4a04d483"
       }
     },
     {
@@ -6801,9 +6801,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/interchange-tests.inc",
-        "sha": "726a9db76c91c388e48121b9cbcec370a9fe7f2d",
         "mode": "100644",
-        "size": 5134
+        "size": 5134,
+        "sha": "726a9db76c91c388e48121b9cbcec370a9fe7f2d"
       }
     },
     {
@@ -6814,9 +6814,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/interchange-view.inc",
-        "sha": "416aac86ad9d9ce04b892e24f3f5207ede490b1b",
         "mode": "100644",
-        "size": 3497
+        "size": 3497,
+        "sha": "416aac86ad9d9ce04b892e24f3f5207ede490b1b"
       }
     },
     {
@@ -6827,9 +6827,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/kimi-asymptote.inc",
-        "sha": "ae4b4e1bb54a3bc79ee0d2f5c550b9239cdedb3b",
         "mode": "100644",
-        "size": 7713
+        "size": 7713,
+        "sha": "ae4b4e1bb54a3bc79ee0d2f5c550b9239cdedb3b"
       }
     },
     {
@@ -6840,9 +6840,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/routing/kimi-block-core.inc",
-        "sha": "2e253b160866fad9fe64c5c0a31b4ae78bc947db",
         "mode": "100644",
-        "size": 6580
+        "size": 6580,
+        "sha": "2e253b160866fad9fe64c5c0a31b4ae78bc947db"
       }
     },
     {
@@ -6853,9 +6853,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-block-tests.inc",
-        "sha": "aaa7b7ac8ab2ef4c9ceedfa42764ae2d52fcb111",
         "mode": "100644",
-        "size": 2477
+        "size": 2477,
+        "sha": "aaa7b7ac8ab2ef4c9ceedfa42764ae2d52fcb111"
       }
     },
     {
@@ -6866,9 +6866,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-block-view.inc",
-        "sha": "ade2a0ba644f19e4ad240367b2fb7186745a871e",
         "mode": "100644",
-        "size": 7507
+        "size": 7507,
+        "sha": "ade2a0ba644f19e4ad240367b2fb7186745a871e"
       }
     },
     {
@@ -6879,9 +6879,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/kimi-budget-core.inc",
-        "sha": "b680d43686be829a180d945114af0039ae089eca",
         "mode": "100644",
-        "size": 15066
+        "size": 15066,
+        "sha": "b680d43686be829a180d945114af0039ae089eca"
       }
     },
     {
@@ -6892,9 +6892,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-budget-tests.inc",
-        "sha": "4b9dd427ab7e5b8f282f98f7297474630208c875",
         "mode": "100644",
-        "size": 1875
+        "size": 1875,
+        "sha": "4b9dd427ab7e5b8f282f98f7297474630208c875"
       }
     },
     {
@@ -6905,9 +6905,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-budget-view.inc",
-        "sha": "bea44b9a9815445d21883a6fcb99a7e7590703cf",
         "mode": "100644",
-        "size": 10612
+        "size": 10612,
+        "sha": "bea44b9a9815445d21883a6fcb99a7e7590703cf"
       }
     },
     {
@@ -6918,9 +6918,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-capsule-core.inc",
-        "sha": "8cb66b2684918792b99ed6c6aa18b0561fd12d36",
         "mode": "100644",
-        "size": 7926
+        "size": 7926,
+        "sha": "8cb66b2684918792b99ed6c6aa18b0561fd12d36"
       }
     },
     {
@@ -6931,9 +6931,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-capsule-reader.inc",
-        "sha": "ccbe70da6856eee67d24da652040d63c9ba3eb1a",
         "mode": "100644",
-        "size": 5747
+        "size": 5747,
+        "sha": "ccbe70da6856eee67d24da652040d63c9ba3eb1a"
       }
     },
     {
@@ -6944,9 +6944,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-capsule-tests.inc",
-        "sha": "479f56da571ef4cc50850140d70a4838ec2b8782",
         "mode": "100644",
-        "size": 3002
+        "size": 3002,
+        "sha": "479f56da571ef4cc50850140d70a4838ec2b8782"
       }
     },
     {
@@ -6957,9 +6957,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-capsule-view.inc",
-        "sha": "6d410759a47a692095c36133f6c996014b1feed9",
         "mode": "100644",
-        "size": 8875
+        "size": 8875,
+        "sha": "6d410759a47a692095c36133f6c996014b1feed9"
       }
     },
     {
@@ -6970,9 +6970,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/kimi-coordinate-map.inc",
-        "sha": "1cda99bbf06756a25422e03eecf442aa78de98d7",
         "mode": "100644",
-        "size": 561
+        "size": 561,
+        "sha": "1cda99bbf06756a25422e03eecf442aa78de98d7"
       }
     },
     {
@@ -6983,9 +6983,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-latent-core.inc",
-        "sha": "8df4c16e5a751367b8958ce88e0fb685fdf4c9d4",
         "mode": "100644",
-        "size": 7214
+        "size": 7214,
+        "sha": "8df4c16e5a751367b8958ce88e0fb685fdf4c9d4"
       }
     },
     {
@@ -6996,9 +6996,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-latent-tests.inc",
-        "sha": "d06cd1953cc5eb53b54dbf309d4967040368688b",
         "mode": "100644",
-        "size": 1747
+        "size": 1747,
+        "sha": "d06cd1953cc5eb53b54dbf309d4967040368688b"
       }
     },
     {
@@ -7009,9 +7009,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-latent-view.inc",
-        "sha": "6c143ab820dce428d07f4affb63404effa4e2667",
         "mode": "100644",
-        "size": 15858
+        "size": 15858,
+        "sha": "6c143ab820dce428d07f4affb63404effa4e2667"
       }
     },
     {
@@ -7022,9 +7022,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-plane-view.inc",
-        "sha": "d0d09c8287c5774ee7730f6a4175787ed3186918",
         "mode": "100644",
-        "size": 4305
+        "size": 4305,
+        "sha": "d0d09c8287c5774ee7730f6a4175787ed3186918"
       }
     },
     {
@@ -7035,9 +7035,9 @@
       "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-preflight-core.inc",
-        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff",
         "mode": "100644",
-        "size": 8947
+        "size": 8947,
+        "sha": "5b2f48d31cac4d776fa2b6127cf26e1c1c3078ff"
       }
     },
     {
@@ -7048,9 +7048,9 @@
       "decision": "exact-accepted-native; async tensor sampling and cancellable Kimi preflight worker threads.",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-preflight-tests.inc",
-        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b",
         "mode": "100644",
-        "size": 1351
+        "size": 1351,
+        "sha": "f8e6e2938bb14d96774358ca49e65561f8c8114b"
       }
     },
     {
@@ -7061,9 +7061,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-preflight-view.inc",
-        "sha": "fe316082099bee6e24f7cb59987497ffbd156e8c",
         "mode": "100644",
-        "size": 10520
+        "size": 10520,
+        "sha": "fe316082099bee6e24f7cb59987497ffbd156e8c"
       }
     },
     {
@@ -7074,9 +7074,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/engines/kimi/source/kimi-preflight.hpp",
-        "sha": "0a3fbecd4abfe06d1d325d552e6b45a03da73328",
         "mode": "100644",
-        "size": 5292
+        "size": 5292,
+        "sha": "0a3fbecd4abfe06d1d325d552e6b45a03da73328"
       }
     },
     {
@@ -7087,9 +7087,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/kimi-residual-core.inc",
-        "sha": "bf1f3ac8f9f9c4291621909df72226fdefeceaaf",
         "mode": "100644",
-        "size": 10569
+        "size": 10569,
+        "sha": "bf1f3ac8f9f9c4291621909df72226fdefeceaaf"
       }
     },
     {
@@ -7100,9 +7100,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-residual-tests.inc",
-        "sha": "f9cb9eb41e7fd5cb6db8bd32095b18e514238fa1",
         "mode": "100644",
-        "size": 1484
+        "size": 1484,
+        "sha": "f9cb9eb41e7fd5cb6db8bd32095b18e514238fa1"
       }
     },
     {
@@ -7113,9 +7113,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/routing/kimi-wrapper-core.inc",
-        "sha": "d8f767eebcdf1be62761765f9388cc18919e7994",
         "mode": "100644",
-        "size": 10696
+        "size": 10696,
+        "sha": "d8f767eebcdf1be62761765f9388cc18919e7994"
       }
     },
     {
@@ -7126,9 +7126,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-wrapper-factorial-tests.inc",
-        "sha": "e1231ba8f0c4503be9f12df96838ee212ad12771",
         "mode": "100644",
-        "size": 3837
+        "size": 3837,
+        "sha": "e1231ba8f0c4503be9f12df96838ee212ad12771"
       }
     },
     {
@@ -7139,9 +7139,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/routing/kimi-wrapper-reader.inc",
-        "sha": "c2bfdc9104b7bd5d1429884f379c1b9ed3d7c0c5",
         "mode": "100644",
-        "size": 6978
+        "size": 6978,
+        "sha": "c2bfdc9104b7bd5d1429884f379c1b9ed3d7c0c5"
       }
     },
     {
@@ -7152,9 +7152,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/kimi/routing/kimi-wrapper-receiver-core.inc",
-        "sha": "395304141bc68ad045c1f81aa35efc000686de83",
         "mode": "100644",
-        "size": 4807
+        "size": 4807,
+        "sha": "395304141bc68ad045c1f81aa35efc000686de83"
       }
     },
     {
@@ -7165,9 +7165,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-wrapper-receiver-tests.inc",
-        "sha": "3b93a0fc701c281fded8800be3628c4f64fb498b",
         "mode": "100644",
-        "size": 3908
+        "size": 3908,
+        "sha": "3b93a0fc701c281fded8800be3628c4f64fb498b"
       }
     },
     {
@@ -7178,9 +7178,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-wrapper-receiver-view.inc",
-        "sha": "423cf7f8cbc33f1cc6c82baf740c1b2627f2e59c",
         "mode": "100644",
-        "size": 5149
+        "size": 5149,
+        "sha": "423cf7f8cbc33f1cc6c82baf740c1b2627f2e59c"
       }
     },
     {
@@ -7191,9 +7191,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/kimi/kimi-wrapper-tests.inc",
-        "sha": "fc0a01d6cdc0b37f9dda5a195c69cf6af4a97adf",
         "mode": "100644",
-        "size": 1973
+        "size": 1973,
+        "sha": "fc0a01d6cdc0b37f9dda5a195c69cf6af4a97adf"
       }
     },
     {
@@ -7204,9 +7204,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/kimi/kimi-wrapper-view.inc",
-        "sha": "dba52f8b0cd381ccd908df4740fe30e4deef8ccb",
         "mode": "100644",
-        "size": 8795
+        "size": 8795,
+        "sha": "dba52f8b0cd381ccd908df4740fe30e4deef8ccb"
       }
     },
     {
@@ -7217,9 +7217,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/linked-atlas-tests.inc",
-        "sha": "a48e2a6a6a3e4bb65d220c90e9eeb4ac1c20adf4",
         "mode": "100644",
-        "size": 3502
+        "size": 3502,
+        "sha": "a48e2a6a6a3e4bb65d220c90e9eeb4ac1c20adf4"
       }
     },
     {
@@ -7230,9 +7230,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/inspection/linked-atlas-view.inc",
-        "sha": "37cad626b7826b7945f6ae33f91724c36ef83f6c",
         "mode": "100644",
-        "size": 6866
+        "size": 6866,
+        "sha": "37cad626b7826b7945f6ae33f91724c36ef83f6c"
       }
     },
     {
@@ -7243,9 +7243,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/main.cpp",
-        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8",
         "mode": "100644",
-        "size": 82114
+        "size": 82114,
+        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8"
       }
     },
     {
@@ -7256,9 +7256,9 @@
       "decision": "exact-accepted-native; support streamed 64-bit projection ranges and their verification (#190).",
       "current": {
         "path": "studio-native/src/checks/transfer/materialize-tests.inc",
-        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70",
         "mode": "100644",
-        "size": 3753
+        "size": 3753,
+        "sha": "42ff618f28de675539b526b9ba3fd88c5ae2fc70"
       }
     },
     {
@@ -7269,9 +7269,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/materialize.inc",
-        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743",
         "mode": "100644",
-        "size": 8995
+        "size": 8995,
+        "sha": "5c0fea6c1b169b3c4654f3c2f545bd1400336743"
       }
     },
     {
@@ -7282,9 +7282,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/narrow-tests.inc",
-        "sha": "d701f5b4ad94d9ee2eac0a8886d3e133620dd811",
         "mode": "100644",
-        "size": 4276
+        "size": 4276,
+        "sha": "d701f5b4ad94d9ee2eac0a8886d3e133620dd811"
       }
     },
     {
@@ -7295,9 +7295,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/neutral-width-tests.inc",
-        "sha": "a5893ed85f6bbf01bad50debf5817f8801e9fda3",
         "mode": "100644",
-        "size": 7167
+        "size": 7167,
+        "sha": "a5893ed85f6bbf01bad50debf5817f8801e9fda3"
       }
     },
     {
@@ -7308,9 +7308,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/neutral-width.inc",
-        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e",
         "mode": "100644",
-        "size": 5994
+        "size": 5994,
+        "sha": "263c199efd3159a75e03fd293eac72fc90b6961e"
       }
     },
     {
@@ -7321,9 +7321,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/numeric-oracle-tests.inc",
-        "sha": "1d07bac22b70339f72273d0d967612a3444d7061",
         "mode": "100644",
-        "size": 6110
+        "size": 6110,
+        "sha": "1d07bac22b70339f72273d0d967612a3444d7061"
       }
     },
     {
@@ -7334,9 +7334,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/observed-routes-core.inc",
-        "sha": "06090c3d602438b1a1c993ff9f9cca9d94f773dc",
         "mode": "100644",
-        "size": 7671
+        "size": 7671,
+        "sha": "06090c3d602438b1a1c993ff9f9cca9d94f773dc"
       }
     },
     {
@@ -7347,9 +7347,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/observed-routes-tests.inc",
-        "sha": "cd2c8eb13f7bc2a3c1cba1fe9c9baa4d7ac370c8",
         "mode": "100644",
-        "size": 5370
+        "size": 5370,
+        "sha": "cd2c8eb13f7bc2a3c1cba1fe9c9baa4d7ac370c8"
       }
     },
     {
@@ -7360,9 +7360,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/observed-routes-view.inc",
-        "sha": "22f6aa2fe619ccbcdaddbdf4b80c3f8fcc2d0883",
         "mode": "100644",
-        "size": 9166
+        "size": 9166,
+        "sha": "22f6aa2fe619ccbcdaddbdf4b80c3f8fcc2d0883"
       }
     },
     {
@@ -7373,9 +7373,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/app/offline-guide-reader.inc",
-        "sha": "6c5eb57919c0201e20a63efc6acc4abf1cd92604",
         "mode": "100644",
-        "size": 4514
+        "size": 4514,
+        "sha": "6c5eb57919c0201e20a63efc6acc4abf1cd92604"
       }
     },
     {
@@ -7386,9 +7386,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/models/olmoe-coverage-tests.inc",
-        "sha": "4ad58623b6ed36795364fa9a0f304210c55ea2c7",
         "mode": "100644",
-        "size": 3441
+        "size": 3441,
+        "sha": "4ad58623b6ed36795364fa9a0f304210c55ea2c7"
       }
     },
     {
@@ -7399,9 +7399,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/models/olmoe-coverage-view.inc",
-        "sha": "a6844ed4b20d845782f29c10fba3c3a5dec163ae",
         "mode": "100644",
-        "size": 11290
+        "size": 11290,
+        "sha": "a6844ed4b20d845782f29c10fba3c3a5dec163ae"
       }
     },
     {
@@ -7412,9 +7412,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-coverage.inc",
-        "sha": "e6860ba0fd9936b97491d820b7ba73c30ac1e37e",
         "mode": "100644",
-        "size": 4601
+        "size": 4601,
+        "sha": "e6860ba0fd9936b97491d820b7ba73c30ac1e37e"
       }
     },
     {
@@ -7425,9 +7425,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-export.inc",
-        "sha": "1387416044e5050b63f150517b3fdeafe9284005",
         "mode": "100644",
-        "size": 6577
+        "size": 6577,
+        "sha": "1387416044e5050b63f150517b3fdeafe9284005"
       }
     },
     {
@@ -7438,9 +7438,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/olmoe-shard-ids.hpp",
-        "sha": "7759bcc6c636cc48b564a74fcc07fca23ab76462",
         "mode": "100644",
-        "size": 746
+        "size": 746,
+        "sha": "7759bcc6c636cc48b564a74fcc07fca23ab76462"
       }
     },
     {
@@ -7451,9 +7451,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/models/olmoe-tests.inc",
-        "sha": "07a6cabb6c5bb19bff33858c59508ec2e3bac83f",
         "mode": "100644",
-        "size": 2298
+        "size": 2298,
+        "sha": "07a6cabb6c5bb19bff33858c59508ec2e3bac83f"
       }
     },
     {
@@ -7464,9 +7464,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/models/olmoe-view.inc",
-        "sha": "2ff32998974c5a123f73bfbedbdf0aebddd8cf72",
         "mode": "100644",
-        "size": 4848
+        "size": 4848,
+        "sha": "2ff32998974c5a123f73bfbedbdf0aebddd8cf72"
       }
     },
     {
@@ -7477,9 +7477,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/policy-cohort-core.inc",
-        "sha": "fb38b5752c340f619faf899fa6352e82eaf2fa39",
         "mode": "100644",
-        "size": 5533
+        "size": 5533,
+        "sha": "fb38b5752c340f619faf899fa6352e82eaf2fa39"
       }
     },
     {
@@ -7490,9 +7490,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/policy-cohort-stats.hpp",
-        "sha": "1dab3bc844b3aafee2bbfe2978d657b60bde4284",
         "mode": "100644",
-        "size": 1519
+        "size": 1519,
+        "sha": "1dab3bc844b3aafee2bbfe2978d657b60bde4284"
       }
     },
     {
@@ -7503,9 +7503,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/policy-cohort-tests.inc",
-        "sha": "00a5778340459fef08285c84930bd520ccadb41f",
         "mode": "100644",
-        "size": 2250
+        "size": 2250,
+        "sha": "00a5778340459fef08285c84930bd520ccadb41f"
       }
     },
     {
@@ -7516,9 +7516,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/policy-cohort-view.inc",
-        "sha": "d8b159f9081162ad77c89530e9834ddc27159a18",
         "mode": "100644",
-        "size": 8260
+        "size": 8260,
+        "sha": "d8b159f9081162ad77c89530e9834ddc27159a18"
       }
     },
     {
@@ -7529,9 +7529,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/probe-core.inc",
-        "sha": "0290868ffa079c1717a12443e0a071640c5fba9d",
         "mode": "100644",
-        "size": 5590
+        "size": 5590,
+        "sha": "0290868ffa079c1717a12443e0a071640c5fba9d"
       }
     },
     {
@@ -7542,9 +7542,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/probe-tests.inc",
-        "sha": "d7ecfc05b53dfa9f1c519eb6985d52071b758cd8",
         "mode": "100644",
-        "size": 3337
+        "size": 3337,
+        "sha": "d7ecfc05b53dfa9f1c519eb6985d52071b758cd8"
       }
     },
     {
@@ -7555,9 +7555,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/probe-view.inc",
-        "sha": "b719b9f0125ab12b177eb58e985b351c8423e5dd",
         "mode": "100644",
-        "size": 6320
+        "size": 6320,
+        "sha": "b719b9f0125ab12b177eb58e985b351c8423e5dd"
       }
     },
     {
@@ -7568,9 +7568,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/quant-lens-core.inc",
-        "sha": "56c5435ed6018fe67eb6009d54a2bf4c7d419446",
         "mode": "100644",
-        "size": 4772
+        "size": 4772,
+        "sha": "56c5435ed6018fe67eb6009d54a2bf4c7d419446"
       }
     },
     {
@@ -7581,9 +7581,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/quant-lens-tests.inc",
-        "sha": "b2ba5d704cc9786d632bfe74f42e4387725c910a",
         "mode": "100644",
-        "size": 4401
+        "size": 4401,
+        "sha": "b2ba5d704cc9786d632bfe74f42e4387725c910a"
       }
     },
     {
@@ -7594,9 +7594,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/inspection/quant-lens-view.inc",
-        "sha": "73fcc05cd2ce55d66755ffe2346dfc7a0ae36be2",
         "mode": "100644",
-        "size": 7588
+        "size": 7588,
+        "sha": "73fcc05cd2ce55d66755ffe2346dfc7a0ae36be2"
       }
     },
     {
@@ -7607,9 +7607,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/quant-lens.hpp",
-        "sha": "1ac5870ccc68c87892d12f432ffa2eead846f210",
         "mode": "100644",
-        "size": 526
+        "size": 526,
+        "sha": "1ac5870ccc68c87892d12f432ffa2eead846f210"
       }
     },
     {
@@ -7620,9 +7620,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/models/qwen36-source-core.inc",
-        "sha": "32b7c6e6d91d8f07b495feae22463423b5b5ece2",
         "mode": "100644",
-        "size": 10880
+        "size": 10880,
+        "sha": "32b7c6e6d91d8f07b495feae22463423b5b5ece2"
       }
     },
     {
@@ -7633,9 +7633,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/models/qwen36-tests.inc",
-        "sha": "abf620e9327c16ac7e8a29f770c4835ed8cebb7e",
         "mode": "100644",
-        "size": 4639
+        "size": 4639,
+        "sha": "abf620e9327c16ac7e8a29f770c4835ed8cebb7e"
       }
     },
     {
@@ -7646,9 +7646,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/models/qwen36-view.inc",
-        "sha": "76b08368434e82d95f82a2da7c91c4a108f5a2ac",
         "mode": "100644",
-        "size": 13609
+        "size": 13609,
+        "sha": "76b08368434e82d95f82a2da7c91c4a108f5a2ac"
       }
     },
     {
@@ -7659,9 +7659,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/redirect-tests.inc",
-        "sha": "59e9cb011cda66734c521fc0e14badaf990c2501",
         "mode": "100644",
-        "size": 3756
+        "size": 3756,
+        "sha": "59e9cb011cda66734c521fc0e14badaf990c2501"
       }
     },
     {
@@ -7672,9 +7672,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/inspection/reindex-impl.inc",
-        "sha": "13316ca311a4bc4328513ffdedd6109a1e2612f7",
         "mode": "100644",
-        "size": 21269
+        "size": 21269,
+        "sha": "13316ca311a4bc4328513ffdedd6109a1e2612f7"
       }
     },
     {
@@ -7685,9 +7685,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/route-field-tests.inc",
-        "sha": "4a0cdbe9c52423deb9e403808e0883b4ce6e3605",
         "mode": "100644",
-        "size": 4344
+        "size": 4344,
+        "sha": "4a0cdbe9c52423deb9e403808e0883b4ce6e3605"
       }
     },
     {
@@ -7698,9 +7698,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/route-field-view.inc",
-        "sha": "400fa3af9404b2c5ba62a28d6c70d0ddbca99fdc",
         "mode": "100644",
-        "size": 15920
+        "size": 15920,
+        "sha": "400fa3af9404b2c5ba62a28d6c70d0ddbca99fdc"
       }
     },
     {
@@ -7711,9 +7711,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/route-field.hpp",
-        "sha": "fc99a2e3aa629f7196b4decf96e8246a625b75f2",
         "mode": "100644",
-        "size": 4621
+        "size": 4621,
+        "sha": "fc99a2e3aa629f7196b4decf96e8246a625b75f2"
       }
     },
     {
@@ -7724,9 +7724,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/routed-lab.inc",
-        "sha": "09c01d09d2e432ce18295f5da36950cd7c9c92e6",
         "mode": "100644",
-        "size": 9349
+        "size": 9349,
+        "sha": "09c01d09d2e432ce18295f5da36950cd7c9c92e6"
       }
     },
     {
@@ -7737,9 +7737,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/routed-solver-tests.inc",
-        "sha": "5234bf44d162abaa75eeff11c58daf6c168adb86",
         "mode": "100644",
-        "size": 2489
+        "size": 2489,
+        "sha": "5234bf44d162abaa75eeff11c58daf6c168adb86"
       }
     },
     {
@@ -7750,9 +7750,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/routed-solver.hpp",
-        "sha": "9f9acf1d4f21ec7ba57bacde12eaa51d0a0806a1",
         "mode": "100644",
-        "size": 3663
+        "size": 3663,
+        "sha": "9f9acf1d4f21ec7ba57bacde12eaa51d0a0806a1"
       }
     },
     {
@@ -7763,9 +7763,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/routed-study-view.inc",
-        "sha": "cd24f1af436f3eb2f9e105f9ecde621e9ac2f7c5",
         "mode": "100644",
-        "size": 5912
+        "size": 5912,
+        "sha": "cd24f1af436f3eb2f9e105f9ecde621e9ac2f7c5"
       }
     },
     {
@@ -7776,9 +7776,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/router-audition.inc",
-        "sha": "e99645232613308af9d15a2cdee95001667134f1",
         "mode": "100644",
-        "size": 1665
+        "size": 1665,
+        "sha": "e99645232613308af9d15a2cdee95001667134f1"
       }
     },
     {
@@ -7789,9 +7789,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/router-bias-core.inc",
-        "sha": "cc21c8f8b81a9ee43d48284deed1e04486ab0905",
         "mode": "100644",
-        "size": 3510
+        "size": 3510,
+        "sha": "cc21c8f8b81a9ee43d48284deed1e04486ab0905"
       }
     },
     {
@@ -7802,9 +7802,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/router-bias-tests.inc",
-        "sha": "266ff45be3d9159185f60b715d189994f4135515",
         "mode": "100644",
-        "size": 2989
+        "size": 2989,
+        "sha": "266ff45be3d9159185f60b715d189994f4135515"
       }
     },
     {
@@ -7815,9 +7815,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/router-bias-view.inc",
-        "sha": "95ec609fcc9caf36a0217d6ac2326eca7ff19c0c",
         "mode": "100644",
-        "size": 8403
+        "size": 8403,
+        "sha": "95ec609fcc9caf36a0217d6ac2326eca7ff19c0c"
       }
     },
     {
@@ -7828,9 +7828,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/router-bias.hpp",
-        "sha": "0e3f337e61fad6f8c49b5dca2706b88c17e237b3",
         "mode": "100644",
-        "size": 2382
+        "size": 2382,
+        "sha": "0e3f337e61fad6f8c49b5dca2706b88c17e237b3"
       }
     },
     {
@@ -7841,9 +7841,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/router-dialog.inc",
-        "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0",
         "mode": "100644",
-        "size": 6491
+        "size": 6491,
+        "sha": "d6ee26292cb736daf49991c7a66f53e56bdd40d0"
       }
     },
     {
@@ -7854,9 +7854,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/routing/router-factorial-core.inc",
-        "sha": "657035c0b97315f52e01c245ceb106c66451516a",
         "mode": "100644",
-        "size": 5992
+        "size": 5992,
+        "sha": "657035c0b97315f52e01c245ceb106c66451516a"
       }
     },
     {
@@ -7867,9 +7867,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/router-factorial-tests.inc",
-        "sha": "4cb1662c299335f46965ae274302100026c56544",
         "mode": "100644",
-        "size": 3449
+        "size": 3449,
+        "sha": "4cb1662c299335f46965ae274302100026c56544"
       }
     },
     {
@@ -7880,9 +7880,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/routing/router-factorial-view.inc",
-        "sha": "1fdbbe7297eb7904ba3a5c22e9ac0e1eaac23f7e",
         "mode": "100644",
-        "size": 9797
+        "size": 9797,
+        "sha": "1fdbbe7297eb7904ba3a5c22e9ac0e1eaac23f7e"
       }
     },
     {
@@ -7893,9 +7893,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/routing/router-tests.inc",
-        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c",
         "mode": "100644",
-        "size": 13248
+        "size": 13248,
+        "sha": "446b489f8cc7234f61a3a47d347e098c01ca205c"
       }
     },
     {
@@ -7906,9 +7906,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/scope-deck-tests.inc",
-        "sha": "d72bbc182da34fe1a39171672f0b09580bbbf473",
         "mode": "100644",
-        "size": 2613
+        "size": 2613,
+        "sha": "d72bbc182da34fe1a39171672f0b09580bbbf473"
       }
     },
     {
@@ -7919,9 +7919,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/scope-tests.inc",
-        "sha": "e194621d17fa630a061594a8da16025ec798506a",
         "mode": "100644",
-        "size": 2561
+        "size": 2561,
+        "sha": "e194621d17fa630a061594a8da16025ec798506a"
       }
     },
     {
@@ -7932,9 +7932,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/scoped-index.inc",
-        "sha": "bc249b244fcf96eda84363a46d3827c30423cae7",
         "mode": "100644",
-        "size": 2000
+        "size": 2000,
+        "sha": "bc249b244fcf96eda84363a46d3827c30423cae7"
       }
     },
     {
@@ -7945,9 +7945,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/score-math.hpp",
-        "sha": "b2b1a9c62516042e3055d6a399e63e3909c63b62",
         "mode": "100644",
-        "size": 1238
+        "size": 1238,
+        "sha": "b2b1a9c62516042e3055d6a399e63e3909c63b62"
       }
     },
     {
@@ -7958,9 +7958,9 @@
       "decision": "exact-accepted-native; track canonical shard identity and metadata for cached sample reads (#179).",
       "current": {
         "path": "studio-native/src/inspection/shard-inspection.inc",
-        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052",
         "mode": "100644",
-        "size": 4799
+        "size": 4799,
+        "sha": "38bb003af8ed5ded1aae18e559772aa42a205052"
       }
     },
     {
@@ -7971,9 +7971,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/shard-tests.inc",
-        "sha": "214a0dc7d5117df53b3b519794a9e5318d2b908f",
         "mode": "100644",
-        "size": 3503
+        "size": 3503,
+        "sha": "214a0dc7d5117df53b3b519794a9e5318d2b908f"
       }
     },
     {
@@ -7984,9 +7984,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.cpp",
-        "sha": "ff2dadc25ed2966e16e18481264b2186bd303cfe",
         "mode": "100644",
-        "size": 90514
+        "size": 90514,
+        "sha": "ff2dadc25ed2966e16e18481264b2186bd303cfe"
       }
     },
     {
@@ -7997,9 +7997,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/studio.hpp",
-        "sha": "0e79a8d122238a66535bc28ad5c13bf2fc1f40fe",
         "mode": "100644",
-        "size": 12006
+        "size": 12006,
+        "sha": "0e79a8d122238a66535bc28ad5c13bf2fc1f40fe"
       }
     },
     {
@@ -8010,9 +8010,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/t5-dense-tests.inc",
-        "sha": "1032da6c2b826a4bc0adaaccf9fbcd9b57b8aa7f",
         "mode": "100644",
-        "size": 2231
+        "size": 2231,
+        "sha": "1032da6c2b826a4bc0adaaccf9fbcd9b57b8aa7f"
       }
     },
     {
@@ -8023,9 +8023,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/inspection/tensor-focus-tests.inc",
-        "sha": "3f084a49f2eaf026cfbee5bc742f6bb8cba731ef",
         "mode": "100644",
-        "size": 4603
+        "size": 4603,
+        "sha": "3f084a49f2eaf026cfbee5bc742f6bb8cba731ef"
       }
     },
     {
@@ -8036,9 +8036,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/inspection/tensor-focus.inc",
-        "sha": "a664096227d6370307feb967231373873913613d",
         "mode": "100644",
-        "size": 12379
+        "size": 12379,
+        "sha": "a664096227d6370307feb967231373873913613d"
       }
     },
     {
@@ -8049,9 +8049,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/scoring/token-contrast-core.inc",
-        "sha": "47dc4f2dc2fea8053cd4206a07cc9a75548a654b",
         "mode": "100644",
-        "size": 3537
+        "size": 3537,
+        "sha": "47dc4f2dc2fea8053cd4206a07cc9a75548a654b"
       }
     },
     {
@@ -8062,9 +8062,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/scoring/token-contrast-tests.inc",
-        "sha": "915e2ebd80c15297a4884113d10544c5bfaaca7d",
         "mode": "100644",
-        "size": 2198
+        "size": 2198,
+        "sha": "915e2ebd80c15297a4884113d10544c5bfaaca7d"
       }
     },
     {
@@ -8075,9 +8075,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/scoring/token-contrast-view.inc",
-        "sha": "05eff6647b323f68a6d5fb28cd24d215faea7125",
         "mode": "100644",
-        "size": 7885
+        "size": 7885,
+        "sha": "05eff6647b323f68a6d5fb28cd24d215faea7125"
       }
     },
     {
@@ -8088,9 +8088,9 @@
       "decision": "single-pass SHA-256 streaming optimization; exact historical original identity retained",
       "current": {
         "path": "studio-native/src/engines/transfer/transfer-impl.inc",
-        "sha": "52cc82659094fc491be3548126f6572df044d114",
         "mode": "100644",
-        "size": 14894
+        "size": 14894,
+        "sha": "52cc82659094fc491be3548126f6572df044d114"
       }
     },
     {
@@ -8115,9 +8115,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/transfer-tests.inc",
-        "sha": "a2256a19369ba9894ad4b975f35fe2acf12e464d",
         "mode": "100644",
-        "size": 8640
+        "size": 8640,
+        "sha": "a2256a19369ba9894ad4b975f35fe2acf12e464d"
       }
     },
     {
@@ -8128,9 +8128,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/app/welcome-tests.inc",
-        "sha": "aa33b340389a74c76a5b23d3ec59fff09dee3d11",
         "mode": "100644",
-        "size": 5284
+        "size": 5284,
+        "sha": "aa33b340389a74c76a5b23d3ec59fff09dee3d11"
       }
     },
     {
@@ -8141,9 +8141,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/app/welcome-view.inc",
-        "sha": "d64720492118444194f4092ef3a8cd9260df7879",
         "mode": "100644",
-        "size": 6007
+        "size": 6007,
+        "sha": "d64720492118444194f4092ef3a8cd9260df7879"
       }
     },
     {
@@ -8154,9 +8154,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/engines/transfer/width-study-core.inc",
-        "sha": "582fceea28aefd0c2b4f090c45a616b1910c1dc0",
         "mode": "100644",
-        "size": 4075
+        "size": 4075,
+        "sha": "582fceea28aefd0c2b4f090c45a616b1910c1dc0"
       }
     },
     {
@@ -8167,9 +8167,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/transfer/width-study-tests.inc",
-        "sha": "efc3ecd23c6ae01690c6a7b1332c9306f7ea5c94",
         "mode": "100644",
-        "size": 5583
+        "size": 5583,
+        "sha": "efc3ecd23c6ae01690c6a7b1332c9306f7ea5c94"
       }
     },
     {
@@ -8180,9 +8180,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/transfer/width-study-view.inc",
-        "sha": "68a1b6b5db781244874e7bc3cbd94866f7e6f87c",
         "mode": "100644",
-        "size": 9512
+        "size": 9512,
+        "sha": "68a1b6b5db781244874e7bc3cbd94866f7e6f87c"
       }
     },
     {
@@ -8193,9 +8193,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/app/workflow-directory.hpp",
-        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847",
         "mode": "100644",
-        "size": 33094
+        "size": 33094,
+        "sha": "0ea5a07a0ae03e5f9880e9881b1d04738ac19847"
       }
     },
     {
@@ -8206,9 +8206,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/app/workflow-guide-tests.inc",
-        "sha": "92a99ad80515f65c60927a19809cf9b10833865c",
         "mode": "100644",
-        "size": 5539
+        "size": 5539,
+        "sha": "92a99ad80515f65c60927a19809cf9b10833865c"
       }
     },
     {
@@ -8219,9 +8219,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/views/app/workflow-guide-view.inc",
-        "sha": "028392f4f8df9fb5a5581c8fd78f2bea677c74ac",
         "mode": "100644",
-        "size": 5040
+        "size": 5040,
+        "sha": "028392f4f8df9fb5a5581c8fd78f2bea677c74ac"
       }
     },
     {
@@ -8232,9 +8232,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/src/checks/app/workspace-scope-tests.inc",
-        "sha": "d6cc2c1111c92b21eb6da941a5380914812e6697",
         "mode": "100644",
-        "size": 4560
+        "size": 4560,
+        "sha": "d6cc2c1111c92b21eb6da941a5380914812e6697"
       }
     },
     {
@@ -8245,9 +8245,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/views/app/workspace-scope-view.inc",
-        "sha": "19759a6abdf804d30dcda375eba774b6bc59c880",
         "mode": "100644",
-        "size": 6805
+        "size": 6805,
+        "sha": "19759a6abdf804d30dcda375eba774b6bc59c880"
       }
     },
     {
@@ -8258,9 +8258,9 @@
       "decision": "exact-accepted-native; actual v6 caller-fixed two-slot source composition or current verified QA.",
       "current": {
         "path": "studio-native/src/app/workspace-scope.hpp",
-        "sha": "e49575f2d1931669a0f3aee18554753bb92c7f75",
         "mode": "100644",
-        "size": 7633
+        "size": 7633,
+        "sha": "e49575f2d1931669a0f3aee18554753bb92c7f75"
       }
     },
     {
@@ -8278,9 +8278,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/catalog-semantic-snapshot.cpp",
-        "sha": "e0bec91bb5e248c7b237802f3c2470d6d9eb5e3e",
         "mode": "100644",
-        "size": 1605
+        "size": 1605,
+        "sha": "e0bec91bb5e248c7b237802f3c2470d6d9eb5e3e"
       }
     },
     {
@@ -8459,9 +8459,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/kimi-descriptor-oracle.cpp",
-        "sha": "176a24008c34552f859258b4eec3ca3f74fef1f4",
         "mode": "100644",
-        "size": 2983
+        "size": 2983,
+        "sha": "176a24008c34552f859258b4eec3ca3f74fef1f4"
       }
     },
     {
@@ -8486,9 +8486,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/kimi-residual-cancel-witness.cpp",
-        "sha": "b47fb782fbc085d1cb92e7897639dc68b8270afb",
         "mode": "100644",
-        "size": 1037
+        "size": 1037,
+        "sha": "b47fb782fbc085d1cb92e7897639dc68b8270afb"
       }
     },
     {
@@ -8506,9 +8506,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/kimi-v4-stage-witness.cpp",
-        "sha": "76bde68897a1a6aae3d5c8e32e64d0206be47df9",
         "mode": "100644",
-        "size": 1900
+        "size": 1900,
+        "sha": "76bde68897a1a6aae3d5c8e32e64d0206be47df9"
       }
     },
     {
@@ -8519,9 +8519,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/kimi-wrapper-atomic-witness.cpp",
-        "sha": "62c8d53442543691866f5fb5223dc0efb08dec42",
         "mode": "100644",
-        "size": 2128
+        "size": 2128,
+        "sha": "62c8d53442543691866f5fb5223dc0efb08dec42"
       }
     },
     {
@@ -8574,9 +8574,9 @@
       "decision": "Update source locations for the reorganized tree.",
       "current": {
         "path": "studio-native/tests/native-reachability.mjs",
-        "sha": "8acf5d5c981da435e16b41a93533bd4cc288eabc",
         "mode": "100644",
-        "size": 3829
+        "size": 3829,
+        "sha": "8acf5d5c981da435e16b41a93533bd4cc288eabc"
       }
     },
     {
@@ -8678,9 +8678,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/route-table-compact-witness.cpp",
-        "sha": "dfb95cf320587ac5cce8af04f3f4ece0b47cdc29",
         "mode": "100644",
-        "size": 2559
+        "size": 2559,
+        "sha": "dfb95cf320587ac5cce8af04f3f4ece0b47cdc29"
       }
     },
     {
@@ -8852,9 +8852,9 @@
       "decision": "adapted-from-accepted-native",
       "current": {
         "path": "studio-native/tests/welcome-workspace-witness.cpp",
-        "sha": "15aa045716755d9b9991fee00b2d6b443fc98502",
         "mode": "100644",
-        "size": 715
+        "size": 715,
+        "sha": "15aa045716755d9b9991fee00b2d6b443fc98502"
       }
     },
     {
@@ -8872,9 +8872,9 @@
       "decision": "Update source locations for the reorganized tree.",
       "current": {
         "path": "studio-native/tests/workflow-audit.mjs",
-        "sha": "c9476c0dde35634825ece1b7a6de236a1a1c2380",
         "mode": "100644",
-        "size": 7423
+        "size": 7423,
+        "sha": "c9476c0dde35634825ece1b7a6de236a1a1c2380"
       }
     }
   ],
@@ -12287,9 +12287,9 @@
       "activeTargets": [
         {
           "path": "src/components/moe/MoEHealthPanel.tsx",
-          "sha": "ad737777146067d8a522c6879a066006ce2862b9",
+          "sha": "e5145000f129b0e202d01497b3bfbdc2e706e3bd",
           "mode": "100644",
-          "size": 71244
+          "size": 71377
         }
       ]
     },
@@ -12848,9 +12848,9 @@
       "activeTargets": [
         {
           "path": "src/engines/experts/hopeSolver.ts",
-          "sha": "23a5c8a7a83868c9953b7dee22b87ac5217c5338",
+          "sha": "0be024521577db874737d3ca689761b279391e7c",
           "mode": "100644",
-          "size": 17044
+          "size": 17621
         }
       ]
     },
@@ -13324,9 +13324,9 @@
       "activeTargets": [
         {
           "path": "tests/browser/experts/phase3-hope.test.ts",
-          "sha": "b63279186066815c8f772ca005712e1df2c1bd1e",
+          "sha": "3a197fad20e3effc9abef145beaf7a93b046cdc9",
           "mode": "100644",
-          "size": 5239
+          "size": 5724
         }
       ]
     },
@@ -13358,9 +13358,9 @@
       "activeTargets": [
         {
           "path": "tests/browser/experts/phase3-procrustes.test.ts",
-          "sha": "b5d36319565bd5a87667d29e85d12b18ba9b82b0",
+          "sha": "85f77a29ba8143d97d1f545e78899e306ac36298",
           "mode": "100644",
-          "size": 20846
+          "size": 20137
         }
       ]
     },
@@ -13477,9 +13477,9 @@
       "activeTargets": [
         {
           "path": "src/engines/translation/procrustesTransport.ts",
-          "sha": "28c803071836164385fa4622f01cfcc568ca684b",
+          "sha": "56dacef63219efbfe9bc1ba2ffd46f5f53467652",
           "mode": "100644",
-          "size": 24681
+          "size": 25342
         }
       ]
     },
@@ -13749,9 +13749,9 @@
       "activeTargets": [
         {
           "path": "vite.config.ts",
-          "sha": "7c622a766c6bb8991e95ec95dff9fbeb89d46291",
+          "sha": "5fe02f1519ec6834e2bdff84e4b63660ce1fee4d",
           "mode": "100644",
-          "size": 2486
+          "size": 2652
         }
       ]
     },
@@ -13828,30 +13828,6 @@
       "sha": "5ea33c60c0c2b3ce42c70a70b193bc347e3b6261"
     },
     {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3401,
-      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 750,
-      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
-    },
-    {
-      "path": "REFERENCE.md",
-      "mode": "100644",
-      "size": 31603,
-      "sha": "17d325494f87610b88b98d45b402bc5218e874c3"
-    },
-    {
       "path": "design-tokens/tokens.json",
       "mode": "100644",
       "size": 3429,
@@ -13869,6 +13845,18 @@
       "mode": "100644",
       "size": 5073,
       "sha": "0a8daa29972c4526a19fe50a8a28e80940f528e3"
+    },
+    {
+      "path": "docs/binary-edit.webp",
+      "mode": "100644",
+      "size": 63974,
+      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
+    },
+    {
+      "path": "docs/binary-stack.webp",
+      "mode": "100644",
+      "size": 89398,
+      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
     },
     {
       "path": "docs/BROWSER-EXACT-BYTE-ADDRESS.md",
@@ -13945,8 +13933,8 @@
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 13245,
-      "sha": "5b6366cf67ccbb6525588ea7b4643548b4322b21"
+      "size": 16737,
+      "sha": "8c3daa822f1510c64d6ca67fc647b6d54282e6c7"
     },
     {
       "path": "docs/FIRST-INSPECTION.md",
@@ -13961,6 +13949,12 @@
       "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
     },
     {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
+    },
+    {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
       "mode": "100644",
       "size": 6127,
@@ -13969,8 +13963,8 @@
     {
       "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 8020,
-      "sha": "a7086e5389bcf7e50b75e89cd4b2dc94e457a6ee"
+      "size": 8854,
+      "sha": "9ae451b8f54a4015a1a4e6f5e0ff022be56bd612"
     },
     {
       "path": "docs/QA-BROWSER-EXACT-BYTE-ADDRESS.json",
@@ -14081,30 +14075,6 @@
       "sha": "4ffb3876be4ff2b1e8955088a98fccfac89ed2a1"
     },
     {
-      "path": "docs/WEIGHT-SPACE.md",
-      "mode": "100644",
-      "size": 5944,
-      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
-    },
-    {
-      "path": "docs/binary-edit.webp",
-      "mode": "100644",
-      "size": 63974,
-      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
-    },
-    {
-      "path": "docs/binary-stack.webp",
-      "mode": "100644",
-      "size": 89398,
-      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
-    },
-    {
-      "path": "docs/history/weightsmith-browser/README.md",
-      "mode": "100644",
-      "size": 2550,
-      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
-    },
-    {
       "path": "docs/weight-microscope.html",
       "mode": "100644",
       "size": 20503,
@@ -14117,10 +14087,34 @@
       "sha": "616355be888eaae38a78fe35bcf4835ee002423c"
     },
     {
+      "path": "docs/WEIGHT-SPACE.md",
+      "mode": "100644",
+      "size": 5944,
+      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
+    },
+    {
       "path": "docs/weightlab-demo.png",
       "mode": "100644",
       "size": 279817,
       "sha": "376c23c909917303b7f50912c095ccd276014cb6"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
+    },
+    {
+      "path": "LICENSING.md",
+      "mode": "100644",
+      "size": 3401,
+      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "size": 750,
+      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
     },
     {
       "path": "pyproject.toml",
@@ -14129,10 +14123,16 @@
       "sha": "e9454ece623f4a401a4645eb4736b85800fb4161"
     },
     {
+      "path": "REFERENCE.md",
+      "mode": "100644",
+      "size": 31603,
+      "sha": "17d325494f87610b88b98d45b402bc5218e874c3"
+    },
+    {
       "path": "scripts/build-offline.mjs",
       "mode": "100644",
-      "size": 1774,
-      "sha": "54ff70dc7270b6a5a6ec0eb12a51cb621aa1fa8a"
+      "size": 1800,
+      "sha": "39ef4f04aacfefe3fd183db91ef38ed01e324bd4"
     },
     {
       "path": "scripts/build-site.mjs",
@@ -14187,14 +14187,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 13838,
-      "sha": "c098af9b056563d9969cb342ae35ec8fde502796"
-    },
-    {
-      "path": "scripts/test-release-freshness-git.sh",
-      "mode": "100644",
-      "size": 1680,
-      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
+      "size": 16290,
+      "sha": "2f53db81197456e06e4ce6b395d350c5471eac05"
     },
     {
       "path": "scripts/test_expert_translation.py",
@@ -14205,8 +14199,8 @@
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 6012,
-      "sha": "cd87db42be1627757417358e87982f1a07175c9e"
+      "size": 8294,
+      "sha": "6cdae891b4f29e0d763e067b9282e0b06b2fcbea"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -14225,6 +14219,12 @@
       "mode": "100644",
       "size": 8590,
       "sha": "c2ccbe9f6b37dbb634c00364cbb130be3a090fef"
+    },
+    {
+      "path": "scripts/test-release-freshness-git.sh",
+      "mode": "100644",
+      "size": 1680,
+      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
@@ -14367,8 +14367,8 @@
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 10078,
-      "sha": "9131aac84d51df043f5bbc16263c3b381dc14dad"
+      "size": 12876,
+      "sha": "9878e42c4be860168f7a9617eb52e7747a32b024"
     },
     {
       "path": "src/components/experts/FactualityInspector.tsx",
@@ -14389,10 +14389,22 @@
       "sha": "d1b326a375710a26bec57300cae4053fec6a056e"
     },
     {
+      "path": "src/components/inspection/binaryStack.css",
+      "mode": "100644",
+      "size": 21613,
+      "sha": "b50f46e08dc0d8b0757aaaff449865623db672ef"
+    },
+    {
       "path": "src/components/inspection/BinaryStack.tsx",
       "mode": "100644",
       "size": 29286,
       "sha": "dad8f9dc234767a160874211d827d15e727a2458"
+    },
+    {
+      "path": "src/components/inspection/byteMapPresentation.ts",
+      "mode": "100644",
+      "size": 3941,
+      "sha": "3024ffb8eed0b7a894e85bd2ad4855345ee76cd8"
     },
     {
       "path": "src/components/inspection/WeightMap.tsx",
@@ -14407,18 +14419,6 @@
       "sha": "0429bcc098a56308168dce223a1e951676fdd2a2"
     },
     {
-      "path": "src/components/inspection/binaryStack.css",
-      "mode": "100644",
-      "size": 21613,
-      "sha": "b50f46e08dc0d8b0757aaaff449865623db672ef"
-    },
-    {
-      "path": "src/components/inspection/byteMapPresentation.ts",
-      "mode": "100644",
-      "size": 3941,
-      "sha": "3024ffb8eed0b7a894e85bd2ad4855345ee76cd8"
-    },
-    {
       "path": "src/components/moe/PhysicalLayerGrid.tsx",
       "mode": "100644",
       "size": 7156,
@@ -14429,6 +14429,12 @@
       "mode": "100644",
       "size": 45656,
       "sha": "232bfa53ef685dbc091ee51ecbb1d68082be31ae"
+    },
+    {
+      "path": "src/components/shell/explore.css",
+      "mode": "100644",
+      "size": 14147,
+      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
     },
     {
       "path": "src/components/shell/Explore.tsx",
@@ -14443,28 +14449,22 @@
       "sha": "3ae83d109975947e5807f0343ed4642daed8b7c3"
     },
     {
-      "path": "src/components/shell/explore.css",
-      "mode": "100644",
-      "size": 14147,
-      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
-    },
-    {
       "path": "src/components/spatial/Accessible3DViewport.tsx",
       "mode": "100644",
       "size": 10936,
       "sha": "763c1bdce46c55e61fa18e6e90378f3e60399a7d"
     },
     {
-      "path": "src/components/spatial/Scene3DPhysicalMoEOrbit.tsx",
-      "mode": "100644",
-      "size": 23510,
-      "sha": "20b53bf9198f2177e36a54bc5e6157fec6071fcf"
-    },
-    {
       "path": "src/components/spatial/labelAtlas3D.ts",
       "mode": "100644",
       "size": 14677,
       "sha": "801f7c7e2ceff1d35e6279353b0c582e294a3175"
+    },
+    {
+      "path": "src/components/spatial/Scene3DPhysicalMoEOrbit.tsx",
+      "mode": "100644",
+      "size": 23510,
+      "sha": "20b53bf9198f2177e36a54bc5e6157fec6071fcf"
     },
     {
       "path": "src/components/spatial/useAccessibleOrbitControls.ts",
@@ -14489,6 +14489,12 @@
       "mode": "100644",
       "size": 1089,
       "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
+    },
+    {
+      "path": "src/components/ui/index.ts",
+      "mode": "100644",
+      "size": 152,
+      "sha": "8370370f5264dccc4f9af478f41048e3af687123"
     },
     {
       "path": "src/components/ui/InlineAlert.tsx",
@@ -14525,12 +14531,6 @@
       "mode": "100644",
       "size": 810,
       "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
-    },
-    {
-      "path": "src/components/ui/index.ts",
-      "mode": "100644",
-      "size": 152,
-      "sha": "8370370f5264dccc4f9af478f41048e3af687123"
     },
     {
       "path": "src/core/editing/gradientReview.ts",
@@ -14689,12 +14689,6 @@
       "sha": "3fa790451b92c822f5b934edc1c838f469a510a0"
     },
     {
-      "path": "src/data/Qwen2.5-0.5B-excerpt.safetensors",
-      "mode": "100644",
-      "size": 25120,
-      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
-    },
-    {
       "path": "src/data/expert-maps/olmoe.json",
       "mode": "100644",
       "size": 6801,
@@ -14717,6 +14711,12 @@
       "mode": "100644",
       "size": 5491,
       "sha": "62b25841804f25c751821bb9f69ddad9c918b0d3"
+    },
+    {
+      "path": "src/data/expert-zero/energy.json",
+      "mode": "100644",
+      "size": 10290,
+      "sha": "85823584a858bee0b78f7c8e80b381f3a8c437b4"
     },
     {
       "path": "src/data/expert-zero/inkling.json",
@@ -14743,10 +14743,22 @@
       "sha": "2c69d50f07b01a56225afadd47520d0df279d5dd"
     },
     {
+      "path": "src/data/full-model.json",
+      "mode": "100644",
+      "size": 2170,
+      "sha": "c582a69c6855e7187b134045750bb3cdfc3fdde7"
+    },
+    {
       "path": "src/data/qwen-factuality.json",
       "mode": "100644",
       "size": 11005,
       "sha": "b643a0ac655ad0c3ae69da38c1d4a490842b1b3a"
+    },
+    {
+      "path": "src/data/Qwen2.5-0.5B-excerpt.safetensors",
+      "mode": "100644",
+      "size": 25120,
+      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
     },
     {
       "path": "src/data/qwenWeights.ts",
@@ -14763,8 +14775,8 @@
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 10698,
-      "sha": "4c75c2803164b951526b6dfed3d3a38322ac03dc"
+      "size": 12441,
+      "sha": "5d85f230f9c88cf2554351dd5f97ae05c45a3e84"
     },
     {
       "path": "src/engines/factuality.ts",
@@ -14888,8 +14900,8 @@
     {
       "path": "src/server/translationServer.ts",
       "mode": "100644",
-      "size": 5135,
-      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
+      "size": 5223,
+      "sha": "65bda63c40d5812e2625af0544c37d53c3ee24cc"
     },
     {
       "path": "src/state/useContrastMode.ts",
@@ -15255,8 +15267,8 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 3158,
-      "sha": "414bbe4f98afde2c5828883bbf28026e2bc545a9"
+      "size": 3655,
+      "sha": "c17d0eed526b89c646dc8e4131e44b504f469b25"
     },
     {
       "path": "tests/browser/interface/contrastMode.test.ts",
@@ -15496,8 +15508,8 @@
     {
       "path": "weightlab_translation/channel_fusion.py",
       "mode": "100644",
-      "size": 4548,
-      "sha": "d4106046ef2b0aea9fa0ce3fb19304cc5fc784fd"
+      "size": 5391,
+      "sha": "78bdd08c6dd70e62a79940b6b7142354df90cfe9"
     },
     {
       "path": "weightlab_translation/evidence.py",
@@ -15508,8 +15520,8 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 13260,
-      "sha": "bf02ea0f2cc1e32366337ce4168ef2c7249388b4"
+      "size": 13510,
+      "sha": "e916d4276137b36cfd064cbc7573a5cb93470a8f"
     },
     {
       "path": "weightlab_translation/factuality.py",
@@ -15520,8 +15532,14 @@
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8587,
-      "sha": "b27040802c9b096c970a1903001ea0ca5ad0bf09"
+      "size": 8729,
+      "sha": "293aeebab11045b4b18ad0789fce64ef2ccc568e"
+    },
+    {
+      "path": "weightlab_translation/full_model.py",
+      "mode": "100644",
+      "size": 9430,
+      "sha": "607089e513ae172858aa8b43bb47ad74fae3c628"
     },
     {
       "path": "weightlab_translation/identification.py",
@@ -15550,14 +15568,14 @@
     {
       "path": "weightlab_translation/probe.py",
       "mode": "100644",
-      "size": 6817,
-      "sha": "90f5083d13b3d86dd793450a46e1ae8a8e65e465"
+      "size": 7192,
+      "sha": "961cf8011448c879459671a20ff98082cd0fd143"
     },
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 5179,
-      "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
+      "size": 6261,
+      "sha": "ad61cc8acb473180f3f50f819f61b76c7c7b65ab"
     },
     {
       "path": "weightlab_translation/refinement.py",
@@ -15580,8 +15598,8 @@
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 20376,
-      "sha": "e57a9a8f0a617f71f2e4e4fb07e5da529ac11095"
+      "size": 20269,
+      "sha": "4d2241d8e2893771394583928627189134536905"
     },
     {
       "path": "weightlab_translation/storage.py",
@@ -15592,8 +15610,8 @@
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4956,
-      "sha": "9b470052826a84d140de6124b37649235d4cceb3"
+      "size": 5897,
+      "sha": "005d4fd2f8c0fa4bb480c93a13680a19c9d6e620"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",
