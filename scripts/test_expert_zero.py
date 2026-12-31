@@ -87,3 +87,33 @@ class ExpertZero(unittest.TestCase):
             m = read_implant(candidate)[3]
             for k in ("studentId", "implantId", "sourceId", "baselineId"):
                 self.assertEqual(m[k], r[k])
+
+
+class ChannelMix(unittest.TestCase):
+    def test_bounded_output_path_on_real_router_activations(self):
+        from weightlab_translation.channel_fusion import bounded_mix
+        from weightlab_translation.fit import relative, rms
+        path = Path(__file__).resolve().parents[1]/"tests/fixtures/qwen4-prefix.f32"
+        rows = np.fromfile(path, dtype="<f4").reshape(-1, 64)
+        receiver, teacher = rows[:64], rows[64:128]
+        share, gain = bounded_mix(receiver, receiver, teacher, .8, .55)
+        self.assertGreater(share, 0)
+        result = gain*((1-share)*receiver+share*teacher)
+        self.assertAlmostEqual(rms(result)/rms(receiver), .8, places=5)
+        self.assertLessEqual(relative(result, receiver), .55001)
+        # An RMS ratio of 0.5 is infeasible under a 10% relative drift budget.
+        self.assertIsNone(bounded_mix(receiver, receiver, teacher, .5, .1))
+
+    def test_insufficient_traffic_preserves_previous_search(self):
+        from weightlab_translation.channel_fusion import channel_candidates
+        path = Path(__file__).resolve().parents[1]/"tests/fixtures/qwen4-prefix.f32"
+        rows = np.fromfile(path, dtype="<f4").reshape(-1, 64)[:128]
+        self.assertEqual(list(channel_candidates({"inner": 64}, None, None, None, rows, None, None,
+                                                np.arange(len(rows)) < 31, {})), [])
+
+    def test_probe_out_of_bounds_before_network(self):
+        from weightlab_translation.probe import probe
+        m = {"target": {"profile": "qwen4", "layer": 0}}
+        for start in (-1, 248320, True):
+            with self.assertRaisesRegex(ValueError, "outside"):
+                probe(m, None, 4096, start_token=start)
