@@ -2,6 +2,7 @@
 import numpy as np
 
 from .neural import Population
+from .sensitivity import profile
 from .storage import canonical, require, sha
 
 PERMUTATIONS = 999
@@ -77,6 +78,7 @@ def identify(rates, labels, ids, split, *, model, revision, layer, top, scope):
                               and s['adjustedP'] <= .05 and s['readoutDrop'] > 0)
     return dict(schema="weightlab.expert-map/1", model=model, revision=revision, layer=layer, scope=scope,
                 width=x.shape[1], top=top, train=split, holdout=len(test), groups=groups,
+                sensitivity=profile(net, train, yt, test, yh),
                 balancedAccuracy=accuracy, baselineAccuracy=score("baselineCorrect"), nullAccuracy=null_accuracy,
                 sampleSha256=sha(canonical(list(zip(ids, labels)))), ratesSha256=sha(x.astype('<f8').tobytes()))
 

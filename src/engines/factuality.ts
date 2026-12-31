@@ -41,6 +41,8 @@ export type Evidence = {
   schema:string; model:string;modelSha256:string;dataset:string;datasetSha256:string;
   calibrationCount:number;calibrationErrors:number;temperature:number;channels:Channel[];
   intervention:{layer:number;column:number;gain:number;tensor:string;shape:number[];dtype:string;tensorSha256:string};
+  errorRisk?:{train:number;heldOut:number;neuralWeight:number;reviewCount:number;errors:number;
+    baselineBrier:number;neuralBrier:number;selectedBrier:number;baselineHits:number;selectedHits:number}|null;
   before:Score;after:Score;calibrated:Score;fixed:number;broken:number;blocks:string[];
   errors:{index:number;correct:boolean;afterCorrect:boolean;confidence:number;afterConfidence:number}[];
 };
@@ -81,5 +83,13 @@ export function readEvidence(r:Evidence):Evidence {
       r.errors.filter(e=>!e.correct&&!e.afterCorrect).length>n-r.before.correct-r.fixed ||
       r.errors.filter(e=>!e.correct&&e.confidence>=.8).length>r.before.confidentErrors ||
       r.errors.filter(e=>!e.afterCorrect&&e.afterConfidence>=.8).length>r.after.confidentErrors) throw fail;
+  const risk=r.errorRisk;
+  if(risk!=null && (risk.train!==n||risk.heldOut!==n||risk.errors!==n-r.before.correct||
+     risk.reviewCount!==Math.floor(n/4)||![0,.125,.25,.5,1].includes(risk.neuralWeight)||
+     ![risk.baselineBrier,risk.neuralBrier,risk.selectedBrier].every(unit)||
+     Math.abs(risk.baselineBrier-r.calibrated.brier)>1e-7||
+     (risk.neuralWeight===0&&(risk.selectedBrier!==risk.baselineBrier||risk.selectedHits!==risk.baselineHits))||
+     ![risk.baselineHits,risk.selectedHits].every(h=>natural(h)&&h<=Math.min(risk.errors,risk.reviewCount)
+       &&risk.reviewCount-h<=r.before.correct))) throw fail;
   return r;
 }

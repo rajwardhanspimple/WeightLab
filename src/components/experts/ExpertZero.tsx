@@ -11,7 +11,7 @@ const button = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-
 const primary = 'rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-[#07090E] hover:brightness-125 disabled:opacity-50';
 const rows = [
   ['donor','Mapped donor','#93c5fd'], ['original','Original receiver','#b7a9ff'],
-  ['refit','Fast refit','#93c5fd'], ['expertZero','Expert Zero','#5eead4'], ['stabilized','Stabilized blend','#facc87']
+  ['refit','Fast refit','#93c5fd'], ['beforeRefinement','Before output refit','#94a3b8'], ['expertZero','Expert Zero','#5eead4'], ['stabilized','Stabilized blend','#facc87']
 ] as const;
 type Props = {
   source:string,layer:number,expert:number,slot:number,worker:boolean,valid:boolean,
@@ -54,7 +54,7 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
       <summary className="cursor-pointer text-white">Training trials · {r.blends.length} blends</summary>
       <p className="my-2">Each trial mixes the original and trained weights. Lower drift preserves more of the receiver’s response. Training error measures donor agreement.</p>
       {r.blends.map((b,index)=><p className="mt-1" key={index}>
-        {Math.round(b.blend*1000)/10}% blend · {(b.relativeDrift*100).toFixed(1)}% drift
+        {Math.round(b.blend*1000)/10}% blend{b.refinement?' + output refit':''} · {(b.relativeDrift*100).toFixed(1)}% drift
         {b.donorShare!==undefined&&<> · {Math.round(b.donorShare*100)}% donor target · {b.trainingError?.toFixed(3)} error</>}
         {b.selected&&<strong className="text-teal-300"> · selected for replay</strong>}
         {!!b.blocks?.length&&<span className="text-amber-300"> · {b.blocks.join(', ')}</span>}</p>)}
@@ -90,7 +90,7 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
         type="number" min="1" max="128" value={steps} onChange={e=>setSteps(e.target.value)}/></label>
       <label><input type="checkbox" checked={tune} onChange={e=>setTune(e.target.checked)}/> Try adjusting one router row</label>
     </div>
-    <label className="block"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Search six blends on training inputs
+    <label className="block"><input type="checkbox" checked={search} onChange={e=>setSearch(e.target.checked)}/> Search six blends and refit the best on training inputs
       <span className="block text-xs mt-1">Tries two weight mixes and three donor targets. Closer donor agreement can increase drift. Held-out inputs can still block export.</span>
     </label>
     {!ok && <p role="alert" className="text-amber-300">Check the donor layer, expert, receiver slot and step count (1–128).</p>}

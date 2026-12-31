@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import olmo from '../../data/expert-maps/olmoe.json';
 import qwen from '../../data/expert-maps/qwen4.json';
-import {readExpertMap, type ExpertMap} from '../../engines/experts/expertMap';
+import {readExpertMap, routingPlan, type ExpertMap} from '../../engines/experts/expertMap';
 import {RECEIVER, RECEIVER_REV} from '../../engines/translation/expertPatch';
 
 const percent=(x:number)=>(x*100).toFixed(1)+'%';
@@ -13,8 +13,9 @@ export default function ExpertMapPanel({useDonor}:{useDonor:(slot:number)=>void}
   const [index,setIndex]=useState(0);
   const [group,setGroup]=useState(0);
   const [error,setError]=useState('');
-  const report=[olmo,qwen,local][index]!;
+  const report:ExpertMap=[olmo,qwen,local][index]!;
   const current=report.groups[group];
+  const plan=index===0?olmo.masking:index===1?qwen.masking:routingPlan(report);
   function select(i:number) { setError(''); setIndex(i); setGroup(0); }
   return <details className={tile}>
     <summary className="cursor-pointer font-semibold text-teal-300">Expert map · Explore routing by subject</summary>
@@ -35,6 +36,16 @@ export default function ExpertMapPanel({useDonor}:{useDonor:(slot:number)=>void}
           <div className="flex-1 rounded bg-slate-950"><div className="rounded" style={{height:8,backgroundColor:name==="Neural"?"#2dd4bf":"#94a3b8",width:percent(x)}}/></div>
           <span className="text-white">{percent(x)}</span>
         </div>)}
+      {plan&&<details className={tile}>
+        <summary className="cursor-pointer text-teal-300">Which slots matter most?</summary>
+        <p className="mt-2">We hid half the slots from the classifier. Keeping the most influential
+          slots gave {percent(plan.neural)} balanced accuracy. Keeping the busiest gave {percent(plan.traffic)}.</p>
+        <p className="my-2 text-xs">{plan.supported?'Neural ranking retained more label information.':'No clear advantage for neural ranking.'} This tests the classifier only. No model weights were pruned.</p>
+        <p>Top slots by average contribution to label scores</p>
+        {plan.priority.slice(0,5).map(s=><p key={s.slot} className="text-xs mt-1">
+          Expert {s.slot} · {s.influence.toFixed(3)} logit units · {percent(s.traffic)} traffic
+        </p>)}
+      </details>}
       <label className="block">Routing label
         <select className="block w-full mt-1 rounded-lg bg-slate-950 p-2 text-white" value={group} onChange={e=>setGroup(+e.target.value)}>
           {report.groups.map((g,i)=><option key={g.label} value={i}>{g.label.replaceAll('_',' ')}</option>)}

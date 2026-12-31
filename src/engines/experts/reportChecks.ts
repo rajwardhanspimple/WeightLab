@@ -22,6 +22,8 @@ type Task = {
 type Benchmark = {
   schema:'weightlab.benchmark/1'; baselineScore:number; modelScore:number; alarms:string[];
   tasks:Record<string,Task>;
+  reviewRisk?:{heldOut:number;train:number;errors:number;reviewCount:number;selectedHits:number;
+    baselineHits:number;neuralWeight:number;baselineBrier:number;neuralBrier:number;selectedBrier:number}|null;
 };
 export type SimulationReport = Replay|Benchmark;
 const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0;
@@ -83,6 +85,15 @@ function validBenchmark(r:Benchmark):boolean {
     baseline+=t.beforeScore;
     model+=t.afterScore;
   }
+  const review=r.reviewRisk;
+  if(review!=null){
+    const n=keys.reduce((s,k)=>s+r.tasks[k].count,0);
+    if(review.heldOut!==n||!natural(review.train)||review.train<88||review.train>8192||
+      review.reviewCount!==Math.floor(n/4)||!natural(review.errors)||review.errors>n||
+      ![review.neuralWeight,review.selectedBrier,review.neuralBrier,review.baselineBrier].every(unit)||
+      ![review.baselineHits,review.selectedHits].every(h=>natural(h)&&h<=Math.min(review.reviewCount,review.errors)
+        &&review.reviewCount-h<=n-review.errors)) return false;
+  }
   return rounded(r.baselineScore,baseline/keys.length) && rounded(r.modelScore,model/keys.length) &&
     alarms.length===r.alarms.length && alarms.every(a=>r.alarms.includes(a));
 }
@@ -105,7 +116,7 @@ export type ExpertReport = {
   comparison:Record<string,Metric>,blocks:string[],router?:Routing,
   replayScore?:number|null,stabilized?:Output|null,implantId?:string|null,
   status:string,routerChanged:boolean,kind:string,
-  blends?:{blend:number,relativeDrift:number,donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
+  blends?:{blend:number,relativeDrift:number,refinement?:{changedRows:number},donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
 };
 export function readExpertReport(r:ExpertReport):ExpertReport {
   const validSlot=(s:Slot)=>s && typeof s.profile==='string' && (!s.repo||typeof s.repo==='string')
@@ -122,9 +133,9 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
       (b.trainingError===undefined||positiveOrZero(b.trainingError))&&
       (b.donorShare===undefined||unit(b.donorShare))&&
       (b.blocks===undefined||Array.isArray(b.blocks)&&b.blocks.every(x=>typeof x==='string')))))
-    || !['donor','original','refit','expertZero','stabilized'].every(key=>{
+    || !['donor','original','refit','beforeRefinement','expertZero','stabilized'].every(key=>{
       const v=r.comparison?.[key];
-      if(key==='refit'&&v===undefined) return true;
+      if((key==='refit'||key==='beforeRefinement')&&v===undefined) return true;
       if(key==='stabilized' && !v && r.blocks.length) return true;
       return v && Number.isFinite(v.cosine) && Math.abs(v.cosine)<=1 &&
         [v.relativeL2,v.outputRms,v.p95RowRmse].every(n=>Number.isFinite(n)&&n>=0);

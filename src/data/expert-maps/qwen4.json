@@ -177,5 +177,37 @@
   "tokenizerSha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315",
   "top": 8,
   "train": 3907,
-  "width": 256
+  "width": 256,
+  "masking": {
+    "neural": 0.9016467000523415,
+    "traffic": 0.8993110632607688,
+    "supported": true,
+    "priority": [
+      {
+        "slot": 64,
+        "traffic": 0.15459432,
+        "influence": 1.2138222475
+      },
+      {
+        "slot": 162,
+        "traffic": 0.33273611,
+        "influence": 0.6636403975
+      },
+      {
+        "slot": 253,
+        "traffic": 0.088559,
+        "influence": 0.64770406
+      },
+      {
+        "slot": 26,
+        "traffic": 0.09086255,
+        "influence": 0.54932143
+      },
+      {
+        "slot": 22,
+        "traffic": 0.27873048,
+        "influence": 0.44008463000000003
+      }
+    ]
+  }
 }

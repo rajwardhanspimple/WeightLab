@@ -63,3 +63,39 @@ class Population:
     def nearest(self, x):
         """Simple nearest class mean to measure the value of a nonlinear readout."""
         return (2*self.normalize(x) @ self.centres.T-(self.centres**2).sum(1)).argmax(1)
+
+
+def risk_probe(train, errors, test, outcomes, prior_train, prior_test):
+    """Assess failure risk. Choose shrinkage on an inner partition, never on reported outcomes."""
+    errors = np.asarray(errors, dtype=np.int64)
+    if min(np.sum(errors == label) for label in (0, 1)) < 44:
+        return None
+    # Split each class in original order. No held-out features or outcomes enter fitting.
+    valid = np.zeros(len(errors), dtype=bool)
+    for label in (0, 1):
+        valid[np.flatnonzero(errors == label)[::4]] = True
+
+    def predict(mask, x):
+        net = Population(train[mask], errors[mask], size=16)
+        # Correct the uniform class prior used for training.
+        p = net.predict(x) * np.bincount(errors[mask])
+        return p[:, 1] / p.sum(axis=1)
+
+    def brier(y, p):
+        return float(np.mean((y-p)**2))
+
+    def mix(a, b, w):
+        return (1-w)*a+w*b
+
+    p = predict(~valid, train[valid])
+    weight = min((0., .125, .25, .5, 1.),
+                 key=lambda w: brier(errors[valid], mix(prior_train[valid], p, w)))
+    raw = predict(np.ones(len(errors), dtype=bool), test)
+    selected = mix(prior_test, raw, weight)
+    budget = max(1, len(test)//4)
+    def hits(values):
+        return int(np.sum(outcomes[np.argsort(-values, kind="stable")[:budget]]))
+    return dict(train=len(errors), heldOut=len(test), neuralWeight=weight, reviewCount=budget,
+                baselineBrier=brier(outcomes, prior_test), neuralBrier=brier(outcomes, raw),
+                selectedBrier=brier(outcomes, selected), baselineHits=hits(prior_test),
+                selectedHits=hits(selected), errors=int(outcomes.sum()))

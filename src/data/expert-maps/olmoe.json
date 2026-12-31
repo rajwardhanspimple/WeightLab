@@ -218,5 +218,37 @@
   "scope": "question",
   "top": 8,
   "train": 400,
-  "width": 64
+  "width": 64,
+  "masking": {
+    "neural": 0.8791666666666667,
+    "traffic": 0.8833333333333334,
+    "supported": false,
+    "priority": [
+      {
+        "slot": 34,
+        "traffic": 0.20592158,
+        "influence": 0.498268736
+      },
+      {
+        "slot": 51,
+        "traffic": 0.16098043,
+        "influence": 0.39862252200000003
+      },
+      {
+        "slot": 12,
+        "traffic": 0.08573013,
+        "influence": 0.396745276
+      },
+      {
+        "slot": 9,
+        "traffic": 0.17357185,
+        "influence": 0.385526808
+      },
+      {
+        "slot": 17,
+        "traffic": 0.13141693,
+        "influence": 0.352343466
+      }
+    ]
+  }
 }

@@ -109,7 +109,8 @@ def distill(source_file, report, x, base, receiver, target, original, split):
     w = {k: match(v, receiver[k]) for k, v in zip(("gate", "up"), np.split(regressors, 2))}
     w["down"] = ridge(features(train, w, "qwen4"), y, damping=.05).T
     w = train_student(train, y, w, target, original, steps=16)
-    packed = encode(target, original, w)
+    from .refinement import refine
+    _, packed, _ = refine(w, train, y, target, original)
     return decode(target, packed), mentor, packed
 
 
@@ -132,25 +133,40 @@ def tune(x, gate, slot, focus, signal):
     """Learn a bounded single-row update. With no labels, use response strength only as a proxy."""
     logits = x @ gate.T
     ref = routes(logits)
-    if focus is None:
+    labelled = focus is not None
+    if not labelled:
         strength = np.linalg.norm(signal, axis=1)
         focus = strength > np.quantile(strength, .75)
     require(focus.sum() >= 32 and (~focus).sum() >= 32, "Insufficient focus or control inputs")
     threshold = np.partition(logits, -TOP, axis=1)[:, -TOP]
-    adjustment = np.where(focus, np.clip(threshold-logits[:, slot]+.08, 0, 1), 0)
-    delta = ridge(x, adjustment.astype(np.float32)[:, None], damping=.2).ravel()
+    gap = np.clip(threshold-logits[:, slot]+.08, 0, 1)
+    targets = [np.where(focus, gap, 0)]
+    if labelled:
+        # Distil a nonlinear teacher into one deployable BF16 row. Omit the
+        # target slot so its own score cannot substitute for task evidence.
+        from .neural import Population
+        context = np.delete(logits, slot, axis=1)
+        teacher = Population(context, focus.astype(int), size=16)
+        probability = teacher.predict(context)[:, 1]
+        targets.append(gap*focus*probability)
+    updates = ridge(x, np.column_stack(targets).astype(np.float32), damping=.2)
     row = gate[slot]
-    delta *= min(1., .08*rms(row)/max(rms(delta), 1e-12))
     trials = []
-    for fraction in (1., .5, .25, .125):
-        trial = bf_decode(bf_encode(row+fraction*delta))
-        l = logits.copy()
-        l[:, slot] = x @ trial
-        stats = router_stats(ref, routes(l), slot, focus)
-        trials.append(dict(step=fraction, **stats))
-        if not route_blocks(stats) and stats["taskGain"] > max(0, stats["controlGain"]):
-            return trial, trials
-    return row, trials
+    selected, best = row, (0., 0.)
+    for method, delta in zip(("ridge", "neural"), updates.T):
+        delta *= min(1., .08*rms(row)/max(rms(delta), 1e-12))
+        for fraction in (1., .5, .25, .125):
+            trial = bf_decode(bf_encode(row+fraction*delta))
+            candidate = logits.copy()
+            candidate[:, slot] = x @ trial
+            stats = router_stats(ref, routes(candidate), slot, focus)
+            trials.append(dict(method=method, step=fraction, **stats))
+            score = (stats["taskGain"]-max(0, stats["controlGain"]), -stats["meanTV"])
+            if not route_blocks(stats) and score > best:
+                best, selected = score, trial
+                if not labelled:
+                    return selected, trials
+    return selected, trials
 
 
 def replay_score(stats, out):
@@ -268,7 +284,7 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
     train_base = base[:split][train_mask]
     require(not search or mentor is not None, "Blend search needs a donor reference")
     best = float("inf")
-    winner = None
+    winner = best_weights = None
     # Select only on routed training inputs, before observing any holdout result.
     for fraction in ((.25, .125) if search else (1., .75, .5, .25, .125)):
         mixed = {k: (1-fraction)*receiver[k]+fraction*proposal[k] for k in ROLES}
@@ -312,8 +328,28 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                 trial.update(donorShare=share, trainingError=loss, blocks=blocks, selected=False)
                 if not blocks and loss < best:
                     best, winner, accepted = loss, trial, packed
+                    best_weights = dict(mixed)
             elif not blocks:
                 return packed, attempts
     if winner is not None:
+        # Try one output-layer refit of the winning packed blend. All comparisons
+        # below are on routed training examples. The holdout still has a single veto.
+        from .refinement import refine
+        share = winner["donorShare"]
+        aim = (1-share)*base[:split]+share*mentor[:split]
+        _, refined, update = refine(best_weights, x[:split], aim, t, original)
+        if update and update["changedRows"]:
+            pred = forward(train_inputs, decode(t, refined))
+            stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
+            loss = relative(pred, mentor[:split][train_mask])
+            blocks = expert_blocks(stats)
+            if refined == original:
+                blocks.append("no change")
+            if stats["relativeDrift"] > winner["relativeDrift"]:
+                blocks.append("refit increased training drift")
+            trial = dict(winner, **stats, refinement=update, trainingError=loss, blocks=blocks)
+            attempts.append(trial)
+            if not blocks and loss < best:
+                winner, accepted = trial, refined
         winner["selected"] = True
     return accepted, attempts

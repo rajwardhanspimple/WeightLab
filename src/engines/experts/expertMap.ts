@@ -5,6 +5,10 @@ type Association = {
 export type ExpertMap = {
   schema:string; model:string; revision:string; scope:string; width:number; top:number; layer:number;
   train:number; holdout:number; balancedAccuracy:number; baselineAccuracy:number; nullAccuracy:number;
+  sensitivity?:{
+    schema:string; masked:number; neuralCorrect:number[]; trafficCorrect:number[];
+    traffic:number[]; signatures:number[][];
+  };
   sampleSha256:string; ratesSha256:string;
   groups:{label:string;train:number;holdout:number;correct:number;baselineCorrect:number;nullCorrect:number;slots:Association[]}[];
 };
@@ -46,5 +50,34 @@ export function readExpertMap(input:unknown):ExpertMap {
     check(unit(score)&&r.groups.every(g=>count(g[key],g.holdout))&&
       Math.abs(score-r.groups.reduce((a,g)=>a+g[key]/g.holdout,0)/n)<1e-8);
   }
+  const p=r.sensitivity;
+  if(p!==undefined) {
+    check(p?.schema==='weightlab.route-sensitivity/1' && p.masked===Math.floor(r.width/2) &&
+      Array.isArray(p.traffic) && p.traffic.length===r.width && p.traffic.every(unit) &&
+      Math.abs(p.traffic.reduce((s,t)=>s+t,0)-r.top)<=1e-5 &&
+      Array.isArray(p.signatures) && p.signatures.length===n && p.signatures.every(row=>
+        Array.isArray(row) && row.length===r.width && row.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)) &&
+      [p.neuralCorrect,p.trafficCorrect].every(row=>Array.isArray(row)&&row.length===n&&
+        row.every((x,i)=>count(x,r.groups[i].holdout))));
+  }
   return r;
+}
+
+/** Class margins are averaged within each group, giving rare labels equal influence. */
+export function routingPlan(report:ExpertMap) {
+  const p=report.sensitivity;
+  if(!p) return null;
+  const slots=p.traffic.map((traffic,slot)=>{
+    const signature=p.signatures.map(row=>row[slot]);
+    const influence=signature.reduce((s,v)=>s+Math.abs(v),0)/signature.length;
+    return {slot,traffic,influence,signature};
+  });
+  const accuracy=(hits:number[])=>hits.reduce((a,h,i)=>a+h/report.groups[i].holdout,0)/hits.length;
+  const neural=accuracy(p.neuralCorrect), traffic=accuracy(p.trafficCorrect);
+  const supported=report.balancedAccuracy>Math.max(report.nullAccuracy,1/report.groups.length)
+    && neural>traffic;
+  const priority=slots.slice().sort((a,b)=>b.influence-a.influence||b.slot-a.slot);
+  const protectedSlots=new Set(report.groups.flatMap(g=>g.slots.filter(s=>s.supported).map(s=>s.slot)));
+  if(supported) for(const row of priority.slice(0,report.width-p.masked)) protectedSlots.add(row.slot);
+  return {slots,priority,protectedSlots,neural,traffic,supported};
 }

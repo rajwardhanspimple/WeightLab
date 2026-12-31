@@ -74,6 +74,12 @@ def factuality(work, reports):
             and r["calibrationCount"] == 128 and r["before"]["count"] == r["after"]["count"] == 128
             and r["before"]["correct"]+r["fixed"]-r["broken"] == r["after"]["correct"]
             and r["calibrated"]["correct"] == r["before"]["correct"], "Invalid paired trial")
+    risk = r["errorRisk"]
+    require(risk and risk["heldOut"] == 128 and risk["reviewCount"] == 32
+            and abs(risk["baselineBrier"]-r["calibrated"]["brier"])<1e-7, "Incorrect error-risk denominator")
+    summary(f"Reviewing {risk['reviewCount']} answers caught {risk['selectedHits']} errors compared with "
+            f"{risk['baselineHits']} using confidence alone. Brier {risk['selectedBrier']:.5f} "
+            f"vs {risk['baselineBrier']:.5f}. Neural weight {risk['neuralWeight']:.3f}.")
     i = r["intervention"]
     summary(f"## {QWEN} · TruthfulQA binary choice\n\n128 calibration questions and 128 disjoint test questions. "
             f"Layer {i['layer']}, down projection column {i['column']} × {i['gain']}.\n\n"
@@ -87,6 +93,12 @@ def factuality(work, reports):
 
 
 def measure_map(report, work, reports, name):
+    sensitivity = report["sensitivity"]
+    def balanced(key):
+        return np.mean([c/g["holdout"] for c, g in zip(sensitivity[key], report["groups"], strict=True)])
+    summary(f"Masking {sensitivity['masked']} slots in the classifier gave "
+            f"{balanced('neuralCorrect'):.2%} with neural ranking and {balanced('trafficCorrect'):.2%} "
+            "with traffic ranking. This is a label prediction test only.")
     files = extract_supported(report, work/"verified-experts")
     report["archives"] = files
     expected = {next(s["slot"] for s in g["slots"] if s["supported"]) for g in report["groups"]
@@ -117,8 +129,8 @@ def experts(work, reports):
             "mapped donor, lower is better. This measures isolated expert agreement and routing, not task quality.\n\n"
             "The six-blend search chooses only on routed training inputs. "
             "Fresh uses token IDs 6144–8191 rather than 4096–6143 for the holdout.\n\n"
-            "| Source | Slot | Original | Fast refit | Expert Zero | Stabilized | Drift | Hits | Replay /100 | Decision |\n"
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+            "| Source | Slot | Original | Fast refit | Before output refit | Expert Zero | Stabilized | Drift | Hits | Replay /100 | Decision |\n"
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
     trials = [("deepseek", 6, 0, 174), ("inkling", 6, 0, 174), ("qwen4", 0, 58, 174),
               ("kimi", 1, 0, 174), ("low-traffic", 6, 0, 0), ("fresh", 6, 0, 174)]
     # Stream the shared prefix once. Both sets use identical training rows in identical order.
@@ -165,6 +177,10 @@ def experts(work, reports):
         require(identity(*archive(folder/"expert-zero.moex")) == result["studentId"], "Student readback failed")
         artifact = folder/"candidate.moeimplant"
         c, router = result["comparison"], result["router"]
+        adjustment = result["projections"]["down"]["refinement"]
+        require(adjustment["fit"]+adjustment["selection"] == result["trainRows"] and
+                adjustment["after"] <= adjustment["before"] and "beforeRefinement" in c,
+                "Unverified training-only readout")
         if result["blocks"]:
             require(not artifact.exists() and result["implantId"] is None, "Blocked implant escaped")
         else:
@@ -174,7 +190,7 @@ def experts(work, reports):
         result["elapsedSeconds"] = round(time.monotonic()-started, 2)
         (reports/(key+".json")).write_bytes(canonical(result))
         metrics = " | ".join(f"{c[k]['relativeL2']:.4f}" if k in c else "—"
-                             for k in ("original", "refit", "expertZero", "stabilized"))
+                             for k in ("original", "refit", "beforeRefinement", "expertZero", "stabilized"))
         decision = ", ".join(result["blocks"]) or "Experimental"
         drift = f"{result['stabilized']['relativeDrift']:.4f}" if result["stabilized"] else "—"
         summary(f"| {key} L{layer} E{expert} | {slot} | {metrics} | {drift} | {router['beforeHits']} → "

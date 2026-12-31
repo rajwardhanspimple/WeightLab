@@ -126,3 +126,35 @@ class ExpertIdentification(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repeated"):
             from_cases(dict(schema="weightlab.routing-cases/1", realForwardPass=True, width=256,
                             top=2, cases=[dict(routes=[[64, 64]])]*128))
+
+    def test_attribution_and_masking_reproduce_training_profiles(self):
+        from weightlab_translation.neural import Population
+        from weightlab_translation.sensitivity import contributions, profile
+        from weightlab_translation.evidence import read_json
+        labels = np.unique(self.labels, return_inverse=True)[1]
+        train, y = self.routes[:64], labels[:64]
+        net = Population(train, y)
+        scores = contributions(net, train, y)
+        def margin(x):
+            logs = np.log(net.predict(x))
+            return logs[np.arange(len(y)), y]-logs.mean(1)
+        np.testing.assert_allclose(scores.sum(1), margin(train)-margin(np.broadcast_to(net.mean, train.shape)),
+                                   rtol=1e-7, atol=1e-7)
+        result = profile(net, train, y, self.routes[64:], labels[64:])
+        recorded = read_json(Path(__file__).resolve().parents[1]/"tests/fixtures/qwen4-sensitivity.json")
+        np.testing.assert_allclose(result["signatures"], recorded["sensitivity"]["signatures"], atol=1e-6)
+        reverse = profile(net, train, y, self.routes[64:], labels[64:][::-1])
+        self.assertEqual(result["signatures"], reverse["signatures"])
+        self.assertEqual(result["traffic"], reverse["traffic"])
+
+    def test_error_probe_keeps_held_out_outcomes_out_of_fitting(self):
+        from weightlab_translation.neural import risk_probe
+        labels = np.unique(self.labels, return_inverse=True)[1].astype(bool)
+        # Exercise the binary head on the measured token classes, without claiming answer scores.
+        base = np.full(96, .5)
+        test = np.full(32, .5)
+        training = np.r_[0:24, 32:56, 64:88, 96:120]
+        rest = np.setdiff1d(np.arange(128), training)
+        def run(y):
+            return risk_probe(self.routes[training], labels[training], self.routes[rest], y, base, test)
+        self.assertEqual(run(labels[rest])["neuralWeight"], run(~labels[rest])["neuralWeight"])
