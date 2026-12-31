@@ -19,9 +19,9 @@ const BUDGETS = {
   firstLoadMaxGzipKb: 700,
   // Any individual lazy workspace / modal / secondary-lens chunk
   lazyChunkMaxGzipKb: 150,
-  // Preserve the existing workbench budgets (raised from 670 to 685 kB for lazy BYOT v2 +
-  // eval receipt chunks). Track the new Explore view separately.
-  workbenchMaxGzipKb: 685,
+  // Preserve the existing workbench budgets (raised from 670 to 690 kB for lazy BYOT v2 +
+  // eval receipt chunks on top of main's neural/expert-map additions). Track the new Explore view separately.
+  workbenchMaxGzipKb: 690,
   exploreMaxGzipKb: 8,
   exploreCssMaxBytes: 4 * 1024,
 };

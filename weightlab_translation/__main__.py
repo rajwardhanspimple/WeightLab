@@ -115,6 +115,15 @@ def main():
         cli.add_argument("patch")
         cli.add_argument("checkpoint")
         cli.add_argument("output")
+    cli = sub.add_parser("identify", help="Learn expert associations from measured routes")
+    choice = cli.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--stream", choices=["qwen4", "olmoe"], help="Pinned layer-zero experiment")
+    choice.add_argument("--inputs", help="Existing labelled Qwen4 router capture")
+    choice.add_argument("--cases", help="Real per-prompt dispatch lists for any MoE")
+    cli.add_argument("--patch", help="Matching .moepatch for --inputs")
+    cli.add_argument("--label", help="Task name for the focus prompts in --inputs")
+    cli.add_argument("--archives", help="New folder for supported streamed experts in native encoding")
+    cli.add_argument("--out", required=True, help="New aggregate report JSON")
     sub.add_parser("discover").add_argument("routing")
     cli = sub.add_parser("evaluate")
     cli.add_argument("patch")
@@ -135,6 +144,22 @@ def main():
             result = simulate(args.patch, args.inputs, args.out, args.student, args.tune_router)
     elif args.command == "benchmark":
         result = benchmark(read_implant(args.implant)[3], read_json(args.results))
+        with Path(args.out).open("xb") as out:
+            out.write(canonical(result))
+    elif args.command == "identify":
+        from .atlas import extract_supported, olmo, qwen
+        from .identification import from_capture, from_cases
+        require(not Path(args.out).exists(), "Choose a new report path")
+        require(not args.archives or args.stream, "Only fresh streamed experiments support extraction")
+        if args.inputs:
+            require(args.patch and args.label, "Provide --patch and --label for a capture")
+            result = from_capture(args.inputs, args.label, args.patch)
+        elif args.cases:
+            result = from_cases(read_json(args.cases))
+        else:
+            result = olmo() if args.stream == "olmoe" else qwen()
+        if args.archives:
+            result["archives"] = extract_supported(result, args.archives)
         with Path(args.out).open("xb") as out:
             out.write(canonical(result))
     elif args.command == "discover":
