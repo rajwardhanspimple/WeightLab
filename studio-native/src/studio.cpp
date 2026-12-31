@@ -1,4 +1,4 @@
-#include "router-bias.hpp"
+#include "engines/routing/router-bias.hpp"
 #include <QtGui/QTextBlock>
 #include <QtCore/QProcess>
 #include <QtCore/QUuid>
@@ -7,10 +7,10 @@
 #include <QtCore/QJsonArray>
 #include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QFormLayout>
-#include "olmoe-shard-ids.hpp"
+#include "engines/models/olmoe-shard-ids.hpp"
 #include <QtWidgets/QTextBrowser>
 #include <QtWidgets/QScrollBar>
-#include "workflow-directory.hpp"
+#include "app/workflow-directory.hpp"
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QShortcut>
 #include <QtWidgets/QStackedWidget>
@@ -18,14 +18,14 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QDialogButtonBox>
-#include "exploded-layout.hpp"
-#include "atlas-scope-layout.hpp"
+#include "inspection/exploded-layout.hpp"
+#include "inspection/atlas-scope-layout.hpp"
 #include <QtCore/QScopedValueRollback>
 #include "studio.hpp"
-#include "io-metrics.hpp"
-#include "binary-page.hpp"
-#include "workspace-scope.hpp"
-#include "route-field.hpp"
+#include "inspection/io-metrics.hpp"
+#include "inspection/binary-page.hpp"
+#include "app/workspace-scope.hpp"
+#include "engines/routing/route-field.hpp"
 #include "transfer-review.hpp"
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -295,10 +295,10 @@ void installTheme(QApplication&a){
     QToolTip { color:#e2eaf6; border:1px solid #56748e; background:#17283a; padding:5px; }
     )CSS"));
 }
-#include "binary-stack.inc"
+#include "inspection/binary-stack.inc"
 MainWindow::MainWindow(QWidget*p):QMainWindow(p){setWindowTitle("WeightLab Studio · Native checkpoint atlas");setMinimumSize(760,460);build();auto*screen=QGuiApplication::primaryScreen();const QSize work=screen?screen->availableGeometry().size():QSize(1464,966);resize(qMin(1440,qMax(760,work.width()-24)),qMin(910,qMax(460,work.height()-54)));setShortScreen(height()<680);setNarrowLayout(width()<970);updateStatus();renderDetails();}
 void showWorkflowGuide(QWidget*parent);
-#include "welcome-view.inc"
+#include "views/app/welcome-view.inc"
 void MainWindow::build(){
     auto*root=new QWidget;auto*all=new QVBoxLayout(root);all->setSizeConstraint(QLayout::SetNoConstraint);all->setContentsMargins(0,0,0,0);all->setSpacing(0);setCentralWidget(root);
     auto*header=new QFrame;topChrome_=header;header->setObjectName("topbar");auto*hh=new QHBoxLayout(header);headerLayout_=hh;hh->setContentsMargins(20,12,20,12);hh->setSpacing(14);
@@ -409,7 +409,7 @@ void MainWindow::showNarrowSide(bool inspect){
     inspectSide_=inspect;explorerPanel_->setVisible(!inspect);inspectorPanel_->setVisible(inspect);chooseInspect_->setChecked(inspect);chooseExplore_->setChecked(!inspect);
     if(auto*s=qobject_cast<QSplitter*>(explorerPanel_->parentWidget()))s->setSizes({inspect?285:0,inspect?0:250,qMax(320,width()-(inspect?315:280))});
 }
-#include "canvas-focus.inc"
+#include "inspection/canvas-focus.inc"
 void MainWindow::setShortScreen(bool compact){
     if(!atlasLayout_||shortScreen_==compact)return;
     shortScreen_=compact;
@@ -492,46 +492,46 @@ bool MainWindow::saveArchive(const QString&path,int slot,bool dialog){
     if(!finished)loop.exec();
     return ok;
 }
-#include "tensor-focus.inc"
-#include "evidence-view.inc"
-#include "probe-view.inc"
-#include "width-study-view.inc"
-#include "expert-orbit-view.inc"
-#include "routed-study-view.inc"
-#include "causal-view.inc"
-#include "route-field-view.inc"
-#include "full-score-view.inc"
-#include "token-contrast-view.inc"
-#include "foreign-token-view.inc"
-#include "router-factorial-view.inc"
+#include "inspection/tensor-focus.inc"
+#include "views/catalog/evidence-view.inc"
+#include "views/transfer/probe-view.inc"
+#include "views/transfer/width-study-view.inc"
+#include "views/inspection/expert-orbit-view.inc"
+#include "views/routing/routed-study-view.inc"
+#include "views/scoring/causal-view.inc"
+#include "views/routing/route-field-view.inc"
+#include "views/scoring/full-score-view.inc"
+#include "views/scoring/token-contrast-view.inc"
+#include "views/scoring/foreign-token-view.inc"
+#include "views/routing/router-factorial-view.inc"
 
-#include "router-bias-view.inc"
-#include "exact-fold-view.inc"
-#include "quant-lens-view.inc"
-#include "interchange-view.inc"
-#include "linked-atlas-view.inc"
-#include "kimi-latent-view.inc"
-#include "kimi-capsule-view.inc"
-#include "kimi-budget-view.inc"
-#include "qwen36-view.inc"
-#include "kimi-local-fold-view.inc"
-#include "kimi-wrapper-view.inc"
-#include "kimi-mixture-view.inc"
-#include "kimi-wrapper-receiver-view.inc"
-#include "kimi-block-view.inc"
-#include "kimi-preflight-view.inc"
-#include "catalog-view.inc"
-#include "offline-guide-reader.inc"
-#include "workflow-guide-view.inc"
-#include "cohort-view.inc"
-#include "policy-cohort-view.inc"
-#include "olmoe-view.inc"
-#include "olmoe-coverage-view.inc"
-#include "coordinate-view.inc"
-#include "derived-view.inc"
-#include "workspace-scope-view.inc"
-#include "expert-translation.inc"
-#include "action-picker.inc"
+#include "views/routing/router-bias-view.inc"
+#include "views/transfer/exact-fold-view.inc"
+#include "views/inspection/quant-lens-view.inc"
+#include "views/transfer/interchange-view.inc"
+#include "views/inspection/linked-atlas-view.inc"
+#include "views/kimi/kimi-latent-view.inc"
+#include "views/kimi/kimi-capsule-view.inc"
+#include "views/kimi/kimi-budget-view.inc"
+#include "views/models/qwen36-view.inc"
+#include "views/kimi/kimi-local-fold-view.inc"
+#include "views/kimi/kimi-wrapper-view.inc"
+#include "views/kimi/kimi-mixture-view.inc"
+#include "views/kimi/kimi-wrapper-receiver-view.inc"
+#include "views/kimi/kimi-block-view.inc"
+#include "views/kimi/kimi-preflight-view.inc"
+#include "views/catalog/catalog-view.inc"
+#include "app/offline-guide-reader.inc"
+#include "views/app/workflow-guide-view.inc"
+#include "views/scoring/cohort-view.inc"
+#include "views/routing/policy-cohort-view.inc"
+#include "views/models/olmoe-view.inc"
+#include "views/models/olmoe-coverage-view.inc"
+#include "views/transfer/coordinate-view.inc"
+#include "views/transfer/derived-view.inc"
+#include "views/app/workspace-scope-view.inc"
+#include "views/app/expert-translation.inc"
+#include "views/app/action-picker.inc"
 void MainWindow::chooseFile(){auto p=QFileDialog::getOpenFileName(this,"Open checkpoint",QString(),"Model files (*.safetensors *.safetensors.index.json *.gguf *.moex);;WeightLab evaluation report (*.json);;All files (*)");if(p.isEmpty())return;if(p.endsWith(".safetensors.index.json",Qt::CaseInsensitive)){chooseIndexMode(p);return;}if(p.endsWith(".json",Qt::CaseInsensitive)){try{showEvidenceDialog(readEvidence(p),this);}catch(const std::exception&e){fail(QString::fromUtf8(e.what()),true);}return;}openModelAsync(p);}
 void MainWindow::chooseGranitePreset(){
     if(!model_||model_->stale||!knownGraniteCandidate(*model_))return;
@@ -548,7 +548,7 @@ void MainWindow::chooseGranitePreset(){
 void MainWindow::chooseBinding(){if(!model_||!model_->editableCheckpoint())return;auto p=QFileDialog::getOpenFileName(this,"Open trusted WeightLab binding",QString(),"WeightLab binding (*.json)");if(p.isEmpty()||!model_)return;openBindingAsync(p,false);}
 void MainWindow::chooseExport(){if(!binding_)return;bool ok=false;int initial=0;if(selectedTensor_>=0){const auto&t=model_->tensors[selectedTensor_];if(t.scope=="Language layer"&&t.layer==binding_->layer&&t.expert>=0&&t.expert<binding_->count)initial=t.expert;}
     int slot=QInputDialog::getInt(this,"Export bound expert",QString("Exact source layer %1 · choose expert ID (0–%2)").arg(binding_->layer).arg(binding_->count-1),initial,0,binding_->count-1,1,&ok);if(!ok)return;auto path=QFileDialog::getSaveFileName(this,"Save new MOEX expert",QString("layer-%1-expert-%2.moex").arg(binding_->layer).arg(slot),"WeightLab expert archive (*.moex)",nullptr,QFileDialog::DontConfirmOverwrite);if(path.isEmpty())return;saveArchiveAsync(path,slot,true);}
-#include "router-dialog.inc"
+#include "views/routing/router-dialog.inc"
 void MainWindow::chooseTransfer(){
     if(!model_||!binding_||model_->stale)return;
     const QString src=QFileDialog::getOpenFileName(this,"Select incoming expert archive",QString(),"WeightLab MOEX (*.moex)");
@@ -580,7 +580,7 @@ void MainWindow::selectPage(int delta){if(!model_||!model_->layers.contains(sele
 void MainWindow::updatePageControls(){if(!pageIndicator_)return;if(spreadControls_)spreadControls_->setVisible(model_&&viewport_&&viewport_->viewMode()==ViewMode::Exploded);bool show=model_&&viewport_&&viewport_->viewMode()==ViewMode::Layer&&model_->layers.contains(selectedLayer_)&&model_->layers[selectedLayer_].size()>96;pageIndicator_->setVisible(show);prevPage_->setVisible(show);nextPage_->setVisible(show);if(show){const auto&ids=model_->layers[selectedLayer_];int i=ids.indexOf(selectedTensor_),page=i<0?0:i/96;int total=(ids.size()+95)/96;pageIndicator_->setText(QString("Page %1/%2 · tensors %3–%4 of %5").arg(page+1).arg(total).arg(page*96+1).arg(qMin((page+1)*96,ids.size())).arg(ids.size()));prevPage_->setEnabled(page>0);nextPage_->setEnabled(page+1<total);}}
 void MainWindow::selectLayer(int l){if(!model_||!model_->layers.contains(l))return;cancelSample();selectedLayer_=l;selectedTensor_=-1;renderDetails();annotateSelection();}
 void MainWindow::selectTensor(int i){if(!model_||i<0||i>=model_->tensors.size())return;selectedTensor_=i;selectedLayer_=model_->tensors[i].group;renderDetails();annotateSelection();}
-#include "hierarchy.inc"
+#include "inspection/hierarchy.inc"
 void MainWindow::cancelSample(){++sampleGeneration_;if(sampleCancel_){sampleCancel_->store(true);sampleCancel_.reset();}}
 void MainWindow::waitForSampleWorkers(){
     cancelSample();

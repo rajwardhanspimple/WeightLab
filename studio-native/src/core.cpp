@@ -1,19 +1,19 @@
-#include "olmoe-shard-ids.hpp"
+#include "engines/models/olmoe-shard-ids.hpp"
 #include <cfenv>
-#include "router-bias.hpp"
-#include "kimi-preflight.hpp"
-#include "batch-plan.hpp"
-#include "cohort-statistics.hpp"
+#include "engines/routing/router-bias.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
+#include "engines/scoring/batch-plan.hpp"
+#include "engines/scoring/cohort-statistics.hpp"
 #include "core.hpp"
 #include "basis-alignment.hpp"
-#include "binary-page.hpp"
-#include "io-metrics.hpp"
-#include "policy-cohort-stats.hpp"
-#include "catalog.hpp"
-#include "routed-solver.hpp"
-#include "causal-prefix.hpp"
-#include "score-math.hpp"
-#include "quant-lens.hpp"
+#include "inspection/binary-page.hpp"
+#include "inspection/io-metrics.hpp"
+#include "engines/routing/policy-cohort-stats.hpp"
+#include "catalog/catalog.hpp"
+#include "engines/routing/routed-solver.hpp"
+#include "engines/scoring/causal-prefix.hpp"
+#include "engines/scoring/score-math.hpp"
+#include "inspection/quant-lens.hpp"
 #include <QtEndian>
 #include <algorithm>
 #include <limits>
@@ -176,7 +176,7 @@ QVector<Spec> specs(const Binding&b){
       else put(p+".weight",b.precision,{rows,cols});
     }return out;
 }
-#include "granite-slot.inc"
+#include "engines/models/granite-slot.inc"
 QVector<Spec> boundSlot(const Model&m,const Binding&b,int slot,QVector<QVector<Spec>>*all=nullptr){
     require(slot>=0&&slot<b.count,"Target expert slot out of range");
     require(!m.expertInterchange,"Standalone expert interchange is not a target checkpoint");
@@ -238,11 +238,11 @@ QString hashSegment(QFile&f,U64 start,U64 length,const Spec*spec=nullptr,QIODevi
     streamSegment(f,start,length,spec,out,progress,phase,&h,secondary,prefix,prefixBytes);
     return QString::fromLatin1(h.result().toHex());
 }
-#include "derived-reader.inc"
-#include "kimi-capsule-reader.inc"
-#include "kimi-coordinate-map.inc"
-#include "kimi-wrapper-reader.inc"
-#include "kimi-mixture-reader.inc"
+#include "engines/transfer/derived-reader.inc"
+#include "engines/kimi/source/kimi-capsule-reader.inc"
+#include "engines/kimi/kimi-coordinate-map.inc"
+#include "engines/kimi/routing/kimi-wrapper-reader.inc"
+#include "engines/kimi/routing/kimi-mixture-reader.inc"
 Model moexModel(QFile&f,Model m,const Progress&progress,QCryptographicHash*fullFileSha=nullptr){
     require(m.fileBytes>=65&&m.fileBytes<=MaxExactJson,"Archive size outside v2 limits");auto pre=exact(f,0,64);require(pre.left(8)==QByteArray("MOEX\x02\0\0\0",8),"Expected WeightLab MOEX v2");
     require(std::all_of(pre.begin()+44,pre.end(),[](char v){return v==0;}),"Unsupported MOEX flags");
@@ -275,9 +275,9 @@ IoMetrics* ioMetrics(){return gIoMetrics;}
 QString shapeString(const QVector<U64>&s){QStringList out;for(auto x:s)out<<QString::number(x);return "["+out.join(" × ")+"]";}
 QString humanBytes(U64 n){const char* units[]={"B","KiB","MiB","GiB","TiB","PiB"};double d=double(n);int i=0;while(d>=1024&&i<5){d/=1024;++i;}return QString::number(d,'f',i?2:0)+" "+units[i];}
 QString humanCount(U64 n){if(n>=1000000000)return QString::number(double(n)/1e9,'f',2)+"B";if(n>=1000000)return QString::number(double(n)/1e6,'f',2)+"M";if(n>=1000)return QString::number(double(n)/1000.,'f',2)+"K";return QString::number(n);}
-#include "scoped-index.inc"
+#include "inspection/scoped-index.inc"
 
-#include "shard-inspection.inc"
+#include "inspection/shard-inspection.inc"
 Model loadModel(const QString&path,const Progress&progress){
     if(path.endsWith(".safetensors.index.json",Qt::CaseInsensitive))return readShardedModel(path,progress);
     QFile f(path);require(f.open(QIODevice::ReadOnly),readError(path));return readModelOpen(f,path,progress);
@@ -445,36 +445,36 @@ void exportBinaryPage(const Model&m,const BinaryPage&page,const Progress&progres
     require(staged.rename(page.destination),"Cannot publish this copy. Choose a new path.");
     staged.setAutoRemove(false);
 }
-#include "transfer-impl.inc"
-#include "reindex-impl.inc"
-#include "granite-preset.inc"
-#include "olmoe-export.inc"
-#include "olmoe-coverage.inc"
-#include "observed-routes-core.inc"
-#include "evidence-core.inc"
-#include "materialize.inc"
-#include "catalog-core.inc"
-#include "probe-core.inc"
-#include "width-study-core.inc"
-#include "coordinate-projection.inc"
-#include "derived-export.inc"
-#include "expert-orbit-core.inc"
-#include "routed-lab.inc"
-#include "causal-replay-core.inc"
-#include "full-score-core.inc"
-#include "quant-lens-core.inc"
-#include "expert-interchange.inc"
-#include "kimi-preflight-core.inc"
-#include "kimi-block-core.inc"
-#include "kimi-latent-core.inc"
-#include "kimi-capsule-core.inc"
-#include "kimi-residual-core.inc"
-#include "kimi-budget-core.inc"
-#include "kimi-asymptote.inc"
-#include "qwen36-source-core.inc"
-#include "kimi-wrapper-core.inc"
-#include "kimi-mixture-core.inc"
-#include "kimi-wrapper-receiver-core.inc"
+#include "engines/transfer/transfer-impl.inc"
+#include "inspection/reindex-impl.inc"
+#include "engines/models/granite-preset.inc"
+#include "engines/models/olmoe-export.inc"
+#include "engines/models/olmoe-coverage.inc"
+#include "engines/routing/observed-routes-core.inc"
+#include "catalog/evidence-core.inc"
+#include "engines/transfer/materialize.inc"
+#include "catalog/catalog-core.inc"
+#include "engines/transfer/probe-core.inc"
+#include "engines/transfer/width-study-core.inc"
+#include "engines/transfer/coordinate-projection.inc"
+#include "engines/transfer/derived-export.inc"
+#include "inspection/expert-orbit-core.inc"
+#include "engines/routing/routed-lab.inc"
+#include "engines/scoring/causal-replay-core.inc"
+#include "engines/scoring/full-score-core.inc"
+#include "inspection/quant-lens-core.inc"
+#include "engines/transfer/expert-interchange.inc"
+#include "engines/kimi/source/kimi-preflight-core.inc"
+#include "engines/kimi/routing/kimi-block-core.inc"
+#include "engines/kimi/source/kimi-latent-core.inc"
+#include "engines/kimi/source/kimi-capsule-core.inc"
+#include "engines/kimi/kimi-residual-core.inc"
+#include "engines/kimi/kimi-budget-core.inc"
+#include "engines/kimi/kimi-asymptote.inc"
+#include "engines/models/qwen36-source-core.inc"
+#include "engines/kimi/routing/kimi-wrapper-core.inc"
+#include "engines/kimi/routing/kimi-mixture-core.inc"
+#include "engines/kimi/routing/kimi-wrapper-receiver-core.inc"
 #include "alignment-core.inc"
-#include "kimi-local-fold-core.inc"
+#include "engines/kimi/kimi-local-fold-core.inc"
 }
