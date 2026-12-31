@@ -5,14 +5,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parseSafetensors, serializeSafetensors } from '../src/core/formatsCodec.js';
-import { extractExpertsToMoex, parseMoex } from '../src/core/moexCodec.js';
+import { parseSafetensors, serializeSafetensors } from '../src/core/formats/formatsCodec.js';
+import { extractExpertsToMoex, parseMoex } from '../src/core/formats/moexCodec.js';
 import {
   extractMoEArchitecture,
   readExpertProjectionBytes,
   transplantCrossArchExpert,
-} from '../src/core/moeEngine.js';
-import type { SerializableTensor } from '../src/core/ggufCodec.js';
+} from '../src/engines/moe/moeEngine.js';
+import type { SerializableTensor } from '../src/core/formats/ggufCodec.js';
 const [binaryArg,fixturesArg]=process.argv.slice(2);
 if(!binaryArg || !fixturesArg)throw Error('Usage: bun run verify:exchange NATIVE_CONSOLE_EXECUTABLE SYNTHETIC_FIXTURE_DIRECTORY');
 const binary=resolve(binaryArg),fixtures=resolve(fixturesArg);

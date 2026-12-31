@@ -1,5 +1,5 @@
 // Optional real-source cancellation control, no partial report or original mutation.
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <iostream>
 using namespace wl;
 int main(int argc,char**argv){QCoreApplication a(argc,argv);auto v=a.arguments();if(v.size()!=6)return 2;try{
