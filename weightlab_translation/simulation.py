@@ -243,11 +243,10 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
              for i in np.argsort(-magnitude)[:5] if magnitude[i] > 0]
     hits = (initial[:split] > 0).sum(0)
     alternatives = sorted(range(256), key=lambda i: abs(hits[i]-split*TOP/256))
-    from .channel_fusion import compare_control
+    from .channel_fusion import channel_blocks, compare_control
     comparison = compare_control(control, x[split:], mentor[split:] if mentor is not None else None,
                                  ref, final, test_mask, t)
-    if comparison and comparison["candidate"]["error"] >= comparison["previous"]["error"]:
-        blocked.append("channel mix did not improve held-out donor agreement")
+    blocked.extend(channel_blocks(comparison))
     result = dict(schema="weightlab.simulation/1", layer=t["layer"], slot=slot,
                   source=m["report"]["source"]["repo"], revision=t["revision"], skill=m["report"]["skill"],
                   baselineId=m["baselineId"], parentId=m["candidateId"], sourceId=m["report"]["sourceId"],

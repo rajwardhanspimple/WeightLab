@@ -117,3 +117,41 @@ class ChannelMix(unittest.TestCase):
         for start in (-1, 248320, True):
             with self.assertRaisesRegex(ValueError, "outside"):
                 probe(m, None, 4096, start_token=start)
+
+    def test_heldout_mix_cannot_trade_receiver_drift_for_donor_fit(self):
+        from weightlab_translation.channel_fusion import channel_blocks
+        c = read_json(REPORTS/"channel-mix.json")["channelComparison"]
+        self.assertIn("channel mix increased held-out receiver drift", channel_blocks(c))
+        c["candidate"]["drift"] = c["previous"]["drift"]
+        self.assertEqual(channel_blocks(c), [])
+        c["candidate"]["routedError"], c["previous"]["routedError"] = (
+            c["previous"]["routedError"], c["candidate"]["routedError"])
+        self.assertIn("channel mix increased held-out routed donor error", channel_blocks(c))
+        self.assertTrue(channel_blocks(dict(c, hits=0)))
+
+    def test_expansion_preserves_the_test_window(self):
+        from weightlab_translation.probe import expanded_indices
+        order = expanded_indices()
+        np.testing.assert_array_equal(np.sort(order), np.arange(8192))
+        np.testing.assert_array_equal(order[6144:], np.arange(4096, 6144))
+        np.testing.assert_array_equal(order[:4096], np.arange(4096))
+
+    def test_energy_seed_preserves_gate_up_pairing(self):
+        from weightlab_translation.zero_training import seed_channels
+        g, u, h = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
+        down = np.vstack([u, g])
+        selected = seed_channels(g, u, h, down, 16)
+        ranked = sorted(range(64), key=lambda i: -np.linalg.norm(h[:, i])*np.linalg.norm(down[:, i]))
+        np.testing.assert_array_equal(selected, np.hstack([g[:, ranked[:16]], u[:, ranked[:16]]]))
+
+    def test_nvfp4_neighbor_search_on_real_qwen_blocks(self):
+        from weightlab_translation.quant import E4M3, E2M1, LEVELS, nearest, nv_encode
+        rows = bf_decode(excerpt()).reshape(-1, 16)
+        center, q = nv_encode(rows, 1, search=False)
+        expected = nearest(np.abs(rows)/np.where(center, E4M3[center], 1)[:, None], LEVELS)
+        np.testing.assert_array_equal(q & 7, expected)
+        scales, best = nv_encode(rows, 1)
+        def error(scale, codes):
+            return np.sum((rows-E2M1[codes]*E4M3[scale, None])**2, axis=1, dtype=np.float64)
+        self.assertTrue((error(scales, best) <= error(center, q)).all())
+        self.assertLess(error(scales, best).sum(), error(center, q).sum())
