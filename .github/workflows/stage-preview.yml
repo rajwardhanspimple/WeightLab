@@ -60,6 +60,8 @@ jobs:
           gh run download "$combined_source" -n weightlab-browser-offline -D browser
           test -s browser/WeightLab.html
           cp browser/WeightLab.html out/
+          gh run download "$combined_source" -n weightlab-worker -D worker
+          cp "worker/weightlab_translation-${version%%-*}-py3-none-any.whl" worker/Expert-Zero-Reports.zip out/
           gh run download "$native_studio" -n weightlab-studio-windows-x64 -D windows
           (cd windows && sha256sum -c WeightLabStudio-Windows-x64.zip.sha256)
           cp windows/WeightLabStudio-Windows-x64.zip "out/WeightLabStudio-$version-Windows-x64.zip"
@@ -73,5 +75,5 @@ jobs:
             cp "$arch"/*.deb "out/weightlab-studio_${version}_ubuntu24.04_${arch}.deb"
           done
           cd out
-          sha256sum *.html *.zip *.deb | tee SHA256SUMS.txt
-          gh release upload "$release_tag" *.html *.zip *.deb SHA256SUMS.txt
+          sha256sum *.html *.zip *.deb *.whl | tee SHA256SUMS.txt
+          gh release upload "$release_tag" *.html *.zip *.deb *.whl SHA256SUMS.txt

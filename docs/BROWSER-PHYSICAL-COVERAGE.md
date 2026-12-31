@@ -21,7 +21,7 @@ The Explorer's segment map is a **schematic navigation overview, not to scale**:
 - Live HF: virtual catalog order and provisional segment extents/size, not a physical publisher shard byte offset. Synthetic fixture offsets are also virtual and not downloaded weights.
 - WMAP snapshot and browser MOEX v1 archive: positions within the derived snapshot or archive only, not original source-model positions. An unknown or ambiguous format/scope retains a declared map label without claiming physical origin.
 
-The map now labels existing offset numbers and reported sizes explicitly, displaying exact nonnegative safe integers or an unavailable-exact-value label. No address, geometry, segment sizing, source reader, selection operation or model/edit/export/writer/validator behavior is changed. [Static presentation tests](../src/core/byteMapPresentation.test.ts) use only authored metadata values; the current live browser UI is not independently observed by these tests. The existing source and architecture receipts remain separate.
+The map now labels existing offset numbers and reported sizes explicitly, displaying exact nonnegative safe integers or an unavailable-exact-value label. No address, geometry, segment sizing, source reader, selection operation or model/edit/export/writer/validator behavior is changed. [Static presentation tests](../tests/browser/visualization/byteMapPresentation.test.ts) use only authored metadata values; the current live browser UI is not independently observed by these tests. The existing source and architecture receipts remain separate.
 
 ## Reproducible original-header checks
 

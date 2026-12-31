@@ -2,7 +2,7 @@
 
 The browser opens 12,288 original BF16 weights from [Qwen/Qwen2.5-0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B/tree/060db6499f32faf8b98477b0a26969ef7d8b9987). Copyright 2024 Alibaba Cloud. [Apache License 2.0](https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/060db6499f32faf8b98477b0a26969ef7d8b9987/LICENSE). The [notice](../NOTICE) records the extraction. The excerpt supports inspection and editing. It cannot run inference. Export saves only the three slices.
 
-For each layer 0 self-attention projection we copied rows 0–63 and columns 0–63 from the pinned model.safetensors file. Original tensor names and BF16 bytes are preserved. Shape, offsets and header metadata describe the smaller file. The [embedded slices](../src/core/Qwen2.5-0.5B-excerpt.safetensors) are stored in query, key and value order. The offline build embeds them in the HTML.
+For each layer 0 self-attention projection we copied rows 0–63 and columns 0–63 from the pinned model.safetensors file. Original tensor names and BF16 bytes are preserved. Shape, offsets and header metadata describe the smaller file. The [embedded slices](../src/data/Qwen2.5-0.5B-excerpt.safetensors) are stored in query, key and value order. The offline build embeds them in the HTML.
 
 | Tensor under model.layers.0.self_attn | Original shape | First byte in checkpoint | SHA-256 of extracted bytes |
 | --- | --- | ---: | --- |

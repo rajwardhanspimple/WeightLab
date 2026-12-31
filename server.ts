@@ -1,3 +1,4 @@
+import { translationRoutes } from "./src/server/translationServer.ts";
 import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import {
   fetchHfTensorSlice,
   getOrLoadHfRepoIndex,
   startOrPollHfRepoManifest,
-} from './src/core/hfProxyCore.ts';
+} from './src/core/huggingface/hfProxyCore.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);
@@ -32,6 +33,7 @@ async function startServer() {
   app.use('/api',(_req,res,next)=>{res.setHeader('Cache-Control','private, no-store');next();});
   app.use('/api/hf',(_req,res,next)=>{if(!HF_ENABLED){res.status(403).json({status:'error',error:'Remote Hugging Face reads are disabled. Set WEIGHTLAB_ENABLE_HF=1 on the local server and restart explicitly.'});return;}next();});
 
+  translationRoutes(app, HF_ENABLED, __dirname);
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, runtime:'browser-workbench', hfEnabled:HF_ENABLED, nativeStudioIndependent:true });
   });

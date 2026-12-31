@@ -1,6 +1,6 @@
 // Optional private QA only. Reads the actual source index and header, no tensor payload.
 // Enumerates all 896 physical L1 expert groups and 91 index-only later layers directly.
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <QtEndian>
 #include <iostream>
 using namespace wl;

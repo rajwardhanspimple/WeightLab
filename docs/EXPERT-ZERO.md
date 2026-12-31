@@ -1,0 +1,91 @@
+# Expert Zero
+
+Expert Zero trains a new routed expert with the receiver's dimensions. It learns from the complete gate, up and down matrices of one selected donor. You choose which existing slot to replace. “Zero” is the name of the trainer and its output. It does not select slot 0.
+
+## See the comparison first
+
+[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) and choose **Translate expert → Expert Zero**. Select **DeepSeek**, **Kimi**, **Inkling**, **Qwen4** or **Blocked slot** to explore five recorded runs. Switch the metric to compare activation scale, directional similarity and high-error inputs. The hosted and offline pages display reports and generate a command. Training runs locally on your CPU. No AI account or remote inference service is required.
+
+## Train your first expert
+
+Use Python 3.11 or newer in a virtual environment. Download the [worker wheel](https://github.com/rajwardhanspimple/WeightLab/releases/download/v0.4.0/weightlab_translation-0.4.0-py3-none-any.whl), open a terminal in that folder and run
+
+```sh
+python -m pip install ./weightlab_translation-0.4.0-py3-none-any.whl
+expert-zero
+```
+
+Accept the prompts for DeepSeek layer 6 expert 0 → Qwen4 layer 0 slot 174. The router stays frozen unless you opt in. Pick a new output directory for every run. From source you can install with `python -m pip install .`. If the script is outside your PATH, use `python -m weightlab_translation.expert_zero`.
+
+**Local web app** — follow [development setup](../README.md#develop-locally), start `WEIGHTLAB_ENABLE_HF=1 bun run dev` and choose **Train Expert Zero**. Save the downloads within 15 minutes. **Native Studio** — set `WEIGHTLAB_PYTHON` to your installed Python executable and choose **Train Expert Zero** in Expert translation. Local browser and desktop presets use Qwen4 layer 0. Use the command line for custom files, different layers and offline runs.
+
+### Reproduce the recorded runs
+
+```sh
+expert-zero --source deepseek --layer 6 --expert 0 --target qwen4 --target-layer 0 --slot 174 --check
+expert-zero --source deepseek --layer 6 --expert 0 --slot 174 --tune-router --out deepseek
+expert-zero --source kimi --layer 1 --expert 0 --slot 174 --tune-router --out kimi
+expert-zero --source inkling --layer 6 --expert 0 --slot 174 --tune-router --compare-refit --out inkling
+expert-zero --source qwen4 --layer 0 --expert 58 --slot 174 --tune-router --compare-refit --out qwen4
+expert-zero --source deepseek --layer 6 --expert 0 --slot 0 --out slot0
+```
+
+The check inspects configurations, tensor headers, coordinates, format and sizes before requesting checkpoint payloads. Existing archives are read and verified. Training downloads the donor ranges (about 19 MiB for DeepSeek or 116 MiB for Kimi including shared adapters), one receiver slot, metadata and the [Qwen4 first-layer probe](SIMULATION.md). The probe reads additional prefix tensors. Allow several GiB of memory and free disk for local work. NumPy and BLAS versions can change rounding, especially near quantization boundaries. Exact source revisions, sample fingerprints and settings are in each report. Change `--steps` from 1 to 128 to adjust refinement time. The optional `--skill` only labels a later benchmark.
+
+Open **comparison.json** with **Open comparison**. All rows below use relative L2 error against the aligned donor response. Lower is closer. The donor compared with itself has zero error by definition.
+
+| Donor | Original Qwen4 | Expert Zero | Stabilized blend | Routed holdout hits | Decision |
+| --- | ---: | ---: | ---: | ---: | --- |
+| DeepSeek V4.1 Flash L6 E0 | 1.3689 | 0.7576 | 1.2729 | 51 → 51 | Experimental |
+| Kimi K3.1 Pro L1 E0 | 1.3971 | 0.7035 | 1.2748 | 51 → 52 | Experimental |
+| Inkling-2-Small L6 E0 | 1.3649 | 0.7566 | 1.2638 | 51 → 52 | Experimental |
+| Qwen4 L0 E58 | 1.3696 | 0.1627 | 1.2340 | 51 → 51 | Experimental |
+| DeepSeek into slot 0 | 1.4347 | 0.7578 | — | 3 → 3 | Blocked |
+
+The comparison evaluates all 2,048 held-out inputs. Router guards separately evaluate traffic and active responses. The stabilized blend retains more of the original receiver behavior at a cost in donor agreement. This test measures one layer under isolated single-token inputs. Reasoning, factual accuracy and whole-model quality remain unknown.
+
+### Choose a strategy
+
+Use `--compare-refit` for a fast baseline alongside the trained student. The conservative default stops at the first acceptable blend. **Search six blends on training inputs** (`--search-blends`) tries two weight blends and three target donor shares on the Qwen4 path. It selects by donor error among candidates that meet training limits. Inspect **Training trials** for the trade-off. Lower donor error can cost substantial drift from the receiver. Holdout guards can still reject the winner.
+
+[Run the Actions benchmarks](WEIGHT-SPACE.md#repeat-the-evaluation) to test all four donors, a starved slot and a fresh holdout. These runs use the search option. The table above uses the conservative strategy. Expert Zero trains with gradients. The [weight-space experiment](WEIGHT-SPACE.md) separately tests a direct parameter change without training.
+
+## Save, apply and restore
+
+- **expert-zero.moex** is the isolated trained expert in the target layout, reusable as a donor. SafeTensors runs also write **expert-zero.safetensors**. Neither is a complete model. **source.moex** contains the original donor weights. Keep these files private and follow the publishers' licenses.
+- **selection.json** records both identities. **comparison.json** includes fit errors, packing errors, selected blend trials, hashes, status and reasons. Qwen4 also writes **simulation.json** for the [simulator](SIMULATION.md).
+- Only a passing run writes **candidate.moeimplant** for Qwen4 or **candidate.moepatch** for a local receiver. This is the stabilized result. A blocked run has no applicable candidate. Choose a better-supported slot or collect more independent inputs. A successful command can still report `status=blocked`. Automation must check the status and artifact fields.
+- Keep the original model intact. Apply the candidate to its exact original shard and save in a separate directory. Restore using the same candidate. The recorded slot 174 implants compete for the same slot. Test them separately.
+
+```sh
+python -m weightlab_translation apply deepseek/candidate.moeimplant model-00006-of-00011.safetensors changed.safetensors
+python -m weightlab_translation rollback deepseek/candidate.moeimplant changed.safetensors restored.safetensors
+expert-zero --source deepseek/source.moex --baseline deepseek/candidate.moeimplant --inputs deepseek/inputs --steps 48 --out retrained
+```
+
+The third command reruns entirely offline using files from a command-line run. A saved baseline uses the original bytes, ignoring the proposed changes. Archive coordinates are fixed. Supply `--source-dir` and `--target-dir` for local copies of the pinned repositories. Automatic probing still contacts Hugging Face unless you pass `--inputs`.
+
+## Compatibility and training
+
+| Donor and receiver | Calibration | Limits |
+| --- | --- | --- |
+| Pinned DeepSeek V4.1 Flash, Inkling-2-Small, Kimi K3.1 Pro or Qwen4 → Qwen4 35B-A3B | Automatic layer 0 or a [real router capture](SIMULATION.md) with `--inputs` | ModelOpt NVFP4 SafeTensors. Deeper target layers require captures. |
+| Local split BF16 SafeTensors or public indexed BF16 donor → local split BF16 SafeTensors | Paired forward traces | Bias-free SwiGLU. Separate gate, up and down projections. |
+| Local little-endian stacked GGUF → local stacked GGUF | Paired forward traces | Same codec on both sides, BF16, Q4_K or NVFP4. Install the gguf extra. |
+
+For local files verify both architectures use the [supported equations and names](EXPERT-TRANSLATION.md). Shape alone cannot establish activation or router semantics. Unrecognized fused projections, extra dependencies, mixed codecs and cross-container conversion are unsupported. The receiver expert must be in one shard. Each dimension must be at most 8,192 and each projection at most 33,554,432 weights. Large runs may require more memory. Both wider and narrower receivers are supported within these limits.
+
+For a public indexed donor, give a full Hugging Face commit. The reader verifies metadata and requests only the selected tensor ranges. It never executes repository code. For example, with a matching local receiver
+
+```sh
+expert-zero --source hf://allenai/OLMoE-1B-7B-0924@6d84c48581ece794365f2b8e9cfb043c68ade9c5 --layer 0 --expert 0 --target receiver.safetensors --target-layer 0 --slot 1 --prepare --out selected
+expert-zero --source selected/source.moex --target receiver.safetensors --target-layer 0 --slot 1 --traces paired --out local
+```
+
+Between these commands use `selected/selection.json` as the report for [record_traces](EXPERT-TRANSLATION.md). Capture identical UTF-8 prefixes where both slots actually routed, at least 64 training and 32 independent holdout examples. Local receivers leave the router untouched. The engine validates IDs, shapes, hashes and the split. The operator is responsible for trace authenticity.
+
+The teacher evaluates every donor channel at its full native intermediate width. Without paired inputs, normalized pooling or its transpose maps receiver coordinates into the donor and back. Kimi uses its shared projections, norm and isolated unit routing mass. The pinned Inkling profile reads fused alternating gate and up rows and per-expert scales from NVFP4 layers 0–39, slots 0–383. It applies the clipped activation in floating point and does not emulate activation quantization. This is a proxy. Paired mode learns the output alignment on training inputs. Training-only RMS scaling matches the receiver's response level. All channels initialize the gate and up projections through normalized grouping and ridge fits. A second solve fits the down projection. Straight-through updates refine all three matrices through the receiver quantizer. The exported student is decoded again for measurement. Matching formats still requires numerical computation and re-encoding.
+
+Blends, gain and any router adjustment are chosen using training rows only. Holdout checks can veto the result. Both the trained and stabilized outputs must improve donor agreement over the baseline. [Replay guards and full-model evaluation](SIMULATION.md) cover the remaining checks. The per-input error statistic is the 95th percentile of row RMSE. Cosine uses the flattened output arrays.
+
+Run `python -m unittest scripts.test_expert_zero scripts.test_simulation scripts.test_expert_translation` from source. Set `WEIGHTLAB_TEST_ZERO` to the parent of the deepseek, kimi and slot0 directories for identity checks against the recorded reference environment.

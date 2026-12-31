@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          studio-native/packaging/build-deb.sh build-native/weightlab-studio src/core/Qwen2.5-0.5B-excerpt.safetensors dist "0.1.0+g${GITHUB_SHA:0:10}"
+          studio-native/packaging/build-deb.sh build-native/weightlab-studio src/data/Qwen2.5-0.5B-excerpt.safetensors dist "0.4.0+g${GITHUB_SHA:0:10}"
           dpkg-deb -I dist/*.deb
           dpkg-deb -x dist/*.deb build-native/guide-package
           node studio-native/tests/workflow-audit.mjs build-native/weightlab-studio --package build-native/guide-package/usr/share/weightlab-studio --fixtures test-controls > proof/workflow-audit.json
@@ -141,7 +141,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          studio-native/packaging/build-windows.sh build-native src/core/Qwen2.5-0.5B-excerpt.safetensors package/WeightLabStudio
+          studio-native/packaging/build-windows.sh build-native src/data/Qwen2.5-0.5B-excerpt.safetensors package/WeightLabStudio
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.24.0

@@ -1,0 +1,90 @@
+"""Run offline. Set WEIGHTLAB_TEST_IMPLANT to exercise the actual trained joint artifact."""
+import os
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+
+import numpy as np
+
+from weightlab_translation.artifacts import identity, load, save
+from weightlab_translation.benchmark import benchmark
+from weightlab_translation.implant import combined_id, read_implant, stage_implant, write_implant
+from weightlab_translation.probe import ROUTER_SIZE, gate_name
+from weightlab_translation.simulation import expert_blocks, replay_score, route_blocks, routes
+from weightlab_translation.storage import bind, canonical, header, layout, local, names
+
+IMPLANT = os.getenv("WEIGHTLAB_TEST_IMPLANT")
+
+
+class Safety(unittest.TestCase):
+    def test_starvation_and_overload(self):
+        self.assertIsNone(replay_score({}, None))
+        self.assertTrue(expert_blocks(None))
+        with self.assertRaises(ValueError):
+            routes(np.empty((0, 255)))
+        bad = dict(hits=0, rate=0., beforeRate=.5, churn=.5, meanTV=.3, retention=0.)
+        self.assertIn("insufficient routed examples", route_blocks(bad))
+        self.assertIn("original traffic lost", route_blocks(bad))
+        self.assertTrue(expert_blocks(dict(rmsRatio=2., peakRatio=4., relativeDrift=1.)))
+
+    def test_unsupported_model_score(self):
+        with self.assertRaises(ValueError):
+            benchmark({}, {"schema": "weightlab.model-trials/1", "realForwardPass": False})
+
+
+def repack(directory, artifact):
+    # Repack the actual checkpoint bytes included with the implant for a small
+    # file-copy test. Production must still reject this differently laid out shard.
+    t, old, new, report = read_implant(artifact)
+    gate, after = old.pop("router"), new.pop("router")
+    prefix = directory/"original.safetensors"
+    fields = {gate_name(t["layer"]): dict(dtype="BF16", shape=list(ROUTER_SIZE), data_offsets=[0, len(gate)])}
+    payload = bytearray(gate)
+    for k, rec in sorted(t["records"].items(), key=lambda kv: kv[1]["offset"]):
+        start = len(payload)
+        payload.extend(old[k])
+        fields[rec["name"]] = dict(dtype=rec["dtype"], shape=rec["shape"], data_offsets=[start, len(payload)])
+    body = canonical(fields)
+    body += b" "*(-len(body) % 8)
+    prefix.write_bytes(struct.pack("<Q", len(body))+body+payload)
+    fields, meta = header(lambda a, n: local(prefix, a, n))
+    t["records"] = bind(fields, dict(shard=prefix.name, **meta), names("qwen4", t["layer"], t["slot"]),
+                        layout(2048, 512, "NVFP4"))
+    report.update(baselineId=identity(t, old), originalId=combined_id(t, old, gate), implantId=combined_id(t, new, after))
+    joint = directory/"test.moeimplant"
+    write_implant(joint, t, old, new, gate, after, report)
+    return prefix, joint
+
+
+@unittest.skipUnless(IMPLANT, "Supply a real WeightLab .moeimplant")
+class JointCopy(unittest.TestCase):
+    def test_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original, artifact = repack(root, IMPLANT)
+            data = original.read_bytes()
+            dest, restored = root/"changed", root/"restored"
+            with self.assertRaises(ValueError):
+                stage_implant(IMPLANT, original, dest)
+            stage_implant(artifact, original, dest)
+            self.assertNotEqual(dest.read_bytes(), data)
+            with self.assertRaises(ValueError):
+                stage_implant(artifact, dest, restored)
+            with self.assertRaises(FileExistsError):
+                stage_implant(artifact, original, original)
+            stage_implant(artifact, dest, restored, rollback=True)
+            self.assertEqual(original.read_bytes(), data)
+            self.assertEqual(restored.read_bytes(), data)
+
+    def test_rejects_unrelated_row_with_recomputed_hashes(self):
+        manifest, chunks = load(IMPLANT, "implant")
+        slot = manifest["target"]["slot"]
+        damaged = bytearray(chunks["new/router"])
+        damaged[((slot+1) % 256)*4096] ^= 1
+        chunks["new/router"] = bytes(damaged)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"other.moeimplant"
+            save(path, "implant", dict(target=manifest["target"], report=manifest["report"]), chunks)
+            with self.assertRaisesRegex(ValueError, "multi-row"):
+                read_implant(path)
