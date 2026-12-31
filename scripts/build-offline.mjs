@@ -12,7 +12,7 @@ const { output } = await build({
   build: {
     write: false,
     // Include the Qwen excerpt in the network-free single-file edition.
-    assetsInlineLimit: (file) => file.endsWith('Qwen2.5-0.5B-excerpt.safetensors') ? true : undefined,
+    assetsInlineLimit: (file) => file.endsWith('Qwen2.5-0.5B-excerpt.safetensors') || file.endsWith('.json') ? true : undefined,
     cssCodeSplit: false,
     modulePreload: false,
     license: { fileName: 'licenses.md' },
