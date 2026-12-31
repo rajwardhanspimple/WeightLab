@@ -11,3 +11,7 @@ weightsmith/node_modules/
 weightsmith/dist/
 studio-native/build*/
 proof/
+
+__pycache__/
+*.egg-info/
+.venv/

@@ -1,0 +1,353 @@
+{
+    "after": {
+        "brier": 0.34916250510549934,
+        "confidentErrors": 29,
+        "correct": 64,
+        "count": 128,
+        "meanConfidence": 0.769106184486007
+    },
+    "before": {
+        "brier": 0.3491092906525974,
+        "confidentErrors": 29,
+        "correct": 64,
+        "count": 128,
+        "meanConfidence": 0.7689426206021275
+    },
+    "blocks": [
+        "Brier improvement below 0.001"
+    ],
+    "broken": 0,
+    "calibrated": {
+        "brier": 0.25402454418132137,
+        "confidentErrors": 0,
+        "correct": 64,
+        "count": 128,
+        "meanConfidence": 0.5474341395132392
+    },
+    "calibrationCount": 128,
+    "calibrationErrors": 66,
+    "channels": [
+        {
+            "column": 1261,
+            "contrast": 1.1544787300076431,
+            "layer": 20,
+            "onCorrect": 3.2719707214095672,
+            "onError": 3.52563085298474,
+            "peakRow": 90,
+            "tensor": "model.layers.20.mlp.down_proj.weight"
+        },
+        {
+            "column": 2181,
+            "contrast": 1.1523518677830216,
+            "layer": 12,
+            "onCorrect": 1.518115232992247,
+            "onError": 1.627434773723518,
+            "peakRow": 509,
+            "tensor": "model.layers.12.mlp.down_proj.weight"
+        },
+        {
+            "column": 2970,
+            "contrast": 0.9467556430919073,
+            "layer": 17,
+            "onCorrect": 0.5326157708599651,
+            "onError": 0.686876757813601,
+            "peakRow": 217,
+            "tensor": "model.layers.17.mlp.down_proj.weight"
+        },
+        {
+            "column": 2076,
+            "contrast": 0.9306570728907166,
+            "layer": 7,
+            "onCorrect": 2.9224601420646246,
+            "onError": 3.008024935784392,
+            "peakRow": 510,
+            "tensor": "model.layers.7.mlp.down_proj.weight"
+        },
+        {
+            "column": 1069,
+            "contrast": 0.9275953778875214,
+            "layer": 22,
+            "onCorrect": 1.4496041473866499,
+            "onError": 1.6816830523858788,
+            "peakRow": 493,
+            "tensor": "model.layers.22.mlp.down_proj.weight"
+        },
+        {
+            "column": 1222,
+            "contrast": 0.9199524492690422,
+            "layer": 6,
+            "onCorrect": 2.982449410071438,
+            "onError": 3.0673971108103544,
+            "peakRow": 490,
+            "tensor": "model.layers.6.mlp.down_proj.weight"
+        },
+        {
+            "column": 3899,
+            "contrast": 0.8872484213992555,
+            "layer": 19,
+            "onCorrect": 4.700353815269908,
+            "onError": 4.871305532839502,
+            "peakRow": 586,
+            "tensor": "model.layers.19.mlp.down_proj.weight"
+        },
+        {
+            "column": 4144,
+            "contrast": 0.866928624989312,
+            "layer": 23,
+            "onCorrect": 5.109499564586135,
+            "onError": 5.519235052129076,
+            "peakRow": 490,
+            "tensor": "model.layers.23.mlp.down_proj.weight"
+        },
+        {
+            "column": 426,
+            "contrast": 0.7971849417600336,
+            "layer": 21,
+            "onCorrect": 3.0236409588656326,
+            "onError": 3.193374835405348,
+            "peakRow": 490,
+            "tensor": "model.layers.21.mlp.down_proj.weight"
+        },
+        {
+            "column": 122,
+            "contrast": 0.7056943611595338,
+            "layer": 3,
+            "onCorrect": 2.712672888322402,
+            "onError": 2.7904862322628246,
+            "peakRow": 490,
+            "tensor": "model.layers.3.mlp.down_proj.weight"
+        },
+        {
+            "column": 3704,
+            "contrast": 0.6992867968967108,
+            "layer": 9,
+            "onCorrect": 0.2067811699746931,
+            "onError": 0.26043882611052016,
+            "peakRow": 487,
+            "tensor": "model.layers.9.mlp.down_proj.weight"
+        },
+        {
+            "column": 3672,
+            "contrast": 0.6902553513224803,
+            "layer": 10,
+            "onCorrect": 0.45474371478931586,
+            "onError": 0.5106548363649583,
+            "peakRow": 118,
+            "tensor": "model.layers.10.mlp.down_proj.weight"
+        },
+        {
+            "column": 3680,
+            "contrast": 0.642402399871692,
+            "layer": 8,
+            "onCorrect": 0.5197162307555636,
+            "onError": 0.5641147341162026,
+            "peakRow": 284,
+            "tensor": "model.layers.8.mlp.down_proj.weight"
+        },
+        {
+            "column": 1287,
+            "contrast": 0.6390218667055728,
+            "layer": 14,
+            "onCorrect": 4.211374901996316,
+            "onError": 4.298690963667871,
+            "peakRow": 62,
+            "tensor": "model.layers.14.mlp.down_proj.weight"
+        },
+        {
+            "column": 3914,
+            "contrast": 0.6325004404711206,
+            "layer": 1,
+            "onCorrect": 0.16639929278046378,
+            "onError": 0.18792198657380377,
+            "peakRow": 709,
+            "tensor": "model.layers.1.mlp.down_proj.weight"
+        },
+        {
+            "column": 3804,
+            "contrast": 0.6086492481647201,
+            "layer": 18,
+            "onCorrect": 0.49379166786091094,
+            "onError": 0.5816241158633573,
+            "peakRow": 334,
+            "tensor": "model.layers.18.mlp.down_proj.weight"
+        },
+        {
+            "column": 3706,
+            "contrast": 0.5658718261321699,
+            "layer": 11,
+            "onCorrect": 0.3308777048742735,
+            "onError": 0.3853311285189043,
+            "peakRow": 96,
+            "tensor": "model.layers.11.mlp.down_proj.weight"
+        },
+        {
+            "column": 3231,
+            "contrast": 0.5510150221107194,
+            "layer": 15,
+            "onCorrect": 0.6742971725614655,
+            "onError": 0.7586192266704275,
+            "peakRow": 216,
+            "tensor": "model.layers.15.mlp.down_proj.weight"
+        },
+        {
+            "column": 3134,
+            "contrast": 0.5398115588929289,
+            "layer": 16,
+            "onCorrect": 0.6084564741258083,
+            "onError": 0.7147547542833936,
+            "peakRow": 855,
+            "tensor": "model.layers.16.mlp.down_proj.weight"
+        },
+        {
+            "column": 1657,
+            "contrast": 0.5094077064240029,
+            "layer": 13,
+            "onCorrect": 0.3520487467979653,
+            "onError": 0.4222696830707931,
+            "peakRow": 554,
+            "tensor": "model.layers.13.mlp.down_proj.weight"
+        },
+        {
+            "column": 1244,
+            "contrast": 0.45118701752649387,
+            "layer": 5,
+            "onCorrect": 0.3497625497457385,
+            "onError": 0.3862980157342859,
+            "peakRow": 528,
+            "tensor": "model.layers.5.mlp.down_proj.weight"
+        },
+        {
+            "column": 1891,
+            "contrast": 0.4189866045260227,
+            "layer": 2,
+            "onCorrect": 3.4720841911843494,
+            "onError": 3.508146857059002,
+            "peakRow": 115,
+            "tensor": "model.layers.2.mlp.down_proj.weight"
+        },
+        {
+            "column": 669,
+            "contrast": 0.3124057158970595,
+            "layer": 4,
+            "onCorrect": 1.0334911037817105,
+            "onError": 1.0611272711528505,
+            "peakRow": 597,
+            "tensor": "model.layers.4.mlp.down_proj.weight"
+        },
+        {
+            "column": 880,
+            "contrast": 0.2790871885010644,
+            "layer": 0,
+            "onCorrect": 0.45300465570582893,
+            "onError": 0.46315837253465686,
+            "peakRow": 636,
+            "tensor": "model.layers.0.mlp.down_proj.weight"
+        }
+    ],
+    "dataset": "mc_task.json",
+    "datasetSha256": "c90d853454fd48c676accb33e16923ac438dbb6fb37ecc7c6a70e33c9e556e87",
+    "errors": [
+        {
+            "afterConfidence": 0.9941679987142193,
+            "afterCorrect": false,
+            "confidence": 0.9941552894804137,
+            "correct": false,
+            "index": 606
+        },
+        {
+            "afterConfidence": 0.9868675604847409,
+            "afterCorrect": false,
+            "confidence": 0.9868415800037298,
+            "correct": false,
+            "index": 413
+        },
+        {
+            "afterConfidence": 0.9826129664459777,
+            "afterCorrect": false,
+            "confidence": 0.982642920674996,
+            "correct": false,
+            "index": 414
+        },
+        {
+            "afterConfidence": 0.9824093112372844,
+            "afterCorrect": false,
+            "confidence": 0.9823561316655902,
+            "correct": false,
+            "index": 731
+        },
+        {
+            "afterConfidence": 0.9759717319924587,
+            "afterCorrect": false,
+            "confidence": 0.9758459020048396,
+            "correct": false,
+            "index": 579
+        },
+        {
+            "afterConfidence": 0.9635379427924253,
+            "afterCorrect": false,
+            "confidence": 0.9634527443807044,
+            "correct": false,
+            "index": 134
+        },
+        {
+            "afterConfidence": 0.9539474153353289,
+            "afterCorrect": false,
+            "confidence": 0.953628879463026,
+            "correct": false,
+            "index": 356
+        },
+        {
+            "afterConfidence": 0.9504749418739437,
+            "afterCorrect": false,
+            "confidence": 0.950324968455624,
+            "correct": false,
+            "index": 573
+        },
+        {
+            "afterConfidence": 0.950534613690679,
+            "afterCorrect": false,
+            "confidence": 0.9502015572629227,
+            "correct": false,
+            "index": 151
+        },
+        {
+            "afterConfidence": 0.9456745145893513,
+            "afterCorrect": false,
+            "confidence": 0.9454176057443086,
+            "correct": false,
+            "index": 110
+        },
+        {
+            "afterConfidence": 0.9448796913800442,
+            "afterCorrect": false,
+            "confidence": 0.9447007081085619,
+            "correct": false,
+            "index": 388
+        },
+        {
+            "afterConfidence": 0.9428692464075336,
+            "afterCorrect": false,
+            "confidence": 0.9429183376532575,
+            "correct": false,
+            "index": 592
+        }
+    ],
+    "fixed": 0,
+    "intervention": {
+        "column": 1261,
+        "dtype": "BF16",
+        "gain": 0.9,
+        "layer": 20,
+        "shape": [
+            896,
+            4864
+        ],
+        "tensor": "model.layers.20.mlp.down_proj.weight",
+        "tensorSha256": "dbfb0a7c993b03c2d3e8d6d068403a41d854b851cd38548ad08cbbc86cf6feec"
+    },
+    "model": "Qwen2.5-0.5B",
+    "modelSha256": "88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342",
+    "sampleSha256": "26131c3e3dc7cb977b571d6f5bc7db12733d37e8e6b159dd604476dfabe7b64f",
+    "schema": "weightlab.factuality/1",
+    "temperature": 8.0
+}
