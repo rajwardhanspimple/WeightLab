@@ -52,8 +52,44 @@ def benchmark(report, evidence):
         scores[task] = s
     strongest = max(tasks, key=lambda k: scores[k]["afterScore"])
     weakest = min(tasks, key=lambda k: scores[k]["afterScore"])
-    return dict(schema="weightlab.benchmark/1", originalId=report["originalId"], implantId=report["implantId"],
+    result = dict(schema="weightlab.benchmark/1", originalId=report["originalId"], implantId=report["implantId"],
                 evidenceSha256=sha(canonical(evidence)), tasks=scores, strongest=strongest, weakest=weakest,
                 baselineScore=round(mean(s["beforeScore"] for s in scores.values()), 2),
                 modelScore=round(mean(s["afterScore"] for s in scores.values()), 2), alarms=alarms,
                 scope="External paired evaluations, not independently authenticated")
+    if "riskCalibration" in evidence:
+        result["reviewRisk"] = review_risk(report, evidence)
+    return result
+
+
+def review_risk(report, evidence):
+    """Optional, independent calibration set for triaging reviewed candidate failures."""
+    import numpy as np
+    from .neural import risk_probe
+
+    calibration = evidence["riskCalibration"]
+    require(isinstance(calibration, list) and 88 <= len(calibration) <= 8192,
+            "Provide 88–8192 independent calibration cases")
+    seen = set(report["sampleHashes"])
+    cases = evidence["cases"]
+    for row in cases:
+        seen.add(sha(row["id"].encode()))
+    for row in calibration:
+        key = row["id"]
+        require(isinstance(key, str) and 0 < len(key.strip()) <= 256 and sha(key.encode()) not in seen,
+                "Risk calibration overlaps benchmark or training")
+        seen.add(sha(key.encode()))
+        require(all(type(row["after"][k]) is bool for k in ("hallucinated", "failed")),
+                "Expected reviewed candidate outcomes")
+    width = len(calibration[0]["riskFeatures"])
+    require(1 <= width <= 64, "Expected 1–64 features recorded before grading")
+    def unpack(rows):
+        require(all(isinstance(r["riskFeatures"], list) and len(r["riskFeatures"]) == width
+                    and all(type(x) in (int, float) and abs(x)<=1e12 for x in r["riskFeatures"])
+                    for r in rows), "Expected finite, aligned features")
+        return (np.asarray([r["riskFeatures"] for r in rows], dtype=np.float64),
+                np.asarray([r["after"]["failed"] or r["after"]["hallucinated"] for r in rows]))
+    train, errors = unpack(calibration)
+    test, outcomes = unpack(cases)
+    return risk_probe(train, errors, test, outcomes, np.full(len(train), errors.mean()),
+                      np.full(len(test), errors.mean()))

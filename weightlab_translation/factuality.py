@@ -8,6 +8,7 @@ import sys
 import numpy as np
 
 from .evidence import read_json
+from .neural import risk_probe
 from .storage import canonical, require, sha
 
 
@@ -119,12 +120,16 @@ def run(args):
     require(isinstance(head, torch.nn.Linear) and head.bias is None, "Expected a linear LM head without bias")
 
     @torch.inference_mode()
-    def measure(questions, capture=False):
+    def measure(questions, capture=False, pooled=False):
         margins, hooks = [], []
         if capture:
             for i, layer in enumerate(layers):
                 def hook(_mod, inputs, i=i):
-                    trace[i].append(inputs[0][rows, last].float().cpu().numpy().copy())
+                    a = inputs[0][rows, last].float().cpu().numpy()
+                    if pooled:
+                        a = np.abs(a)
+                        a = np.column_stack((a.mean(1), a.max(1), np.sqrt((a*a).mean(1))))
+                    trace[i].append(a.copy())
                 hooks.append(layer.register_forward_pre_hook(hook))
         try:
             for start in range(0, len(questions), args.batch):
@@ -166,7 +171,17 @@ def run(args):
         require(torch.equal(stored.float(), weight.detach()), "Weights differ from the stored tensor")
         tensor_id = sha(stored.view(torch.uint8).numpy().tobytes())
     print(f"Paired replay on layer {layer}, column {column}", file=sys.stderr)
-    baseline = measure(prompts[split:])
+    # Only pooled layer summaries reach the error classifier. Labels and question IDs stay out.
+    def signals(margins):
+        columns = [np.abs(margins)]
+        for rows in trace:
+            a = np.abs(np.vstack(rows))
+            columns.extend([a.mean(1), a.max(1), np.sqrt((a*a).mean(1))])
+            rows.clear()
+        return np.column_stack(columns)
+    train_signals = signals(calibration)
+    baseline = measure(prompts[split:], True, pooled=True)
+    test_signals = np.column_stack([np.abs(baseline), *(np.vstack(rows) for rows in trace)])
     with torch.no_grad():
         original = weight[:, column].clone()
         edited = (original*args.gain).to(dtype).float()
@@ -184,7 +199,9 @@ def run(args):
                   confidence=float(probabilities(abs(baseline[i]))),
                   afterConfidence=float(probabilities(abs(trial[i]))))
              for i in np.argsort(-np.abs(baseline)) if not correct[i] or not now[i]]
-    return dict(schema="weightlab.factuality/1", model=folder.name, modelSha256=model_id,
+    risk = risk_probe(train_signals, wrong, test_signals, ~correct,
+                      probabilities(-np.abs(calibration), temperature), probabilities(-np.abs(baseline), temperature))
+    return dict(errorRisk=risk, schema="weightlab.factuality/1", model=folder.name, modelSha256=model_id,
                 dataset=dataset.name, datasetSha256=sha(dataset.read_bytes()), calibrationCount=split,
                 calibrationErrors=int(wrong.sum()), channels=ranking, temperature=temperature,
                 intervention=dict(layer=layer, column=column, gain=args.gain, tensor=names[layer],

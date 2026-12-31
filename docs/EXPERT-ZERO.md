@@ -4,7 +4,7 @@ Expert Zero trains a new routed expert with the receiver's dimensions. It learns
 
 ## See the comparison first
 
-[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) and choose **Translate expert → Expert Zero**. Select **DeepSeek**, **Kimi**, **Inkling**, **Qwen4** or **Blocked slot** to explore five recorded runs. Switch the metric to compare activation scale, directional similarity and high-error inputs. The hosted and offline pages display reports and generate a command. Training runs locally on your CPU. No AI account or remote inference service is required.
+[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) and choose **Translate expert → Expert Zero**. Select **Channel mix** for a direct comparison with a previous blend. **DeepSeek**, **Kimi**, **Inkling**, **Qwen4** and **Blocked slot** retain the original five runs. Switch the metric to compare activation scale, directional similarity and high-error inputs. The hosted and offline pages display reports and generate a command. Training runs locally on your CPU. No AI account or remote inference service is required.
 
 ## Train your first expert
 
@@ -46,7 +46,7 @@ The comparison evaluates all 2,048 held-out inputs. Router guards separately eva
 
 ### Choose a strategy
 
-Use `--compare-refit` for a fast baseline alongside the trained student. The conservative default stops at the first acceptable blend. **Search six blends on training inputs** (`--search-blends`) tries two weight blends and three target donor shares on the Qwen4 path. It selects by donor error among candidates that meet training limits. Inspect **Training trials** for the trade-off. Lower donor error can cost substantial drift from the receiver. Holdout guards can still reject the winner.
+Use `--compare-refit` for a fast baseline alongside the trained student. The conservative default stops at the first acceptable blend. **Compare weight blends and channel mixes** (`--search-blends`) tests two weight blends and three donor shares, then evaluates output refitting and fixed-width channel replacement. Install the worker from this source revision for these experiments. The earlier release wheel predates channel mixing. Inspect **Training trials** for the trade-off. Lower donor error can cost substantial drift from the receiver. Holdout guards can still reject the winner.
 
 [Run the Actions benchmarks](WEIGHT-SPACE.md#repeat-the-evaluation) to test all four donors, a starved slot and a fresh holdout. These runs use the search option. The table above uses the conservative strategy. Expert Zero trains with gradients. The [weight-space experiment](WEIGHT-SPACE.md) separately tests a direct parameter change without training.
 
@@ -89,3 +89,15 @@ The teacher evaluates every donor channel at its full native intermediate width.
 Blends, gain and any router adjustment are chosen using training rows only. Holdout checks can veto the result. Both the trained and stabilized outputs must improve donor agreement over the baseline. [Replay guards and full-model evaluation](SIMULATION.md) cover the remaining checks. The per-input error statistic is the 95th percentile of row RMSE. Cosine uses the flattened output arrays.
 
 Run `python -m unittest scripts.test_expert_zero scripts.test_simulation scripts.test_expert_translation` from source. Set `WEIGHTLAB_TEST_ZERO` to the parent of the deepseek, kimi and slot0 directories for identity checks against the recorded reference environment.
+
+## How the fixed-width channel mix works
+
+The student and receiver have the same physical width by this stage. The worker ranks each hidden channel by its measured SwiGLU activation energy times the squared norm of its output column. It gives equal weight to all training rows and the routed subset. In two independent trials it replaces the lowest-ranked eighth or quarter of the receiver with complete student gate/up pairs. It retains the original slot dimensions and quantization format.
+
+With the actual repacked hidden layer, the worker fits two down projections. One reconstructs the receiver and the other approximates the donor. It searches between them with bounds on output RMS and drift, repacks the candidate and checks it again. The candidate must beat the previous best on both routed and overall training error without increasing routed training drift. The channel search requires at least 128 training inputs, 32 routed training examples and eight hidden channels. Existing safety limits still apply. A held-out failure vetoes export without choosing another candidate.
+
+**Read the comparison carefully.** Overall donor error covers all held-out inputs. Routed error and drift use only the subset that reached the slot. Lower donor error can coincide with higher held-out receiver drift. These are local output measurements against a mapped reference. They do not establish gains in generated answers.
+
+The bundled DeepSeek layer 6 expert 0 → Qwen4 layer 0 slot 174 channel example trained on token IDs 0–4095, then compared both frozen candidates on IDs 8192–12287. It retained 384 receiver channels and used 128 student channels. Of the 4,096 held-out inputs, 75 reached the slot. Overall relative error fell from 1.0053 to 0.9611. Routed error fell from 1.4439 to 1.4041, while routed drift rose from 59.70% to 60.56%. The single-token probe does not include subsequent layers.
+
+The [streamed evaluation](../scripts/streamed_evaluation.py) repeats each donor with the second window and checks that changing the holdout leaves the student identity and training decisions identical. The JSON files named `audit-*.json` contain these runs. The control and candidate are evaluated on identical inputs. The files contain no weights.
