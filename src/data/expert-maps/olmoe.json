@@ -1,0 +1,254 @@
+{
+  "balancedAccuracy": 0.9,
+  "baselineAccuracy": 0.85,
+  "dataset": "cais/mmlu",
+  "datasetRevision": "c30699e8356da336a370243923dbaf21066bb9fe",
+  "gateSha256": "47f3f3e386a8c32721e594c2043c2a59445bc735d19b59bd5c6d0deb47017141",
+  "groups": [
+    {
+      "baselineCorrect": 39,
+      "correct": 39,
+      "holdout": 48,
+      "label": "conceptual_physics",
+      "nullCorrect": 7,
+      "slots": [
+        {
+          "adjustedP": 0.015,
+          "control": 0.07957342806883645,
+          "rate": 0.35541279645045504,
+          "readoutDrop": 0.047440913711790905,
+          "slot": 0,
+          "support": 38,
+          "supported": true,
+          "trainGap": 0.21773327490827754
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.12408103542044518,
+          "rate": 0.3260581162293852,
+          "readoutDrop": 0.05567715888766265,
+          "slot": 9,
+          "support": 42,
+          "supported": true,
+          "trainGap": 0.18372567862717062
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.13641656904718502,
+          "rate": 0.21427279621568796,
+          "readoutDrop": 0.0310481433843882,
+          "slot": 60,
+          "support": 47,
+          "supported": true,
+          "trainGap": 0.07459875309898756
+        }
+      ],
+      "train": 80
+    },
+    {
+      "baselineCorrect": 39,
+      "correct": 47,
+      "holdout": 48,
+      "label": "elementary_mathematics",
+      "nullCorrect": 14,
+      "slots": [
+        {
+          "adjustedP": 0.015,
+          "control": 0.087714112400684,
+          "rate": 0.2377174477009263,
+          "readoutDrop": 0.06250041619256244,
+          "slot": 29,
+          "support": 47,
+          "supported": true,
+          "trainGap": 0.17141002337524655
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.05079901170830089,
+          "rate": 0.1606679553607215,
+          "readoutDrop": 0.01403695278458242,
+          "slot": 23,
+          "support": 46,
+          "supported": true,
+          "trainGap": 0.16515527384852668
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.10998676943164865,
+          "rate": 0.2232492541287865,
+          "readoutDrop": 0.02393638446374104,
+          "slot": 25,
+          "support": 48,
+          "supported": true,
+          "trainGap": 0.12906929105462372
+        }
+      ],
+      "train": 80
+    },
+    {
+      "baselineCorrect": 38,
+      "correct": 39,
+      "holdout": 48,
+      "label": "prehistory",
+      "nullCorrect": 12,
+      "slots": [
+        {
+          "adjustedP": 0.015,
+          "control": 0.10167561402664639,
+          "rate": 0.2404655795229249,
+          "readoutDrop": 0.11545263099699495,
+          "slot": 17,
+          "support": 46,
+          "supported": true,
+          "trainGap": 0.11985024785458838
+        },
+        {
+          "adjustedP": 0.075,
+          "control": 0.10405687483933622,
+          "rate": 0.1701644707197,
+          "readoutDrop": 0.0036458742794754067,
+          "slot": 57,
+          "support": 45,
+          "supported": false,
+          "trainGap": 0.10533342934129336
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.1444524484387977,
+          "rate": 0.25589224307650776,
+          "readoutDrop": -0.010546001522294866,
+          "slot": 51,
+          "support": 48,
+          "supported": false,
+          "trainGap": 0.06426184127001758
+        }
+      ],
+      "train": 80
+    },
+    {
+      "baselineCorrect": 46,
+      "correct": 48,
+      "holdout": 48,
+      "label": "professional_law",
+      "nullCorrect": 5,
+      "slots": [
+        {
+          "adjustedP": 0.015,
+          "control": 0.06452632565103826,
+          "rate": 0.22835690049824095,
+          "readoutDrop": 0.0006015376956285448,
+          "slot": 12,
+          "support": 47,
+          "supported": true,
+          "trainGap": 0.17002730215165826
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.037663556072575564,
+          "rate": 0.27749003609815676,
+          "readoutDrop": 0.00129303840556938,
+          "slot": 28,
+          "support": 44,
+          "supported": true,
+          "trainGap": 0.15061050232956844
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.14216030921342362,
+          "rate": 0.2650607999780041,
+          "readoutDrop": 0.039002041059348874,
+          "slot": 51,
+          "support": 48,
+          "supported": true,
+          "trainGap": 0.12142761009888031
+        }
+      ],
+      "train": 80
+    },
+    {
+      "baselineCorrect": 42,
+      "correct": 43,
+      "holdout": 48,
+      "label": "professional_medicine",
+      "nullCorrect": 12,
+      "slots": [
+        {
+          "adjustedP": 0.015,
+          "control": 0.08214610904888453,
+          "rate": 0.7306397403757777,
+          "readoutDrop": 0.0716719385817307,
+          "slot": 34,
+          "support": 48,
+          "supported": true,
+          "trainGap": 0.6607233280671776
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.137253882034046,
+          "rate": 0.27336672977498183,
+          "readoutDrop": -0.015164606985992951,
+          "slot": 9,
+          "support": 47,
+          "supported": false,
+          "trainGap": 0.16115310702355132
+        },
+        {
+          "adjustedP": 0.015,
+          "control": 0.0663972320475958,
+          "rate": 0.16601326040433792,
+          "readoutDrop": 0.0019112330252026393,
+          "slot": 11,
+          "support": 47,
+          "supported": true,
+          "trainGap": 0.12449912935267839
+        }
+      ],
+      "train": 80
+    }
+  ],
+  "holdout": 240,
+  "layer": 0,
+  "model": "allenai/OLMoE-1B-7B-0924",
+  "nullAccuracy": 0.20833333333333334,
+  "prefixSha256": "ab138713691e51f4eb4fa3e37eb0cd146c18fa2d71a9cab6af0382011f441fbd",
+  "ratesSha256": "43130965ef5f237f7b5a0a9759b5dafedee483e050a78b022313c6ec019457de",
+  "revision": "6d84c48581ece794365f2b8e9cfb043c68ade9c5",
+  "sampleSha256": "052c089ab7170850b46a24697a465533c30d5fb369ca4bb893b781cb85552874",
+  "schema": "weightlab.expert-map/1",
+  "scope": "question",
+  "top": 8,
+  "train": 400,
+  "width": 64,
+  "masking": {
+    "neural": 0.8791666666666667,
+    "traffic": 0.8833333333333334,
+    "supported": false,
+    "priority": [
+      {
+        "slot": 34,
+        "traffic": 0.20592158,
+        "influence": 0.498268736
+      },
+      {
+        "slot": 51,
+        "traffic": 0.16098043,
+        "influence": 0.39862252200000003
+      },
+      {
+        "slot": 12,
+        "traffic": 0.08573013,
+        "influence": 0.396745276
+      },
+      {
+        "slot": 9,
+        "traffic": 0.17357185,
+        "influence": 0.385526808
+      },
+      {
+        "slot": 17,
+        "traffic": 0.13141693,
+        "influence": 0.352343466
+      }
+    ]
+  }
+}

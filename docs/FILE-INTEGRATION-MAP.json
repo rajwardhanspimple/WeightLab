@@ -4998,8 +4998,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 3857,
-        "sha": "0ce7169ba3e308df710f2b042500e05470c79687"
+        "size": 4146,
+        "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
       }
     },
     {
@@ -11336,8 +11336,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 3857,
-          "sha": "0ce7169ba3e308df710f2b042500e05470c79687"
+          "size": 4146,
+          "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
         }
       ]
     },
@@ -12288,8 +12288,8 @@
         {
           "path": "src/components/moe/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 66721,
-          "sha": "897ffd6c8e38e8ad0ca9026ccdaaba7d9a32c575"
+          "size": 70112,
+          "sha": "513669dd88c5b56ff78dab9ac3ba1771e5eb76e7"
         }
       ]
     },
@@ -12390,8 +12390,8 @@
         {
           "path": "src/components/shell/RightInspector.tsx",
           "mode": "100644",
-          "size": 43461,
-          "sha": "ee4d9a7e735b0f8e24566a3f88501d841bf42896"
+          "size": 41979,
+          "sha": "8f09b303e01b520ced75bf73ba010d648039ea73"
         }
       ]
     },
@@ -13798,37 +13798,6 @@
   ],
   "newIntegrationFiles": [
     {
-      "path": ".github/workflows/release-freshness.yml",
-      "mode": "100644",
-      "size": 5588,
-      "sha": "300511947a260522289fada64fd84198f752ef70"
-    },
-    {
-      "path": ".github/workflows/stage-preview.yml",
-      "mode": "100644",
-      "size": 3666,
-      "sha": "af855c637cfeb31a663fdf06efefd9a0f0b375bb"
-    },
-    {
-      "path": ".github/workflows/streamed-evaluation.yml",
-      "mode": "100644",
-      "size": 1817,
-      "sha": "0271144e93c4ad8878b4e084722563e54986d38b"
-    },
-    {
-      "path": ".github/workflows/ubuntu-arm64.yml",
-      "mode": "100644",
-      "size": 3666,
-      "sha": "8faf3f1afed83830876eb7fab8dc277141af9ee9"
-    },
-    {
-      "path": "CMakeLists.txt",
-      "mode": "100644",
-      "size": 244,
-      "sha": "0c6ffcafaf834032e64e9306c37e0c24b8744e15",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
       "path": "CONTRIBUTING.md",
       "mode": "100644",
       "size": 3177,
@@ -13845,18 +13814,6 @@
       "mode": "100644",
       "size": 5073,
       "sha": "0a8daa29972c4526a19fe50a8a28e80940f528e3"
-    },
-    {
-      "path": "docs/binary-edit.webp",
-      "mode": "100644",
-      "size": 63974,
-      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
-    },
-    {
-      "path": "docs/binary-stack.webp",
-      "mode": "100644",
-      "size": 89398,
-      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
     },
     {
       "path": "docs/BROWSER-EXACT-BYTE-ADDRESS.md",
@@ -13919,34 +13876,10 @@
       "sha": "bec34f5237b360022b863d7a6e452f419be4c2c0"
     },
     {
-      "path": "docs/EXPERT-TRANSLATION.md",
-      "mode": "100644",
-      "size": 9973,
-      "sha": "d4c8cca893ca703b4df37e98fb61d5095d1b21ee"
-    },
-    {
-      "path": "docs/EXPERT-ZERO.md",
-      "mode": "100644",
-      "size": 10830,
-      "sha": "4daea84217a0a44c71a915f0f88d78b5bda909da"
-    },
-    {
-      "path": "docs/FIRST-INSPECTION.md",
-      "mode": "100644",
-      "size": 4006,
-      "sha": "d75d304124368b7eefd197b8c94402d340d9031f"
-    },
-    {
       "path": "docs/FULL-INTEGRATION.md",
       "mode": "100644",
       "size": 10434,
       "sha": "85ceb22b0b15c22136691ffceaa1e11b59567f76"
-    },
-    {
-      "path": "docs/history/weightsmith-browser/README.md",
-      "mode": "100644",
-      "size": 2550,
-      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
       "path": "docs/MOEX-CONTRACT-REFERENCE.md",
@@ -14015,12 +13948,6 @@
       "sha": "aacb3e23c92fd43efa1150dca94487ac7e5ae64e"
     },
     {
-      "path": "docs/QWEN.md",
-      "mode": "100644",
-      "size": 1665,
-      "sha": "1332eea9de9b123abf7899f19b43a9ed37fa1ebc"
-    },
-    {
       "path": "docs/README.md",
       "mode": "100644",
       "size": 8764,
@@ -14039,18 +13966,6 @@
       "sha": "41c8d6d759a98a765930b8168b65e036dd4b4e73"
     },
     {
-      "path": "docs/SIMULATION.md",
-      "mode": "100644",
-      "size": 9575,
-      "sha": "7dbb4adc62c49025ef751cc03e2a0b5eb9429622"
-    },
-    {
-      "path": "docs/SITE.md",
-      "mode": "100644",
-      "size": 2303,
-      "sha": "23e5b8a745038dfe00d2f32b9858b829ddabe37f"
-    },
-    {
       "path": "docs/TIED-EMBEDDING-EVIDENCE.md",
       "mode": "100644",
       "size": 5082,
@@ -14061,6 +13976,24 @@
       "mode": "100644",
       "size": 14426,
       "sha": "4ffb3876be4ff2b1e8955088a98fccfac89ed2a1"
+    },
+    {
+      "path": "docs/binary-edit.webp",
+      "mode": "100644",
+      "size": 63974,
+      "sha": "a2915ada4da3065ee888595ca63a34d71bc75710"
+    },
+    {
+      "path": "docs/binary-stack.webp",
+      "mode": "100644",
+      "size": 89398,
+      "sha": "11d50a39564234fa5f3b03ffbbe2f251f581af56"
+    },
+    {
+      "path": "docs/history/weightsmith-browser/README.md",
+      "mode": "100644",
+      "size": 2550,
+      "sha": "852219296e2a3b4ff661c451ab541b4b270b24ef"
     },
     {
       "path": "docs/weight-microscope.html",
@@ -14075,130 +14008,16 @@
       "sha": "616355be888eaae38a78fe35bcf4835ee002423c"
     },
     {
-      "path": "docs/WEIGHT-SPACE.md",
-      "mode": "100644",
-      "size": 5944,
-      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
-    },
-    {
-      "path": "docs/weightlab-demo.png",
-      "mode": "100644",
-      "size": 279817,
-      "sha": "376c23c909917303b7f50912c095ccd276014cb6"
-    },
-    {
-      "path": "LICENSE",
-      "mode": "100644",
-      "size": 11351,
-      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
-    },
-    {
-      "path": "LICENSING.md",
-      "mode": "100644",
-      "size": 3401,
-      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
-    },
-    {
-      "path": "NOTICE",
-      "mode": "100644",
-      "size": 750,
-      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
-    },
-    {
-      "path": "pyproject.toml",
-      "mode": "100644",
-      "size": 521,
-      "sha": "9f3d98c9d4f826d26ba85c0df542fa3977db21e6"
-    },
-    {
-      "path": "REFERENCE.md",
-      "mode": "100644",
-      "size": 31603,
-      "sha": "17d325494f87610b88b98d45b402bc5218e874c3"
-    },
-    {
-      "path": "scripts/build-offline.mjs",
-      "mode": "100644",
-      "size": 1774,
-      "sha": "54ff70dc7270b6a5a6ec0eb12a51cb621aa1fa8a"
-    },
-    {
-      "path": "scripts/build-site.mjs",
-      "mode": "100644",
-      "size": 2385,
-      "sha": "a332795f37ed982dfe6a6aac9bdb07c0eda9e5ac"
-    },
-    {
-      "path": "scripts/check-explore.py",
-      "mode": "100644",
-      "size": 7591,
-      "sha": "2b679e9dd0b1497742e80af10e2ae6fccf54285f"
-    },
-    {
-      "path": "scripts/check-site.py",
-      "mode": "100644",
-      "size": 2176,
-      "sha": "2d98302ef0861becbcd94d9aee3e1d559338d6c9"
-    },
-    {
-      "path": "scripts/css-bundle-budget.mjs",
-      "mode": "100644",
-      "size": 1174,
-      "sha": "74a5e4e051167f70f692c63b647d46726d7d0644"
-    },
-    {
       "path": "scripts/launch-studio.mjs",
       "mode": "100644",
       "size": 781,
       "sha": "055b9fcb2f151ee17103fb397184a299dd6e604b"
     },
     {
-      "path": "scripts/release-freshness-git.sh",
-      "mode": "100644",
-      "size": 315,
-      "sha": "03d09aebea49898548ed7d5ff9dac2709a2afce4"
-    },
-    {
-      "path": "scripts/streamed_evaluation.py",
-      "mode": "100644",
-      "size": 9340,
-      "sha": "7b41117bdf253301ea35ee99c1fedfec5f1b3bdf"
-    },
-    {
-      "path": "scripts/test_expert_translation.py",
-      "mode": "100644",
-      "size": 7491,
-      "sha": "fc4a9ef86f4f9b809b2bdbbe4feb1f5b6294c81d"
-    },
-    {
-      "path": "scripts/test_expert_zero.py",
-      "mode": "100644",
-      "size": 4310,
-      "sha": "03872f6768805aa2e63b18156e0bfa1265e2d305"
-    },
-    {
-      "path": "scripts/test_factuality.py",
-      "mode": "100644",
-      "size": 2564,
-      "sha": "9d2ebc2e67538a0dd1e7fe8f60258a72da2dac06"
-    },
-    {
-      "path": "scripts/test_simulation.py",
-      "mode": "100644",
-      "size": 4379,
-      "sha": "9e51f28a75450fae3083d877feb3f90764ac2696"
-    },
-    {
       "path": "scripts/test_weightlab_capture.py",
       "mode": "100644",
       "size": 8590,
       "sha": "c2ccbe9f6b37dbb634c00364cbb130be3a090fef"
-    },
-    {
-      "path": "scripts/test-release-freshness-git.sh",
-      "mode": "100644",
-      "size": 1680,
-      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
     },
     {
       "path": "scripts/verify-framed-metadata.ts",
@@ -14243,82 +14062,10 @@
       "sha": "84eb5eb3a57920e104d1162e42e2218e12d519c3"
     },
     {
-      "path": "site/demo.js",
+      "path": "src/components/inspection/BinaryStack.tsx",
       "mode": "100644",
-      "size": 5301,
-      "sha": "5b89179de5016f8a12e71fce645b8330692b4246"
-    },
-    {
-      "path": "site/index.html",
-      "mode": "100644",
-      "size": 8055,
-      "sha": "9d22b5a1cf0f94fb0fb10572a787e13419269777"
-    },
-    {
-      "path": "site/logo.svg",
-      "mode": "100644",
-      "size": 298,
-      "sha": "b760e4eb91a027f98f633acb02be141bfd25cea9"
-    },
-    {
-      "path": "site/styles.css",
-      "mode": "100644",
-      "size": 8073,
-      "sha": "ebe285c8ce073da10ee4c57d81e4ddb62d5342ae"
-    },
-    {
-      "path": "src/components/a11y/AccessibleChartFrame.tsx",
-      "mode": "100644",
-      "size": 1537,
-      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
-    },
-    {
-      "path": "src/components/a11y/AccessibleStatusBadge.tsx",
-      "mode": "100644",
-      "size": 5170,
-      "sha": "d45826f475569be3084eae8d325ac7be6f1dc0fd"
-    },
-    {
-      "path": "src/components/a11y/EncodingLegend.tsx",
-      "mode": "100644",
-      "size": 4251,
-      "sha": "f404c890e11e5052b630b20986e29bff89308362"
-    },
-    {
-      "path": "src/components/a11y/LiveAnnouncer.tsx",
-      "mode": "100644",
-      "size": 3362,
-      "sha": "1548555fe7b5ce8dbc7d00bc51b324a1d4e9fc97"
-    },
-    {
-      "path": "src/components/a11y/SelectableRosterRow.tsx",
-      "mode": "100644",
-      "size": 1658,
-      "sha": "64ef5844f9c1bb31858a5ddae0bd5e334ca4c4e5"
-    },
-    {
-      "path": "src/components/a11y/SelectableTableRow.tsx",
-      "mode": "100644",
-      "size": 2650,
-      "sha": "3d5b213c1bd315fadf9013e4a8d40877726970ae"
-    },
-    {
-      "path": "src/components/a11y/SkipLinks.tsx",
-      "mode": "100644",
-      "size": 1362,
-      "sha": "50a2b7240984d190a5d342b247ce4f8491d4f817"
-    },
-    {
-      "path": "src/components/a11y/useChartKeyboardNav.ts",
-      "mode": "100644",
-      "size": 5030,
-      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
-    },
-    {
-      "path": "src/components/editing/UnsavedEditsDialog.tsx",
-      "mode": "100644",
-      "size": 2304,
-      "sha": "8b6738e1baf5117e688c248c2a63921ab8fdb483"
+      "size": 29859,
+      "sha": "ed1055c35fdda2a163bef32a8c8410b1a5700a8f"
     },
     {
       "path": "src/components/experts/ExpertEvidenceWorkspace.tsx",
@@ -14327,64 +14074,10 @@
       "sha": "5b1c3becd490e4dd694dc7fc70e8c2415dcf3d9f"
     },
     {
-      "path": "src/components/experts/ExpertTranslation.tsx",
-      "mode": "100644",
-      "size": 13963,
-      "sha": "af1d66d870700cd4325e82f0788a03dda14c126c"
-    },
-    {
-      "path": "src/components/experts/ExpertZero.tsx",
-      "mode": "100644",
-      "size": 9043,
-      "sha": "0eab30d39fe60789352e976862f11756407042f4"
-    },
-    {
-      "path": "src/components/experts/FactualityInspector.tsx",
-      "mode": "100644",
-      "size": 11350,
-      "sha": "ee4d4c8b27d69d6b9b70800e1180d27d4e73bbb0"
-    },
-    {
       "path": "src/components/experts/MoexContractReference.tsx",
       "mode": "100644",
       "size": 6887,
       "sha": "451bfd75ce1166a2e232ef50146a0bd79c5bb96a"
-    },
-    {
-      "path": "src/components/experts/SimulationPanel.tsx",
-      "mode": "100644",
-      "size": 6383,
-      "sha": "1a805ef400383d207db0101aa65f1df2c60cb960"
-    },
-    {
-      "path": "src/components/inspection/binaryStack.css",
-      "mode": "100644",
-      "size": 18385,
-      "sha": "6008f0fa5294fe3f04471457ef1384a4d9f89c99"
-    },
-    {
-      "path": "src/components/inspection/BinaryStack.tsx",
-      "mode": "100644",
-      "size": 29859,
-      "sha": "ed1055c35fdda2a163bef32a8c8410b1a5700a8f"
-    },
-    {
-      "path": "src/components/inspection/byteMapPresentation.ts",
-      "mode": "100644",
-      "size": 3941,
-      "sha": "3024ffb8eed0b7a894e85bd2ad4855345ee76cd8"
-    },
-    {
-      "path": "src/components/inspection/WeightMap.tsx",
-      "mode": "100644",
-      "size": 8146,
-      "sha": "750fc65048aacb5ea902c8597aff3118f84d0d6f"
-    },
-    {
-      "path": "src/components/inspection/WeightTools.tsx",
-      "mode": "100644",
-      "size": 4859,
-      "sha": "0429bcc098a56308168dce223a1e951676fdd2a2"
     },
     {
       "path": "src/components/moe/PhysicalLayerGrid.tsx",
@@ -14399,94 +14092,10 @@
       "sha": "1296a295300d3e3b2f8b2a3acc6a194987e80510"
     },
     {
-      "path": "src/components/shell/explore.css",
-      "mode": "100644",
-      "size": 14147,
-      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
-    },
-    {
-      "path": "src/components/shell/Explore.tsx",
-      "mode": "100644",
-      "size": 25053,
-      "sha": "7991bbf5ed697dc82535f4605ec2870af5eecf5a"
-    },
-    {
-      "path": "src/components/shell/WorkspaceHeader.tsx",
-      "mode": "100644",
-      "size": 1092,
-      "sha": "e5d466489c3a62a0fcb91ef4b1b06e1dcc879b74"
-    },
-    {
-      "path": "src/components/spatial/Accessible3DViewport.tsx",
-      "mode": "100644",
-      "size": 10832,
-      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
-    },
-    {
-      "path": "src/components/spatial/labelAtlas3D.ts",
-      "mode": "100644",
-      "size": 14677,
-      "sha": "fb7dbf2b44fa47815967ce4de9a96a99143a41c7"
-    },
-    {
       "path": "src/components/spatial/Scene3DPhysicalMoEOrbit.tsx",
       "mode": "100644",
       "size": 23395,
       "sha": "d379a521e59e32a90d211a5eeb154f9f392fa7f7"
-    },
-    {
-      "path": "src/components/spatial/useAccessibleOrbitControls.ts",
-      "mode": "100644",
-      "size": 12667,
-      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
-    },
-    {
-      "path": "src/components/ui/AccessibleListbox.tsx",
-      "mode": "100644",
-      "size": 4330,
-      "sha": "0e1030404c58a8c944c46c5668f288a0f22a8032"
-    },
-    {
-      "path": "src/components/ui/Buttons.tsx",
-      "mode": "100644",
-      "size": 3075,
-      "sha": "2f10149fd31e09ce43645854272c9d555e2ef075"
-    },
-    {
-      "path": "src/components/ui/FormField.tsx",
-      "mode": "100644",
-      "size": 1089,
-      "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
-    },
-    {
-      "path": "src/components/ui/index.ts",
-      "mode": "100644",
-      "size": 152,
-      "sha": "8370370f5264dccc4f9af478f41048e3af687123"
-    },
-    {
-      "path": "src/components/ui/InlineAlert.tsx",
-      "mode": "100644",
-      "size": 2287,
-      "sha": "4b63fa3ffb9fd008e4ee2ef760969d232d67609b"
-    },
-    {
-      "path": "src/components/ui/ModalDialog.tsx",
-      "mode": "100644",
-      "size": 4494,
-      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
-    },
-    {
-      "path": "src/components/ui/ProgressBar.tsx",
-      "mode": "100644",
-      "size": 1546,
-      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
-    },
-    {
-      "path": "src/components/ui/TabList.tsx",
-      "mode": "100644",
-      "size": 4479,
-      "sha": "ceeeded7d0359f62e595145de22543f369684103"
     },
     {
       "path": "src/components/ui/TermPopover.tsx",
@@ -14495,40 +14104,64 @@
       "sha": "44452886d4c48889f811762f0e27fb95b01ae63e"
     },
     {
-      "path": "src/components/ui/ToggleChip.tsx",
+      "path": "src/components/editing/UnsavedEditsDialog.tsx",
       "mode": "100644",
-      "size": 810,
-      "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
+      "size": 2304,
+      "sha": "8b6738e1baf5117e688c248c2a63921ab8fdb483"
     },
     {
-      "path": "src/core/editing/gradientReview.ts",
+      "path": "src/components/inspection/binaryStack.css",
       "mode": "100644",
-      "size": 2088,
-      "sha": "3a5037eb37d7f507e86718032f8879fe2338883c"
+      "size": 18385,
+      "sha": "6008f0fa5294fe3f04471457ef1384a4d9f89c99"
     },
     {
-      "path": "src/core/editing/journalHistory.ts",
+      "path": "src/components/inspection/byteMapPresentation.ts",
       "mode": "100644",
-      "size": 5854,
-      "sha": "5977bbbb4444c82717cc75318f244e3f3c121c91"
+      "size": 3941,
+      "sha": "3024ffb8eed0b7a894e85bd2ad4855345ee76cd8"
     },
     {
-      "path": "src/core/editing/numericInputValidation.ts",
+      "path": "tests/browser/visualization/binaryStack.test.ts",
       "mode": "100644",
-      "size": 3894,
-      "sha": "38d71330119202f676b26cf4acfa4a4c5c4721e4"
+      "size": 13726,
+      "sha": "22db0f726ada0712d7c992cf62836b22b1ed43c4"
     },
     {
-      "path": "src/core/editing/patchEditGuard.ts",
+      "path": "src/core/visualization/binaryStack.ts",
       "mode": "100644",
-      "size": 5407,
-      "sha": "122d8664ac6ce3d9e2cbb87642b8da4cede64b8a"
+      "size": 10654,
+      "sha": "c6c7691b76f7946414d8929878abdf941cf46371"
     },
     {
-      "path": "src/core/editing/unsavedEdits.ts",
+      "path": "tests/browser/visualization/bitFieldLayout.test.ts",
       "mode": "100644",
-      "size": 1610,
-      "sha": "1aae8856efecd13e79156c4668dfbc504ef397ec"
+      "size": 4793,
+      "sha": "a593e63662d0ff596a522c2d1f0d39d256d1f81b"
+    },
+    {
+      "path": "src/core/visualization/bitFieldLayout.ts",
+      "mode": "100644",
+      "size": 9772,
+      "sha": "7468e4d3de5ab9fd83babe16393d09ba6130082a"
+    },
+    {
+      "path": "tests/browser/visualization/byteMapPresentation.test.ts",
+      "mode": "100644",
+      "size": 4088,
+      "sha": "39bfb19a260d5114852105065cdd86f79f7747d8"
+    },
+    {
+      "path": "tests/browser/storage/editorAddress.test.ts",
+      "mode": "100644",
+      "size": 3206,
+      "sha": "9423d69efb88245b430cde29b59bda8c5a52ae4b"
+    },
+    {
+      "path": "tests/browser/experts/expertEvidence.test.ts",
+      "mode": "100644",
+      "size": 7648,
+      "sha": "02d82febfc62e72e93e918df9abcfeade6620348"
     },
     {
       "path": "src/core/evidence/expertEvidence.ts",
@@ -14543,28 +14176,16 @@
       "sha": "b9bc41a92819718ccc2775acea898c57cb0326e6"
     },
     {
-      "path": "src/core/evidence/moexContractReference.ts",
+      "path": "tests/browser/storage/framedMetadata.test.ts",
       "mode": "100644",
-      "size": 10960,
-      "sha": "a6352e32ef84b6797148f5622f73b9c8c27bbfa6"
+      "size": 11273,
+      "sha": "36c6b6f3fd2acf9dd7c751b6c3184f89e57e8dab"
     },
     {
-      "path": "src/core/huggingface/hfLivePresets.ts",
+      "path": "tests/browser/interface/glossary.test.ts",
       "mode": "100644",
-      "size": 2441,
-      "sha": "9adcd5c0c4c1ed3762de1e774085e520c1a527e8"
-    },
-    {
-      "path": "src/core/huggingface/hfTransport.ts",
-      "mode": "100644",
-      "size": 5150,
-      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
-    },
-    {
-      "path": "src/core/interface/contrastMode.ts",
-      "mode": "100644",
-      "size": 1785,
-      "sha": "75b0ec70651386886949f38610647f43eef7d1f7"
+      "size": 2544,
+      "sha": "ba61f331e6e1b556a1340e44fcf79cf2cccfe200"
     },
     {
       "path": "src/core/interface/glossary.ts",
@@ -14573,71 +14194,16 @@
       "sha": "8a9ef69665cac254a7088c52a11ecc736f830d9f"
     },
     {
-      "path": "src/core/interface/liveAnnouncerLogic.ts",
+      "path": "tests/browser/editing/gradientReview.test.ts",
       "mode": "100644",
-      "size": 4564,
-      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
+      "size": 2075,
+      "sha": "104b8c2eaade7e852e53a3c9b3b2036318d02d79"
     },
     {
-      "path": "src/core/interface/studioNavigationKeys.ts",
+      "path": "src/core/editing/gradientReview.ts",
       "mode": "100644",
-      "size": 464,
-      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
-    },
-    {
-      "path": "src/core/interface/studioUiState.ts",
-      "mode": "100644",
-      "size": 2439,
-      "sha": "e9506297896989e0484d678aac8d3ea5271c7f87",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "src/core/interface/virtualList.ts",
-      "mode": "100644",
-      "size": 1470,
-      "sha": "8b7f95f6aadfb6d5bfee216d270d71d3c6ec8c62"
-    },
-    {
-      "path": "src/core/storage/matrixEvidence.ts",
-      "mode": "100644",
-      "size": 1538,
-      "sha": "176bfb8e68806dd1c463e2618d364fb11a599b2e"
-    },
-    {
-      "path": "src/core/storage/physicalMoEInventory.ts",
-      "mode": "100644",
-      "size": 19323,
-      "sha": "6001dad56a1bb46fbe01b95249c26e708ece83c5"
-    },
-    {
-      "path": "src/core/storage/physicalMoEPreview.ts",
-      "mode": "100644",
-      "size": 7949,
-      "sha": "edc71d2f73e1248cbd9932ca6d09c6fcce4330b9"
-    },
-    {
-      "path": "src/core/storage/storageTopology.ts",
-      "mode": "100644",
-      "size": 9425,
-      "sha": "84a46178c78665690d97b4efca5b0af18cc9dc00"
-    },
-    {
-      "path": "src/core/storage/tensorValues.ts",
-      "mode": "100644",
-      "size": 1439,
-      "sha": "27c4b19f1250c1bcc9588837e120ac5f8fe92c43"
-    },
-    {
-      "path": "src/core/visualization/binaryStack.ts",
-      "mode": "100644",
-      "size": 10654,
-      "sha": "c6c7691b76f7946414d8929878abdf941cf46371"
-    },
-    {
-      "path": "src/core/visualization/bitFieldLayout.ts",
-      "mode": "100644",
-      "size": 9772,
-      "sha": "7468e4d3de5ab9fd83babe16393d09ba6130082a"
+      "size": 2088,
+      "sha": "3a5037eb37d7f507e86718032f8879fe2338883c"
     },
     {
       "path": "src/core/visualization/graphLayout.ts",
@@ -14646,10 +14212,154 @@
       "sha": "fd967e26caaaea0f8d9039661746903be5eb1452"
     },
     {
+      "path": "tests/browser/visualization/heightmapSelectionPresentation.test.ts",
+      "mode": "100644",
+      "size": 4079,
+      "sha": "159fd2b9013d7f3d39b37e69644009d26110fa66"
+    },
+    {
+      "path": "tests/browser/integration/hfTransport.test.ts",
+      "mode": "100644",
+      "size": 4556,
+      "sha": "64f0195f75f475870a0277b681ca11984316a004"
+    },
+    {
+      "path": "src/core/huggingface/hfTransport.ts",
+      "mode": "100644",
+      "size": 5150,
+      "sha": "7ec7514d47ceefd00206678e6d272e08fc9245ff"
+    },
+    {
+      "path": "tests/browser/editing/journalHistory.test.ts",
+      "mode": "100644",
+      "size": 12752,
+      "sha": "23ffb6bdfaaa15a786850c910f7e00ef5cefed16"
+    },
+    {
+      "path": "src/core/editing/journalHistory.ts",
+      "mode": "100644",
+      "size": 5854,
+      "sha": "5977bbbb4444c82717cc75318f244e3f3c121c91"
+    },
+    {
+      "path": "tests/browser/storage/matrixEvidence.test.ts",
+      "mode": "100644",
+      "size": 6238,
+      "sha": "d80a8415476a9d22625bb2d10ace7ebb89ae7f27"
+    },
+    {
+      "path": "src/core/storage/matrixEvidence.ts",
+      "mode": "100644",
+      "size": 1538,
+      "sha": "176bfb8e68806dd1c463e2618d364fb11a599b2e"
+    },
+    {
+      "path": "tests/browser/formats/moexContractReference.test.ts",
+      "mode": "100644",
+      "size": 7009,
+      "sha": "f4f65a186757c85028def8c16c3eb5cad11f211a"
+    },
+    {
+      "path": "src/core/evidence/moexContractReference.ts",
+      "mode": "100644",
+      "size": 10960,
+      "sha": "a6352e32ef84b6797148f5622f73b9c8c27bbfa6"
+    },
+    {
+      "path": "tests/browser/interface/numericInputValidation.test.ts",
+      "mode": "100644",
+      "size": 6233,
+      "sha": "fbf39d626234fa47fd3613901cef0349fc584861"
+    },
+    {
+      "path": "src/core/editing/numericInputValidation.ts",
+      "mode": "100644",
+      "size": 3894,
+      "sha": "38d71330119202f676b26cf4acfa4a4c5c4721e4"
+    },
+    {
+      "path": "tests/browser/storage/physicalCoverage.test.ts",
+      "mode": "100644",
+      "size": 11024,
+      "sha": "52a8ea41781711a4a8c5c4fafa1aca1bf94f1d2f"
+    },
+    {
+      "path": "tests/browser/storage/physicalMoEInventory.test.ts",
+      "mode": "100644",
+      "size": 8259,
+      "sha": "29fcc13a6680d62cb930158cbaed7f3d42fb1062"
+    },
+    {
+      "path": "src/core/storage/physicalMoEInventory.ts",
+      "mode": "100644",
+      "size": 19323,
+      "sha": "6001dad56a1bb46fbe01b95249c26e708ece83c5"
+    },
+    {
+      "path": "tests/browser/storage/physicalMoEPreview.test.ts",
+      "mode": "100644",
+      "size": 8681,
+      "sha": "d1a84197d75a56d5fc91cb65988bdb55c2aca6ba"
+    },
+    {
+      "path": "src/core/storage/physicalMoEPreview.ts",
+      "mode": "100644",
+      "size": 7949,
+      "sha": "edc71d2f73e1248cbd9932ca6d09c6fcce4330b9"
+    },
+    {
+      "path": "tests/browser/visualization/quantileLabelLayout.test.ts",
+      "mode": "100644",
+      "size": 2769,
+      "sha": "44cf5fd2c9f67fb215613da26c91949481296c14"
+    },
+    {
       "path": "src/core/visualization/quantileLabelLayout.ts",
       "mode": "100644",
       "size": 1432,
       "sha": "0a0bafdc89139f0ab1e5a91be5ca3924588d9b49"
+    },
+    {
+      "path": "tests/browser/interface/readonlyNumericGrid.test.ts",
+      "mode": "100644",
+      "size": 8439,
+      "sha": "00810819fb338a2fc45018118d2d3302ee0890b9"
+    },
+    {
+      "path": "tests/browser/storage/storageTopology.test.ts",
+      "mode": "100644",
+      "size": 5426,
+      "sha": "c223cb06f16123879a0d872b59510e9c413460a9"
+    },
+    {
+      "path": "src/core/storage/storageTopology.ts",
+      "mode": "100644",
+      "size": 9425,
+      "sha": "84a46178c78665690d97b4efca5b0af18cc9dc00"
+    },
+    {
+      "path": "tests/browser/fixtures/storageTopologyFixture.ts",
+      "mode": "100644",
+      "size": 1683,
+      "sha": "7e742940975176cd6c494680bd77489d9c36e132"
+    },
+    {
+      "path": "tests/browser/storage/storedMatrixConnectivity.test.ts",
+      "mode": "100644",
+      "size": 9479,
+      "sha": "368e7c5cb426f878378bcdbbb5e00bfb94493d48"
+    },
+    {
+      "path": "tests/browser/interface/tabPanelRelationships.test.ts",
+      "mode": "100644",
+      "size": 2341,
+      "sha": "20e2da735188cd519219f2043f399e4539839341"
+    },
+    {
+      "path": "tests/browser/visualization/threeDispose.test.ts",
+      "mode": "100644",
+      "size": 7580,
+      "sha": "63e50d16eac4a4936a43d55d8e5580f91ef22038"
     },
     {
       "path": "src/core/visualization/threeDispose.ts",
@@ -14658,273 +14368,34 @@
       "sha": "0cdcf2a9e53bd8237dfac7607c8171cd4df7f68e"
     },
     {
-      "path": "src/core/visualization/visualEncoding.ts",
+      "path": "tests/browser/editing/unsavedEdits.test.ts",
       "mode": "100644",
-      "size": 22133,
-      "sha": "3fa790451b92c822f5b934edc1c838f469a510a0"
+      "size": 2304,
+      "sha": "b91b4f1524cc992924439fef9a747d6636fa58d5"
     },
     {
-      "path": "src/data/expert-zero/deepseek.json",
+      "path": "src/core/editing/unsavedEdits.ts",
       "mode": "100644",
-      "size": 5491,
-      "sha": "62b25841804f25c751821bb9f69ddad9c918b0d3"
+      "size": 1610,
+      "sha": "1aae8856efecd13e79156c4668dfbc504ef397ec"
     },
     {
-      "path": "src/data/expert-zero/inkling.json",
+      "path": "tests/browser/interface/virtualList.test.ts",
       "mode": "100644",
-      "size": 5821,
-      "sha": "9ab972c5468bbbc53ac44e01e17482f03c59ace1"
+      "size": 2252,
+      "sha": "f8cb270ba37e837cfac24114e4a0cf99db20df92"
     },
     {
-      "path": "src/data/expert-zero/kimi.json",
+      "path": "src/core/interface/virtualList.ts",
       "mode": "100644",
-      "size": 5504,
-      "sha": "06522cc461b1472b2633a324d2f9a2963c18c939"
+      "size": 1470,
+      "sha": "8b7f95f6aadfb6d5bfee216d270d71d3c6ec8c62"
     },
     {
-      "path": "src/data/expert-zero/qwen4.json",
+      "path": "tests/browser/interface/weightMicroscope.test.ts",
       "mode": "100644",
-      "size": 5682,
-      "sha": "a05419da10697a8546acf7e21307967b607e29c6"
-    },
-    {
-      "path": "src/data/expert-zero/slot0.json",
-      "mode": "100644",
-      "size": 3961,
-      "sha": "2c69d50f07b01a56225afadd47520d0df279d5dd"
-    },
-    {
-      "path": "src/data/qwen-factuality.json",
-      "mode": "100644",
-      "size": 11005,
-      "sha": "b643a0ac655ad0c3ae69da38c1d4a490842b1b3a"
-    },
-    {
-      "path": "src/data/Qwen2.5-0.5B-excerpt.safetensors",
-      "mode": "100644",
-      "size": 25120,
-      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
-    },
-    {
-      "path": "src/data/qwenWeights.ts",
-      "mode": "100644",
-      "size": 850,
-      "sha": "a25624bd63dfeea94abe9925d911a2aa822831c9"
-    },
-    {
-      "path": "src/engines/experts/reportChecks.ts",
-      "mode": "100644",
-      "size": 8383,
-      "sha": "752feaae72b9fdf9affb0b21d694fec737b1c62a"
-    },
-    {
-      "path": "src/engines/factuality.ts",
-      "mode": "100644",
-      "size": 5550,
-      "sha": "93f7ecd21046f32e4fb666b752b7dc298c4b2819"
-    },
-    {
-      "path": "src/engines/lazyEngines.ts",
-      "mode": "100644",
-      "size": 4452,
-      "sha": "fea45fdb4eefe66697a78a689a8e6c3b498bd60a"
-    },
-    {
-      "path": "src/engines/moe/moeKeys.ts",
-      "mode": "100644",
-      "size": 657,
-      "sha": "cd9f94f1d3653b32e5664099374175a012a8329b"
-    },
-    {
-      "path": "src/engines/moe/routerCalibration.ts",
-      "mode": "100644",
-      "size": 34837,
-      "sha": "4a6d559819c2fc84412d07eb377ba9ed7b9dbfc8"
-    },
-    {
-      "path": "src/engines/translation/expertPatch.ts",
-      "mode": "100644",
-      "size": 9803,
-      "sha": "bb4c67d36c223de17713d177d1157245a9ec2456"
-    },
-    {
-      "path": "src/server/translationServer.ts",
-      "mode": "100644",
-      "size": 5135,
-      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
-    },
-    {
-      "path": "src/state/useContrastMode.ts",
-      "mode": "100644",
-      "size": 3332,
-      "sha": "8de706178c8d1ac0163afc58e1a46b506504b1d0"
-    },
-    {
-      "path": "studio-native/.gitignore",
-      "mode": "100644",
-      "size": 48,
-      "sha": "d2fc97369a05c999b7c52d2665ff961dcac920c0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/build-linux-local.sh",
-      "mode": "100755",
-      "size": 949,
-      "sha": "986ec175c6f512916ed198d2d932c66623d194e9",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/ARCHITECTURE-COVERAGE.md",
-      "mode": "100644",
-      "size": 4423,
-      "sha": "48a9053a3425d6d63074ea3d2b81f16600ecf4be",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/CANVAS-FOCUS.md",
-      "mode": "100644",
-      "size": 1649,
-      "sha": "71caef53179b01edd44081825119b2c0adbf811e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/CAUSAL-BLOCK-REPLAY.md",
-      "mode": "100644",
-      "size": 5282,
-      "sha": "c623e5aee70bce3cba433f500c8794d72b8030bd",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/COMBINE-SHARDS.md",
-      "mode": "100644",
-      "size": 2476,
-      "sha": "93af31cd797b11a5503691f3f30672611b282f67",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/COORDINATE-PROJECTION.md",
-      "mode": "100644",
-      "size": 4096,
-      "sha": "caa44cc2976450a01012213bbac4071ba6e6bdab",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/DERIVED-EXPERT.md",
-      "mode": "100644",
-      "size": 4067,
-      "sha": "b8be2ae3ca5db792f9a6720b2ed6dca1503f856d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/DEVELOPMENT.md",
-      "mode": "100644",
-      "size": 7089,
-      "sha": "2bcf255269ff42735768decdc1996a35f7944332",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/EVIDENCE-DESK.md",
-      "mode": "100644",
-      "size": 3277,
-      "sha": "70ce07e5a7af331ba1ec4197b6ad622f5d187d13",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/EXACT-CHANNEL-FOLD.md",
-      "mode": "100644",
-      "size": 4541,
-      "sha": "10ccf6bfce1f81e0ec9f6d9ffddb2e6137e1d352",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/EXPERT-INTERCHANGE.md",
-      "mode": "100644",
-      "size": 5222,
-      "sha": "e6e2f2a4abd199e33b94ddcedf51953e3caab0f5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/EXPERT-ORBIT.md",
-      "mode": "100644",
-      "size": 3393,
-      "sha": "da8d87dcc83f9c736ac0373bef4013d17d3139f0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-COHORT.md",
-      "mode": "100644",
-      "size": 6959,
-      "sha": "f412ca2e089180a9c9bc6c2bd079fb66dadc1f53",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-ROUTER-FACTORIAL.md",
-      "mode": "100644",
-      "size": 4039,
-      "sha": "897b62e5eddb07831d97e369e32c053fb450eecb",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/FOREIGN-TOKEN-TRIAL.md",
-      "mode": "100644",
-      "size": 4964,
-      "sha": "4a8e63545617310a1d6ff2bd2950d8e3d18daf0c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/GRANITE-EXPERT-EXPORT.md",
-      "mode": "100644",
-      "size": 3768,
-      "sha": "e6bc84d15d8ad1b7f8d78041f674bfeb25ec9e1e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/HISTORICAL-VERIFIED-RUNS.md",
-      "mode": "100644",
-      "size": 5732,
-      "sha": "f9788fb50a6fee018682a52293e385da9ca1b02b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/INDEX-CATALOG.md",
-      "mode": "100644",
-      "size": 4492,
-      "sha": "e9d3dadd4a74207e49342f69579f3315186824ec",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-EXPERT-PREFLIGHT.md",
-      "mode": "100644",
-      "size": 4491,
-      "sha": "2e923dfe52de9adb1d1a1310eda48e3eb2332d9b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-LATENT-SITU.md",
-      "mode": "100644",
-      "size": 4017,
-      "sha": "683afd706b5de935db2d688ab02f68e83582dcb6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
-      "mode": "100644",
-      "size": 4283,
-      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
-    },
-    {
-      "path": "studio-native/docs/KIMI-MOEX-V4.md",
-      "mode": "100644",
-      "size": 5381,
-      "sha": "b408926055417ab1e652e1b9e3a807154606e027",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-MOEX-V5.md",
-      "mode": "100644",
-      "size": 5307,
-      "sha": "0a5f797c9d5eb1340330a5030324dee7d51e1b19",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 3247,
+      "sha": "0f7adec07fab85dd150ab0f13fd18e840e9b640e"
     },
     {
       "path": "studio-native/docs/KIMI-MOEX-V6.md",
@@ -14933,570 +14404,10 @@
       "sha": "7b81962f071c37f81032461f792936ea6e4aa600"
     },
     {
-      "path": "studio-native/docs/KIMI-QWEN36-COMPATIBILITY.md",
-      "mode": "100644",
-      "size": 6796,
-      "sha": "778458e25c90cc6ac2f824844126c9995c10628a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-RESIDUAL-BUDGET.md",
-      "mode": "100644",
-      "size": 4804,
-      "sha": "eee6bbaacc550ed67876d528815eaed418974211",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-UNIT-RESIDUAL.md",
-      "mode": "100644",
-      "size": 4957,
-      "sha": "42ffe85a54d989ba8540f47c0325e775491a2672",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/KIMI-WRAPPER-RECEIVER.md",
-      "mode": "100644",
-      "size": 5825,
-      "sha": "8a815bd2e9fa514a101c1209b844b43c54ff580f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/LINKED-ATLAS.md",
-      "mode": "100644",
-      "size": 4059,
-      "sha": "1a24b9c52f401be82571ee8c113dc2ff1233e7ac",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/NATIVE-ACCEPTANCE-MATRIX.md",
-      "mode": "100644",
-      "size": 10409,
-      "sha": "b2eeb4b3c430da30b5ad3a985db3e5a20b9dee97",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/NEOX-ATLAS.md",
-      "mode": "100644",
-      "size": 1795,
-      "sha": "14ccf79c2de61b089f7f0c5d78523559740d6c84",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/OBSERVED-ROUTING.md",
-      "mode": "100644",
-      "size": 2390,
-      "sha": "3838eaaa705e82e52496a3758f05db1987394027",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/OLMOE-SHARD-CUTAWAY.md",
-      "mode": "100644",
-      "size": 2909,
-      "sha": "f6bab7827c43f1bb30f606400cd1e8f9a4f71f03",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/OLMOE-SHARD-EXPORT.md",
-      "mode": "100644",
-      "size": 5320,
-      "sha": "1516dcb2d4ac63c11f434fcdcd9d5c1c64e33f9d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/PROBE-LAB.md",
-      "mode": "100644",
-      "size": 2807,
-      "sha": "584e09daf5a57c138d9b7cf2740920e5fbba2a0a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-CANVAS-FOCUS.json",
-      "mode": "100644",
-      "size": 1250,
-      "sha": "152600a6e69c6f2e6eac1838fe51982126114d53",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-CATALOG-FINDER.json",
-      "mode": "100644",
-      "size": 2003,
-      "sha": "ae7950b57d35a43298c31ec3c8bc67ac805b7385",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-COORDINATE-PROJECTION.json",
-      "mode": "100644",
-      "size": 3355,
-      "sha": "0faed942bbcbb167d4724eef2d4efc23e92c6cd7",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-DERIVED-EXPERT.json",
-      "mode": "100644",
-      "size": 1119,
-      "sha": "94ffb93a4f29b6c5dafcbdba4df14e733d3397ac",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-EXACT-CHANNEL-FOLD.json",
-      "mode": "100644",
-      "size": 1492,
-      "sha": "fc327b69e09df2a453c2718eee7d82883eb58ac8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-EXPERT-INTERCHANGE.json",
-      "mode": "100644",
-      "size": 1953,
-      "sha": "bac99dbfe3ab841cadb80a764eba9820a1a8c5ad",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-EXPERT-ORBIT.json",
-      "mode": "100644",
-      "size": 1362,
-      "sha": "5e1b7328bcb45275cae8ce68c90c953c7c99b979",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-COHORT-INPUTS.json",
-      "mode": "100644",
-      "size": 8907,
-      "sha": "1adae8503e85d80cf73c773ff9ba91fa303b01cc",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-COHORT.json",
-      "mode": "100644",
-      "size": 1192,
-      "sha": "4ad2d5b4b19850d35cef24aa1f134ce01dac0c4a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-ROUTER-FACTORIAL.json",
-      "mode": "100644",
-      "size": 16220,
-      "sha": "50c2eea8d25150d07ae9836310c855a7a2792e13",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-FOREIGN-TOKEN-TRIAL.json",
-      "mode": "100644",
-      "size": 2306,
-      "sha": "f614b52f221d182611c84a0d2cb91298891648e0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-CAUSAL-BLOCK.json",
-      "mode": "100644",
-      "size": 2069,
-      "sha": "59010cd0d5028c5efcf16e222d62169dd837f0f0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-EXPERT.json",
-      "mode": "100644",
-      "size": 1410,
-      "sha": "17ffaed98519665cf9cdb7f1340c05f3a9b742ec",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-PROBES.json",
-      "mode": "100644",
-      "size": 563,
-      "sha": "924f761952b11028fbb2b1943fed621059ab6eef",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-ROUTED-STUDY.json",
-      "mode": "100644",
-      "size": 3817,
-      "sha": "2f62d77f777180a41225cde9c4cfd7046bd7a97d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-ROUTER.json",
-      "mode": "100644",
-      "size": 485,
-      "sha": "57d77662d74e1557fe29b9be1338a5136dde5a1e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-TOKEN-SCORE.json",
-      "mode": "100644",
-      "size": 1262,
-      "sha": "c2906ada159f12e3dde55af512a53242f64effdf",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-GRANITE-WIDTH-STUDY.json",
-      "mode": "100644",
-      "size": 5492,
-      "sha": "74f6ab05e1632468fd7fc7aee3b8c2e8496c6d29",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-CATALOG.json",
-      "mode": "100644",
-      "size": 867,
-      "sha": "b4befe4f5a3a4a6a0ba703c7f2813086e9784477",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-LATENT-SITU.json",
-      "mode": "100644",
-      "size": 2970,
-      "sha": "926599bbc4a88a8ed094399f86db921e454f72ad",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MOEX-V4.json",
-      "mode": "100644",
-      "size": 4889,
-      "sha": "f72823957d95f87ab471f220c63af4aa905d8374",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MOEX-V5.json",
-      "mode": "100644",
-      "size": 3746,
-      "sha": "e0f698cb3a85fc21931334229d7fde2f522c6230",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
       "path": "studio-native/docs/QA-KIMI-MOEX-V6.json",
       "mode": "100644",
       "size": 35980,
       "sha": "f07e369a8bf7688e4b5dc5177fb4f5a86d6ed47f"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MXFP4-RANGES.json",
-      "mode": "100644",
-      "size": 1999,
-      "sha": "042fefe499dd59dbb74343da189ebb9267121a77",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-MXFP4.json",
-      "mode": "100644",
-      "size": 868,
-      "sha": "05f0a87db2ea74c491f62ff8455d8d30077f4e8c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-QWEN36-INPUTS.json",
-      "mode": "100644",
-      "size": 1750,
-      "sha": "62703649743bb6380aa9e2a45d56792a83cc5825",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-QWEN36.json",
-      "mode": "100644",
-      "size": 7390,
-      "sha": "8dc0cc48bacc5c42a6291fabcf25a8fcb8b6863e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-RESIDUAL-BUDGET.json",
-      "mode": "100644",
-      "size": 4084,
-      "sha": "56bdf347b198075842d81df1fb24b1c3a0ed5173",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-UNIT-RESIDUAL.json",
-      "mode": "100644",
-      "size": 5248,
-      "sha": "584f6a38be26a5d4711d76b1380e764f5ae04b51",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-RECEIVER-INPUTS.json",
-      "mode": "100644",
-      "size": 1325,
-      "sha": "ddfb077319d4c699bff3520a11fe261c4a6f77f4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-RECEIVER.json",
-      "mode": "100644",
-      "size": 10943,
-      "sha": "92bb7f9886b0fa526b16a9a540b2193cdbca8611",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-ROUTER-INPUTS.json",
-      "mode": "100644",
-      "size": 2984,
-      "sha": "ecbf1c3a52efc1c76ca40b5d661a819f43b9ac82",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-KIMI-WRAPPER-ROUTER.json",
-      "mode": "100644",
-      "size": 9847,
-      "sha": "c983d002757c3168142d5af66ae829eb77f741d3",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-NATIVE-REACHABILITY.json",
-      "mode": "100644",
-      "size": 1602,
-      "sha": "02d3129e1004762c31ea41cc366cfe4b423e4ed9",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-NEOX-ATLAS.json",
-      "mode": "100644",
-      "size": 1624,
-      "sha": "1b3ee3af20d36429a754cd745221de0d8ecffaa2",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-OBSERVED-ROUTING.json",
-      "mode": "100644",
-      "size": 678,
-      "sha": "370b588e85f03336cf75252f699127aa5eae6dfc",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-OLMOE-CUTAWAY.json",
-      "mode": "100644",
-      "size": 983,
-      "sha": "6a5996c8d8f93b0e7a91fa59905409a9a8ab3b59",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-OLMOE-SHARD.json",
-      "mode": "100644",
-      "size": 1564,
-      "sha": "7c534a6772b8d6f2047de538eb01d52412471dda",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-QUANT-LENS.json",
-      "mode": "100644",
-      "size": 1064,
-      "sha": "70ce6ade3f6c889defb10f2cc3da1c0722821082",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-OFFSET.json",
-      "mode": "100644",
-      "size": 2416,
-      "sha": "878fc3cda032bd6649fe95a229d50ee846ebb1f1",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-POLICY-COHORT-INPUTS.json",
-      "mode": "100644",
-      "size": 6099,
-      "sha": "833abf280db232acf5e20a44fe5c80042304c209",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-ROUTER-POLICY-COHORT.json",
-      "mode": "100644",
-      "size": 2098,
-      "sha": "85c0de361e9386732d7b47306d8ad5576bda245a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-SCOPE-DECKS.json",
-      "mode": "100644",
-      "size": 1750,
-      "sha": "b0c2035e929585fa050f005074affa050af393de",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-SMOLLM2.json",
-      "mode": "100644",
-      "size": 815,
-      "sha": "75a34602bfef9d01226f5a53827f022e7503d7fe",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-T5-DENSE.json",
-      "mode": "100644",
-      "size": 547,
-      "sha": "5f5e05894be1fa92f2a659febd1690556302ed4f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-TENSOR-FOCUS.json",
-      "mode": "100644",
-      "size": 1436,
-      "sha": "a401f473356ab3b29f475d147e24d5d20f29fa53",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-TOKEN-CONDITIONS.json",
-      "mode": "100644",
-      "size": 6628,
-      "sha": "49a86c16f9d61a24ab7e14cdd061caf24603c368",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-VERIFIED-FORWARD.json",
-      "mode": "100644",
-      "size": 2333,
-      "sha": "640ee24865836fc1dc70ddb2a59a3910beeed73a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QA-WELCOME-WORKSPACE.json",
-      "mode": "100644",
-      "size": 1023,
-      "sha": "4dba076fc3eb1621f57feb11da26f60d131d26db",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/QUANT-LENS.md",
-      "mode": "100644",
-      "size": 3151,
-      "sha": "6956eb3f902b9cc9d7a07d95e2a8f73e22dd313d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/ROUTED-STUDY.md",
-      "mode": "100644",
-      "size": 3048,
-      "sha": "452befc5ce8a15207acfc3a3e0240f645ec17763",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-COHORT-PROTOCOL.md",
-      "mode": "100644",
-      "size": 4174,
-      "sha": "13b09f3185a2b8f1c0f65cb6907ea6426bc6f6a9",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-OFFSET.md",
-      "mode": "100644",
-      "size": 4267,
-      "sha": "67db99bfffb283e59f38d649c69955b4bd136bd1",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/ROUTER-REDIRECT.md",
-      "mode": "100644",
-      "size": 2369,
-      "sha": "10f6a89e52c83362523b675359e4ba9d59047e44",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/SCOPE-DECKS.md",
-      "mode": "100644",
-      "size": 2365,
-      "sha": "de9aa20b2562d83b001b74bfb151c9bcde21d0d5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/T5-DENSE.md",
-      "mode": "100644",
-      "size": 1707,
-      "sha": "b94733cb939e1cbedae3fef5b4a554eefa5ad90e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/TENSOR-FOCUS.md",
-      "mode": "100644",
-      "size": 3291,
-      "sha": "1b22f3641e44201b29bee1964cbcebea25b27cf7",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/TOKEN-CONDITIONS.md",
-      "mode": "100644",
-      "size": 4295,
-      "sha": "e46d200851d8a1fe48ea6c13214ea0641505f55b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/VERIFIED-FORWARD-PASSES.md",
-      "mode": "100644",
-      "size": 3396,
-      "sha": "8c7130e9f45674d2e4f9daee55a9c718992cd260",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/WELCOME-WORKSPACE.md",
-      "mode": "100644",
-      "size": 2153,
-      "sha": "a699205493d16421901f25c6e174c67dc7f1f316",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/WHOLE-TOKEN-SCORE.md",
-      "mode": "100644",
-      "size": 4254,
-      "sha": "456ff2e433108a848d059a7e552b0bce3fe0411a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/docs/WIDTH-STUDY.md",
-      "mode": "100644",
-      "size": 4822,
-      "sha": "3911859cc9a1a28ba10f87f40161f703b53ed308",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/packaging/ICU-79.1-LICENSE.txt",
-      "mode": "100644",
-      "size": 27718,
-      "sha": "fec99457b941a38283b6b2f6e128470182c73dc0"
-    },
-    {
-      "path": "studio-native/packaging/io.weightlab.Studio.desktop",
-      "mode": "100644",
-      "size": 280,
-      "sha": "3a6d732140f60a0f6e3cd67a6fc452d340c7134a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/packaging/io.weightlab.Studio.svg",
-      "mode": "100644",
-      "size": 585,
-      "sha": "5a0ca0e40f901d5cf8f8537396df6e4ebaa216c5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/src/checks/inspection/streaming-tests.inc",
-      "mode": "100644",
-      "size": 36106,
-      "sha": "b4be306d3405ef7b535dbd28c8d5e2c76936ab5a"
-    },
-    {
-      "path": "studio-native/src/checks/kimi/kimi-local-fold-tests.inc",
-      "mode": "100644",
-      "size": 1575,
-      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
-    },
-    {
-      "path": "studio-native/src/checks/kimi/kimi-mixture-tests.inc",
-      "mode": "100644",
-      "size": 3834,
-      "sha": "3919dd6a640f93e5690e8725a362808c4878293c"
-    },
-    {
-      "path": "studio-native/src/engines/kimi/kimi-local-fold-core.inc",
-      "mode": "100644",
-      "size": 87202,
-      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
-    },
-    {
-      "path": "studio-native/src/engines/kimi/routing/kimi-mixture-core.inc",
-      "mode": "100644",
-      "size": 16242,
-      "sha": "6bc045f19e09b756244ef82ae9e2c7a37b63c657"
-    },
-    {
-      "path": "studio-native/src/engines/kimi/routing/kimi-mixture-reader.inc",
-      "mode": "100644",
-      "size": 8485,
-      "sha": "c603178851d58a894d26f6ebbc953d34b8fdd154"
     },
     {
       "path": "studio-native/src/inspection/binary-page.hpp",
@@ -15511,140 +14422,28 @@
       "sha": "6a7cba89529461f94d4fecd72ba5f7639ceebfce"
     },
     {
-      "path": "studio-native/src/inspection/io-metrics.hpp",
+      "path": "studio-native/src/engines/kimi/routing/kimi-mixture-core.inc",
       "mode": "100644",
-      "size": 258,
-      "sha": "49e7a4c20eb768c6876e2f4127d13aa6a12dd5ec"
+      "size": 16242,
+      "sha": "6bc045f19e09b756244ef82ae9e2c7a37b63c657"
     },
     {
-      "path": "studio-native/src/transfer-review.cpp",
+      "path": "studio-native/src/engines/kimi/routing/kimi-mixture-reader.inc",
       "mode": "100644",
-      "size": 6691,
-      "sha": "caa3294f7e090b7de5799018a11a2021f0cd2c6b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 8485,
+      "sha": "c603178851d58a894d26f6ebbc953d34b8fdd154"
     },
     {
-      "path": "studio-native/src/transfer-review.hpp",
+      "path": "studio-native/src/checks/kimi/kimi-mixture-tests.inc",
       "mode": "100644",
-      "size": 260,
-      "sha": "573a1d2c699907609a5e81c94e5710c32f7e97c4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/src/views/app/expert-translation.inc",
-      "mode": "100644",
-      "size": 10484,
-      "sha": "62a365c6e1b98a795e5a1260b1037dbdfc735e81"
-    },
-    {
-      "path": "studio-native/src/views/kimi/kimi-local-fold-view.inc",
-      "mode": "100644",
-      "size": 6926,
-      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
+      "size": 3834,
+      "sha": "3919dd6a640f93e5690e8725a362808c4878293c"
     },
     {
       "path": "studio-native/src/views/kimi/kimi-mixture-view.inc",
       "mode": "100644",
       "size": 5139,
       "sha": "51afb0a0154a9ed27be757a169482d6068afd710"
-    },
-    {
-      "path": "studio-native/tests/canvas-focus-key-witness.cpp",
-      "mode": "100644",
-      "size": 2553,
-      "sha": "989d1b4bb9e711644d842f04aa068df7cc78c72d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/causal-onnx-witness.cpp",
-      "mode": "100644",
-      "size": 2650,
-      "sha": "0638c70ebdb1e442ec134b05220d465bd0bbce37",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/causal-reference-graph.mjs",
-      "mode": "100644",
-      "size": 4212,
-      "sha": "c344f0fd23f5e55ea7f22fdb5666e8edbe200e5e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/causal-replay-witness.cpp",
-      "mode": "100644",
-      "size": 3891,
-      "sha": "e414d12e08c535dbad179e5b7260a46a32e65b90",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/cohort-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4178,
-      "sha": "dafc082aac3a80cd1eb19ea6d5513e4c1fd229c0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/coordinate-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4166,
-      "sha": "cbc4056a27af9ccc4138c2e22ced4318497d7c25",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/coordinate-source-oracle.mjs",
-      "mode": "100644",
-      "size": 6192,
-      "sha": "e18ccafa229fdd280853520e2f5a8487549d13f0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/derived-qt-witness.cpp",
-      "mode": "100644",
-      "size": 5540,
-      "sha": "a71e3e9a77e1448af7b50dc1b77d81c7bceba86d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/evidence-report-check.mjs",
-      "mode": "100644",
-      "size": 1680,
-      "sha": "c799f053e4dfd22481cc7ba1a9265ee08c7013e6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/exact-fold-witness.cpp",
-      "mode": "100644",
-      "size": 6207,
-      "sha": "4c318a048ba6984d3d642668bee68e610ebc2663",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/expert-interchange-oracle.mjs",
-      "mode": "100644",
-      "size": 3255,
-      "sha": "08676af07d62b10e161f2ad4b97f20f6971ac236",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/expert-orbit-oracle.mjs",
-      "mode": "100644",
-      "size": 5889,
-      "sha": "ec5fb29b4b18b5b0eae26a7d56dcd74c0c6f0f56",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/expert-orbit-witness.cpp",
-      "mode": "100644",
-      "size": 5953,
-      "sha": "c4c06c0d30e890fd12d2176b79ed09238a0ab742",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/factorial-compact-replay.cpp",
-      "mode": "100644",
-      "size": 4012,
-      "sha": "6cd49276bc06866406048613d27beb86c8cc72c4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
     },
     {
       "path": "studio-native/tests/fixtures/checkpoint-format/build_mathematical_controls.py",
@@ -15773,90 +14572,6 @@
       "sha": "d8d203b085559b1f30f0b34714ac7963d8327d53"
     },
     {
-      "path": "studio-native/tests/foreign-token-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4189,
-      "sha": "0194fa23404262b332211d360005258f0b6d6d91",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-causal-oracle.mjs",
-      "mode": "100644",
-      "size": 6648,
-      "sha": "a1bafca2bb11a00a57fa4f242b792e64265a85c6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-index-roles.mjs",
-      "mode": "100644",
-      "size": 2280,
-      "sha": "f9136ad4f6e566222f890924e093a0870939b68f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-response-oracle.mjs",
-      "mode": "100644",
-      "size": 3732,
-      "sha": "b85468fc9b49180ba0cd8fd409114ed6b73a8cee",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-routed-study.mjs",
-      "mode": "100644",
-      "size": 4941,
-      "sha": "6f975ebf07b1a57ca39c2ed8466ccd9eeda61cbf",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-router-redirect.mjs",
-      "mode": "100644",
-      "size": 3759,
-      "sha": "3a36fdef431bdf4276644ffd142af543c22dc2bc",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-token-score-oracle.mjs",
-      "mode": "100644",
-      "size": 14857,
-      "sha": "c35682e74dfc1bd9d1e8d8874140d53bf5969b75",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-trained-export.mjs",
-      "mode": "100644",
-      "size": 4438,
-      "sha": "917ede0ce03b6a399554e61026a3b6344122e98d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/granite-width-study.mjs",
-      "mode": "100644",
-      "size": 5094,
-      "sha": "75ea7dd7e306ce7a42c7fae8bea0ef436ddadce7",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/interchange-reference-reader.cpp",
-      "mode": "100644",
-      "size": 954,
-      "sha": "7edefedd46863c9184238c28dfcacb371d1d3fa8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/kimi-block-witness.cpp",
-      "mode": "100644",
-      "size": 5032,
-      "sha": "dab6856c8b203923fd218ba7695fd20683d032d9",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/kimi-index-catalog.mjs",
-      "mode": "100644",
-      "size": 2510,
-      "sha": "03461e3a5c71312c87dbe2ffadeaf88a733363f8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
       "path": "studio-native/tests/kimi-mixture-atomic-witness.cpp",
       "mode": "100644",
       "size": 2766,
@@ -15869,415 +14584,34 @@
       "sha": "9b0fb43e90aa5506e9c5991bb5c39df33c5e37a0"
     },
     {
-      "path": "studio-native/tests/kimi-preflight-witness.cpp",
+      "path": "LICENSE",
       "mode": "100644",
-      "size": 4329,
-      "sha": "c1bd54a4191b369b2b29d00a1467123d271b7cf4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 11351,
+      "sha": "e7374e10107091c50f662fa1642dd22a27296dc2"
     },
     {
-      "path": "studio-native/tests/kimi-source-words.mjs",
+      "path": "NOTICE",
       "mode": "100644",
-      "size": 3491,
-      "sha": "f24dafe3a44804cc184a0a44db46889e78d65315",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 750,
+      "sha": "73c3e7da37dae89f3305f0adf8e6d7dae2b3b910"
     },
     {
-      "path": "studio-native/tests/kimi-wrapper-receiver-cancel.cpp",
+      "path": "LICENSING.md",
       "mode": "100644",
-      "size": 782,
-      "sha": "186970a525436680f8774795b4328882e8551a00",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 3401,
+      "sha": "cb8eeb371d77733dee70f5f39ffb3e3d6dc915a7"
     },
     {
-      "path": "studio-native/tests/kimi-wrapper-setup-witness.cpp",
+      "path": "src/core/huggingface/hfLivePresets.ts",
       "mode": "100644",
-      "size": 2700,
-      "sha": "9073bc590f30750624110773c5d333c4399ba1b0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2441,
+      "sha": "9adcd5c0c4c1ed3762de1e774085e520c1a527e8"
     },
     {
-      "path": "studio-native/tests/linked-atlas-witness.cpp",
+      "path": "src/engines/lazyEngines.ts",
       "mode": "100644",
-      "size": 7171,
-      "sha": "3b6afadea52aaba6d57f1f0308b26ff8858a0d4c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/materialize-metadata.mjs",
-      "mode": "100644",
-      "size": 1802,
-      "sha": "2a8594f169d63156c181f3834fd4a498da607a0e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/materialized-reference.mjs",
-      "mode": "100644",
-      "size": 2752,
-      "sha": "f725cf12809ecb44124e90f4b030f0b332dc360a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/narrow-workspace-witness.cpp",
-      "mode": "100644",
-      "size": 3509,
-      "sha": "ff61f651e37f4dddf6a8c90345d7c41ad532cbeb",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/neox-role-oracle.mjs",
-      "mode": "100644",
-      "size": 2949,
-      "sha": "768c41bbec0ef339256ab2a78f677ea66168a1b8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/neox-role-witness.cpp",
-      "mode": "100644",
-      "size": 2280,
-      "sha": "05cd000bd6c22d8eb316f8f9592f54427d89eb21",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/observed-routes-check.mjs",
-      "mode": "100644",
-      "size": 5064,
-      "sha": "279a29acf72c1debbed26decc138b2b46c5821c9",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/olmoe-coverage-oracle.mjs",
-      "mode": "100644",
-      "size": 4717,
-      "sha": "b23f2140a8e1e266f89b57934944e96c3a7fd059",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/olmoe-cutaway-qt.cpp",
-      "mode": "100644",
-      "size": 3923,
-      "sha": "436d32d83ef62b099c426b9cb0eae8849086f758",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/olmoe-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4400,
-      "sha": "3d25d1a7a92e9bf8539623993c8348e29e225ada",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/olmoe-source-oracle.mjs",
-      "mode": "100644",
-      "size": 7623,
-      "sha": "49312677862c482e47a6ee86c28cea5547ba900c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/policy-cohort-qt-witness.cpp",
-      "mode": "100644",
-      "size": 4478,
-      "sha": "1b2755cc2380a33d2d3447b34d0f07fd51d83ab2",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/prepare-controls.sh",
-      "mode": "100644",
-      "size": 497,
-      "sha": "d49d649649a238e4a57b92a1c9d230b8f6141ce2"
-    },
-    {
-      "path": "studio-native/tests/prepare-foreign-cohort.mjs",
-      "mode": "100644",
-      "size": 4456,
-      "sha": "3273d066bd5edd2b85508a96c6b719b9545f278c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/prepare-router-policy-cohort.mjs",
-      "mode": "100644",
-      "size": 5396,
-      "sha": "540cad2d1b4de4e00055ade60a9ad562e2298f26",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/quant-lens-oracle.mjs",
-      "mode": "100644",
-      "size": 5886,
-      "sha": "58bcbc9a946d11e7906bf0665f93acaa39a898a0",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/replay-derived-words.mjs",
-      "mode": "100644",
-      "size": 4091,
-      "sha": "47a8863356413ac8e3c4d17d5bf4b1af8db916e7",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/route-field-witness.cpp",
-      "mode": "100644",
-      "size": 7579,
-      "sha": "01b9c24c7096163c71d1777ebf86f34cb0701b5f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/routed-study-witness.cpp",
-      "mode": "100644",
-      "size": 3274,
-      "sha": "6c01a21823854149fa8a7026fb7bdf766161b7cc",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/router-bias-witness.cpp",
-      "mode": "100644",
-      "size": 4368,
-      "sha": "9227aa0468396c4bd93113b1b15ff934ddbb7890",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/router-factorial-qt-witness.cpp",
-      "mode": "100644",
-      "size": 5451,
-      "sha": "55b56f91e4d30b3eae9dd0d84ea658a63ea230d4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/scope-deck-witness.cpp",
-      "mode": "100644",
-      "size": 2576,
-      "sha": "05269b229f7bd2dc9ce42cda39d82098b9c75c4c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/smollm2-inspection.mjs",
-      "mode": "100644",
-      "size": 3670,
-      "sha": "f9fd999cbd8031066bd752b20b4a5405b41429d8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/stage-transfer-witness.cpp",
-      "mode": "100644",
-      "size": 523,
-      "sha": "3d31b5557a67058d3f4e51df94842c901a59a721",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/t5-role-oracle.mjs",
-      "mode": "100644",
-      "size": 2260,
-      "sha": "3d13e3c47a3547eb217c800dd01ee5c9ac0b3833",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/t5-role-witness.cpp",
-      "mode": "100644",
-      "size": 2131,
-      "sha": "210f5c58652b33dc6581a20f592fba7a88b3579e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/tensor-focus-check.mjs",
-      "mode": "100644",
-      "size": 2295,
-      "sha": "759d8a604a4d2883390de1bcce63847d60d9d1bc",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/tensor-focus-witness.cpp",
-      "mode": "100644",
-      "size": 2937,
-      "sha": "321ddfd43d03b18e3bd16d2cf81d8cb059ec79d5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/token-contrast-witness.cpp",
-      "mode": "100644",
-      "size": 3789,
-      "sha": "464ac26371168175f0da2e6c11aa270c3a2ae74a",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/token-score-witness.cpp",
-      "mode": "100644",
-      "size": 2762,
-      "sha": "f95ce82e7ebed99838a43f677c79f1ac6e7fe4fa",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/token-study-profile.cpp",
-      "mode": "100644",
-      "size": 1884,
-      "sha": "cfd8abb5221c25df4b1a4158b8b25202ef585b20",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/trained-duplicate-fold.mjs",
-      "mode": "100644",
-      "size": 6796,
-      "sha": "860377a130bc7ca1961da848312690bc0e88a832",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-article-cohort.mjs",
-      "mode": "100644",
-      "size": 4258,
-      "sha": "b8034f5d8a12fdf6365119d5c456ffe8d7f57c76",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-budget.mjs",
-      "mode": "100644",
-      "size": 7687,
-      "sha": "04d7995cd1b31979b82425aa877e54ed9eba438f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-capsule.mjs",
-      "mode": "100644",
-      "size": 3719,
-      "sha": "c677b4b72fb6916c2ed284e257d61bd026a49a5f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-latent.mjs",
-      "mode": "100644",
-      "size": 3940,
-      "sha": "3bd9b0339619dbde898ef2c945112ee43ead2e39",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-matched-controls.mjs",
-      "mode": "100644",
-      "size": 6865,
-      "sha": "ee27c30f0bbb99b9cf6f98030ab6cc2b520199e5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-receiver-controls.mjs",
-      "mode": "100644",
-      "size": 4950,
-      "sha": "d76b7fd2a7fc24eba16624133bf9d43eda536dc8",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-unit-residual.mjs",
-      "mode": "100644",
-      "size": 5025,
-      "sha": "c3743fb5fd422b8d9affdbaf467473468fe2a592",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-kimi-wrapper.mjs",
-      "mode": "100644",
-      "size": 3861,
-      "sha": "d38157a979258d5e71f51863630ec204b963bb22",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/verify-router-policy-cohort.mjs",
-      "mode": "100644",
-      "size": 3691,
-      "sha": "4aad6c6173bd30df10630f3169d2c498240223cf",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "studio-native/tests/width-study-witness.cpp",
-      "mode": "100644",
-      "size": 4473,
-      "sha": "f3c49bada5078944158d14022cd648d4ca5fba23",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "tests/browser/editing/gradientReview.test.ts",
-      "mode": "100644",
-      "size": 2075,
-      "sha": "104b8c2eaade7e852e53a3c9b3b2036318d02d79"
-    },
-    {
-      "path": "tests/browser/editing/journalHistory.test.ts",
-      "mode": "100644",
-      "size": 12752,
-      "sha": "23ffb6bdfaaa15a786850c910f7e00ef5cefed16"
-    },
-    {
-      "path": "tests/browser/editing/patchEditGuard.test.ts",
-      "mode": "100644",
-      "size": 19371,
-      "sha": "4ba6e26f581f7af7c88fc4354e6c24f2607aa083"
-    },
-    {
-      "path": "tests/browser/editing/unsavedEdits.test.ts",
-      "mode": "100644",
-      "size": 2304,
-      "sha": "b91b4f1524cc992924439fef9a747d6636fa58d5"
-    },
-    {
-      "path": "tests/browser/experts/expertEvidence.test.ts",
-      "mode": "100644",
-      "size": 7648,
-      "sha": "02d82febfc62e72e93e918df9abcfeade6620348"
-    },
-    {
-      "path": "tests/browser/experts/expertPatch.test.ts",
-      "mode": "100644",
-      "size": 1575,
-      "sha": "952039eb754a926d7167a4acfa32d33d632157fb"
-    },
-    {
-      "path": "tests/browser/fixtures/storageTopologyFixture.ts",
-      "mode": "100644",
-      "size": 1683,
-      "sha": "7e742940975176cd6c494680bd77489d9c36e132"
-    },
-    {
-      "path": "tests/browser/fixtures/testModelFixtures.ts",
-      "mode": "100644",
-      "size": 42453,
-      "sha": "1699a6bf5bc3dec8818f874f1cf40cd6070803cf"
-    },
-    {
-      "path": "tests/browser/formats/moexContractReference.test.ts",
-      "mode": "100644",
-      "size": 7009,
-      "sha": "f4f65a186757c85028def8c16c3eb5cad11f211a"
-    },
-    {
-      "path": "tests/browser/formats/precision.test.ts",
-      "mode": "100644",
-      "size": 12220,
-      "sha": "e4f8e81ed0d02dd2776e1885b1b6efea162f22dc"
-    },
-    {
-      "path": "tests/browser/formats/qwenWeights.test.ts",
-      "mode": "100644",
-      "size": 1185,
-      "sha": "043b0513ee1c59d5936b697d1615ab92a251d309"
-    },
-    {
-      "path": "tests/browser/formats/wmapCodec.test.ts",
-      "mode": "100644",
-      "size": 10638,
-      "sha": "8afd5c507e625c97bf1758585017cded8398cfd4"
-    },
-    {
-      "path": "tests/browser/integration/cssBundleBudget.test.ts",
-      "mode": "100644",
-      "size": 1684,
-      "sha": "50946bfaedda7049e4663dd75fd355442993a54d"
-    },
-    {
-      "path": "tests/browser/integration/factuality.test.ts",
-      "mode": "100644",
-      "size": 2628,
-      "sha": "65c2df6e64daa424b038516292540d52e1c0b387"
-    },
-    {
-      "path": "tests/browser/integration/hfTransport.test.ts",
-      "mode": "100644",
-      "size": 4556,
-      "sha": "64f0195f75f475870a0277b681ca11984316a004"
+      "size": 4452,
+      "sha": "fea45fdb4eefe66697a78a689a8e6c3b498bd60a"
     },
     {
       "path": "tests/browser/integration/lazyLoading.test.ts",
@@ -16286,10 +14620,40 @@
       "sha": "70ba69e934a051845b189ef8700e21696d416b42"
     },
     {
-      "path": "tests/browser/integration/reportChecks.test.ts",
+      "path": "src/engines/moe/moeKeys.ts",
       "mode": "100644",
-      "size": 2466,
-      "sha": "284ac8daecd4a7c6c3f0e17fe2db79488f9a708d"
+      "size": 657,
+      "sha": "cd9f94f1d3653b32e5664099374175a012a8329b"
+    },
+    {
+      "path": "src/core/storage/tensorValues.ts",
+      "mode": "100644",
+      "size": 1439,
+      "sha": "27c4b19f1250c1bcc9588837e120ac5f8fe92c43"
+    },
+    {
+      "path": "tests/browser/formats/wmapCodec.test.ts",
+      "mode": "100644",
+      "size": 10638,
+      "sha": "8afd5c507e625c97bf1758585017cded8398cfd4"
+    },
+    {
+      "path": "src/core/editing/patchEditGuard.ts",
+      "mode": "100644",
+      "size": 5407,
+      "sha": "122d8664ac6ce3d9e2cbb87642b8da4cede64b8a"
+    },
+    {
+      "path": "tests/browser/editing/patchEditGuard.test.ts",
+      "mode": "100644",
+      "size": 19371,
+      "sha": "4ba6e26f581f7af7c88fc4354e6c24f2607aa083"
+    },
+    {
+      "path": "src/core/interface/contrastMode.ts",
+      "mode": "100644",
+      "size": 1785,
+      "sha": "75b0ec70651386886949f38610647f43eef7d1f7"
     },
     {
       "path": "tests/browser/interface/contrastMode.test.ts",
@@ -16298,173 +14662,46 @@
       "sha": "b4c842d4a908fb980bea88f04602a7f22ae85fcb"
     },
     {
-      "path": "tests/browser/interface/glossary.test.ts",
+      "path": "src/state/useContrastMode.ts",
       "mode": "100644",
-      "size": 2544,
-      "sha": "ba61f331e6e1b556a1340e44fcf79cf2cccfe200"
+      "size": 3332,
+      "sha": "8de706178c8d1ac0163afc58e1a46b506504b1d0"
     },
     {
-      "path": "tests/browser/interface/liveAnnouncerLogic.test.ts",
+      "path": "studio-native/docs/KIMI-LOCAL-SWIGLU-FOLD.md",
       "mode": "100644",
-      "size": 4062,
-      "sha": "decdd01966e2d23bb2b96b7e720667c558512df9"
+      "size": 4283,
+      "sha": "36489cb0b0d554739f8eb9158381acf4b4be5e19"
     },
     {
-      "path": "tests/browser/interface/numericInputValidation.test.ts",
+      "path": "studio-native/src/engines/kimi/kimi-local-fold-core.inc",
       "mode": "100644",
-      "size": 6233,
-      "sha": "fbf39d626234fa47fd3613901cef0349fc584861"
+      "size": 87202,
+      "sha": "f26aa4046463238c57d6374f96cbe883a7cb62af"
     },
     {
-      "path": "tests/browser/interface/readonlyNumericGrid.test.ts",
+      "path": "studio-native/src/checks/kimi/kimi-local-fold-tests.inc",
       "mode": "100644",
-      "size": 8439,
-      "sha": "00810819fb338a2fc45018118d2d3302ee0890b9"
+      "size": 1575,
+      "sha": "e842594928baf272b9bd4d22ab435f19e5f4eb54"
     },
     {
-      "path": "tests/browser/interface/studioNavigationKeys.test.ts",
+      "path": "studio-native/src/views/kimi/kimi-local-fold-view.inc",
       "mode": "100644",
-      "size": 1895,
-      "sha": "c6ea191c19334cea821a828da93d8c84dbb5ff1f"
+      "size": 6926,
+      "sha": "1b714a6968dc4ab78a09ef710ae713f37187cf50"
     },
     {
-      "path": "tests/browser/interface/studioUiState.test.ts",
+      "path": "studio-native/src/inspection/io-metrics.hpp",
       "mode": "100644",
-      "size": 4282,
-      "sha": "9fb1f0bf6a996fe573c5c797f5c799eaed30c7fd",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 258,
+      "sha": "49e7a4c20eb768c6876e2f4127d13aa6a12dd5ec"
     },
     {
-      "path": "tests/browser/interface/tabPanelRelationships.test.ts",
+      "path": "studio-native/src/checks/inspection/streaming-tests.inc",
       "mode": "100644",
-      "size": 2341,
-      "sha": "20e2da735188cd519219f2043f399e4539839341"
-    },
-    {
-      "path": "tests/browser/interface/virtualList.test.ts",
-      "mode": "100644",
-      "size": 2252,
-      "sha": "f8cb270ba37e837cfac24114e4a0cf99db20df92"
-    },
-    {
-      "path": "tests/browser/interface/visualEncoding.test.ts",
-      "mode": "100644",
-      "size": 10655,
-      "sha": "a23b8bdf123f269e2c9c6187ad58003e7fa8a8f6"
-    },
-    {
-      "path": "tests/browser/interface/weightMicroscope.test.ts",
-      "mode": "100644",
-      "size": 3247,
-      "sha": "0f7adec07fab85dd150ab0f13fd18e840e9b640e"
-    },
-    {
-      "path": "tests/browser/moe/routerCalibration.test.ts",
-      "mode": "100644",
-      "size": 40273,
-      "sha": "c059a3ce85e0fd1d728786ed1d4b8b64375b5fc0"
-    },
-    {
-      "path": "tests/browser/storage/editorAddress.test.ts",
-      "mode": "100644",
-      "size": 3206,
-      "sha": "9423d69efb88245b430cde29b59bda8c5a52ae4b"
-    },
-    {
-      "path": "tests/browser/storage/framedMetadata.test.ts",
-      "mode": "100644",
-      "size": 11273,
-      "sha": "36c6b6f3fd2acf9dd7c751b6c3184f89e57e8dab"
-    },
-    {
-      "path": "tests/browser/storage/matrixEvidence.test.ts",
-      "mode": "100644",
-      "size": 6238,
-      "sha": "d80a8415476a9d22625bb2d10ace7ebb89ae7f27"
-    },
-    {
-      "path": "tests/browser/storage/physicalCoverage.test.ts",
-      "mode": "100644",
-      "size": 11024,
-      "sha": "52a8ea41781711a4a8c5c4fafa1aca1bf94f1d2f"
-    },
-    {
-      "path": "tests/browser/storage/physicalMoEInventory.test.ts",
-      "mode": "100644",
-      "size": 8259,
-      "sha": "29fcc13a6680d62cb930158cbaed7f3d42fb1062"
-    },
-    {
-      "path": "tests/browser/storage/physicalMoEPreview.test.ts",
-      "mode": "100644",
-      "size": 8681,
-      "sha": "d1a84197d75a56d5fc91cb65988bdb55c2aca6ba"
-    },
-    {
-      "path": "tests/browser/storage/storageTopology.test.ts",
-      "mode": "100644",
-      "size": 5426,
-      "sha": "c223cb06f16123879a0d872b59510e9c413460a9"
-    },
-    {
-      "path": "tests/browser/storage/storedMatrixConnectivity.test.ts",
-      "mode": "100644",
-      "size": 9479,
-      "sha": "368e7c5cb426f878378bcdbbb5e00bfb94493d48"
-    },
-    {
-      "path": "tests/browser/storage/wideWeights.test.ts",
-      "mode": "100644",
-      "size": 1745,
-      "sha": "d7feb78893209260602d0878bdd8a835a4570d14"
-    },
-    {
-      "path": "tests/browser/visualization/accessibleOrbitControls.test.ts",
-      "mode": "100644",
-      "size": 4104,
-      "sha": "7de4a719c8b98f6ff6f4b6e6e49157ec7bd6a19e"
-    },
-    {
-      "path": "tests/browser/visualization/binary3DBatchingLod.test.ts",
-      "mode": "100644",
-      "size": 11199,
-      "sha": "4d23e578205b95f4d0747e334e06dd93d3f0abb6"
-    },
-    {
-      "path": "tests/browser/visualization/binaryStack.test.ts",
-      "mode": "100644",
-      "size": 13726,
-      "sha": "22db0f726ada0712d7c992cf62836b22b1ed43c4"
-    },
-    {
-      "path": "tests/browser/visualization/bitFieldLayout.test.ts",
-      "mode": "100644",
-      "size": 4793,
-      "sha": "a593e63662d0ff596a522c2d1f0d39d256d1f81b"
-    },
-    {
-      "path": "tests/browser/visualization/byteMapPresentation.test.ts",
-      "mode": "100644",
-      "size": 4088,
-      "sha": "39bfb19a260d5114852105065cdd86f79f7747d8"
-    },
-    {
-      "path": "tests/browser/visualization/heightmapSelectionPresentation.test.ts",
-      "mode": "100644",
-      "size": 4079,
-      "sha": "159fd2b9013d7f3d39b37e69644009d26110fa66"
-    },
-    {
-      "path": "tests/browser/visualization/neuronPagePresentation.test.ts",
-      "mode": "100644",
-      "size": 5466,
-      "sha": "82d8a7fb2df534d264955e10cbde2e4fb8db91d9"
-    },
-    {
-      "path": "tests/browser/visualization/quantileLabelLayout.test.ts",
-      "mode": "100644",
-      "size": 2769,
-      "sha": "44cf5fd2c9f67fb215613da26c91949481296c14"
+      "size": 36106,
+      "sha": "b4be306d3405ef7b535dbd28c8d5e2c76936ab5a"
     },
     {
       "path": "tests/browser/visualization/scene3DSelectionStability.test.ts",
@@ -16473,10 +14710,430 @@
       "sha": "807a1ddaf4527627d074da36c8aec2fcf26309e7"
     },
     {
-      "path": "tests/browser/visualization/threeDispose.test.ts",
+      "path": "src/components/spatial/Accessible3DViewport.tsx",
       "mode": "100644",
-      "size": 7580,
-      "sha": "63e50d16eac4a4936a43d55d8e5580f91ef22038"
+      "size": 10832,
+      "sha": "42502b94ccc0c2fec610e45f04755f88908618a2"
+    },
+    {
+      "path": "src/components/spatial/useAccessibleOrbitControls.ts",
+      "mode": "100644",
+      "size": 12667,
+      "sha": "376cee8247f069d63d9f0247299e831b434373d8"
+    },
+    {
+      "path": "tests/browser/visualization/accessibleOrbitControls.test.ts",
+      "mode": "100644",
+      "size": 4104,
+      "sha": "7de4a719c8b98f6ff6f4b6e6e49157ec7bd6a19e"
+    },
+    {
+      "path": "src/components/ui/AccessibleListbox.tsx",
+      "mode": "100644",
+      "size": 4330,
+      "sha": "0e1030404c58a8c944c46c5668f288a0f22a8032"
+    },
+    {
+      "path": "src/components/ui/FormField.tsx",
+      "mode": "100644",
+      "size": 1089,
+      "sha": "5905f370efcb72c3a7651da78f9a5d0de2d7ff4b"
+    },
+    {
+      "path": "src/components/ui/TabList.tsx",
+      "mode": "100644",
+      "size": 4479,
+      "sha": "ceeeded7d0359f62e595145de22543f369684103"
+    },
+    {
+      "path": "src/components/ui/ToggleChip.tsx",
+      "mode": "100644",
+      "size": 810,
+      "sha": "241bf8d9e30e82a82d8e3c95b90ee7dd32877cd5"
+    },
+    {
+      "path": "src/components/a11y/SkipLinks.tsx",
+      "mode": "100644",
+      "size": 1362,
+      "sha": "50a2b7240984d190a5d342b247ce4f8491d4f817"
+    },
+    {
+      "path": "src/components/shell/WorkspaceHeader.tsx",
+      "mode": "100644",
+      "size": 1092,
+      "sha": "e5d466489c3a62a0fcb91ef4b1b06e1dcc879b74"
+    },
+    {
+      "path": "src/components/a11y/AccessibleChartFrame.tsx",
+      "mode": "100644",
+      "size": 1537,
+      "sha": "4f42142292365309f1bb9d9b0fe80211b42ada74"
+    },
+    {
+      "path": "src/components/a11y/SelectableRosterRow.tsx",
+      "mode": "100644",
+      "size": 1658,
+      "sha": "64ef5844f9c1bb31858a5ddae0bd5e334ca4c4e5"
+    },
+    {
+      "path": "src/components/a11y/SelectableTableRow.tsx",
+      "mode": "100644",
+      "size": 2650,
+      "sha": "3d5b213c1bd315fadf9013e4a8d40877726970ae"
+    },
+    {
+      "path": "src/components/a11y/useChartKeyboardNav.ts",
+      "mode": "100644",
+      "size": 5030,
+      "sha": "7f8326e5852b8fb6b9c5ef8bf82ed0026a3fe1e3"
+    },
+    {
+      "path": "src/components/a11y/AccessibleStatusBadge.tsx",
+      "mode": "100644",
+      "size": 5170,
+      "sha": "d45826f475569be3084eae8d325ac7be6f1dc0fd"
+    },
+    {
+      "path": "src/components/a11y/EncodingLegend.tsx",
+      "mode": "100644",
+      "size": 4251,
+      "sha": "f404c890e11e5052b630b20986e29bff89308362"
+    },
+    {
+      "path": "tests/browser/interface/visualEncoding.test.ts",
+      "mode": "100644",
+      "size": 10655,
+      "sha": "a23b8bdf123f269e2c9c6187ad58003e7fa8a8f6"
+    },
+    {
+      "path": "src/core/visualization/visualEncoding.ts",
+      "mode": "100644",
+      "size": 22133,
+      "sha": "3fa790451b92c822f5b934edc1c838f469a510a0"
+    },
+    {
+      "path": "src/components/ui/Buttons.tsx",
+      "mode": "100644",
+      "size": 3075,
+      "sha": "2f10149fd31e09ce43645854272c9d555e2ef075"
+    },
+    {
+      "path": "src/components/ui/index.ts",
+      "mode": "100644",
+      "size": 152,
+      "sha": "8370370f5264dccc4f9af478f41048e3af687123"
+    },
+    {
+      "path": "src/components/ui/ModalDialog.tsx",
+      "mode": "100644",
+      "size": 4494,
+      "sha": "392e2f4748d4f36204d6b911c1b8684ad94d4d76"
+    },
+    {
+      "path": "src/components/ui/InlineAlert.tsx",
+      "mode": "100644",
+      "size": 2287,
+      "sha": "4b63fa3ffb9fd008e4ee2ef760969d232d67609b"
+    },
+    {
+      "path": "src/components/a11y/LiveAnnouncer.tsx",
+      "mode": "100644",
+      "size": 3362,
+      "sha": "1548555fe7b5ce8dbc7d00bc51b324a1d4e9fc97"
+    },
+    {
+      "path": "src/components/ui/ProgressBar.tsx",
+      "mode": "100644",
+      "size": 1546,
+      "sha": "61d56a9fe8f55eaff17837d08bcc0de231926928"
+    },
+    {
+      "path": "tests/browser/interface/liveAnnouncerLogic.test.ts",
+      "mode": "100644",
+      "size": 4062,
+      "sha": "decdd01966e2d23bb2b96b7e720667c558512df9"
+    },
+    {
+      "path": "src/core/interface/liveAnnouncerLogic.ts",
+      "mode": "100644",
+      "size": 4564,
+      "sha": "8359267eea77d912ca80b1e8199310ced951a265"
+    },
+    {
+      "path": "src/engines/moe/routerCalibration.ts",
+      "mode": "100644",
+      "size": 34837,
+      "sha": "4a6d559819c2fc84412d07eb377ba9ed7b9dbfc8"
+    },
+    {
+      "path": "tests/browser/moe/routerCalibration.test.ts",
+      "mode": "100644",
+      "size": 40273,
+      "sha": "c059a3ce85e0fd1d728786ed1d4b8b64375b5fc0"
+    },
+    {
+      "path": ".github/workflows/release-freshness.yml",
+      "mode": "100644",
+      "size": 5588,
+      "sha": "300511947a260522289fada64fd84198f752ef70"
+    },
+    {
+      "path": "scripts/release-freshness-git.sh",
+      "mode": "100644",
+      "size": 315,
+      "sha": "03d09aebea49898548ed7d5ff9dac2709a2afce4"
+    },
+    {
+      "path": "scripts/test-release-freshness-git.sh",
+      "mode": "100644",
+      "size": 1680,
+      "sha": "b9e0e1eb0f4acf1ece08db9fe6d8ce26a0f9b211"
+    },
+    {
+      "path": "tests/browser/visualization/neuronPagePresentation.test.ts",
+      "mode": "100644",
+      "size": 5466,
+      "sha": "82d8a7fb2df534d264955e10cbde2e4fb8db91d9"
+    },
+    {
+      "path": ".github/workflows/ubuntu-arm64.yml",
+      "mode": "100644",
+      "size": 3666,
+      "sha": "8faf3f1afed83830876eb7fab8dc277141af9ee9"
+    },
+    {
+      "path": "scripts/css-bundle-budget.mjs",
+      "mode": "100644",
+      "size": 1174,
+      "sha": "74a5e4e051167f70f692c63b647d46726d7d0644"
+    },
+    {
+      "path": "tests/browser/integration/cssBundleBudget.test.ts",
+      "mode": "100644",
+      "size": 1684,
+      "sha": "50946bfaedda7049e4663dd75fd355442993a54d"
+    },
+    {
+      "path": "docs/FIRST-INSPECTION.md",
+      "mode": "100644",
+      "size": 4006,
+      "sha": "d75d304124368b7eefd197b8c94402d340d9031f"
+    },
+    {
+      "path": "src/components/spatial/labelAtlas3D.ts",
+      "mode": "100644",
+      "size": 14677,
+      "sha": "fb7dbf2b44fa47815967ce4de9a96a99143a41c7"
+    },
+    {
+      "path": "tests/browser/visualization/binary3DBatchingLod.test.ts",
+      "mode": "100644",
+      "size": 11199,
+      "sha": "4d23e578205b95f4d0747e334e06dd93d3f0abb6"
+    },
+    {
+      "path": "src/core/interface/studioNavigationKeys.ts",
+      "mode": "100644",
+      "size": 464,
+      "sha": "991baa891f688d82356d8225a7bc59ebb52f1555"
+    },
+    {
+      "path": "tests/browser/interface/studioNavigationKeys.test.ts",
+      "mode": "100644",
+      "size": 1895,
+      "sha": "c6ea191c19334cea821a828da93d8c84dbb5ff1f"
+    },
+    {
+      "path": ".github/workflows/stage-preview.yml",
+      "mode": "100644",
+      "size": 3666,
+      "sha": "af855c637cfeb31a663fdf06efefd9a0f0b375bb"
+    },
+    {
+      "path": "scripts/build-offline.mjs",
+      "mode": "100644",
+      "size": 1774,
+      "sha": "54ff70dc7270b6a5a6ec0eb12a51cb621aa1fa8a"
+    },
+    {
+      "path": "scripts/check-explore.py",
+      "mode": "100644",
+      "size": 7591,
+      "sha": "2b679e9dd0b1497742e80af10e2ae6fccf54285f"
+    },
+    {
+      "path": "src/components/shell/Explore.tsx",
+      "mode": "100644",
+      "size": 25053,
+      "sha": "7991bbf5ed697dc82535f4605ec2870af5eecf5a"
+    },
+    {
+      "path": "src/components/inspection/WeightMap.tsx",
+      "mode": "100644",
+      "size": 8146,
+      "sha": "750fc65048aacb5ea902c8597aff3118f84d0d6f"
+    },
+    {
+      "path": "src/components/shell/explore.css",
+      "mode": "100644",
+      "size": 14147,
+      "sha": "9c2805c1a78777b13ea55004870f44bae9b4094d"
+    },
+    {
+      "path": "REFERENCE.md",
+      "mode": "100644",
+      "size": 31603,
+      "sha": "17d325494f87610b88b98d45b402bc5218e874c3"
+    },
+    {
+      "path": "docs/SITE.md",
+      "mode": "100644",
+      "size": 2303,
+      "sha": "23e5b8a745038dfe00d2f32b9858b829ddabe37f"
+    },
+    {
+      "path": "docs/weightlab-demo.png",
+      "mode": "100644",
+      "size": 279817,
+      "sha": "376c23c909917303b7f50912c095ccd276014cb6"
+    },
+    {
+      "path": "scripts/build-site.mjs",
+      "mode": "100644",
+      "size": 2385,
+      "sha": "a332795f37ed982dfe6a6aac9bdb07c0eda9e5ac"
+    },
+    {
+      "path": "scripts/check-site.py",
+      "mode": "100644",
+      "size": 2176,
+      "sha": "2d98302ef0861becbcd94d9aee3e1d559338d6c9"
+    },
+    {
+      "path": "site/demo.js",
+      "mode": "100644",
+      "size": 5301,
+      "sha": "5b89179de5016f8a12e71fce645b8330692b4246"
+    },
+    {
+      "path": "site/index.html",
+      "mode": "100644",
+      "size": 8055,
+      "sha": "9d22b5a1cf0f94fb0fb10572a787e13419269777"
+    },
+    {
+      "path": "site/logo.svg",
+      "mode": "100644",
+      "size": 298,
+      "sha": "b760e4eb91a027f98f633acb02be141bfd25cea9"
+    },
+    {
+      "path": "site/styles.css",
+      "mode": "100644",
+      "size": 8073,
+      "sha": "ebe285c8ce073da10ee4c57d81e4ddb62d5342ae"
+    },
+    {
+      "path": "src/components/inspection/WeightTools.tsx",
+      "mode": "100644",
+      "size": 4859,
+      "sha": "0429bcc098a56308168dce223a1e951676fdd2a2"
+    },
+    {
+      "path": "tests/browser/storage/wideWeights.test.ts",
+      "mode": "100644",
+      "size": 1745,
+      "sha": "d7feb78893209260602d0878bdd8a835a4570d14"
+    },
+    {
+      "path": "docs/QWEN.md",
+      "mode": "100644",
+      "size": 1665,
+      "sha": "1332eea9de9b123abf7899f19b43a9ed37fa1ebc"
+    },
+    {
+      "path": "src/data/Qwen2.5-0.5B-excerpt.safetensors",
+      "mode": "100644",
+      "size": 25120,
+      "sha": "a2f82d984a6643c65a2c6a565efad104863f48ff"
+    },
+    {
+      "path": "tests/browser/formats/qwenWeights.test.ts",
+      "mode": "100644",
+      "size": 1185,
+      "sha": "043b0513ee1c59d5936b697d1615ab92a251d309"
+    },
+    {
+      "path": "src/data/qwenWeights.ts",
+      "mode": "100644",
+      "size": 850,
+      "sha": "a25624bd63dfeea94abe9925d911a2aa822831c9"
+    },
+    {
+      "path": "tests/browser/fixtures/testModelFixtures.ts",
+      "mode": "100644",
+      "size": 42453,
+      "sha": "1699a6bf5bc3dec8818f874f1cf40cd6070803cf"
+    },
+    {
+      "path": "studio-native/packaging/ICU-79.1-LICENSE.txt",
+      "mode": "100644",
+      "size": 27718,
+      "sha": "fec99457b941a38283b6b2f6e128470182c73dc0"
+    },
+    {
+      "path": "studio-native/tests/prepare-controls.sh",
+      "mode": "100644",
+      "size": 497,
+      "sha": "d49d649649a238e4a57b92a1c9d230b8f6141ce2"
+    },
+    {
+      "path": "docs/EXPERT-TRANSLATION.md",
+      "mode": "100644",
+      "size": 9973,
+      "sha": "d4c8cca893ca703b4df37e98fb61d5095d1b21ee"
+    },
+    {
+      "path": "pyproject.toml",
+      "mode": "100644",
+      "size": 594,
+      "sha": "e9454ece623f4a401a4645eb4736b85800fb4161"
+    },
+    {
+      "path": "scripts/test_expert_translation.py",
+      "mode": "100644",
+      "size": 7491,
+      "sha": "fc4a9ef86f4f9b809b2bdbbe4feb1f5b6294c81d"
+    },
+    {
+      "path": "src/components/experts/ExpertTranslation.tsx",
+      "mode": "100644",
+      "size": 14160,
+      "sha": "330f71599e9d99a6f0dcf38d30312895ad3c0829"
+    },
+    {
+      "path": "tests/browser/experts/expertPatch.test.ts",
+      "mode": "100644",
+      "size": 1575,
+      "sha": "952039eb754a926d7167a4acfa32d33d632157fb"
+    },
+    {
+      "path": "src/engines/translation/expertPatch.ts",
+      "mode": "100644",
+      "size": 9803,
+      "sha": "bb4c67d36c223de17713d177d1157245a9ec2456"
+    },
+    {
+      "path": "src/server/translationServer.ts",
+      "mode": "100644",
+      "size": 5135,
+      "sha": "ab81ef294b8febf58ffeeb232ba9f3d46c3cf8c8"
+    },
+    {
+      "path": "studio-native/src/views/app/expert-translation.inc",
+      "mode": "100644",
+      "size": 10484,
+      "sha": "62a365c6e1b98a795e5a1260b1037dbdfc735e81"
     },
     {
       "path": "weightlab_translation/__init__.py",
@@ -16487,8 +15144,8 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 7992,
-      "sha": "2d405521916be6401a786cb8499656443cc2932b"
+      "size": 9621,
+      "sha": "d223b4a7e7916e14121d6ebf8dc9efc1fe020e82"
     },
     {
       "path": "weightlab_translation/artifacts.py",
@@ -16497,52 +15154,16 @@
       "sha": "84d405cc4aa121dacdacc2f9b4a83010eeaab82e"
     },
     {
-      "path": "weightlab_translation/benchmark.py",
-      "mode": "100644",
-      "size": 3708,
-      "sha": "55b6e15dbf50e839566a6c679c1662f912a5ee9a"
-    },
-    {
       "path": "weightlab_translation/evidence.py",
       "mode": "100644",
-      "size": 6586,
-      "sha": "cd62a44164dc8f58431b877f203410d9357182b8"
-    },
-    {
-      "path": "weightlab_translation/expert_zero.py",
-      "mode": "100644",
-      "size": 12544,
-      "sha": "fe5c0d86e8cbba21cea1d5519f1c9205abca5e2d"
-    },
-    {
-      "path": "weightlab_translation/factuality.py",
-      "mode": "100644",
-      "size": 11854,
-      "sha": "92b59310ce56b62bfc739464450721c97393cd30"
+      "size": 6750,
+      "sha": "f305ebfe325888a2535bafc87aa6467d9ea65e85"
     },
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8396,
-      "sha": "c8cc452279353ea913673b07b5cc668751e8854c"
-    },
-    {
-      "path": "weightlab_translation/implant.py",
-      "mode": "100644",
-      "size": 2767,
-      "sha": "e0d5ef147d9093c994841fad361158bb361c5562"
-    },
-    {
-      "path": "weightlab_translation/inkling.py",
-      "mode": "100644",
-      "size": 2978,
-      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
-    },
-    {
-      "path": "weightlab_translation/probe.py",
-      "mode": "100644",
-      "size": 6621,
-      "sha": "ffb4c6a8d2f26fcd15ae7a5b3904b6262b6de0ca"
+      "size": 8587,
+      "sha": "b27040802c9b096c970a1903001ea0ca5ad0bf09"
     },
     {
       "path": "weightlab_translation/quant.py",
@@ -16551,490 +15172,328 @@
       "sha": "3490b9898498d49d951c9fb7bbd1644cef373d32"
     },
     {
-      "path": "weightlab_translation/selection.py",
-      "mode": "100644",
-      "size": 3025,
-      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
-    },
-    {
-      "path": "weightlab_translation/simulation.py",
-      "mode": "100644",
-      "size": 15786,
-      "sha": "e009fadde7675939828dfe31919e667fc28e4382"
-    },
-    {
       "path": "weightlab_translation/storage.py",
       "mode": "100644",
       "size": 14222,
       "sha": "0e01dbae19ec42f94fd9bd5754e707882c92f129"
     },
     {
+      "path": "docs/SIMULATION.md",
+      "mode": "100644",
+      "size": 9575,
+      "sha": "7dbb4adc62c49025ef751cc03e2a0b5eb9429622"
+    },
+    {
+      "path": "scripts/test_simulation.py",
+      "mode": "100644",
+      "size": 8392,
+      "sha": "3feb4cc3531e030c658267088feb04751ba6b2f2"
+    },
+    {
+      "path": "src/components/experts/SimulationPanel.tsx",
+      "mode": "100644",
+      "size": 6603,
+      "sha": "d1b326a375710a26bec57300cae4053fec6a056e"
+    },
+    {
+      "path": "weightlab_translation/benchmark.py",
+      "mode": "100644",
+      "size": 5548,
+      "sha": "d55cfb5341db0cac48630186ba1162e33872399b"
+    },
+    {
+      "path": "weightlab_translation/implant.py",
+      "mode": "100644",
+      "size": 2767,
+      "sha": "e0d5ef147d9093c994841fad361158bb361c5562"
+    },
+    {
+      "path": "weightlab_translation/probe.py",
+      "mode": "100644",
+      "size": 6817,
+      "sha": "90f5083d13b3d86dd793450a46e1ae8a8e65e465"
+    },
+    {
+      "path": "weightlab_translation/simulation.py",
+      "mode": "100644",
+      "size": 20376,
+      "sha": "e57a9a8f0a617f71f2e4e4fb07e5da529ac11095"
+    },
+    {
+      "path": "docs/EXPERT-ZERO.md",
+      "mode": "100644",
+      "size": 13245,
+      "sha": "5b6366cf67ccbb6525588ea7b4643548b4322b21"
+    },
+    {
+      "path": "scripts/test_expert_zero.py",
+      "mode": "100644",
+      "size": 6012,
+      "sha": "cd87db42be1627757417358e87982f1a07175c9e"
+    },
+    {
+      "path": "src/components/experts/ExpertZero.tsx",
+      "mode": "100644",
+      "size": 10075,
+      "sha": "2708045623adefd7cfd19979b6a02d0007fe4771"
+    },
+    {
+      "path": "src/data/expert-zero/deepseek.json",
+      "mode": "100644",
+      "size": 5491,
+      "sha": "62b25841804f25c751821bb9f69ddad9c918b0d3"
+    },
+    {
+      "path": "src/data/expert-zero/kimi.json",
+      "mode": "100644",
+      "size": 5504,
+      "sha": "06522cc461b1472b2633a324d2f9a2963c18c939"
+    },
+    {
+      "path": "src/data/expert-zero/slot0.json",
+      "mode": "100644",
+      "size": 3961,
+      "sha": "2c69d50f07b01a56225afadd47520d0df279d5dd"
+    },
+    {
+      "path": "weightlab_translation/expert_zero.py",
+      "mode": "100644",
+      "size": 13260,
+      "sha": "bf02ea0f2cc1e32366337ce4168ef2c7249388b4"
+    },
+    {
+      "path": "weightlab_translation/selection.py",
+      "mode": "100644",
+      "size": 3025,
+      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
+    },
+    {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 4636,
-      "sha": "49bc04b03cd81393605dee100692d0f8319e12ad"
+      "size": 4956,
+      "sha": "9b470052826a84d140de6124b37649235d4cceb3"
     },
     {
-      "path": "weightsmith/.env.example",
+      "path": ".github/workflows/streamed-evaluation.yml",
       "mode": "100644",
-      "size": 445,
-      "sha": "7a550fe79a56f6953f6afc76b0a10864d8956e25",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2022,
+      "sha": "a7acdab0856ec19f03a439256f804e7d4897fd8d"
     },
     {
-      "path": "weightsmith/.gitignore",
+      "path": "docs/WEIGHT-SPACE.md",
       "mode": "100644",
-      "size": 73,
-      "sha": "5a86d2a8aeff6b6a27008e3e5f15000b27897f78",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5944,
+      "sha": "ddc75d950fb50b1af47125ca0329a7b904088825"
     },
     {
-      "path": "weightsmith/bun.lock",
+      "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 69932,
-      "sha": "13bb8ed9f8dddb561dfc1c31e4e08026742717e1",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 13838,
+      "sha": "c098af9b056563d9969cb342ae35ec8fde502796"
     },
     {
-      "path": "weightsmith/Development.md",
+      "path": "scripts/test_factuality.py",
       "mode": "100644",
-      "size": 50919,
-      "sha": "398da6fd96579f9056ab940ec0d43b014f1b743d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2564,
+      "sha": "9d2ebc2e67538a0dd1e7fe8f60258a72da2dac06"
     },
     {
-      "path": "weightsmith/index.html",
+      "path": "src/components/experts/FactualityInspector.tsx",
       "mode": "100644",
-      "size": 1400,
-      "sha": "a811df0a604a7a4d56d35bf43950ab187fa9674f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 11934,
+      "sha": "47afcf9ffda34ad4a9a640d2aa48d10cdf909834"
     },
     {
-      "path": "weightsmith/metadata.json",
+      "path": "src/data/expert-zero/inkling.json",
       "mode": "100644",
-      "size": 444,
-      "sha": "baebf5c8a66ff2fc816e6ec14383cf943ae61728",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5821,
+      "sha": "9ab972c5468bbbc53ac44e01e17482f03c59ace1"
     },
     {
-      "path": "weightsmith/MoE_Arch_Standardization.md",
+      "path": "src/data/expert-zero/qwen4.json",
       "mode": "100644",
-      "size": 18910,
-      "sha": "e27dd172594a211fac3329c519e36d6d241188e6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5682,
+      "sha": "a05419da10697a8546acf7e21307967b607e29c6"
     },
     {
-      "path": "weightsmith/package.json",
+      "path": "tests/browser/integration/factuality.test.ts",
       "mode": "100644",
-      "size": 944,
-      "sha": "a569676c2e647a5d9ac8bd47e95b09e98fc8e85b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2628,
+      "sha": "65c2df6e64daa424b038516292540d52e1c0b387"
     },
     {
-      "path": "weightsmith/Progress.md",
+      "path": "src/engines/factuality.ts",
       "mode": "100644",
-      "size": 45742,
-      "sha": "b45f39b49ae9ba96edf635a0951348e5d4efcd98",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 6381,
+      "sha": "52a21ed1146a3cb792f6248f87ae9f68edb34b93"
     },
     {
-      "path": "weightsmith/public/assets/aistudio/weightlab_master_plan_6569df18.md",
+      "path": "src/data/qwen-factuality.json",
       "mode": "100644",
-      "size": 41024,
-      "sha": "b6ffc761cd19d01d50b2c817573458a9fc877377",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 11005,
+      "sha": "b643a0ac655ad0c3ae69da38c1d4a490842b1b3a"
     },
     {
-      "path": "weightsmith/schemas/moex.schema.json",
+      "path": "weightlab_translation/factuality.py",
       "mode": "100644",
-      "size": 11906,
-      "sha": "fae34583a7b2b021d7846d4631f64df22267042e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 12805,
+      "sha": "c3ac38aa010265f66980788747512465e90c74f0"
     },
     {
-      "path": "weightsmith/src/App.tsx",
+      "path": "weightlab_translation/inkling.py",
       "mode": "100644",
-      "size": 22496,
-      "sha": "10a383d716f72e55b512923b0b63f7537b03f297",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2978,
+      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
     },
     {
-      "path": "weightsmith/src/components/AblationWorkspace.tsx",
+      "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 12846,
-      "sha": "46c68b35fdc6003d2f08e320d20f30be1a735db6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 10698,
+      "sha": "4c75c2803164b951526b6dfed3d3a38322ac03dc"
     },
     {
-      "path": "weightsmith/src/components/ArchitectureGraph.tsx",
+      "path": "tests/browser/formats/precision.test.ts",
       "mode": "100644",
-      "size": 9926,
-      "sha": "076f979b5aa7228f32b371e5331b2625b69f8729",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 12220,
+      "sha": "e4f8e81ed0d02dd2776e1885b1b6efea162f22dc"
     },
     {
-      "path": "weightsmith/src/components/ComparativeExpertProfileView.tsx",
+      "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 46232,
-      "sha": "46719d9e722a8e720ff1e43a9ad2db902c48784e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 3158,
+      "sha": "414bbe4f98afde2c5828883bbf28026e2bc545a9"
     },
     {
-      "path": "weightsmith/src/components/DiffMergeWorkspace.tsx",
+      "path": "docs/EXPERT-MAP.md",
       "mode": "100644",
-      "size": 12515,
-      "sha": "5df4e3a6513914ed7241267f947f095b541cfb9b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5362,
+      "sha": "1e9cb3f7b92835d76a56a0359ce5a2f8176d0a06"
     },
     {
-      "path": "weightsmith/src/components/DistributionView.tsx",
+      "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 9025,
-      "sha": "6fc2d338932e3dc78f257b1a67f1049b21ae630e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 8020,
+      "sha": "a7086e5389bcf7e50b75e89cd4b2dc94e457a6ee"
     },
     {
-      "path": "weightsmith/src/components/ExportVerifyModal.tsx",
+      "path": "src/components/experts/ExpertMapPanel.tsx",
       "mode": "100644",
-      "size": 26533,
-      "sha": "d77d59fa46446d7607358c3a1804499eb5b6609d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5825,
+      "sha": "2f3747306bf7a8f9844880630568998ea8d46094"
     },
     {
-      "path": "weightsmith/src/components/GradientsWorkspace.tsx",
+      "path": "src/data/expert-maps/olmoe.json",
       "mode": "100644",
-      "size": 16725,
-      "sha": "26be6b85190a73bb6ddcc62170c576b31c783ab5",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 6801,
+      "sha": "916727c38786fd43d568095ea58cbb57ac209b1f"
     },
     {
-      "path": "weightsmith/src/components/HeatmapCanvas.tsx",
+      "path": "src/data/expert-maps/qwen4.json",
       "mode": "100644",
-      "size": 14232,
-      "sha": "40646bb8852884fab80ed2de4a067923b0b3516d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 5820,
+      "sha": "4f2f206dbae99b42babf9814b40f12880aec43ee"
     },
     {
-      "path": "weightsmith/src/components/KLLayerTrendChart.tsx",
+      "path": "src/data/expert-zero/channel-mix.json",
       "mode": "100644",
-      "size": 9655,
-      "sha": "9c1fa18fe605cf958cb67abb9690f3b22140f1ea",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 8548,
+      "sha": "0ffcdef31bd2858e0c56bd221fafb7641333183e"
     },
     {
-      "path": "weightsmith/src/components/LayerAlignmentMapView.tsx",
+      "path": "src/engines/experts/expertMap.ts",
       "mode": "100644",
-      "size": 38205,
-      "sha": "3d8acc940da5144454aa071fb3ab0892202fa156",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4758,
+      "sha": "c10bb7f084d78ed4cc6ef29517f5b5552f691e0f"
     },
     {
-      "path": "weightsmith/src/components/LeftExplorer.tsx",
+      "path": "src/engines/neural/calibration.ts",
       "mode": "100644",
-      "size": 18935,
-      "sha": "f6bab02e7baed9a72d9e637f79ab65c6d70657db",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4579,
+      "sha": "ec536818f344bfdb297ccc92169051353e1848c5"
     },
     {
-      "path": "weightsmith/src/components/MetadataLedgerWorkspace.tsx",
+      "path": "src/engines/neural/routeAdvice.ts",
       "mode": "100644",
-      "size": 17004,
-      "sha": "1498d4ea390e3eeb4da5f7dc7851214cdb06d895",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4668,
+      "sha": "5169a2824505437b47e3f1444a03c8ef75856be6"
     },
     {
-      "path": "weightsmith/src/components/MoEExpertEvaluatorPanel.tsx",
+      "path": "tests/browser/integration/expertMap.test.ts",
       "mode": "100644",
-      "size": 69107,
-      "sha": "2ae735978d90cf7ea98104edac8723f6fdf8f913",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 1322,
+      "sha": "45ab4a9f3df47f93ff501ab5af5cfae7b2053f9c"
     },
     {
-      "path": "weightsmith/src/components/MoEStrategyPanel.tsx",
+      "path": "tests/browser/integration/neural.test.ts",
       "mode": "100644",
-      "size": 35270,
-      "sha": "95c5f03b59c4c19205e00bad8a67e46ab55027ae",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4269,
+      "sha": "f125321a8833180bdbf66858caa0b6095174408c"
     },
     {
-      "path": "weightsmith/src/components/MoEWorkspace.tsx",
+      "path": "tests/fixtures/qwen4-prefix.f32",
       "mode": "100644",
-      "size": 103688,
-      "sha": "4d0e255f41d85211855bddc9855ddd3f241321b4",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 33024,
+      "sha": "48cc552f3d5e0539187d00c6ee5bb2a296caec08"
     },
     {
-      "path": "weightsmith/src/components/MoEXExtractorPanel.tsx",
+      "path": "tests/fixtures/qwen4-routes.json",
       "mode": "100644",
-      "size": 40868,
-      "sha": "e2b07c91903ca95d62fc4641ba533a838de59ee2",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 8540,
+      "sha": "09630d399cf79ff253b8dce961559ffd0269a8df"
     },
     {
-      "path": "weightsmith/src/components/NumericGrid.tsx",
+      "path": "tests/fixtures/qwen4-sensitivity.json",
       "mode": "100644",
-      "size": 8398,
-      "sha": "f27ccd8504ee85d7187f3635c118da1f4bf757d2",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 6077,
+      "sha": "cdb43973a6db57fae1c42251caf935f0ee63e162"
     },
     {
-      "path": "weightsmith/src/components/ProjectDocsViewer.tsx",
+      "path": "weightlab_translation/atlas.py",
       "mode": "100644",
-      "size": 10118,
-      "sha": "262c9663d8631cd9e689fe95089006d67b596fdf",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 9202,
+      "sha": "ba85e082a963ca9c98a5641af76d9891c83010a7"
     },
     {
-      "path": "weightsmith/src/components/RightInspector.tsx",
+      "path": "weightlab_translation/channel_fusion.py",
       "mode": "100644",
-      "size": 38279,
-      "sha": "d3ba3bb71327d980d869963e3d2bae5d66c7b7b1",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4548,
+      "sha": "d4106046ef2b0aea9fa0ce3fb19304cc5fc784fd"
     },
     {
-      "path": "weightsmith/src/components/Scene3DHeightmap.tsx",
+      "path": "weightlab_translation/identification.py",
       "mode": "100644",
-      "size": 21687,
-      "sha": "ec5aa2138ebf6cdbaece823041705da91ca79a3f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 7139,
+      "sha": "02f6e1dda59bd085d71dedbea9f850330e73d5a8"
     },
     {
-      "path": "weightsmith/src/components/Scene3DModel.tsx",
+      "path": "weightlab_translation/neural.py",
       "mode": "100644",
-      "size": 46464,
-      "sha": "ef686968d6c58516ef52048a5de20c2c9a7e3e80",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4488,
+      "sha": "8ed9f5b8b1728a948aacd36a75f9127fd4370adb"
     },
     {
-      "path": "weightsmith/src/components/Scene3DMoE.tsx",
+      "path": "weightlab_translation/refinement.py",
       "mode": "100644",
-      "size": 35973,
-      "sha": "1c277bb52981ec344bc1cc3e42e7aa1874b38f5e",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2164,
+      "sha": "6646562ee2c73ee01687188bbc58b6a9914315f3"
     },
     {
-      "path": "weightsmith/src/components/Scene3DNeurons.tsx",
+      "path": "weightlab_translation/sensitivity.py",
       "mode": "100644",
-      "size": 64183,
-      "sha": "3ab28a69f90d0ff17bc9a98b65575104457e2956",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 1669,
+      "sha": "3da1a012920a86cf9b3d716a9791f3527f784604"
     },
     {
-      "path": "weightsmith/src/components/Scene3DTensorEditor.tsx",
+      "path": "src/core/interface/studioUiState.ts",
       "mode": "100644",
-      "size": 39655,
-      "sha": "60d17c9c134c6ff7a9fa1a2d1cd3a8d926274d6d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 2439,
+      "sha": "e9506297896989e0484d678aac8d3ea5271c7f87"
     },
     {
-      "path": "weightsmith/src/components/TopBar.tsx",
+      "path": "tests/browser/interface/studioUiState.test.ts",
       "mode": "100644",
-      "size": 2950,
-      "sha": "b16fca56b13a5a23cd9ffd3245fcf346254dfa0d",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/binary3DLayout.ts",
-      "mode": "100644",
-      "size": 53376,
-      "sha": "61be19f0bb417d9b5d8d52226b2a7308e5e7a9f3",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/codecs.test.ts",
-      "mode": "100644",
-      "size": 53140,
-      "sha": "7259c4c45d6c3dd724247d005efa9b0aef14de29",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/colormaps.ts",
-      "mode": "100644",
-      "size": 2836,
-      "sha": "96b303803717f32fb2a55efc1a1430550efa25ec",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/demoModels.ts",
-      "mode": "100644",
-      "size": 37365,
-      "sha": "ff98e367d2a51ea1b294191b1722658239af409f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertEvaluator.test.ts",
-      "mode": "100644",
-      "size": 14128,
-      "sha": "076818c46f8e67ce15ad38383f281e1d6b3e8f73",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertEvaluator.ts",
-      "mode": "100644",
-      "size": 86944,
-      "sha": "ff291f4211d358c09467787175e9af906f04331c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertProfile.test.ts",
-      "mode": "100644",
-      "size": 5773,
-      "sha": "a7e0cf295a32609f9cd5ebcb222aaaea369eb5fb",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertProfile.ts",
-      "mode": "100644",
-      "size": 29291,
-      "sha": "9f3837775948e0bd4db158e7de619ddd9c448978",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertStrategy.test.ts",
-      "mode": "100644",
-      "size": 7090,
-      "sha": "d3b605b76718ae3a784068716795dd1b3c12639b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/expertStrategy.ts",
-      "mode": "100644",
-      "size": 36628,
-      "sha": "5af1dd445a14bc6202cd0065473ff339de63d335",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/formatsCodec.ts",
-      "mode": "100644",
-      "size": 37778,
-      "sha": "7c6184d06c8bc6c4221f6da2c6376103d454ba75",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/ggufCodec.ts",
-      "mode": "100644",
-      "size": 26646,
-      "sha": "f0974b689bcd36792f0cd30b9b9694e571b86045",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/meshExport.ts",
-      "mode": "100644",
-      "size": 4822,
-      "sha": "04810361f67a290b6d4ee85f17aa2d9483e29370",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/moeEngine.test.ts",
-      "mode": "100644",
-      "size": 16903,
-      "sha": "5448dccce5b817ad54917237939eb8969f2a4acb",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/moeEngine.ts",
-      "mode": "100644",
-      "size": 82035,
-      "sha": "d9eda9dcffd234fa4f0bd287fef71fea0a0b7885",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/moexCodec.test.ts",
-      "mode": "100644",
-      "size": 12403,
-      "sha": "106ab6bf9265e0b213e79588e46acca432c3dd1b",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/moexCodec.ts",
-      "mode": "100644",
-      "size": 70798,
-      "sha": "702798c7a1f85775b8e570a505ebce928f86d14f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/neuron3DLayout.ts",
-      "mode": "100644",
-      "size": 58191,
-      "sha": "fab9f5aaf0884ecf492828413c10042ff0f50346",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/quantCodecs.ts",
-      "mode": "100644",
-      "size": 56628,
-      "sha": "c6dde104f8241d095ff8958c10103ba4fa56da02",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/shape3D.ts",
-      "mode": "100644",
-      "size": 5081,
-      "sha": "88824e7b29fbba971adfd4a87acb2ea8aa20aef6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/tensorEditor3DLayout.ts",
-      "mode": "100644",
-      "size": 23898,
-      "sha": "6abd170af0ebf8b93954d7a9ac5824a568ac1f84",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/types.ts",
-      "mode": "100644",
-      "size": 22814,
-      "sha": "a28a4bc738fc53160cab6c60a0f8cbe24d6042ee",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/weightMath.ts",
-      "mode": "100644",
-      "size": 30807,
-      "sha": "b898d4e4e584ce42c0adbb658dc9a34edb3d63c2",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/core/wmapCodec.ts",
-      "mode": "100644",
-      "size": 25522,
-      "sha": "78fff63d959d93d8eb50071c5a310d71e0648ac6",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/index.css",
-      "mode": "100644",
-      "size": 1253,
-      "sha": "855968daccd8c8bfe3d5e55aedce93fad279d044",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/main.tsx",
-      "mode": "100644",
-      "size": 159,
-      "sha": "c1d9f920661cb84283eeabccd6ac72fe4233460c",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/src/state/useWeightLabStore.ts",
-      "mode": "100644",
-      "size": 125188,
-      "sha": "df4b30792df56cacd12f40f52ea655c8ced66011",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/tsconfig.json",
-      "mode": "100644",
-      "size": 561,
-      "sha": "fca23493e5d16909e0185dde78d031c7edc0180f",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
-    },
-    {
-      "path": "weightsmith/vite.config.ts",
-      "mode": "100644",
-      "size": 1476,
-      "sha": "8f86cd019c906ed42545641bd8d1fd7761a76278",
-      "origin": "Lift durable Studio navigation and panel UI state into useWeightLabStore"
+      "size": 4282,
+      "sha": "9fb1f0bf6a996fe573c5c797f5c799eaed30c7fd"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

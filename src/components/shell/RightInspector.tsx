@@ -148,21 +148,12 @@ export const RightInspector: React.FC<{ store: WeightLabStore; onInspect?: () =>
     if (bulkInvalidFields.length > 0) setBulkInvalidFields([]);
   };
 
-  const bulkFieldKey: Record<BulkInputField, keyof RightInspectorUiState> = {
-    factor: 'bulkFactor',
-    delta: 'bulkDelta',
-    clampMin: 'bulkClampMin',
-    clampMax: 'bulkClampMax',
-    pruneThresh: 'bulkPruneThresh',
-    prunePct: 'bulkPrunePct',
-    noiseSigma: 'bulkNoiseSigma',
-    noiseSeed: 'bulkNoiseSeed',
-    setVal: 'bulkSetVal',
-  };
+  const bulkKey = (field: BulkInputField) =>
+    `bulk${field[0].toUpperCase()}${field.slice(1)}` as keyof RightInspectorUiState;
 
   const bulkInputProps = (field: BulkInputField) => {
     const invalid = bulkInvalidFields.includes(field);
-    const key = bulkFieldKey[field];
+    const key = bulkKey(field);
     return {
       value: inspectorUi[key],
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +169,18 @@ export const RightInspector: React.FC<{ store: WeightLabStore; onInspect?: () =>
       }`,
     };
   };
+
+  const renderBulkField = (
+    label: string,
+    field: BulkInputField,
+    attrs?: { step?: string; min?: string; max?: string },
+    block = true
+  ) => (
+    <label className={block ? 'block text-[11px] font-mono space-y-1' : 'space-y-1'}>
+      <span className="text-[#94A3B8]">{label}</span>
+      <input type="number" {...attrs} {...bulkInputProps(field)} />
+    </label>
+  );
 
   const handleBulkApply = () => {
     if (wide) return;
@@ -744,60 +747,23 @@ export const RightInspector: React.FC<{ store: WeightLabStore; onInspect?: () =>
                 <option value="set">Set Constant Value</option>
               </select>
 
-              {bulkKind === 'scale' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Scale Factor</span>
-                  <input type="number" step="0.05" {...bulkInputProps('factor')} />
-                </label>
-              )}
-              {bulkKind === 'shift' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Additive Delta</span>
-                  <input type="number" step="0.005" {...bulkInputProps('delta')} />
-                </label>
-              )}
+              {bulkKind === 'scale' && renderBulkField('Scale Factor', 'factor', { step: '0.05' })}
+              {bulkKind === 'shift' && renderBulkField('Additive Delta', 'delta', { step: '0.005' })}
               {bulkKind === 'clamp' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Min</span>
-                    <input type="number" step="0.05" {...bulkInputProps('clampMin')} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Max</span>
-                    <input type="number" step="0.05" {...bulkInputProps('clampMax')} />
-                  </label>
+                  {renderBulkField('Min', 'clampMin', { step: '0.05' }, false)}
+                  {renderBulkField('Max', 'clampMax', { step: '0.05' }, false)}
                 </div>
               )}
-              {bulkKind === 'prune_threshold' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Threshold τ (zero if |w| &lt; τ)</span>
-                  <input type="number" step="0.01" min="0" {...bulkInputProps('pruneThresh')} />
-                </label>
-              )}
-              {bulkKind === 'prune_percent' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Sparsity Target (%)</span>
-                  <input type="number" min="1" max="99" {...bulkInputProps('prunePct')} />
-                </label>
-              )}
+              {bulkKind === 'prune_threshold' && renderBulkField('Threshold τ (zero if |w| < τ)', 'pruneThresh', { step: '0.01', min: '0' })}
+              {bulkKind === 'prune_percent' && renderBulkField('Sparsity Target (%)', 'prunePct', { min: '1', max: '99' })}
               {bulkKind === 'gaussian_noise' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Sigma (σ)</span>
-                    <input type="number" step="0.005" {...bulkInputProps('noiseSigma')} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">PRNG Seed</span>
-                    <input type="number" {...bulkInputProps('noiseSeed')} />
-                  </label>
+                  {renderBulkField('Sigma (σ)', 'noiseSigma', { step: '0.005' }, false)}
+                  {renderBulkField('PRNG Seed', 'noiseSeed', undefined, false)}
                 </div>
               )}
-              {bulkKind === 'set' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Constant Value</span>
-                  <input type="number" step="0.01" {...bulkInputProps('setVal')} />
-                </label>
-              )}
+              {bulkKind === 'set' && renderBulkField('Constant Value', 'setVal', { step: '0.01' })}
 
               {bulkError && (
                 <InlineAlert

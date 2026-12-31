@@ -165,7 +165,11 @@ def fit(source, raw, target, original, method, traces=None):
         weights["down"] += ridge(basis, y-basis @ weights["down"].T).T
         if method == "learn":
             weights = train_student(x, y, weights, target, original)
-    encoded = encode(target, original, weights)
+    if traces is not None and method == "learn":
+        from .refinement import refine
+        weights, encoded, report["refinement"] = refine(weights, x, y, target, original)
+    else:
+        encoded = encode(target, original, weights)
     actual = decode(target, encoded)
     report["projections"] = {}
     for k in ROLES:
