@@ -9,7 +9,7 @@ from weightlab_translation.factuality import calibrate, metrics, prepare, rank_c
 from weightlab_translation.inkling import layout
 from weightlab_translation.storage import coordinate
 
-ROOT = Path(__file__).resolve().parents[1]/"src/core"
+ROOT = Path(__file__).resolve().parents[1]/"src/data"
 
 
 class Trials(unittest.TestCase):
