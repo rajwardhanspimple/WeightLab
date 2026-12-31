@@ -59,6 +59,8 @@ def resolve(args):
         t, target_file = select(target, args.target_layer or 0, slot, args.target_dir)
     report = requirements(src, t)
     if not args.check and not args.prepare:
+        require(not args.expanded or (t["profile"] == "qwen4" and t["layer"] == 0 and not args.inputs),
+                "Expanded training requires the automatic Qwen4 prefix")
         if args.compare_refit:
             require(src["hidden"] >= t["hidden"] and src["inner"] >= t["inner"],
                     "The fast refit comparison needs a donor at least as wide as the receiver")
@@ -96,7 +98,7 @@ def build(args, folder, report, src, raw, t, old):
     if t["profile"] == "qwen4":
         inputs = args.inputs or folder/"inputs"
         if not args.inputs:
-            probe(manifest, inputs, 6144)
+            probe(manifest, inputs, 8192 if args.expanded else 6144, expanded=args.expanded)
         meta, x, gate = read_capture(inputs, manifest)
         split = meta["split"]
         report.update(kind=meta["kind"], captureSha256=sha(canonical(meta)))
@@ -155,12 +157,11 @@ def build(args, folder, report, src, raw, t, old):
             report["stabilized"] = expert_stats(base[split:], y, np.ones(len(y), bool))
             blocks.extend(expert_blocks(report["stabilized"]))
             if control:
-                from .channel_fusion import compare_control
+                from .channel_fusion import channel_blocks, compare_control
                 comparison = compare_control(control, x[split:], expected[split:], base[split:], y,
                                              np.ones(len(y), bool), t)
                 report["channelComparison"] = comparison
-                if comparison["candidate"]["error"] >= comparison["previous"]["error"]:
-                    blocks.append("channel mix did not improve held-out donor agreement")
+                blocks.extend(channel_blocks(comparison))
         compare_final(scores, accepted, y, expected[split:], blocks)
         report.update(blends=blends, blocks=blocks, status="blocked" if blocks else "experimental")
         if not blocks:
@@ -200,6 +201,7 @@ def options(argv):
     parser.add_argument("--baseline", help="Original slot saved in a .moepatch or .moeimplant")
     parser.add_argument("--inputs", help="Reuse a Qwen4 router capture")
     parser.add_argument("--traces", help="Matched forward traces for local receivers")
+    parser.add_argument("--expanded", action="store_true", help="Use 6144 Qwen4 training rows with the usual 2048 test rows")
     parser.add_argument("--steps", default=32, type=int)
     parser.add_argument("--skill", choices=SKILLS, default="reasoning", help="Label for later evaluation only")
     parser.add_argument("--search-blends", action="store_true", help="Rank six guarded blends on training rows only")

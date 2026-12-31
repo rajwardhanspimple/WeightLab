@@ -58,8 +58,9 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
         return
     low = rank_channels(receiver, inputs, routed)
     high = rank_channels(student, inputs, routed)[::-1]
-    scale = float(np.clip(incumbent["rmsRatio"], .75, 1.))
-    drift = min(.61, incumbent["relativeDrift"])-.012
+    # Reserve room for quantization and unseen traffic above the 0.70 RMS floor.
+    scale = min(.74, max(.73, incumbent["rmsRatio"]))
+    drift = min(.61, incumbent["relativeDrift"])-.042
     if drift <= 0:
         return
     for size in (width//8, width//4):
@@ -104,3 +105,21 @@ def compare_control(control, inputs, teacher, baseline, output, mask, target):
         return result
     return dict(channels=control["channels"], width=target["inner"], hits=int(mask.sum()),
                 previous=measures(prior), candidate=measures(output))
+
+
+def channel_blocks(comparison):
+    """A frozen mix must beat its control without spending extra routed drift."""
+    if not comparison:
+        return []
+    before, after = comparison["previous"], comparison["candidate"]
+    blocks = []
+    if after["error"] >= before["error"]:
+        blocks.append("channel mix did not improve held-out donor agreement")
+    if not comparison["hits"] or "routedError" not in after:
+        blocks.append("channel mix lacks routed comparison")
+    else:
+        if after["drift"] > before["drift"]:
+            blocks.append("channel mix increased held-out receiver drift")
+        if after["routedError"] > before["routedError"]:
+            blocks.append("channel mix increased held-out routed donor error")
+    return blocks
