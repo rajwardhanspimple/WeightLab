@@ -12747,8 +12747,8 @@
         {
           "path": "src/core/formats/formatsCodec.ts",
           "mode": "100644",
-          "size": 54439,
-          "sha": "a7d5b52a8330eeee7343bf5201c7f576bf4e9244"
+          "size": 55156,
+          "sha": "fd59464171b9fec7a3128dde6c5c3818401ff0d1"
         }
       ]
     },
@@ -15354,8 +15354,8 @@
     {
       "path": "tests/browser/formats/precision.test.ts",
       "mode": "100644",
-      "size": 11675,
-      "sha": "7c6c5bb2e04d888ee3f252ba9adbd54626992d88"
+      "size": 12220,
+      "sha": "e4f8e81ed0d02dd2776e1885b1b6efea162f22dc"
     },
     {
       "path": "tests/browser/integration/reportChecks.test.ts",

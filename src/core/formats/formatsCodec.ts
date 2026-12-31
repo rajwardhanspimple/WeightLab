@@ -671,7 +671,7 @@ function forEachInteger(field: ProtoField, accept: (n: bigint) => void) {
   }
 }
 
-function onnxPayload(fields: ProtoField[], type: number, size: number, name: string): Uint8Array {
+function onnxPayload(fields: ProtoField[], type: number, size: number, count: number, name: string): Uint8Array {
   const invalid = () => Error(`Invalid ONNX initializer payload for "${name}"`);
   if (fields.length === 1 && fields[0].tag === 9 && fields[0].bytes?.length === size) {
     return new Uint8Array(fields[0].bytes);
@@ -680,6 +680,24 @@ function onnxPayload(fields: ProtoField[], type: number, size: number, name: str
     type === 7 ? 7 : type === 12 || type === 13 ? 11 : 5;
   const width = Math.max(1, onnxWidth(type) / 8);
   const result = new Uint8Array(size);
+  // TensorProto keeps one six-bit code per int32_data entry. raw_data
+  // instead packs consecutive codes LSB first, including the partial last group.
+  if (type === 27 || type === 28) {
+    let index = 0;
+    for (const field of fields) {
+      if (field.tag !== 5) throw invalid();
+      forEachInteger(field, code => {
+        if (code > 63n || index >= count) throw invalid();
+        const bit = 6 * index++;
+        const byte = Math.floor(bit / 8);
+        const shifted = Number(code) << (bit % 8);
+        result[byte] |= shifted;
+        if (bit % 8 > 2) result[byte+1] |= shifted >>> 8;
+      });
+    }
+    if (index !== count) throw invalid();
+    return result;
+  }
   const view = new DataView(result.buffer);
   let cursor = 0;
   for (const field of fields) {
@@ -695,8 +713,8 @@ function onnxPayload(fields: ProtoField[], type: number, size: number, name: str
         if (cursor + width > size) throw invalid();
         if (width === 8) view.setBigUint64(cursor, bits, true);
         else {
-          // F16/BF16 and FP8 use the low bits of int32_data. Sub-byte
-          // types store one packed byte per integer, not one numeric value.
+          // F16/BF16 and FP8 use the low bits of int32_data. INT2 and INT4
+          // families store one packed byte per integer, not one numeric value.
           const value = tag === 5 ? Number(BigInt.asIntN(32,bits)) : Number(bits);
           const signed = type === 3 || type === 5 || type === 6;
           const limit = 2 ** (8 * width - (signed ? 1 : 0));
@@ -733,7 +751,7 @@ function decodeTensorProto(buf: Uint8Array, absOffset: number, extras: Map<strin
   const elementCount = checkedCount(shape);
   const byteLength = Math.ceil(elementCount * onnxWidth(type) / 8);
   if (byteLength > buf.byteLength * 8) throw Error(`Truncated ONNX initializer "${name}"`);
-  const rawBytes = onnxPayload(data,type,byteLength,name);
+  const rawBytes = onnxPayload(data,type,byteLength,elementCount,name);
   const payload = data[0]?.bytes ?? data[0]?.fixed32 ?? data[0]?.fixed64 ?? data[0]?.rawSlice;
   const byteOffset = absOffset + (payload ? payload.byteOffset - buf.byteOffset : 0);
   const {layerIndex, role, group} = inferTensorLayerAndRole(name);

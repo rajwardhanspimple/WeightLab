@@ -199,3 +199,15 @@ test('streaming verification catches changed edit bytes between the sampled ends
   rawBytes[70000]=123;
   assert.equal((await verify()).passed,true);
 });
+
+test('ONNX six-bit floats use one code per typed entry and contiguous little-endian raw bits', () => {
+  for (const type of [27,28]) {
+    const fields = [42,5,63,1,32,63,8];
+    const t = roundTrip(onnx(type,fields,[8,5]));
+    assert.equal(t.isRawOnly,true);
+    assert.deepEqual([...t.rawBytes!],[127,0,254,8]);
+    assert.throws(()=>parseONNX(onnx(type,[40,64]),'bad.onnx'));
+    // Counts 3 and 4 have the same packed size, but different typed lengths.
+    assert.throws(()=>parseONNX(onnx(type,[42,3,1,2,3],[8,4]),'short.onnx'));
+  }
+});
