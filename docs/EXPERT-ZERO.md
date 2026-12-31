@@ -4,7 +4,7 @@ Expert Zero trains a new routed expert with the receiver's dimensions. It learns
 
 ## See the comparison first
 
-[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) and choose **Translate expert → Expert Zero**. Select **Channel mix** for a direct comparison with a previous blend. **DeepSeek**, **Kimi**, **Inkling**, **Qwen4** and **Blocked slot** retain the original five runs. Switch the metric to compare activation scale, directional similarity and high-error inputs. The hosted and offline pages display reports and generate a command. Training runs locally on your CPU. No AI account or remote inference service is required.
+[Open WeightLab](https://rajwardhanspimple.github.io/WeightLab/WeightLab.html) and choose **Translate expert → Expert Zero**. Start with **Energy-ranked DeepSeek**. The **Earlier channel mix** illustrates a drift regression that now vetoes export. Expand **Full-model trial** to inspect a separate dense decoder experiment. **DeepSeek**, **Kimi**, **Inkling**, **Qwen4** and **Blocked slot** retain the original five runs. Switch the metric to compare activation scale, directional similarity and high-error inputs. The hosted and offline pages display reports and generate a command. Training runs locally on your CPU. No AI account or remote inference service is required.
 
 ## Train your first expert
 
@@ -32,7 +32,7 @@ expert-zero --source deepseek --layer 6 --expert 0 --slot 0 --out slot0
 
 The check inspects configurations, tensor headers, coordinates, format and sizes before requesting checkpoint payloads. Existing archives are read and verified. Training downloads the donor ranges (about 19 MiB for DeepSeek or 116 MiB for Kimi including shared adapters), one receiver slot, metadata and the [Qwen4 first-layer probe](SIMULATION.md). The probe reads additional prefix tensors. Allow several GiB of memory and free disk for local work. NumPy and BLAS versions can change rounding, especially near quantization boundaries. Exact source revisions, sample fingerprints and settings are in each report. Change `--steps` from 1 to 128 to adjust refinement time. The optional `--skill` only labels a later benchmark.
 
-Open **comparison.json** with **Open comparison**. All rows below use relative L2 error against the aligned donor response. Lower is closer. The donor compared with itself has zero error by definition.
+Open **comparison.json** with **Open comparison**. The five historical examples below predate energy ranking and use relative L2 error against the aligned donor response. Lower is closer. The donor compared with itself has zero error by definition.
 
 | Donor | Original Qwen4 | Expert Zero | Stabilized blend | Routed holdout hits | Decision |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -84,7 +84,7 @@ expert-zero --source selected/source.moex --target receiver.safetensors --target
 
 Between these commands use `selected/selection.json` as the report for [record_traces](EXPERT-TRANSLATION.md). Capture identical UTF-8 prefixes where both slots actually routed, at least 64 training and 32 independent holdout examples. Local receivers leave the router untouched. The engine validates IDs, shapes, hashes and the split. The operator is responsible for trace authenticity.
 
-The teacher evaluates every donor channel at its full native intermediate width. Without paired inputs, normalized pooling or its transpose maps receiver coordinates into the donor and back. Kimi uses its shared projections, norm and isolated unit routing mass. The pinned Inkling profile reads fused alternating gate and up rows and per-expert scales from NVFP4 layers 0–39, slots 0–383. It applies the clipped activation in floating point and does not emulate activation quantization. This is a proxy. Paired mode learns the output alignment on training inputs. Training-only RMS scaling matches the receiver's response level. All channels initialize the gate and up projections through normalized grouping and ridge fits. A second solve fits the down projection. Straight-through updates refine all three matrices through the receiver quantizer. The exported student is decoded again for measurement. Matching formats still requires numerical computation and re-encoding.
+The teacher evaluates every donor channel at its full native intermediate width. Without paired inputs, normalized pooling or its transpose maps receiver coordinates into the donor and back. Kimi uses its shared projections, norm and isolated unit routing mass. The pinned Inkling profile reads fused alternating gate and up rows and per-expert scales from NVFP4 layers 0–39, slots 0–383. It applies the clipped activation in floating point and does not emulate activation quantization. This is a proxy. Paired mode learns the output alignment on training inputs. Training-only RMS scaling matches the receiver's response level. For a narrower student, rank donor neurons using training activation energy times the squared norm of the down column. Keep intact gate and up pairs, then regress those projections on receiver activations. The output target still includes every donor neuron. Equal or wider students use the existing geometry map. A second solve fits the down projection. Straight-through updates refine all three matrices through the receiver quantizer. The exported student is decoded again for measurement. Matching formats still requires numerical computation and re-encoding.
 
 Blends, gain and any router adjustment are chosen using training rows only. Holdout checks can veto the result. Both the trained and stabilized outputs must improve donor agreement over the baseline. [Replay guards and full-model evaluation](SIMULATION.md) cover the remaining checks. The per-input error statistic is the 95th percentile of row RMSE. Cosine uses the flattened output arrays.
 
@@ -98,6 +98,26 @@ With the actual repacked hidden layer, the worker fits two down projections. One
 
 **Read the comparison carefully.** Overall donor error covers all held-out inputs. Routed error and drift use only the subset that reached the slot. Lower donor error can coincide with higher held-out receiver drift. These are local output measurements against a mapped reference. They do not establish gains in generated answers.
 
-The bundled DeepSeek layer 6 expert 0 → Qwen4 layer 0 slot 174 channel example trained on token IDs 0–4095, then compared both frozen candidates on IDs 8192–12287. It retained 384 receiver channels and used 128 student channels. Of the 4,096 held-out inputs, 75 reached the slot. Overall relative error fell from 1.0053 to 0.9611. Routed error fell from 1.4439 to 1.4041, while routed drift rose from 59.70% to 60.56%. The single-token probe does not include subsequent layers.
+The earlier DeepSeek layer 6 expert 0 → Qwen4 layer 0 slot 174 channel example trained on token IDs 0–4095, then compared both frozen candidates on IDs 8192–12287. It retained 384 receiver channels and used 128 student channels. Of the 4,096 held-out inputs, 75 reached the slot. Overall relative error fell from 1.0053 to 0.9611. Routed error fell from 1.4439 to 1.4041, while routed drift rose from 59.70% to 60.56%. The single-token probe does not include subsequent layers.
+
+The new search reserves 0.042 relative drift below the incumbent or a ceiling of 0.61, whichever is lower. The pre-packing target RMS ratio is 0.73–0.74. These are experimental margins. Reject a channel mix if routed donor error or receiver drift increases on held-out rows, even when overall donor agreement improves. The new DeepSeek example uses the same windows. The standalone student changed from 0.7768 to 0.5966 relative L2, the stabilized output from 0.9611 to 0.9200 and drift from 60.56% to 56.12%. The selected router row can change between experiments. The within-run comparison always uses the same traffic.
+
+## Training coverage and packing
+
+Install the current checkout with `python -m pip install .` to reproduce these changes. The release wheel linked above predates them. At 32 steps, gradient batches now cover 4,096 distinct training rows. Smaller step counts spread up to 256 rows per update across the training partition. Select **Train on 6,144 inputs** or use `--expanded` for automatic Qwen4 layer 0. This adds tokens 6144–8191 to training. The test set stays at 4096–6143. Avoid reusing the added range for a separate evaluation. Imported captures keep their original split.
+
+The NVFP4 encoder tests the initial E4M3 scale and its two finite neighbors for each 16-value block. It keeps the lowest decoded squared error and preserves global scales and the original packing layout. Training uses the center scale for gradient steps. Each NVFP4 projection reports both packing errors on identical final weights.
 
 The [streamed evaluation](../scripts/streamed_evaluation.py) repeats each donor with the second window and checks that changing the holdout leaves the student identity and training decisions identical. The JSON files named `audit-*.json` contain these runs. The control and candidate are evaluated on identical inputs. The files contain no weights.
+
+## Full-model trial
+
+Install the CPU version of PyTorch and `python -m pip install '.[facts]'`. Use a complete local single-file BF16 decoder with its tokenizer and a verified BF16 SafeTensors donor archive. To repeat the bundled trial, the streamed evaluation fetches pinned Qwen2.5-0.5B, OLMoE-1B-7B-0924 layer 0 expert 0 and TruthfulQA MC0. The equivalent local command is
+
+```sh
+python -m weightlab_translation.full_model --model Qwen2.5-0.5B --donor donor.moex --cases mc_task.json --offset 256 --out full-model.json
+```
+
+The trial partitions the first 512 SwiGLU channels in dense layer 12 and temporarily replaces their three projections with a stabilized student. All tokens pass through these channels. BF16 weights are evaluated in FP32. The first 64 questions supply training activations. The next 64 measure single-token A/B decisions before and after the edit. Twelve of those questions also run without choices for up to 12 tokens of greedy generation. Only aggregate counts and digests leave the worker. A loop means the same token in the last six positions. A change in continuation alone has no quality interpretation.
+
+The worker always restores the original slices and never saves a modified checkpoint. It flags fewer correct decisions, more confident errors, any worsening of Brier loss, empty outputs and increased loop counts. A clear result still needs independent replication. Load the report under **Full-model trial**. The trial does not run a Qwen4 MoE router, validate a Qwen4 implant or establish free-form factual accuracy.
