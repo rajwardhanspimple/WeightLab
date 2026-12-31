@@ -219,7 +219,7 @@ function computeSampledRms(tensor: TensorRecord, getResolvedFloats: (name: strin
 
 function resolveBytesForGlyphs(tensor:TensorRecord,getResolvedRawBytes:(name:string)=>Uint8Array):{bytes:Uint8Array;isDerived:boolean}{
   const raw=getResolvedRawBytes(tensor.name);
-  if(raw?.byteLength)return {bytes:raw.subarray(0,tensor.byteLength),isDerived:false};
+  if(raw?.byteLength)return {bytes:raw.length<=tensor.byteLength?raw:raw.subarray(0,tensor.byteLength),isDerived:false};
   if(tensor.previewBytes?.byteLength)return {bytes:tensor.previewBytes.subarray(0,tensor.byteLength),isDerived:false};
   if(tensor.wmapTile?.signedMean.length){
     const src=tensor.wmapTile.signedMean;const copy=new Float32Array(src);
@@ -813,9 +813,15 @@ export function buildBinary3DSceneData(params: {
 
   // Real own value previews only; scoped strictly to tensors in the active scope.
   const rmsMap = new Map<string, number>();
+  const emptyPreviews = new Set<string>();
+  function resolvePreview(name: string) {
+    const values = getResolvedFloats(name);
+    if (!values.length) emptyPreviews.add(name);
+    return values;
+  }
   let maxRms = 1e-4;
   for (const t of scopeTensors) {
-    const r = computeSampledRms(t, getResolvedFloats);
+    const r = computeSampledRms(t, resolvePreview);
     rmsMap.set(t.name, r);
     if (r > maxRms) maxRms = r;
   }
@@ -1136,9 +1142,11 @@ export function buildBinary3DSceneData(params: {
     }
   }
 
+  const emptyFloats = new Float32Array(0);
   let cursor = 0,nonFiniteSampledOmitted=0;
 
-  for (const p of planned) {
+  // Keep the per-volume loop small enough for the JS engine to optimize on large checkpoints.
+  function emitVolume(p: PlannedTensor) {
     const { tensor, cx, cy, cz, volW, volH, volD, layerTag, targetCount, elemStartOffset, gridDims } = p;
     const [nx, ny, nz] = gridDims;
     const { bytes, isDerived } = resolveBytesForGlyphs(tensor,getResolvedRawBytes);
@@ -1146,8 +1154,8 @@ export function buildBinary3DSceneData(params: {
     const ownSpec=getDtypeSpecForName(tensor.dtype),ownDtype=tensor.dtype.toUpperCase();
     if (isDerived) anyDerived = true;
 
-    let floats: Float32Array = isDerived?tensor.wmapTile?.signedMean??new Float32Array(0):getResolvedFloats(tensor.name);
-    if(!isDerived&&(tensor.isRawOnly||tensor.dtype.toUpperCase()==='U8'))floats=new Float32Array(0);
+    let floats = isDerived ? tensor.wmapTile?.signedMean ?? emptyFloats :
+      tensor.isRawOnly || ownDtype === 'U8' || emptyPreviews.has(tensor.name) ? emptyFloats : getResolvedFloats(tensor.name);
     // Defer expensive decodeTensorBytesToFloat32 in bits/hex modes to visible/near-camera chunks.
     if (floats.length === 0 && bytes.byteLength > 0 && (glyphMode === 'float' || isDerived)) {
       if (isDerived && tensor.wmapTile?.signedMean && tensor.wmapTile.signedMean.length > 0) {
@@ -1329,7 +1337,11 @@ export function buildBinary3DSceneData(params: {
       size: [boxW, boxH, boxD],
       rms,
       layerTag,
-      ...sourceEvidence(tensor,bytes,isDerived),
+      byteLength: isDerived ? 0 : bytes.byteLength,
+      declaredByteLength: tensor.byteLength,
+      observedElements: isDerived ? 0 : ownElements,
+      evidence: isDerived ? 'derived-wmap' : !bytes.length ? 'unavailable' :
+        bytes.length === tensor.byteLength ? 'own-full' : 'own-prefix',
       glyphStart: startCursor,
       glyphCount: cursor - startCursor,
       baseScale: unselectedBaseScale,
@@ -1339,6 +1351,8 @@ export function buildBinary3DSceneData(params: {
       gridDims,
     });
   }
+
+  for (const volume of planned) emitVolume(volume);
 
   // Apply selectable 3D model shape transform (Sphere / Helix / Torus / Cylinder / Pyramid)
   if (modelShape !== 'stack' && volumes.length > 0) {

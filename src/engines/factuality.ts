@@ -46,16 +46,17 @@ export type Evidence = {
 };
 const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0;
 const unit=(n:number)=>Number.isFinite(n)&&n>=0&&n<=1;
+const confidence=(n:number)=>unit(n)&&n>=.5;
 
 export function readEvidence(r:Evidence):Evidence {
   const fail=Error('Choose an intact WeightLab factuality report.');
   const i=r?.intervention, n=r?.before?.count;
   if(r?.schema!=='weightlab.factuality/1' || !i || typeof r.model!=='string'||typeof r.dataset!=='string'||
     ![r.modelSha256,r.datasetSha256,i.tensorSha256].every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v))||
-    !natural(n)||n<32||n>1024||r.calibrationCount!==n||!natural(r.calibrationErrors)||r.calibrationErrors>n||
+    !natural(n)||n<32||n>1024||r.calibrationCount!==n||!natural(r.calibrationErrors)||r.calibrationErrors<8||r.calibrationErrors>n-8||
     !Number.isFinite(r.temperature)||r.temperature<=0||!natural(r.fixed)||!natural(r.broken)||
     ![r.before,r.after,r.calibrated].every(s=>s?.count===n&&natural(s.correct)&&natural(s.confidentErrors)&&
-      s.correct+s.confidentErrors<=n&&unit(s.brier)&&unit(s.meanConfidence))||
+      s.correct+s.confidentErrors<=n&&unit(s.brier)&&confidence(s.meanConfidence))||
     r.before.correct+r.fixed-r.broken!==r.after.correct||r.fixed>n-r.before.correct||r.broken>r.before.correct||
     r.before.correct!==r.calibrated.correct||!Array.isArray(i.shape)||i.shape.length!==2||
     !i.shape.every(d=>natural(d)&&d>0)||!natural(i.column)||i.column>=i.shape[1]||
@@ -65,12 +66,20 @@ export function readEvidence(r:Evidence):Evidence {
       c.tensor===`model.layers.${c.layer}.mlp.down_proj.weight`&&
       [c.onError,c.onCorrect,c.contrast].every(Number.isFinite)&&c.onError>=0&&c.onCorrect>=0)||
     new Set(r.channels.map(c=>c.layer)).size!==r.channels.length||
-    !r.channels.some(c=>i.layer===c.layer&&c.tensor===i.tensor)||
+    !r.channels.some(c=>i.layer===c.layer&&c.tensor===i.tensor&&c.column<i.shape[1]&&c.peakRow<i.shape[0])||
     !Array.isArray(r.blocks)||!r.blocks.every(b=>typeof b==='string')||
     (!r.blocks.length&&(r.after.correct<r.before.correct||r.after.confidentErrors>r.before.confidentErrors||
        r.before.brier-r.after.brier<.001))||
-    !Array.isArray(r.errors)||r.errors.length>12||!r.errors.every(e=>natural(e.index)&&
-      typeof e.correct==='boolean'&&typeof e.afterCorrect==='boolean'&&unit(e.confidence)&&unit(e.afterConfidence)))
+    !Array.isArray(r.errors)||r.errors.length!==Math.min(12,n-r.before.correct+r.broken)||
+    new Set(r.errors.map(e=>e.index)).size!==r.errors.length||
+    !r.errors.every(e=>natural(e.index)&&(!e.correct||!e.afterCorrect)&&
+      typeof e.correct==='boolean'&&typeof e.afterCorrect==='boolean'&&confidence(e.confidence)&&confidence(e.afterConfidence)))
     throw fail;
+  // The table contains up to twelve errors, so it cannot exceed the totals from the full replay.
+  if (r.errors.filter(e=>e.correct).length>r.broken ||
+      r.errors.filter(e=>e.afterCorrect).length>r.fixed ||
+      r.errors.filter(e=>!e.correct&&!e.afterCorrect).length>n-r.before.correct-r.fixed ||
+      r.errors.filter(e=>!e.correct&&e.confidence>=.8).length>r.before.confidentErrors ||
+      r.errors.filter(e=>!e.afterCorrect&&e.afterConfidence>=.8).length>r.after.confidentErrors) throw fail;
   return r;
 }
