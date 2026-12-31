@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'), read=f=>fs.readFileSync(path.join(root,f),'utf8');
-const code=fs.readdirSync(path.join(root,'src')).filter(x=>/\.(?:cpp|hpp|inc)$/.test(x)).map(x=>'src/'+x).sort();
+const code=fs.readdirSync(path.join(root,'src'),{recursive:true}).filter(x=>/\.(?:cpp|hpp|inc)$/.test(x)).map(x=>'src/'+x.split(path.sep).join('/')).sort();
 const known=new Set(code),reachable=new Set(),cmake=read('CMakeLists.txt'),entryText=cmake.match(/add_library\(weightlab-objects\s+OBJECT\s+([^)]*)\)/s);
 if(!entryText)throw Error('Cannot locate native object-library roots.');
 const roots=entryText[1].trim().split(/\s+/),edges=[];

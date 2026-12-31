@@ -17,71 +17,73 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { InlineAlert } from './components/InlineAlert';
-import { LeftExplorer } from './components/LeftExplorer';
-import { LiveAnnouncer, useLiveAnnouncerControls } from './components/LiveAnnouncer';
-import { getFocusableElements } from './components/ModalDialog';
-import { ProgressBar } from './components/ProgressBar';
-import { RightInspector } from './components/RightInspector';
-import { SkipLinks, SkipLinkTarget } from './components/SkipLinks';
-import { TopBar } from './components/TopBar';
-import { UnsavedEditsDialog } from './components/UnsavedEditsDialog';
+import { InlineAlert } from './components/ui/InlineAlert';
+import { LeftExplorer } from './components/shell/LeftExplorer';
+import { LiveAnnouncer, useLiveAnnouncerControls } from './components/a11y/LiveAnnouncer';
+import { getFocusableElements } from './components/ui/ModalDialog';
+import { ProgressBar } from './components/ui/ProgressBar';
+import { RightInspector } from './components/shell/RightInspector';
+import { SkipLinks, SkipLinkTarget } from './components/a11y/SkipLinks';
+import { TopBar } from './components/shell/TopBar';
+import { UnsavedEditsDialog } from './components/editing/UnsavedEditsDialog';
 import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
-import { WorkspaceHeader } from './components/WorkspaceHeader';
-import { ColormapName, formatBytes, formatParams } from './core/colormaps';
-import { shouldLeaveNavigationKeyToTarget } from './core/studioNavigationKeys';
-import { DEMO_FIXTURES } from './core/demoModels';
+import { WorkspaceHeader } from './components/shell/WorkspaceHeader';
+import { ColormapName, formatBytes, formatParams } from './core/visualization/colormaps';
+import { shouldLeaveNavigationKeyToTarget } from './core/interface/studioNavigationKeys';
+import { DEFAULT_STARTUP_DEMO_ID } from './data/demoModels';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
 // Phase 5 (WP 5.5): lazy-load non-core workspaces, 3D lenses, non-default 2D lenses, and export modal.
+const FactualityInspector = lazy(() => import('./components/experts/FactualityInspector'));
+const ExpertTranslation = lazy(() => import('./components/experts/ExpertTranslation'));
 const DistributionView = lazy(() =>
-  import('./components/DistributionView').then((m) => ({ default: m.DistributionView })),
+  import('./components/inspection/DistributionView').then((m) => ({ default: m.DistributionView })),
 );
 const HeatmapCanvas = lazy(() =>
-  import('./components/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
+  import('./components/inspection/HeatmapCanvas').then((m) => ({ default: m.HeatmapCanvas })),
 );
 const NumericGrid = lazy(() =>
-  import('./components/NumericGrid').then((m) => ({ default: m.NumericGrid })),
+  import('./components/inspection/NumericGrid').then((m) => ({ default: m.NumericGrid })),
 );
-const LocalPhysicalMoEEntry=lazy(()=>import('./components/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
+const LocalPhysicalMoEEntry=lazy(()=>import('./components/moe/PhysicalMoEWorkspace').then(m=>({default:m.LocalPhysicalMoEEntry})));
 const MoEWorkspace = lazy(() =>
-  import('./components/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
+  import('./components/moe/MoEWorkspace').then((m) => ({ default: m.MoEWorkspace })),
 );
 const GradientsWorkspace = lazy(() =>
-  import('./components/GradientsWorkspace').then((m) => ({ default: m.GradientsWorkspace })),
+  import('./components/editing/GradientsWorkspace').then((m) => ({ default: m.GradientsWorkspace })),
 );
 const AblationWorkspace = lazy(() =>
-  import('./components/AblationWorkspace').then((m) => ({ default: m.AblationWorkspace })),
+  import('./components/editing/AblationWorkspace').then((m) => ({ default: m.AblationWorkspace })),
 );
 const DiffMergeWorkspace = lazy(() =>
-  import('./components/DiffMergeWorkspace').then((m) => ({ default: m.DiffMergeWorkspace })),
+  import('./components/editing/DiffMergeWorkspace').then((m) => ({ default: m.DiffMergeWorkspace })),
 );
 const MetadataLedgerWorkspace = lazy(() =>
-  import('./components/MetadataLedgerWorkspace').then((m) => ({ default: m.MetadataLedgerWorkspace })),
+  import('./components/editing/MetadataLedgerWorkspace').then((m) => ({ default: m.MetadataLedgerWorkspace })),
 );
 const ExportVerifyModal = lazy(() =>
-  import('./components/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
+  import('./components/editing/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
 );
-const BinaryStack = lazy(() => import('./components/BinaryStack'));
+const BinaryStack = lazy(() => import('./components/inspection/BinaryStack'));
 const Scene3DModel = lazy(() =>
-  import('./components/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
+  import('./components/spatial/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
 );
 const Scene3DNeurons = lazy(() =>
-  import('./components/Scene3DNeurons').then((m) => ({ default: m.Scene3DNeurons })),
+  import('./components/spatial/Scene3DNeurons').then((m) => ({ default: m.Scene3DNeurons })),
 );
 const Scene3DHeightmap = lazy(() =>
-  import('./components/Scene3DHeightmap').then((m) => ({ default: m.Scene3DHeightmap })),
+  import('./components/spatial/Scene3DHeightmap').then((m) => ({ default: m.Scene3DHeightmap })),
 );
 const Scene3DTensorEditor = lazy(() =>
-  import('./components/Scene3DTensorEditor').then((m) => ({ default: m.Scene3DTensorEditor })),
+  import('./components/spatial/Scene3DTensorEditor').then((m) => ({ default: m.Scene3DTensorEditor })),
 );
 const ArchitectureGraph = lazy(() =>
-  import('./components/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
+  import('./components/inspection/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
 );
 
-const Explore = lazy(() => import('./components/Explore'));
+const Explore = lazy(() => import('./components/shell/Explore'));
 
 const LENSES: { id: StudioLens; label: string; icon: typeof Mountain }[] = [
   { id: 'binary', label: 'Binary stack', icon: Binary },
@@ -191,12 +193,10 @@ function AppShell() {
     runBulkTransform,
     promoteTensorPrecision,
     runAblation,
-    attachDemoGradients,
     attachLocalGradientFile,
     editGradientTensor,
     commitOfflineGradientStep,
     exportPatchedGradients,
-    loadDemoCompareModel,
     loadLocalCompareFile,
     applyModelMerge,
     updateMetadataEntry,
@@ -225,9 +225,10 @@ function AppShell() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedEdits]);
+  const [inspecting,setInspecting] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const readOnlyLocalMoE=workspaceTab==="moe"&&activeDemoId==="custom"&&!!model&&model.formatVersion!=="SafeTensors · Live HF"&&(model.format==="safetensors"||model.format==="gguf");
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
-  const syntheticFixture=!!model&&DEMO_FIXTURES.some(f=>f.id===activeDemoId&&!f.isLiveHf)&&model.formatVersion!=="SafeTensors · Live HF";
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
   useEffect(() => {
@@ -407,7 +408,14 @@ function AppShell() {
   return (
     <div className="wl-shell h-dvh w-screen overflow-hidden flex flex-col bg-[#07090E] text-[#F8FAFC] antialiased">
       <SkipLinks targets={skipTargets} />
+      {inspecting && <Suspense fallback={<p role="status">Opening inspector…</p>}>
+        <FactualityInspector store={store} onClose={()=>setInspecting(false)}/>
+      </Suspense>}
+      {translating && <Suspense fallback={<p role="status">Opening translation…</p>}>
+        <ExpertTranslation onClose={() => setTranslating(false)}/>
+      </Suspense>}
       {advanced && <TopBar
+        onTranslate={() => setTranslating(true)}
         onExplore={() => {
           setWorkspaceTab('studio');
           setEditing3DTensorName(null);
@@ -515,7 +523,7 @@ function AppShell() {
       {/* Main Content Shell */}
       <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 flex overflow-hidden focus:outline-none">
         {!model && !loadingMessage ? (
-          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo('visionpatch_safetensors')}>Retry sample model</button>
+          <button className="m-auto p-3 cursor-pointer" onClick={() => void store.switchDemo(DEFAULT_STARTUP_DEMO_ID)}>Retry sample model</button>
         ) : loadingMessage || !model ? (
           <div className="flex-1 flex items-center justify-center bg-[#07090E] px-6">
             <div className="w-full max-w-lg p-5 rounded bg-[#0E131D] border border-border-subtle space-y-3.5">
@@ -556,7 +564,7 @@ function AppShell() {
           </div>
         ) : !advanced ? (
           <Suspense fallback={<p role="status" className="m-auto">Opening explorer…</p>}>
-            <Explore key={model.id} store={store} onStudio={() => setAdvanced(true)}
+            <Explore onInspect={()=>setInspecting(true)} onTranslate={() => setTranslating(true)} key={model.id} store={store} onStudio={() => setAdvanced(true)}
               onOpen={openFiles} onExport={() => setExportOpen(true)} />
           </Suspense>
         ) : (
@@ -664,7 +672,7 @@ function AppShell() {
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
                       <span>{formatParams(model.totalParams)} params</span>
                       <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                      <span>{formatBytes(model.byteSize)}{syntheticFixture?" virtual":""}</span>
+                      <span>{formatBytes(model.byteSize)}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-3">
                       {hydratingTensorName && (
@@ -678,7 +686,7 @@ function AppShell() {
                         </span>
                       )}
                       {model.isDiskBacked && (
-                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":syntheticFixture?"Virtual Stream":"Disk Stream"}</span>
+                        <span className="text-[#22D3EE]" data-testid="active-source-stream-label">{model.formatVersion==="SafeTensors · Live HF"?"HTTP Range":"Disk Stream"}</span>
                       )}
                       {modifiedTensorNames.size > 0 && (
                         <span className="text-[#F59E0B]">
@@ -709,7 +717,7 @@ function AppShell() {
                       }
                     >
                       {studioLens === 'binary' && (
-                        <BinaryStack key={model.id} store={store} synthetic={syntheticFixture} />
+                        <BinaryStack key={model.id} store={store} />
                       )}
                       {studioLens === '3d-model' &&
                         (editing3DTensorName && activeTensor ? (
@@ -843,6 +851,7 @@ function AppShell() {
 
                 <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
                 <RightInspector
+                  onInspect={()=>setInspecting(true)}
                   tensor={activeTensor}
                   resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
                   isPromoted={activeTensor ? promotedDtypes.has(activeTensor.name) : false}
@@ -914,7 +923,6 @@ function AppShell() {
                     gradOverlays={gradOverlays}
                     getResolvedFloats={getResolvedFloats}
                     getGradientFloats={getGradientFloats}
-                    onAttachDemoGradients={attachDemoGradients}
                     onAttachLocalGradientFile={attachLocalGradientFile}
                     onEditGradientTensor={editGradientTensor}
                     onCommitOfflineStep={commitOfflineGradientStep}
@@ -958,7 +966,6 @@ function AppShell() {
                     colormap={colormap}
                     getFloatsA={getResolvedFloats}
                     getFloatsB={getCompareFloats}
-                    onLoadDemoB={loadDemoCompareModel}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
                   />

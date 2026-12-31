@@ -4,27 +4,38 @@ This index is the navigation entry for the integrated WeightLab source. See the 
 
 ## Where each directory belongs
 
-| Path | Responsibility |
-| --- | --- |
-| [src/](../src/) | Canonical browser application; React entry points, visual workspaces and local source selection. |
-| [src/components/](../src/components/) | Browser panels, visualization lenses, physical descriptor atlas, navigation and inspectors. |
-| [src/core/](../src/core/) | Typed storage/format and mathematical modules, evidence/availability rules and adjacent `*.test.ts` files. Keep storage identity distinct from declared graph and derived evidence; do not move modules merely to change their names. |
-| [src/state/](../src/state/) | Canonical browser state, selection, source ownership and existing operation boundaries. |
-| [server.ts](../server.ts), [schemas/](../schemas/) | Loopback application entry and browser-format schemas. The unused inherited root static assets are retired from the current tree; see [archive provenance](ARCHIVE-PROVENANCE.md). |
-| [studio-native/](../studio-native/) | Independent C++17/Qt desktop entry, built by root [CMakeLists.txt](../CMakeLists.txt). |
-| [studio-native/src/](../studio-native/src/), [studio-native/tests/](../studio-native/tests/) | Native source and tests; retain existing compilation/include topology and fixture contracts. |
-| [studio-native/docs/](../studio-native/docs/), [studio-native/packaging/](../studio-native/packaging/) | Offline native guide, command index, exact per-run QA and hosted Ubuntu/Windows packaging. |
-| [docs/](./), [docs/history/weightsmith-browser/](history/weightsmith-browser/) | Current guides, machine-readable QA and relocated historical browser documents. Historical notes are not current operating instructions. |
-| [scripts/](../scripts/), [.github/workflows/](../.github/workflows/) | Actual root build/check helpers, source/history verification, local hand-off checks and hosted native/web jobs. |
-| [weightsmith/](../weightsmith/) | Exact older browser snapshot with its separate frozen build/test entry and source ancestry. Not the canonical working tree. |
-| Historical W8SMITH2- upload | [Pinned historic source identity](ARCHIVE-PROVENANCE.md#uploaded-source); redundant current-tree folder retired after functional integration. Agent configurations, logs and generated output remain historical, never active tooling. |
-| [studio-native/tests/fixtures/](../studio-native/tests/fixtures/) | Checked-in synthetic native test fixtures; no archived application dependency. |
+The browser starts at [main.tsx](../src/main.tsx). [App.tsx](../src/App.tsx) selects a workspace, and the [store](../src/state/useWeightLabStore.ts) owns the loaded model, selection and edit history.
 
-Root package/lock/toolchain configuration deliberately stays at root for both entry points. Existing native compile paths, schemas and unrelated archived source bytes stay unchanged; exactly 220 requested current historical paths are retired under pinned proof. The relocated historical notes have their original bodies, with only the modern provenance-link preface rebased. See [history index](history/weightsmith-browser/README.md) for exact relocation and use.
+| If you are changing… | Start here |
+| --- | --- |
+| Screens, inspectors and controls | [components](../src/components/) groups shell, inspection, spatial, editing, experts and MoE views. Reusable controls live in [ui](../src/components/ui/) and [a11y](../src/components/a11y/). |
+| Reading, editing or drawing tensors | [core](../src/core/) separates [formats](../src/core/formats/), [storage](../src/core/storage/), [editing](../src/core/editing/), [visualization](../src/core/visualization/) and [evidence](../src/core/evidence/). |
+| Model analysis | [engines](../src/engines/) holds independent computation modules. [Lazy loaders](../src/engines/lazyEngines.ts) keep expensive tools out of the first screen. |
+| Recorded results or the starter model | [data](../src/data/) contains the [Qwen excerpt](QWEN.md) and measured reports. Test inputs live separately in [fixtures](../tests/browser/fixtures/). |
+| Browser tests | [tests/browser](../tests/browser/) mirrors the main subjects. Run `bun run test` for all suites or `node --import tsx --test tests/browser/experts/expertPatch.test.ts` for one suite. |
+| Local server and streaming | [server.ts](../server.ts) connects [Hugging Face access](../src/core/huggingface/) and the [local worker bridge](../src/server/translationServer.ts). |
+| Python worker | [weightlab_translation](../weightlab_translation/) keeps the installed commands and Python import paths stable. |
+| Native Studio | [CMake](../studio-native/CMakeLists.txt) builds five translation units in [src](../studio-native/src/). [Engines](../studio-native/src/engines/), [views](../studio-native/src/views/) and [built-in checks](../studio-native/src/checks/) have separate folders. Standalone [tests](../studio-native/tests/), [offline guides](../studio-native/docs/) and [packaging](../studio-native/packaging/) keep their own entry points. |
+| Builds, distribution and formats | [Site](../site/), [scripts](../scripts/), [schemas](../schemas/) and [Actions](../.github/workflows/). |
+
+## Engine entry points
+
+| Task | Browser | Local worker |
+| --- | --- | --- |
+| Inspect experts and routing | [Expert analysis](../src/engines/experts/) and [MoE](../src/engines/moe/) | [Probe](../weightlab_translation/probe.py) |
+| Translate an expert | [Patch reader](../src/engines/translation/expertPatch.ts) | [Selection](../weightlab_translation/selection.py) and [fitting](../weightlab_translation/fit.py) |
+| Train Expert Zero | [Comparison](../src/components/experts/ExpertZero.tsx) | [Trainer](../weightlab_translation/expert_zero.py) and [distillation](../weightlab_translation/zero_training.py) |
+| Simulate an implant | [Replay report](../src/components/experts/SimulationPanel.tsx) | [Simulation](../weightlab_translation/simulation.py) and [implant](../weightlab_translation/implant.py) |
+| Check factuality | [Inspector logic](../src/engines/factuality.ts) | [Paired evaluation](../weightlab_translation/factuality.py) |
+| Quantize weights | [Numerical methods](../src/engines/quantization/) and [codecs](../src/core/formats/quantCodecs.ts) | [Quantization](../weightlab_translation/quant.py) |
+
+### Source history
+
+The [original browser](../weightsmith/) and [historical notes](history/weightsmith-browser/README.md) retain their own provenance. Use the [archive guide](ARCHIVE-PROVENANCE.md) for retired material. The [integration map](FILE-INTEGRATION-MAP.json) records historical identities and current paths. Run `bun run verify:source` from a full Git checkout to verify them.
 
 ## Current browser guide and evidence
 
-New to WeightLab? [Complete a first read-only inspection](FIRST-INSPECTION.md) with a tiny synthetic source fixture, and record what the application actually shows.
+New to WeightLab? [Complete a first read-only inspection](FIRST-INSPECTION.md) with the trained Qwen excerpt, and record what the application actually shows.
 
 | Topic | Actual guide and QA |
 | --- | --- |

@@ -1,4 +1,5 @@
 name: Ubuntu ARM64 package
+# Release 0.4.0: package version bumped; integration-map pins refreshed.
 
 on:
   workflow_dispatch:
@@ -19,6 +20,10 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare historical regression inputs outside the package
+        shell: bash
+        run: bash studio-native/tests/prepare-controls.sh test-controls
       - name: Build and test natively on ARM64
         run: |
           set -euo pipefail
@@ -29,10 +34,16 @@ jobs:
           cmake --build build-native --parallel 2
           binary=build-native/weightlab-studio
           readelf -h "$binary" | grep -E 'Machine: +AArch64'
-          fixtures=studio-native/tests/fixtures/checkpoint-format
+          fixtures=test-controls
           QT_QPA_PLATFORM=offscreen "$binary" --self-test "$fixtures" --proof-dir "$RUNNER_TEMP/arm64-proof"
-          studio-native/packaging/build-deb.sh "$binary" "$fixtures" dist "0.1.0+g${GITHUB_SHA:0:10}"
+          studio-native/packaging/build-deb.sh "$binary" src/data/Qwen2.5-0.5B-excerpt.safetensors dist "0.4.0+g${GITHUB_SHA:0:10}"
           test "$(dpkg-deb -f dist/*.deb Architecture)" = arm64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: test-controls-arm64
+          path: test-controls/
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: weightlab-studio-ubuntu-24.04-arm64
@@ -46,6 +57,10 @@ jobs:
     container: ubuntu:24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: test-controls-arm64
+          path: /tmp/test-controls
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: weightlab-studio-ubuntu-24.04-arm64
@@ -60,9 +75,10 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dist/*.deb xvfb xauth
           test "$(dpkg-query -W -f='${Architecture}' weightlab-studio)" = arm64
           cd /usr/share/weightlab-studio
-          sha256sum -c SYNTHETIC-SHA256SUMS.txt
+          test ! -e fixtures
+          sha256sum -c EXAMPLE-SHA256SUMS.txt
           install -d -o nobody -g nogroup -m700 /tmp/wl-home /tmp/wl-run /tmp/wl-proof
           as_user=(runuser -u nobody -- env HOME=/tmp/wl-home XDG_RUNTIME_DIR=/tmp/wl-run)
-          "${as_user[@]}" QT_QPA_PLATFORM=offscreen weightlab-studio --self-test fixtures --proof-dir /tmp/wl-proof/offscreen
-          "${as_user[@]}" QT_QPA_PLATFORM=xcb xvfb-run -a weightlab-studio --open fixtures/small.safetensors --ui-smoke /tmp/wl-proof/native.png
+          "${as_user[@]}" QT_QPA_PLATFORM=offscreen weightlab-studio --self-test /tmp/test-controls --proof-dir /tmp/wl-proof/offscreen
+          "${as_user[@]}" QT_QPA_PLATFORM=xcb xvfb-run -a weightlab-studio --open examples/Qwen2.5-0.5B-excerpt.safetensors --ui-smoke /tmp/wl-proof/native.png
           test -s /tmp/wl-proof/native.png
