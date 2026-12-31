@@ -124,6 +124,13 @@ function Trial({data:r,store,onClose}:Props&{data:Evidence}) {
     </div>
     <p className="text-xs">Confidence is conditional on two answer choices. This does not measure open-ended hallucinations or prove that a channel causes an error.</p>
     <details><summary className="cursor-pointer">Review individual errors and source</summary>
+      {r.errorRisk&&<div className="text-xs mt-2">
+        <strong>Review the riskiest quarter</strong>
+        <p>Of {r.errorRisk.reviewCount} answers flagged for review, the selected predictor caught {r.errorRisk.selectedHits} errors.
+          Confidence alone caught {r.errorRisk.baselineHits}. Neural weight {percent(r.errorRisk.neuralWeight)}.</p>
+        <p>Error probability loss, lower is better · Neural {r.errorRisk.neuralBrier.toFixed(4)} ·
+          Confidence {r.errorRisk.baselineBrier.toFixed(4)} · Selected {r.errorRisk.selectedBrier.toFixed(4)}</p>
+      </div>}
       <div className="text-xs mt-2">{r.errors.map(e=><p key={e.index}>Case {e.index} · {e.correct?'correct':'wrong'} {percent(e.confidence)} → {e.afterCorrect?'correct':'wrong'} {percent(e.afterConfidence)}</p>)}</div>
       <p className="text-xs break-all mt-2">Model SHA-256 · {r.modelSha256}</p>
       {r===recorded&&<a className="text-teal-200 underline" href={run} target="_blank" rel="noreferrer">GitHub Actions run</a>}

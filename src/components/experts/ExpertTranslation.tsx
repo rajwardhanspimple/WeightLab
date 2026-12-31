@@ -1,3 +1,4 @@
+import ExpertMapPanel from './ExpertMapPanel';
 import ExpertZero from './ExpertZero';
 import {SimulationPanel} from './SimulationPanel';
 import {useEffect, useRef, useState} from 'react';
@@ -113,6 +114,9 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
             }}>{name}</button>)}
         </div>
         {zero ? <p>Train a new expert from every donor channel. Compare it with both originals before saving a separate implant.</p> : <p>Refit one routed expert into a Qwen4 slot. The router, other experts and original files stay unchanged.</p>}
+        <ExpertMapPanel useDonor={slot=>{
+          setSource('qwen4'); setCoords(['0',String(slot),coords[2],coords[3]]); setError('');
+        }}/>
         <div className="grid sm:grid-cols-2 gap-3">
           <div className={tile}>
             <label>Donor expert
