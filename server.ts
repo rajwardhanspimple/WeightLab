@@ -1,4 +1,4 @@
-import { translationRoutes } from "./src/translationServer.ts";
+import { translationRoutes } from "./src/server/translationServer.ts";
 import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import {
   fetchHfTensorSlice,
   getOrLoadHfRepoIndex,
   startOrPollHfRepoManifest,
-} from './src/core/hfProxyCore.ts';
+} from './src/core/huggingface/hfProxyCore.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);

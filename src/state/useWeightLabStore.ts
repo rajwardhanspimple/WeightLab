@@ -1,44 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ColormapName } from '../core/colormaps';
+import { ColormapName } from '../core/visualization/colormaps';
 import {
   DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
   DemoModelId,
   loadDemoModel,
-} from '../core/demoModels';
+} from '../data/demoModels';
 import type {
   CrossLayerKLTrendReport,
   LayerKLEvaluationReport,
   ModelStructuralCompatibilityReport,
   SwapConfidenceReport,
-} from '../core/expertEvaluator';
+} from '../engines/experts/expertEvaluator';
 import {
   buildPriorityTensorSegments,
   PriorityBytePatch,
-} from '../core/byteSource';
+} from '../core/storage/byteSource';
 import type {
   AlignedExpertCandidate,
   CompiledExpertStrategyPlan,
   ModelLayerAlignmentMap,
   StrategyDonorId,
-} from '../core/expertStrategy';
-import {
-  createTensorIO,
-} from '../core/tensorIO';
+} from '../engines/experts/expertStrategy';
 import type {
   ComparativeExpertProfileReport,
-} from '../core/expertProfile';
+} from '../engines/experts/expertProfile';
 import type {
   ExpertSpectralScan,
   LayerDeepScanReport,
-} from '../core/moeHealthEngine';
+} from '../engines/moe/moeHealthEngine';
 import type {
   MoEXExtractedExpertRecord,
   MoEXExtractionOptions,
   MoEXExtractionResult,
   ParsedMoEXArchive,
-} from '../core/moexCodec';
+} from '../core/formats/moexCodec';
 import {
+  buildSafetensorsHeader,
+  supportsNpyDtype,
   describeStandaloneJsonError,
   detectModelFormat,
   detectModelFormatFromFile,
@@ -55,14 +54,14 @@ import {
   serializeONNX,
   serializeSafetensors,
   serializeSafetensorsStreamingParts,
-} from '../core/formatsCodec';
+} from '../core/formats/formatsCodec';
 import {
   buildGGUFHeaderBytes,
   SerializableTensor,
   serializeGGUF,
   serializeGGUFStreamingParts,
   StreamingSerializableTensor,
-} from '../core/ggufCodec';
+} from '../core/formats/ggufCodec';
 import {
   decodeTensorBytesToFloat32,
   dequantizeBlock,
@@ -77,7 +76,7 @@ import {
   patchQuantizedBlockField,
   summarizeQuantCertificates,
   toggleIEEE754Bit,
-} from '../core/quantCodecs';
+} from '../core/formats/quantCodecs';
 import {
   BlockInspectionResult,
   BlockQuantCertificate,
@@ -100,7 +99,7 @@ import {
 import {
   applyOverlayMapPatch,
   applyOverlayTransition,
-} from '../core/journalHistory';
+} from '../core/editing/journalHistory';
 import {
   applyBulkOp,
   applyGradientOp,
@@ -127,20 +126,20 @@ import type {
   MoEHealthReport,
   MoEProjectionKey,
   MoETransferProvenance,
-} from '../core/moeEngine';
-import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from '../core/moeKeys';
-import { resolveBaseTensorFloats } from '../core/tensorFloatHelpers';
-import type { MoEWmapValidationReport } from '../core/wmapCodec';
-import type { PatchRecord } from '../core/patchAlgebra';
-import type { ByotTelemetry } from '../core/byotTelemetry';
-import type { HopeSolveResult } from '../core/hopeSolver';
+} from '../engines/moe/moeEngine';
+import { makeExpertIdKey, makeExpertSliceKey, parseExpertSliceKey } from '../engines/moe/moeKeys';
+import { resolveBaseTensorFloats } from '../core/storage/tensorValues';
+import type { MoEWmapValidationReport } from '../core/formats/wmapCodec';
+import type { PatchRecord } from '../engines/patchAlgebra';
+import type { ByotTelemetry } from '../engines/experts/byotTelemetry';
+import type { HopeSolveResult } from '../engines/experts/hopeSolver';
 import {
   createTensorRevisionTracker,
   executePatchGuardedEdit,
   registerPatchRecords,
   type PatchAlgebraLike,
-} from '../core/patchEditGuard';
-import { computeUnsavedEditSummary } from '../core/unsavedEdits';
+} from '../core/editing/patchEditGuard';
+import { computeUnsavedEditSummary } from '../core/editing/unsavedEdits';
 import {
   getLoadedByotTelemetry,
   getLoadedHopeSolver,
@@ -159,7 +158,7 @@ import {
   loadPatchAlgebra,
   loadStructureVerifier,
   loadWmapCodec,
-} from '../core/lazyEngines';
+} from '../engines/lazyEngines';
 
 const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
 const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window
@@ -223,13 +222,9 @@ export function useWeightLabStore() {
   }, []);
 
   const confirmPendingDiscard = useCallback(() => {
-    setPendingDiscardAction((current) => {
-      if (current) {
-        queueMicrotask(() => current.proceed());
-      }
-      return null;
-    });
-  }, []);
+    setPendingDiscardAction(null);
+    if (pendingDiscardAction) queueMicrotask(pendingDiscardAction.proceed);
+  }, [pendingDiscardAction]);
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('studio');
   const [studioLens, setStudioLens] = useState<StudioLens>('binary');
@@ -537,17 +532,18 @@ export function useWeightLabStore() {
 
   // Boot directly into compact offline SafeTensors fixture so float inspection & verified export work immediately
   useEffect(() => {
+    const seq = loadSeqRef.current;
     let alive = true;
     (async () => {
       try {
         const m = await loadDemoModel(DEFAULT_STARTUP_DEMO_ID);
         const preloaded = await prehydratePreferredTensor(m);
-        if (!alive) return;
+        if (!alive || seq !== loadSeqRef.current) return;
         activateModel(m, DEFAULT_STARTUP_DEMO_ID, preloaded);
         setSelectedCell({ row: 24, col: 34 });
         setLoadingMessage(null);
       } catch (err) {
-        if (!alive) return;
+        if (!alive || seq !== loadSeqRef.current) return;
         setErrorMessage(err instanceof Error ? err.message : String(err));
         setLoadingMessage(null);
       }
@@ -556,6 +552,15 @@ export function useWeightLabStore() {
       alive = false;
     };
   }, [activateModel, prehydratePreferredTensor]);
+
+  const beginLocalLoad = useCallback(() => {
+    const seq = ++loadSeqRef.current;
+    loadAbortRef.current?.abort();
+    loadAbortRef.current = null;
+    setLoadingPercent(null);
+    setLoadingMessage(null);
+    return seq;
+  }, []);
 
   const cancelActiveLoad = useCallback(() => {
     loadSeqRef.current += 1;
@@ -834,6 +839,7 @@ export function useWeightLabStore() {
         return false;
       }
       onProceed?.();
+      const seq = beginLocalLoad();
       try {
         setErrorMessage(null);
         setLastFailedLoad(null);
@@ -844,6 +850,7 @@ export function useWeightLabStore() {
         if (stFiles.length > 1 || (stFiles.length === 1 && indexFile)) {
           setLoadingMessage(`Streaming headers across ${stFiles.length} SafeTensors shard(s)...`);
           const parsed = await parseShardedSafetensorsFiles(files);
+          if (seq !== loadSeqRef.current) return false;
           finishLocalLoad(parsed, `Streamed ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
           return true;
         }
@@ -858,6 +865,7 @@ export function useWeightLabStore() {
         const file = files[0];
         setLoadingMessage(`Inspecting ${file.name}...`);
         const fmt = await detectModelFormatFromFile(file);
+        if (seq !== loadSeqRef.current) return false;
         if (fmt === 'unknown') throw new Error(formatUnsupportedModelError(file.name));
 
         let parsed: UnifiedModel;
@@ -879,6 +887,7 @@ export function useWeightLabStore() {
             const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
             const archive = await parseMoex(bytes, file.name);
             parsed = moexArchiveToUnifiedModel(archive);
+            if (seq !== loadSeqRef.current) return false;
             activateModel(parsed, 'custom', undefined, { preserveMoexVault: true });
             setMoexSessionVault((prev) => [
               { id: `moex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, fileName: file.name, bytes, archive },
@@ -893,6 +902,7 @@ export function useWeightLabStore() {
           else parsed = await (await loadWmapCodec()).parseWmap(bytes, file.name);
         }
 
+        if (seq !== loadSeqRef.current) return false;
         finishLocalLoad(
           parsed,
           parsed.isDiskBacked
@@ -901,38 +911,49 @@ export function useWeightLabStore() {
         );
         return true;
       } catch (err) {
+        if (seq !== loadSeqRef.current) return false;
         failLocalLoad('Failed to open model', err);
         return false;
       }
     },
-    [activateModel, finishLocalLoad, failLocalLoad, showToast, deferIfDirty],
+    [activateModel, finishLocalLoad, failLocalLoad, showToast, deferIfDirty, beginLocalLoad],
   );
 
   const addMissingShards = useCallback(
-    async (fileList: File[] | FileList) => {
+    async (fileList: File[] | FileList, bypassConfirm = false): Promise<void> => {
       const files = Array.from(fileList);
       if (!model || files.length === 0) return;
+      if (deferIfDirty('add missing shards', bypassConfirm, () => void addMissingShards(files, true))) return;
+      const seq = beginLocalLoad();
       try {
         setErrorMessage(null);
         setLastFailedLoad(null);
         const newStFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
-        const newIndexFile = files.find((f) => f.name.toLowerCase().endsWith('.index.json'));
+        const indexes = files.filter(f => f.name.toLowerCase().endsWith('.index.json'));
+        if (indexes.length > 1) throw Error('Select only one SafeTensors index');
+        const newIndexFile = indexes[0];
         if (newStFiles.length === 0) {
           throw new Error('Select one or more .safetensors shard files to add.');
         }
 
         const merged = new Map((model.sourceFiles ?? []).map((sf) => [sf.name, sf.source] as const));
-        for (const f of newStFiles) merged.set(f.name, createFileByteSource(f));
+        for (const f of newStFiles) {
+          if (merged.has(f.name)) throw Error('Duplicate shard filename: ' + f.name);
+          merged.set(f.name, createFileByteSource(f));
+        }
 
         const indexText = newIndexFile ? await newIndexFile.text() : model.shardIndexJson;
+        if (seq !== loadSeqRef.current) return;
         setLoadingMessage(`Streaming headers across ${merged.size} SafeTensors shard(s)...`);
         const parsed = await parseShardedSafetensorsStreaming(Array.from(merged.values()), indexText);
-        finishLocalLoad(parsed, `All shards loaded for ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
+        if (seq !== loadSeqRef.current) return;
+        finishLocalLoad(parsed, `Loaded shards for ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         failLocalLoad('Failed to add shards', err);
       }
     },
-    [model, finishLocalLoad, failLocalLoad],
+    [model, finishLocalLoad, failLocalLoad, deferIfDirty, beginLocalLoad],
   );
 
   const loadLocalFile = useCallback(
@@ -947,15 +968,17 @@ export function useWeightLabStore() {
       if (deferIfDirty(`load ${fileName} standalone in 3D`, bypassConfirm, () => void loadWmapBytesStandalone(bytes, fileName, true))) {
         return false;
       }
+      const seq = beginLocalLoad();
       const { parseWmap } = await loadWmapCodec();
       const parsed = await parseWmap(bytes, fileName);
+      if (seq !== loadSeqRef.current) return false;
       activateModel(parsed, 'custom');
       setWorkspaceTab('studio');
       setStudioLens('3d-model');
       showToast('success', `Loaded standalone .wmap 3D topography (${parsed.tensors.length} tensors, zero raw weights)`);
       return true;
     },
-    [activateModel, showToast],
+    [activateModel, showToast, deferIfDirty, beginLocalLoad],
   );
 
   const modelTensorByName=useMemo(()=>new Map((model?.tensors??[]).map(t=>[t.name,t])),[model]);
@@ -967,6 +990,7 @@ export function useWeightLabStore() {
       const rec = modelTensorByName.get(tensorName);
       if (!rec) return new Float32Array(0);
       if (rec.wmapTile) return rec.wmapTile.signedMean;
+      if (rec.isRawOnly) return new Float32Array(0);
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
       if (!raw || raw.byteLength === 0) return new Float32Array(0);
       const decoded = decodeTensorBytesToFloat32(raw, rec.dtype, rec.elementCount);
@@ -1388,7 +1412,7 @@ export function useWeightLabStore() {
     ): Promise<boolean> => {
       if (!model || model.isReadOnly) return false;
       const rec = model.tensors.find((t) => t.name === tensorName);
-      if (!rec) return false;
+      if (!rec || rec.isRawOnly || isWideSourceScalar(getResolvedDtype(tensorName))) return false;
       const dtype = getResolvedDtype(tensorName);
       const spec = getDtypeSpecForName(dtype);
       const targetDecodeCount = windowedTensors.has(tensorName) ? nextFloats.length : rec.elementCount;
@@ -1605,7 +1629,7 @@ export function useWeightLabStore() {
     (tensorName: string, targetDtype: 'F16' | 'Q8_0' | 'F32') => {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
-      if (!rec) return;
+      if (!rec || rec.isRawOnly) return;
       if(isWideSourceScalar(getResolvedDtype(tensorName))){showToast("error","Wide source numeric promotion through Float32 preview is unavailable");return;}
       if (windowedTensors.has(tensorName)) {
         showToast(
@@ -3386,7 +3410,9 @@ export function useWeightLabStore() {
       if (deferIfDirty(`open ${archive.fileName} in Studio`, bypassConfirm, () => openMoexArchiveInStudio(archive, true))) {
         return;
       }
+      const seq = beginLocalLoad();
       const openWith = (moexMod: Awaited<ReturnType<typeof loadMoexCodec>>) => {
+        if (seq !== loadSeqRef.current) return;
         const studioModel = moexMod.moexArchiveToUnifiedModel(archive);
         activateModel(studioModel, 'custom');
         setWorkspaceTab('studio');
@@ -3402,7 +3428,7 @@ export function useWeightLabStore() {
         void loadMoexCodec().then(openWith).catch(() => {});
       }
     },
-    [activateModel, showToast],
+    [activateModel, showToast, deferIfDirty, beginLocalLoad],
   );
 
   const injectMoexExpertIntoActiveModel = useCallback(
@@ -3905,162 +3931,144 @@ export function useWeightLabStore() {
       const baseName = model.fileName.replace(/\.[^.]+$/, '');
       const outFileName = `${baseName}.patched.${targetFormat}`;
 
-      // Zero-RAM streaming export path for disk-backed multi-GB GGUF & SafeTensors checkpoints
-      if (model.isDiskBacked) {
-        if (targetFormat === 'npy') {
-          const rec = model.tensors.find((t) => t.name === selectedTensorName) ?? model.tensors[0];
-          if (windowedTensors.has(rec.name) || rec.byteLength > MAX_HYDRATED_TENSOR_BYTES) {
-            throw new Error(
-              `Tensor "${rec.name}" exceeds the 32 MB RAM hydration window (${rec.elementCount.toLocaleString()} elements) and cannot be exported as a single in-memory .npy file without truncation. Select a smaller tensor or export in native ${model.format.toUpperCase()} format.`,
-            );
-          }
-          // UB-023: stream unhydrated disk-backed tensors via TensorIO instead of exporting empty floats
-          let floats = getResolvedFloats(rec.name);
-          if (floats.length === 0) {
-            const io = createTensorIO(model, {
-              rawOverlays,
-              layerOverrides: layerBinaryOverrides,
-            });
-            const rawBytes = await io.readBytes(rec.name, 0, rec.byteLength);
-            floats = decodeTensorBytesToFloat32(rawBytes, getResolvedDtype(rec.name), rec.elementCount);
-          }
-          const npyBytes = serializeNpy({
-            name: rec.name,
-            dtype: 'F32',
-            logicalShape: rec.logicalShape,
-            rawBytes: encodeFloat32ToTensorBytes(floats, 'F32'),
-          });
-          const report = await verifyExportIntegrity(
-            model,
-            npyBytes,
-            'npy',
-            modifiedTensorNames,
-            new Set(promotedDtypes.keys()),
-            hasAnyNonFinite,
-            allowNonFinite,
-          );
-          const copy = new Uint8Array(npyBytes.byteLength);
-          copy.set(npyBytes);
-          return {
-            bytes: npyBytes,
-            blob: new Blob([copy.buffer], { type: 'application/octet-stream' }),
-            streamSource: createMemoryByteSource(npyBytes, outFileName),
-            fileName: outFileName,
-            report,
-            isStreamingExport: false,
-          };
+      if (targetFormat !== 'npy' && model.missingShards?.length) {
+        throw Error('Add the missing shards before saving a complete checkpoint.');
+      }
+      if (model.isDiskBacked && targetFormat !== 'npy' &&
+          (targetFormat !== model.format || (targetFormat !== 'gguf' && targetFormat !== 'safetensors'))) {
+        throw Error('Cross-format conversion requires the full model in memory. Export in the original format or save the selected tensor as NumPy.');
+      }
+      let selected = model.tensors;
+      if (targetFormat === 'npy') {
+        const rec = selected.find(t => t.name === selectedTensorName) ?? (!selectedTensorName && selected[0]);
+        if (!rec) throw Error('Select a tensor to export.');
+        if (model.isDiskBacked && (windowedTensors.has(rec.name) || rec.byteLength > MAX_HYDRATED_TENSOR_BYTES)) {
+          throw Error('The selected tensor exceeds the 32 MB hydration window. Select a smaller tensor or export in the original format.');
         }
+        selected = [rec];
+      }
 
-        if (targetFormat !== model.format || (targetFormat !== 'gguf' && targetFormat !== 'safetensors')) {
-          throw new Error(
-            `Cross-format conversion (${model.format.toUpperCase()} → ${targetFormat.toUpperCase()}) requires full RAM dequantization and is disabled on multi-GB disk-streamed models. Export in native ${model.format.toUpperCase()} format for zero-RAM disk streaming.`,
-          );
-        }
-
-        const streamTensors: StreamingSerializableTensor[] = model.tensors.map((t) => {
-          const isModified = modifiedTensorNames.has(t.name);
-          const targetDtype = getResolvedDtype(t.name);
-          const overRaw = rawOverlays.get(t.name);
-          if (isModified && overRaw && !windowedTensors.has(t.name)) {
-            return {
-              name: t.name,
-              dtype: targetDtype,
-              ggmlTypeId: dtypeNameToGGMLType(targetDtype) ?? t.ggmlTypeId,
-              logicalShape: t.logicalShape,
-              byteLength: overRaw.byteLength,
-              rawBytes: overRaw,
-            };
-          }
+      // Use the same priority order for local, disk-backed and single-tensor exports.
+      const streamTensors: StreamingSerializableTensor[] = selected.map((t) => {
+        const targetDtype = getResolvedDtype(t.name);
+        const overRaw = rawOverlays.get(t.name) ??
+          (floatOverlays.has(t.name) ? encodeFloat32ToTensorBytes(floatOverlays.get(t.name)!, targetDtype) : undefined);
+        if (overRaw && !windowedTensors.has(t.name)) {
           return {
             name: t.name,
-            dtype: t.dtype,
-            ggmlTypeId: t.ggmlTypeId,
+            dtype: targetDtype,
+            ggmlTypeId: dtypeNameToGGMLType(targetDtype) ?? t.ggmlTypeId,
             logicalShape: t.logicalShape,
-            byteLength: t.byteLength,
-            rawBytes: t.rawBytes,
-            source: t.source,
-            sourceByteOffset: t.byteOffset,
+            byteLength: overRaw.byteLength,
+            rawBytes: overRaw,
           };
-        });
-
-        const moeExportEngine =
-          expertSliceOverlays.size > 0 || layerBinaryOverrides.size > 0
-            ? await loadMoeEngine()
-            : null;
-
-        // UB-025: unified priority-merged tensor segment builder so windowed head edits AND MoE expert slices compose cleanly
-        const buildMergedStreamingTensorSegments = (
-          orig: TensorRecord,
-          st: StreamingSerializableTensor,
-        ): { segments: CompositeByteSegment[]; supportsBlobSlice: boolean } => {
-          const overRaw = rawOverlays.get(orig.name);
-          const layerOverride = layerBinaryOverrides.get(orig.name);
-          const expertPatches: PriorityBytePatch[] = [];
-          const routerLayerExpertCount =
-            orig.logicalShape.length === 2 && orig.role === 'ffn_router'
-              ? moeArchitecture?.layers.find((l) => l.routerTensor?.name === orig.name)?.expertCount
-              : undefined;
-          const expertCountOverride =
-            orig.logicalShape.length >= 3
-              ? Math.max(1, orig.logicalShape[0])
-              : routerLayerExpertCount;
-
-          if (moeExportEngine) {
-            for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
-              orig,
-              expertSliceOverlays,
-              expertCountOverride,
-            )) {
-              expertPatches.push({
-                offset: patch.offset,
-                bytes: patch.bytes,
-                priority: 20,
-              });
-            }
-          }
-
-          const hasWindowedRaw = windowedTensors.has(orig.name) && Boolean(overRaw);
-          if (layerOverride || expertPatches.length > 0 || (hasWindowedRaw && overRaw)) {
-            const baseSegments: CompositeByteSegment[] = layerOverride
-              ? layerOverride
-              : orig.rawBytes
-                ? [{ kind: 'bytes', bytes: orig.rawBytes }]
-                : orig.source
-                  ? [{ kind: 'slice', source: orig.source, start: orig.byteOffset, length: orig.byteLength }]
-                  : [];
-            const patches: PriorityBytePatch[] = [...expertPatches];
-            if (overRaw) {
-              patches.push({ offset: 0, bytes: overRaw, priority: 10 });
-            }
-            const merged = buildPriorityTensorSegments({
-              totalLength: st.byteLength,
-              baseSegments,
-              patches,
-            });
-            return { segments: merged, supportsBlobSlice: false };
-          }
-
-          if (st.rawBytes) {
-            return { segments: [{ kind: 'bytes', bytes: st.rawBytes }], supportsBlobSlice: true };
-          }
-          if (st.source && st.sourceByteOffset !== undefined) {
-            return {
-              segments: [
-                {
-                  kind: 'slice',
-                  source: st.source,
-                  start: st.sourceByteOffset,
-                  length: st.byteLength,
-                },
-              ],
-              supportsBlobSlice: Boolean(st.source.sliceBlob),
-            };
-          }
-          return { segments: [], supportsBlobSlice: true };
+        }
+        return {
+          name: t.name,
+          dtype: t.dtype,
+          ggmlTypeId: t.ggmlTypeId,
+          logicalShape: t.logicalShape,
+          byteLength: t.byteLength,
+          rawBytes: t.rawBytes,
+          source: t.source,
+          sourceByteOffset: t.byteOffset,
         };
+      });
 
+      const moeExportEngine =
+        expertSliceOverlays.size > 0 || layerBinaryOverrides.size > 0
+          ? await loadMoeEngine()
+          : null;
+
+      // UB-025: unified priority-merged tensor segment builder so windowed head edits AND MoE expert slices compose cleanly
+      const buildMergedStreamingTensorSegments = (
+        orig: TensorRecord,
+        st: StreamingSerializableTensor,
+      ): { segments: CompositeByteSegment[]; supportsBlobSlice: boolean } => {
+        const overRaw = rawOverlays.get(orig.name);
+        const layerOverride = layerBinaryOverrides.get(orig.name);
+        const expertPatches: PriorityBytePatch[] = [];
+        const routerLayerExpertCount =
+          orig.logicalShape.length === 2 && orig.role === 'ffn_router'
+            ? moeArchitecture?.layers.find((l) => l.routerTensor?.name === orig.name)?.expertCount
+            : undefined;
+        const expertCountOverride =
+          orig.logicalShape.length >= 3
+            ? Math.max(1, orig.logicalShape[0])
+            : routerLayerExpertCount;
+
+        if (moeExportEngine) {
+          for (const patch of moeExportEngine.buildExpertOverlayBytePatches(
+            orig,
+            expertSliceOverlays,
+            expertCountOverride,
+          )) {
+            expertPatches.push({
+              offset: patch.offset,
+              bytes: patch.bytes,
+              priority: 20,
+            });
+          }
+        }
+
+        if (expertPatches.length && st.dtype !== orig.dtype) {
+          throw Error('Cannot apply expert bytes after a dtype change: ' + orig.name);
+        }
+        const hasWindowedRaw = windowedTensors.has(orig.name) && Boolean(overRaw);
+        if (layerOverride || expertPatches.length > 0 || (hasWindowedRaw && overRaw)) {
+          const baseSegments: CompositeByteSegment[] = layerOverride
+            ? layerOverride
+            : orig.rawBytes
+              ? [{ kind: 'bytes', bytes: orig.rawBytes }]
+              : orig.source
+                ? [{ kind: 'slice', source: orig.source, start: orig.byteOffset, length: orig.byteLength }]
+                : [];
+          const patches: PriorityBytePatch[] = [...expertPatches];
+          if (overRaw) {
+            patches.push({ offset: 0, bytes: overRaw, priority: 10 });
+          }
+          const merged = buildPriorityTensorSegments({
+            totalLength: st.byteLength,
+            baseSegments,
+            patches,
+          });
+          return { segments: merged, supportsBlobSlice: false };
+        }
+
+        if (st.rawBytes) {
+          return { segments: [{ kind: 'bytes', bytes: st.rawBytes }], supportsBlobSlice: true };
+        }
+        if (st.source && st.sourceByteOffset !== undefined) {
+          return {
+            segments: [
+              {
+                kind: 'slice',
+                source: st.source,
+                start: st.sourceByteOffset,
+                length: st.byteLength,
+              },
+            ],
+            supportsBlobSlice: Boolean(st.source.sliceBlob),
+          };
+        }
+        return { segments: [], supportsBlobSlice: true };
+      };
+
+      if (model.isDiskBacked && (targetFormat === 'gguf' || targetFormat === 'safetensors')) {
         // Build zero-copy composite stream source (supports BOTH real File.slice and procedural virtual streams!)
         const compositeSegments: CompositeByteSegment[] = [];
+        const edits = new Map<string, {offset:number,bytes:Uint8Array}[]>();
+        const appendSegments = (st:StreamingSerializableTensor, segments:CompositeByteSegment[]) => {
+          let offset = 0;
+          const spans = [];
+          for (const seg of segments) {
+            if (seg.kind==='bytes' && modifiedTensorNames.has(st.name)) spans.push({offset,bytes:seg.bytes});
+            offset += seg.kind==='bytes' ? seg.bytes.length : seg.length;
+            compositeSegments.push(seg);
+          }
+          if (offset!==st.byteLength) throw Error('Incomplete streaming payload: '+st.name);
+          if (spans.length) edits.set(st.name,spans);
+        };
         let blob: Blob | undefined;
 
         if (targetFormat === 'gguf') {
@@ -4082,7 +4090,7 @@ export function useWeightLabStore() {
               cursor = targetPos;
             }
             const { segments, supportsBlobSlice } = buildMergedStreamingTensorSegments(orig, st);
-            for (const seg of segments) compositeSegments.push(seg);
+            appendSegments(st,segments);
             if (!supportsBlobSlice) allSupportBlobSlice = false;
             cursor += st.byteLength;
           }
@@ -4099,31 +4107,14 @@ export function useWeightLabStore() {
         } else {
           // SafeTensors zero-RAM streaming
           const allSupportBlobSlice = streamTensors.every((st) => Boolean(st.rawBytes || st.source?.sliceBlob));
-          const headerObj: Record<string, unknown> = {};
-          const activeMeta = metadataState.filter((m) => !m.isDeleted);
-          if (activeMeta.length > 0) {
-            const metaMap: Record<string, string> = {};
-            for (const m of activeMeta) {
-              metaMap[m.key] = Array.isArray(m.value) ? JSON.stringify(m.value) : String(m.value);
-            }
-            headerObj.__metadata__ = metaMap;
-          }
-          let off = 0;
-          for (const st of streamTensors) {
-            headerObj[st.name] = { dtype: st.dtype.toUpperCase(), shape: st.logicalShape, data_offsets: [off, off + st.byteLength] };
-            off += st.byteLength;
-          }
-          const jsonBytes = new TextEncoder().encode(JSON.stringify(headerObj));
-          const headerBytes = new Uint8Array(8 + jsonBytes.byteLength);
-          new DataView(headerBytes.buffer).setBigUint64(0, BigInt(jsonBytes.byteLength), true);
-          headerBytes.set(jsonBytes, 8);
+          const { headerBytes } = buildSafetensorsHeader(metadataState, streamTensors);
           compositeSegments.push({ kind: 'bytes', bytes: headerBytes });
 
           for (let i = 0; i < streamTensors.length; i++) {
             const st = streamTensors[i];
             const orig = model.tensors[i];
             const { segments } = buildMergedStreamingTensorSegments(orig, st);
-            for (const seg of segments) compositeSegments.push(seg);
+            appendSegments(st,segments);
           }
 
           if (
@@ -4150,6 +4141,7 @@ export function useWeightLabStore() {
           hasAnyNonFinite,
           allowNonFinite,
           metadataState,
+          edits,
         );
 
         return {
@@ -4161,96 +4153,26 @@ export function useWeightLabStore() {
         };
       }
 
-      // Standard in-memory export for compact models (MicroLlama-4L, VisionPatch, ONNX, NPY, in-memory MoE)
-      const materializeSegments = async (segments: CompositeByteSegment[]): Promise<Uint8Array> => {
-        const total = segments.reduce((acc, s) => acc + (s.kind === 'bytes' ? s.bytes.byteLength : s.length), 0);
-        const out = new Uint8Array(total);
-        let pos = 0;
-        for (const seg of segments) {
-          if (seg.kind === 'bytes') {
-            out.set(seg.bytes, pos);
-            pos += seg.bytes.byteLength;
-          } else if (seg.kind === 'slice') {
-            const chunk = await seg.source.readSlice(seg.start, seg.start + seg.length);
-            out.set(chunk, pos);
-            pos += chunk.byteLength;
-          } else {
-            pos += seg.length;
-          }
-        }
-        return out;
-      };
-
-      const moeMatEngine =
-        expertSliceOverlays.size > 0 || layerBinaryOverrides.size > 0
-          ? await loadMoeEngine()
-          : null;
-
       const serializable: SerializableTensor[] = await Promise.all(
-        model.tensors.map(async (t) => {
-          const isModified = modifiedTensorNames.has(t.name);
-          const targetDtype = getResolvedDtype(t.name);
-          const moeComposite = moeMatEngine
-            ? moeMatEngine.buildCompositeSegmentsWithExpertPatches(
-                t,
-                expertSliceOverlays,
-                layerBinaryOverrides,
-              )
-            : null;
-          if (moeComposite) {
-            const patchedRaw = await materializeSegments(moeComposite);
-            if (targetFormat === model.format) {
-              return {
-                name: t.name,
-                dtype: t.dtype,
-                ggmlTypeId: t.ggmlTypeId,
-                logicalShape: t.logicalShape,
-                rawBytes: patchedRaw,
-              };
-            }
-            const safeDtype =
-              targetFormat === 'safetensors' && getDtypeSpecForName(targetDtype).blockElements > 1
-                ? 'F16'
-                : targetDtype;
-            const decoded = decodeTensorBytesToFloat32(patchedRaw, t.dtype, t.elementCount);
-            return {
-              name: t.name,
-              dtype: safeDtype,
-              ggmlTypeId: dtypeNameToGGMLType(safeDtype) ?? t.ggmlTypeId,
-              logicalShape: t.logicalShape,
-              rawBytes: encodeFloat32ToTensorBytes(decoded, safeDtype),
-            };
+        streamTensors.map(async (st, i) => {
+          const orig = selected[i];
+          const { segments } = buildMergedStreamingTensorSegments(orig, st);
+          const source = createCompositeByteSource(segments, st.name);
+          if (source.size !== st.byteLength) throw Error('Missing tensor data: ' + st.name);
+          const rawBytes = segments.length === 1 && segments[0].kind === 'bytes'
+            ? segments[0].bytes : await source.readSlice(0, source.size);
+
+          // Preserve exact scalar words, including 64-bit integers and NaN payloads.
+          let dtype = st.dtype;
+          if (targetFormat === 'safetensors' && getDtypeSpecForName(dtype).blockElements > 1) dtype = 'F16';
+          if (targetFormat === 'npy' && !supportsNpyDtype(dtype)) dtype = 'F32';
+          if (dtype === st.dtype) return {name:st.name, dtype, logicalShape:st.logicalShape, ggmlTypeId:st.ggmlTypeId, rawBytes};
+          if (orig.isRawOnly) throw Error('Cannot convert raw-only tensor: ' + st.name);
+          if (model.isDiskBacked && orig.elementCount * 4 > MAX_HYDRATED_TENSOR_BYTES) {
+            throw Error('The decoded NumPy tensor exceeds the 32 MB hydration window.');
           }
-          if (targetFormat === model.format && !isModified) {
-            return {
-              name: t.name,
-              dtype: t.dtype,
-              ggmlTypeId: t.ggmlTypeId,
-              logicalShape: t.logicalShape,
-              rawBytes: t.rawBytes!,
-            };
-          }
-          if (targetFormat === model.format && rawOverlays.has(t.name)) {
-            return {
-              name: t.name,
-              dtype: targetDtype,
-              ggmlTypeId: dtypeNameToGGMLType(targetDtype) ?? t.ggmlTypeId,
-              logicalShape: t.logicalShape,
-              rawBytes: rawOverlays.get(t.name)!,
-            };
-          }
-          const floats = getResolvedFloats(t.name);
-          const safeDtype =
-            targetFormat === 'safetensors' && getDtypeSpecForName(targetDtype).blockElements > 1
-              ? 'F16'
-              : targetDtype;
-          return {
-            name: t.name,
-            dtype: safeDtype,
-            ggmlTypeId: dtypeNameToGGMLType(safeDtype) ?? t.ggmlTypeId,
-            logicalShape: t.logicalShape,
-            rawBytes: encodeFloat32ToTensorBytes(floats, safeDtype),
-          };
+          const values = decodeTensorBytesToFloat32(rawBytes, st.dtype, orig.elementCount);
+          return {name:st.name, dtype, logicalShape:st.logicalShape, rawBytes:encodeFloat32ToTensorBytes(values,dtype)};
         }),
       );
 
@@ -4262,8 +4184,7 @@ export function useWeightLabStore() {
       } else if (targetFormat === 'onnx') {
         exportedBytes = serializeONNX(model, metadataState, serializable);
       } else {
-        const chosen = serializable.find((s) => s.name === selectedTensorName) ?? serializable[0];
-        exportedBytes = serializeNpy(chosen);
+        exportedBytes = serializeNpy(serializable[0]);
       }
 
       const report = await verifyExportIntegrity(
@@ -4275,6 +4196,7 @@ export function useWeightLabStore() {
         hasAnyNonFinite,
         allowNonFinite,
         metadataState,
+        serializable,
       );
 
       const copy = new Uint8Array(exportedBytes.byteLength);
@@ -4300,7 +4222,8 @@ export function useWeightLabStore() {
       selectedTensorName,
       hasAnyNonFinite,
       getResolvedDtype,
-      getResolvedFloats,
+      floatOverlays,
+      moeArchitecture,
     ],
   );
 
