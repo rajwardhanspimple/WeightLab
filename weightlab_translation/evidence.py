@@ -24,6 +24,7 @@ def read_traces(folder, source, target, source_id, baseline_id):
             and meta["alignment"] == "utf8-prefix" and meta["routedOnly"] is True,
             "Expected matched, actually routed layer inputs for this pair")
     rows = meta["sampleIds"]
+    require(isinstance(rows, list), "Expected a list of capture sample IDs")
     n, split = len(rows), meta["split"]
     require(type(split) is int and 64 <= split <= n-32 and n <= 8192 and
             all(isinstance(s, str) and s for s in rows) and len(set(rows)) == n,
@@ -89,13 +90,18 @@ def discover(data):
 def evaluate(report, evidence):
     require(evidence["schema"] == "weightlab.paired-results/1" and evidence["realForwardPass"] is True
             and evidence["matchedSettings"] is True and evidence["heldOut"] is True
-            and all(evidence[k] == report[k] for k in ("baselineId", "candidateId", "skill")),
+            and isinstance(evidence.get("cases"), list) and report.get("skill") in SKILLS
+            and all(isinstance(report.get(k), str) and report[k].strip() for k in ("baselineId", "candidateId"))
+            and report["baselineId"] != report["candidateId"]
+            and all(evidence.get(k) == report[k] for k in ("baselineId", "candidateId", "skill")),
             "Results must compare this exact candidate to its unchanged baseline on held-out inputs")
     groups = {}
     seen = set()
     for row in evidence["cases"]:
-        require(row["id"] and row["id"] not in seen and type(row["before"]) is bool and
-                type(row["after"]) is bool, "Invalid or repeated paired trial")
+        require(isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip()
+                and row["id"] not in seen and isinstance(row.get("task"), str)
+                and type(row.get("before")) is bool and type(row.get("after")) is bool,
+                "Invalid or repeated paired trial")
         seen.add(row["id"])
         groups.setdefault(row["task"], []).append(row)
     skills = SKILLS[report["skill"]]

@@ -116,9 +116,35 @@ function verify(row){
   checked.set(row.path,identity(row));
 }
 
+// Keep both historical path ledgers intact. Only native fragments and headers
+// can move into subdirectories, with one destination per original filename.
+const nativeLocations = new Map();
+function verifyCurrent(row) {
+  const cur = currentOf(row);
+  verify(cur);
+  if (row.path.startsWith('studio-native/src/')) {
+    if (nativeLocations.has(row.path)) assert.equal(nativeLocations.get(row.path), cur.path);
+    nativeLocations.set(row.path, cur.path);
+  }
+  if (row.path !== cur.path) {
+    assert.match(row.path, /^studio-native\/src\/[\w-]+\.(?:inc|hpp)$/);
+    assert.match(cur.path, /^studio-native\/src\/(?:[\w-]+\/)+[\w-]+\.(?:inc|hpp)$/);
+    assert.equal(cur.path.split('/').at(-1), row.path.split('/').at(-1));
+    assert.ok(!modes.has(row.path) && !existsSync(resolve(root, row.path)), 'Duplicate source ' + row.path);
+  }
+  if (row.decision === 'rebase-native-includes') {
+    assert.ok(row.path.startsWith('studio-native/'));
+    const stripDirs = bytes => bytes.toString('utf8').replace(
+      /^(\s*#\s*include\s*")(?:[.\w-]+\/)+/gm, '$1',
+    );
+    assert.equal(stripDirs(readFileSync(resolve(root, cur.path))), stripDirs(pinnedBlob(row)), cur.path);
+  }
+  return cur;
+}
+
 assert.equal(map.baseline.length,594);
 for(const r of map.baseline){
-  const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);
+  const cur=verifyCurrent(r);
   if(retiredResearch.some(x=>x.path===r.path))assert.equal(r.sha,cur.sha,'Retired research original identity '+r.path);
   else if(r.decision==='preserve-exact')assert.equal(r.sha,cur.sha,'Historical blob changed '+r.path);
 }
@@ -126,7 +152,7 @@ const old=map.baseline.filter(r=>r.path.startsWith('weightsmith/'));
 assert.equal(old.length,66);
 assert.ok([...old,...uploaded].every(r=>{const cur=currentOf(r);return r.sha===cur.sha&&r.mode===cur.mode&&r.size===cur.size;}));
 assert.equal(map.nativeAccepted.length,367);
-for(const r of map.nativeAccepted){const cur=currentOf(r);verify(cur);assert.equal(r.path,cur.path);if(r.decision==='exact-accepted-native')assert.equal(r.sha,cur.sha);}
+for(const r of map.nativeAccepted){const cur=verifyCurrent(r);if(r.decision==='exact-accepted-native')assert.equal(r.sha,cur.sha);}
 assert.equal(map.olderOverlaps.length,66);
 assert.equal(map.olderOverlaps.filter(x=>x.sameSourceBlob).length,14);
 assert.equal(map.olderOverlaps.filter(x=>!x.sameSourceBlob).length,52);

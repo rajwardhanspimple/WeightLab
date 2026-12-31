@@ -511,6 +511,7 @@ export interface UnifiedModel {
   rawSource?: {
     onnxUnknownFields?: Uint8Array[];
     onnxNodesRaw?: Uint8Array[];
+    onnxTensorFields?: Map<string, Uint8Array[]>;
     onnxGraphUnknownFields?: Uint8Array[];
     onnxGraphName?: string;
     onnxMeta?: {

@@ -1,6 +1,6 @@
 // Build against each compared native source revision. Timings include parsing,
 // classification, sort, membership digest and raw-index recheck, not this oracle.
-#include "catalog.hpp"
+#include "catalog/catalog.hpp"
 #include <algorithm>
 #include <iostream>
 int main(int argc,char**argv){

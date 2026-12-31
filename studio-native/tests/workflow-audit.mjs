@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';import {spawnSync} from 'node:child_proce
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),app=path.resolve(process.argv[2]||''),opts=process.argv.slice(3);if(!fs.existsSync(app)||!fs.statSync(app).isFile())throw Error('Pass the actual native console binary');
 const env={...process.env};for(const k of ['DISPLAY','WAYLAND_DISPLAY','QT_QPA_PLATFORM'])delete env[k];
 const run=(a,status=0)=>{let r=spawnSync(app,a,{env,encoding:'utf8',timeout:40000,maxBuffer:8e6});if(r.error)throw r.error;assert.equal(r.status,status,`${a[0]}: ${r.stderr}`);return r.stdout;};
-const catalog=JSON.parse(run(['--workflow-guide','--json'])),raw=fs.readFileSync(path.join(root,'src/main.cpp'),'utf8'),gui=fs.readFileSync(path.join(root,'src/action-picker.inc'),'utf8');
+const catalog=JSON.parse(run(['--workflow-guide','--json'])),raw=fs.readFileSync(path.join(root,'src/main.cpp'),'utf8'),gui=fs.readFileSync(path.join(root,'src/views/app/action-picker.inc'),'utf8');
 assert.equal(catalog.schema,'weightlab.workflow-directory/1');const rows=catalog.workflows,by=new Map(rows.map(w=>[w.command,w]));assert.equal(rows.length,by.size);
 const direct=new Set([...raw.matchAll(/QByteArray\(argv\[1\]\)\s*==\s*"(--[^"]+)"/g)].map(x=>x[1]));
 const optsInParser=[...raw.matchAll(/parser\.addOption\(\{(?:\{"o","([^"]+)"\}|"([^"]+)")/g)].map(x=>'--'+(x[1]||x[2]));

@@ -1,5 +1,5 @@
 // Optional actual-original source control: neither cancellation nor a late destination may leave a stage.
-#include "kimi-preflight.hpp"
+#include "engines/kimi/source/kimi-preflight.hpp"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
