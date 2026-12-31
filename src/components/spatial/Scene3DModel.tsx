@@ -1323,7 +1323,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       {!stage && <div className="sr-only" data-testid="accessible-3d-summary">{accessibleSummary}</div>}
 
       {/* Minimal top-left HUD readout (no blur over WebGL) */}
-      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono text-text-muted">
+      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono text-text-muted" style={{ maxWidth: '66%' }}>
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
@@ -1344,7 +1344,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
       {/* Hover / Active tensor volumetric readout */}
       {(hovered || activeVolume) && (
-        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="pointer-events-none absolute right-3 bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono" style={{ top: 98, maxWidth: '48%' }}>
           {(() => {
             const target = hovered ?? activeVolume!;
             const t = target.tensor;
@@ -1364,7 +1364,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       )}
 
       {/* Unified collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] overflow-x-auto no-scrollbar" style={{ maxWidth: '99%' }}>
         <IconButton
           onClick={() => setDockExpanded((v) => !v)}
           className="text-[#94A3B8] hover:text-[#F8FAFC]"
