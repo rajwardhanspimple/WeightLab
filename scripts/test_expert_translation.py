@@ -9,12 +9,12 @@ from pathlib import Path
 import numpy as np
 
 from weightlab_translation.artifacts import identity, load, patch, save, stage
-from weightlab_translation.evidence import discover, evaluate
+from weightlab_translation.evidence import discover, evaluate, read_traces
 from weightlab_translation.fit import fit, relative
 from weightlab_translation.quant import LEVELS, bf_decode, bf_encode, nearest, nv_decode, nv_encode, q4k_encode
 from weightlab_translation.storage import bind, canonical, header, layout, local, names, parse, read_expert
 
-EXCERPT = Path(__file__).resolve().parents[1]/"src/core/Qwen2.5-0.5B-excerpt.safetensors"
+EXCERPT = Path(__file__).resolve().parents[1]/"src/data/Qwen2.5-0.5B-excerpt.safetensors"
 PATCH = os.environ.get("WEIGHTLAB_TEST_PATCH")
 
 
@@ -53,6 +53,23 @@ class Guards(unittest.TestCase):
             discover({"schema": "weightlab.routing/1", "realForwardPass": False})
         with self.assertRaises(ValueError):
             evaluate({}, {"schema": "weightlab.paired-results/1", "realForwardPass": False})
+
+    def test_unbound_or_identical_ids_cannot_support_a_recommendation(self):
+        for value in (None, "", "same"):
+            report = dict(baselineId=value, candidateId=value, skill="reasoning")
+            evidence = dict(**report, schema="weightlab.paired-results/1", realForwardPass=True,
+                            matchedSettings=True, heldOut=True, cases=[])
+            with self.assertRaisesRegex(ValueError, "exact candidate"):
+                evaluate(report, evidence)
+
+    def test_capture_ids_must_be_a_list_before_reading_activations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            meta = dict(schema="weightlab.paired-forward/1", sourceId="source", baselineId="target",
+                        realForwardPass=True, alignment="utf8-prefix", routedOnly=True, split=64,
+                        sampleIds="".join(chr(i) for i in range(32, 128)))
+            (Path(folder)/"capture.json").write_bytes(canonical(meta))
+            with self.assertRaisesRegex(ValueError, "sample IDs"):
+                read_traces(folder, {"profile": "deepseek", "hidden": 1}, {}, "source", "target")
 
     def test_real_qwen_bf16_and_nvfp4(self):
         data = excerpt()
