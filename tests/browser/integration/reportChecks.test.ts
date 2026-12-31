@@ -33,3 +33,25 @@ test('whole-model scores cannot be awarded from general controls alone', () => {
   const partial = JSON.parse('{"schema":"weightlab.benchmark/1","baselineScore":0,"modelScore":100,"alarms":[],"tasks":{"general":{"count":100,"before":0,"after":0,"afterRates":{"hallucinated":1,"failed":1}}}}');
   assert.throws(() => readSimulationReport(partial));
 });
+
+test('channel mixes require matching measured controls, slots and preserved decisions',async()=>{
+  const {default:run}=await import('../../../src/data/expert-zero/channel-mix.json',{with:{type:'json'}});
+  assert.equal(readExpertReport(run).channelComparison?.channels,128);
+  const c=run.channelComparison;
+  for(const change of [
+    {...c,channels:c.channels+1}, {...c,hits:c.hits+1},
+    {...c,previous:c.candidate},
+    {...c,candidate:{...c.candidate,drift:0}},
+    {...c,candidate:{...c.candidate,error:c.candidate.error/2}}
+  ]) assert.throws(()=>readExpertReport({...run,channelComparison:change}));
+  assert.throws(()=>readExpertReport({...run,channelComparison:undefined}));
+});
+
+test('full-model reports preserve regression flags and cannot issue a model score',async()=>{
+  const {readFullTrial}=await import('../../../src/engines/experts/reportChecks');
+  const {default:trial}=await import('../../../src/data/full-model.json',{with:{type:'json'}});
+  assert.equal(readFullTrial(trial).fixed,1);
+  for (const edit of [{blocks:[]},{changed:0},{broken:1},{restored:false},{modelScore:100}]) {
+    assert.throws(()=>readFullTrial({...trial,...edit} as typeof trial));
+  }
+});

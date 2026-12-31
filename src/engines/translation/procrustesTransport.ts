@@ -12,11 +12,11 @@
  * (row token `x` maps to `x @ W^T`, i.e. column `W @ x`).
  *
  * `rectangularProcrustes(srcAct, tgtAct, ...)` returns `T` of shape
- * `[dSrc x dTgt]` minimising `||H_src @ T - H_tgt||_F` over semi-orthogonal
+ * `[dSrc x dTgt]` reducing `||H_src @ T - H_tgt||_F` over semi-orthogonal
  * `T`, i.e. row activations transport as `h_tgt ~= h_src @ T`:
  *  - `dSrc <= dTgt`: `T @ T^T = I_{dSrc}` (orthonormal rows; isometric embedding),
  *  - `dSrc >  dTgt`: `T^T @ T = I_{dTgt}` (orthonormal columns).
- * With cross-covariance `C = H_src^T @ H_tgt = U Σ V^T` (thin SVD), `T = U @ V^T`.
+ * With cross-covariance `C = H_src^T @ H_tgt = U Σ V^T` (thin SVD), start at `T = U @ V^T`.
  *
  * ## Task-vector transport orientation (derived, then test-pinned)
  *
@@ -1204,17 +1204,9 @@ function transposeDense(A: Float64Array, rows: number, cols: number): Float64Arr
  * Rectangular orthogonal Procrustes map between paired activations.
  *
  * `srcAct` is `[tokens x dSrc]`, `tgtAct` is `[tokens x dTgt]` (same tokens,
- * same order). Returns `T = U @ V^T` from the SVD of
- * `C = H_src^T @ H_tgt` (`[dSrc x dTgt]`), semi-orthogonal as documented at
- * the top of this file. Caveat (pinned numerically in tests): in the widening
- * case this polar factor is the exact least-squares minimiser; in the tall
- * case (`dSrc > dTgt`) `tr(T^T G T)` is not constant over column-orthonormal
- * `T`, so the polar factor coincides with the least-squares minimiser only
- * when the source covariance `G = H_src^T H_src` is proportional to `I`
- * (whitened/isotropic activations). The polar factor is still what WP 3.4
- * specifies from a cross-covariance alone; callers needing the tall-case
- * least-squares optimum for anisotropic activations must solve the Stiefel
- * problem iteratively. Returns also:
+ * same order). The polar factor is exact for widening. For narrowing,
+ * source covariance affects the objective. Refine on the Stiefel manifold
+ * with a bounded projected descent. No global optimality guarantee.
  *  - `residual = ||H_src @ T - H_tgt||_F / ||H_tgt||_F`
  *    (if `||H_tgt||_F = 0`: residual is 0 when the numerator is also 0, else Infinity),
  *  - `orthogonalityError = ||T T^T - I_{dSrc}||_F` when `dSrc <= dTgt`,
@@ -1405,9 +1397,84 @@ export function rectangularProcrustes(
     };
   }
 
-  // Orthogonal polar factor T = U @ Vt.
-  const { T, orthogonalityError, rankUsed } = acc.solveProcrustes(options);
-  const residual = computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt);
+  // Orthogonal polar factor T = U @ Vt, with bounded Stiefel manifold refinement
+  // for narrowing (dSrc > dTgt) when within compute budget.
+  const initial = acc.solveProcrustes(options);
+  let T = initial.T;
+  let orthogonalityError = initial.orthogonalityError;
+  const { rankUsed } = initial;
+
+  const budget =
+    dSrc > dTgt
+      ? Math.min(24, Math.floor(48_000_000 / (dSrc * dTgt * (tokens + 10 * dTgt))))
+      : 0;
+
+  if (budget === 0) {
+    const residual = computeActivationResidual(srcAct, tgtAct, T, tokens, dSrc, dTgt);
+    return { T, residual, orthogonalityError, mode, rankUsed };
+  }
+
+  function polar(matrix: Float64Array): Float64Array {
+    const { U, Vt, k } = scalableThinSvd(matrix, dSrc, dTgt, options);
+    const map = new Float64Array(dSrc * dTgt);
+    for (let i = 0; i < dSrc; i++) {
+      for (let l = 0; l < k; l++) {
+        const u = U[i * k + l]!;
+        for (let j = 0; j < dTgt; j++) map[i * dTgt + j]! += u * Vt[l * dTgt + j]!;
+      }
+    }
+    return map;
+  }
+
+  // Accumulate X^T(XT-Y) directly, avoiding a dSrc x dSrc covariance.
+  function evaluate(map: Float64Array, gradient?: Float64Array): number {
+    let loss = 0;
+    if (gradient) gradient.fill(0);
+    for (let tok = 0; tok < tokens; tok++) {
+      const sOff = tok * dSrc;
+      const tOff = tok * dTgt;
+      for (let j = 0; j < dTgt; j++) {
+        let pred = 0;
+        for (let i = 0; i < dSrc; i++) pred += srcAct[sOff + i]! * map[i * dTgt + j]!;
+        const diff = pred - tgtAct[tOff + j]!;
+        loss += diff * diff;
+        if (gradient) {
+          for (let i = 0; i < dSrc; i++) gradient[i * dTgt + j]! += srcAct[sOff + i]! * diff;
+        }
+      }
+    }
+    return loss;
+  }
+
+  let denSq = 0;
+  for (const v of tgtAct) denSq += v * v;
+  const gradient = new Float64Array(T.length);
+  let numSq = evaluate(T, gradient);
+  let energy = 0;
+  for (const v of srcAct) energy += v * v;
+  let step = energy > 0 ? dSrc / energy : 0;
+  const trial = new Float64Array(T.length);
+  let refined = false;
+  for (let i = 0; i < budget && energy > 0 && numSq > 0; i++) {
+    for (let j = 0; j < T.length; j++) trial[j] = T[j]! - step * gradient[j]!;
+    const next = polar(trial);
+    const loss = evaluate(next);
+    if (!Number.isFinite(loss) || loss >= numSq) {
+      step *= 0.5;
+      continue;
+    }
+    const improvement = numSq - loss;
+    T = next;
+    numSq = loss;
+    refined = true;
+    if (improvement <= 1e-10 * numSq || i + 1 === budget) break;
+    evaluate(T, gradient);
+  }
+
+  const residual = denSq > 0 ? Math.sqrt(numSq / denSq) : numSq === 0 ? 0 : Infinity;
+  if (refined) {
+    orthogonalityError = computeSemiOrthogonalityError(T, dSrc, dTgt);
+  }
   return { T, residual, orthogonalityError, mode, rankUsed };
 }
 

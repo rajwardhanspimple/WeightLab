@@ -268,6 +268,10 @@ test('whitened Procrustes works on anisotropic shrinking data, streaming accumul
   );
 
   // Streaming CrossCovarianceAccumulator matches single-shot cross-covariance.
+  const singleShotAcc = new CrossCovarianceAccumulator(dSrc, dTgt);
+  singleShotAcc.addBatch(srcAct, tgtAct, tokens);
+  const singleShot = singleShotAcc.solveProcrustes();
+
   const acc = new CrossCovarianceAccumulator(dSrc, dTgt);
   acc.addBatch(srcAct.subarray(0, 32 * dSrc), tgtAct.subarray(0, 32 * dTgt), 32);
   acc.addBatch(srcAct.subarray(32 * dSrc), tgtAct.subarray(32 * dTgt), 64);
@@ -276,9 +280,9 @@ test('whitened Procrustes works on anisotropic shrinking data, streaming accumul
   assert.ok(streamed.orthogonalityError < 1e-6);
   let maxDiff = 0;
   for (let i = 0; i < streamed.T.length; i++) {
-    maxDiff = Math.max(maxDiff, Math.abs(streamed.T[i]! - orthRes.T[i]!));
+    maxDiff = Math.max(maxDiff, Math.abs(streamed.T[i]! - singleShot.T[i]!));
   }
-  assert.ok(maxDiff < 1e-9, `Streamed Procrustes differed from batch by ${maxDiff}`);
+  assert.ok(maxDiff < 1e-9, `Streamed Procrustes differed from single-shot accumulator by ${maxDiff}`);
 });
 
 test('ByotPairedActivations validates authentic paired source/target matrices and fails closed on invalid inputs', () => {

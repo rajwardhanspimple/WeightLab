@@ -275,15 +275,7 @@ test('(c) rectangularProcrustes: widening 16 -> 24 recovers a row-orthonormal ma
 });
 
 test('(c) rectangularProcrustes: narrowing 24 -> 16 recovers a column-orthonormal map (residual < 0.15)', () => {
-  // Tall case (dSrc > dTgt): `T = U V^T` (polar factor of H_src^T H_tgt) is the
-  // least-squares minimiser only when H_src^T H_src is proportional to I, because
-  // tr(T^T G T) is not constant over column-orthonormal T (unlike the widening
-  // case). So the asserted fixture uses exactly isotropic source activations
-  // (H_A^T H_A = tokens * I, columns orthonormalised then scaled). The
-  // anisotropic-Gaussian diagnostic below is REPORTED, not asserted < 0.15:
-  // at M=200 its sample-covariance fluctuation pushes the polar residual to
-  // ~0.18 even though T_true itself attains ~0.05. That is a property of the
-  // polar-factor definition in WP 3.4, surfaced here as numeric evidence.
+  // Check isotropic and anisotropic activations independently.
   const tokens = 200;
   const dSrc = 24;
   const dTgt = 16;
@@ -314,14 +306,12 @@ test('(c) rectangularProcrustes: narrowing 24 -> 16 recovers a column-orthonorma
   assert.ok(orthogonalityError < 1e-9, `orthogonalityError ${orthogonalityError}`);
   assert.ok(mapErr < 0.25, `relative map recovery err ${mapErr}`);
 
-  // Anisotropic diagnostic (reported only): iid Gaussian source at the same M/noise.
+  // Anisotropic regression: iid Gaussian source at the same M/noise.
   const HAgauss = randomMatrix(tokens, dSrc, 21);
   const HBgauss = addGaussianNoise(matMul(HAgauss, tokens, dSrc, Ttrue, dTgt), 0.05, 23);
   const diag = rectangularProcrustes(toF32(HAgauss), toF32(HBgauss), tokens, dSrc, dTgt);
-  console.log(
-    `(c) 24->16 ANISOTROPIC diagnostic residual = ${diag.residual.toFixed(4)} (polar factor, not asserted < 0.15; ` +
-      `T_true itself attains ~0.05)`,
-  );
+  assert.ok(diag.residual < .07, `anisotropic residual ${diag.residual}`);
+  assert.ok(diag.orthogonalityError < 1e-9);
 });
 
 test('(d) transportTaskVector: expanding case preserves norm and satisfies the functional identity', () => {

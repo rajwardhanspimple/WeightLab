@@ -15,7 +15,7 @@ import { mulberry32 } from '../../core/weightMath';
  * p_i = clip(v_i - theta, 0, 1). Step = 1/L with L = 2*lambda_max(F)
  * (Lipschitz constant of grad f = 2Fp), lambda_max estimated by seeded
  * power iteration. Then top-P rounding (ties -> lower index) and 1-for-1
- * swap refinement (best improving swap, maintained row sums, <= 20 swaps).
+ * swap refinement (best improving swap, maintained row sums, layer-sized budget).
  * The diagonal greedy set (P smallest F_ii, reported as `greedyObjective`)
  * and an interaction-aware forward-greedy set are refined the same way and
  * the best refined set is returned, so the result is never worse than the
@@ -33,12 +33,15 @@ export interface HopeSolveResult {
   greedyObjective: number;
   iterations: number;
   converged: boolean;
+  /** Whether the returned set passed a final exhaustive one-for-one swap scan. */
+  swapStable: boolean;
+  swaps: number;
 }
 
 const DEFAULT_MAX_ITERATIONS = 1000;
 const DEFAULT_TOLERANCE = 1e-10;
 const DEFAULT_SEED = 0x9e3779b9;
-const MAX_SWAPS = 20;
+const MAX_EXCHANGE_PHASES = 20;
 const POWER_ITERATIONS = 200;
 const PROJECTION_BISECTION_ITERS = 80;
 
@@ -194,14 +197,14 @@ function projectCappedSimplex(v: Float64Array, E: number, P: number, out: Float6
  *   -2 r_i + F_ii + 2 (r_j - F_ji) + F_jj,
  * so each candidate pair is O(1) after an O(E) row-sum update per swap.
  * Applies the single best strictly-improving 1-for-1 swap per sweep
- * (ties -> lowest i, then lowest j), at most MAX_SWAPS per phase.
+ * (ties -> lowest i, then lowest j), until locally stable or the scan budget runs out.
  * When an m-exchange candidate count C(P,m)*C(E-P,m) is small enough
  * (<= 2M pairs, m = 2, 3, ...), a best-improving m-for-m exchange phase
  * follows each 1-swap phase — this escapes 1-swap local optima that
  * rounding of the convex relaxation can land in. Large instances
  * (e.g. E=256) use 1-swaps only, per the WP 3.2 algorithm.
  */
-function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): number[] {
+function refineSwaps(S: Float64Array, E: number, initial: readonly number[]) {
   const pruned = new Array<boolean>(E).fill(false);
   for (const i of initial) pruned[i] = true;
 
@@ -293,9 +296,14 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): nu
     return bestOut && bestIn ? { delta: bestDelta, outIdx: bestOut, inIdx: bestIn } : null;
   };
 
-  for (let phase = 0; phase <= MAX_SWAPS; phase++) {
-    // Best-improving 1-for-1 swaps, at most MAX_SWAPS in this phase.
-    for (let swap = 0; swap < MAX_SWAPS; swap++) {
+  // A single pass inspects P*K pairs. Allow an entire large set to turn
+  // over, bounding total work across phases for very large layers.
+  let stable = false;
+  let swaps = 0;
+  let scans = Math.max(20, Math.min(2 * E, Math.floor(32_000_000 / (P * K))));
+  for (let phase = 0; phase <= MAX_EXCHANGE_PHASES; phase++) {
+    while (scans > 0) {
+      scans--;
       const eps = 1e-12 * (1 + Math.abs(objective));
       let bestDelta = -eps;
       let bestOut = -1;
@@ -313,7 +321,11 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): nu
           }
         }
       }
-      if (bestOut < 0) break;
+      if (bestOut < 0) {
+        stable = true;
+        break;
+      }
+      swaps++;
       for (let k = 0; k < E; k++) {
         r[k] = r[k]! + S[k * E + bestIn]! - S[k * E + bestOut]!;
       }
@@ -321,6 +333,7 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): nu
       pruned[bestIn] = true;
       objective += bestDelta;
     }
+    if (!scans || phase === MAX_EXCHANGE_PHASES) break;
     // Best-improving m-for-m exchange for the smallest m (2, 3, ...) whose
     // candidate count fits the budget; then back to 1-swaps.
     let appliedExchange = false;
@@ -337,6 +350,7 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): nu
       for (const i of best.outIdx) pruned[i] = false;
       for (const j of best.inIdx) pruned[j] = true;
       objective += best.delta;
+      stable = false;
       appliedExchange = true;
       break;
     }
@@ -345,7 +359,7 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]): nu
 
   const out: number[] = [];
   for (let i = 0; i < E; i++) if (pruned[i]) out.push(i);
-  return out;
+  return { prunedIndices: out, swaps, swapStable: stable };
 }
 
 export function solveHopePruning(
@@ -375,12 +389,12 @@ export function solveHopePruning(
   const greedyObjective = setObjective(S, E, greedySet);
 
   if (P === 0) {
-    return { prunedIndices: [], objective: 0, relaxationObjective: 0, greedyObjective, iterations: 0, converged: true };
+    return { prunedIndices: [], objective: 0, relaxationObjective: 0, greedyObjective, iterations: 0, converged: true, swaps: 0, swapStable: true };
   }
   if (P === E) {
     const all = Array.from({ length: E }, (_, i) => i);
     const obj = setObjective(S, E, all);
-    return { prunedIndices: all, objective: obj, relaxationObjective: obj, greedyObjective, iterations: 0, converged: true };
+    return { prunedIndices: all, objective: obj, relaxationObjective: obj, greedyObjective, iterations: 0, converged: true, swaps: 0, swapStable: true };
   }
 
   // Projected gradient on the capped simplex from the uniform point.
@@ -442,19 +456,19 @@ export function solveHopePruning(
 
   // Swap-refine the rounded, greedy, and forward-greedy sets; keep the best
   // (earlier candidates win exact ties — deterministic).
-  let prunedIndices = refineSwaps(S, E, roundedSet);
-  let objective = setObjective(S, E, prunedIndices);
+  let choice = refineSwaps(S, E, roundedSet);
+  let objective = setObjective(S, E, choice.prunedIndices);
   for (const candidate of [greedySet, forwardSet]) {
     const refined = refineSwaps(S, E, candidate);
-    const refinedObj = setObjective(S, E, refined);
+    const refinedObj = setObjective(S, E, refined.prunedIndices);
     const eps = 1e-12 * (1 + Math.abs(objective));
     if (refinedObj < objective - eps) {
-      prunedIndices = refined;
+      choice = refined;
       objective = refinedObj;
     }
   }
 
-  return { prunedIndices, objective, relaxationObjective, greedyObjective, iterations, converged };
+  return { ...choice, objective, relaxationObjective, greedyObjective, iterations, converged };
 }
 
 /** Exhaustive optimum for validation at small E (E <= 24). Combinations are
