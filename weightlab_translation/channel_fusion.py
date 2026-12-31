@@ -1,0 +1,106 @@
+"""Fit a fixed-width two-branch SwiGLU using calibration rows only."""
+import numpy as np
+
+from .fit import features, ridge
+from .quant import decode, encode
+
+
+def rank_channels(weights, inputs, routed):
+    """Energy of each hidden neuron's contribution, balancing general and routed examples."""
+    hidden = features(inputs, weights, "qwen4")
+    energy = np.mean(hidden**2, axis=0) + np.mean(hidden[routed]**2, axis=0)
+    return np.argsort(energy*np.sum(weights["down"]**2, axis=0), kind="stable")
+
+
+def bounded_mix(base, receiver, donor, scale, drift):
+    """Find a blend on the target RMS sphere within the receiver's drift budget.
+
+    Intersect the normalized output path with the drift bound, using just six
+    inner products. The packed output must still be checked by the caller.
+    """
+    def dot(a, b):
+        return float(np.mean(a*b, dtype=np.float64))
+    bb, rr, dd = dot(base, base), dot(receiver, receiver), dot(donor, donor)
+    br, bd, rd = dot(base, receiver), dot(base, donor), dot(receiver, donor)
+    if min(bb, rr, dd) <= 0 or not np.isfinite([bb, rr, dd, br, bd, rd]).all():
+        return None
+    def candidate(t):
+        norm = (1-t)**2*rr + t*t*dd + 2*t*(1-t)*rd
+        if norm <= 1e-12*bb:
+            return None
+        gain = scale*np.sqrt(bb/norm)
+        distance2 = 1+scale**2-2*gain*((1-t)*br+t*bd)/bb
+        if distance2 <= drift**2 and gain <= 2:
+            return float(t), float(gain)
+        return None
+    # A feasible segment need not start at the receiver when the hidden
+    # width is reduced. Locate its right edge, then refine that interval.
+    for i in range(32, -1, -1):
+        best = candidate(i/32)
+        if best is None:
+            continue
+        high = min(1., (i+1)/32)
+        for _ in range(12):
+            mid = (best[0]+high)/2
+            trial = candidate(mid)
+            if trial is None:
+                high = mid
+            else:
+                best = trial
+        return best
+    return None
+
+
+def channel_candidates(target, original, receiver, student, inputs, base, teacher, routed, incumbent):
+    """Keep the best receiver channels and insert complete student gate/up pairs."""
+    width = target["inner"]
+    if width < 8 or len(inputs) < 128 or routed.sum() < 32:
+        return
+    low = rank_channels(receiver, inputs, routed)
+    high = rank_channels(student, inputs, routed)[::-1]
+    scale = float(np.clip(incumbent["rmsRatio"], .75, 1.))
+    drift = min(.61, incumbent["relativeDrift"])-.012
+    if drift <= 0:
+        return
+    for size in (width//8, width//4):
+        dst, src = low[:size], high[:size]
+        mixed = {k:v.copy() for k,v in receiver.items()}
+        for key in ("gate", "up"):
+            mixed[key][dst] = student[key][src]
+        # Use the receiver's codebook and scales before solving the two heads.
+        hidden = features(inputs, decode(target, encode(target, original, mixed)), "qwen4")
+        left = mixed["down"]
+        left[:, dst] = 0
+        right = np.zeros_like(left)
+        right[:, dst] = student["down"][:, src]
+        left += ridge(hidden, base-hidden@left.T, damping=.06).T
+        right += ridge(hidden, teacher-hidden@right.T, damping=.06).T
+        active = hidden[routed]
+        params = bounded_mix(base[routed], active@left.T, active@right.T, scale, drift)
+        if params is None:
+            continue
+        share, gain = params
+        mixed["down"] = np.float32(gain)*((1-share)*left+share*right)
+        packed = encode(target, original, mixed)
+        actual = hidden @ decode(target, packed)["down"].T
+        yield packed, actual, dict(channels=size, blend=size/width, donorShare=share,
+                                    gain=gain, correction=1., selected=False)
+
+
+def compare_control(control, inputs, teacher, baseline, output, mask, target):
+    """Replay a frozen control. Never return substitute weights or restart optimization."""
+    from .fit import relative
+
+    if not control:
+        return None
+    weights = decode(target, control["packed"])
+    prior = features(inputs, weights, "qwen4") @ weights["down"].T
+    def measures(y):
+        result = dict(error=relative(y, teacher))
+        if mask.any():
+            result.update(drift=relative(y[mask], baseline[mask]))
+            if np.any(teacher[mask]):
+                result["routedError"] = relative(y[mask], teacher[mask])
+        return result
+    return dict(channels=control["channels"], width=target["inner"], hits=int(mask.sum()),
+                previous=measures(prior), candidate=measures(output))
