@@ -111,15 +111,16 @@ def compress(matrices, width, importance, learn):
     return [(basis*sign).T @ m for m in matrices]
 
 
-def train_student(x, targets, start, target, original, steps=32):
+def train_student(x, targets, start, target, original, steps=32, *, batch_size=64):
     """Straight-through gradients through the actual target weight quantizer."""
     weights = {k: w.copy() for k, w in start.items()}
     momentum = {k: np.zeros_like(w) for k, w in weights.items()}
     scales = {k: rms(w) for k, w in weights.items()}
     for i in range(steps):
-        batch = (np.arange(min(len(x), 64)) + i*64) % len(x)
+        batch = (np.arange(min(len(x), batch_size)) + i*batch_size) % len(x)
         z = x[batch]
-        q = decode(target, encode(target, original, weights))
+        # Cheap center-scale pass for gradients. Search neighboring scales for final weights.
+        q = decode(target, encode(target, original, weights, search=False))
         g, u = z @ q["gate"].T, z @ q["up"].T
         sig = 1/(1+np.exp(-np.clip(g, -60, 60)))
         mixed = g*sig*u
@@ -165,7 +166,11 @@ def fit(source, raw, target, original, method, traces=None):
         weights["down"] += ridge(basis, y-basis @ weights["down"].T).T
         if method == "learn":
             weights = train_student(x, y, weights, target, original)
-    encoded = encode(target, original, weights)
+    if traces is not None and method == "learn":
+        from .refinement import refine
+        weights, encoded, report["refinement"] = refine(weights, x, y, target, original)
+    else:
+        encoded = encode(target, original, weights)
     actual = decode(target, encoded)
     report["projections"] = {}
     for k in ROLES:

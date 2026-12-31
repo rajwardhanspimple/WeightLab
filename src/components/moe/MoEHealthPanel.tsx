@@ -1,3 +1,4 @@
+import {assertLayer, readProfile, protectedHope, reviewAimer, reviewGeometry, type Profile} from '../../engines/neural/routeAdvice';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -145,6 +146,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
   const [byotPruneCount, setByotPruneCount] = useState<number>(() =>
     byotDefaultPruneCount(moeArchitecture, selectedLayer),
   );
+  const [profile,setProfile] = useState<Profile|null>(null);
+  const [applyProfile,setApplyProfile] = useState(false);
+  const [profileError,setProfileError] = useState('');
   const [hopeResult, setHopeResult] = useState<HopeSolveResult | null>(null);
   const [layerDeepScan, setLayerDeepScan] = useState<LayerDeepScanReport | null>(null);
   const [layerScanProgress, setLayerScanProgress] = useState<{ done: number; total: number } | null>(null);
@@ -240,6 +244,14 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
     setLayerDeepScan((prev) => (prev && prev.layerIndex === selectedLayer ? prev : null));
   }, [selectedLayer, moeArchitecture.modelFileName]);
 
+  const profileRequest=React.useRef(0);
+  useEffect(()=>{
+    profileRequest.current++;
+    setProfile(null); setProfileError(''); setApplyProfile(false);
+    setHopeResult(null); setRouterReport(null); setAimerReport(null);
+  },[moeArchitecture.modelId,moeArchitecture.modelFileName,selectedLayer,editRevision]);
+  const useProfile=applyProfile && profile?.report.layer===selectedLayer ? profile : null;
+
   // BYOT telemetry is calibrated against one checkpoint — drop it on model switch,
   // mirroring the store's activateModel clearing.
   useEffect(() => {
@@ -247,7 +259,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
     setByotFileName(null);
     setByotError(null);
     setHopeResult(null);
-  }, [moeArchitecture.modelFileName]);
+  }, [moeArchitecture.modelId,moeArchitecture.modelFileName]);
 
   const byotLayersPresent = useMemo(() => {
     if (!byotTelemetry) return { hopeLayers: [] as number[], reapLayers: [] as number[] };
@@ -307,7 +319,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
     }
     try {
       const pruneCount = Math.max(0, Math.min(E, Math.floor(byotPruneCount) || 0));
-      const res = solveHopePruning(F, E, pruneCount);
+      const res = useProfile ? protectedHope(useProfile,F,pruneCount) : solveHopePruning(F, E, pruneCount);
       setHopeResult(res);
       setByotError(null);
       announce(
@@ -321,7 +333,7 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
       setByotError(errorText);
       announce(errorText, 'assertive');
     }
-  }, [byotTelemetry, selectedLayer, byotPruneCount, announce]);
+  }, [byotTelemetry, selectedLayer, byotPruneCount, announce, useProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -352,6 +364,9 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
     [moeHealthReport, triageScope, selectedLayer, triageCategory],
   );
 
+  const aimerOrder=aimerReport?.layerIndex===selectedLayer ?
+    (useProfile && aimerReport.scores.length===useProfile.report.width ?
+      reviewAimer(useProfile,aimerReport) : aimerReport.rankedPruneOrder) : [];
   const handleExportAuditJson = () => {
     const json = buildHealthAuditJsonReport({
       arch: moeArchitecture,
@@ -832,6 +847,39 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
               </div>
             </div>
 
+            <details className="text-xs space-y-2">
+              <summary className="cursor-pointer text-teal-300">Protect sensitive slots</summary>
+              <label className="block">Import the expert map for this checkpoint
+                <input className="block w-full" type="file" accept=".json" onChange={async e=>{
+                  const file=e.target.files?.[0]; e.target.value='';
+                  if(!file) return;
+                  const request=++profileRequest.current;
+                  setProfile(null); setApplyProfile(false); setHopeResult(null); setProfileError('');
+                  try {
+                    if(file.size>1048576) throw Error('Report exceeds 1 MiB.');
+                    const next=readProfile(JSON.parse(await file.text()));
+                    const layer=moeArchitecture.layers.find(l=>l.layerIndex===selectedLayer);
+                    if(!layer) throw Error('Select a routed layer.');
+                    assertLayer(next.report,selectedLayer,layer.expertCount,layer.expertsUsed);
+                    if(request===profileRequest.current) setProfile(next);
+                  } catch(error) {
+                    if(request===profileRequest.current) setProfileError(error instanceof Error?error.message:'Invalid report.');
+                  }
+                }}/>
+              </label>
+              {profileError&&<p role="alert">{profileError}</p>}
+              {profile&&<>
+                <p style={{overflowWrap:'anywhere'}}>{profile.report.model} · {profile.report.revision}</p>
+                <p>Check this revision against your file. Only dimensions are verified.
+                  {profile.supported?' Neural ranking beat traffic in the masking test.':' Using supported label associations only.'}</p>
+                <label><input type="checkbox" checked={!!useProfile} onChange={e=>{
+                  setApplyProfile(e.target.checked); setHopeResult(null);
+                }}/> I confirm the source. Exclude {profile.protectedSlots.size} slots from AIMER and HOPE suggestions.</label>
+                {useProfile&&routerReport?.layerIndex===selectedLayer&&routerReport.expertCount===profile.report.width&&
+                  <p>{reviewGeometry(profile,routerReport).sensitivePairs.length} similar router pairs include a protected slot.</p>}
+              </>}
+            </details>
+
             {/* Phase 2 AIMER weight-only prune ranking (base checkpoint bytes) */}
             <div className="space-y-1.5 pt-1 border-t border-border-subtle">
               <div className="flex items-center justify-between gap-2">
@@ -914,18 +962,18 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                   </div>
                 </div>
               )}
-              {aimerReport && (
+              {aimerReport?.layerIndex===selectedLayer && (
                 <div className="font-mono tabular-nums text-[10px] leading-relaxed text-[#94A3B8]">
                   <div>
                     evidence: <span className="text-[#FCD34D]">{aimerReport.evidence}</span>
                     {aimerReport.evidence === 'approximate' && ' (capped scan; base bytes, live overlays not applied)'}
                   </div>
                   <div className="truncate">
-                    {aimerReport.rankedPruneOrder.slice(0, 8).map((e) => {
+                    {aimerOrder.slice(0, 8).map((e) => {
                       const s = aimerReport.scores.find((x) => x.expertIndex === e);
                       return `E${e}:${s?.aimer === null || s?.aimer === undefined ? 'n/a' : s.aimer.toFixed(3)}`;
                     }).join('  ')}
-                    {aimerReport.rankedPruneOrder.length > 8 ? ' …' : ''}
+                    {aimerOrder.length > 8 ? ' …' : ''}
                   </div>
                 </div>
               )}
@@ -1102,13 +1150,14 @@ export const MoEHealthPanel: React.FC<MoEHealthPanelProps> = ({
                 <div>
                   objective <span className="text-[#22D3EE]">{hopeResult.objective.toFixed(4)}</span> ·
                   greedy <span className="text-[#E2E8F0]">{hopeResult.greedyObjective.toFixed(4)}</span> ·
+                  {hopeResult.swaps} single swaps · {hopeResult.swapStable ? 'no improving single swap' : 'swap budget reached'} ·
                   converged{' '}
                   <span className={hopeResult.converged ? 'text-[#34D399]' : 'text-[#FDE68A]'}>
                     {hopeResult.converged ? 'yes' : 'no'}
                   </span>
                 </div>
                 <div className="truncate">
-                  prune:{' '}
+                  {useProfile?'Protected HOPE · ':''}prune:{' '}
                   {hopeResult.prunedIndices.slice(0, 12).map((n) => `E${n}`).join('  ')}
                   {hopeResult.prunedIndices.length > 12 ? ' …' : ''}
                 </div>

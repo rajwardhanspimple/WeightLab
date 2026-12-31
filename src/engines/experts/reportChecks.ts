@@ -22,6 +22,8 @@ type Task = {
 type Benchmark = {
   schema:'weightlab.benchmark/1'; baselineScore:number; modelScore:number; alarms:string[];
   tasks:Record<string,Task>;
+  reviewRisk?:{heldOut:number;train:number;errors:number;reviewCount:number;selectedHits:number;
+    baselineHits:number;neuralWeight:number;baselineBrier:number;neuralBrier:number;selectedBrier:number}|null;
 };
 export type SimulationReport = Replay|Benchmark;
 const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0;
@@ -83,6 +85,15 @@ function validBenchmark(r:Benchmark):boolean {
     baseline+=t.beforeScore;
     model+=t.afterScore;
   }
+  const review=r.reviewRisk;
+  if(review!=null){
+    const n=keys.reduce((s,k)=>s+r.tasks[k].count,0);
+    if(review.heldOut!==n||!natural(review.train)||review.train<88||review.train>8192||
+      review.reviewCount!==Math.floor(n/4)||!natural(review.errors)||review.errors>n||
+      ![review.neuralWeight,review.selectedBrier,review.neuralBrier,review.baselineBrier].every(unit)||
+      ![review.baselineHits,review.selectedHits].every(h=>natural(h)&&h<=Math.min(review.reviewCount,review.errors)
+        &&review.reviewCount-h<=n-review.errors)) return false;
+  }
   return rounded(r.baselineScore,baseline/keys.length) && rounded(r.modelScore,model/keys.length) &&
     alarms.length===r.alarms.length && alarms.every(a=>r.alarms.includes(a));
 }
@@ -98,14 +109,17 @@ export function readSimulationReport(r:SimulationReport): SimulationReport {
   return r;
 }
 
-export type Slot = {profile:string,repo?:string,layer:number,slot:number};
+export type Slot = {inner?:number,profile:string,repo?:string,layer:number,slot:number};
 export type Metric = {cosine:number,relativeL2:number,outputRms:number,p95RowRmse:number};
+type MeasuredOutput = {error:number;drift?:number;routedError?:number};
+type ChannelComparison = {channels:number;width:number;hits:number;previous:MeasuredOutput;candidate:MeasuredOutput};
 export type ExpertReport = {
+  channelComparison?:ChannelComparison;
   schema:string,source:Slot,target:Slot,trainRows:number,holdoutRows:number,steps:number,
   comparison:Record<string,Metric>,blocks:string[],router?:Routing,
   replayScore?:number|null,stabilized?:Output|null,implantId?:string|null,
   status:string,routerChanged:boolean,kind:string,
-  blends?:{blend:number,relativeDrift:number,donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
+  blends?:{blend:number,channels?:number,allTrainingError?:number,previousTrainingError?:number,relativeDrift:number,refinement?:{changedRows:number},donorShare?:number,trainingError?:number,selected?:boolean,blocks?:string[]}[]
 };
 export function readExpertReport(r:ExpertReport):ExpertReport {
   const validSlot=(s:Slot)=>s && typeof s.profile==='string' && (!s.repo||typeof s.repo==='string')
@@ -117,23 +131,66 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
     || (r.router!==undefined ? !validReplay(r as ExpertReport & ReplayFields) : r.routerChanged || r.target.profile==='qwen4')
     || (r.blends!==undefined && (!Array.isArray(r.blends)||r.blends.length>16||!r.blends.every(b=>
       unit(b?.blend)&&positiveOrZero(b.relativeDrift)&&
+      (b.channels===undefined||(natural(b.channels)&&b.channels>0&&r.target.inner!==undefined&&
+        [Math.floor(r.target.inner/4),Math.floor(r.target.inner/8)].includes(b.channels)&&
+        near(b.blend,b.channels/r.target.inner)&&positiveOrZero(b.allTrainingError!)&&
+        positiveOrZero(b.previousTrainingError!)&&(!b.selected||b.allTrainingError!<b.previousTrainingError!)))&&
       (b.selected===undefined||typeof b.selected==='boolean')&&
       (!b.selected||b.blocks?.length===0)&&
       (b.trainingError===undefined||positiveOrZero(b.trainingError))&&
       (b.donorShare===undefined||unit(b.donorShare))&&
       (b.blocks===undefined||Array.isArray(b.blocks)&&b.blocks.every(x=>typeof x==='string')))))
-    || !['donor','original','refit','expertZero','stabilized'].every(key=>{
+    || !['donor','original','refit','beforeRefinement','expertZero','stabilized'].every(key=>{
       const v=r.comparison?.[key];
-      if(key==='refit'&&v===undefined) return true;
+      if((key==='refit'||key==='beforeRefinement')&&v===undefined) return true;
       if(key==='stabilized' && !v && r.blocks.length) return true;
       return v && Number.isFinite(v.cosine) && Math.abs(v.cosine)<=1 &&
         [v.relativeL2,v.outputRms,v.p95RowRmse].every(n=>Number.isFinite(n)&&n>=0);
     })) throw Error('Select a complete Expert Zero comparison.json report.');
   const candidates = r.blends?.filter(b=>b.selected!==undefined) ?? [];
   const chosen = candidates.filter(b=>b.selected);
+  const c=r.channelComparison;
+  if(c!==undefined || chosen[0]?.channels!==undefined) {
+    if(!c||!natural(c.width)||c.width!==r.target.inner||!natural(c.channels)||
+      c.channels!==chosen[0]?.channels||!natural(c.hits)||c.hits!==(r.router?.hits??r.holdoutRows)||
+      ![c.previous,c.candidate].every(p=>p&&positiveOrZero(p.error)&&(!c.hits||positiveOrZero(p.drift!))&&
+        (p.routedError===undefined||positiveOrZero(p.routedError)))||
+      !near(c.candidate.error,r.comparison.stabilized?.relativeL2)||
+      (c.hits&&(!r.stabilized||!near(c.candidate.drift!,r.stabilized.relativeDrift)))||
+      (!r.blocks.length&&c.candidate.error>=c.previous.error))
+      throw Error('The selected channel mix conflicts with its held-out comparison.');
+  }
   if (chosen.length>1 || (!r.blocks.length && ((candidates.length && !chosen.length) ||
       ['expertZero','stabilized'].some(k=>r.comparison[k].relativeL2>=r.comparison.original.relativeL2)))) {
     throw Error('The Expert Zero decision conflicts with its reported measurements.');
   }
+  return r;
+}
+
+export type FullTrial = typeof import('../../data/full-model.json');
+export function readFullTrial(r:FullTrial):FullTrial {
+  const fail = new Error('Choose a consistent full-model trial report.');
+  const digest=(s:string)=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+  if(r?.schema!=='weightlab.full-model-trial/1'||r.modelScore!==null||r.restored!==true||
+     ![r.modelSha256,r.datasetSha256,r.donorId,r.editId].every(digest)||
+     !['qwen2','llama','mistral'].includes(r.modelType)||!natural(r.layer)||!natural(r.layers)||r.layer>=r.layers||
+     r.width!==512||!natural(r.calibration)||r.calibration<32||r.calibration>1024||
+     !strings(r.blocks)||!natural(r.fixed)||!natural(r.broken)||r.generations!==12||
+     !natural(r.changed)||r.changed>r.generations||!Array.isArray(r.generationStats)||r.generationStats.length!==2||
+     !r.generationStats.every(g=>g&&digest(g.digest)&&natural(g.empty)&&natural(g.loops)&&g.empty+g.loops<=12)) throw fail;
+  const {before:a,after:b}=r;
+  for(const m of [a,b]) {
+    if(!m||m.count!==r.calibration||!natural(m.correct)||m.correct>m.count||
+       !natural(m.confidentErrors)||m.confidentErrors>m.count-m.correct||!unit(m.brier)) throw fail;
+  }
+  const [old,next]=r.generationStats;
+  const flags=[
+    b.correct<a.correct&&'fewer correct answers',
+    b.confidentErrors>a.confidentErrors&&'more confident errors',
+    b.brier>a.brier&&'higher probability error',
+    (next.empty>0||next.loops>old.loops)&&'empty or more repetitive continuations'
+  ].filter(Boolean);
+  if(r.fixed>a.count-a.correct||r.broken>a.correct||a.correct+r.fixed-r.broken!==b.correct||
+     (r.changed===0)!==(old.digest===next.digest)||JSON.stringify(flags)!==JSON.stringify(r.blocks)) throw fail;
   return r;
 }

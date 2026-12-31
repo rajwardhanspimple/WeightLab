@@ -97,10 +97,17 @@ def read_capture(path, manifest):
     return meta, x, gate
 
 
-def probe(manifest, path, count):
+def expanded_indices():
+    """Add 2,048 training tokens without moving any original test token into training."""
+    return np.r_[0:4096, 6144:8192, 4096:6144]
+
+
+def probe(manifest, path, count, *, start_token=0, expanded=False):
     t = manifest["target"]
     require(t["profile"] == "qwen4" and t["layer"] == 0 and type(count) is int and 512 <= count <= 8192,
             "Probe requires Qwen4 layer 0 and 512–8192 token IDs")
+    require(type(start_token) is int and 0 <= start_token <= 248320-count, "Token range outside Qwen4 vocabulary")
+    require(not expanded or (count == 8192 and start_token == 0), "Expanded probe needs token IDs 0–8191")
     record = t["records"]["gate.weight"]
     repo, rev, *_ = PINS["qwen4"]
     shard = record["shard"]
@@ -120,6 +127,7 @@ def probe(manifest, path, count):
     wanted["embed"] = "model.language_model.embed_tokens.weight"
     dims["embed"] = [248320, 2048]
     records = bind(fields, dict(shard=shard, **meta), wanted, {k: ("BF16", v) for k, v in dims.items()})
+    records["embed"]["offset"] += start_token*4096
     records["embed"]["length"] = count*4096
     raw = read_expert(dict(profile="qwen4", records=records))
     digest = sha(canonical({k: sha(v) for k, v in raw.items()}))
@@ -127,5 +135,6 @@ def probe(manifest, path, count):
     gate = raw.pop(ROUTER)
     weights = {k: bf_decode(v).reshape(dims[k]) for k, v in raw.items()}
     inputs = np.vstack([first_input(embeddings[i:i+256], weights) for i in range(0, count, 256)])
-    return capture(path, manifest, inputs, gate, [f"token/{i}" for i in range(count)], count*2//3,
-                   kind="single-token", digest=digest)
+    order = expanded_indices() if expanded else np.arange(count)
+    return capture(path, manifest, inputs[order], gate, [f"token/{start_token+i}" for i in order],
+                   6144 if expanded else count*2//3, kind="single-token", digest=digest)

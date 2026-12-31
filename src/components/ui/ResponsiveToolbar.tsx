@@ -653,9 +653,10 @@ export function ResponsiveToolbar({
   const overflowPrimary = items.filter((i) => split.overflowPrimaryIds.includes(i.id));
   const overflowTrailing = trailingItems.filter((i) => split.overflowTrailingIds.includes(i.id));
 
-  const popoverPositionClasses =
-    popoverPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5';
   const popoverSizeStyle = {
+    ...(popoverPlacement === 'top'
+      ? { bottom: '100%', marginBottom: 6 }
+      : { top: '100%', marginTop: 6 }),
     minWidth: 180,
     maxHeight:
       popoverPlacement === 'top'
@@ -736,7 +737,7 @@ export function ResponsiveToolbar({
           <span>{moreLabel}</span>
           <span
             aria-hidden="true"
-            className="px-1 rounded bg-[#07090E]/90 text-[10px] font-mono tabular-nums text-[#22D3EE]"
+            className="px-1 rounded bg-[#07090E] text-[10px] font-mono tabular-nums text-[#22D3EE]"
           >
             {overflowCount}
           </span>
@@ -767,7 +768,7 @@ export function ResponsiveToolbar({
           data-testid={popoverTestId}
           onKeyDown={handlePopoverKeyDown}
           style={popoverSizeStyle}
-          className={`absolute ${popoverPositionClasses} ${popoverAlignClasses} z-50 overflow-y-auto rounded-md border border-[#334155] bg-[#0E131D] p-1.5 shadow-2xl flex flex-col gap-1 ${popoverClassName}`}
+          className={`absolute ${popoverAlignClasses} z-50 overflow-y-auto rounded-md border border-[#334155] bg-[#0E131D] p-1.5 shadow-2xl flex flex-col gap-1 ${popoverClassName}`}
         >
           {overflowPrimary.map((item) => (
             <div key={item.id} className="w-full">

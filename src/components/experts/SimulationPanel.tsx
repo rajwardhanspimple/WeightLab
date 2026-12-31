@@ -11,6 +11,8 @@ function Results({data:r}:{data:Report}) {
       <div key={name}><strong>{name} · {t.count} pairs</strong>
         <p>Passed {percent(t.before)} → {percent(t.after)}</p>
         <p>Hallucinations {percent(t.afterRates.hallucinated)} · Failures {percent(t.afterRates.failed)}</p></div>)}
+    {r.reviewRisk&&<p>Reviewing {r.reviewRisk.reviewCount} cases found {r.reviewRisk.selectedHits} failures
+      or hallucinations. Original order found {r.reviewRisk.baselineHits}. This does not change the score.</p>}
     {r.alarms.length>0&&<p className="text-amber-300">{r.alarms.join(' · ')}</p>}
   </>;
   return <>
