@@ -35,7 +35,7 @@ export const EncodingLegend: React.FC<EncodingLegendProps> = ({
       role="list"
       aria-label={ariaLabel}
       data-testid="encoding-legend"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[#CBD5E1] ${
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-text-on-tint ${
         compact ? 'text-[9.5px]' : 'text-[10px]'
       } ${className}`}
     >

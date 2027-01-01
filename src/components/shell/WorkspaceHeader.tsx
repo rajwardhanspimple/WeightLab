@@ -27,13 +27,13 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
     >
       <div className="min-w-0">
         <h1
-          className="text-base font-semibold text-[#F8FAFC] font-display flex items-center gap-2"
+          className="text-base font-semibold text-text-bright font-display flex items-center gap-2"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {icon}
           <span>{title}</span>
         </h1>
-        {subtitle && <p className="text-xs text-[#94A3B8] mt-0.5 leading-relaxed">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-text-muted mt-0.5 leading-relaxed">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>

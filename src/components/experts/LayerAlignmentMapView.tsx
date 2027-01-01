@@ -58,10 +58,10 @@ const ALIGNMENT_DONOR_OPTIONS: { id: StrategyDonorId; label: string; tag: string
 type SuitabilityFilter = 'all' | 'prime_swap' | 'compatible' | 'selected';
 
 function suitabilityMeta(s: ExpertSwapSuitability): { label: string; text: string; bar: string } {
-  if (s === 'prime_swap') return { label: 'Prime Swap', text: 'text-[#34D399]', bar: 'bg-[#10B981]' };
-  if (s === 'compatible') return { label: 'Compatible', text: 'text-[#38BDF8]', bar: 'bg-[#0EA5E9]' };
-  if (s === 'caution') return { label: 'Caution', text: 'text-[#FDE68A]', bar: 'bg-[#F59E0B]' };
-  return { label: 'Protected', text: 'text-[#FDA4AF]', bar: 'bg-[#F43F5E]' };
+  if (s === 'prime_swap') return { label: 'Prime Swap', text: 'text-status-nominal-bright', bar: 'bg-status-nominal' };
+  if (s === 'compatible') return { label: 'Compatible', text: 'text-accent-sky', bar: 'bg-accent-sky' };
+  if (s === 'caution') return { label: 'Caution', text: 'text-accent-amber-soft', bar: 'bg-accent-amber' };
+  return { label: 'Protected', text: 'text-status-hazard-soft', bar: 'bg-status-hazard' };
 }
 
 export function LayerAlignmentMapView({
@@ -293,24 +293,24 @@ export function LayerAlignmentMapView({
   return (
     <div className="space-y-3" data-testid="layer-alignment-map-view">
       {/* Architecture Pair & Block Alignment Controls */}
-      <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+      <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-            <GitBranch className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-bright">
+            <GitBranch className="w-3.5 h-3.5 text-accent-cyan-bright" aria-hidden="true" />
             <span>Layer Alignment Map</span>
           </span>
-          <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+          <span className="text-[11px] font-mono text-text-muted tabular-nums">
             {mapLoading ? 'Mapping…' : `blk.${selectedLayer} ↔ blk.${effectiveDonorLayer}`}
           </span>
         </div>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-mono text-[#94A3B8]">Donor Architecture to Align</span>
+          <span className="text-[11px] font-mono text-text-muted">Donor Architecture to Align</span>
           <select
             aria-label="Alignment map donor architecture"
             value={donorDemoId}
             onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-            className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#06B6D4]"
+            className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-text-bright focus:border-accent-cyan"
           >
             {donorOptions.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -322,7 +322,7 @@ export function LayerAlignmentMapView({
 
         <div className="grid grid-cols-3 gap-2 items-end text-[11px] font-mono">
           <label className="space-y-1">
-            <span className="text-[10px] text-[#94A3B8]">Active Block</span>
+            <span className="text-[10px] text-text-muted">Active Block</span>
             <input
               type="number"
               aria-label="Alignment active block"
@@ -335,11 +335,11 @@ export function LayerAlignmentMapView({
                   onSelectExpert(Math.max(minLayer, Math.min(maxLayer, v)), selectedExpert);
                 }
               }}
-              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] tabular-nums"
+              className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-text-bright tabular-nums"
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] text-[#94A3B8]">Donor Block</span>
+            <span className="text-[10px] text-text-muted">Donor Block</span>
             <input
               type="number"
               aria-label="Alignment donor block"
@@ -353,7 +353,7 @@ export function LayerAlignmentMapView({
                   setManualDonorLayer(Math.max(0, Math.min((alignMap?.donorLayerCount ?? 48) - 1, v)));
                 }
               }}
-              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[#F8FAFC] disabled:opacity-50 tabular-nums"
+              className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-text-bright disabled:opacity-50 tabular-nums"
             />
           </label>
           <button
@@ -361,8 +361,8 @@ export function LayerAlignmentMapView({
             onClick={() => setAutoSyncDepth((v) => !v)}
             className={`py-1 px-2 rounded border text-[10px] font-mono whitespace-nowrap cursor-pointer transition-colors ${
               autoSyncDepth
-                ? 'bg-[#06B6D4]/15 border-[#06B6D4]/50 text-[#22D3EE]'
-                : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                ? 'bg-accent-cyan/15 border-accent-cyan/50 text-accent-cyan-bright'
+                : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
             }`}
           >
             {autoSyncDepth ? 'Depth Sync: On' : 'Manual Block'}
@@ -372,18 +372,18 @@ export function LayerAlignmentMapView({
 
       {/* Precision SVG Visual Schematic: Attention Heads & FFN Block Alignment */}
       {alignMap && (
-        <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+        <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
           <div className="flex items-center justify-between text-[11px] font-mono">
-            <span className="text-[#22D3EE] font-semibold truncate">
+            <span className="text-accent-cyan-bright font-semibold truncate">
               {alignMap.activeArch} · blk.{selectedLayer}
             </span>
             <span className="text-text-muted">vs</span>
-            <span className="text-[#D8B4FE] font-semibold truncate">
+            <span className="text-accent-violet-soft font-semibold truncate">
               {alignMap.donorArch} · blk.{effectiveDonorLayer}
             </span>
           </div>
 
-          <div className="rounded border border-border-subtle bg-[#070A11] p-1.5">
+          <div className="rounded border border-border-subtle bg-obsidian p-1.5">
             <AccessibleChartFrame announcement={alignmentAnnouncement}>
             <svg
               viewBox="0 0 420 226"
@@ -815,7 +815,7 @@ export function LayerAlignmentMapView({
               </text>
             </svg>
             </AccessibleChartFrame>
-            <div className="mt-1.5 pt-1.5 border-t border-[#1E293B]">
+            <div className="mt-1.5 pt-1.5 border-t border-border-subtle">
               <EncodingLegend
                 compact
                 ariaLabel="Expert suitability pattern legend"
@@ -831,23 +831,23 @@ export function LayerAlignmentMapView({
 
           {/* Concise Attention vs FFN Alignment Guidance */}
           <div className="space-y-1.5 text-[11px] leading-snug">
-            <div className="flex items-start gap-2 text-[#CBD5E1]">
+            <div className="flex items-start gap-2 text-text-on-tint">
               {alignMap.attentionLocked ? (
-                <Lock className="w-3.5 h-3.5 text-[#F43F5E] shrink-0 mt-0.5" aria-hidden="true" />
+                <Lock className="w-3.5 h-3.5 text-status-hazard shrink-0 mt-0.5" aria-hidden="true" />
               ) : (
-                <Unlock className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                <Unlock className="w-3.5 h-3.5 text-status-nominal-bright shrink-0 mt-0.5" aria-hidden="true" />
               )}
               <span>{alignMap.attentionDiagnosis}</span>
             </div>
-            <div className="flex items-start gap-2 text-[#CBD5E1]">
-              <Layers className="w-3.5 h-3.5 text-[#C084FC] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="flex items-start gap-2 text-text-on-tint">
+              <Layers className="w-3.5 h-3.5 text-accent-violet-soft shrink-0 mt-0.5" aria-hidden="true" />
               <span>{alignMap.ffnBridgeSummary}</span>
             </div>
           </div>
 
           {/* Dynamic Depth Alignment Strip */}
           <div className="pt-2 border-t border-border-subtle space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8]">
+            <div className="flex items-center justify-between text-[10px] font-mono text-text-muted">
               <span>Depth Alignment Strip (click block to inspect)</span>
               <span className="tabular-nums">
                 FFN {activeLayerEntry?.ffnAlignScore ?? 0}/100 · Arch {activeLayerEntry?.architectureScore ?? 0}/100
@@ -868,12 +868,12 @@ export function LayerAlignmentMapView({
                 const verdictToken = VISUAL_ENCODING_TOKENS[verdictKey];
                 const bg =
                   l.ffnVerdict === 'direct_swap'
-                    ? 'bg-[#10B981]/65 border-[#10B981]'
+                    ? 'bg-status-nominal/65 border-status-nominal'
                     : l.ffnVerdict === 'safe_interpolate'
-                      ? 'bg-[#0EA5E9]/65 border-[#0EA5E9]'
+                      ? 'bg-accent-sky/65 border-accent-sky'
                       : l.ffnVerdict === 'subspace_bridge'
-                        ? 'bg-[#A855F7]/65 border-[#A855F7] border-dashed'
-                        : 'bg-[#F43F5E]/50 border-[#F43F5E] border-dotted';
+                        ? 'bg-accent-violet/65 border-accent-violet border-dashed'
+                        : 'bg-status-hazard/50 border-status-hazard border-dotted';
                 const ariaText = `Active block ${l.activeLayerIndex} aligned to donor block ${l.donorLayerIndex}, ${verdictToken.label}, FFN score ${l.ffnAlignScore} of 100${hasRule ? ', queued in strategy' : ''}`;
                 return (
                   <button
@@ -883,11 +883,11 @@ export function LayerAlignmentMapView({
                     aria-pressed={isSel}
                     title={`Active blk.${l.activeLayerIndex} ↔ Donor blk.${l.donorLayerIndex} · ${verdictToken.label} (${verdictToken.shortCode}) · FFN ${l.ffnAlignScore}/100${hasRule ? ' · In Strategy' : ''}`}
                     onClick={() => onSelectExpert(l.activeLayerIndex, selectedExpert)}
-                    className={`h-7 rounded-[2px] border font-mono leading-none flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B0F17] ${bg} ${
+                    className={`h-7 rounded-[2px] border font-mono leading-none flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-offset-1 focus-visible:ring-offset-surface-deep ${bg} ${
                       isSel
-                        ?'ring-1 ring-[#F8FAFC] text-white font-bold opacity-100'
+                        ?'ring-1 ring-text-bright text-white font-bold opacity-100'
                         : hasRule
-                          ? 'ring-1 ring-[#F59E0B] text-[#FEF3C7] opacity-95'
+                          ? 'ring-1 ring-accent-amber text-accent-amber-soft opacity-95'
                           : 'text-white/90 opacity-85 hover:opacity-100'
                     }`}
                   >
@@ -912,17 +912,17 @@ export function LayerAlignmentMapView({
       )}
 
       {/* Manual Cross-Compatible Expert Selector */}
-      <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+      <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-semibold text-[#F8FAFC]">
+            <div className="text-xs font-semibold text-text-bright">
               Manual Expert Compatibility Picker · blk.{selectedLayer}
             </div>
-            <div className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+            <div className="text-[11px] font-mono text-text-muted tabular-nums">
               {counts.prime} prime · {counts.compat} compatible · {pickedExperts.size} selected
             </div>
           </div>
-          {candidatesLoading && <RefreshCw className="w-3.5 h-3.5 text-[#22D3EE] animate-spin shrink-0" />}
+          {candidatesLoading && <RefreshCw className="w-3.5 h-3.5 text-accent-cyan-bright animate-spin shrink-0" />}
         </div>
 
         {/* Filter Bar + Quick Pickers */}
@@ -942,8 +942,8 @@ export function LayerAlignmentMapView({
                 onClick={() => setFilterMode(f.id)}
                 className={`px-2 py-1 rounded border cursor-pointer whitespace-nowrap transition-colors ${
                   filterMode === f.id
-                    ? 'bg-[#141B29] border-[#06B6D4]/55 text-[#F8FAFC]'
-                    : 'bg-[#0E131D] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#E2E8F0]'
+                    ? 'bg-surface-elevated border-accent-cyan/55 text-text-bright'
+                    : 'bg-surface border-control-border hover:border-control-border-hover text-text-muted hover:text-text-primary'
                 }`}
               >
                 {f.label}
@@ -955,7 +955,7 @@ export function LayerAlignmentMapView({
             <button
               type="button"
               onClick={() => selectTopPrime(4)}
-              className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#34D399] cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-status-nominal-bright cursor-pointer whitespace-nowrap"
             >
               Pick Top 4
             </button>
@@ -963,7 +963,7 @@ export function LayerAlignmentMapView({
               <button
                 type="button"
                 onClick={() => setPickedExperts(new Set())}
-                className="px-2 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                className="px-2 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-muted hover:text-text-bright cursor-pointer whitespace-nowrap"
               >
                 Clear
               </button>
@@ -973,17 +973,17 @@ export function LayerAlignmentMapView({
 
         {/* Focused Expert Detail Note */}
         {focusedCandidate && (
-          <div className="px-2.5 py-2 rounded border border-border-subtle bg-[#101521] text-[11px] space-y-1">
+          <div className="px-2.5 py-2 rounded border border-border-subtle bg-surface text-[11px] space-y-1">
             <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-              <span className="text-[#F8FAFC] font-semibold">
+              <span className="text-text-bright font-semibold">
                 E{focusedCandidate.expertIndex} ↔ Donor #{focusedCandidate.recommendedDonorSlot}
               </span>
               <span className={suitabilityMeta(focusedCandidate.suitability).text}>
                 {suitabilityMeta(focusedCandidate.suitability).label} · {focusedCandidate.compatScore}/100
               </span>
             </div>
-            <div className="text-[#94A3B8] text-[11px] leading-snug">{focusedCandidate.rationale}</div>
-            <div className="text-[10px] font-mono text-[#CBD5E1] tabular-nums">
+            <div className="text-text-muted text-[11px] leading-snug">{focusedCandidate.rationale}</div>
+            <div className="text-[10px] font-mono text-text-on-tint tabular-nums">
               Suggested Ratios: Gate {Math.round(focusedCandidate.suggestedRatios.gate * 100)}% · Up{' '}
               {Math.round(focusedCandidate.suggestedRatios.up * 100)}% · Down{' '}
               {Math.round(focusedCandidate.suggestedRatios.down * 100)}%
@@ -992,7 +992,7 @@ export function LayerAlignmentMapView({
         )}
 
         {/* Scrollable Expert Compatibility Rows */}
-        <div className="max-h-[240px] overflow-y-auto divide-y divide-[#1E293B] border border-border-subtle rounded bg-[#070A11]">
+        <div className="max-h-[240px] overflow-y-auto divide-y divide-border-subtle border border-border-subtle rounded bg-obsidian">
           {sortedCandidates.length === 0 ? (
             <div className="p-3 text-center text-xs font-mono text-text-muted">
               {candidatesLoading ? 'Probing cross-compatible experts…' : 'No experts match current filter.'}
@@ -1010,20 +1010,20 @@ export function LayerAlignmentMapView({
                   aria-pressed={isPicked}
                   className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 font-mono text-[11px] cursor-pointer transition-colors ${
                     isPicked
-                      ?'bg-[#06B6D4]/15 text-[#F8FAFC]'
+                      ?'bg-accent-cyan/15 text-text-bright'
                       : isSel
-                        ? 'bg-[#141B29] text-[#F8FAFC]'
-                        : 'hover:bg-[#111827] text-[#CBD5E1]'
+                        ? 'bg-surface-elevated text-text-bright'
+                        : 'hover:bg-surface text-text-on-tint'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {isPicked ? (
-                      <CheckSquare className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" aria-hidden="true" />
+                      <CheckSquare className="w-3.5 h-3.5 text-accent-cyan-bright shrink-0" aria-hidden="true" />
                     ) : (
                       <Square className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
                     )}
                     <span className="font-bold tabular-nums w-9">E{c.expertIndex}</span>
-                    <span className="text-[10px] text-[#D8B4FE] tabular-nums">
+                    <span className="text-[10px] text-accent-violet-soft tabular-nums">
                       ↔ #{c.recommendedDonorSlot}
                     </span>
                     <span className="text-[10px] text-text-muted tabular-nums hidden sm:inline">
@@ -1032,11 +1032,11 @@ export function LayerAlignmentMapView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                    <div className="w-12 h-1.5 rounded-xs bg-[#1E293B] overflow-hidden">
+                    <div className="w-12 h-1.5 rounded-xs bg-surface-hover overflow-hidden">
                       <div className={`h-full ${meta.bar}`} style={{ width: `${c.compatScore}%` }} />
                     </div>
                     <span className={`text-[10px] w-16 text-right ${meta.text}`}>{meta.label}</span>
-                    <span className="text-[10px] text-[#94A3B8] w-6 text-right">{c.compatScore}</span>
+                    <span className="text-[10px] text-text-muted w-6 text-right">{c.compatScore}</span>
                   </div>
                 </button>
               );
@@ -1049,7 +1049,7 @@ export function LayerAlignmentMapView({
           type="button"
           disabled={pickedExperts.size === 0}
           onClick={handleSendToStrategy}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>

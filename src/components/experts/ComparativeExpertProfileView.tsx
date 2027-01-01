@@ -109,35 +109,35 @@ function verdictMeta(verdict: ComparativeProfileVerdict): {
     return {
       label: 'Aligned Activation Space',
       glyph: '●',
-      textClass: 'text-[#34D399]',
-      borderClass: 'border-[#10B981]/45',
-      bgClass: 'bg-[#10B981]/10',
+      textClass: 'text-status-nominal-bright',
+      borderClass: 'border-status-nominal/45',
+      bgClass: 'bg-status-nominal/10',
     };
   }
   if (verdict === 'gap_detected') {
     return {
       label: 'Latent Space Gaps Flagged',
       glyph: '▲',
-      textClass: 'text-[#F59E0B]',
-      borderClass: 'border-[#F59E0B]/45',
-      bgClass: 'bg-[#F59E0B]/10',
+      textClass: 'text-accent-amber',
+      borderClass: 'border-accent-amber/45',
+      bgClass: 'bg-accent-amber/10',
     };
   }
   if (verdict === 'threshold_mismatch') {
     return {
       label: 'Activation Threshold Mismatch',
       glyph: '▲',
-      textClass: 'text-[#F59E0B]',
-      borderClass: 'border-[#F59E0B]/50',
-      bgClass: 'bg-[#F59E0B]/12',
+      textClass: 'text-accent-amber',
+      borderClass: 'border-accent-amber/50',
+      bgClass: 'bg-accent-amber/12',
     };
   }
   return {
     label: 'Critical Latent & Threshold Divergence',
     glyph: '✖',
-    textClass: 'text-[#FDA4AF]',
-    borderClass: 'border-[#F43F5E]/55',
-    bgClass: 'bg-[#F43F5E]/12',
+    textClass: 'text-status-hazard-soft',
+    borderClass: 'border-status-hazard/55',
+    bgClass: 'bg-status-hazard/12',
   };
 }
 
@@ -391,27 +391,27 @@ export function ComparativeExpertProfileView({
   return (
     <div className="space-y-3" data-testid="comparative-expert-profile">
       {/* Dual Expert Selector Card */}
-      <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+      <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
-            <Activity className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-bright">
+            <Activity className="w-3.5 h-3.5 text-accent-cyan-bright" aria-hidden="true" />
             <span>Comparative Expert Profile</span>
           </span>
-          <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+          <span className="text-[11px] font-mono text-text-muted tabular-nums">
             {loading ? 'Probing…' : '48 Probes · 64 Ch'}
           </span>
         </div>
 
         {/* Expert A (Active Qwen) Summary Row */}
-        <div className="px-2.5 py-1.5 rounded border border-[#06B6D4]/30 bg-[#0E1624] flex items-center justify-between text-[11px] font-mono">
+        <div className="px-2.5 py-1.5 rounded border border-accent-cyan/30 bg-surface-deep flex items-center justify-between text-[11px] font-mono">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-2 h-2 rounded-xs bg-[#22D3EE] shrink-0" aria-hidden="true" />
-            <span className="text-[#22D3EE] font-semibold shrink-0">Expert A</span>
-            <span className="text-[#E2E8F0] truncate">
+            <span className="w-2 h-2 rounded-xs bg-accent-cyan-bright shrink-0" aria-hidden="true" />
+            <span className="text-accent-cyan-bright font-semibold shrink-0">Expert A</span>
+            <span className="text-text-primary truncate">
               {report?.activeArch ?? 'qwen4moe'} · blk.{selectedLayer} · E{selectedExpert}
             </span>
           </div>
-          <span className="text-[10px] text-[#94A3B8] shrink-0 tabular-nums">
+          <span className="text-[10px] text-text-muted shrink-0 tabular-nums">
             {report ? `${report.activeHiddenDim}d · ${report.activeDtype}` : 'Active'}
             {report?.activeModified ? ' · Edited' : ''}
           </span>
@@ -420,15 +420,15 @@ export function ComparativeExpertProfileView({
         {/* Expert B (Comparison Donor Model) Controls */}
         <div className="space-y-2">
           <label className="block space-y-1">
-            <span className="flex items-center gap-1.5 text-[11px] font-mono text-[#D8B4FE]">
-              <span className="w-2 h-2 rounded-xs bg-[#C084FC] shrink-0" aria-hidden="true" />
+            <span className="flex items-center gap-1.5 text-[11px] font-mono text-accent-violet-soft">
+              <span className="w-2 h-2 rounded-xs bg-accent-violet-soft shrink-0" aria-hidden="true" />
               <span>Expert B (Comparison Model)</span>
             </span>
             <select
               aria-label="Comparison donor model for expert profile"
               value={donorDemoId}
               onChange={(e) => onDonorDemoIdChange(e.target.value as StrategyDonorId)}
-              className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-[#F8FAFC] focus:border-[#A855F7]"
+              className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2.5 py-1.5 text-xs font-mono text-text-bright focus:border-accent-violet"
             >
               {donorOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -440,7 +440,7 @@ export function ComparativeExpertProfileView({
 
           <div className="grid grid-cols-12 gap-1.5 items-end">
             <label className="col-span-4 space-y-1">
-              <span className="text-[10px] font-mono text-[#94A3B8]">Donor Blk</span>
+              <span className="text-[10px] font-mono text-text-muted">Donor Blk</span>
               <input
                 type="number"
                 aria-label="Donor block index"
@@ -452,12 +452,12 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorLayerInput(Math.max(0, Math.min(maxLayer, v)));
                 }}
-                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] disabled:opacity-55 tabular-nums"
+                className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright disabled:opacity-55 tabular-nums"
               />
             </label>
 
             <label className="col-span-4 space-y-1">
-              <span className="text-[10px] font-mono text-[#94A3B8]">
+              <span className="text-[10px] font-mono text-text-muted">
                 {report?.donorIsDenseCluster ? `Cluster (0–${donorMaxSlot})` : `Expert (0–${donorMaxSlot})`}
               </span>
               <input
@@ -470,7 +470,7 @@ export function ComparativeExpertProfileView({
                   const v = Number.parseInt(e.target.value, 10);
                   if (Number.isFinite(v)) setDonorSlotIndex(Math.max(0, Math.min(donorMaxSlot, v)));
                 }}
-                className="w-full bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-[#F8FAFC] tabular-nums"
+                className="w-full bg-surface-elevated border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-xs font-mono text-text-bright tabular-nums"
               />
             </label>
 
@@ -481,8 +481,8 @@ export function ComparativeExpertProfileView({
                 title={syncLayer ? 'Donor block locked to active layer' : 'Donor block unlocked'}
                 className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                   syncLayer
-                    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/45 text-[#22D3EE]'
-                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC]'
+                    ? 'bg-accent-cyan/15 border-accent-cyan/45 text-accent-cyan-bright'
+                    : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted hover:text-text-bright'
                 }`}
               >
                 {syncLayer ? <Link2 className="w-3 h-3" aria-hidden="true" /> : <Link2Off className="w-3 h-3" aria-hidden="true" />}
@@ -493,7 +493,7 @@ export function ComparativeExpertProfileView({
                 disabled={matchingSlot || loading}
                 onClick={() => void handleFindBestSlot()}
                 title="Scan donor clusters/experts to snap to closest activation envelope"
-                className="flex-1 px-2 py-1 rounded border border-[#A855F7]/45 bg-[#A855F7]/15 hover:bg-[#A855F7]/25 text-[11px] font-mono text-[#E9D5FF] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                className="flex-1 px-2 py-1 rounded border border-accent-violet/45 bg-accent-violet/15 hover:bg-accent-violet/25 text-[11px] font-mono text-accent-violet-soft disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 {matchingSlot ? '…' : 'Best'}
               </button>
@@ -507,9 +507,9 @@ export function ComparativeExpertProfileView({
         <InlineAlert
           severity="info"
           announceMode="none"
-          className="p-4 border-border-subtle bg-[#0B0F17] text-xs font-mono text-[#94A3B8] flex items-center justify-center gap-2"
+          className="p-4 border-border-subtle bg-surface-deep text-xs font-mono text-text-muted flex items-center justify-center gap-2"
         >
-          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#22D3EE]" aria-hidden="true" />
+          <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-cyan-bright" aria-hidden="true" />
           <span>Decoding NVFP4 SwiGLU projections & running 48-probe sweep…</span>
         </InlineAlert>
       )}
@@ -517,55 +517,55 @@ export function ComparativeExpertProfileView({
       {report && chartData && verdict && (
         <>
           {/* Verdict Banner + 4-Column Telemetry Strip */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
             <div className={`px-2.5 py-1.5 rounded border flex items-center justify-between text-[11px] font-mono ${verdict.borderClass} ${verdict.bgClass}`}>
               <span className={`font-semibold ${verdict.textClass}`}>
                 {verdict.glyph} {verdict.label}
               </span>
-              <span className="text-[#CBD5E1] tabular-nums">
+              <span className="text-text-on-tint tabular-nums">
                 blk.{report.activeLayerIndex}·E{report.activeExpertIndex} ↔ blk.{report.donorLayerIndex}·
                 {report.donorIsDenseCluster ? `C${report.donorSlotIndex}` : `E${report.donorSlotIndex}`}
               </span>
             </div>
 
             <div className="grid grid-cols-4 gap-2 text-center font-mono">
-              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+              <div className="p-1.5 rounded border border-border-subtle bg-surface">
                 <div className="text-[10px] text-text-muted">Pattern Cos</div>
-                <div className="text-xs font-semibold text-[#F8FAFC] tabular-nums mt-0.5">
+                <div className="text-xs font-semibold text-text-bright tabular-nums mt-0.5">
                   {report.profileCosine.toFixed(3)}
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+              <div className="p-1.5 rounded border border-border-subtle bg-surface">
                 <div className="text-[10px] text-text-muted">Latent Gaps</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.latentGapPercent >= 25
-                      ?'text-[#FDA4AF]'
+                      ?'text-status-hazard-soft'
                       : report.latentGapPercent >= 12
-                        ? 'text-[#F59E0B]'
-                        : 'text-[#34D399]'
+                        ? 'text-accent-amber'
+                        : 'text-status-nominal-bright'
                   }`}
                 >
                   {report.latentGapPercent.toFixed(0)}%
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+              <div className="p-1.5 rounded border border-border-subtle bg-surface">
                 <div className="text-[10px] text-text-muted">Thresh Ratio</div>
                 <div
                   className={`text-xs font-semibold tabular-nums mt-0.5 ${
                     report.thresholdDiagnostic.status ==='severe_mismatch'
-                      ? 'text-[#FDA4AF]'
+                      ? 'text-status-hazard-soft'
                       : report.thresholdDiagnostic.status === 'moderate_drift'
-                        ? 'text-[#F59E0B]'
-                        : 'text-[#34D399]'
+                        ? 'text-accent-amber'
+                        : 'text-status-nominal-bright'
                   }`}
                 >
                   {report.thresholdDiagnostic.thresholdRatio.toFixed(2)}×
                 </div>
               </div>
-              <div className="p-1.5 rounded border border-border-subtle bg-[#0E131D]">
+              <div className="p-1.5 rounded border border-border-subtle bg-surface">
                 <div className="text-[10px] text-text-muted">Peak Ratio</div>
-                <div className="text-xs font-semibold text-[#E2E8F0] tabular-nums mt-0.5">
+                <div className="text-xs font-semibold text-text-primary tabular-nums mt-0.5">
                   {report.thresholdDiagnostic.peakEnergyRatio.toFixed(2)}×
                 </div>
               </div>
@@ -573,11 +573,11 @@ export function ComparativeExpertProfileView({
           </div>
 
           {/* CHART 1: Overlaid Activation Pattern SVG (with Latent Gap Bands & Thresholds) */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <ToggleGroup
                 ariaLabel="Activation overlay channel"
-                className="flex items-center gap-1 bg-[#141B29] p-0.5 rounded border border-border-subtle"
+                className="flex items-center gap-1 bg-surface-elevated p-0.5 rounded border border-border-subtle"
               >
                 {(
                   [
@@ -592,8 +592,8 @@ export function ComparativeExpertProfileView({
                     onClick={() => setChannelMode(ch.id)}
                     className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                       channelMode === ch.id
-                        ? 'bg-[#06B6D4]/20 border-transparent text-[#22D3EE] font-semibold'
-                        : 'bg-transparent border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
+                        ? 'bg-accent-cyan/20 border-transparent text-accent-cyan-bright font-semibold'
+                        : 'bg-transparent border-transparent text-text-muted hover:text-text-bright'
                     }`}
                   >
                     {ch.label}
@@ -607,8 +607,8 @@ export function ComparativeExpertProfileView({
                   onClick={() => setShowGapBands((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showGapBands
-                      ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]'
-                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
+                      ? 'border-accent-amber/50 bg-accent-amber/15 text-accent-amber-soft'
+                      : 'border-control-border hover:border-control-border-hover bg-surface-elevated text-text-muted'
                   }`}
                 >
                   Gaps
@@ -618,8 +618,8 @@ export function ComparativeExpertProfileView({
                   onClick={() => setShowThresholdLines((v) => !v)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     showThresholdLines
-                      ? 'border-[#06B6D4]/50 bg-[#06B6D4]/15 text-[#7DD3FC]'
-                      : 'border-control-border hover:border-control-border-hover bg-[#141B29] text-text-muted'
+                      ? 'border-accent-cyan/50 bg-accent-cyan/15 text-accent-cyan-soft'
+                      : 'border-control-border hover:border-control-border-hover bg-surface-elevated text-text-muted'
                   }`}
                 >
                   τ Lines
@@ -629,13 +629,13 @@ export function ComparativeExpertProfileView({
 
             <div
               data-testid="profile-methodology-note"
-              className="px-2 py-1.5 rounded border border-[#06B6D4]/30 bg-[#0C1924] text-[10px] text-[#A5F3FC] leading-snug"
+              className="px-2 py-1.5 rounded border border-accent-cyan/30 bg-surface-cyan text-[10px] text-accent-cyan-soft leading-snug"
             >
-              <strong className="font-mono uppercase tracking-wider text-[#22D3EE]">Synthetic Harmonic Norm Sweep (48 Probes · 64×48 Submatrix):</strong>{' '}
+              <strong className="font-mono uppercase tracking-wider text-accent-cyan-bright">Synthetic Harmonic Norm Sweep (48 Probes · 64×48 Submatrix):</strong>{' '}
               Probes #0–#47 are deterministic sinusoidal vectors sweeping input RMS norm ∥x∥ from 0.45 to 2.35 to test SiLU gate knee response—not tokenized NLP task regimes.
             </div>
 
-            <div className="rounded border border-border-subtle bg-[#070A11] p-1">
+            <div className="rounded border border-border-subtle bg-obsidian p-1">
               <AccessibleChartFrame announcement={probeAnnouncement}>
               <svg
                 viewBox={`0 0 ${W} ${H}`}
@@ -889,18 +889,18 @@ export function ComparativeExpertProfileView({
             </div>
 
             {/* Compact Live Crosshair / Legend Telemetry Line */}
-            <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[#94A3B8]">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-text-muted">
               {activeHoverProbe ? (
                 <>
-                  <span className="truncate text-[#E2E8F0]">
+                  <span className="truncate text-text-primary">
                     P#{activeHoverProbe.probeIndex} · {activeHoverProbe.regime}
                   </span>
                   <span className="shrink-0">
-                    <span className="text-[#22D3EE]">A {activeHoverProbe.aVal.toFixed(3)}</span>
+                    <span className="text-accent-cyan-bright">A {activeHoverProbe.aVal.toFixed(3)}</span>
                     <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
-                    <span className="text-[#D8B4FE]">B {activeHoverProbe.bVal.toFixed(3)}</span>
+                    <span className="text-accent-violet-soft">B {activeHoverProbe.bVal.toFixed(3)}</span>
                     <span className="mx-1 text-text-muted" aria-hidden="true">·</span>
-                    <span className={activeHoverProbe.isLatentGap ? 'text-[#F59E0B]' : 'text-[#34D399]'}>
+                    <span className={activeHoverProbe.isLatentGap ? 'text-accent-amber' : 'text-status-nominal-bright'}>
                       Δ {activeHoverProbe.delta >= 0 ? '+' : ''}
                       {activeHoverProbe.delta.toFixed(3)}
                     </span>
@@ -909,27 +909,27 @@ export function ComparativeExpertProfileView({
               ) : (
                 <>
                   <span>
-                    <span className="text-[#22D3EE]">━ Expert A (Active)</span>
+                    <span className="text-accent-cyan-bright">━ Expert A (Active)</span>
                     <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-                    <span className="text-[#C084FC]">━ Expert B (Donor)</span>
+                    <span className="text-accent-violet-soft">━ Expert B (Donor)</span>
                   </span>
-                  <span className="text-[#F59E0B]">■ Shaded = Latent Gap</span>
+                  <span className="text-accent-amber">■ Shaded = Latent Gap</span>
                 </>
               )}
             </div>
           </div>
 
           {/* CHART 2: Activation Threshold Survival Curve (Firing Knee Mismatch) */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-[#E2E8F0] font-semibold">Activation Threshold & Sparsity Profile</span>
-              <span className="text-[10px] text-[#94A3B8] tabular-nums">
+              <span className="text-text-primary font-semibold">Activation Threshold & Sparsity Profile</span>
+              <span className="text-[10px] text-text-muted tabular-nums">
                 Sparsity A {report.thresholdDiagnostic.activeSparsityPct.toFixed(0)}% · B{' '}
                 {report.thresholdDiagnostic.donorSparsityPct.toFixed(0)}%
               </span>
             </div>
 
-            <div className="rounded border border-border-subtle bg-[#070A11] p-1">
+            <div className="rounded border border-border-subtle bg-obsidian p-1">
               <svg
                 viewBox={`0 0 ${TW} ${TH}`}
                 className="w-full h-auto block"
@@ -1063,16 +1063,16 @@ export function ComparativeExpertProfileView({
               </svg>
             </div>
 
-            <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
+            <p className="text-[11px] text-text-on-tint leading-relaxed">
               {report.thresholdDiagnostic.explanation}
             </p>
           </div>
 
           {/* 64 Coupled SwiGLU Channel Blind-Spot Strip */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-[#E2E8F0] font-semibold">64-Channel Latent Blind-Spot Map</span>
-              <span className="text-[10px] text-[#94A3B8] tabular-nums">
+              <span className="text-text-primary font-semibold">64-Channel Latent Blind-Spot Map</span>
+              <span className="text-[10px] text-text-muted tabular-nums">
                 Ch Cos {report.channelCosine.toFixed(3)}
               </span>
             </div>
@@ -1080,7 +1080,7 @@ export function ComparativeExpertProfileView({
             <div className="space-y-1">
               {/* Top Row: Expert A channels */}
               <div className="flex items-center gap-1.5">
-                <span className="w-8 text-[9px] font-mono text-[#22D3EE] shrink-0">Exp A</span>
+                <span className="w-8 text-[9px] font-mono text-accent-cyan-bright shrink-0">Exp A</span>
                 <div className="flex-1 grid grid-cols-[repeat(32,minmax(0,1fr))] gap-[1.5px]">
                   {report.channels.slice(0, 64).map((ch) => {
                     const norm = Math.min(1, ch.activeRms / Math.max(0.01, report.maxActivation * 1.4));
@@ -1106,7 +1106,7 @@ export function ComparativeExpertProfileView({
 
               {/* Bottom Row: Expert B channels */}
               <div className="flex items-center gap-1.5">
-                <span className="w-8 text-[9px] font-mono text-[#D8B4FE] shrink-0">Exp B</span>
+                <span className="w-8 text-[9px] font-mono text-accent-violet-soft shrink-0">Exp B</span>
                 <div className="flex-1 grid grid-cols-[repeat(32,minmax(0,1fr))] gap-[1.5px]">
                   {report.channels.slice(0, 64).map((ch) => {
                     const norm = Math.min(1, ch.donorRms / Math.max(0.01, report.maxActivation * 1.4));
@@ -1131,21 +1131,21 @@ export function ComparativeExpertProfileView({
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8] tabular-nums pt-0.5">
-              <span className="text-[#34D399]">{channelSummary.aligned} aligned</span>
-              <span className="text-[#22D3EE]">{channelSummary.activeOnly} A-only</span>
-              <span className="text-[#D8B4FE]">{channelSummary.donorOnly} B-only</span>
+            <div className="flex items-center justify-between text-[10px] font-mono text-text-muted tabular-nums pt-0.5">
+              <span className="text-status-nominal-bright">{channelSummary.aligned} aligned</span>
+              <span className="text-accent-cyan-bright">{channelSummary.activeOnly} A-only</span>
+              <span className="text-accent-violet-soft">{channelSummary.donorOnly} B-only</span>
               <span className="text-text-muted">{channelSummary.dormant} dormant</span>
             </div>
           </div>
 
           {/* Detected Latent Space Gap Regions + Direct Remediation CTA */}
-          <div className="p-3 rounded border border-border-subtle bg-[#0B0F17] space-y-2.5">
+          <div className="p-3 rounded border border-border-subtle bg-surface-deep space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-[#E2E8F0] font-semibold">
+              <span className="text-text-primary font-semibold">
                 Detected Latent Gaps ({report.gapRegions.length})
               </span>
-              <span className="text-[10px] text-[#94A3B8] tabular-nums">
+              <span className="text-[10px] text-text-muted tabular-nums">
                 Suggested G/U/D: {Math.round(report.recommendedRatios.gate * 100)}/
                 {Math.round(report.recommendedRatios.up * 100)}/
                 {Math.round(report.recommendedRatios.down * 100)}%
@@ -1153,7 +1153,7 @@ export function ComparativeExpertProfileView({
             </div>
 
             {report.gapRegions.length === 0 ? (
-              <div className="px-2.5 py-2 rounded border border-[#10B981]/35 bg-[#10B981]/10 flex items-center gap-2 text-[11px] text-[#6EE7B7]">
+              <div className="px-2.5 py-2 rounded border border-status-nominal/35 bg-status-nominal/10 flex items-center gap-2 text-[11px] text-status-nominal-soft">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>No significant latent space blind spots detected across the 48 probe manifold.</span>
               </div>
@@ -1164,16 +1164,16 @@ export function ComparativeExpertProfileView({
                     key={reg.id}
                     className={`px-2.5 py-1.5 rounded border text-[11px] space-y-0.5 ${
                       reg.severity ==='high'
-                        ? 'border-[#F43F5E]/40 bg-[#F43F5E]/8 text-[#FECDD3]'
-                        : 'border-[#F59E0B]/35 bg-[#F59E0B]/8 text-[#FDE68A]'
+                        ? 'border-status-hazard/40 bg-status-hazard/8 text-status-hazard-soft'
+                        : 'border-accent-amber/35 bg-accent-amber/8 text-accent-amber-soft'
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono text-[10px]">
                       <span className="inline-flex items-center gap-1 font-semibold">
                         {reg.severity === 'high' ? (
-                          <ShieldAlert className="w-3 h-3 text-[#F43F5E]" aria-hidden="true" />
+                          <ShieldAlert className="w-3 h-3 text-status-hazard" aria-hidden="true" />
                         ) : (
-                          <AlertTriangle className="w-3 h-3 text-[#F59E0B]" aria-hidden="true" />
+                          <AlertTriangle className="w-3 h-3 text-accent-amber" aria-hidden="true" />
                         )}
                         <span>
                           {reg.regimeLabel} (P#{reg.startIdx}–{reg.endIdx})
@@ -1184,7 +1184,7 @@ export function ComparativeExpertProfileView({
                         {reg.peakDelta.toFixed(3)}
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-[#CBD5E1] leading-snug">{reg.summary}</p>
+                    <p className="text-[10.5px] text-text-on-tint leading-snug">{reg.summary}</p>
                   </div>
                 ))}
               </div>
@@ -1209,7 +1209,7 @@ export function ComparativeExpertProfileView({
                     alignmentMethod: report.recommendedRatios.alignmentMethod,
                   })
                 }
-                className="w-full py-2 px-3 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
+                className="w-full py-2 px-3 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Send Calibrated Ratios to Strategy Builder</span>
@@ -1237,9 +1237,9 @@ export function ComparativeExpertProfileView({
                     ),
                   })
                 }
-                className="w-full py-1.5 px-3 rounded border border-control-border hover:border-control-border-hover bg-[#141B29] hover:bg-[#1E293B] text-[#E2E8F0] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
+                className="w-full py-1.5 px-3 rounded border border-control-border hover:border-control-border-hover bg-surface-elevated hover:bg-surface-hover text-text-primary text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
               >
-                <GitMerge className="w-3 h-3 text-[#C084FC]" aria-hidden="true" />
+                <GitMerge className="w-3 h-3 text-accent-violet-soft" aria-hidden="true" />
                 <span>Open Pair in Cross-Arch Mixer</span>
               </button>
             </div>

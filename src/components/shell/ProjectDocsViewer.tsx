@@ -143,7 +143,7 @@ function renderInlineBold(text: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-[#F8FAFC]">
+        <strong key={idx} className="font-semibold text-text-bright">
           {part.slice(2, -2)}
         </strong>
       );
@@ -165,34 +165,34 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
 
   return (
     <article
-      className="bg-[#0E131D] border border-border-subtle rounded-md overflow-hidden"
+      className="bg-surface border border-border-subtle rounded-md overflow-hidden"
       data-testid={`project-doc-${docKind}`}
     >
-      <header className="px-5 py-3.5 border-b border-border-subtle bg-[#141B29]/60 flex flex-wrap items-center justify-between gap-3">
+      <header className="px-5 py-3.5 border-b border-border-subtle bg-surface-elevated/60 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-text-bright font-display flex items-center gap-2">
             {docKind === 'progress' ? (
-              <FileText className="w-4 h-4 text-[#06B6D4]" />
+              <FileText className="w-4 h-4 text-accent-cyan" />
             ) : (
-              <BookOpen className="w-4 h-4 text-[#A78BFA]" />
+              <BookOpen className="w-4 h-4 text-accent-violet-soft" />
             )}
             {filename}
           </h2>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5">{subtitle}</p>
+          <p className="text-[11px] text-text-muted mt-0.5">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-3 text-[11px] font-mono text-[#94A3B8] tabular-nums">
+        <div className="flex items-center gap-3 text-[11px] font-mono text-text-muted tabular-nums">
           <span>{wordCount.toLocaleString()} words</span>
-          <span className="text-[#10B981]">Plain-Language Spec · Zero Code</span>
+          <span className="text-status-nominal">Plain-Language Spec · Zero Code</span>
         </div>
       </header>
 
-      <div className="px-6 py-5 space-y-4 text-[13px] leading-relaxed text-[#CBD5E1] max-w-4xl">
+      <div className="px-6 py-5 space-y-4 text-[13px] leading-relaxed text-text-on-tint max-w-4xl">
         {blocks.map((block, idx) => {
           if (block.type === 'h1') {
             return (
               <h1
                 key={idx}
-                className="text-xl font-bold text-[#F8FAFC] font-display tracking-tight pb-2 border-b border-border-subtle"
+                className="text-xl font-bold text-text-bright font-display tracking-tight pb-2 border-b border-border-subtle"
               >
                 {block.text}
               </h1>
@@ -202,7 +202,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
             return (
               <h2
                 key={idx}
-                className="text-[15px] font-semibold text-[#22D3EE] font-display pt-3 pb-1 border-b border-border-subtle/70"
+                className="text-[15px] font-semibold text-accent-cyan-bright font-display pt-3 pb-1 border-b border-border-subtle/70"
               >
                 {block.text}
               </h2>
@@ -210,7 +210,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
           }
           if (block.type === 'h3') {
             return (
-              <h3 key={idx} className="text-[13.5px] font-semibold text-[#F8FAFC] pt-2">
+              <h3 key={idx} className="text-[13.5px] font-semibold text-text-bright pt-2">
                 {block.text}
               </h3>
             );
@@ -223,7 +223,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
           }
           if (block.type === 'ul') {
             return (
-              <ul key={idx} className="space-y-1.5 pl-4 list-disc marker:text-[#06B6D4]">
+              <ul key={idx} className="space-y-1.5 pl-4 list-disc marker:text-accent-cyan">
                 {block.items.map((item, li) => (
                   <li key={li}>{renderInlineBold(item)}</li>
                 ))}
@@ -232,14 +232,14 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
           }
           if (block.type === 'ol') {
             return (
-              <ol key={idx} className="space-y-2.5 pl-5 list-decimal marker:text-[#22D3EE] marker:font-mono">
+              <ol key={idx} className="space-y-2.5 pl-5 list-decimal marker:text-accent-cyan-bright marker:font-mono">
                 {block.items.map((item, li) => {
                   const subLines = item.split('\n');
                   return (
                     <li key={li} className="space-y-1">
                       <div>{renderInlineBold(subLines[0])}</div>
                       {subLines.slice(1).map((sub, si) => (
-                        <div key={si} className="pl-3 text-[#94A3B8] text-[12.5px]">
+                        <div key={si} className="pl-3 text-text-muted text-[12.5px]">
                           {renderInlineBold(sub)}
                         </div>
                       ))}
@@ -253,7 +253,7 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
             return (
               <div key={idx} className="overflow-x-auto border border-border-subtle rounded">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-[#141B29] text-[#94A3B8] font-mono uppercase text-[10px]">
+                  <thead className="bg-surface-elevated text-text-muted font-mono uppercase text-[10px]">
                     <tr>
                       {block.headers.map((h, hi) => (
                         <th key={hi} className="px-3 py-2 border-b border-border-subtle font-medium">
@@ -262,18 +262,18 @@ export const ProjectDocsViewer: React.FC<ProjectDocsViewerProps> = ({ docKind })
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B]">
+                  <tbody className="divide-y divide-border-subtle">
                     {block.rows.map((row, ri) => (
-                      <tr key={ri} className="hover:bg-[#141B29]/40">
+                      <tr key={ri} className="hover:bg-surface-elevated/40">
                         {row.map((cell, ci) => (
                           <td
                             key={ci}
                             className={`px-3 py-2 align-top ${
                               ci === 0
-                                ?'font-mono text-[#22D3EE] whitespace-nowrap'
+                                ?'font-mono text-accent-cyan-bright whitespace-nowrap'
                                 : cell === 'Complete'
-                                ? 'font-mono text-[#10B981] whitespace-nowrap'
-                                : 'text-[#CBD5E1]'
+                                ? 'font-mono text-status-nominal whitespace-nowrap'
+                                : 'text-text-on-tint'
                             }`}
                           >
                             {renderInlineBold(cell)}

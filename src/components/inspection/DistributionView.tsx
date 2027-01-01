@@ -94,36 +94,36 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
     {
       label: 'KURTOSIS κ',
       value: kurtosis.toFixed(2),
-      accent: kurtosis > 6 ? 'text-[#F59E0B]' : 'text-[#34D399]',
+      accent: kurtosis > 6 ? 'text-accent-amber' : 'text-status-nominal-bright',
     },
     {
       label: 'OUTLIERS >4σ',
       value: `${outlierPct.toFixed(2)}%`,
-      accent: outlierPct > 0.35 ? 'text-[#F59E0B]' : undefined,
+      accent: outlierPct > 0.35 ? 'text-accent-amber' : undefined,
     },
     { label: 'PEAK / RMS', value: `${crestDb.toFixed(1)} dB` },
     {
       label: 'SPARSITY',
       value: `${(stats.sparsity * 100).toFixed(2)}%`,
-      accent: stats.sparsity > 0.55 ? 'text-[#F59E0B]' : undefined,
+      accent: stats.sparsity > 0.55 ? 'text-accent-amber' : undefined,
     },
     { label: 'ZEROS', value: stats.zeroCount.toLocaleString() },
     {
       label: 'NAN / INF',
       value: `${stats.nanCount} / ${stats.infCount}`,
-      accent: stats.nanCount + stats.infCount > 0 ? 'text-[#F43F5E]' : 'text-[#34D399]',
+      accent: stats.nanCount + stats.infCount > 0 ? 'text-status-hazard' : 'text-status-nominal-bright',
     },
   ];
 
   const verdictMeta = {
-    critical: { cls: 'bg-[#1F0F16] border-[#F43F5E]/50', Icon: ShieldAlert, iconCls: 'text-[#F43F5E]' },
-    warn: { cls: 'bg-[#1A150B] border-[#F59E0B]/45', Icon: AlertTriangle, iconCls: 'text-[#F59E0B]' },
-    nominal: { cls: 'bg-[#0C1915] border-[#10B981]/35', Icon: CheckCircle2, iconCls: 'text-[#34D399]' },
+    critical: { cls: 'bg-surface-hazard border-status-hazard/50', Icon: ShieldAlert, iconCls: 'text-status-hazard' },
+    warn: { cls: 'bg-surface-amber border-accent-amber/45', Icon: AlertTriangle, iconCls: 'text-accent-amber' },
+    nominal: { cls: 'bg-surface-nominal border-status-nominal/35', Icon: CheckCircle2, iconCls: 'text-status-nominal-bright' },
   }[healthVerdict.status];
   const VerdictIcon = verdictMeta.Icon;
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#07090E] p-4 space-y-4" data-testid="distribution-view">
+    <div className="w-full h-full overflow-y-auto bg-obsidian p-4 space-y-4" data-testid="distribution-view">
       {/* Tensor Weight Health Verdict Bar */}
       <div
         data-testid="tensor-health-verdict"
@@ -132,24 +132,24 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
         <div className="flex items-start gap-2.5 min-w-0">
           <VerdictIcon className={`w-4 h-4 ${verdictMeta.iconCls} shrink-0 mt-0.5`} aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-xs font-mono font-semibold text-[#F8FAFC]">{healthVerdict.label}</div>
-            <div className="text-[11px] text-[#CBD5E1] leading-snug mt-0.5">{healthVerdict.detail}</div>
+            <div className="text-xs font-mono font-semibold text-text-bright">{healthVerdict.label}</div>
+            <div className="text-[11px] text-text-on-tint leading-snug mt-0.5">{healthVerdict.detail}</div>
           </div>
         </div>
-        <div className="shrink-0 text-right font-mono text-[10px] tabular-nums text-[#94A3B8]">
+        <div className="shrink-0 text-right font-mono text-[10px] tabular-nums text-text-muted">
           <div>κ {kurtosis.toFixed(2)}</div>
           <div>{crestDb.toFixed(1)} dB</div>
         </div>
       </div>
 
       {/* Histogram Card */}
-      <div className="bg-[#0E131D] border border-border-subtle rounded-md p-4">
+      <div className="bg-surface border border-border-subtle rounded-md p-4">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#F8FAFC] font-display">Weight Value Distribution</h3>
-            <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5">
+            <h3 className="text-sm font-semibold text-text-bright font-display">Weight Value Distribution</h3>
+            <p className="text-[11px] font-mono text-text-muted mt-0.5">
               {tensor.name} · {stats.count.toLocaleString()} finite samples
-              {baseBins && <span className="text-[#F59E0B]"> · Ghosted baseline overlay active</span>}
+              {baseBins && <span className="text-accent-amber"> · Ghosted baseline overlay active</span>}
             </p>
           </div>
           <div className="flex items-center gap-1 text-[11px] font-mono" role="group" aria-label="Histogram vertical scale">
@@ -161,8 +161,8 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
                 onClick={() => setLogScale(isLog)}
                 className={`px-2 py-1 rounded border cursor-pointer ${
                   logScale === isLog
-                    ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                    ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan-bright'
+                    : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
                 }`}
               >
                 {label}
@@ -271,7 +271,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
             {formatNumber(stats.histMax, 3)}
           </text>
         </svg>
-        <div className="mt-2 pt-2 border-t border-[#1E293B]">
+        <div className="mt-2 pt-2 border-t border-border-subtle">
           <EncodingLegend
             ariaLabel="Histogram series legend"
             items={baseBins ? ['dist_baseline', 'dist_active_modified'] : ['dist_active']}
@@ -282,9 +282,9 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
       {/* Calibrated Statistics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {statRows.map((s) => (
-          <div key={s.label} className="bg-[#0E131D] border border-border-subtle rounded px-3 py-2">
+          <div key={s.label} className="bg-surface border border-border-subtle rounded px-3 py-2">
             <div className="text-[10px] font-mono tracking-wider text-text-muted">{s.label}</div>
-            <div className={`text-sm font-mono tabular-nums mt-0.5 font-medium ${s.accent ?? 'text-[#F8FAFC]'}`}>
+            <div className={`text-sm font-mono tabular-nums mt-0.5 font-medium ${s.accent ?? 'text-text-bright'}`}>
               {s.value}
             </div>
           </div>
@@ -292,14 +292,14 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
       </div>
 
       {/* Top Outliers Table */}
-      <div className="bg-[#0E131D] border border-border-subtle rounded-md overflow-hidden">
+      <div className="bg-surface border border-border-subtle rounded-md overflow-hidden">
         <div className="px-3 py-2 border-b border-border-subtle flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#F8FAFC]">Top Magnitude Outliers</span>
+          <span className="text-xs font-semibold text-text-bright">Top Magnitude Outliers</span>
           <span className="text-[10px] font-mono text-text-muted">Click row to inspect bit/block</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[11px] font-mono tabular-nums">
-            <thead className="bg-[#141B29] text-[#94A3B8]">
+            <thead className="bg-surface-elevated text-text-muted">
               <tr>
                 <th className="px-3 py-1.5 font-medium">Rank</th>
                 <th className="px-3 py-1.5 font-medium">Coords [r, c]</th>
@@ -307,15 +307,15 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
                 <th className="px-3 py-1.5 font-medium">|Value| / Std</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E293B]">
+            <tbody className="divide-y divide-border-subtle">
               {stats.topOutliers.slice(0, 10).map(([row, col, val], idx) => (
                 <SelectableTableRow
                   key={`${row}-${col}-${idx}`}
                   onSelect={() => onJumpToCell(row, col)}
-                  className="hover:bg-[#141B29] cursor-pointer text-[#E2E8F0]"
+                  className="hover:bg-surface-elevated cursor-pointer text-text-primary"
                 >
                   <td className="px-3 py-1.5 text-text-muted">#{idx + 1}</td>
-                  <td className="px-3 py-1.5 text-[#22D3EE]">
+                  <td className="px-3 py-1.5 text-accent-cyan-bright">
                     <SelectableRowTrigger
                       onSelect={() => onJumpToCell(row, col)}
                       aria-label={`Inspect outlier #${idx + 1} at row ${row}, column ${col}, value ${formatNumber(val)}`}
@@ -324,7 +324,7 @@ export const DistributionView: React.FC<DistributionViewProps> = ({ tensor, stat
                     </SelectableRowTrigger>
                   </td>
                   <td className="px-3 py-1.5">{formatNumber(val)}</td>
-                  <td className="px-3 py-1.5 text-[#F59E0B]">
+                  <td className="px-3 py-1.5 text-accent-amber">
                     {stats.std > 1e-8 ? `${(Math.abs(val) / stats.std).toFixed(2)}σ` : '—'}
                   </td>
                 </SelectableTableRow>

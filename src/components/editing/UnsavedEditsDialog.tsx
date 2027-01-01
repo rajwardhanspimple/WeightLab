@@ -28,15 +28,15 @@ export function UnsavedEditsDialog({
       ariaDescribedBy="unsaved-edits-desc"
       testId="unsaved-edits-dialog"
     >
-      <div className="max-w-[min(440px,92vw)] p-5 rounded-xl border border-[#334155] bg-[#0E131D] text-[#E2E8F0] space-y-4">
+      <div className="max-w-[min(440px,92vw)] p-5 rounded-xl border border-border-strong bg-surface text-text-primary space-y-4">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="w-5 h-5 text-accent-amber shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1.5 min-w-0">
-            <h2 id="unsaved-edits-title" className="text-sm font-semibold text-[#F8FAFC]">
+            <h2 id="unsaved-edits-title" className="text-sm font-semibold text-text-bright">
               Unsaved edits will be discarded
             </h2>
-            <p id="unsaved-edits-desc" className="text-xs text-[#CBD5E1] leading-relaxed">
-              You have <strong className="text-[#F8FAFC] font-mono">{formatUnsavedEditSummary(summary)}</strong>.
+            <p id="unsaved-edits-desc" className="text-xs text-text-on-tint leading-relaxed">
+              You have <strong className="text-text-bright font-mono">{formatUnsavedEditSummary(summary)}</strong>.
               Continuing to {actionDescription} will discard unexported changes.
             </p>
           </div>
@@ -48,7 +48,7 @@ export function UnsavedEditsDialog({
           <ActionButton
             data-testid="unsaved-edits-export"
             onClick={onExportFirst}
-            className="bg-[#06B6D4] hover:bg-[#22D3EE] border-transparent text-[#07090E] font-semibold"
+            className="bg-accent-cyan hover:bg-accent-cyan-bright border-transparent text-text-inverse font-semibold"
           >
             Export first
           </ActionButton>

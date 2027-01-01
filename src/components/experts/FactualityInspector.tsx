@@ -8,7 +8,7 @@ import {sha256Hex} from '../../core/weightMath';
 import recorded from '../../data/qwen-factuality.json';
 
 const button='rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 disabled:opacity-50';
-const active='rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-[#07090E] hover:brightness-125 disabled:opacity-50';
+const active='rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-text-inverse hover:brightness-125 disabled:opacity-50';
 const tile='rounded-xl border border-slate-700 bg-slate-900 p-4';
 type Props={store:WeightLabStore;onClose:()=>void};
 const percent=(n:number)=>(100*n).toFixed(1)+'%';

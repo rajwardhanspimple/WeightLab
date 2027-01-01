@@ -516,7 +516,7 @@ export function Scene3DPhysicalMoEOrbit({
     <Accessible3DViewport
       summary={accessibleSummary}
       controlsApi={accessibleControls}
-      className="relative w-full h-[380px] sm:h-[430px] rounded-xl border border-slate-700 bg-[#090f19] overflow-hidden select-none"
+      className="relative w-full h-[380px] sm:h-[430px] rounded-xl border border-border-strong bg-surface-deep overflow-hidden select-none"
       dataTestId="physical-moe-orbit-3d"
       controlsOffsetClassName="bottom-3 right-3"
       canStepItems={layer.slots > 0}
@@ -527,16 +527,16 @@ export function Scene3DPhysicalMoEOrbit({
       <div ref={mountRef} className="absolute inset-0" />
 
       {/* Top HUD */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-b from-[#090f19]/95 via-[#090f19]/65 to-transparent flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-b from-surface-deep/95 via-surface-deep/65 to-transparent flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-teal-300 font-semibold uppercase tracking-wider">
+          <span className="text-accent-cyan-bright font-semibold uppercase tracking-wider">
             Physical Orbit 3D
           </span>
-          <span className="text-slate-400">
+          <span className="text-text-muted">
             L{layer.ordinal} · E{bank.startSlot}–E{bank.endSlot} / {layer.slots}
           </span>
           {sharedRows.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-500/50 text-purple-200 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-surface-violet border border-accent-violet/50 text-accent-violet-soft text-[10px]">
               {sharedRows.length} Shared Core {sharedRows.length === 1 ? 'Pillar' : 'Pillars'}
             </span>
           )}
@@ -545,7 +545,7 @@ export function Scene3DPhysicalMoEOrbit({
           type="button"
           onClick={() => handlesRef.current?.fitCamera()}
           aria-label="Reset 3D orbit camera"
-          className="pointer-events-auto inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-slate-200 text-[10px] cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-1 px-2 py-1 rounded bg-surface hover:bg-surface-elevated border border-control-border text-text-primary text-[10px] cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" aria-hidden="true" />
           <span>Reset view</span>
@@ -555,15 +555,15 @@ export function Scene3DPhysicalMoEOrbit({
       {/* Hover readout */}
       {hovered && (
         <div
-          className="pointer-events-none absolute top-11 left-3 z-20 px-2.5 py-1.5 rounded bg-slate-950/92 border border-slate-600 text-[11px] font-mono text-slate-100 shadow-lg"
+          className="pointer-events-none absolute top-11 left-3 z-20 px-2.5 py-1.5 rounded bg-obsidian border border-control-border text-[11px] font-mono text-text-bright shadow-lg"
           data-testid="physical-orbit-hover"
         >
-          <div className="font-semibold text-teal-200">
+          <div className="font-semibold text-accent-cyan-soft">
             {hovered.slot === null
               ? `${physicalRoleLabel(hovered.role)} (Shared Core)`
               : `Expert ${hovered.slot} · ${physicalRoleLabel(hovered.role)}`}
           </div>
-          <div className="text-[10px] text-slate-300">
+          <div className="text-[10px] text-text-on-tint">
             {hovered.row
               ? `${formatBytes(hovered.row.byteLength)} · ${hovered.row.shape.join(' × ')} · ${hovered.row.dtype}`
               : 'Unestablished local descriptor (hollow slot)'}
@@ -572,34 +572,34 @@ export function Scene3DPhysicalMoEOrbit({
       )}
 
       {/* Bottom Legend & Honest Telemetry Notice */}
-      <div className="pointer-events-none absolute bottom-2 left-3 right-28 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-slate-300 bg-[#090f19]/80 px-2 py-1 rounded">
+      <div className="pointer-events-none absolute bottom-2 left-3 right-28 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-text-on-tint bg-surface-deep/80 px-2 py-1 rounded">
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-xs bg-[#5ee3c5]" /> Gate
+          <span className="w-2 h-2 rounded-xs bg-status-nominal-soft" /> Gate
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-xs bg-[#83aafb]" /> Up
+          <span className="w-2 h-2 rounded-xs bg-accent-sky" /> Up
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-xs bg-[#cba1f7]" /> Down
+          <span className="w-2 h-2 rounded-xs bg-accent-violet-soft" /> Down
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-xs bg-[#fbbf24]" /> Router
+          <span className="w-2 h-2 rounded-xs bg-accent-amber" /> Router
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-xs border border-slate-400 bg-transparent" /> Unestablished
+          <span className="w-2 h-2 rounded-xs border border-control-border bg-transparent" /> Unestablished
         </span>
         {sharedRows.length > 0 && (
-          <span className="inline-flex items-center gap-1 text-purple-200">
-            <span className="w-2 h-2 rounded-full bg-[#c084fc]" /> Shared Core
+          <span className="inline-flex items-center gap-1 text-accent-violet-soft">
+            <span className="w-2 h-2 rounded-full bg-accent-violet" /> Shared Core
           </span>
         )}
-        <span className="text-amber-300/90 ml-auto">
+        <span className="text-accent-amber-soft ml-auto">
           Equal sectors = stored slots · Top-K: Unknown
         </span>
       </div>
 
       {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/90 text-xs font-mono text-amber-300">
+        <div className="absolute inset-0 flex items-center justify-center bg-obsidian text-xs font-mono text-accent-amber-soft">
           WebGL context lost — switch to 2D Table or reload.
         </div>
       )}

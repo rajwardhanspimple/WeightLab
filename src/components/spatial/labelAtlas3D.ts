@@ -177,12 +177,12 @@ export class SharedLabelAtlas {
     const titlePx = Math.max(12, Math.round(cellH * titleScale));
     const subPx = Math.max(10, Math.round(cellH * 0.23));
 
-    ctx.font = `700 ${titlePx}px ui-monospace, "JetBrains Mono", Consolas, monospace`;
+    ctx.font = `700 ${titlePx}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
     ctx.fillStyle = item.isHighlight ? this.theme.highlightTitleColor : this.theme.titleColor;
     ctx.fillText(item.title, textX, y0 + cellH * 0.34, maxTextW);
 
     if (item.subtitle) {
-      ctx.font = `500 ${subPx}px ui-monospace, "JetBrains Mono", Consolas, monospace`;
+      ctx.font = `500 ${subPx}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
       ctx.fillStyle = item.isHighlight ? this.theme.highlightSubtitleColor : this.theme.subtitleColor;
       ctx.fillText(item.subtitle, textX, y0 + cellH * 0.72, maxTextW);
     }

@@ -55,7 +55,7 @@ export function ModalDialog({
   returnFocusRef,
   testId,
   className = '',
-  backdropClassName = 'backdrop:bg-[#07090E]/80',
+  backdropClassName = 'backdrop:bg-obsidian/80',
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);

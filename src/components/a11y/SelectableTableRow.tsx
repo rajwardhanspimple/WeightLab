@@ -84,7 +84,7 @@ export const SelectableRowTrigger: React.FC<SelectableRowTriggerProps> = ({
           onSelect();
         }
       }}
-      className={`text-left w-full bg-transparent border-0 p-0 font-inherit text-inherit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-offset-1 focus-visible:ring-offset-[#0E131D] ${className}`}
+      className={`text-left w-full bg-transparent border-0 p-0 font-inherit text-inherit cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${className}`}
     >
       {children}
     </button>

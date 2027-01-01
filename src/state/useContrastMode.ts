@@ -105,3 +105,32 @@ export function useContrastRevision(): number {
 
   return revision;
 }
+
+/**
+ * Increments a revision counter once `document.fonts.ready` resolves (and when
+ * any subsequent font faces finish loading), allowing WebGL/Canvas 2D glyph
+ * atlases and text sprites to redraw with self-hosted fonts like JetBrains Mono.
+ */
+export function useFontReadyRevision(): number {
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !('fonts' in document) || !document.fonts) {
+      return undefined;
+    }
+    let active = true;
+    const bump = () => {
+      if (active) setRevision((v) => v + 1);
+    };
+
+    void document.fonts.ready.then(bump);
+    document.fonts.addEventListener?.('loadingdone', bump);
+
+    return () => {
+      active = false;
+      document.fonts.removeEventListener?.('loadingdone', bump);
+    };
+  }, []);
+
+  return revision;
+}

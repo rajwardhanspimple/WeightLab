@@ -30,13 +30,13 @@ export interface Accessible3DViewportProps {
 }
 
 const CTRL_BTN_CLS =
-  'min-w-7 min-h-7 px-1.5 py-1 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#1E293B] text-[#E2E8F0] hover:text-[#F8FAFC] flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#22D3EE]';
+  'min-w-7 min-h-7 px-1.5 py-1 rounded bg-surface-elevated hover:bg-surface-hover border border-border-subtle text-text-primary hover:text-text-bright flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-cyan-bright';
 
 export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
   children,
   summary,
   controlsApi,
-  className = 'relative w-full h-full bg-[#07090E] overflow-hidden select-none',
+  className = 'relative w-full h-full bg-obsidian overflow-hidden select-none',
   dataTestId,
   controlsOffsetClassName = 'bottom-14 right-3',
   canStepItems = true,
@@ -77,12 +77,12 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
             id={panelId}
             role="toolbar"
             aria-label="3D viewport camera and selection controls"
-            className="pointer-events-auto bg-[#0E131D]/95 border border-[#1E293B] rounded-md p-2 shadow-xl text-[10px] font-mono text-[#CBD5E1] flex flex-col gap-2 max-w-[272px]"
+            className="pointer-events-auto bg-surface/95 border border-border-subtle rounded-md p-2 shadow-xl text-[10px] font-mono text-text-on-tint flex flex-col gap-2 max-w-[272px]"
           >
             {/* Orbit & Pan Grids */}
             <div className="flex items-start gap-2.5">
               <div className="flex flex-col items-center gap-1" role="group" aria-label="Orbit camera">
-                <span className="text-[9px] uppercase tracking-wider text-[#94A3B8]">Orbit</span>
+                <span className="text-[9px] uppercase tracking-wider text-text-muted">Orbit</span>
                 <div className="grid grid-cols-3 gap-1">
                   <span />
                   <button
@@ -109,7 +109,7 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
                     aria-label="Reset View"
                     title="Reset View (Home or 0)"
                     onClick={controlsApi.resetView}
-                    className={`${CTRL_BTN_CLS} text-[#22D3EE]`}
+                    className={`${CTRL_BTN_CLS} text-accent-cyan-bright`}
                   >
                     <span className="text-[10px] font-bold leading-none">0</span>
                   </button>
@@ -136,10 +136,10 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
                 </div>
               </div>
 
-              <div className="w-px self-stretch bg-[#1E293B]" />
+              <div className="w-px self-stretch bg-surface-hover" />
 
               <div className="flex flex-col items-center gap-1" role="group" aria-label="Pan camera">
-                <span className="text-[9px] uppercase tracking-wider text-[#94A3B8] flex items-center gap-0.5">
+                <span className="text-[9px] uppercase tracking-wider text-text-muted flex items-center gap-0.5">
                   <Move className="w-2.5 h-2.5" aria-hidden="true" />
                   Pan
                 </span>
@@ -164,7 +164,7 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <span className="min-w-7 min-h-7 flex items-center justify-center text-[#475569]">·</span>
+                  <span className="min-w-7 min-h-7 flex items-center justify-center text-text-muted">·</span>
                   <button
                     type="button"
                     aria-label="Pan Right"
@@ -190,7 +190,7 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
             </div>
 
             {/* Zoom & Reset Row */}
-            <div className="flex items-center gap-1 pt-1.5 border-t border-[#1E293B]" role="group" aria-label="Zoom controls">
+            <div className="flex items-center gap-1 pt-1.5 border-t border-border-subtle" role="group" aria-label="Zoom controls">
               <button
                 type="button"
                 aria-label="Zoom In"
@@ -214,7 +214,7 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
             </div>
 
             {/* Item Stepping & Activation Row */}
-            <div className="flex items-center gap-1 pt-1.5 border-t border-[#1E293B]" role="group" aria-label="Item navigation">
+            <div className="flex items-center gap-1 pt-1.5 border-t border-border-subtle" role="group" aria-label="Item navigation">
               <button
                 type="button"
                 aria-label={`Previous Item (${itemNoun})`}
@@ -243,7 +243,7 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
                 title={`${activateLabel} (Enter or Space)`}
                 disabled={!canActivateItem}
                 onClick={controlsApi.activateItem}
-                className={`${CTRL_BTN_CLS} flex-1 bg-[#06B6D4]/15 hover:bg-[#06B6D4]/25 border-[#06B6D4]/45 text-[#22D3EE]`}
+                className={`${CTRL_BTN_CLS} flex-1 bg-accent-cyan/15 hover:bg-accent-cyan/25 border-accent-cyan/45 text-accent-cyan-bright`}
               >
                 <CornerDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{activateLabel}</span>
@@ -259,9 +259,9 @@ export const Accessible3DViewport: React.FC<Accessible3DViewportProps> = ({
           aria-controls={panelId}
           aria-label={expanded ? 'Hide 3D camera controls' : 'Show 3D camera controls'}
           onClick={() => setExpanded((prev) => !prev)}
-          className="pointer-events-auto min-w-7 min-h-7 px-2.5 py-1 rounded bg-[#0E131D]/95 hover:bg-[#141B29] border border-[#1E293B] hover:border-[#06B6D4]/60 text-[10px] font-mono text-[#E2E8F0] flex items-center gap-1.5 shadow-lg cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE]"
+          className="pointer-events-auto min-w-7 min-h-7 px-2.5 py-1 rounded bg-surface/95 hover:bg-surface-elevated border border-border-subtle hover:border-accent-cyan/60 text-[10px] font-mono text-text-primary flex items-center gap-1.5 shadow-lg cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-cyan-bright"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-accent-cyan-bright" aria-hidden="true" />
           <span>3D Nav</span>
         </button>
       </div>

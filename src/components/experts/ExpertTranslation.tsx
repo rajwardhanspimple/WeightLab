@@ -10,7 +10,7 @@ import {ModalDialog} from '../ui/ModalDialog';
 const mib = (bytes:number) => (bytes/1048576).toFixed(1)+' MiB';
 const tile = 'rounded-xl border border-slate-700 bg-slate-900 p-4';
 const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 disabled:opacity-50';
-const primary = 'rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-[#07090E] hover:brightness-125 disabled:opacity-50';
+const primary = 'rounded-lg bg-teal-400 px-4 py-2 font-semibold text-sm text-text-inverse hover:brightness-125 disabled:opacity-50';
 const field = 'block w-full mt-1 rounded-lg bg-slate-950 border border-slate-600 text-slate-100 px-3 py-2 text-sm';
 const guide = 'https://github.com/rajwardhanspimple/WeightLab/blob/main/docs/EXPERT-TRANSLATION.md';
 

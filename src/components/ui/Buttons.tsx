@@ -5,11 +5,11 @@ export interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButton
 }
 
 const VARIANT_CLASSES: Record<NonNullable<ActionButtonProps['variant']>, string> = {
-  default: 'bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#CBD5E1] hover:text-[#F8FAFC]',
-  primary: 'bg-[#06B6D4] hover:bg-[#22D3EE] border border-transparent text-[#07090E] font-semibold',
-  ghost: 'bg-transparent hover:bg-[#141B29] border border-transparent text-[#06B6D4] hover:text-[#22D3EE]',
-  warning: 'bg-[#141B29] hover:bg-[#1E293B] border border-[#F59E0B]/40 text-[#F59E0B]',
-  danger: 'bg-[#F43F5E]/25 hover:bg-[#F43F5E]/40 border border-[#F43F5E]/50 text-[#F8FAFC]',
+  default: 'bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-on-tint hover:text-text-bright',
+  primary: 'bg-accent-cyan hover:bg-accent-cyan-bright border border-transparent text-text-inverse font-semibold',
+  ghost: 'bg-transparent hover:bg-surface-elevated border border-transparent text-accent-cyan hover:text-accent-cyan-bright',
+  warning: 'bg-surface-elevated hover:bg-surface-hover border border-accent-amber/40 text-accent-amber',
+  danger: 'bg-status-hazard/25 hover:bg-status-hazard/40 border border-status-hazard/50 text-text-bright',
 };
 
 /**
@@ -48,8 +48,8 @@ export function ChipButton({
   ...rest
 }: ChipButtonProps) {
   const stateClasses = active
-    ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'
-    : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]';
+    ? 'bg-accent-cyan/15 border-accent-cyan/55 text-accent-cyan-bright'
+    : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted hover:text-text-bright hover:bg-surface-hover';
 
   return (
     <button
@@ -78,7 +78,7 @@ export function IconButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center rounded p-1 text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#141B29] transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${className} min-h-6 min-w-6`}
+      className={`inline-flex items-center justify-center rounded p-1 text-text-muted hover:text-text-bright hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${className} min-h-6 min-w-6`}
       {...rest}
     >
       {children}

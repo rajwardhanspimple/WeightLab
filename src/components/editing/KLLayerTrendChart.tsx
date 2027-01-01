@@ -323,7 +323,7 @@ export function KLLayerTrendChart({
       instructions="Use Left and Right arrow keys, Home, or End to step through layers. Press Enter or Space to select the focused layer."
     >
     <div ref={containerRef} className="space-y-1.5">
-      <div className="relative rounded border border-border-subtle overflow-hidden bg-[#090D15]">
+      <div className="relative rounded border border-border-subtle overflow-hidden bg-obsidian">
         <canvas
           ref={canvasRef}
           tabIndex={0}
@@ -335,7 +335,7 @@ export function KLLayerTrendChart({
           aria-valuenow={currentLayerVal}
           aria-valuetext={activePoint ? formatLayerSummary(activePoint) : undefined}
           style={{ width: `${canvasWidth}px`, height: `${CHART_HEIGHT}px` }}
-          className="block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus-visible:ring-inset"
+          className="block cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan-bright focus-visible:ring-inset"
           onFocus={() => {
             setFocusedIdx(selectedIdx);
             const pt = report.points[selectedIdx];
@@ -370,19 +370,19 @@ export function KLLayerTrendChart({
 
       {/* Live readout for hovered or selected layer */}
       {activePoint && (
-        <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8] tabular-nums">
+        <div className="flex items-center justify-between text-[10px] font-mono text-text-muted tabular-nums">
           <span>
-            <strong className="text-[#22D3EE]">blk.{activePoint.layerIndex}</strong> ({activePoint.depthZone}) ·
-            Mean <span className="text-[#F8FAFC]">{activePoint.meanKL.toFixed(3)}</span> ·
-            Peak <span className="text-[#F59E0B]">{activePoint.maxKL.toFixed(3)}</span>
+            <strong className="text-accent-cyan-bright">blk.{activePoint.layerIndex}</strong> ({activePoint.depthZone}) ·
+            Mean <span className="text-text-bright">{activePoint.meanKL.toFixed(3)}</span> ·
+            Peak <span className="text-accent-amber">{activePoint.maxKL.toFixed(3)}</span>
           </span>
           <span className="flex items-center gap-1.5">
             {activePoint.modifiedCount > 0 && (
-              <span className="text-[#D8B4FE]">
+              <span className="text-accent-violet-soft">
                 {activePoint.modifiedCount} mod
               </span>
             )}
-            <span className={activePoint.isHotspot ? 'text-[#FDA4AF]' : 'text-text-muted'}>
+            <span className={activePoint.isHotspot ? 'text-status-hazard-soft' : 'text-text-muted'}>
               {activePoint.degradingCount}/{activePoint.sampledExperts} deg
             </span>
           </span>

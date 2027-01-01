@@ -354,17 +354,17 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
       ariaLabelledBy="export-modal-title"
       testId="export-verify-modal"
       initialFocusRef={closeButtonRef}
-      backdropClassName="backdrop:bg-[#07090E]/80"
+      backdropClassName="backdrop:bg-obsidian/80"
     >
-      <div className="w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto bg-[#0E131D] border border-border-subtle rounded-lg shadow-2xl">
+      <div className="w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto bg-surface border border-border-subtle rounded-lg shadow-2xl">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between">
           <div>
-            <h2 id="export-modal-title" className="text-sm font-semibold text-[#F8FAFC] font-display flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#06B6D4]" />
+            <h2 id="export-modal-title" className="text-sm font-semibold text-text-bright font-display flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-accent-cyan" />
               {simple ? 'Export a copy' : 'Export, Verify & Record'}
             </h2>
-            <p className="text-[11px] font-mono text-[#94A3B8] mt-0.5 break-all">
+            <p className="text-[11px] font-mono text-text-muted mt-0.5 break-all">
               {model.fileName} {!simple && <>· {modifiedCount} modified · {promotedCount} promoted</>}
             </p>
           </div>
@@ -373,7 +373,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            className="p-1.5 rounded bg-surface-elevated hover:bg-surface-hover text-text-muted hover:text-text-bright cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -385,7 +385,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           ariaLabel="Export and verification modes"
           activeId={tab}
           onChange={setTab}
-          className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-xs font-mono"
+          className="grid grid-cols-3 border-b border-border-subtle bg-surface-deep text-xs font-mono"
           items={[
             {
               id: 'checkpoint',
@@ -418,8 +418,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           tabClassName={(_item, active) =>
             `py-2.5 flex items-center justify-center gap-1.5 border-b-2 ${
               active
-                ? 'border-[#06B6D4] text-[#F8FAFC] bg-[#0E131D]'
-                : 'border-transparent text-text-muted hover:text-[#CBD5E1]'
+                ? 'border-accent-cyan text-text-bright bg-surface'
+                : 'border-transparent text-text-muted hover:text-text-on-tint'
             }`
           }
         />
@@ -439,7 +439,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           {tab === 'checkpoint' && (
             <div className="space-y-4">
               {model.format === 'wmap' ? (
-                <div className="p-3 rounded bg-[#141B29] border border-[#F59E0B]/40 text-xs font-mono text-[#FDE68A]">
+                <div className="p-3 rounded bg-surface-elevated border border-accent-amber/40 text-xs font-mono text-accent-amber-soft">
                   Active file is a read-only .wmap visual snapshot containing zero runnable weights. Switch to the 3D Mesh tab to export .glb/.ply geometry.
                 </div>
               ) : (
@@ -451,7 +451,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   ) : (
                   <div className="grid sm:grid-cols-2 gap-3 text-xs font-mono">
                     <label className="space-y-1">
-                      <span className="text-[#94A3B8]">Output Binary Format</span>
+                      <span className="text-text-muted">Output Binary Format</span>
                       <select
                         disabled={busy}
                         value={targetFormat}
@@ -459,7 +459,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                           setTargetFormat(e.target.value as 'gguf' | 'safetensors' | 'onnx' | 'npy');
                           setExportArtifact(null);
                         }}
-                        className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2.5 py-2 text-[#F8FAFC]"
+                        className="w-full bg-obsidian border border-control-border hover:border-control-border-hover rounded px-2.5 py-2 text-text-bright"
                       >
                         <option value="gguf">GGUF v3 (.gguf)</option>
                         <option value="safetensors">SafeTensors (.safetensors)</option>
@@ -467,11 +467,11 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         <option value="npy">NumPy Active Tensor (.npy)</option>
                       </select>
                     </label>
-                    <div className="bg-[#141B29] border border-border-subtle rounded px-3 py-2 flex flex-col justify-center">
+                    <div className="bg-surface-elevated border border-border-subtle rounded px-3 py-2 flex flex-col justify-center">
                       <span className="text-[10px] text-text-muted">
                         {model.isDiskBacked ? 'Zero-RAM Streaming Guarantee' : 'Integrity Guarantee'}
                       </span>
-                      <span className="text-[#10B981] text-[11px] mt-0.5">
+                      <span className="text-status-nominal text-[11px] mt-0.5">
                         {model.isDiskBacked
                           ? 'Header re-parse + zero-copy disk slice SHA-256'
                           : 'Re-parse + SHA-256 on untouched tensors'}
@@ -481,17 +481,17 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   )}
                   {hasAnyNonFinite && simple && <p role="alert">This copy contains invalid numbers. Undo the affected edits before exporting.</p>}
                   {hasAnyNonFinite && !simple && (
-                    <div className="p-3 rounded bg-[#F43F5E]/15 border border-[#F43F5E]/50 space-y-2 text-xs font-mono text-[#FDA4AF]">
+                    <div className="p-3 rounded bg-status-hazard/15 border border-status-hazard/50 space-y-2 text-xs font-mono text-status-hazard-soft">
                       <div className="flex items-center gap-2 font-semibold">
-                        <AlertTriangle className="w-4 h-4 text-[#F43F5E]" />
+                        <AlertTriangle className="w-4 h-4 text-status-hazard" />
                         Non-Finite Weights (NaN / ±Inf) Detected
                       </div>
-                      <label className="flex items-center gap-2 text-[11px] text-[#E2E8F0] cursor-pointer">
+                      <label className="flex items-center gap-2 text-[11px] text-text-primary cursor-pointer">
                         <input
                           type="checkbox"
                           checked={allowNonFinite}
                           onChange={(e) => {setAllowNonFinite(e.target.checked);setExportArtifact(null);}}
-                          className="accent-[#F43F5E]"
+                          className="accent-status-hazard"
                         />
                         Override NaN/Inf safety guard and allow export
                       </label>
@@ -502,12 +502,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     <div
                       className={`p-3 rounded border space-y-1 text-xs font-mono ${
                         structureBlocked
-                          ?'bg-[#F43F5E]/15 border-[#F43F5E]/50 text-[#FDA4AF]'
-                          : 'bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FDE68A]'
+                          ?'bg-status-hazard/15 border-status-hazard/50 text-status-hazard-soft'
+                          : 'bg-accent-amber/10 border-accent-amber/40 text-accent-amber-soft'
                       }`}
                     >
                       <div className="flex items-center gap-2 font-semibold">
-                        <AlertTriangle className={structureBlocked ? 'text-[#F43F5E]' : 'text-[#F59E0B]'} />
+                        <AlertTriangle className={structureBlocked ? 'text-status-hazard' : 'text-accent-amber'} />
                         Model Structure {structureBlocked ? 'Errors — Export Blocked' : 'Warnings'}
                       </div>
                       {structureFailures.slice(0, 4).map((msg, i) => (
@@ -522,7 +522,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                       type="button"
                       disabled={busy || structureBlocked || (hasAnyNonFinite && !allowNonFinite)}
                       onClick={handleRunVerifyExport}
-                      className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold disabled:opacity-40 cursor-pointer"
                     >
                       {simple ? (busy ? 'Checking…' : 'Check copy') : busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
                     </button>}
@@ -531,7 +531,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         type="button"
                         disabled={streamSavePct !== null}
                         onClick={handleDownloadArtifact}
-                        className="px-4 py-2 rounded bg-[#10B981] hover:bg-[#34D399] text-[#07090E] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2 rounded bg-status-nominal hover:bg-status-nominal-bright text-text-inverse text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Download className="w-3.5 h-3.5" />
                         {streamSavePct !== null
@@ -552,25 +552,25 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                       data-testid="verification-report"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold flex items-center gap-1.5 text-[#F8FAFC]">
+                        <span className="font-semibold flex items-center gap-1.5 text-text-bright">
                           <CheckCircle2
-                            className={`w-4 h-4 ${exportArtifact.report.passed ?'text-[#10B981]' : 'text-[#F43F5E]'}`}
+                            className={`w-4 h-4 ${exportArtifact.report.passed ?'text-status-nominal' : 'text-status-hazard'}`}
                           />
                           {exportArtifact.report.passed ? 'Verification Passed' : 'Verification Failed · Save blocked'}
                           {exportArtifact.report.isStreamingExport && (
-                            <span className="text-[10px] font-normal text-[#22D3EE] ml-1">
+                            <span className="text-[10px] font-normal text-accent-cyan-bright ml-1">
                               (Zero-RAM Stream)
                             </span>
                           )}
                         </span>
-                        <span className="text-[11px] text-[#94A3B8] tabular-nums">
+                        <span className="text-[11px] text-text-muted tabular-nums">
                           {formatBytes(exportArtifact.report.exportedBytes)}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#CBD5E1] tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-text-on-tint tabular-nums">
                         <div>
                           Untouched SHA-256:{' '}
-                          <span className={exportArtifact.report.untouchedSkipped ? 'text-[#F59E0B]' : 'text-[#10B981]'}>
+                          <span className={exportArtifact.report.untouchedSkipped ? 'text-accent-amber' : 'text-status-nominal'}>
                             {exportArtifact.report.verifiedUntouchedCount}/{exportArtifact.report.untouchedTensorCount}
                             {exportArtifact.report.untouchedSkipped
                               ? ` (${exportArtifact.report.untouchedSkipped} skipped)`
@@ -579,19 +579,19 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         </div>
                         <div className="flex items-center gap-4">
                           <div>
-                            Modified: <span className="text-[#F59E0B]">{exportArtifact.report.modifiedTensorCount}</span>
+                            Modified: <span className="text-accent-amber">{exportArtifact.report.modifiedTensorCount}</span>
                           </div>
                           <div>
                             Promoted:{' '}
-                            <span className="text-[#22D3EE]">
+                            <span className="text-accent-cyan-bright">
                               {exportArtifact.report.tensorDigests.filter((d) => d.status === 'promoted').length}
                             </span>
                           </div>
                         </div>
                       </div>
-                      <ul className="text-[11px] text-[#94A3B8] space-y-0.5 pt-1 border-t border-border-subtle">
+                      <ul className="text-[11px] text-text-muted space-y-0.5 pt-1 border-t border-border-subtle">
                         {exportArtifact.report.invariantChecks.map((chk, i) => (
-                          <li key={i} className={chk.passed ? 'text-[#CBD5E1]' : 'text-[#FDA4AF]'}>
+                          <li key={i} className={chk.passed ? 'text-text-on-tint' : 'text-status-hazard-soft'}>
                             · [{chk.passed ? 'OK' : 'FAIL'}] {chk.name}: {chk.detail}
                           </li>
                         ))}
@@ -606,12 +606,12 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           {/* TAB 2: PORTABLE .WMAP PATTERN RECORDER */}
           {tab === 'wmap' && (
             <div className="space-y-4">
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Records a compact, portable <span className="font-mono text-[#E2E8F0]">.wmap</span> v1 binary snapshot (32B header + SHA-256 prefix + JSON skeleton + pooled 3-channel <span className="font-mono">[abs_max, signed_mean, std_dev]</span> LOD grids). For a new complete source pattern, all outer slices are pooled, using a complete own scalar buffer or a verified bounded original read. Partial edited or unsupported inputs are refused; old snapshots keep their recorded provenance. Contains <strong className="text-[#F8FAFC]">zero runnable weights</strong> and reconstructs standalone in WeightLab 3D.
+              <p className="text-xs text-text-muted leading-relaxed">
+                Records a compact, portable <span className="font-mono text-text-primary">.wmap</span> v1 binary snapshot (32B header + SHA-256 prefix + JSON skeleton + pooled 3-channel <span className="font-mono">[abs_max, signed_mean, std_dev]</span> LOD grids). For a new complete source pattern, all outer slices are pooled, using a complete own scalar buffer or a verified bounded original read. Partial edited or unsupported inputs are refused; old snapshots keep their recorded provenance. Contains <strong className="text-text-bright">zero runnable weights</strong> and reconstructs standalone in WeightLab 3D.
               </p>
 
               <ToggleGroup ariaLabel="LOD Grid Resolution" className="flex items-center gap-3 text-xs font-mono">
-                <span className="text-[#94A3B8]">LOD Grid Resolution:</span>
+                <span className="text-text-muted">LOD Grid Resolution:</span>
                 {([32, 64, 128] as const).map((r) => (
                   <ToggleChip
                     key={r}
@@ -623,8 +623,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     }}
                     className={`px-3 py-1 rounded border ${
                       wmapRes === r
-                        ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#22D3EE]'
-                        : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                        ? 'bg-accent-cyan/20 border-accent-cyan text-accent-cyan-bright'
+                        : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
                     }`}
                   >
                     {r}×{r}
@@ -637,7 +637,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={handleRecordWmap}
-                  className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40"
+                  className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold disabled:opacity-40"
                 >
                   {busy ? 'Recording .wmap...' : 'Record .wmap Pattern Snapshot'}
                 </button>
@@ -646,7 +646,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                     <button
                       type="button"
                       onClick={() => downloadBytes(wmapArtifact.bytes, wmapArtifact.fileName)}
-                      className="px-3.5 py-2 rounded bg-[#10B981] hover:bg-[#34D399] text-[#07090E] text-xs font-semibold flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded bg-status-nominal hover:bg-status-nominal-bright text-text-inverse text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download ({formatBytes(wmapArtifact.bytes.byteLength)})
@@ -657,7 +657,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                         const loaded = await onLoadWmapStandalone(wmapArtifact.bytes, wmapArtifact.fileName);
                         if (loaded !== false) onClose();
                       }}
-                      className="px-3.5 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#06B6D4]/50 text-[#22D3EE] text-xs font-mono"
+                      className="px-3.5 py-2 rounded bg-surface-elevated hover:bg-surface-hover border border-accent-cyan/50 text-accent-cyan-bright text-xs font-mono"
                     >
                       Load .wmap Standalone in 3D
                     </button>
@@ -669,13 +669,13 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                 <InlineAlert
                   severity="info"
                   announceMode="none"
-                  className="p-3 bg-[#141B29] border-border-subtle text-[11px] font-mono text-[#CBD5E1] space-y-1"
+                  className="p-3 bg-surface-elevated border-border-subtle text-[11px] font-mono text-text-on-tint space-y-1"
                 >
                   <div>
                     File: {wmapArtifact.fileName} · Size: {formatBytes(wmapArtifact.bytes.byteLength)} ·{' '}
                     {wmapArtifact.tensorCount} tensors
                   </div>
-                  <div className="text-[#94A3B8]">
+                  <div className="text-text-muted">
                     Zero runnable weights · Compression ratio: {wmapArtifact.compressionRatio.toFixed(1)}×
                   </div>
                 </InlineAlert>
@@ -686,8 +686,8 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
           {/* TAB 3: 3D MESH EXPORTER (.GLB / .PLY) */}
           {tab === 'mesh3d' && (
             <div className="space-y-4">
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Export vertex-colored 3D weight topography directly to Blender, Unreal, or MeshLab as binary glTF 2.0 (<span className="font-mono text-[#E2E8F0]">.glb</span>) or Stanford <span className="font-mono text-[#E2E8F0]">.ply</span>.
+              <p className="text-xs text-text-muted leading-relaxed">
+                Export vertex-colored 3D weight topography directly to Blender, Unreal, or MeshLab as binary glTF 2.0 (<span className="font-mono text-text-primary">.glb</span>) or Stanford <span className="font-mono text-text-primary">.ply</span>.
               </p>
 
               <ToggleGroup ariaLabel="3D mesh export target" className="grid grid-cols-2 gap-2 text-xs font-mono">
@@ -696,24 +696,24 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   onClick={() => setMeshTarget('tensor')}
                   className={`p-3 rounded border text-left ${
                     meshTarget ==='tensor'
-                      ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                      ? 'bg-accent-cyan/20 border-accent-cyan text-text-bright'
+                      : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
                   }`}
                 >
                   <div className="font-semibold">Active Tensor Terrain</div>
-                  <div className="text-[10px] text-[#94A3B8] truncate mt-0.5">{activeTensor?.name ?? 'None'}</div>
+                  <div className="text-[10px] text-text-muted truncate mt-0.5">{activeTensor?.name ?? 'None'}</div>
                 </ToggleChip>
                 <ToggleChip
                   pressed={meshTarget === 'full_model'}
                   onClick={() => setMeshTarget('full_model')}
                   className={`p-3 rounded border text-left ${
                     meshTarget ==='full_model'
-                      ? 'bg-[#06B6D4]/20 border-[#06B6D4] text-[#F8FAFC]'
-                      : 'bg-[#141B29] border-control-border hover:border-control-border-hover text-[#94A3B8]'
+                      ? 'bg-accent-cyan/20 border-accent-cyan text-text-bright'
+                      : 'bg-surface-elevated border-control-border hover:border-control-border-hover text-text-muted'
                   }`}
                 >
                   <div className="font-semibold">Full 3D Model Stack</div>
-                  <div className="text-[10px] text-[#94A3B8] mt-0.5">{model.tensors.length} layered meshes</div>
+                  <div className="text-[10px] text-text-muted mt-0.5">{model.tensors.length} layered meshes</div>
                 </ToggleChip>
               </ToggleGroup>
 
@@ -722,7 +722,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => handleExportMesh('glb')}
-                  className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                  className="px-4 py-2 rounded bg-accent-cyan hover:bg-accent-cyan-bright text-text-inverse text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export Binary .glb
@@ -731,7 +731,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => handleExportMesh('ply')}
-                  className="px-4 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                  className="px-4 py-2 rounded bg-surface-elevated hover:bg-surface-hover border border-control-border hover:border-control-border-hover text-text-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export Vertex-Colored .ply

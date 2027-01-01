@@ -138,7 +138,7 @@ export const TermPopover: React.FC<TermPopoverProps> = ({ term, label, className
         data-testid={`term-help-${entry.id}`}
         data-help-term={entry.id}
         title={accessibleName}
-        className="pointer-events-auto inline-flex items-center justify-center w-4 h-4 rounded-full border border-[#475569] bg-[#141B29] text-[#CBD5E1] hover:border-[#22D3EE] hover:text-[#22D3EE] hover:bg-[#16273B] text-[10px] font-mono font-bold leading-none transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#22D3EE] focus-visible:outline-offset-2"
+        className="pointer-events-auto inline-flex items-center justify-center w-4 h-4 rounded-full border border-control-border bg-surface-elevated text-text-on-tint hover:border-accent-cyan-bright hover:text-accent-cyan-bright hover:bg-surface-cyan text-[10px] font-mono font-bold leading-none transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-2"
       >
         ?
       </button>
@@ -157,22 +157,22 @@ export const TermPopover: React.FC<TermPopoverProps> = ({ term, label, className
               width: `${POPOVER_WIDTH}px`,
               zIndex: 9999,
             }}
-            className="rounded-lg border border-[#38BDF8]/55 bg-[#0D1524] text-[#E2E8F0] shadow-[0_12px_30px_rgba(0,0,0,0.65)] p-2.5 text-left font-sans pointer-events-auto"
+            className="rounded-lg border border-accent-sky/55 bg-surface text-text-primary shadow-[0_12px_30px_rgba(0,0,0,0.65)] p-2.5 text-left font-sans pointer-events-auto"
           >
             <div className="flex items-start justify-between gap-2 mb-1">
-              <strong className="text-[11px] font-mono font-semibold text-[#6AEFCF] leading-snug">
+              <strong className="text-[11px] font-mono font-semibold text-status-nominal-soft leading-snug">
                 {entry.term}
               </strong>
               <button
                 type="button"
                 aria-label={`Close ${entry.shortLabel} help`}
                 onClick={() => close(true)}
-                className="text-[#94A3B8] hover:text-[#F8FAFC] text-xs leading-none px-1 py-0.5 rounded cursor-pointer"
+                className="text-text-muted hover:text-text-bright text-xs leading-none px-1 py-0.5 rounded cursor-pointer"
               >
                 ×
               </button>
             </div>
-            <p className="text-[11.5px] leading-relaxed text-[#CBD5E1] m-0">
+            <p className="text-[11.5px] leading-relaxed text-text-on-tint m-0">
               {entry.definition}
             </p>
           </div>,
