@@ -425,20 +425,29 @@ export class TensorIO {
     const t = this.tensor(name);
     const dtype = this.getEffectiveDtype(name);
 
-    const floatOver = this.floatOverlays?.get(name);
-    if (floatOver && startElement + count <= floatOver.length) {
-      return floatOver.slice(startElement, startElement + count);
-    }
-
-    // Check if U8 packed ModelOpt NVFP4 with sidecar scales
+    // Check if U8 packed ModelOpt NVFP4 with sidecar scales (2 FP4 weights per U8 byte)
     const fp4Link = dtype.toUpperCase() === 'U8' ? linkPackedFp4Record(t, this.tensorMap) : null;
-    if (fp4Link) {
-      return this.readPackedFp4Range(t, startElement, count, fp4Link);
+    const totalElements = fp4Link ? t.byteLength * 2 : t.elementCount;
+
+    const safeStart = Math.max(0, Math.min(totalElements, startElement));
+    const safeCount = Math.max(0, Math.min(totalElements - safeStart, count));
+    if (safeCount === 0) return new Float32Array(0);
+
+    const floatOver = this.floatOverlays?.get(name);
+    if (floatOver && safeStart + safeCount <= floatOver.length) {
+      return floatOver.slice(safeStart, safeStart + safeCount);
     }
 
-    const safeStart = Math.max(0, Math.min(t.elementCount, startElement));
-    const safeCount = Math.max(0, Math.min(t.elementCount - safeStart, count));
-    if (safeCount === 0) return new Float32Array(0);
+    if (t.wmapTile) {
+      const mean = t.wmapTile.signedMean;
+      const wStart = Math.max(0, Math.min(mean.length, safeStart));
+      const wCount = Math.max(0, Math.min(mean.length - wStart, safeCount));
+      return wCount === 0 ? new Float32Array(0) : mean.slice(wStart, wStart + wCount);
+    }
+
+    if (fp4Link) {
+      return this.readPackedFp4Range(t, safeStart, safeCount, fp4Link);
+    }
 
     const { blockElements, bytesPerBlock } = getDtypeBlockGeometry(dtype);
     const startBlock = Math.floor(safeStart / blockElements);

@@ -22,6 +22,14 @@ import type {
   ModelLayerAlignmentMap,
   StrategyDonorId,
 } from '../engines/experts/expertStrategy';
+import {
+  createTensorIO,
+} from '../core/storage/tensorIO';
+import { ByteBudgetedFloatLru } from '../core/floatLruCache';
+import type {
+  ModelMergeProgress,
+  RunAsyncModelMergeResult,
+} from '../core/streamingDiff';
 import type {
   ComparativeExpertProfileReport,
 } from '../engines/experts/expertProfile';
@@ -109,7 +117,6 @@ import {
   computeTensorStats,
   GradientOpSpec,
   MergeMethod,
-  mergeTensorArrays,
   sha256Hex,
   verifyExportIntegrity,
   verifyStreamingExportIntegrity,
@@ -286,12 +293,11 @@ export function useWeightLabStore() {
   const [compareModel, setCompareModel] = useState<UnifiedModel | null>(null);
 
   // Cached base float decodes & bounded LRU raw-byte cache for multi-GB disk-backed models
-  const baseFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
-  const baseFloatLruBytesRef = useRef<number>(0);
+  const baseFloatCacheRef = useRef<ByteBudgetedFloatLru>(new ByteBudgetedFloatLru(MAX_FLOAT_LRU_BYTES));
   const rawLruCacheRef = useRef<Map<string, Uint8Array>>(new Map());
   const rawLruBytesRef = useRef<number>(0);
   const gradFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
-  const compareFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
+  const compareFloatCacheRef = useRef<ByteBudgetedFloatLru>(new ByteBudgetedFloatLru(MAX_FLOAT_LRU_BYTES));
   const [hydrationRevision, setHydrationRevision] = useState(0);
   const [hydratingTensorName, setHydratingTensorName] = useState<string | null>(null);
   const [windowedTensors, setWindowedTensors] = useState<Set<string>>(new Set());
@@ -347,38 +353,7 @@ export function useWeightLabStore() {
       const evicted = cache.get(oldestKey);
       if (evicted) rawLruBytesRef.current -= evicted.byteLength;
       cache.delete(oldestKey);
-      const evictedFloat = baseFloatCacheRef.current.get(oldestKey);
-      if (evictedFloat) {
-        baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evictedFloat.byteLength);
-        baseFloatCacheRef.current.delete(oldestKey);
-      }
-    }
-  }, []);
-
-  const putBaseFloatLru = useCallback((name: string, floats: Float32Array, protectedName?: string) => {
-    const cache = baseFloatCacheRef.current;
-    const existing = cache.get(name);
-    if (existing) {
-      baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - existing.byteLength);
-      cache.delete(name);
-    }
-    cache.set(name, floats);
-    baseFloatLruBytesRef.current += floats.byteLength;
-
-    while (baseFloatLruBytesRef.current > MAX_FLOAT_LRU_BYTES && cache.size > 1) {
-      const oldestKey = cache.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      if (oldestKey === protectedName && cache.size > 1) {
-        const val = cache.get(oldestKey)!;
-        cache.delete(oldestKey);
-        cache.set(oldestKey, val);
-        continue;
-      }
-      const evicted = cache.get(oldestKey);
-      if (evicted) {
-        baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evicted.byteLength);
-      }
-      cache.delete(oldestKey);
+      baseFloatCacheRef.current.delete(oldestKey);
     }
   }, []);
 
@@ -425,7 +400,6 @@ export function useWeightLabStore() {
       options?: { preserveMoexVault?: boolean },
     ) => {
       baseFloatCacheRef.current.clear();
-      baseFloatLruBytesRef.current = 0;
       rawLruCacheRef.current.clear();
       rawLruBytesRef.current = 0;
       gradFloatCacheRef.current.clear();
@@ -724,11 +698,7 @@ export function useWeightLabStore() {
       .then((slice) => {
         if (cancelled) return;
         putRawLru(rec.name, slice, selectedTensorName);
-        const prevFloat = baseFloatCacheRef.current.get(rec.name);
-        if (prevFloat) {
-          baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - prevFloat.byteLength);
-          baseFloatCacheRef.current.delete(rec.name);
-        }
+        baseFloatCacheRef.current.delete(rec.name);
         if (isWindowed) {
           setWindowedTensors((prev) => {
             if (prev.has(rec.name)) return prev;
@@ -982,6 +952,26 @@ export function useWeightLabStore() {
   );
 
   const modelTensorByName=useMemo(()=>new Map((model?.tensors??[]).map(t=>[t.name,t])),[model]);
+  const compareTensorByName = useMemo(
+    () => new Map((compareModel?.tensors ?? []).map((t) => [t.name, t])),
+    [compareModel],
+  );
+  const modelATensorIO = useMemo(
+    () =>
+      model
+        ? createTensorIO(model, {
+            rawOverlays,
+            floatOverlays,
+            promotedDtypes,
+            layerOverrides: layerBinaryOverrides,
+          })
+        : null,
+    [model, rawOverlays, floatOverlays, promotedDtypes, layerBinaryOverrides],
+  );
+  const modelBTensorIO = useMemo(
+    () => (compareModel ? createTensorIO(compareModel) : null),
+    [compareModel],
+  );
   const getBaseFloats = useCallback(
     (tensorName: string): Float32Array => {
       if (!model) return new Float32Array(0);
@@ -994,10 +984,10 @@ export function useWeightLabStore() {
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
       if (!raw || raw.byteLength === 0) return new Float32Array(0);
       const decoded = decodeTensorBytesToFloat32(raw, rec.dtype, rec.elementCount);
-      putBaseFloatLru(tensorName, decoded, selectedTensorNameRef.current);
+      baseFloatCacheRef.current.set(tensorName, decoded, selectedTensorNameRef.current);
       return decoded;
     },
-    [model, modelTensorByName, hydrationRevision, putBaseFloatLru],
+    [model, modelTensorByName, hydrationRevision],
   );
 
   const getResolvedFloats = useCallback(
@@ -1409,9 +1399,10 @@ export function useWeightLabStore() {
       affectedCount: number,
       maxAbsDelta: number,
       hasNonFinite: boolean,
+      beforeOverride?: { floatBefore: Float32Array; rawBefore?: Uint8Array },
     ): Promise<boolean> => {
       if (!model || model.isReadOnly) return false;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec || rec.isRawOnly || isWideSourceScalar(getResolvedDtype(tensorName))) return false;
       const dtype = getResolvedDtype(tensorName);
       const spec = getDtypeSpecForName(dtype);
@@ -1432,8 +1423,14 @@ export function useWeightLabStore() {
         onToast: showToast,
         staleToastMessage: `Bulk edit on ${tensorName} was skipped because a newer edit occurred while loading the patch verifier.`,
         buildPatchRecords: (pa) => {
-          floatBefore = new Float32Array(getLatestFloats(tensorName));
-          rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
+          const latestFloat = getLatestFloats(tensorName);
+          const latestRaw = getLatestRawBytes(tensorName);
+          floatBefore = new Float32Array(
+            latestFloat.length > 0 ? latestFloat : (beforeOverride?.floatBefore ?? latestFloat),
+          );
+          rawBefore = new Uint8Array(
+            latestRaw.byteLength > 0 ? latestRaw : (beforeOverride?.rawBefore ?? latestRaw),
+          );
 
           // Re-encode into active dtype so raw bytes & decoded floats stay bit-exact!
           const encoded = encodeFloat32ToTensorBytesWithCertificates(nextFloats, dtype, {
@@ -1832,47 +1829,121 @@ export function useWeightLabStore() {
       if (!compareModel) return new Float32Array(0);
       const cached = compareFloatCacheRef.current.get(tensorName);
       if (cached) return cached;
-      const rec = compareModel.tensors.find((t) => t.name === tensorName);
+      const rec = compareTensorByName.get(tensorName);
       if (!rec) return new Float32Array(0);
       const decoded = resolveBaseTensorFloats(rec);
-      compareFloatCacheRef.current.set(tensorName, decoded);
+      if (decoded.length > 0) {
+        compareFloatCacheRef.current.set(tensorName, decoded);
+      }
       return decoded;
     },
-    [compareModel],
+    [compareModel, compareTensorByName],
   );
 
   const applyModelMerge = useCallback(
-    async (tensorNames: string[], method: MergeMethod, alpha: number) => {
-      if (!model || !compareModel || model.isReadOnly) return;
-      let mergedCount = 0;
-      for (const name of tensorNames) {
-        const recA = model.tensors.find((t) => t.name === name);
-        const recB = compareModel.tensors.find((t) => t.name === name);
-        if (!recA || !recB || recA.logicalShape.join('x') !== recB.logicalShape.join('x')) continue;
-        const a = getLatestFloats(name);
-        const b = getCompareFloats(name);
-        const merged = mergeTensorArrays(a, b, method, alpha);
-        let maxD = 0;
-        for (let i = 0; i < merged.length; i++) {
-          const d = Math.abs(merged[i] - a[i]);
-          if (d > maxD) maxD = d;
-        }
-        const committed = await commitFloatEdit(
-          name,
-          merged,
-          'merge',
-          `Merged ${name} with ${compareModel.fileName} via ${method.toUpperCase()} (α=${alpha.toFixed(2)})`,
-          merged.length,
-          maxD,
-          false,
+    async (
+      tensorNames: string[],
+      method: MergeMethod,
+      alpha: number,
+      options?: {
+        signal?: AbortSignal;
+        onProgress?: (progress: ModelMergeProgress) => void;
+      },
+    ): Promise<RunAsyncModelMergeResult> => {
+      if (!model || !compareModel || model.isReadOnly) {
+        return { mergedCount: 0, attemptedCount: 0, cancelled: false };
+      }
+
+      const { runAsyncModelMerge } = await import('../core/streamingDiff');
+      const ioA = createTensorIO(model, {
+        rawOverlays: rawOverlaysRef.current,
+        floatOverlays: floatOverlaysRef.current,
+        promotedDtypes,
+        layerOverrides: layerBinaryOverrides,
+      });
+      const ioB = createTensorIO(compareModel);
+
+      const result = await runAsyncModelMerge({
+        tensorNames,
+        modelATensorMap: modelTensorByName,
+        modelBTensorMap: compareTensorByName,
+        method,
+        alpha,
+        signal: options?.signal,
+        onProgress: options?.onProgress,
+        resolveTensorA: async (recA) => {
+          const latestFloats = getLatestFloats(recA.name);
+          const latestRaw = getLatestRawBytes(recA.name);
+          if (latestFloats.length > 0) {
+            return {
+              floats: latestFloats,
+              rawBytes: latestRaw.byteLength > 0 ? latestRaw : undefined,
+            };
+          }
+          if (ioA.hasByteSource(recA.name)) {
+            const rawBytes = await ioA.readAllBytes(recA.name);
+            const dtype = getResolvedDtype(recA.name);
+            const floats = decodeTensorBytesToFloat32(rawBytes, dtype, recA.elementCount);
+            return { floats, rawBytes };
+          }
+          const floats = await ioA.readAllFloats(recA.name);
+          return floats.length > 0 ? { floats } : null;
+        },
+        resolveTensorB: async (recB) => {
+          const cached = compareFloatCacheRef.current.get(recB.name);
+          if (cached && cached.length > 0) return cached;
+          if (recB.rawBytes || recB.wmapTile) {
+            const decoded = resolveBaseTensorFloats(recB);
+            if (decoded.length > 0) {
+              compareFloatCacheRef.current.set(recB.name, decoded);
+            }
+            return decoded;
+          }
+          const streamed = await ioB.readAllFloats(recB.name);
+          if (streamed.length > 0) {
+            compareFloatCacheRef.current.set(recB.name, streamed);
+          }
+          return streamed;
+        },
+        commitMerged: (recA, merged, maxD, beforeFloat, beforeRaw) =>
+          commitFloatEdit(
+            recA.name,
+            merged,
+            'merge',
+            `Merged ${recA.name} with ${compareModel.fileName} via ${method.toUpperCase()} (α=${alpha.toFixed(2)})`,
+            merged.length,
+            maxD,
+            false,
+            { floatBefore: beforeFloat, rawBefore: beforeRaw },
+          ),
+      });
+
+      if (result.cancelled) {
+        showToast(
+          'info',
+          `Cancelled ${method.toUpperCase()} merge after ${result.mergedCount} of ${tensorNames.length} tensor(s)`,
         );
-        if (committed) mergedCount++;
+      } else if (result.mergedCount > 0) {
+        showToast(
+          'success',
+          `Applied ${method.toUpperCase()} merge (α=${alpha.toFixed(2)}) to ${result.mergedCount} tensor(s)`,
+        );
       }
-      if (mergedCount > 0) {
-        showToast('success', `Applied ${method.toUpperCase()} merge (α=${alpha.toFixed(2)}) to ${mergedCount} tensor(s)`);
-      }
+      return result;
     },
-    [model, compareModel, getLatestFloats, getCompareFloats, commitFloatEdit, showToast],
+    [
+      model,
+      compareModel,
+      modelTensorByName,
+      compareTensorByName,
+      promotedDtypes,
+      layerBinaryOverrides,
+      getLatestFloats,
+      getLatestRawBytes,
+      getResolvedDtype,
+      commitFloatEdit,
+      showToast,
+    ],
   );
 
   // ---- Metadata KV Editing ----
@@ -4371,6 +4442,8 @@ export function useWeightLabStore() {
     exportPatchedGradients,
     loadLocalCompareFile,
     getCompareFloats,
+    modelATensorIO,
+    modelBTensorIO,
     applyModelMerge,
     updateMetadataEntry,
     deleteMetadataEntry,

@@ -45,6 +45,11 @@ export default defineConfig(() => {
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
               {name: 'moeEngine', test: /src[\\/]engines[\\/]moe[\\/]moeEngine\./, priority: 8},
               {name: 'moe-analysis', test: /src[\\/]engines[\\/](experts|moe)[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
+              {
+                name: 'shared-lazy-ui',
+                test: /src[\\/](components[\\/](a11y[\\/]|editing[\\/](DiffMergeWorkspace|GradientsWorkspace|AblationWorkspace))|core[\\/](streamingDiff|virtualTable|storage[\\/](storageTopology|physicalMoEInventory)|visualization[\\/](shape3D|binary3DLayout|tensorEditor3DLayout)))\.tsx?$/,
+                priority: 5,
+              },
             ],
           },
         },

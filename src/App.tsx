@@ -184,7 +184,8 @@ function AppShell() {
     getResolvedRawBytes,
     getResolvedDtype,
     getGradientFloats,
-    getCompareFloats,
+    modelATensorIO,
+    modelBTensorIO,
     flipScalarBit,
     editBlockField,
     patchRawTensorByte,
@@ -964,8 +965,8 @@ function AppShell() {
                     modelA={model}
                     modelB={compareModel}
                     colormap={colormap}
-                    getFloatsA={getResolvedFloats}
-                    getFloatsB={getCompareFloats}
+                    tensorIOA={modelATensorIO}
+                    tensorIOB={modelBTensorIO}
                     onLoadLocalB={loadLocalCompareFile}
                     onApplyMerge={applyModelMerge}
                   />

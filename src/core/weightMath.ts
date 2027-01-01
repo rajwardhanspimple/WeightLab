@@ -563,29 +563,48 @@ export function applyOfflineGradientStep(
   };
 }
 
-export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
+export interface PairwiseDiffStats {
   cosineSimilarity: number;
   l2Delta: number;
   meanAbsDiff: number;
   maxAbsDiff: number;
   rmsA: number;
   rmsB: number;
-  diffArray: Float32Array;
-} {
-  const n = Math.min(a.length, b.length);
-  const diffArray = new Float32Array(n);
-  let dot = 0;
-  let normASq = 0;
-  let normBSq = 0;
-  let l2Sq = 0;
-  let absSum = 0;
-  let maxAbsDiff = 0;
+}
 
+export interface PairwiseDiffAccumulator {
+  dot: number;
+  normASq: number;
+  normBSq: number;
+  l2Sq: number;
+  absSum: number;
+  maxAbsDiff: number;
+  count: number;
+}
+
+export function createPairwiseDiffAccumulator(): PairwiseDiffAccumulator {
+  return {
+    dot: 0,
+    normASq: 0,
+    normBSq: 0,
+    l2Sq: 0,
+    absSum: 0,
+    maxAbsDiff: 0,
+    count: 0,
+  };
+}
+
+export function accumulatePairwiseDiffChunk(
+  acc: PairwiseDiffAccumulator,
+  a: Float32Array,
+  b: Float32Array,
+): void {
+  const n = Math.min(a.length, b.length);
+  let { dot, normASq, normBSq, l2Sq, absSum, maxAbsDiff } = acc;
   for (let i = 0; i < n; i++) {
     const va = Number.isFinite(a[i]) ? a[i] : 0;
     const vb = Number.isFinite(b[i]) ? b[i] : 0;
     const d = vb - va;
-    diffArray[i] = d;
     dot += va * vb;
     normASq += va * va;
     normBSq += vb * vb;
@@ -594,7 +613,17 @@ export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
     absSum += ad;
     if (ad > maxAbsDiff) maxAbsDiff = ad;
   }
+  acc.dot = dot;
+  acc.normASq = normASq;
+  acc.normBSq = normBSq;
+  acc.l2Sq = l2Sq;
+  acc.absSum = absSum;
+  acc.maxAbsDiff = maxAbsDiff;
+  acc.count += n;
+}
 
+export function finalizePairwiseDiff(acc: PairwiseDiffAccumulator): PairwiseDiffStats {
+  const { dot, normASq, normBSq, l2Sq, absSum, maxAbsDiff, count: n } = acc;
   const denom = Math.sqrt(normASq) * Math.sqrt(normBSq);
   const cosineSimilarity =
     denom > 1e-12
@@ -610,8 +639,39 @@ export function computePairwiseDiff(a: Float32Array, b: Float32Array): {
     maxAbsDiff,
     rmsA: n > 0 ? Math.sqrt(normASq / n) : 0,
     rmsB: n > 0 ? Math.sqrt(normBSq / n) : 0,
-    diffArray,
   };
+}
+
+/**
+ * Scalar-only pairwise diff metrics without allocating a full-tensor diffArray.
+ */
+export function computePairwiseDiffStats(a: Float32Array, b: Float32Array): PairwiseDiffStats {
+  const acc = createPairwiseDiffAccumulator();
+  accumulatePairwiseDiffChunk(acc, a, b);
+  return finalizePairwiseDiff(acc);
+}
+
+export function computePairwiseDiff(a: Float32Array, b: Float32Array): PairwiseDiffStats & {
+  diffArray: Float32Array;
+} {
+  const n = Math.min(a.length, b.length);
+  const diffArray = new Float32Array(n);
+  const acc = createPairwiseDiffAccumulator();
+  for (let i = 0; i < n; i++) {
+    const va = Number.isFinite(a[i]) ? a[i] : 0;
+    const vb = Number.isFinite(b[i]) ? b[i] : 0;
+    const d = vb - va;
+    diffArray[i] = d;
+    acc.dot += va * vb;
+    acc.normASq += va * va;
+    acc.normBSq += vb * vb;
+    acc.l2Sq += d * d;
+    const ad = Math.abs(d);
+    acc.absSum += ad;
+    if (ad > acc.maxAbsDiff) acc.maxAbsDiff = ad;
+  }
+  acc.count = n;
+  return { ...finalizePairwiseDiff(acc), diffArray };
 }
 
 export function computeModelDiffSummary(
@@ -629,7 +689,7 @@ export function computeModelDiffSummary(
     if (ta.logicalShape.join('x') !== tb.logicalShape.join('x')) continue;
     const fa = getA(ta.name);
     const fb = getB(tb.name);
-    const diff = computePairwiseDiff(fa, fb);
+    const diff = computePairwiseDiffStats(fa, fb);
     summaries.push({
       name: ta.name,
       shape: ta.logicalShape,
