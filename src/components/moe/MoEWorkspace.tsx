@@ -602,6 +602,9 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     return moeArchitecture.layers.find((l) => l.layerIndex === selectedLayer) ?? moeArchitecture.layers[0];
   }, [moeArchitecture, selectedLayer]);
 
+  const visibleProjections = activeLayerRec?.gateTensor?.name.endsWith('.block_sparse_moe.input_linear.weight')
+    ? ALL_PROJECTIONS.filter(p=>p.id!=='up').map(p=>p.id==='gate'?{...p,label:'Gate + Up'}:p)
+    : ALL_PROJECTIONS;
   const compatibility = useMemo(
     () => evaluateClipboardCompatibility(moeClipboard, moeArchitecture, pasteTargetLayer),
     [moeClipboard, moeArchitecture, pasteTargetLayer],
@@ -1340,7 +1343,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {ALL_PROJECTIONS.map((proj) => {
+                  {visibleProjections.map((proj) => {
                     const bytes = activeLayerRec.bytesPerExpertProjection[proj.id];
                     const checked = editProjections[proj.id];
                     return (
@@ -1550,7 +1553,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     onChange={(e) => setHexProj(e.target.value as MoEProjectionKey)}
                     className="bg-[#141B29] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]"
                   >
-                    {ALL_PROJECTIONS.map((p) => (
+                    {visibleProjections.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.label}
                       </option>
@@ -2236,7 +2239,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
                     )}
 
                     <ToggleGroup ariaLabel="Paste target projections" className="grid grid-cols-4 gap-1">
-                      {ALL_PROJECTIONS.map((p) => {
+                      {visibleProjections.map((p) => {
                         const on = pasteProjections[p.id];
                         return (
                           <ToggleChip

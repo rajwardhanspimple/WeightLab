@@ -200,9 +200,8 @@ function projectCappedSimplex(v: Float64Array, E: number, P: number, out: Float6
  * (ties -> lowest i, then lowest j), until locally stable or the scan budget runs out.
  * When an m-exchange candidate count C(P,m)*C(E-P,m) is small enough
  * (<= 2M pairs, m = 2, 3, ...), a best-improving m-for-m exchange phase
- * follows each 1-swap phase — this escapes 1-swap local optima that
- * rounding of the convex relaxation can land in. Large instances
- * (e.g. E=256) use 1-swaps only, per the WP 3.2 algorithm.
+ * follows each 1-swap phase. On large layers, shortlist promising pairs
+ * from the previous single-swap deltas and search all pairs on that list.
  */
 function refineSwaps(S: Float64Array, E: number, initial: readonly number[]) {
   const pruned = new Array<boolean>(E).fill(false);
@@ -236,6 +235,21 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]) {
     prunedList.length = 0;
     keptList.length = 0;
     for (let i = 0; i < E; i++) (pruned[i] ? prunedList : keptList).push(i);
+    if (m === 2 && binom(P, 2) * binom(K, 2) > 2_000_000) {
+      // A single swap may be costly alone but beneficial with a second one.
+      // Rank each endpoint by its cheapest swap across the entire partition.
+      const cost = new Float64Array(E).fill(Infinity);
+      for (const i of prunedList) for (const j of keptList) {
+        const delta = S[i*E+i]! + S[j*E+j]! + 2*(r[j]! - r[i]! - S[j*E+i]!);
+        cost[i] = Math.min(cost[i]!, delta);
+        cost[j] = Math.min(cost[j]!, delta);
+      }
+      for (const side of [prunedList, keptList]) {
+        side.sort((i,j) => cost[i]! - cost[j]! || i-j);
+        side.length = Math.min(24, side.length);
+        side.sort((i,j) => i-j);
+      }
+    }
     let bestDelta = -(1e-12 * (1 + Math.abs(objective)));
     let bestOut: number[] | null = null;
     let bestIn: number[] | null = null;
@@ -338,7 +352,9 @@ function refineSwaps(S: Float64Array, E: number, initial: readonly number[]) {
     // candidate count fits the budget; then back to 1-swaps.
     let appliedExchange = false;
     for (let m = 2; m <= Math.min(P, K); m++) {
-      if (binom(P, m) * binom(K, m) > 2_000_000) continue;
+      // Bound quadratic work per combination, including near-complete swaps
+      // on balanced layers where the combination count falls again.
+      if (m > 2 && binom(P, m) * binom(K, m) * m * m > 18_000_000) continue;
       const best = findBestExchange(m);
       if (!best) continue;
       for (let k = 0; k < E; k++) {
