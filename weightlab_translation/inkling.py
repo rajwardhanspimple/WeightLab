@@ -31,11 +31,7 @@ def select(base, folder, layer, slot, index):
     require(len(shards) == 1, "Inkling projections must share a shard")
     shard = shards.pop()
     info, meta = header(lambda a, n: local(folder/shard, a, n) if folder else fetch(base+shard, n, a))
-    records = bind(info, dict(shard=shard, **meta), names, fields)
-    for record in records.values():
-        if record["shape"][0] == 384:
-            record["length"] //= 384
-            record["offset"] += slot*record["length"]
+    records = bind_slot(info, dict(shard=shard, **meta), layer, slot)
     return dict(profile="inkling", repo=repo, revision=revision, configSha256=config, indexSha256=digest,
                 quantSha256=QUANT_SHA, layer=layer, slot=slot, hidden=4608, inner=2304,
                 container="safetensors", encoding="NVFP4", records=records)
@@ -57,3 +53,35 @@ def decode(data):
 
     fused = matrix("w13", 4608)
     return dict(gate=fused[::2], up=fused[1::2], down=matrix("w2", 2304))
+
+
+def bind_slot(info, meta, layer, slot):
+    names, fields = layout(layer)
+    records = bind(info, meta, names, fields)
+    for record in records.values():
+        if record["shape"][0] == 384:
+            record["length"] //= 384
+            record["offset"] += slot*record["length"]
+    return records
+
+
+def encode(original, weights, roles, search):
+    """Restore alternating gate/up lanes and keep every receiver calibration scalar."""
+    import numpy as np
+    from .quant import f32, nv_encode
+    result = dict(original)
+    for key, role in (("w13","gate"), ("w13","up"), ("w2","down")):
+        if role not in roles:
+            continue
+        prefix = key+"_weight"
+        scale = f32(original[prefix+"_amax"])/f32(original[prefix+"_outer_scale_denominator"])
+        x = weights[role]
+        require(np.isfinite(x).all(), "Non-finite Inkling projection")
+        scales, q = nv_encode(x, scale, search=search)
+        for suffix, values in (("", q[:, ::2] | (q[:, 1::2] << 4)), ("_scale", scales)):
+            name = prefix+suffix
+            lanes = np.frombuffer(result[name], np.uint8).reshape(4608,-1).copy()
+            target = lanes if key == "w2" else lanes[int(role == "up")::2]
+            target[:] = values.reshape(target.shape)
+            result[name] = lanes.tobytes()
+    return result

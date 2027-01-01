@@ -95,7 +95,7 @@ const pack=(r:number,md:number,ly:number,rr:boolean,sl:number)=>(r&15)|((md&3)<<
 const rAxis=(m:number,d:number[],slots:number,exact:number|null,fused:boolean):0|1|null=>
  (m&512)||((m>>6)&7)===L_QWEN&&fused?0:exact===null?null:d[0]===slots&&d[1]!==slots?0:d[1]===slots&&d[0]!==slots?1:null;
 
-const RE_GR=/^model\.layers\.(\d+)\.block_sparse_moe\.(input_linear|output_linear|router\.layer)\.weight$/;
+const RE_GR=/^(?:model\.)?(?:language_model\.)?(?:model\.)?layers\.(\d+)\.block_sparse_moe\.(input_linear|output_linear|router\.layer)\.weight$/;
 const RE_QW=/^model\.language_model\.layers\.(\d+)\.mlp\.(experts\.gate_up_proj|experts\.gate_proj|experts\.up_proj|experts\.down_proj|gate\.weight|shared_expert\.(?:gate|up|down)_proj\.weight|shared_expert_gate\.weight)$/;
 const RE_SP=/^(?:model\.)?(?:language_model\.)?layers\.(\d+)\.(?:mlp|block_sparse_moe)\.experts\.(\d+)\.(gate_proj|up_proj|down_proj|w1|w2|w3)\.weight$/;
 const RE_SR=/^(?:model\.)?layers\.(\d+)\.(?:mlp|block_sparse_moe)\.(gate|router)\.weight$/;
