@@ -1,3 +1,4 @@
+import { runComputeTask, throwIfAborted } from './computeWorkerPool';
 import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formats/formatsCodec';
 import { type SerializableTensor, equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './formats/ggufCodec';
 import { decodeTensorBytesToFloat32 } from './formats/quantCodecs';
@@ -732,9 +733,11 @@ export function mergeTensorArrays(a: Float32Array, b: Float32Array, method: Merg
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
+  const input: BufferSource =
+    typeof SharedArrayBuffer !== 'undefined' && bytes.buffer instanceof SharedArrayBuffer
+      ? bytes.slice()
+      : (bytes as Uint8Array<ArrayBuffer>);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', input);
   return new Uint8Array(digest);
 }
 
@@ -743,6 +746,15 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(digest)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+async function hashTensorBytesOffThread(bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
+  return runComputeTask<string>(
+    { type: 'hashBytesHex', bytes },
+    () => (typeof globalThis.crypto?.subtle?.digest === 'function' ? sha256Hex(bytes) : sha256BytesHex(bytes)),
+    { signal },
+  );
 }
 
 /** Same-format GGUF export compares every key, value and type, not only tensor hashes.
@@ -855,7 +867,9 @@ export async function verifyExportIntegrity(
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
   intendedTensors?: SerializableTensor[],
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
@@ -948,66 +962,80 @@ export async function verifyExportIntegrity(
   let modifiedIntegrityPassed = true;
 
   const sameFormat = originalModel.format === targetFormat;
+  const HASH_BATCH = 4;
 
-  for (const orig of expected) {
-    const exp = reparsedMap.get(orig.name);
-    const desired = intended?.get(orig.name);
-    const before = orig.rawBytes ?? (orig.source && targetFormat === 'npy'
-      ? await orig.source.readSlice(orig.byteOffset,orig.byteOffset+orig.byteLength) : undefined);
-    if (!before || !exp?.rawBytes || (desired && !equalBytes(desired.rawBytes,exp.rawBytes))) {
-      modifiedIntegrityPassed = false;
-      tensorDigests.push({ name:orig.name, status:'mismatch', sha256Before:before ? sha256BytesHex(before) : 'missing',
-        sha256After:exp?.rawBytes ? sha256BytesHex(exp.rawBytes) : 'missing' });
-      continue;
-    }
-    const beforeHash = sha256BytesHex(before);
-    const afterHash = sha256BytesHex(exp.rawBytes);
+  for (let i = 0; i < expected.length; i += HASH_BATCH) {
+    throwIfAborted(signal);
+    const batch = expected.slice(i, i + HASH_BATCH);
+    const hashedBatch = await Promise.all(
+      batch.map(async (orig) => {
+        const exp = reparsedMap.get(orig.name);
+        const desired = intended?.get(orig.name);
+        const before = orig.rawBytes ?? (orig.source && targetFormat === 'npy'
+          ? await orig.source.readSlice(orig.byteOffset, orig.byteOffset + orig.byteLength) : undefined);
+        const mismatch = !before || !exp?.rawBytes || (desired && !equalBytes(desired.rawBytes, exp.rawBytes));
+        const [beforeHash, afterHash] = await Promise.all([
+          before ? hashTensorBytesOffThread(before, signal) : Promise.resolve('missing'),
+          exp?.rawBytes ? hashTensorBytesOffThread(exp.rawBytes, signal) : Promise.resolve('missing'),
+        ]);
+        return { orig, exp, before, mismatch, beforeHash, afterHash };
+      }),
+    );
+    throwIfAborted(signal);
 
-    if (promotedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'promoted' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else if (modifiedTensorNames.has(orig.name)) {
-      const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
-      if (!lenOk) modifiedIntegrityPassed = false;
-      tensorDigests.push({
-        name: orig.name,
-        status: lenOk ? 'modified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
-    } else {
-      untouchedTensorCount++;
-      let matched = false;
-      if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
-        matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
-      } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
-        // Cross-format with dtype promotion/re-encoding: verify decoded float parity
-        const aVals = decodeTensorBytesToFloat32(before, orig.dtype, orig.elementCount);
-        const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
-        matched = aVals.length === bVals.length;
-        for (let i = 0; matched && i < aVals.length; i++) {
-          const av = aVals[i];
-          const bv = bVals[i];
-          if (!Number.isFinite(av) || !Number.isFinite(bv)) {
-            matched = Object.is(av, bv);
-          } else if (Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
-            matched = false;
+    for (const { orig, exp, before, mismatch, beforeHash, afterHash } of hashedBatch) {
+      if (mismatch || !before || !exp?.rawBytes) {
+        modifiedIntegrityPassed = false;
+        tensorDigests.push({ name: orig.name, status: 'mismatch', sha256Before: beforeHash, sha256After: afterHash });
+        continue;
+      }
+
+      if (promotedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'promoted' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else if (modifiedTensorNames.has(orig.name)) {
+        const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
+        if (!lenOk) modifiedIntegrityPassed = false;
+        tensorDigests.push({
+          name: orig.name,
+          status: lenOk ? 'modified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
+      } else {
+        untouchedTensorCount++;
+        let matched = false;
+        if (orig.dtype.toUpperCase() === exp.dtype.toUpperCase()) {
+          matched = beforeHash === afterHash && orig.byteLength === exp.byteLength && orig.elementCount === exp.elementCount;
+        } else if (orig.elementCount === exp.elementCount && exp.rawBytes.byteLength > 0) {
+          // Cross-format with dtype promotion/re-encoding: verify decoded float parity
+          const aVals = decodeTensorBytesToFloat32(before, orig.dtype, orig.elementCount);
+          const bVals = decodeTensorBytesToFloat32(exp.rawBytes, exp.dtype, exp.elementCount);
+          matched = aVals.length === bVals.length;
+          for (let j = 0; matched && j < aVals.length; j++) {
+            const av = aVals[j];
+            const bv = bVals[j];
+            if (!Number.isFinite(av) || !Number.isFinite(bv)) {
+              matched = Object.is(av, bv);
+            } else if (Math.abs(av - bv) > Math.max(1e-2, Math.abs(av) * 1e-2)) {
+              matched = false;
+            }
           }
         }
+        if (matched) verifiedUntouchedCount++;
+        tensorDigests.push({
+          name: orig.name,
+          status: matched ? 'untouched_verified' : 'mismatch',
+          sha256Before: beforeHash,
+          sha256After: afterHash,
+        });
       }
-      if (matched) verifiedUntouchedCount++;
-      tensorDigests.push({
-        name: orig.name,
-        status: matched ? 'untouched_verified' : 'mismatch',
-        sha256Before: beforeHash,
-        sha256After: afterHash,
-      });
     }
   }
 
@@ -1049,7 +1077,9 @@ export async function verifyStreamingExportIntegrity(
   allowNonFinite: boolean,
   intendedMetadata?: MetadataEntry[],
   intendedEdits?: ReadonlyMap<string, {offset:number,bytes:Uint8Array}[]>,
+  signal?: AbortSignal,
 ): Promise<VerificationReport> {
+  throwIfAborted(signal);
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
@@ -1173,10 +1203,12 @@ export async function verifyStreamingExportIntegrity(
 
   let sampledVerified = 0;
   for (const orig of sampled) {
+    throwIfAborted(signal);
     const exp = reparsedMap.get(orig.name);
     if (!exp) continue;
     const beforeHash = await readHeadTailHash(orig);
     const afterHash = await readHeadTailHash(exp);
+    throwIfAborted(signal);
     const matched = beforeHash !== 'unavailable' && beforeHash === afterHash && orig.byteLength === exp.byteLength;
     if (matched) sampledVerified++;
     tensorDigests.push({
@@ -1216,6 +1248,7 @@ export async function verifyStreamingExportIntegrity(
   // Record all modified / promoted tensors with byteLength validation
   let modifiedLenOk = true;
   for (const orig of originalModel.tensors) {
+    throwIfAborted(signal);
     if (!modifiedTensorNames.has(orig.name) && !promotedTensorNames.has(orig.name)) continue;
     const exp = reparsedMap.get(orig.name);
     if (!exp || exp.byteLength <= 0 || exp.elementCount !== orig.elementCount) {

@@ -12050,8 +12050,8 @@
         {
           "path": "src/App.tsx",
           "mode": "100644",
-          "size": 48337,
-          "sha": "dd87d7463ff9f293c88fbc2564dcb6f8ef426505"
+          "size": 48433,
+          "sha": "538d36faff4ffc462604b0596668bc0aef790f55"
         }
       ]
     },
@@ -12152,8 +12152,8 @@
         {
           "path": "src/components/editing/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 33430,
-          "sha": "078f75a69c4c899298263761d78e983f74f52525"
+          "size": 34281,
+          "sha": "8d95219559a050f5d15a0644440084fc2f9891de"
         }
       ]
     },
@@ -12271,8 +12271,8 @@
         {
           "path": "src/components/moe/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 72130,
-          "sha": "890acaf28014e562c6b7b6a5c6cd1182b31bbac0"
+          "size": 72229,
+          "sha": "0461adf2043157a2a9134991f9b9e9fb2a5ef201"
         }
       ]
     },
@@ -12288,8 +12288,8 @@
         {
           "path": "src/components/moe/MoEHealthPanel.tsx",
           "mode": "100644",
-          "size": 70245,
-          "sha": "10217b8145ead57b2d73381b621e08123a5c381b"
+          "size": 71203,
+          "sha": "2f8a28eb6bbce457ee5a217fd609a5f4ea13ec7f"
         }
       ]
     },
@@ -12322,8 +12322,8 @@
         {
           "path": "src/components/moe/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 127599,
-          "sha": "2874fe5400be58d1af954fd79def8b0312d5e424"
+          "size": 127766,
+          "sha": "3877ac77d07bdd41e0a46120928d31924f76ebe2"
         }
       ]
     },
@@ -12645,8 +12645,8 @@
         {
           "path": "src/engines/experts/expertEvaluator.ts",
           "mode": "100644",
-          "size": 100811,
-          "sha": "866252ac3557fbd38e108ac2d3c6a121fb1d055d"
+          "size": 96110,
+          "sha": "8b5c66976b974b9e09fc837e6e3b09d10ca25a1d"
         }
       ]
     },
@@ -12968,8 +12968,8 @@
         {
           "path": "src/engines/moe/moeHealthEngine.ts",
           "mode": "100644",
-          "size": 84541,
-          "sha": "55e89a82af0cb7ada7a1bc7550e7f040a79c7d81"
+          "size": 63454,
+          "sha": "b54c88ef1a39c75b2cbedf5daa3388057652cd5e"
         }
       ]
     },
@@ -13546,8 +13546,8 @@
         {
           "path": "src/core/sha256.ts",
           "mode": "100644",
-          "size": 6147,
-          "sha": "a0d1a2bfd35245542d7ab43950be00a4d8fb0d73"
+          "size": 6560,
+          "sha": "b7233150251dbfd0f27a79b8d05595d00c893139"
         }
       ]
     },
@@ -13648,8 +13648,8 @@
         {
           "path": "src/core/weightMath.ts",
           "mode": "100644",
-          "size": 47114,
-          "sha": "26c8059a319902235998f11be296964446f01ea4"
+          "size": 48498,
+          "sha": "9a90f943c3af557af60f7f9eef395ce5b33fbe4a"
         }
       ]
     },
@@ -13716,8 +13716,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178131,
-          "sha": "2e3ce0e208f3dfe6ce289ba054cec0adf39934ba"
+          "size": 180607,
+          "sha": "b4e48296c0e4c458329898e99b1057e6760420ac"
         }
       ]
     },
@@ -13750,8 +13750,8 @@
         {
           "path": "vite.config.ts",
           "mode": "100644",
-          "size": 2652,
-          "sha": "5fe02f1519ec6834e2bdff84e4b63660ce1fee4d"
+          "size": 3730,
+          "sha": "760bb1936e8325e0c62687c953e69b3e426300e7"
         }
       ]
     },
@@ -15554,6 +15554,38 @@
       "mode": "100644",
       "size": 3449,
       "sha": "e875d27d2a6db3bf87a0b194e8aa28fe1d41bb6b"
+    },
+    {
+      "path": "src/core/computeKernels.ts",
+      "sha": "d324498418715d9c3aa1cb3c57d6a639a07c3d81",
+      "mode": "100644",
+      "size": 28425,
+      "decision": "add-integration-support",
+      "reason": "Vite module Web Worker pool, pure compute kernels, and AbortSignal verification tests"
+    },
+    {
+      "path": "src/core/computeWorker.ts",
+      "sha": "da23225fa3a45c9ca9a01b59a5a0eb56d386d2b8",
+      "mode": "100644",
+      "size": 2451,
+      "decision": "add-integration-support",
+      "reason": "Vite module Web Worker pool, pure compute kernels, and AbortSignal verification tests"
+    },
+    {
+      "path": "src/core/computeWorkerPool.ts",
+      "sha": "3ceb22e1c8ffac801dd79cc8667be046588df175",
+      "mode": "100644",
+      "size": 7598,
+      "decision": "add-integration-support",
+      "reason": "Vite module Web Worker pool, pure compute kernels, and AbortSignal verification tests"
+    },
+    {
+      "path": "tests/browser/integration/computeWorkerPool.test.ts",
+      "sha": "71c96acb9fc68c80a81302dbb7ecec34882e9290",
+      "mode": "100644",
+      "size": 12833,
+      "decision": "add-integration-support",
+      "reason": "Vite module Web Worker pool, pure compute kernels, and AbortSignal verification tests"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

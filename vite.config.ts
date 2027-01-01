@@ -33,6 +33,9 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    worker: {
+      format: 'es' as const,
+    },
     build: {
       // Historical reports load on demand. The offline build inlines them separately.
       assetsInlineLimit: (file) => file.endsWith(".json") ? false : undefined,
@@ -44,7 +47,24 @@ export default defineConfig(() => {
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
               {name: 'moeEngine', test: /src[\\/]engines[\\/]moe[\\/]moeEngine\./, priority: 8},
-              {name: 'moe-analysis', test: /src[\\/]engines[\\/](experts|moe)[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
+              {
+                name: 'moe-analysis',
+                test: /src[\\/](engines[\\/](experts|moe)[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)|engines[\\/]patchAlgebra|core[\\/](computeKernels|storage[\\/](physicalMoEInventory|physicalMoEPreview)))\.ts$/,
+                includeDependenciesRecursively: false,
+                priority: 5,
+              },
+              {
+                name: 'lazy-workspaces',
+                test: /src[\\/]components[\\/](editing[\\/](AblationWorkspace|DiffMergeWorkspace|GradientsWorkspace|ExportVerifyModal)|moe[\\/]PhysicalMoEWorkspace|inspection[\\/]ArchitectureGraph|a11y[\\/]EncodingLegend)\.tsx$/,
+                includeDependenciesRecursively: false,
+                priority: 4,
+              },
+              {
+                name: 'lazy-3d-lenses',
+                test: /src[\\/](components[\\/]spatial[\\/](Scene3DHeightmap|Scene3DTensorEditor|Scene3DNeurons|labelAtlas3D|useAccessibleOrbitControls)|core[\\/]visualization[\\/](binary3DLayout|tensorEditor3DLayout|shape3D|threeDispose))\.(ts|tsx)$/,
+                includeDependenciesRecursively: false,
+                priority: 3,
+              },
             ],
           },
         },

@@ -1,4 +1,16 @@
 import {
+  buildCompactHistogramKernel,
+  computeKLAndJSDivergenceKernel,
+  computeStdKernel,
+  cosineSimKernel,
+  evaluateKLProbeBatchKernel,
+  logitsToSoftmaxProbKernel,
+  runProbeSwiGLUKernel,
+  type KLProbeBatchItemInput,
+  type KLProbeBatchItemResult,
+} from '../../core/computeKernels';
+import { runComputeTask, throwIfAborted } from '../../core/computeWorkerPool';
+import {
   decodeTensorBytesToFloat32,
   getDtypeSpecForName,
 } from '../../core/formats/quantCodecs';
@@ -92,87 +104,21 @@ const PROBE_TOKENS = 8;
 const PROBE_DIM = 32;
 const PROBE_HIDDEN = 16;
 const PROBE_WEIGHT_COUNT = PROBE_DIM * PROBE_HIDDEN; // 512 weights per projection -> 288 B in NVFP4!
-const KL_EPS = 1e-7;
-const HIST_BINS = 10;
 
 /**
  * Pure mathematically exact KL-divergence (forward & reverse) and Jensen-Shannon divergence
  * over two non-negative vectors (auto-normalized with Laplace epsilon smoothing).
  */
 export function computeKLAndJSDivergence(pRaw: Float32Array, qRaw: Float32Array): KLMetrics {
-  const n = Math.min(pRaw.length, qRaw.length);
-  if (n === 0) return { klForward: 0, klReverse: 0, jsDivergence: 0 };
-
-  let sumP = 0;
-  let sumQ = 0;
-  for (let i = 0; i < n; i++) {
-    const pv = Number.isFinite(pRaw[i]) && pRaw[i] > 0 ? pRaw[i] : 0;
-    const qv = Number.isFinite(qRaw[i]) && qRaw[i] > 0 ? qRaw[i] : 0;
-    sumP += pv + KL_EPS;
-    sumQ += qv + KL_EPS;
-  }
-
-  let klForward = 0;
-  let klReverse = 0;
-  let jsHalf = 0;
-  const invP = sumP > 0 ? 1 / sumP : 1 / n;
-  const invQ = sumQ > 0 ? 1 / sumQ : 1 / n;
-
-  for (let i = 0; i < n; i++) {
-    const p = ((Number.isFinite(pRaw[i]) && pRaw[i] > 0 ? pRaw[i] : 0) + KL_EPS) * invP;
-    const q = ((Number.isFinite(qRaw[i]) && qRaw[i] > 0 ? qRaw[i] : 0) + KL_EPS) * invQ;
-    const m = 0.5 * (p + q);
-    klForward += p * Math.log(p / q);
-    klReverse += q * Math.log(q / p);
-    jsHalf += p * Math.log(p / m) + q * Math.log(q / m);
-  }
-
-  return {
-    klForward: Math.max(0, Number.isFinite(klForward) ? klForward : 0),
-    klReverse: Math.max(0, Number.isFinite(klReverse) ? klReverse : 0),
-    jsDivergence: Math.max(0, Number.isFinite(jsHalf) ? 0.5 * jsHalf : 0),
-  };
+  return computeKLAndJSDivergenceKernel(pRaw, qRaw);
 }
 
 function logitsToSoftmaxProb(logits: Float32Array, temperature: number): Float32Array {
-  const n = logits.length;
-  const out = new Float32Array(n);
-  if (n === 0) return out;
-  const invT = 1 / Math.max(0.02, temperature);
-  let maxVal = -Infinity;
-  for (let i = 0; i < n; i++) {
-    const v = Number.isFinite(logits[i]) ? logits[i] * invT : 0;
-    if (v > maxVal) maxVal = v;
-  }
-  let sum = 0;
-  for (let i = 0; i < n; i++) {
-    const v = Number.isFinite(logits[i]) ? logits[i] * invT : 0;
-    const e = Math.exp(Math.max(-40, Math.min(40, v - maxVal)));
-    out[i] = e;
-    sum += e;
-  }
-  if (sum <= 0 || !Number.isFinite(sum)) {
-    out.fill(1 / n);
-    return out;
-  }
-  const invSum = 1 / sum;
-  for (let i = 0; i < n; i++) out[i] *= invSum;
-  return out;
+  return logitsToSoftmaxProbKernel(logits, temperature);
 }
 
 function buildCompactHistogram(logits: Float32Array, scale: number): number[] {
-  const bins = new Array<number>(HIST_BINS).fill(0);
-  if (logits.length === 0) return bins;
-  const span = Math.max(0.05, scale * 2.4);
-  for (let i = 0; i < logits.length; i++) {
-    const v = Number.isFinite(logits[i]) ? logits[i] : 0;
-    const norm = (v + span) / (2 * span);
-    const idx = Math.max(0, Math.min(HIST_BINS - 1, Math.floor(norm * HIST_BINS)));
-    bins[idx] += 1;
-  }
-  const inv = 1 / logits.length;
-  for (let b = 0; b < HIST_BINS; b++) bins[b] = Number((bins[b] * inv).toFixed(4));
-  return bins;
+  return buildCompactHistogramKernel(logits, scale);
 }
 
 function buildDeterministicProbeInputs(layerIndex: number): Float32Array {
@@ -203,56 +149,7 @@ function runProbeSwiGLU(
   upW: Float32Array,
   downW: Float32Array,
 ): { outputs: Float32Array; rms: number; hasNonFinite: boolean } {
-  const outputs = new Float32Array(PROBE_TOKENS * PROBE_DIM);
-  const hidden = new Float32Array(PROBE_HIDDEN);
-  let hasNonFinite = false;
-  let sumSq = 0;
-
-  for (let t = 0; t < PROBE_TOKENS; t++) {
-    const xBase = t * PROBE_DIM;
-    for (let h = 0; h < PROBE_HIDDEN; h++) {
-      let g = 0;
-      let u = 0;
-      const wBase = h * PROBE_DIM;
-      for (let d = 0; d < PROBE_DIM; d++) {
-        const xv = X[xBase + d];
-        const gw = wBase + d < gateW.length ? gateW[wBase + d] : 0;
-        const uw = wBase + d < upW.length ? upW[wBase + d] : 0;
-        if (!Number.isFinite(gw) || !Number.isFinite(uw)) {
-          hasNonFinite = true;
-        } else {
-          g += gw * xv;
-          u += uw * xv;
-        }
-      }
-      // SiLU(g) * u
-      const silu = g / (1 + Math.exp(-Math.max(-20, Math.min(20, g))));
-      hidden[h] = silu * u;
-    }
-
-    for (let d = 0; d < PROBE_DIM; d++) {
-      let y = 0;
-      const dBase = d * PROBE_HIDDEN;
-      for (let h = 0; h < PROBE_HIDDEN; h++) {
-        const dw = dBase + h < downW.length ? downW[dBase + h] : 0;
-        if (!Number.isFinite(dw)) {
-          hasNonFinite = true;
-        } else {
-          y += dw * hidden[h];
-        }
-      }
-      if (!Number.isFinite(y)) {
-        hasNonFinite = true;
-        outputs[xBase + d] = 0;
-      } else {
-        outputs[xBase + d] = y;
-        sumSq += y * y;
-      }
-    }
-  }
-
-  const rms = Math.sqrt(sumSq / Math.max(1, outputs.length));
-  return { outputs, rms, hasNonFinite };
+  return runProbeSwiGLUKernel(X, gateW, upW, downW);
 }
 
 async function readHeadSliceFromSegments(
@@ -651,33 +548,11 @@ function findDenseLayerTensors(
 }
 
 function computeCosineSimilarity(a: Float32Array, b: Float32Array): number {
-  const n = Math.min(a.length, b.length);
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < n; i++) {
-    const av = Number.isFinite(a[i]) ? a[i] : 0;
-    const bv = Number.isFinite(b[i]) ? b[i] : 0;
-    dot += av * bv;
-    normA += av * av;
-    normB += bv * bv;
-  }
-  const denom = Math.sqrt(normA * normB);
-  if (denom < 1e-12) return 0;
-  return Math.max(-1, Math.min(1, dot / denom));
+  return cosineSimKernel(a, b);
 }
 
 function computeStd(arr: Float32Array): number {
-  if (arr.length === 0) return 0;
-  let mean = 0;
-  for (let i = 0; i < arr.length; i++) mean += arr[i];
-  mean /= arr.length;
-  let v = 0;
-  for (let i = 0; i < arr.length; i++) {
-    const d = arr[i] - mean;
-    v += d * d;
-  }
-  return Math.sqrt(v / arr.length);
+  return computeStdKernel(arr);
 }
 
 /**
@@ -697,6 +572,7 @@ export async function evaluateLayerExpertsKL(params: {
   expertSliceOverlays?: Map<string, Uint8Array>;
   layerBinaryOverrides?: Map<string, CompositeByteSegment[]>;
   rawOverlays?: Map<string, Uint8Array>;
+  signal?: AbortSignal;
 }): Promise<LayerKLEvaluationReport> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const {
@@ -708,7 +584,10 @@ export async function evaluateLayerExpertsKL(params: {
     expertSliceOverlays,
     layerBinaryOverrides,
     rawOverlays,
+    signal,
   } = params;
+
+  throwIfAborted(signal);
 
   const targetLayer =
     moeArch.layers.find((l) => l.layerIndex === layerIndex) ?? moeArch.layers[0];
@@ -776,117 +655,106 @@ export async function evaluateLayerExpertsKL(params: {
 
   const rawItems: RawEvalItem[] = new Array(expertCount);
 
-  // Batch in groups of 16 so disk reads overlap cleanly without thrashing
-  const BATCH = 16;
+  // Batch in groups of 4 so main-thread tensor decoding stays well under 50 ms per frame
+  // while overlapping worker pool execution across all available workers.
+  const BATCH = 4;
+  const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  const pendingBatches: Promise<KLProbeBatchItemResult[]>[] = [];
+
   for (let start = 0; start < expertCount; start += BATCH) {
-    const end = Math.min(expertCount, start + BATCH);
-    const jobs: Promise<void>[] = [];
-    for (let e = start; e < end; e++) {
-      jobs.push(
-        (async () => {
-          const [curG, curU, curD] = await Promise.all([
-            readFastExpertHeadFloats(targetLayer, 'gate', e, {
-              expertSliceOverlays,
-              layerBinaryOverrides,
-              rawOverlays,
-            }),
-            readFastExpertHeadFloats(targetLayer, 'up', e, {
-              expertSliceOverlays,
-              layerBinaryOverrides,
-              rawOverlays,
-            }),
-            readFastExpertHeadFloats(targetLayer, 'down', e, {
-              expertSliceOverlays,
-              layerBinaryOverrides,
-              rawOverlays,
-            }),
-          ]);
-          const curRes = runProbeSwiGLU(probeX, curG, curU, curD);
-
-          let baseOutputs: Float32Array;
-          let baseRms: number;
-          let baseStd: number;
-          let baseProb: Float32Array;
-          let baseHist: number[];
-
-          if (baselineMode === 'cross_arch_dense' && denseBaselineOutput) {
-            baseOutputs = denseBaselineOutput.outputs;
-            baseRms = denseBaselineOutput.rms;
-            baseStd = denseBaselineOutput.std;
-            baseProb = denseBaselineOutput.prob;
-            baseHist = denseBaselineOutput.hist;
-          } else if (baselineMode === 'self_base') {
-            const overlayOpts = { expertSliceOverlays, layerBinaryOverrides, rawOverlays };
-            const hasGateOverlay = hasExpertProjectionOverlay(targetLayer, 'gate', e, overlayOpts);
-            const hasUpOverlay = hasExpertProjectionOverlay(targetLayer, 'up', e, overlayOpts);
-            const hasDownOverlay = hasExpertProjectionOverlay(targetLayer, 'down', e, overlayOpts);
-
-            let bRes = curRes;
-            if (hasGateOverlay || hasUpOverlay || hasDownOverlay) {
-              const [bG, bU, bD] = await Promise.all([
-                hasGateOverlay
-                  ? readFastExpertHeadFloats(targetLayer, 'gate', e, { ignoreOverlays: true })
-                  : Promise.resolve(curG),
-                hasUpOverlay
-                  ? readFastExpertHeadFloats(targetLayer, 'up', e, { ignoreOverlays: true })
-                  : Promise.resolve(curU),
-                hasDownOverlay
-                  ? readFastExpertHeadFloats(targetLayer, 'down', e, { ignoreOverlays: true })
-                  : Promise.resolve(curD),
-              ]);
-              bRes = runProbeSwiGLU(probeX, bG, bU, bD);
-            }
-            baseOutputs = bRes.outputs;
-            baseRms = bRes.rms;
-            baseStd = Math.max(0.05, computeStd(baseOutputs));
-            const temp = Math.max(0.14, baseStd * 1.35);
-            baseProb = logitsToSoftmaxProb(baseOutputs, temp);
-            baseHist = buildCompactHistogram(baseOutputs, baseStd);
-          } else {
-            const baseLayer = baselineMode === 'same_arch_moe' && baselineMoELayer ? baselineMoELayer : targetLayer;
-            const baseSlot = e % Math.max(1, baseLayer.expertCount);
-            const [bG, bU, bD] = await Promise.all([
-              readFastExpertHeadFloats(baseLayer, 'gate', baseSlot, { ignoreOverlays: true }),
-              readFastExpertHeadFloats(baseLayer, 'up', baseSlot, { ignoreOverlays: true }),
-              readFastExpertHeadFloats(baseLayer, 'down', baseSlot, { ignoreOverlays: true }),
-            ]);
-            const bRes = runProbeSwiGLU(probeX, bG, bU, bD);
-            baseOutputs = bRes.outputs;
-            baseRms = bRes.rms;
-            baseStd = Math.max(0.05, computeStd(baseOutputs));
-            const temp = Math.max(0.14, baseStd * 1.35);
-            baseProb = logitsToSoftmaxProb(baseOutputs, temp);
-            baseHist = buildCompactHistogram(baseOutputs, baseStd);
-          }
-
-          const temp = Math.max(0.14, baseStd * 1.35);
-          const curProb = logitsToSoftmaxProb(curRes.outputs, temp);
-          const kl = computeKLAndJSDivergence(baseProb, curProb);
-          const cos = computeCosineSimilarity(baseOutputs, curRes.outputs);
-          const rmsRatio = baseRms > 1e-8 ? curRes.rms / baseRms : curRes.rms > 1e-8 ? 2.0 : 1.0;
-
-          const eid = makeExpertIdKey(targetLayer.layerIndex, e);
-          const status = modifiedExperts?.get(eid);
-
-          rawItems[e] = {
-            expertIndex: e,
-            klForward: kl.klForward,
-            klReverse: kl.klReverse,
-            jsDivergence: kl.jsDivergence,
-            cosineSimilarity: cos,
-            rmsRatio,
-            expertOutputRms: curRes.rms,
-            baseOutputRms: baseRms,
-            hasNonFinite: curRes.hasNonFinite,
-            isModified: Boolean(status),
-            status,
-            baseHist,
-            expertHist: buildCompactHistogram(curRes.outputs, baseStd),
-          };
-        })(),
-      );
+    throwIfAborted(signal);
+    if (start > 0) {
+      await yieldToEventLoop();
+      throwIfAborted(signal);
     }
-    await Promise.all(jobs);
+    const end = Math.min(expertCount, start + BATCH);
+    const batchInputs: KLProbeBatchItemInput[] = await Promise.all(
+      Array.from({ length: end - start }, (_, offset) => start + offset).map(async (e): Promise<KLProbeBatchItemInput> => {
+        throwIfAborted(signal);
+        const [curG, curU, curD] = await Promise.all([
+          readFastExpertHeadFloats(targetLayer, 'gate', e, {
+            expertSliceOverlays,
+            layerBinaryOverrides,
+            rawOverlays,
+          }),
+          readFastExpertHeadFloats(targetLayer, 'up', e, {
+            expertSliceOverlays,
+            layerBinaryOverrides,
+            rawOverlays,
+          }),
+          readFastExpertHeadFloats(targetLayer, 'down', e, {
+            expertSliceOverlays,
+            layerBinaryOverrides,
+            rawOverlays,
+          }),
+        ]);
+        throwIfAborted(signal);
+
+        if (baselineMode === 'cross_arch_dense' && denseBaselineOutput) {
+          return { expertIndex: e, curG, curU, curD };
+        }
+        if (baselineMode === 'self_base') {
+          const overlayOpts = { expertSliceOverlays, layerBinaryOverrides, rawOverlays };
+          const hasGateOverlay = hasExpertProjectionOverlay(targetLayer, 'gate', e, overlayOpts);
+          const hasUpOverlay = hasExpertProjectionOverlay(targetLayer, 'up', e, overlayOpts);
+          const hasDownOverlay = hasExpertProjectionOverlay(targetLayer, 'down', e, overlayOpts);
+
+          if (!hasGateOverlay && !hasUpOverlay && !hasDownOverlay) {
+            return { expertIndex: e, curG, curU, curD, useCurAsBase: true };
+          }
+          const [baseG, baseU, baseD] = await Promise.all([
+            hasGateOverlay
+              ? readFastExpertHeadFloats(targetLayer, 'gate', e, { ignoreOverlays: true })
+              : Promise.resolve(curG),
+            hasUpOverlay
+              ? readFastExpertHeadFloats(targetLayer, 'up', e, { ignoreOverlays: true })
+              : Promise.resolve(curU),
+            hasDownOverlay
+              ? readFastExpertHeadFloats(targetLayer, 'down', e, { ignoreOverlays: true })
+              : Promise.resolve(curD),
+          ]);
+          return { expertIndex: e, curG, curU, curD, baseG, baseU, baseD };
+        }
+
+        const baseLayer = baselineMode === 'same_arch_moe' && baselineMoELayer ? baselineMoELayer : targetLayer;
+        const baseSlot = e % Math.max(1, baseLayer.expertCount);
+        const [baseG, baseU, baseD] = await Promise.all([
+          readFastExpertHeadFloats(baseLayer, 'gate', baseSlot, { ignoreOverlays: true }),
+          readFastExpertHeadFloats(baseLayer, 'up', baseSlot, { ignoreOverlays: true }),
+          readFastExpertHeadFloats(baseLayer, 'down', baseSlot, { ignoreOverlays: true }),
+        ]);
+        return { expertIndex: e, curG, curU, curD, baseG, baseU, baseD };
+      }),
+    );
+
+    throwIfAborted(signal);
+    pendingBatches.push(
+      runComputeTask<KLProbeBatchItemResult[]>(
+        {
+          type: 'klProbeBatch',
+          probeX,
+          items: batchInputs,
+          denseBaseline: denseBaselineOutput,
+        },
+        () => evaluateKLProbeBatchKernel(probeX, batchInputs, denseBaselineOutput),
+        { signal },
+      ),
+    );
+  }
+
+  const allBatchResults = await Promise.all(pendingBatches);
+  throwIfAborted(signal);
+
+  for (const batchResults of allBatchResults) {
+    for (const res of batchResults) {
+      const eid = makeExpertIdKey(targetLayer.layerIndex, res.expertIndex);
+      const status = modifiedExperts?.get(eid);
+      rawItems[res.expertIndex] = {
+        ...res,
+        isModified: Boolean(status),
+        status,
+      };
+    }
   }
 
   // Layer-wide KL statistics for adaptive cross-model grading

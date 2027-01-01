@@ -290,6 +290,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     loadCrossArchDonorSummary,
     mixCrossArchExpert,
     evaluateMoeLayerKL,
+    cancelMoeLayerKL,
     evaluateMoeCrossLayerKLTrend,
     checkMoeStructuralCompatibility,
     generateMoeSwapConfidence,
@@ -309,6 +310,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     clearMoeClipboard,
     inspectMoeExpertDeepHealth,
     scanMoeLayerDeepHealth,
+    cancelMoeLayerDeepHealth,
     undo,
     redo,
   } = store;
@@ -2365,6 +2367,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               isReadOnly={Boolean(model?.isReadOnly)}
               onSelectExpert={handleSelectExpert}
               evaluateMoeLayerKL={evaluateMoeLayerKL}
+              cancelMoeLayerKL={cancelMoeLayerKL}
               evaluateMoeCrossLayerKLTrend={evaluateMoeCrossLayerKLTrend}
               checkMoeStructuralCompatibility={checkMoeStructuralCompatibility}
               generateMoeSwapConfidence={generateMoeSwapConfidence}
@@ -2423,6 +2426,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               onSelectExpert={handleSelectExpert}
               onInspectDeepHealth={inspectMoeExpertDeepHealth}
               onScanLayerDeepHealth={scanMoeLayerDeepHealth}
+              onCancelLayerDeepHealth={cancelMoeLayerDeepHealth}
               onCopyExpert={async (layerIdx, expertIdx) => {
                 await runAsyncAction(`Copying L${layerIdx}·E${expertIdx}…`, () =>
                   copyMoeExpertBinary(layerIdx, expertIdx),

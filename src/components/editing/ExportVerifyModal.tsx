@@ -42,6 +42,7 @@ interface ExportVerifyModalProps {
     targetFormat: 'gguf' | 'safetensors' | 'onnx' | 'npy',
     allowNonFinite: boolean,
   ) => Promise<ExportArtifactResult>;
+  onCancelExportVerification?: () => void;
   onGenerateWmap: (
     resolution: 32 | 64 | 128,
     includeGradients: boolean,
@@ -153,6 +154,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   hasAnyNonFinite,
   getResolvedFloats,
   onBuildVerifiedExport,
+  onCancelExportVerification,
   onGenerateWmap,
   onLoadWmapStandalone,
 }) => {
@@ -191,7 +193,10 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      onCancelExportVerification?.();
+      return;
+    }
     setError(null);
     setStreamSavePct(null);
     setExportArtifact(null);
@@ -201,7 +206,7 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
     setTargetFormat(model.format === 'wmap' || model.format === 'moex' ? 'safetensors' : model.format);
     setTab(model.format === 'wmap' ? 'mesh3d' : 'checkpoint');
 
-  }, [isOpen,model.id,model.format]);
+  }, [isOpen,model.id,model.format,onCancelExportVerification]);
 
   if (!isOpen) return null;
 
@@ -222,9 +227,13 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
         announce(`Verification failed for ${res.fileName}. Save blocked.`, 'assertive');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      announce(msg, 'assertive');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        announce('Export verification cancelled.', 'polite');
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(msg);
+        announce(msg, 'assertive');
+      }
     } finally {
       setBusy(false);
     }
@@ -518,14 +527,25 @@ export const ExportVerifyModal: React.FC<ExportVerifyModalProps> = ({
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {(!simple || !exportArtifact?.report.passed) && <button
-                      type="button"
-                      disabled={busy || structureBlocked || (hasAnyNonFinite && !allowNonFinite)}
-                      onClick={handleRunVerifyExport}
-                      className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      {simple ? (busy ? 'Checking…' : 'Check copy') : busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
-                    </button>}
+                    {(!simple || !exportArtifact?.report.passed) && (
+                      <button
+                        type="button"
+                        disabled={busy || structureBlocked || (hasAnyNonFinite && !allowNonFinite)}
+                        onClick={handleRunVerifyExport}
+                        className="px-4 py-2 rounded bg-[#06B6D4] hover:bg-[#22D3EE] text-[#07090E] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      >
+                        {simple ? (busy ? 'Checking…' : 'Check copy') : busy ? 'Serializing & Verifying SHA-256...' : 'Build & Verify SHA-256'}
+                      </button>
+                    )}
+                    {busy && onCancelExportVerification && (
+                      <button
+                        type="button"
+                        onClick={onCancelExportVerification}
+                        className="px-3 py-2 rounded bg-[#141B29] hover:bg-[#1E293B] border border-[#F43F5E]/50 text-[#FDA4AF] text-xs font-semibold cursor-pointer"
+                      >
+                        Cancel Verification
+                      </button>
+                    )}
                     {exportArtifact?.report.passed && (
                       <button
                         type="button"

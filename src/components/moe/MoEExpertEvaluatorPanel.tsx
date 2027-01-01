@@ -53,6 +53,7 @@ interface MoEExpertEvaluatorPanelProps {
     layerIndex: number,
     baselineId: 'self_base' | import('../../engines/experts/expertStrategy').StrategyDonorId,
   ) => Promise<LayerKLEvaluationReport | null>;
+  cancelMoeLayerKL?: () => void;
   evaluateMoeCrossLayerKLTrend: (
     baselineId: 'self_base' | import('../../engines/experts/expertStrategy').StrategyDonorId,
   ) => Promise<CrossLayerKLTrendReport | null>;
@@ -248,6 +249,7 @@ export function MoEExpertEvaluatorPanel({
   isReadOnly,
   onSelectExpert,
   evaluateMoeLayerKL,
+  cancelMoeLayerKL,
   evaluateMoeCrossLayerKLTrend,
   checkMoeStructuralCompatibility,
   generateMoeSwapConfidence,
@@ -312,8 +314,9 @@ export function MoEExpertEvaluatorPanel({
       });
     return () => {
       alive = false;
+      cancelMoeLayerKL?.();
     };
-  }, [selectedLayer, baselineId, editRevision, evalNonce, moeArchitecture.modelId, evaluateMoeLayerKL]);
+  }, [selectedLayer, baselineId, editRevision, evalNonce, moeArchitecture.modelId, evaluateMoeLayerKL, cancelMoeLayerKL]);
 
   // Run cross-layer KL-divergence trend whenever baseline, model, or edits change
   useEffect(() => {
