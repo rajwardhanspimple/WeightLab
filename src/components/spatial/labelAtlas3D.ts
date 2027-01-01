@@ -329,6 +329,7 @@ export interface BatchedPlateSpec {
   rimHex: number;
   rimScale: number;
   includePlate?: boolean;
+  dividerZs?: number[];
 }
 
 export function writeRimColorSlice(
@@ -358,6 +359,8 @@ export function createBatchedPlatesAndRims(params: {
   plateYOffset?: number;
   rimYOffset?: number;
   includeDividerZ?: number;
+  maxDividers?: number;
+  plateMaterial?: THREE.Material;
   polygonOffset?: boolean;
   renderOrder?: number;
 }): {
@@ -373,10 +376,13 @@ export function createBatchedPlatesAndRims(params: {
     plateYOffset = 0,
     rimYOffset = 0,
     includeDividerZ,
+    maxDividers,
+    plateMaterial,
     polygonOffset = false,
     renderOrder = 0,
   } = params;
-  const vertsPerPlate = includeDividerZ !== undefined ? 10 : 8;
+  const dividerSlots = maxDividers ?? (includeDividerZ !== undefined ? 1 : 0);
+  const vertsPerPlate = 8 + dividerSlots * 2;
   const rimPositions = new Float32Array(specs.length * vertsPerPlate * 3);
   const rimColors = new Float32Array(specs.length * vertsPerPlate * 3);
   const tmpColor = new THREE.Color();
@@ -396,9 +402,16 @@ export function createBatchedPlatesAndRims(params: {
     rimPositions[pOff++] = -hw; rimPositions[pOff++] = ry; rimPositions[pOff++] = hd;
     rimPositions[pOff++] = -hw; rimPositions[pOff++] = ry; rimPositions[pOff++] = hd;
     rimPositions[pOff++] = -hw; rimPositions[pOff++] = ry; rimPositions[pOff++] = -hd;
-    if (includeDividerZ !== undefined) {
-      rimPositions[pOff++] = -hw; rimPositions[pOff++] = ry; rimPositions[pOff++] = includeDividerZ;
-      rimPositions[pOff++] = hw;  rimPositions[pOff++] = ry; rimPositions[pOff++] = includeDividerZ;
+    const divs = s.dividerZs ?? (includeDividerZ !== undefined ? [includeDividerZ] : []);
+    for (let dIdx = 0; dIdx < dividerSlots; dIdx++) {
+      if (dIdx < divs.length) {
+        const dz = divs[dIdx];
+        rimPositions[pOff++] = -hw; rimPositions[pOff++] = ry; rimPositions[pOff++] = dz;
+        rimPositions[pOff++] = hw;  rimPositions[pOff++] = ry; rimPositions[pOff++] = dz;
+      } else {
+        rimPositions[pOff++] = 0; rimPositions[pOff++] = ry; rimPositions[pOff++] = 0;
+        rimPositions[pOff++] = 0; rimPositions[pOff++] = ry; rimPositions[pOff++] = 0;
+      }
     }
     writeRimColorSlice(rimColors, i, vertsPerPlate, s.rimHex, s.rimScale, tmpColor);
     if (s.includePlate !== false) visiblePlates.push(s);
@@ -418,14 +431,16 @@ export function createBatchedPlatesAndRims(params: {
   if (visiblePlates.length > 0) {
     const plateGeo = new THREE.PlaneGeometry(1, 1);
     plateGeo.rotateX(-Math.PI / 2);
-    const plateMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: plateOpacity,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      ...(polygonOffset ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 } : {}),
-    });
+    const plateMat =
+      plateMaterial ??
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: plateOpacity,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        ...(polygonOffset ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 } : {}),
+      });
     plateMesh = new THREE.InstancedMesh(plateGeo, plateMat, visiblePlates.length);
     plateMesh.renderOrder = renderOrder;
     const dummy = new THREE.Object3D();

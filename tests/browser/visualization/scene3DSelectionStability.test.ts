@@ -254,3 +254,88 @@ test('store getBaseFloats and Scene3DHeightmap terrain effect do not depend on v
     `Scene3DHeightmap terrain effect must not depend on selectedCell, got: [${terrainEffectMatch[1]}]`,
   );
 });
+
+test('architecture mode generates layer plateFrames with role lane dividers, distinct 6-role hues, and honest prism activity', async () => {
+  const model = await loadDemoModel('microllama_gguf');
+  const { getResolvedRawBytes, getResolvedFloats } = makeAccessors(model);
+
+  const arch = buildBinary3DSceneData({
+    model,
+    selectedTensorName: '',
+    modifiedTensorNames: new Set(),
+    glyphMode: 'bits',
+    layoutMode: 'architecture',
+    lodScope: 'all',
+    colorMode: 'role',
+    colormap: 'cyan_amber',
+    highlightSelection: false,
+    getResolvedRawBytes,
+    getResolvedFloats,
+  });
+
+  // Architecture (Stack) mode emits horizontal layer decks with lane dividers for transformer blocks
+  assert.ok(arch.plateFrames.length >= 4, `Expected layer decks in architecture mode, got ${arch.plateFrames.length}`);
+  assert.ok(arch.plateFrames.some((pf) => pf.hasRoleLanes === true && pf.attnDividerZ !== undefined && pf.ffnDividerZ !== undefined));
+  assert.equal(arch.conduitPoints.length, 0, 'Must never fabricate execution or routing edges');
+
+  // Every loaded volume has finite prismRgb and positive dataActivity
+  for (const v of arch.volumes) {
+    assert.equal(v.prismRgb.length, 3);
+    assert.ok(v.prismRgb.every((c) => Number.isFinite(c) && c >= 0 && c <= 255));
+    assert.ok(v.dataActivity > 0 && v.dataActivity <= 1, `Expected positive dataActivity for loaded ${v.tensor.name}`);
+  }
+
+  // Distinct role hue separation across embedding, attention, norm, FFN, output
+  const byRole = (role: string) => arch.volumes.find((v) => v.tensor.role === role);
+  const emb = byRole('embedding');
+  const attn = byRole('attn_q');
+  const norm = byRole('attn_norm');
+  const ffn = byRole('ffn_gate');
+  const out = byRole('output');
+  assert.ok(emb && attn && norm && ffn && out, 'Expected all core transformer roles in MicroLlama');
+
+  const rgbDist = (a: [number, number, number], b: [number, number, number]) =>
+    Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const roleEntries: Array<[string, [number, number, number]]> = [
+    ['embedding', emb.prismRgb],
+    ['attn_q', attn.prismRgb],
+    ['attn_norm', norm.prismRgb],
+    ['ffn_gate', ffn.prismRgb],
+    ['output', out.prismRgb],
+  ];
+  for (let i = 0; i < roleEntries.length; i++) {
+    for (let j = i + 1; j < roleEntries.length; j++) {
+      const dist = rgbDist(roleEntries[i][1], roleEntries[j][1]);
+      assert.ok(
+        dist >= 80,
+        `Expected strong color separation (>= 80 RGB distance) between ${roleEntries[i][0]} and ${roleEntries[j][0]}, got ${dist.toFixed(1)}`,
+      );
+    }
+  }
+
+  // MoE router role also has a distinct hue from all other roles
+  const moeModel = await loadDemoModel('qwen4_35b_a3b_nvfp4');
+  const moeAcc = makeAccessors(moeModel);
+  const moeArch = buildBinary3DSceneData({
+    model: moeModel,
+    selectedTensorName: '',
+    modifiedTensorNames: new Set(),
+    glyphMode: 'bits',
+    layoutMode: 'architecture',
+    lodScope: 'all',
+    colorMode: 'role',
+    colormap: 'cyan_amber',
+    highlightSelection: false,
+    getResolvedRawBytes: moeAcc.getResolvedRawBytes,
+    getResolvedFloats: moeAcc.getResolvedFloats,
+  });
+  const router = moeArch.volumes.find((v) => v.tensor.role === 'ffn_router');
+  assert.ok(router, 'Expected ffn_router volume in MoE model');
+  for (const [name, rgb] of roleEntries) {
+    const dist = rgbDist(router.prismRgb, rgb);
+    assert.ok(
+      dist >= 75,
+      `Expected ffn_router to be visually distinct from ${name} (>= 75 RGB distance), got ${dist.toFixed(1)}`,
+    );
+  }
+});
