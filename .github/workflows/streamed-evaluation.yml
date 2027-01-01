@@ -22,8 +22,9 @@ jobs:
       matrix:
         suite: [experts, factuality, subjects]
     env:
-      OPENBLAS_NUM_THREADS: '2'
-      OMP_NUM_THREADS: '2'
+      # Expert replication compares packed bytes across different test windows.
+      OPENBLAS_NUM_THREADS: ${{ matrix.suite == 'experts' && '1' || '2' }}
+      OMP_NUM_THREADS: ${{ matrix.suite == 'experts' && '1' || '2' }}
       TOKENIZERS_PARALLELISM: 'false'
       HF_HUB_DISABLE_TELEMETRY: '1'
     steps:

@@ -351,12 +351,14 @@ export function extractMoEArchitecture(
   expertBinaryDiffs?: Map<string, MoEExpertBinaryDiff>,
 ): MoEArchitectureInfo | null {
   const metaExpertCount = readMetaNumber(model, 'expert_count');
-  const metaExpertsUsed = readMetaNumber(model, 'expert_used_count') ?? 2;
+  const metaExpertsUsed = readMetaNumber(model, 'expert_used_count') ?? readMetaNumber(model, 'num_experts_per_tok') ?? 2;
 
   const layerMap = new Map<
     number,
     {
       routerTensor?: TensorRecord;
+      graniteInput?: TensorRecord;
+      graniteOutput?: TensorRecord;
       gateTensor?: TensorRecord;
       upTensor?: TensorRecord;
       downTensor?: TensorRecord;
@@ -407,6 +409,16 @@ export function extractMoEArchitecture(
             ? 'shared_up'
             : 'shared_down';
       l.sharedExpertTensors.push({ role, tensor: t });
+      continue;
+    }
+
+    // Keep Granite's two physical matrices intact. The gate and up halves
+    // are adjacent inside each slot, not two separately writable tensors.
+    const granite = t.name.match(/\.block_sparse_moe\.(input_linear|output_linear|router\.layer)\.weight$/i);
+    if (granite) {
+      if (granite[1] === 'input_linear') l.graniteInput = t;
+      else if (granite[1] === 'output_linear') l.graniteOutput = t;
+      else if (t.logicalShape.length === 2) l.routerTensor = t;
       continue;
     }
 
@@ -462,6 +474,20 @@ export function extractMoEArchitecture(
         }
       }
     }
+  }
+
+  for (const l of layerMap.values()) {
+    const input = l.graniteInput, output = l.graniteOutput;
+    if (!input || !output || input.logicalShape.length !== 3 || output.logicalShape.length !== 3) continue;
+    const [count, rows, hidden] = input.logicalShape;
+    const [slots, width, inner] = output.logicalShape;
+    const router = l.routerTensor?.logicalShape;
+    if (count < 2 || count > 65536 || count !== slots || rows !== 2*inner || hidden !== width ||
+        (metaExpertCount && metaExpertCount !== count) ||
+        (router && (router[0] !== count || router[1] !== hidden))) continue;
+    l.gateTensor = input;
+    l.downTensor = output;
+    detectedPackedExperts = Math.max(detectedPackedExperts, count);
   }
 
   const expertsPerLayer = Math.max(metaExpertCount ?? 0, detectedPackedExperts, detectedSplitExperts);

@@ -3,6 +3,7 @@
 @source "./";
 @source not "./core";
 @source not "./state";
+@source not "./data/**/*.json";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

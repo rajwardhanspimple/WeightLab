@@ -153,5 +153,48 @@ class RealSlot(unittest.TestCase):
                 patch(candidate)
 
 
+class CrossModel(unittest.TestCase):
+    def test_granite_fused_slices_from_real_header(self):
+        from weightlab_translation.layouts import describe
+        blob = (EXCERPT.parents[2]/"tests/fixtures/granite-3.1.header").read_bytes()
+        fields, info = header(lambda a,n:(blob[a:a+n], 2669283096))
+        info.update(shard="model.safetensors")
+        d = describe(fields, info, 0, 31)
+        self.assertEqual((d["hidden"],d["inner"]), (1024,512))
+        g, u, down = (d["records"][k+".weight"] for k in ("gate","up","down"))
+        self.assertEqual(g["length"], 1024*1024)
+        self.assertEqual(g["offset"]+g["length"], u["offset"])
+        self.assertEqual(u["offset"]+u["length"], len(blob)+fields[u["name"]]["data_offsets"][1])
+        self.assertEqual(down["offset"]+down["length"], len(blob)+fields[down["name"]]["data_offsets"][1])
+        with self.assertRaises(ValueError):
+            describe(fields, info, 0, 32)
+        fields[u["name"]]["shape"][1] -= 1
+        with self.assertRaises(ValueError):
+            describe(fields, info, 0, 1)
+
+    def test_uneven_widening_keeps_coupled_response(self):
+        from weightlab_translation.fit import compress, features, reduce_width
+        g,u,d = np.split(bf_decode(excerpt()).reshape(-1,64),3)
+        width = len(g)+13
+        gate,up,down = compress([g,u,d],width,np.linalg.norm(d,axis=1),False)
+        def output(a,b,c):
+            return features(g,dict(gate=a,up=b),"split-swiglu")@c
+        np.testing.assert_allclose(output(gate,up,down), output(g,u,d), atol=1e-6,rtol=1e-5)
+        np.testing.assert_allclose(reduce_width(reduce_width(g,103),64),g,rtol=1e-6)
+
+    def test_float_roundtrip_and_packed_projection_names(self):
+        from weightlab_translation.quant import decode,encode
+        from weightlab_translation.layouts import slot_fields
+        x = bf_decode(excerpt()).reshape(-1,64)
+        for dtype, fmt in [("F16","<f2"),("F32","<f4")]:
+            d = dict(profile="split-swiglu",hidden=64,inner=len(x),container="safetensors",encoding=dtype)
+            raw = {"gate.weight":x.astype(fmt).tobytes()}
+            self.assertEqual(raw,encode(d,raw,decode(d,raw,roles=("gate",)),roles=("gate",)))
+        names = {f"model.layers.3.block_sparse_moe.experts.2.w{i}.weight" for i in (1,2,3)}
+        self.assertEqual(slot_fields(names,3,2)[0],"split")
+        with self.assertRaises(ValueError):
+            slot_fields(names,3,0)
+
+
 if __name__ == "__main__":
     unittest.main()
