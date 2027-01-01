@@ -1,7 +1,8 @@
-import fullTrial from '../../data/full-model.json';
-import energy from '../../data/expert-zero/energy.json';
-import {readFullTrial, readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../../engines/experts/reportChecks';
-import {useRef, useState, type RefObject} from 'react';
+import fullTrial from '../../data/placement.json';
+import energy from '../../data/expert-zero/energy.json?url';
+import anchored from '../../data/expert-zero/anchored.json?url';
+import {type FullTrial, readFullTrial, readExpertReport as validate, type ExpertReport as Report, type Metric, type Slot} from '../../engines/experts/reportChecks';
+import {useEffect, useRef, useState, type RefObject} from 'react';
 import channelMix from '../../data/expert-zero/channel-mix.json?url';
 import deepseek from '../../data/expert-zero/deepseek.json?url';
 import kimi from '../../data/expert-zero/kimi.json?url';
@@ -23,6 +24,7 @@ type Props = {
 };
 
 function Comparison({report:r,label}:{report:Report,label:string}) {
+  const anchor=r.projections?.down?.anchor;
   const mix=r.channelComparison;
   const regression=mix&&((mix.candidate.drift??0)>(mix.previous.drift??0)||
     (mix.candidate.routedError??0)>(mix.previous.routedError??0));
@@ -55,6 +57,8 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
     })}
     <p className="text-xs mt-3">{r.kind==='paired'?'Paired activations':'Mapped donor proxy'} · {metric==='cosine'?'Scale −1 to +1. ':''}
       {r.router?`Router hits ${r.router.beforeHits} → ${r.router.hits}. ${r.routerChanged?'One row adjusted.':'Router unchanged.'}`:'Router untested.'}</p>
+    {anchor&&<p className="mt-2 text-xs">Training error · donor start {anchor.seedError.toFixed(4)} · after gradients {anchor.gradientError.toFixed(4)}.
+      Kept {anchor.keptSeed?'the donor start':'the gradient fit'} for output refinement.</p>}
     {mix&&<div className={tile+' mt-3'}>
       <strong className="text-teal-300">Channel mix · {mix.channels} of {mix.width} from Expert Zero</strong>
       {regression&&<p className="text-amber-300">This result fails the current drift or routed error check.</p>}
@@ -79,12 +83,20 @@ function Comparison({report:r,label}:{report:Report,label:string}) {
 }
 
 export default function ExpertZero({source,layer,expert,slot,worker,valid,run,cancel}:Props) {
-  const [trial,setTrial]=useState(fullTrial);
+  const [trial,setTrial]=useState<FullTrial>(fullTrial);
   const [steps,setSteps]=useState('32');
   const [expanded,setExpanded]=useState(false);
   const [search,setSearch]=useState(false);
   const [tune,setTune]=useState(false);
-  const [show,setShow]=useState<{report:Report,label:string,job?:string}>({report:energy,label:'Energy-ranked DeepSeek'});
+  const [show,setShow]=useState<{report:Report,label:string,job?:string}|null>(null);
+  const [exampleFailed,setExampleFailed]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch(energy,{signal:controller.signal}).then(res=>res.json()).then(validate).then(report=>{
+      setShow(current=>current??{report,label:'Energy-ranked DeepSeek'});
+    }).catch(()=>{if(!controller.signal.aborted) setExampleFailed(true);});
+    return ()=>controller.abort();
+  },[]);
   const latest=useRef<typeof show|null>(null);
   const file=useRef<HTMLInputElement>(null);
   const ok=valid && /^\d+$/.test(steps) && +steps>=1 && +steps<=128;
@@ -127,7 +139,7 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
         {ok && <code className="block text-xs text-teal-200 break-all">{command}</code>}
       </div>}
     <div className="flex gap-2 flex-wrap">
-      {latest.current && !show.job && <button className={button} onClick={()=>setShow(latest.current!)}>Your run</button>}
+      {latest.current && !show?.job && <button className={button} onClick={()=>setShow(latest.current!)}>Your run</button>}
       <button className={button} onClick={()=>file.current?.click()}>Open comparison</button>
       <input type="file" hidden accept=".json" ref={file} onChange={e=>{
         const selected=e.target.files?.[0]; e.target.value='';
@@ -136,18 +148,26 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
           setShow({report:validate(JSON.parse(await selected.text())),label:'Local report'});
         });
       }}/>
-      <button className={button} onClick={()=>setShow({report:energy,label:'Energy-ranked DeepSeek'})}>Energy-ranked DeepSeek</button>
-      {([['Earlier channel mix',channelMix],['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,url])=>
+      {([['Energy-ranked DeepSeek',energy],['Qwen4 anchor',anchored],['Earlier channel mix',channelMix],['DeepSeek',deepseek],['Kimi',kimi],['Inkling',inkling],['Qwen4',qwen4],['Blocked slot',slot0]] as const).map(([name,url])=>
         <button className={button} key={name} onClick={()=>run('Checking saved report…',()=>example(name,url))}>{name}</button>)}
     </div>
-    <Comparison {...show}/>
+    {show?<Comparison {...show}/>:<p role="status">{exampleFailed?'Could not load the example. Open a local comparison or choose another run.':'Loading comparison…'}</p>}
     <details className={tile}>
       <summary className="cursor-pointer text-white">Full-model trial · separate BF16 experiment</summary>
       <p className="mt-2 text-xs">{trial===fullTrial?'Qwen2.5-0.5B with OLMoE expert 0':trial.modelType+' · imported trial'} · {trial.layers} layers</p>
       <p className="text-xs">Temporarily edited 512 dense channels in layer {trial.layer}. This test has no MoE router and does not validate the Qwen4 implant above.</p>
+      {trial.fixedControl&&<section className="my-2 text-xs">
+        <strong className="text-teal-300">First 512 vs low-activity channels</strong>
+        <p>Channel selection used calibration inputs only. Both edits were tested on the same questions.</p>
+        <p className="mt-2">Average next-token probability mass moved · {percentDrift(trial.fixedControl.meanTV)} → {percentDrift(trial.meanTV!)}</p>
+        <p>95th percentile · {percentDrift(trial.fixedControl.p95TV)} → {percentDrift(trial.p95TV!)}</p>
+        <p>Top token changed · {trial.fixedControl.topChanges} → {trial.topChanges} of {trial.after.count}</p>
+        <p>First 512 · {trial.fixedControl.after.correct} correct · Brier {trial.fixedControl.after.brier.toFixed(5)} · {trial.fixedControl.changed} continuations changed</p>
+        <p className="mt-3 text-teal-300">Original vs low-activity edit</p>
+      </section>}
       <p className="mt-2">Correct · {trial.before.correct} → {trial.after.correct} of {trial.after.count}</p>
       <p>Confident errors · {trial.before.confidentErrors} → {trial.after.confidentErrors}</p>
-      <p>Brier loss · {trial.before.brier.toFixed(4)} → {trial.after.brier.toFixed(4)} (lower is better)</p>
+      <p>Brier loss · {trial.before.brier.toFixed(5)} → {trial.after.brier.toFixed(5)} (lower is better)</p>
       <p>{trial.changed} of {trial.generations} continuations changed. Their quality is ungraded.</p>
       <p className="my-2 text-amber-300">{trial.blocks.length?'Flagged · '+trial.blocks.join(' · '):'No regression detected on this sample.'} Original weights restored.</p>
       <label className="text-xs">Open full-model.json
@@ -160,7 +180,7 @@ export default function ExpertZero({source,layer,expert,slot,worker,valid,run,ca
         }}/>
       </label>
     </details>
-    {show.job && <>
+    {show?.job && <>
       <p className="text-xs">Save files within 15 minutes. Only a .moeimplant can be applied to a checkpoint copy.</p>
       <div className="flex gap-2 flex-wrap">{['comparison.json','expert-zero.safetensors','expert-zero.moex','simulation.json','source.moex',
         ...(show.report.blocks.length?[]:['candidate.moeimplant'])].map(f=>

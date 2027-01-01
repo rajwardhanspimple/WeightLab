@@ -27,16 +27,18 @@ def refine(weights, inputs, teacher, target, original):
     down = weights["down"].copy()
     for gain in (.25, .75):
         trial = dict(weights, down=weights["down"]+np.float32(gain)*delta)
-        actual = decode(target, encode(target, original, trial))
+        # Only the down matrix changed. Preserve the exact packed gate/up bytes.
+        candidate = encode(target, packed, trial, roles=("down",))
+        actual = decode(target, candidate, roles=("down",))
         response = hidden @ actual["down"].T
         loss = errors(response[tune])
         keep = (loss < best) & (fit_error(response) < fit_initial)
         down[keep] = trial["down"][keep]
         best[keep] = loss[keep]
     chosen = dict(weights, down=down)
-    result = encode(target, original, chosen)
+    result = encode(target, packed, chosen, roles=("down",))
     # Shared quantization groups may span rows. Check the complete reassembled projection.
-    final = hidden @ decode(target, result)["down"].T
+    final = hidden @ decode(target, result, roles=("down",))["down"].T
     before, after = relative(predicted, teacher), relative(final, teacher)
     accepted = after < before and errors(final[tune]).sum() < initial.sum()
     report = dict(fit=int((~tune).sum()), selection=int(tune.sum()), before=before,

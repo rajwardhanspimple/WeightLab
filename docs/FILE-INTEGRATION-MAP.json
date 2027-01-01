@@ -12849,8 +12849,8 @@
         {
           "path": "src/engines/experts/hopeSolver.ts",
           "mode": "100644",
-          "size": 17621,
-          "sha": "0be024521577db874737d3ca689761b279391e7c"
+          "size": 18446,
+          "sha": "d477950d93978ae1d62493a495474c9e90d41b93"
         }
       ]
     },
@@ -13478,8 +13478,8 @@
         {
           "path": "src/engines/translation/procrustesTransport.ts",
           "mode": "100644",
-          "size": 25342,
-          "sha": "56dacef63219efbfe9bc1ba2ffd46f5f53467652"
+          "size": 26679,
+          "sha": "fb85f1a9f9fb27c402da7c9d67198153e27e76ff"
         }
       ]
     },
@@ -13682,8 +13682,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 9560,
-          "sha": "f27aa3a1497b80f33c739146b1869852bb422442"
+          "size": 9592,
+          "sha": "7056335831be6028da1414d59943c7ff3add1790"
         }
       ]
     },
@@ -15168,8 +15168,8 @@
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 6261,
-      "sha": "ad61cc8acb473180f3f50f819f61b76c7c7b65ab"
+      "size": 6322,
+      "sha": "f6c54489a42b52578f5393569ae7de9cd8a2a315"
     },
     {
       "path": "weightlab_translation/storage.py",
@@ -15216,26 +15216,26 @@
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 20269,
-      "sha": "4d2241d8e2893771394583928627189134536905"
+      "size": 20707,
+      "sha": "5e1a5dd312ab4166d8cc6442c768edc82f077dfc"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 16737,
-      "sha": "8c3daa822f1510c64d6ca67fc647b6d54282e6c7"
+      "size": 19038,
+      "sha": "79e0db5c8093ee13b2e9e6a68fc27cecd5e0d115"
     },
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 8294,
-      "sha": "6cdae891b4f29e0d763e067b9282e0b06b2fcbea"
+      "size": 10348,
+      "sha": "1fb162e36c02b556ad0da6825ae3b994baabb736"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 12873,
-      "sha": "2213d90913a20654c6eb293cf6a33b75287391fc"
+      "size": 14622,
+      "sha": "d69bf01e624c42a6ce32f0dd8484e95e78cd8a81"
     },
     {
       "path": "src/data/expert-zero/deepseek.json",
@@ -15270,8 +15270,8 @@
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 5897,
-      "sha": "005d4fd2f8c0fa4bb480c93a13680a19c9d6e620"
+      "size": 7126,
+      "sha": "6ae76dba32eacd353299b176a54f54959b391ce0"
     },
     {
       "path": ".github/workflows/streamed-evaluation.yml",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 16290,
-      "sha": "2f53db81197456e06e4ce6b395d350c5471eac05"
+      "size": 17750,
+      "sha": "db6c0e70698b56f0535629ed24cc37a450877cc6"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -15348,8 +15348,8 @@
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 12441,
-      "sha": "5d85f230f9c88cf2554351dd5f97ae05c45a3e84"
+      "size": 14235,
+      "sha": "9b10d8fc7c09899f77bc51e89042d2036c089366"
     },
     {
       "path": "tests/browser/formats/precision.test.ts",
@@ -15360,8 +15360,8 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 3655,
-      "sha": "c17d0eed526b89c646dc8e4131e44b504f469b25"
+      "size": 4946,
+      "sha": "0a88c83583d78c964551dfa67700e5f0513af38f"
     },
     {
       "path": "docs/EXPERT-MAP.md",
@@ -15372,8 +15372,8 @@
     {
       "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 8854,
-      "sha": "9ae451b8f54a4015a1a4e6f5e0ff022be56bd612"
+      "size": 9562,
+      "sha": "62071fd74bf8a35c5db5659a84606873ee5d1428"
     },
     {
       "path": "src/components/experts/ExpertMapPanel.tsx",
@@ -15426,8 +15426,8 @@
     {
       "path": "tests/browser/integration/neural.test.ts",
       "mode": "100644",
-      "size": 4269,
-      "sha": "f125321a8833180bdbf66858caa0b6095174408c"
+      "size": 5691,
+      "sha": "a013c80136b4acb4a67599279570cbb3fd08e58f"
     },
     {
       "path": "tests/fixtures/qwen4-prefix.f32",
@@ -15456,8 +15456,8 @@
     {
       "path": "weightlab_translation/channel_fusion.py",
       "mode": "100644",
-      "size": 5391,
-      "sha": "78bdd08c6dd70e62a79940b6b7142354df90cfe9"
+      "size": 5987,
+      "sha": "fb878f47205b7c8b30454f740639afa7268de00f"
     },
     {
       "path": "weightlab_translation/identification.py",
@@ -15474,8 +15474,8 @@
     {
       "path": "weightlab_translation/refinement.py",
       "mode": "100644",
-      "size": 2164,
-      "sha": "6646562ee2c73ee01687188bbc58b6a9914315f3"
+      "size": 2339,
+      "sha": "ef687bdd17e9381183c67275d29f83c2103d31a0"
     },
     {
       "path": "weightlab_translation/sensitivity.py",
@@ -15498,8 +15498,20 @@
     {
       "path": "weightlab_translation/full_model.py",
       "mode": "100644",
-      "size": 9430,
-      "sha": "607089e513ae172858aa8b43bb47ad74fae3c628"
+      "size": 11871,
+      "sha": "77258b0e007e1f58bf4d49ff512b1a3c89816fe8"
+    },
+    {
+      "path": "src/data/expert-zero/anchored.json",
+      "mode": "100644",
+      "size": 11563,
+      "sha": "69409ad0752d133b19607e7fd62c6f760908a930"
+    },
+    {
+      "path": "src/data/placement.json",
+      "mode": "100644",
+      "size": 4372,
+      "sha": "be51e91b98379a2b659673635ca24604e6a1c40a"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

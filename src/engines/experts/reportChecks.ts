@@ -115,6 +115,7 @@ type MeasuredOutput = {error:number;drift?:number;routedError?:number};
 type ChannelComparison = {channels:number;width:number;hits:number;previous:MeasuredOutput;candidate:MeasuredOutput};
 export type ExpertReport = {
   channelComparison?:ChannelComparison;
+  projections?:{gate:{packingError:number,initialization?:string},down:{packingError:number,anchor?:{seedError:number,gradientError:number,keptSeed:boolean}}};
   schema:string,source:Slot,target:Slot,trainRows:number,holdoutRows:number,steps:number,
   comparison:Record<string,Metric>,blocks:string[],router?:Routing,
   replayScore?:number|null,stabilized?:Output|null,implantId?:string|null,
@@ -132,7 +133,7 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
     || (r.blends!==undefined && (!Array.isArray(r.blends)||r.blends.length>16||!r.blends.every(b=>
       unit(b?.blend)&&positiveOrZero(b.relativeDrift)&&
       (b.channels===undefined||(natural(b.channels)&&b.channels>0&&r.target.inner!==undefined&&
-        [Math.floor(r.target.inner/4),Math.floor(r.target.inner/8)].includes(b.channels)&&
+        (r.target.profile==='qwen4' ? [1,2,3,4] : [1,2]).some(n=>Math.floor(n*r.target.inner!/8)===b.channels)&&
         near(b.blend,b.channels/r.target.inner)&&positiveOrZero(b.allTrainingError!)&&
         positiveOrZero(b.previousTrainingError!)&&(!b.selected||b.allTrainingError!<b.previousTrainingError!)))&&
       (b.selected===undefined||typeof b.selected==='boolean')&&
@@ -147,6 +148,13 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
       return v && Number.isFinite(v.cosine) && Math.abs(v.cosine)<=1 &&
         [v.relativeL2,v.outputRms,v.p95RowRmse].every(n=>Number.isFinite(n)&&n>=0);
     })) throw Error('Select a complete Expert Zero comparison.json report.');
+  const anchor=r.projections?.down?.anchor;
+  if(anchor!==undefined||r.projections?.gate?.initialization==='direct') {
+    if(!anchor||r.projections?.gate?.initialization!=='direct'||r.source.profile!=='qwen4'||r.target.profile!=='qwen4'||
+       r.kind==='paired'||!positiveOrZero(anchor.seedError)||!positiveOrZero(anchor.gradientError)||
+       anchor.keptSeed!==(anchor.seedError<=anchor.gradientError))
+      throw Error('Inconsistent Expert Zero starting weights.');
+  }
   const candidates = r.blends?.filter(b=>b.selected!==undefined) ?? [];
   const chosen = candidates.filter(b=>b.selected);
   const c=r.channelComparison;
@@ -167,30 +175,48 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
   return r;
 }
 
-export type FullTrial = typeof import('../../data/full-model.json');
+type LegacyTrial = typeof import('../../data/full-model.json');
+type Placement = {meanTV:number,p95TV:number,energyShare:number,topChanges:number};
+type Outcome = Pick<LegacyTrial,'editId'|'restored'|'fixed'|'broken'|'before'|'after'|'blocks'|
+  'changed'|'generations'|'generationStats'>;
+export type FullTrial = Omit<LegacyTrial,"selected"> & Partial<Placement> & {placement?:string,fixedControl?:Outcome & Placement};
 export function readFullTrial(r:FullTrial):FullTrial {
   const fail = new Error('Choose a consistent full-model trial report.');
   const digest=(s:string)=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
-  if(r?.schema!=='weightlab.full-model-trial/1'||r.modelScore!==null||r.restored!==true||
-     ![r.modelSha256,r.datasetSha256,r.donorId,r.editId].every(digest)||
+  if(r?.schema!=='weightlab.full-model-trial/1'||r.modelScore!==null||
+     ![r.modelSha256,r.datasetSha256,r.donorId].every(digest)||
      !['qwen2','llama','mistral'].includes(r.modelType)||!natural(r.layer)||!natural(r.layers)||r.layer>=r.layers||
-     r.width!==512||!natural(r.calibration)||r.calibration<32||r.calibration>1024||
-     !strings(r.blocks)||!natural(r.fixed)||!natural(r.broken)||r.generations!==12||
-     !natural(r.changed)||r.changed>r.generations||!Array.isArray(r.generationStats)||r.generationStats.length!==2||
-     !r.generationStats.every(g=>g&&digest(g.digest)&&natural(g.empty)&&natural(g.loops)&&g.empty+g.loops<=12)) throw fail;
-  const {before:a,after:b}=r;
-  for(const m of [a,b]) {
-    if(!m||m.count!==r.calibration||!natural(m.correct)||m.correct>m.count||
-       !natural(m.confidentErrors)||m.confidentErrors>m.count-m.correct||!unit(m.brier)) throw fail;
+     r.width!==512||!natural(r.calibration)||r.calibration<32||r.calibration>1024) throw fail;
+  const count=r.calibration;
+  function checkOutcome(r:Outcome) {
+    if(!digest(r.editId)||r.restored!==true||!strings(r.blocks)||!natural(r.fixed)||!natural(r.broken)||r.generations!==12||
+       !natural(r.changed)||r.changed>r.generations||!Array.isArray(r.generationStats)||r.generationStats.length!==2||
+       !r.generationStats.every(g=>g&&digest(g.digest)&&natural(g.empty)&&natural(g.loops)&&g.empty+g.loops<=12)) throw fail;
+    const {before:a,after:b}=r;
+    for(const m of [a,b]) {
+      if(!m||m.count!==count||!natural(m.correct)||m.correct>m.count||
+         !natural(m.confidentErrors)||m.confidentErrors>m.count-m.correct||!unit(m.brier)) throw fail;
+    }
+    const [old,next]=r.generationStats;
+    const flags=[
+      b.correct<a.correct&&'fewer correct answers',
+      b.confidentErrors>a.confidentErrors&&'more confident errors',
+      b.brier>a.brier&&'higher probability error',
+      (next.empty>0||next.loops>old.loops)&&'empty or more repetitive continuations'
+    ].filter(Boolean);
+    if(r.fixed>a.count-a.correct||r.broken>a.correct||a.correct+r.fixed-r.broken!==b.correct||
+       (r.changed===0)!==(old.digest===next.digest)||JSON.stringify(flags)!==JSON.stringify(r.blocks)) throw fail;
   }
-  const [old,next]=r.generationStats;
-  const flags=[
-    b.correct<a.correct&&'fewer correct answers',
-    b.confidentErrors>a.confidentErrors&&'more confident errors',
-    b.brier>a.brier&&'higher probability error',
-    (next.empty>0||next.loops>old.loops)&&'empty or more repetitive continuations'
-  ].filter(Boolean);
-  if(r.fixed>a.count-a.correct||r.broken>a.correct||a.correct+r.fixed-r.broken!==b.correct||
-     (r.changed===0)!==(old.digest===next.digest)||JSON.stringify(flags)!==JSON.stringify(r.blocks)) throw fail;
+  checkOutcome(r);
+  if(['placement','fixedControl','meanTV','p95TV','energyShare','topChanges'].some(k=>k in r)) {
+    const c=r.fixedControl;
+    if(r.placement!=='low-energy'||!c) throw fail;
+    checkOutcome(c);
+    const [first]=c.generationStats, [original]=r.generationStats;
+    if(![r,c].every(v=>unit(v.meanTV!)&&unit(v.p95TV!)&&unit(v.energyShare!)&&
+         natural(v.topChanges!)&&v.topChanges!<=count)||r.energyShare!>c.energyShare+1e-9||
+       first.digest!==original.digest||first.empty!==original.empty||first.loops!==original.loops||
+       (Object.keys(r.before) as (keyof typeof r.before)[]).some(k=>c.before[k]!==r.before[k])) throw fail;
+  }
   return r;
 }

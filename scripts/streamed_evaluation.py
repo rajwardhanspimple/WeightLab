@@ -110,9 +110,18 @@ def factuality(work, reports):
             and result["layers"] == 24 and result["generations"] == 12
             and a["count"] == b["count"] == 64 and a["correct"]+result["fixed"]-result["broken"] == b["correct"]
             and result["modelScore"] is None, "Invalid full-model trial")
+    fixed = result["fixedControl"]
+    require(result["placement"] == "low-energy" and fixed["restored"] and fixed["before"] == a
+            and fixed["generationStats"][0] == result["generationStats"][0]
+            and result["energyShare"] <= fixed["energyShare"] + 1e-9
+            and all(0 <= row["meanTV"] <= 1 and 0 <= row["p95TV"] <= 1 and 0 <= row["topChanges"] <= 64
+                    for row in (fixed, result)), "Invalid paired placement control")
     (reports/"full-model.json").write_bytes(canonical(result))
     summary(f"## {QWEN} · all 24 layers · temporary BF16 edit from {OLMO}\n\n"
-            f"Correct {a['correct']} → {b['correct']} of 64, Brier {a['brier']:.5f} → {b['brier']:.5f}. "
+            f"First 512 channels vs low-energy channels. Mean next-token TV "
+            f"{fixed['meanTV']:.5f} vs {result['meanTV']:.5f}, "
+            f"Brier {fixed['after']['brier']:.5f} vs {b['brier']:.5f}. "
+            f"Low-energy placement. Correct {a['correct']} → {b['correct']} of 64, Brier {a['brier']:.5f} → {b['brier']:.5f}. "
             f"{result['changed']}/12 greedy continuations changed. Original weights restored. "
             f"Flags: {', '.join(result['blocks']) or 'none'}. "
             "Dense channel trial only. Continuations have no quality grade.")
@@ -154,14 +163,14 @@ def experts(work, reports):
             "Each comparison uses 4,096 training inputs (6,144 for expanded) and 2,048 or 4,096 disjoint test inputs. Relative L2 against the "
             "mapped donor, lower is better. This measures isolated expert agreement and routing, not task quality.\n\n"
             "The six blends, output refit and channel candidates use training data only. "
-            "Test IDs are 4096–6143, fresh uses 6144–8191 and audit uses 8192–12287.\n\n"
+            "Test IDs are 4096–6143, fresh uses 6144–8191 and audit uses 8192–12287. Qwen4 replication uses 12288–16383.\n\n"
             "| Source | Slot | Original | Fast refit | Before output refit | Expert Zero | Previous blend | Stabilized | Drift | Hits | Replay /100 | Decision |\n"
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
     trials = [("deepseek", 6, 0, 174), ("inkling", 6, 0, 174), ("qwen4", 0, 58, 174),
               ("kimi", 1, 0, 174), ("low-traffic", 6, 0, 0), ("fresh", 6, 0, 174)]
     # Repeat all four trials with previously unused token IDs. Reuse donor archives.
     trials += [("audit-"+name, layer, expert, slot) for name, layer, expert, slot in trials[:4]]
-    trials.append(("expanded", 6, 0, 174))
+    trials.extend([("expanded", 6, 0, 174), ("replication", 0, 58, 174)])
     initial, _, _, target, _ = resolve(options(["--source", "deepseek", "--slot", "174", "--prepare"]))
     first = dict(target=target, baselineId=initial["baselineId"])
     probe(first, work/"prefix", 8192)
@@ -177,20 +186,28 @@ def experts(work, reports):
     order = expanded_indices()
     capture(work/"more", first, x[order], gate, [meta["sampleIds"][i] for i in order],
             6144, kind=meta["kind"], digest=meta["prefixSha256"])
-    probe(first, work/"window", 4096, start_token=8192)
-    window, extra, extra_gate = read_capture(work/"window", first)
-    require(extra_gate == gate and not set(meta["sampleIds"]).intersection(window["sampleIds"]),
-            "Audit must use the same gate and unseen token IDs")
-    digest = sha(canonical([meta["prefixSha256"], window["prefixSha256"]]))
-    capture(work/"audit", first, np.vstack((x[:4096], extra)), gate,
-            meta["sampleIds"][:4096]+window["sampleIds"], 4096, kind=meta["kind"], digest=digest)
+    seen = set(meta["sampleIds"])
+    for label, start in (("audit", 8192), ("replication", 12288)):
+        path = work/(label+"-window")
+        probe(first, path, 4096, start_token=start)
+        window, extra, extra_gate = read_capture(path, first)
+        require(extra_gate == gate and seen.isdisjoint(window["sampleIds"]),
+                "Audit must use the same gate and unseen token IDs")
+        seen.update(window["sampleIds"])
+        digest = sha(canonical([meta["prefixSha256"], window["prefixSha256"]]))
+        capture(work/(label+"-inputs"), first, np.vstack((x[:4096], extra)), gate,
+                meta["sampleIds"][:4096]+window["sampleIds"], 4096, kind=meta["kind"], digest=digest)
     for key, layer, expert, slot in trials:
         started = time.monotonic()
         audit = key.startswith("audit-")
         name = "deepseek" if key in ("low-traffic", "fresh", "expanded") else key.removeprefix("audit-")
+        if key == "replication":
+            name = "qwen4"
         folder = work/key
         argv = ["--out", str(folder), "--slot", str(slot), "--compare-refit", "--search-blends"]
-        inputs = work/("audit" if audit else "unseen" if key == "fresh" else "shared")
+        inputs = work/("audit-inputs" if audit else "shared")
+        if key in ("fresh", "replication"):
+            inputs = work/("unseen" if key == "fresh" else "replication-inputs")
         if key == "expanded":
             inputs = work/"more"
         if key != name:
@@ -205,13 +222,13 @@ def experts(work, reports):
             inputs = work/"control"
             subset(dict(target=target, baselineId=selection["baselineId"]), inputs, 4096)
         result = run(options(argv+["--inputs", str(inputs)]))
-        if key == "fresh" or audit:
+        if key in ("fresh", "replication") or audit:
             ref = read_json(reports/(name+".json"))
             require(result["captureSha256"] != ref["captureSha256"] and result["studentId"] == ref["studentId"]
                     and result["blends"] == ref["blends"], "Holdout affected training or candidate selection")
             if not result["blocks"] and not ref["blocks"]:
                 require(result["implantId"] == ref["implantId"], "Holdout changed the implant")
-        require(result["trainRows"] == (6144 if key == "expanded" else 4096) and result["holdoutRows"] == (4096 if audit else 2048)
+        require(result["trainRows"] == (6144 if key == "expanded" else 4096) and result["holdoutRows"] == (4096 if audit or key == "replication" else 2048)
                 and result["modelScore"] is None and result["source"]["profile"] == name
                 and result["source"]["layer"] == layer and result["source"]["slot"] == expert
                 and result["target"]["slot"] == slot, "Wrong replay scope")
@@ -222,6 +239,11 @@ def experts(work, reports):
         require(projections["gate"]["gradientRows"] == result["trainRows"] and
                 all(v["packingError"] <= v["centerPackingError"]+1e-7 for v in projections.values()),
                 "Missing gradient coverage or worse NVFP4 packing")
+        if name == "qwen4":
+            anchor = projections["down"]["anchor"]
+            require(projections["gate"]["initialization"] == "direct" and
+                    anchor["keptSeed"] == (anchor["seedError"] <= anchor["gradientError"]),
+                    "Inconsistent donor initialization decision")
         adjustment = result["projections"]["down"]["refinement"]
         require(adjustment["fit"]+adjustment["selection"] == result["trainRows"] and
                 adjustment["after"] <= adjustment["before"] and "beforeRefinement" in c,

@@ -297,7 +297,8 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         # Gate/up/down interact multiplicatively. A linear interpolation of
         # unrelated channels can collapse response energy. Calibrate each
         # packed blend independently on the routed training population.
-        preview = decode(t, encode(t, original, mixed))
+        preview_bytes = encode(t, original, mixed)
+        preview = decode(t, preview_bytes)
         trial = forward(train_inputs, preview)
         gain = np.clip(rms(train_base)/max(rms(trial), 1e-12), .5, 2)
         mixed["down"] = mixed["down"]*np.float32(gain)
@@ -317,11 +318,11 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                 else:
                     aim = .7*base[:split]+.3*mentor[:split]
                     mixed["down"] = anchor + ridge(basis, aim - basis @ anchor.T, damping=.1).T
-                solved = decode(t, encode(t, original, mixed))
+                solved = decode(t, encode(t, preview_bytes, mixed, roles=("down",)))
                 current = forward(train_inputs, solved)
                 correction = np.clip(rms(train_base)/max(rms(current), 1e-12), .75, 1.5)
                 mixed["down"] *= np.float32(correction)
-            packed = encode(t, original, mixed)
+            packed = encode(t, preview_bytes, mixed, roles=("down",))
             pred = forward(train_inputs, decode(t, packed))
             stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
             trial = dict(blend=fraction, gain=float(gain), correction=float(correction), **stats)
@@ -363,6 +364,10 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         teacher = mentor[:split]
         current = forward(x[:split], decode(t, accepted))
         full_error = relative(current, teacher)
+        # Minimize the product of the two errors (equivalent to geometric
+        # mean). Each error must also improve independently vs the blend.
+        routed_error = best
+        best_joint = full_error * routed_error
         for packed, outputs, trial in channel_candidates(
                 t, original, receiver, proposal, x[:split], base[:split], teacher, train_mask, incumbent):
             stats = expert_stats(base[:split], outputs, train_mask)
@@ -375,11 +380,13 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                 blocks.append("channel mix increased routed training drift")
             if overall >= full_error:
                 blocks.append("no overall training improvement")
+            if loss >= routed_error:
+                blocks.append("no routed training improvement")
             trial.update(**stats, trainingError=loss, allTrainingError=overall,
                          previousTrainingError=full_error, blocks=blocks)
             attempts.append(trial)
-            if not blocks and loss < best:
-                best, winner, accepted = loss, trial, packed
+            if not blocks and loss * overall < best_joint:
+                best_joint, winner, accepted = loss * overall, trial, packed
         if control is not None and "channels" in winner:
             control.update(packed=control_weights, channels=winner["channels"])
         winner["selected"] = True

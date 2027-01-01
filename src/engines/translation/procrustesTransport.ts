@@ -467,8 +467,41 @@ export function rectangularProcrustes(
   const budget = dSrc > dTgt
     ? Math.min(24, Math.floor(48_000_000 / (dSrc*dTgt*(tokens + 10*dTgt)))) : 0;
   const gradient = budget ? new Float64Array(T.length) : undefined;
-  let numSq = evaluate(T, gradient);
+  let numSq = evaluate(T);
+  // For narrow, overdetermined fits, also project a regularized least-squares
+  // map onto the orthogonal constraint. This removes the source covariance
+  // bias of polar(X'Y). Keep the original map if its residual is lower.
+  if (budget && dSrc <= 128 && tokens >= dSrc && tokens*dSrc*dSrc <= 16_000_000) {
+    const gram = new Float64Array(dSrc*dSrc);
+    for (let row = 0; row < srcAct.length; row += dSrc) {
+      for (let i = 0; i < dSrc; i++) {
+        const x = srcAct[row+i]!;
+        for (let j = 0; j <= i; j++) gram[i*dSrc+j]! += x*srcAct[row+j]!;
+      }
+    }
+    for (let i = 0; i < dSrc; i++)
+      for (let j = 0; j < i; j++) gram[j*dSrc+i] = gram[i*dSrc+j]!;
+    const {values, vectors: V} = jacobiEigh(gram, dSrc);
+    if (values[0]! > 0) {
+      const seed = new Float64Array(C.length);
+      for (let i = 0; i < dSrc; i++) {
+        const norm = Math.max(0, values[i]!) + values[0]!*1e-8;
+        for (let j = 0; j < dTgt; j++) {
+          let dot = 0;
+          for (let k = 0; k < dSrc; k++) dot += V[k*dSrc+i]!*C[k*dTgt+j]!;
+          for (let k = 0; k < dSrc; k++) seed[k*dTgt+j]! += V[k*dSrc+i]!*(dot/norm);
+        }
+      }
+      const candidate = polar(seed);
+      const loss = evaluate(candidate);
+      if (loss < numSq) {
+        T = candidate;
+        numSq = loss;
+      }
+    }
+  }
   if (gradient) {
+    evaluate(T, gradient);
     let energy = 0;
     for (const v of srcAct) energy += v*v;
     let step = dSrc / energy;

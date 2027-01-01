@@ -63,13 +63,19 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
     drift = min(.61, incumbent["relativeDrift"])-.042
     if drift <= 0:
         return
-    for size in (width//8, width//4):
+    sizes = [width//8, width//4]
+    # Only try wider transfers with substantial routed evidence and sparse dispatch.
+    if target.get("profile") == "qwen4" and routed.sum() >= 64 and routed.mean() < .5:
+        sizes.extend((3*width//8, width//2))
+    for size in sizes:
         dst, src = low[:size], high[:size]
         mixed = {k:v.copy() for k,v in receiver.items()}
         for key in ("gate", "up"):
             mixed[key][dst] = student[key][src]
         # Use the receiver's codebook and scales before solving the two heads.
-        hidden = features(inputs, decode(target, encode(target, original, mixed)), "qwen4")
+        front = ("gate", "up")
+        preview = encode(target, original, mixed, roles=front)
+        hidden = features(inputs, decode(target, preview, roles=front), "qwen4")
         left = mixed["down"]
         left[:, dst] = 0
         right = np.zeros_like(left)
@@ -77,13 +83,17 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
         left += ridge(hidden, base-hidden@left.T, damping=.06).T
         right += ridge(hidden, teacher-hidden@right.T, damping=.06).T
         active = hidden[routed]
-        params = bounded_mix(base[routed], active@left.T, active@right.T, scale, drift)
+        # Wider replacements remove more of the original response. Reserve
+        # another three points of drift and two points of RMS at half width.
+        extra = max(0., 4*size/width-1)
+        params = bounded_mix(base[routed], active@left.T, active@right.T,
+                             scale + .02*extra, drift - .03*extra)
         if params is None:
             continue
         share, gain = params
         mixed["down"] = np.float32(gain)*((1-share)*left+share*right)
-        packed = encode(target, original, mixed)
-        actual = hidden @ decode(target, packed)["down"].T
+        packed = encode(target, preview, mixed, roles=("down",))
+        actual = hidden @ decode(target, packed, roles=("down",))["down"].T
         yield packed, actual, dict(channels=size, blend=size/width, donorShare=share,
                                     gain=gain, correction=1., selected=False)
 

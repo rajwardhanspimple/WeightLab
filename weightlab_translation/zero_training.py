@@ -80,18 +80,36 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     require(x.shape[1] == t["hidden"] and np.isfinite(x).all(), "Invalid receiver activations")
     donor, receiver = decode(src, raw), decode(t, original)
     base = forward(x, receiver)
-    z, expected = reference(src, raw, donor, x, base, split, t["inner"], paired)
-    # Every feature contributes to initialization. The output loss uses the
-    # complete nonlinear teacher response including every down column.
     inputs = x[:split]
-    regressors = ridge(inputs, z, damping=.02).T
-    initial = {k: match(v, receiver[k]) for k, v in zip(("gate", "up"), np.split(regressors, 2))}
-    initial["down"] = ridge(features(inputs, initial, "qwen4"), expected[:split], damping=.05).T
+    same = (paired is None and src["profile"] == t["profile"] == "qwen4"
+            and src["hidden"] == t["hidden"] and src["inner"] == t["inner"])
+    if same:
+        # The unpaired coordinate map is the identity. Preserve all three
+        # donor matrices and refit the residual on receiver-codebook features.
+        response = forward(x, donor)
+        expected = scale_reference(response, base, split)
+        front = ("gate", "up")
+        initial = {k: donor[k] for k in front}
+        packed_front = encode(t, original, initial, roles=front)
+        h = features(inputs, decode(t, packed_front, roles=front), "qwen4")
+        anchor = donor["down"] * np.float32(rms(base[:split])/rms(response[:split]))
+        initial["down"] = anchor + ridge(h, expected[:split]-h@anchor.T, damping=.02).T
+    else:
+        z, expected = reference(src, raw, donor, x, base, split, t["inner"], paired)
+        regressors = ridge(inputs, z, damping=.02).T
+        initial = {k: match(v, receiver[k]) for k, v in zip(("gate", "up"), np.split(regressors, 2))}
+        initial["down"] = ridge(features(inputs, initial, "qwen4"), expected[:split], damping=.05).T
     # Cover all 4,096 default rows in 32 steps, with a bounded gradient batch.
     batch = min(256, split, max(64, (split+steps-1)//steps))
     order = np.linspace(0, split, min(split, steps*batch), endpoint=False, dtype=int)
     weights = train_student(inputs[order], expected[order], initial, t, original, steps=steps, batch_size=batch)
     prior = decode(t, encode(t, original, weights))
+    if same:
+        seed = decode(t, encode(t, original, initial))
+        seed_error = relative(forward(inputs, seed), expected[:split])
+        trained_error = relative(forward(inputs, prior), expected[:split])
+        if seed_error <= trained_error:
+            weights, prior = initial, seed
     weights, packed, adjustment = refine(weights, inputs, expected[:split], t, original)
     student = decode(t, packed)
     actual = forward(x, student)
@@ -105,6 +123,10 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
                            expertZeroRms=rms(student[k]), packingError=relative(student[k], weights[k]))
                    for k in ROLES}
     projections["gate"]["initialization"] = "energy" if src["inner"] > t["inner"] else "resize"
+    if same:
+        projections["gate"]["initialization"] = "direct"
+        projections["down"]["anchor"] = dict(seedError=seed_error, gradientError=trained_error,
+                                              keptSeed=seed_error <= trained_error)
     projections["gate"]["gradientRows"] = len(order)
     projections["gate"]["batchSize"] = batch
     if t["encoding"] == "NVFP4":

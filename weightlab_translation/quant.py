@@ -100,14 +100,14 @@ def q4k_encode(x):
                       (q[:, ::2] | (q[:, 1::2] << 4)).reshape(-1, 128)]).tobytes()
 
 
-def decode(desc, data):
+def decode(desc, data, *, roles=ROLES):
     if desc["profile"] == "inkling":
         from .inkling import decode as decode_inkling
         weights = decode_inkling(data)
         require(all(np.isfinite(v).all() for v in weights.values()), "Non-finite Inkling projection")
-        return weights
+        return {role: weights[role] for role in roles}
     result = {}
-    for role in ROLES:
+    for role in roles:
         shape = (desc["inner"], desc["hidden"])
         if role == "down":
             shape = shape[::-1]
@@ -126,9 +126,9 @@ def decode(desc, data):
     return result
 
 
-def encode(desc, original, weights, *, search=True):
+def encode(desc, original, weights, *, search=True, roles=ROLES):
     result = dict(original)
-    for role in ROLES:
+    for role in roles:
         x = np.asarray(weights[role], np.float32)
         require(np.isfinite(x).all(), "Non-finite fit")
         key = role+".weight"
