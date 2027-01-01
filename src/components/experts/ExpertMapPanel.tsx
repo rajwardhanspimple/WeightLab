@@ -2,18 +2,20 @@ import {useState} from 'react';
 import olmo from '../../data/expert-maps/olmoe.json';
 import qwen from '../../data/expert-maps/qwen4.json';
 import {readExpertMap, routingPlan, type ExpertMap} from '../../engines/experts/expertMap';
-import {RECEIVER, RECEIVER_REV} from '../../engines/translation/expertPatch';
+import {models} from '../../engines/translation/endpoints';
 
 const percent=(x:number)=>(x*100).toFixed(1)+'%';
 const tile='rounded-lg border border-slate-700 bg-slate-900 p-3';
 const action='rounded-lg border border-slate-600 px-3 py-2 text-slate-100 hover:bg-slate-800';
 
-export default function ExpertMapPanel({useDonor}:{useDonor:(slot:number)=>void}) {
+export default function ExpertMapPanel({useDonor}:{useDonor:(slot:number,model:"qwen4"|"olmoe")=>void}) {
   const [local,setLocal]=useState<ExpertMap>();
   const [index,setIndex]=useState(0);
   const [group,setGroup]=useState(0);
   const [error,setError]=useState('');
   const report:ExpertMap=[olmo,qwen,local][index]!;
+  const match=(['olmoe','qwen4'] as const).find(k=>report.model===models[k].repo&&
+    report.revision===models[k].rev&&report.width===models[k].experts&&report.layer===0&&report.top===8);
   const current=report.groups[group];
   const plan=index===0?olmo.masking:index===1?qwen.masking:routingPlan(report);
   function select(i:number) { setError(''); setIndex(i); setGroup(0); }
@@ -56,8 +58,8 @@ export default function ExpertMapPanel({useDonor}:{useDonor:(slot:number)=>void}
         <strong className={s.supported?'text-teal-300':'text-slate-300'}>Expert {s.slot} · {s.supported?'Association supported':'Inconclusive'}</strong>
         <p>{percent(s.rate)} in this group vs {percent(s.control)} in others</p>
         <p className="text-xs">{s.support}/{current.holdout} inputs used it · Adjusted p {s.adjustedP.toFixed(3)} · Classifier drop {(100*s.readoutDrop).toFixed(1)} pp</p>
-        {s.supported && report.model===RECEIVER && report.revision===RECEIVER_REV && report.layer===0 && report.width===256 && report.top===8 &&
-          <button className={action+' mt-2'} onClick={e=>{useDonor(s.slot);e.currentTarget.closest('details')!.open=false;}}>Use expert {s.slot} as donor</button>}
+        {s.supported && match &&
+          <button className={action+' mt-2'} onClick={e=>{useDonor(s.slot,match);e.currentTarget.closest('details')!.open=false;}}>Use expert {s.slot} as donor</button>}
       </div>)}
       {!current.slots.length&&<p>Too few observations to shortlist an expert.</p>}
       <p className="text-xs">The drop measures what the classifier loses when this slot’s signal is replaced by its training average. Routing can reflect wording or length. A skill claim needs independent answer tests.</p>
