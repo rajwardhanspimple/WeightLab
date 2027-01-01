@@ -922,7 +922,7 @@ export function LayerAlignmentMapView({
               {counts.prime} prime · {counts.compat} compatible · {pickedExperts.size} selected
             </div>
           </div>
-          {candidatesLoading && <RefreshCw className="w-3.5 h-3.5 text-[#22D3EE] animate-spin shrink-0" />}
+          {candidatesLoading && <RefreshCw className="w-3.5 h-3.5 text-[#22D3EE] motion-safe:animate-spin shrink-0" aria-hidden="true" />}
         </div>
 
         {/* Filter Bar + Quick Pickers */}

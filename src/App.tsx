@@ -650,7 +650,7 @@ function AppShell() {
                   </button>
                 </nav>
                 <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
-                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
+                  <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" data-open={visibleLeft ? 'true' : 'false'} aria-hidden={!visibleLeft} inert={!visibleLeft} className={`wl-drawer wl-drawer-left ${compactStudio ? 'wl-drawer-compact absolute left-0 inset-y-0 z-30 shadow-2xl' : 'wl-drawer-desktop shrink-0'} min-h-0 focus:outline-none`}>
                     <LeftExplorer store={store} onPick={() => setCompactPanel(null)} />
                   </div>
                 <section
@@ -849,7 +849,7 @@ function AppShell() {
                   </TabPanel>
                 </section>
 
-                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
+                <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" data-open={visibleRight ? 'true' : 'false'} aria-hidden={!visibleRight} inert={!visibleRight} className={`wl-drawer wl-drawer-right ${compactStudio ? 'wl-drawer-compact absolute right-0 inset-y-0 z-30 shadow-2xl' : 'wl-drawer-desktop shrink-0'} min-h-0 focus:outline-none`}>
                 <RightInspector
                   onInspect={()=>setInspecting(true)}
                   tensor={activeTensor}

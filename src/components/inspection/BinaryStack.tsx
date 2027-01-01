@@ -18,7 +18,6 @@ import type { WeightLabStore } from '../../state/useWeightLabStore';
 import { InlineAlert } from '../ui/InlineAlert';
 import { EncodingLegend } from '../a11y/EncodingLegend';
 import { TermPopover } from '../ui/TermPopover';
-import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
 type Props = { store: WeightLabStore };

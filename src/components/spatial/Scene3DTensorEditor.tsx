@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { GLYPH_ATLAS_CHARS, GLYPH_ATLAS_COUNT } from '../../core/visualization/binary3DLayout';
 import { formatBytes } from '../../core/visualization/colormaps';
+import { createDemandRenderLoop, detectSoftwareWebGL } from '../../core/visualization/cameraTween';
 import { parseStrictFiniteNumber } from '../../core/editing/numericInputValidation';
 import {
   buildTensorEditor3DData,
@@ -48,19 +49,6 @@ interface Scene3DTensorEditorProps {
   onPatchRawByte: (tensorName: string, byteIndex: number, newByteValue: number) => void;
   onEditSingleCellFloat: (row: number, col: number, newValue: number) => void;
   onBackToFullModel: () => void;
-}
-
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
 }
 
 function createEditorGlyphAtlas(maxAnisotropy: number): THREE.CanvasTexture {
@@ -346,92 +334,24 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     controls.target.set(-0.3, -0.25, -1.6);
     controls.update();
 
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 450
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 12);
-        }
-      };
-      setTimeout(poll, 12);
-    };
-
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) requestRender();
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) {
-        pendingRaf = requestAnimationFrame(doRender);
-      }
-    };
+    const { requestRender, cameraTween, dispose: disposeLoop } = createDemandRenderLoop({
+      renderer,
+      scene,
+      camera,
+      controls,
+      isSoftwareGl,
+    });
 
     controls.addEventListener('change', requestRender);
 
     const setCameraPreset = (preset: 'iso' | 'front' | 'top') => {
       if (preset === 'front') {
-        camera.position.set(-0.2, -0.2, 24.8);
-        controls.target.set(-0.2, -0.25, 0);
+        cameraTween.animateTo([-0.2, -0.2, 24.8], [-0.2, -0.25, 0]);
       } else if (preset === 'top') {
-        camera.position.set(0.01, 26, 0.01);
-        controls.target.set(0, 0, -4);
+        cameraTween.animateTo([0.01, 26, 0.01], [0, 0, -4]);
       } else {
-        camera.position.set(7.4, 3.8, 25.8);
-        controls.target.set(-0.3, -0.25, -1.6);
+        cameraTween.animateTo([7.4, 3.8, 25.8], [-0.3, -0.25, -1.6]);
       }
-      controls.update();
-      requestRender();
     };
 
     // High-performance 3D bit & byte raycasting
@@ -565,8 +485,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      disposeLoop();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);

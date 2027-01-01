@@ -1,5 +1,8 @@
 @import "tailwindcss" source(none);
+@import "./components/inspection/binaryStack.css";
 @source "./";
+@source not "./core";
+@source not "./state";
 @source not "./data/**/*.json";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -291,3 +294,67 @@
   .wl-shell { --wl-line:#8292a9; --wl-muted:#e5edff }
 }
 :root[data-contrast="high"] .wl-shell {--wl-line:#8292a9; --wl-muted:#e5edff}
+
+/* Motion tokens & microinteractions */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes wl-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+.wl-progress-indeterminate {
+  width: 36%;
+  will-change: transform;
+  animation: wl-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Studio Explorer & Inspector drawer choreography */
+.wl-drawer {
+  display: flex;
+  overflow: hidden;
+  transition:
+    transform var(--motion-base) var(--ease-out-quart),
+    opacity var(--motion-fast) var(--ease-out-quart),
+    max-width var(--motion-base) var(--ease-out-quart),
+    visibility 0s linear;
+}
+.wl-drawer[data-open="true"] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+.wl-drawer[data-open="false"] { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, 0s, var(--motion-base); }
+.wl-drawer-desktop[data-open="true"] { max-width: 360px; }
+.wl-drawer-desktop[data-open="false"] { max-width: 0; }
+.wl-drawer-left[data-open="false"] { transform: translateX(-14px); }
+.wl-drawer-right[data-open="false"] { transform: translateX(14px); }
+.wl-drawer-compact.wl-drawer-left[data-open="false"] { transform: translateX(-100%); }
+.wl-drawer-compact.wl-drawer-right[data-open="false"] { transform: translateX(100%); }
+
+/* Native <dialog> enter & exit choreography */
+@keyframes wl-dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wl-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.wl-modal-dialog[open] { animation: wl-dialog-in var(--motion-base) var(--ease-out-quart) both; }
+.wl-modal-dialog[open]::backdrop { animation: wl-backdrop-in var(--motion-fast) ease-out both; }
+.wl-modal-dialog[data-state="closing"] { animation: wl-dialog-in var(--motion-fast) ease-in reverse forwards; }
+.wl-modal-dialog[data-state="closing"]::backdrop { animation: wl-backdrop-in var(--motion-fast) ease-in reverse forwards; }
+
+/* Global reduced-motion guard */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin { animation: none !important; }
+  .wl-progress-indeterminate { animation: none !important; transform: none !important; width: 100% !important; opacity: 0.55; }
+}
