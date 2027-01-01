@@ -4998,8 +4998,8 @@
       "current": {
         "path": "README.md",
         "mode": "100644",
-        "size": 4146,
-        "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
+        "size": 4246,
+        "sha": "33ad678300984830df6b501199bb0481848274d9"
       }
     },
     {
@@ -11336,8 +11336,8 @@
         {
           "path": "README.md",
           "mode": "100644",
-          "size": 4146,
-          "sha": "b717338970d19a3ec470b1000575bb055719c7fb"
+          "size": 4246,
+          "sha": "33ad678300984830df6b501199bb0481848274d9"
         }
       ]
     },
@@ -12322,8 +12322,8 @@
         {
           "path": "src/components/moe/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 127361,
-          "sha": "a5b3db9e29ba301651383ba8be8e87e1798f563f"
+          "size": 127599,
+          "sha": "2874fe5400be58d1af954fd79def8b0312d5e424"
         }
       ]
     },
@@ -12832,8 +12832,8 @@
         {
           "path": "src/core/huggingface/hfProxyCore.ts",
           "mode": "100644",
-          "size": 61104,
-          "sha": "f5a917a5331ef6adff39dd0f88c2594a3076cc84"
+          "size": 61116,
+          "sha": "f5f6172f4d14f94b0dc3ad8531cbb3a64cf78a5e"
         }
       ]
     },
@@ -12849,8 +12849,8 @@
         {
           "path": "src/engines/experts/hopeSolver.ts",
           "mode": "100644",
-          "size": 17621,
-          "sha": "0be024521577db874737d3ca689761b279391e7c"
+          "size": 18446,
+          "sha": "d477950d93978ae1d62493a495474c9e90d41b93"
         }
       ]
     },
@@ -12934,8 +12934,8 @@
         {
           "path": "src/engines/moe/moeEngine.ts",
           "mode": "100644",
-          "size": 120078,
-          "sha": "65a37c61a661c725a33aab377b6f123ba017b79d"
+          "size": 121415,
+          "sha": "47e253182035f123ba3edeadc1c3573d208d3364"
         }
       ]
     },
@@ -13478,8 +13478,8 @@
         {
           "path": "src/engines/translation/procrustesTransport.ts",
           "mode": "100644",
-          "size": 25342,
-          "sha": "56dacef63219efbfe9bc1ba2ffd46f5f53467652"
+          "size": 26679,
+          "sha": "fb85f1a9f9fb27c402da7c9d67198153e27e76ff"
         }
       ]
     },
@@ -13682,8 +13682,8 @@
         {
           "path": "src/index.css",
           "mode": "100644",
-          "size": 9560,
-          "sha": "f27aa3a1497b80f33c739146b1869852bb422442"
+          "size": 9592,
+          "sha": "7056335831be6028da1414d59943c7ff3add1790"
         }
       ]
     },
@@ -14292,8 +14292,8 @@
     {
       "path": "src/core/storage/physicalMoEInventory.ts",
       "mode": "100644",
-      "size": 19323,
-      "sha": "6001dad56a1bb46fbe01b95249c26e708ece83c5"
+      "size": 19361,
+      "sha": "0038db7c77105bca5a87d56ee4aefe8d3324008f"
     },
     {
       "path": "tests/browser/storage/physicalMoEPreview.test.ts",
@@ -15090,8 +15090,8 @@
     {
       "path": "docs/EXPERT-TRANSLATION.md",
       "mode": "100644",
-      "size": 9973,
-      "sha": "d4c8cca893ca703b4df37e98fb61d5095d1b21ee"
+      "size": 12890,
+      "sha": "3eaed29ab653d57c4a62c78929545d03a3b56e52"
     },
     {
       "path": "pyproject.toml",
@@ -15102,32 +15102,32 @@
     {
       "path": "scripts/test_expert_translation.py",
       "mode": "100644",
-      "size": 7491,
-      "sha": "fc4a9ef86f4f9b809b2bdbbe4feb1f5b6294c81d"
+      "size": 9924,
+      "sha": "30ed7f75354738b443c3d562e763abcf59976e7e"
     },
     {
       "path": "src/components/experts/ExpertTranslation.tsx",
       "mode": "100644",
-      "size": 14160,
-      "sha": "330f71599e9d99a6f0dcf38d30312895ad3c0829"
+      "size": 16037,
+      "sha": "14f1e983a7315e7a685816dbba8fe82ec47e7bd5"
     },
     {
       "path": "tests/browser/experts/expertPatch.test.ts",
       "mode": "100644",
-      "size": 1575,
-      "sha": "952039eb754a926d7167a4acfa32d33d632157fb"
+      "size": 3095,
+      "sha": "0d9b8552fd708161d5eb6d182ab54058a9b73fec"
     },
     {
       "path": "src/engines/translation/expertPatch.ts",
       "mode": "100644",
-      "size": 9803,
-      "sha": "bb4c67d36c223de17713d177d1157245a9ec2456"
+      "size": 10339,
+      "sha": "a03b0bd1ed339651b1f039c1f0b22b788f00a917"
     },
     {
       "path": "src/server/translationServer.ts",
       "mode": "100644",
-      "size": 5223,
-      "sha": "65bda63c40d5812e2625af0544c37d53c3ee24cc"
+      "size": 5652,
+      "sha": "4ec5cd3a7a1e4e90fb94a18bcc5ae9e1bee9b39f"
     },
     {
       "path": "studio-native/src/views/app/expert-translation.inc",
@@ -15144,14 +15144,14 @@
     {
       "path": "weightlab_translation/__main__.py",
       "mode": "100644",
-      "size": 9621,
-      "sha": "d223b4a7e7916e14121d6ebf8dc9efc1fe020e82"
+      "size": 9376,
+      "sha": "b18269a44796b2087ca4f5b50a4336449e5a9832"
     },
     {
       "path": "weightlab_translation/artifacts.py",
       "mode": "100644",
-      "size": 9166,
-      "sha": "84d405cc4aa121dacdacc2f9b4a83010eeaab82e"
+      "size": 9548,
+      "sha": "1cf01a6a8632b18177290ceeb432b35ff11455ea"
     },
     {
       "path": "weightlab_translation/evidence.py",
@@ -15162,20 +15162,20 @@
     {
       "path": "weightlab_translation/fit.py",
       "mode": "100644",
-      "size": 8729,
-      "sha": "293aeebab11045b4b18ad0789fce64ef2ccc568e"
+      "size": 9929,
+      "sha": "d82c5bc5ce2be319b0e6a906856c3f2d6f78419b"
     },
     {
       "path": "weightlab_translation/quant.py",
       "mode": "100644",
-      "size": 6261,
-      "sha": "ad61cc8acb473180f3f50f819f61b76c7c7b65ab"
+      "size": 6863,
+      "sha": "7430c294d2f11f9c961343edbc0408cd3ddb11bd"
     },
     {
       "path": "weightlab_translation/storage.py",
       "mode": "100644",
-      "size": 14222,
-      "sha": "0e01dbae19ec42f94fd9bd5754e707882c92f129"
+      "size": 13711,
+      "sha": "38693e9c443ddc035250bad5c74bf58c389dc494"
     },
     {
       "path": "docs/SIMULATION.md",
@@ -15216,26 +15216,26 @@
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 20269,
-      "sha": "4d2241d8e2893771394583928627189134536905"
+      "size": 21337,
+      "sha": "e9999d74b54d802f6d7c4dad3ef9404f660a305e"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
       "mode": "100644",
-      "size": 16737,
-      "sha": "8c3daa822f1510c64d6ca67fc647b6d54282e6c7"
+      "size": 20972,
+      "sha": "f0ae4c329f59165783356303fa50ade622d78b76"
     },
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 8294,
-      "sha": "6cdae891b4f29e0d763e067b9282e0b06b2fcbea"
+      "size": 11200,
+      "sha": "0060f6c39ea353dc51fbfbf31c0b2d1188c3a7a3"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
       "mode": "100644",
-      "size": 12873,
-      "sha": "2213d90913a20654c6eb293cf6a33b75287391fc"
+      "size": 15601,
+      "sha": "13ec7935544489bc7f79a37f85d058a3cbf0ce3e"
     },
     {
       "path": "src/data/expert-zero/deepseek.json",
@@ -15258,26 +15258,26 @@
     {
       "path": "weightlab_translation/expert_zero.py",
       "mode": "100644",
-      "size": 13510,
-      "sha": "e916d4276137b36cfd064cbc7573a5cb93470a8f"
+      "size": 14666,
+      "sha": "1f1857c5ef77d2d1f60ba41efd0f268ea7a4ead1"
     },
     {
       "path": "weightlab_translation/selection.py",
       "mode": "100644",
-      "size": 3025,
-      "sha": "fe11b1c55dcf4b9779a0c8bbfbb28b3c818c4b19"
+      "size": 4323,
+      "sha": "de9ea53711bb3e56ab0eea7936f060a3169e638a"
     },
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 5897,
-      "sha": "005d4fd2f8c0fa4bb480c93a13680a19c9d6e620"
+      "size": 8447,
+      "sha": "d1036e75ed5439433fd7c9348d7530c5a84bf232"
     },
     {
       "path": ".github/workflows/streamed-evaluation.yml",
       "mode": "100644",
-      "size": 2022,
-      "sha": "a7acdab0856ec19f03a439256f804e7d4897fd8d"
+      "size": 2188,
+      "sha": "0007f44eb302a27ef1a4161e8f86e9b5fb7d29a7"
     },
     {
       "path": "docs/WEIGHT-SPACE.md",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 16290,
-      "sha": "2f53db81197456e06e4ce6b395d350c5471eac05"
+      "size": 20851,
+      "sha": "6be4f7c1f295a5200e43ff556987e80e60adf15c"
     },
     {
       "path": "scripts/test_factuality.py",
@@ -15342,14 +15342,14 @@
     {
       "path": "weightlab_translation/inkling.py",
       "mode": "100644",
-      "size": 2978,
-      "sha": "47ceffebf637ed264ed4717d0525d8bf5cb6cdcf"
+      "size": 4137,
+      "sha": "85c1f908a3d1c6f5ee1ea36cfb15431870c5cbfd"
     },
     {
       "path": "src/engines/experts/reportChecks.ts",
       "mode": "100644",
-      "size": 12441,
-      "sha": "5d85f230f9c88cf2554351dd5f97ae05c45a3e84"
+      "size": 14452,
+      "sha": "5804e8125b5cabd39e222f67cb46b1522450802e"
     },
     {
       "path": "tests/browser/formats/precision.test.ts",
@@ -15360,8 +15360,8 @@
     {
       "path": "tests/browser/integration/reportChecks.test.ts",
       "mode": "100644",
-      "size": 3655,
-      "sha": "c17d0eed526b89c646dc8e4131e44b504f469b25"
+      "size": 4946,
+      "sha": "0a88c83583d78c964551dfa67700e5f0513af38f"
     },
     {
       "path": "docs/EXPERT-MAP.md",
@@ -15372,14 +15372,14 @@
     {
       "path": "docs/NEURAL-ENGINES.md",
       "mode": "100644",
-      "size": 8854,
-      "sha": "9ae451b8f54a4015a1a4e6f5e0ff022be56bd612"
+      "size": 9562,
+      "sha": "62071fd74bf8a35c5db5659a84606873ee5d1428"
     },
     {
       "path": "src/components/experts/ExpertMapPanel.tsx",
       "mode": "100644",
-      "size": 5825,
-      "sha": "2f3747306bf7a8f9844880630568998ea8d46094"
+      "size": 5912,
+      "sha": "5065fdcea6c0274d283d95e89da92ad71c70cf12"
     },
     {
       "path": "src/data/expert-maps/olmoe.json",
@@ -15426,8 +15426,8 @@
     {
       "path": "tests/browser/integration/neural.test.ts",
       "mode": "100644",
-      "size": 4269,
-      "sha": "f125321a8833180bdbf66858caa0b6095174408c"
+      "size": 5691,
+      "sha": "a013c80136b4acb4a67599279570cbb3fd08e58f"
     },
     {
       "path": "tests/fixtures/qwen4-prefix.f32",
@@ -15456,8 +15456,8 @@
     {
       "path": "weightlab_translation/channel_fusion.py",
       "mode": "100644",
-      "size": 5391,
-      "sha": "78bdd08c6dd70e62a79940b6b7142354df90cfe9"
+      "size": 6062,
+      "sha": "7eb85d4886dc173e7a0d4f8ace62c9288c962ced"
     },
     {
       "path": "weightlab_translation/identification.py",
@@ -15474,8 +15474,8 @@
     {
       "path": "weightlab_translation/refinement.py",
       "mode": "100644",
-      "size": 2164,
-      "sha": "6646562ee2c73ee01687188bbc58b6a9914315f3"
+      "size": 2349,
+      "sha": "5e6f01ccbd1ffd4a4e2542a193cdd7959aef630a"
     },
     {
       "path": "weightlab_translation/sensitivity.py",
@@ -15498,8 +15498,62 @@
     {
       "path": "weightlab_translation/full_model.py",
       "mode": "100644",
-      "size": 9430,
-      "sha": "607089e513ae172858aa8b43bb47ad74fae3c628"
+      "size": 11871,
+      "sha": "77258b0e007e1f58bf4d49ff512b1a3c89816fe8"
+    },
+    {
+      "path": "src/data/expert-zero/anchored.json",
+      "mode": "100644",
+      "size": 11563,
+      "sha": "69409ad0752d133b19607e7fd62c6f760908a930"
+    },
+    {
+      "path": "src/data/expert-zero/granite.json",
+      "mode": "100644",
+      "size": 9778,
+      "sha": "0ae577be5f2bac3fc8ec0bcf5e99d7c70c0932bd"
+    },
+    {
+      "path": "src/data/expert-zero/olmoe.json",
+      "mode": "100644",
+      "size": 9962,
+      "sha": "4fe5472ab6496e5c9e944dd2348137ef33c3b482"
+    },
+    {
+      "path": "src/data/placement.json",
+      "mode": "100644",
+      "size": 4372,
+      "sha": "be51e91b98379a2b659673635ca24604e6a1c40a"
+    },
+    {
+      "path": "src/engines/translation/endpoints.ts",
+      "mode": "100644",
+      "size": 1236,
+      "sha": "f269e5e17c9d216d3ea3576bd262a00b003b7ffa"
+    },
+    {
+      "path": "tests/browser/experts/granite.test.ts",
+      "mode": "100644",
+      "size": 2314,
+      "sha": "86189a1e2350b27a64f2103442a9d197963f879a"
+    },
+    {
+      "path": "tests/fixtures/granite-3.1.header",
+      "mode": "100644",
+      "size": 26392,
+      "sha": "08ccab7ead98f998952057ad34913dce6342790c"
+    },
+    {
+      "path": "weightlab_translation/layouts.py",
+      "mode": "100644",
+      "size": 4796,
+      "sha": "e39e426b4282ff490819037e5b6cce9678febde0"
+    },
+    {
+      "path": "weightlab_translation/routed_prefix.py",
+      "mode": "100644",
+      "size": 3449,
+      "sha": "e875d27d2a6db3bf87a0b194e8aa28fe1d41bb6b"
     },
     {
       "path": "src/components/spatial/PersistentWebGLStage.tsx",
