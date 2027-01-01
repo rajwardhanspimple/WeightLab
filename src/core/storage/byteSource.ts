@@ -1,27 +1,29 @@
 import type { ByteSliceSource, CompositeByteSegment } from '../types';
 
+function clampRange(size: number, start: number, end: number): [number, number] {
+  const s = Math.max(0, Math.min(size, start));
+  return [s, Math.max(s, Math.min(size, end))];
+}
+
 export class FileByteSliceSource implements ByteSliceSource {
   readonly name: string;
   readonly size: number;
-  private readonly file: File;
+  private readonly file: Blob;
 
-  constructor(file: File, name?: string) {
+  constructor(file: Blob, name?: string) {
     this.file = file;
-    this.name = name ?? file.name;
+    this.name = name ?? ('name' in file && typeof (file as File).name === 'string' ? (file as File).name : 'blob.bin');
     this.size = file.size;
   }
 
   async readSlice(start: number, end: number): Promise<Uint8Array> {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     if (e <= s) return new Uint8Array(0);
-    const buf = await this.file.slice(s, e).arrayBuffer();
-    return new Uint8Array(buf);
+    return new Uint8Array(await this.file.slice(s, e).arrayBuffer());
   }
 
   sliceBlob(start: number, end: number): Blob {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     return this.file.slice(s, e);
   }
 }
@@ -38,17 +40,83 @@ export class MemoryByteSliceSource implements ByteSliceSource {
   }
 
   async readSlice(start: number, end: number): Promise<Uint8Array> {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
+    const [s, e] = clampRange(this.size, start, end);
     return this.bytes.slice(s, e);
   }
 
   sliceBlob(start: number, end: number): Blob {
-    const s = Math.max(0, Math.min(this.size, start));
-    const e = Math.max(s, Math.min(this.size, end));
-    const slice = this.bytes.slice(s, e);
-    return new Blob([slice.buffer as ArrayBuffer]);
+    const [s, e] = clampRange(this.size, start, end);
+    return new Blob([toBlobPart(this.bytes.subarray(s, e))]);
   }
+}
+
+const SHARED_ZERO_BLOB_CHUNK = new Uint8Array(64 * 1024);
+
+/**
+ * Returns a BlobPart view over `bytes` without copying whenever backed by a
+ * standard ArrayBuffer (falling back to a copy only for SharedArrayBuffer).
+ */
+export function toBlobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  if (bytes.buffer instanceof ArrayBuffer) {
+    return bytes as Uint8Array<ArrayBuffer>;
+  }
+  return new Uint8Array(bytes);
+}
+
+/**
+ * Returns true iff every 'slice' segment in `segments` has a `sliceBlob` method.
+ */
+export function segmentsSupportBlobSlice(segments: CompositeByteSegment[]): boolean {
+  for (const seg of segments) {
+    if (seg.kind === 'slice' && seg.length > 0 && typeof seg.source.sliceBlob !== 'function') {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Converts CompositeByteSegment[] directly into zero-copy BlobPart[] using
+ * `source.sliceBlob` for 'slice' segments, direct Uint8Array views for 'bytes'
+ * segments, and a shared zero-filled buffer for 'zeros' segments.
+ */
+export function buildBlobPartsFromCompositeSegments(segments: CompositeByteSegment[]): BlobPart[] {
+  const parts: BlobPart[] = [];
+  for (const seg of segments) {
+    if (seg.kind === 'bytes') {
+      if (seg.bytes.byteLength > 0) {
+        parts.push(toBlobPart(seg.bytes));
+      }
+    } else if (seg.kind === 'slice') {
+      if (seg.length <= 0) continue;
+      if (typeof seg.source.sliceBlob !== 'function') {
+        throw new Error(`ByteSliceSource "${seg.source.name}" does not support zero-copy sliceBlob`);
+      }
+      parts.push(seg.source.sliceBlob(seg.start, seg.start + seg.length));
+    } else {
+      let remaining = seg.length;
+      while (remaining > 0) {
+        const take = Math.min(remaining, SHARED_ZERO_BLOB_CHUNK.byteLength);
+        parts.push(
+          take === SHARED_ZERO_BLOB_CHUNK.byteLength
+            ? SHARED_ZERO_BLOB_CHUNK
+            : SHARED_ZERO_BLOB_CHUNK.subarray(0, take),
+        );
+        remaining -= take;
+      }
+    }
+  }
+  return parts;
+}
+
+/**
+ * Builds a zero-copy Blob directly from CompositeByteSegment[].
+ */
+export function buildBlobFromCompositeSegments(
+  segments: CompositeByteSegment[],
+  type = 'application/octet-stream',
+): Blob {
+  return new Blob(buildBlobPartsFromCompositeSegments(segments), { type });
 }
 
 export class CompositeByteSliceSource implements ByteSliceSource {

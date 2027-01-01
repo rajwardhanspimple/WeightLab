@@ -12152,8 +12152,8 @@
         {
           "path": "src/components/editing/ExportVerifyModal.tsx",
           "mode": "100644",
-          "size": 33430,
-          "sha": "078f75a69c4c899298263761d78e983f74f52525"
+          "size": 35117,
+          "sha": "a273cc5cf0208008d4da01ee52dad2cd0a48c695"
         }
       ]
     },
@@ -12560,8 +12560,8 @@
         {
           "path": "src/core/storage/byteSource.ts",
           "mode": "100644",
-          "size": 8338,
-          "sha": "fc5e69ce6e174aaf9060165d56a89fb0e13bf4cb"
+          "size": 10621,
+          "sha": "c98ba8d22892a8a5c7227e2b0de20d3631096f34"
         }
       ]
     },
@@ -12747,8 +12747,8 @@
         {
           "path": "src/core/formats/formatsCodec.ts",
           "mode": "100644",
-          "size": 55156,
-          "sha": "fd59464171b9fec7a3128dde6c5c3818401ff0d1"
+          "size": 54697,
+          "sha": "0e88f0105e8fda01b44e9aa0a3db48a575141731"
         }
       ]
     },
@@ -13546,8 +13546,8 @@
         {
           "path": "src/core/sha256.ts",
           "mode": "100644",
-          "size": 6147,
-          "sha": "a0d1a2bfd35245542d7ab43950be00a4d8fb0d73"
+          "size": 6921,
+          "sha": "6e27c0014c3562fbb6c38198f48150d10d6fa06b"
         }
       ]
     },
@@ -13631,8 +13631,8 @@
         {
           "path": "src/core/types.ts",
           "mode": "100644",
-          "size": 29800,
-          "sha": "1775875eb8042d8c8b8d4af0defe949ac896e850"
+          "size": 26348,
+          "sha": "5f7b7fd00f99afc08ffaa56573b685e913016f36"
         }
       ]
     },
@@ -13648,8 +13648,8 @@
         {
           "path": "src/core/weightMath.ts",
           "mode": "100644",
-          "size": 47114,
-          "sha": "26c8059a319902235998f11be296964446f01ea4"
+          "size": 45909,
+          "sha": "e6b0dfeef124f974d614333732649dd1c19adeab"
         }
       ]
     },
@@ -13716,8 +13716,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178131,
-          "sha": "2e3ce0e208f3dfe6ce289ba054cec0adf39934ba"
+          "size": 176222,
+          "sha": "23f19e2db8bfad900bfce562b9d603fea12bd3a2"
         }
       ]
     },
@@ -13750,8 +13750,8 @@
         {
           "path": "vite.config.ts",
           "mode": "100644",
-          "size": 2652,
-          "sha": "5fe02f1519ec6834e2bdff84e4b63660ce1fee4d"
+          "size": 2952,
+          "sha": "90bd8b8a1612964b110b028cd418ac53c914daca"
         }
       ]
     },
@@ -15554,6 +15554,18 @@
       "mode": "100644",
       "size": 3449,
       "sha": "e875d27d2a6db3bf87a0b194e8aa28fe1d41bb6b"
+    },
+    {
+      "path": "src/core/streamingExport.ts",
+      "mode": "100644",
+      "size": 14996,
+      "sha": "cc00359e6700cf2f1deb2aeb05a37bdd11591364"
+    },
+    {
+      "path": "tests/browser/storage/zeroCopyExport.test.ts",
+      "mode": "100644",
+      "size": 20812,
+      "sha": "b09696f834d762842916b8c3425c705c6c158f3f"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

@@ -1,3 +1,9 @@
+import {
+  CompositeByteSliceSource,
+  FileByteSliceSource,
+  MemoryByteSliceSource,
+} from './storage/byteSource';
+
 export type ModelFormat = 'gguf' | 'safetensors' | 'onnx' | 'npy' | 'wmap' | 'moex';
 export type DetectedModelFormat = ModelFormat | 'unknown';
 
@@ -304,57 +310,15 @@ export interface ByteSliceSource {
 }
 
 export function createFileByteSource(file: File): ByteSliceSource {
-  return {
-    name: file.name,
-    size: file.size,
-    async readSlice(start: number, end: number): Promise<Uint8Array> {
-      const clampedStart = Math.max(0, Math.min(file.size, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(file.size, end));
-      const buf = await file.slice(clampedStart, clampedEnd).arrayBuffer();
-      return new Uint8Array(buf);
-    },
-    sliceBlob(start: number, end: number): Blob {
-      const clampedStart = Math.max(0, Math.min(file.size, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(file.size, end));
-      return file.slice(clampedStart, clampedEnd);
-    },
-  };
+  return new FileByteSliceSource(file);
 }
 
 export function createMemoryByteSource(bytes: Uint8Array, name: string): ByteSliceSource {
-  return {
-    name,
-    size: bytes.byteLength,
-    async readSlice(start: number, end: number): Promise<Uint8Array> {
-      const clampedStart = Math.max(0, Math.min(bytes.byteLength, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(bytes.byteLength, end));
-      return bytes.slice(clampedStart, clampedEnd);
-    },
-    sliceBlob(start: number, end: number): Blob {
-      const clampedStart = Math.max(0, Math.min(bytes.byteLength, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(bytes.byteLength, end));
-      const slice = bytes.slice(clampedStart, clampedEnd);
-      return new Blob([slice.buffer]);
-    },
-  };
+  return new MemoryByteSliceSource(bytes, name);
 }
 
 export function createBlobByteSource(blob: Blob, name: string): ByteSliceSource {
-  return {
-    name,
-    size: blob.size,
-    async readSlice(start: number, end: number): Promise<Uint8Array> {
-      const clampedStart = Math.max(0, Math.min(blob.size, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(blob.size, end));
-      const buf = await blob.slice(clampedStart, clampedEnd).arrayBuffer();
-      return new Uint8Array(buf);
-    },
-    sliceBlob(start: number, end: number): Blob {
-      const clampedStart = Math.max(0, Math.min(blob.size, start));
-      const clampedEnd = Math.max(clampedStart, Math.min(blob.size, end));
-      return blob.slice(clampedStart, clampedEnd);
-    },
-  };
+  return new FileByteSliceSource(blob, name);
 }
 
 export type CompositeByteSegment =
@@ -362,61 +326,8 @@ export type CompositeByteSegment =
   | { kind: 'zeros'; length: number }
   | { kind: 'slice'; source: ByteSliceSource; start: number; length: number };
 
-/**
- * Virtual zero-copy composite ByteSliceSource combining modified buffers, padding,
- * and untouched disk slices without allocating a contiguous multi-GB ArrayBuffer.
- */
 export function createCompositeByteSource(segments: CompositeByteSegment[], name: string): ByteSliceSource {
-  const offsets: number[] = [];
-  let total = 0;
-  for (const seg of segments) {
-    offsets.push(total);
-    total += seg.kind === 'bytes' ? seg.bytes.byteLength : seg.length;
-  }
-
-  return {
-    name,
-    size: total,
-    async readSlice(start: number, end: number): Promise<Uint8Array> {
-      const s = Math.max(0, Math.min(total, start));
-      const e = Math.max(s, Math.min(total, end));
-      const len = e - s;
-      const out = new Uint8Array(len);
-      if (len === 0) return out;
-
-      // Binary search first segment containing s
-      let lo = 0;
-      let hi = segments.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (offsets[mid] <= s) lo = mid;
-        else hi = mid - 1;
-      }
-
-      let writePos = 0;
-      let cursor = s;
-      for (let i = lo; i < segments.length && cursor < e; i++) {
-        const seg = segments[i];
-        const segStart = offsets[i];
-        const segLen = seg.kind === 'bytes' ? seg.bytes.byteLength : seg.length;
-        const segEnd = segStart + segLen;
-        if (segEnd <= cursor) continue;
-        const localStart = cursor - segStart;
-        const take = Math.min(e - cursor, segLen - localStart);
-
-        if (seg.kind === 'bytes') {
-          out.set(seg.bytes.subarray(localStart, localStart + take), writePos);
-        } else if (seg.kind === 'slice') {
-          const chunk = await seg.source.readSlice(seg.start + localStart, seg.start + localStart + take);
-          out.set(chunk.subarray(0, take), writePos);
-        }
-        // 'zeros' already zero-initialized in out
-        writePos += take;
-        cursor += take;
-      }
-      return out;
-    },
-  };
+  return new CompositeByteSliceSource(segments, name);
 }
 
 export interface TensorRecord {

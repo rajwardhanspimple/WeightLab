@@ -1,7 +1,8 @@
+import { toBlobPart } from './storage/byteSource';
 import { detectModelFormat, exactONNXInt64, parseNpy, parseONNX, parseSafetensors, parseSafetensorsStreaming } from './formats/formatsCodec';
 import { type SerializableTensor, equalGGUFMetadataValue, ggufMetadataType, isPowerOfTwo, normalizedGGUFMetadataValue, parseGGUF, parseGGUFStreaming } from './formats/ggufCodec';
 import { decodeTensorBytesToFloat32 } from './formats/quantCodecs';
-import { Sha256, sha256BytesHex } from './sha256';
+import { Sha256, sha256BytesHex, sha256BytesHexAsync } from './sha256';
 import {
   ByteSliceSource,
   DiffTensorSummary,
@@ -732,17 +733,11 @@ export function mergeTensorArrays(a: Float32Array, b: Float32Array, method: Merg
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
-  return new Uint8Array(digest);
+  return new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', toBlobPart(bytes)));
 }
 
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await sha256Bytes(bytes);
-  return Array.from(digest)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+export function sha256Hex(bytes: Uint8Array): Promise<string> {
+  return sha256BytesHexAsync(bytes);
 }
 
 /** Same-format GGUF export compares every key, value and type, not only tensor hashes.
@@ -814,6 +809,47 @@ function verifyONNXMetadataIntegrity(original:UnifiedModel,actual:UnifiedModel,i
   return {name:'ONNX Framed Metadata and Declared Graph Preservation',passed:failures.length===0,detail:checked+'/'+desired.length+' intended metadata entries; '+nFrames+' retained original graph/model frames compared.'+(failures.length?' '+failures.slice(0,3).join('; '):'')};
 }
 
+function makeFailedReport(
+  format: VerificationReport['format'],
+  exportedBytes: number,
+  invariantChecks: VerificationReport['invariantChecks'],
+  modifiedTensorCount: number,
+  hasNonFiniteBlocked: boolean,
+  isStreamingExport?: boolean,
+): VerificationReport {
+  return {
+    passed: false,
+    format,
+    exportedBytes,
+    ...(isStreamingExport ? { isStreamingExport: true } : {}),
+    invariantChecks,
+    untouchedTensorCount: 0,
+    verifiedUntouchedCount: 0,
+    modifiedTensorCount,
+    hasNonFiniteBlocked,
+    tensorDigests: [],
+  };
+}
+
+function pushGGUFInvariants(
+  invariantChecks: VerificationReport['invariantChecks'],
+  originalModel: UnifiedModel,
+  reparsed: UnifiedModel,
+  intendedMetadata?: MetadataEntry[],
+) {
+  invariantChecks.push(
+    { name: 'GGUF Power-of-Two Alignment', passed: isPowerOfTwo(reparsed.alignment), detail: `general.alignment = ${reparsed.alignment} bytes.` },
+    { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64), detail: 'All tensor names satisfy GGML_MAX_NAME.' },
+    { name: 'GGUF No Nested Arrays', passed: reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v))), detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
+  );
+  if (originalModel.format === 'gguf') {
+    if (originalModel.endianness === 'be') {
+      invariantChecks.push({ name: 'GGUF source endianness', passed: false, detail: 'Big-endian source is read-only; no little-endian checkpoint save authority.' });
+    }
+    invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel, reparsed, intendedMetadata));
+  }
+}
+
 function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i=0; i<a.length; i++) if (a[i] !== b[i]) return false;
@@ -859,23 +895,13 @@ export async function verifyExportIntegrity(
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedBytes.byteLength,
-      invariantChecks: [
-        {
-          name: 'Finite Weights Guard (NaN / ±Inf)',
-          passed: false,
-          detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.',
-        },
-      ],
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: true,
-      tensorDigests: [],
-    };
+    return makeFailedReport(
+      targetFormat,
+      exportedBytes.byteLength,
+      [{ name: 'Finite Weights Guard (NaN / ±Inf)', passed: false, detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.' }],
+      modifiedTensorNames.size,
+      true,
+    );
   }
 
   invariantChecks.push({
@@ -903,33 +929,10 @@ export async function verifyExportIntegrity(
       passed: false,
       detail: err instanceof Error ? err.message : String(err),
     });
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedBytes.byteLength,
-      invariantChecks,
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: false,
-      tensorDigests: [],
-    };
+    return makeFailedReport(targetFormat, exportedBytes.byteLength, invariantChecks, modifiedTensorNames.size, false);
   }
 
-  if (targetFormat === 'gguf') {
-    const alignOk = isPowerOfTwo(reparsed.alignment);
-    const namesOk = reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64);
-    const nestedOk = reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v)));
-    invariantChecks.push(
-      { name: 'GGUF Power-of-Two Alignment', passed: alignOk, detail: `general.alignment = ${reparsed.alignment} bytes.` },
-      { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
-      { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
-    );
-    if(originalModel.format==='gguf'){
-      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
-      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
-    }
-  }
+  if (targetFormat === 'gguf') pushGGUFInvariants(invariantChecks, originalModel, reparsed, intendedMetadata);
   if(targetFormat==='onnx'&&originalModel.format==='onnx')invariantChecks.push(verifyONNXMetadataIntegrity(originalModel,reparsed,intendedMetadata));
 
   // NPY stores no tensor name. Bind it to the selected source, never the download filename.
@@ -960,8 +963,10 @@ export async function verifyExportIntegrity(
         sha256After:exp?.rawBytes ? sha256BytesHex(exp.rawBytes) : 'missing' });
       continue;
     }
-    const beforeHash = sha256BytesHex(before);
-    const afterHash = sha256BytesHex(exp.rawBytes);
+    const [beforeHash, afterHash] = await Promise.all([
+      sha256BytesHexAsync(before),
+      sha256BytesHexAsync(exp.rawBytes),
+    ]);
 
     if (promotedTensorNames.has(orig.name)) {
       const lenOk = exp.elementCount === orig.elementCount && exp.rawBytes.byteLength > 0;
@@ -1053,24 +1058,14 @@ export async function verifyStreamingExportIntegrity(
   const invariantChecks: { name: string; passed: boolean; detail: string }[] = [];
 
   if (hasNonFinite && !allowNonFinite) {
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedSource.size,
-      isStreamingExport: true,
-      invariantChecks: [
-        {
-          name: 'Finite Weights Guard (NaN / ±Inf)',
-          passed: false,
-          detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.',
-        },
-      ],
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: true,
-      tensorDigests: [],
-    };
+    return makeFailedReport(
+      targetFormat,
+      exportedSource.size,
+      [{ name: 'Finite Weights Guard (NaN / ±Inf)', passed: false, detail: 'Export blocked: edited weights contain NaN or ±Inf. Enable override to proceed.' }],
+      modifiedTensorNames.size,
+      true,
+      true,
+    );
   }
 
   invariantChecks.push({
@@ -1081,11 +1076,9 @@ export async function verifyStreamingExportIntegrity(
 
   let reparsed: UnifiedModel;
   try {
-    if (targetFormat === 'gguf') {
-      reparsed = await parseGGUFStreaming(exportedSource, `export.gguf`);
-    } else {
-      reparsed = await parseSafetensorsStreaming(exportedSource, `export.safetensors`);
-    }
+    reparsed = targetFormat === 'gguf'
+      ? await parseGGUFStreaming(exportedSource, `export.gguf`)
+      : await parseSafetensorsStreaming(exportedSource, `export.safetensors`);
     invariantChecks.push({
       name: `Zero-RAM Streaming Header Re-Parse (${targetFormat.toUpperCase()})`,
       passed: reparsed.tensors.length === originalModel.tensors.length,
@@ -1097,34 +1090,10 @@ export async function verifyStreamingExportIntegrity(
       passed: false,
       detail: err instanceof Error ? err.message : String(err),
     });
-    return {
-      passed: false,
-      format: targetFormat,
-      exportedBytes: exportedSource.size,
-      isStreamingExport: true,
-      invariantChecks,
-      untouchedTensorCount: 0,
-      verifiedUntouchedCount: 0,
-      modifiedTensorCount: modifiedTensorNames.size,
-      hasNonFiniteBlocked: false,
-      tensorDigests: [],
-    };
+    return makeFailedReport(targetFormat, exportedSource.size, invariantChecks, modifiedTensorNames.size, false, true);
   }
 
-  if (targetFormat === 'gguf') {
-    const alignOk = isPowerOfTwo(reparsed.alignment);
-    const namesOk = reparsed.tensors.every((t) => new TextEncoder().encode(t.name).byteLength <= 64);
-    const nestedOk = reparsed.metadata.every((m) => !Array.isArray(m.value) || !m.value.some((v) => Array.isArray(v)));
-    invariantChecks.push(
-      { name: 'GGUF Power-of-Two Alignment', passed: alignOk, detail: `general.alignment = ${reparsed.alignment} bytes.` },
-      { name: 'GGUF Tensor Name ≤ 64 Bytes', passed: namesOk, detail: 'All tensor names satisfy GGML_MAX_NAME.' },
-      { name: 'GGUF No Nested Arrays', passed: nestedOk, detail: 'Metadata satisfies gguf.cpp strict C-reader rules.' },
-    );
-    if(originalModel.format==='gguf'){
-      if(originalModel.endianness==='be')invariantChecks.push({name:'GGUF source endianness',passed:false,detail:'Big-endian source is read-only; no little-endian checkpoint save authority.'});
-      invariantChecks.push(verifyGGUFMetadataIntegrity(originalModel,reparsed,intendedMetadata));
-    }
-  }
+  if (targetFormat === 'gguf') pushGGUFInvariants(invariantChecks, originalModel, reparsed, intendedMetadata);
 
   invariantChecks.push(verifyTensorInventory(originalModel.tensors,reparsed,originalModel.format===targetFormat,promotedTensorNames));
   const reparsedMap = new Map<string, TensorRecord>(reparsed.tensors.map((t) => [t.name, t]));
