@@ -16,8 +16,8 @@ LIMITS = dict(minHits=8, maxChurn=.05, maxRouteTV=.02, minRetention=.80, maxTraf
               minRms=.70, maxRms=1.35, maxPeakRatio=3., maxRelativeDrift=.65)
 
 
-def forward(x, weights):
-    y = features(x, weights, "qwen4") @ weights["down"].T
+def forward(x, weights, profile="qwen4"):
+    y = features(x, weights, profile) @ weights["down"].T
     require(np.isfinite(y).all(), "Non-finite expert output")
     return y
 
@@ -121,7 +121,14 @@ def write_student(path, t, packed):
     for key, rec in sorted(t["records"].items(), key=lambda kv: kv[1]["offset"]):
         start = len(payload)
         payload.extend(packed[key])
-        fields[rec["name"]] = dict(dtype=rec["dtype"], shape=rec["shape"], data_offsets=[start, len(payload)])
+        # An isolated archive has one slot, even when the original tensor
+        # stacks many slots or stores gate and up in a shared row block.
+        name, shape = rec["name"], rec["shape"]
+        if "storageShape" in rec:
+            name = key
+        elif t["profile"] == "inkling" and shape[0] == 384:
+            shape = shape[1:] or []
+        fields[name] = dict(dtype=rec["dtype"], shape=shape, data_offsets=[start, len(payload)])
     body = canonical(fields)
     body += b" "*(-len(body) % 8)
     with path.open("xb") as file:
@@ -212,14 +219,17 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     labels = None if meta["focus"] is None else np.asarray(meta["focus"])
     train_labels = None if labels is None else labels[:split]
     test_labels = None if labels is None else labels[split:]
-    proposed = forward(x, proposal) if proposal_outputs is None else proposal_outputs
-    initial = routes(x @ gate.T)
+    def partitioned_routes(matrix):
+        return np.vstack((routes(x[:split] @ matrix.T), routes(x[split:] @ matrix.T)))
+    proposed = (np.vstack((forward(x[:split], proposal), forward(x[split:], proposal)))
+                if proposal_outputs is None else proposal_outputs)
+    initial = partitioned_routes(gate)
     trials = []
     new_gate = gate.copy()
     if tune_router:
         new_gate[slot], trials = tune(x[:split], gate, slot, train_labels, proposed[:split])
     final_gate = bf_encode(new_gate)
-    routed = initial if final_gate == raw_gate else routes(x @ new_gate.T)
+    routed = initial if final_gate == raw_gate else partitioned_routes(new_gate)
     train_mask = routed[:split, slot] > 0
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)
@@ -297,14 +307,15 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         # Gate/up/down interact multiplicatively. A linear interpolation of
         # unrelated channels can collapse response energy. Calibrate each
         # packed blend independently on the routed training population.
-        preview = decode(t, encode(t, original, mixed))
-        trial = forward(train_inputs, preview)
+        preview_bytes = encode(t, original, mixed)
+        preview = decode(t, preview_bytes)
+        trial = forward(train_inputs, preview, t["profile"])
         gain = np.clip(rms(train_base)/max(rms(trial), 1e-12), .5, 2)
         mixed["down"] = mixed["down"]*np.float32(gain)
         adjust = mentor is not None and fraction <= .25
         anchor = mixed["down"]
         if adjust:
-            basis = features(x[:split], preview, "qwen4")
+            basis = features(x[:split], preview, t["profile"])
             # The ridge solve is linear in its targets. Reuse two directions for all strengths.
             if search:
                 start = anchor + ridge(basis, base[:split] - basis @ anchor.T, damping=.1).T
@@ -317,12 +328,12 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                 else:
                     aim = .7*base[:split]+.3*mentor[:split]
                     mixed["down"] = anchor + ridge(basis, aim - basis @ anchor.T, damping=.1).T
-                solved = decode(t, encode(t, original, mixed))
-                current = forward(train_inputs, solved)
+                solved = decode(t, encode(t, preview_bytes, mixed, roles=("down",)))
+                current = forward(train_inputs, solved, t["profile"])
                 correction = np.clip(rms(train_base)/max(rms(current), 1e-12), .75, 1.5)
                 mixed["down"] *= np.float32(correction)
-            packed = encode(t, original, mixed)
-            pred = forward(train_inputs, decode(t, packed))
+            packed = encode(t, preview_bytes, mixed, roles=("down",))
+            pred = forward(train_inputs, decode(t, packed), t["profile"])
             stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
             trial = dict(blend=fraction, gain=float(gain), correction=float(correction), **stats)
             attempts.append(trial)
@@ -345,7 +356,7 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         aim = (1-share)*base[:split]+share*mentor[:split]
         _, refined, update = refine(best_weights, x[:split], aim, t, original)
         if update and update["changedRows"]:
-            pred = forward(train_inputs, decode(t, refined))
+            pred = forward(train_inputs, decode(t, refined), t["profile"])
             stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
             loss = relative(pred, mentor[:split][train_mask])
             blocks = expert_blocks(stats)
@@ -361,8 +372,12 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         from .channel_fusion import channel_candidates
         incumbent, control_weights = winner, accepted
         teacher = mentor[:split]
-        current = forward(x[:split], decode(t, accepted))
+        current = forward(x[:split], decode(t, accepted), t["profile"])
         full_error = relative(current, teacher)
+        # Minimize the product of the two errors (equivalent to geometric
+        # mean). Each error must also improve independently vs the blend.
+        routed_error = best
+        best_joint = full_error * routed_error
         for packed, outputs, trial in channel_candidates(
                 t, original, receiver, proposal, x[:split], base[:split], teacher, train_mask, incumbent):
             stats = expert_stats(base[:split], outputs, train_mask)
@@ -375,11 +390,13 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                 blocks.append("channel mix increased routed training drift")
             if overall >= full_error:
                 blocks.append("no overall training improvement")
+            if loss >= routed_error:
+                blocks.append("no routed training improvement")
             trial.update(**stats, trainingError=loss, allTrainingError=overall,
                          previousTrainingError=full_error, blocks=blocks)
             attempts.append(trial)
-            if not blocks and loss < best:
-                best, winner, accepted = loss, trial, packed
+            if not blocks and loss * overall < best_joint:
+                best_joint, winner, accepted = loss * overall, trial, packed
         if control is not None and "channels" in winner:
             control.update(packed=control_weights, channels=winner["channels"])
         winner["selected"] = True

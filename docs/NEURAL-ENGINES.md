@@ -57,8 +57,10 @@ The 24 entries below are capabilities. They share a competitive classifier, a qu
 ## Updated experiments
 
 - [Expert Zero](EXPERT-ZERO.md#training-coverage-and-packing) selects complete donor neuron pairs on calibration inputs, covers more training rows and searches adjacent NVFP4 scales. The [full-model trial](EXPERT-ZERO.md#full-model-trial) executes a separate dense edit through all 24 Qwen2.5 layers.
-- HOPE scans for improving one-for-one swaps until stable or until a layer-sized scan budget expires. The UI reports stability separately from convergence of the continuous relaxation. Local stability makes no global optimality claim.
-- Narrowing Procrustes starts at the cross-covariance polar factor. Bounded projected descent on column-orthonormal maps accepts only lower paired residuals. Large problems can exhaust the compute budget before any refinement. Widening retains the closed form.
+- HOPE scans for improving one-for-one swaps until stable or until a layer-sized scan budget expires. When all two-for-two exchanges exceed two million combinations, the solver ranks each slot by its cheapest single exchange and tries all pairs among up to 24 endpoints on each side. The UI reports stability separately from convergence of the continuous relaxation. Local stability makes no global optimality claim.
+- Narrowing Procrustes starts at the cross-covariance polar factor. For at most 128 source features, at least as many rows as features and sufficient compute budget, it also tests the orthogonal projection of a damped least-squares map. Both this seed and bounded projected descent must lower the paired residual. Large problems can exhaust the compute budget before any refinement. Widening retains the closed form.
+
+The Qwen4 fixture tests include recovering 16 known coordinates from 32 on 64 unseen activations. A separate test uses the centered activation Gram as a search diagnostic. Its objective fell from 2.4963 to 1.6378 after a pair swap. These tests measure numerical recovery and search behavior. They cannot predict cross-model alignment or the accuracy of a pruned model.
 
 ## Next validation
 

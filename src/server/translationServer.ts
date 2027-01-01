@@ -12,7 +12,11 @@ const files = ['source.moex', 'candidate.moepatch', 'report.json', 'simulation.j
   'expert-zero.safetensors', 'expert-zero.moex', 'comparison.json', 'selection.json'];
 
 // Mounted behind the existing loopback Host, Origin and Fetch Metadata checks.
-// No endpoint accepts local paths, Hub URLs, arbitrary arguments or model code.
+// Only named presets or commit-pinned public Hub IDs. File paths stay CLI-only.
+export function isTranslationModel(value:unknown):value is string {
+  return typeof value==='string' && (['deepseek','kimi','inkling','qwen4','granite','olmoe'].includes(value)||
+    /^hf:\/\/[a-zA-Z0-9][\w.-]*\/[a-zA-Z0-9][\w.-]*@[a-f0-9]{40}$/.test(value));
+}
 export function translationRoutes(app: Express, enabled: boolean, root: string) {
   let busy = false;
   const jobs = new Map<string, string>();
@@ -30,7 +34,7 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       res.status(403).json({error:'Start the local server with WEIGHTLAB_ENABLE_HF=1.'});
       return;
     }
-    const { source, layer, expert, targetLayer, slot, method, skill } = req.body ?? {};
+    const { source, target = "qwen4", layer, expert, targetLayer, slot, method, skill } = req.body ?? {};
     const { parent, student, tuneRouter, steps, expanded = false, search = false } = req.body ?? {};
     const sourceJob = jobs.get(parent);
     if (parent !== undefined && (!sourceJob || typeof student !== 'boolean' || typeof tuneRouter !== 'boolean')) {
@@ -38,13 +42,14 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       return;
     }
     const zero = method === 'expert-zero';
-    if (zero && (parent !== undefined || targetLayer !== 0 || typeof search !== 'boolean' || typeof expanded !== 'boolean' || typeof tuneRouter !== 'boolean' ||
+    if (zero && (parent !== undefined || !["qwen4","granite","olmoe"].includes(target) ||
+        (target !== "qwen4" && (expanded || tuneRouter)) || targetLayer !== 0 || typeof search !== 'boolean' || typeof expanded !== 'boolean' || typeof tuneRouter !== 'boolean' ||
         !Number.isSafeInteger(steps) || steps < 1 || steps > 128)) {
       res.status(400).json({error:'Choose layer 0 and 1–128 steps for Expert Zero.'});
       return;
     }
     const coords = [layer, expert, targetLayer, slot];
-    if (!sourceJob && (!['deepseek', 'kimi', 'inkling', 'qwen4'].includes(source) || !['auto', 'learn', 'expert-zero'].includes(method) ||
+    if (!sourceJob && (!isTranslationModel(source) || !isTranslationModel(target) || !['auto', 'learn', 'expert-zero'].includes(method) ||
         !['reasoning', 'three-d'].includes(skill) ||
         !coords.every(n => Number.isSafeInteger(n) && n >= 0 && n < 65536))) {
       res.status(400).json({error:'Check the expert coordinates and method.'});
@@ -62,9 +67,9 @@ export function translationRoutes(app: Express, enabled: boolean, root: string) 
       dir = await mkdtemp(join(tmpdir(), 'weightlab-'));
       const args = sourceJob ? ['simulate', join(sourceJob,'out','candidate.moepatch'), '--stream',
           ...(student ? ['--student',join(sourceJob,'out','source.moex')] : []), ...(tuneRouter ? ['--tune-router'] : [])]
-        : zero ? ['--source', source, '--layer', String(layer), '--expert', String(expert),
+        : zero ? ['--target', target, '--source', source, '--layer', String(layer), '--expert', String(expert),
           '--slot', String(slot), '--steps', String(steps), '--skill', skill, '--compare-refit', ...(expanded ? ['--expanded'] : []), ...(search ? ['--search-blends'] : []), ...(tuneRouter ? ['--tune-router'] : [])]
-        : ['translate', '--source', source, '--layer', String(layer),
+        : ['translate', '--source', source, '--target', target, '--layer', String(layer),
           '--expert', String(expert), '--target-layer', String(targetLayer), '--slot', String(slot),
           '--method', method, '--skill', skill];
       const {stdout} = await run(process.env.WEIGHTLAB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),

@@ -1,9 +1,10 @@
+import {models,format,checkpoint,hub,pairArgs,type ModelKey} from '../../engines/translation/endpoints';
 import ExpertMapPanel from './ExpertMapPanel';
 import ExpertZero from './ExpertZero';
 import {SimulationPanel} from './SimulationPanel';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowRight, ArrowDownToLine, X} from 'lucide-react';
-import {donors, ExpertPatch, readExpertPatch, RECEIVER, RECEIVER_REV, stageExpertPatch} from '../../engines/translation/expertPatch';
+import {type ExpertPatch,readExpertPatch,stageExpertPatch} from '../../engines/translation/expertPatch';
 import {ModalDialog} from '../ui/ModalDialog';
 
 const mib = (bytes:number) => (bytes/1048576).toFixed(1)+' MiB';
@@ -41,7 +42,9 @@ function Distribution({patch}:{patch:ExpertPatch}) {
 }
 
 export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
-  const [source,setSource] = useState<keyof typeof donors>('deepseek');
+  const [source,setSource] = useState<ModelKey>('deepseek');
+  const [target,setTarget] = useState<ModelKey>('qwen4');
+  const [custom,setCustom] = useState(['','']);
   const [zero,setZero] = useState(false);
   const [method,setMethod] = useState('auto');
   const [skill,setSkill] = useState('reasoning');
@@ -56,10 +59,17 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
   const cancel = useRef<AbortController|null>(null);
   const input = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const d = donors[source];
+  const d=models[source],r=models[target];
+  const from=source==='custom'?custom[0].trim():source;
+  const to=target==='custom'?custom[1].trim():target;
   const [layer,expert,targetLayer,slot] = coords.map(Number);
-  const valid = coords.every((s,i)=>/^\d+$/.test(s) && +s<[d.layers,d.experts,40,256][i]) && (source!=='kimi'||layer>0);
-  const command = `python -m weightlab_translation translate --source ${source} --layer ${layer} --expert ${expert} --target-layer ${targetLayer} --slot ${slot} --method ${method} --skill ${skill} --out translation-${source}-${layer}-${expert}`;
+  const mismatch=format(source)&&format(target)&&format(source)!==format(target);
+  const valid = !mismatch && checkpoint(from) && checkpoint(to) &&
+    coords.every((s,i)=>/^\d+$/.test(s) && +s<[d.layers,d.experts,r.layers,r.experts][i]) &&
+    (source!=='kimi'||layer>0) && (target!=='kimi'||targetLayer>0);
+  const online=worker&&(source!=='custom'||hub(from))&&(target!=='custom'||hub(to));
+  const args=pairArgs(from,to,layer,expert,targetLayer,slot);
+  const command = `python -m weightlab_translation translate ${args} --method ${method} --skill ${skill} --out translation-${source}-${target}-${slot}`;
   useEffect(()=>{
     if (['localhost','127.0.0.1'].includes(location.hostname) && location.port)
       fetch('/api/translation').then(r=>r.json()).then(x=>setWorker(x.enabled===true)).catch(()=>{});
@@ -76,10 +86,15 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
     cancel.current=controller;
     const res = await fetch('/api/translation',{method:'POST',signal:controller.signal,
       headers:{'Content-Type':'application/json','X-WeightLab':'translate'},
-      body:JSON.stringify({source,layer,expert,targetLayer,slot,method,skill})});
+      body:JSON.stringify({source:from,target:to,layer,expert,targetLayer,slot,method,skill})});
     const result = await res.json();
     if(!res.ok) throw new Error(result.error);
     const url='/api/translation/'+result.id+'/';
+    if(target!=='qwen4'||source==='custom'){
+      setPatch({report:result.report,changes:[]});
+      setJob(url);
+      return;
+    }
     const data=await fetch(url+'candidate.moepatch',{signal:controller.signal});
     if(!data.ok) throw new Error('Patch unavailable');
     setPatch(await readExpertPatch(await data.blob()));
@@ -96,9 +111,33 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
     setSaved('Checked all 12 tensors. Save the copy in a separate checkpoint directory under the original shard name.');
   }
   const coord=(i:number,name:string,max:number)=><label className="min-w-0 flex-1">{name}
-    <input className={field} type="number" aria-label={name} value={coords[i]} disabled={zero && i===2} min={i===0&&source==='kimi'?1:0} max={max-1}
+    <input className={field} type="number" aria-label={name} value={coords[i]} min={i===0&&source==='kimi'||i===2&&target==='kimi'?1:0} max={max-1}
       onChange={e=>setCoords(coords.map((x,j)=>i===j?e.target.value:x))}/></label>;
-  const rec=patch?.changes[0].entry;
+  const rec=patch?.changes[0]?.entry;
+  function picker(i:number,k:ModelKey) {
+    const model=models[k], title=i?'Receiver':'Donor expert';
+    return <div className={tile+' min-w-0'}>
+      <label>{title}<select aria-label={title} className={field} value={k} onChange={e=>{
+        const next=e.target.value as ModelKey;
+        if(i) setTarget(next);
+        else {setSource(next);setSkill(next==='kimi'?'three-d':'reasoning');}
+        const l=next==='kimi'?'1':next==='deepseek'?'6':'0';
+        setCoords(i?[coords[0],coords[1],l,next==='granite'?'12':next==='qwen4'&&zero?'174':'0']:
+          [l,next==='qwen4'?'58':'0',coords[2],coords[3]]);
+        setError('');
+      }}>{Object.entries(models).map(([id,m])=><option key={id} value={id}>{m.name}</option>)}</select></label>
+      {k==='custom'&&<label className="text-xs">Pinned Hub model or local path
+        <input className={field} aria-label={title+' checkpoint'} placeholder="hf://owner/repo@commit" value={custom[i]}
+          onChange={e=>setCustom(custom.map((v,j)=>i===j?e.target.value:v))}/>
+      </label>}
+      <div className="flex gap-3 mt-3 mb-3">
+        {coord(2*i,i?'Target layer':'Donor layer',model.layers)}
+        {coord(2*i+1,i?'Replace slot':'Expert',model.experts)}
+      </div>
+      {model.repo?<a href={'https://huggingface.co/'+model.repo+'/tree/'+model.rev} target="_blank" rel="noreferrer" className="text-xs text-teal-300 underline">{model.hidden} × {model.inner} · {format(k)}</a>:
+        <p className="text-xs">Use a full 40-character commit ID or a SafeTensors, GGUF or .moex path. Local files stay on your computer.</p>}
+    </div>;
+  }
   return <ModalDialog isOpen onClose={onClose} ariaLabel="Expert translation" className="w-[min(42rem,calc(100vw-2rem))]">
     <div className="bg-slate-950 border border-slate-700 rounded-xl p-5 text-sm text-slate-300 max-h-[calc(100vh-2rem)] overflow-auto leading-relaxed">
       <div className="flex justify-between items-start gap-4 mb-3">
@@ -110,36 +149,21 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
         <div className="flex gap-2" aria-label="Workflow">
           {['Translate','Expert Zero'].map((name,i)=><button key={name} aria-pressed={zero===!!i}
             className={zero===!!i?primary:secondary} onClick={()=>{
-              if(zero!==!!i) { setZero(!!i); setError(''); setCoords([coords[0],coords[1],'0',i?'174':'0']); }
+              if(zero!==!!i) { setZero(!!i); setError(''); if(target==='qwen4') setCoords([coords[0],coords[1],'0',i?'174':'0']); }
             }}>{name}</button>)}
         </div>
-        {zero ? <p>Train a new expert from every donor channel. Compare it with both originals before saving a separate implant.</p> : <p>Refit one routed expert into a Qwen4 slot. The router, other experts and original files stay unchanged.</p>}
-        <ExpertMapPanel useDonor={slot=>{
-          setSource('qwen4'); setCoords(['0',String(slot),coords[2],coords[3]]); setError('');
+        {zero ? <p>Train a new expert from every donor channel. Compare it with both originals before saving a separate implant.</p> : <p>Choose a donor and receiver with the same file format and encoding. The router, other experts and original files stay unchanged.</p>}
+        <ExpertMapPanel useDonor={(slot,model)=>{
+          setSource(model); setCoords(['0',String(slot),coords[2],coords[3]]); setError('');
         }}/>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div className={tile}>
-            <label>Donor expert
-              <select className={field} value={source} onChange={e=>{
-                const k=e.target.value as keyof typeof donors;
-                setSource(k); setSkill(k==='kimi'?'three-d':'reasoning'); setCoords([k==='kimi'?'1':k==='qwen4'?'0':'6',k==='qwen4'?'58':'0',coords[2],coords[3]]);
-              }}><option value="deepseek">DeepSeek V4.1 Flash</option><option value="kimi">Kimi K3.1 Pro</option><option value="inkling">Inkling 2 Small</option><option value="qwen4">Qwen4 35B-A3B</option></select>
-            </label>
-            <div className="flex gap-3 mt-3 mb-3">{coord(0,'Donor layer',d.layers)}{coord(1,'Expert',d.experts)}</div>
-            <a href={'https://huggingface.co/'+d.repo+'/tree/'+d.rev} target="_blank" rel="noreferrer" className="text-xs text-teal-300 underline">{d.hidden} × {d.inner} · NVFP4</a>
-          </div>
-          <div className={tile}>
-            <p>Receiver</p><div className={field}>Qwen4 35B-A3B</div>
-            <div className="flex gap-3 mt-3 mb-3">{coord(2,'Target layer',40)}{coord(3,'Replace slot',256)}</div>
-            <a href={'https://huggingface.co/'+RECEIVER+'/tree/'+RECEIVER_REV} target="_blank" rel="noreferrer" className="text-xs text-teal-300 underline">2048 × 512 · NVFP4</a>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 flex-wrap text-xs">
-          <span className="text-white">{(3*d.hidden*d.inner/1e6).toFixed(2)}M weights</span><ArrowRight size={16}/>
-          <span className="text-teal-300">3.15M weights</span><span>{source==='qwen4'?'Same size':(d.hidden*d.inner/(2048*512))+'× smaller'}</span>
-          <span>SafeTensors · 4-bit groups of 16</span>
-        </div>
-        {zero ? <ExpertZero {...{source, layer, expert, slot, worker, valid, run, cancel}}/> : <>
+        <div className="grid sm:grid-cols-2 gap-3">{picker(0,source)}{picker(1,target)}</div>
+        {mismatch?<p role="alert" className="text-amber-300">Encoding mismatch. Select two BF16 or two NVFP4 models. Translation keeps the receiver format.</p>:
+          d.inner&&r.inner?<div className="flex items-center gap-3 flex-wrap text-xs">
+            <span>{(3*d.hidden*d.inner/1e6).toFixed(2)}M weights</span><ArrowRight size={16}/>
+            <span className="text-teal-300">{(3*r.hidden*r.inner/1e6).toFixed(2)}M weights</span>
+            <span>{d.inner===r.inner?'Same channel count':d.inner<r.inner?'Expand coupled channels':'Reduce coupled channels'}</span>
+          </div>:<p className="text-xs">The CPU worker checks the selected projections before fitting. Keep the same container and encoding.</p>}
+        {zero ? <ExpertZero source={from} target={to} args={args} {...{layer,expert,targetLayer,slot,valid,run,cancel}} worker={online}/> : <>
         <div className="grid sm:grid-cols-2 gap-3">
           <label>Method<select className={field} value={method} onChange={e=>setMethod(e.target.value)}>
             <option value="auto">Automatic refit</option><option value="learn">Whole-expert learning</option></select></label>
@@ -147,33 +171,33 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
             <option value="reasoning">Reasoning and retry</option><option value="three-d">3D creation code</option></select></label>
         </div>
         <p className="text-xs">{method==='learn'?'Learns a common subspace from all three weight matrices. Add paired traces in the worker for distillation.':'Keeps coupled gate, up and down channels together and matches the receiver’s weight scale.'} The goal labels a future benchmark. It does not establish a specialty.</p>
-        {!valid && <p role="alert" className="text-amber-300">Choose a valid routed layer and slot. Numbering starts at zero. Kimi starts at layer 1.</p>}
-        {worker ? <>
-          <p className="text-xs">Streams {source==='kimi'?'about 116 MiB including shared adapters':source==='inkling'?'about 17 MiB':source==='qwen4'?'about 1.7 MiB':'about 19 MiB'} of donor weights, a Qwen4 slot and Hub metadata. No inference. Downloads expire after 15 minutes.</p>
+        {!valid && !mismatch && <p role="alert" className="text-amber-300">Check both checkpoints, layers and slots. Kimi starts at layer 1.</p>}
+        {online ? <>
+          <p className="text-xs">Streams the selected weights and checkpoint metadata. Downloads expire after 15 minutes.</p>
           <button className={primary+" mr-2"} disabled={!valid} onClick={()=>run('Streaming, fitting and checking the patch…',translate)}>Translate expert</button>
         </> : <div className={tile}>
           <h3 className="text-white font-medium">Create with the local worker</h3>
-          <p className="my-2 text-xs">Run from the WeightLab repository with Python 3.11+ and NumPy. Open the resulting candidate.moepatch below.</p>
+          <p className="my-2 text-xs">Run from the WeightLab repository with Python 3.11+ and NumPy. Use the apply command below to save a separate copy.</p>
           {valid && <code className="block text-xs text-teal-200 break-all">{command}</code>}
         </div>}
-        <SimulationPanel job="" busy={!!busy}/>
+        {target==='qwen4'&&<SimulationPanel job="" busy={!!busy}/>}
         <button className={secondary} onClick={()=>input.current?.click()}>Open .moepatch</button>
         <input hidden ref={input} type="file" accept=".moepatch" onChange={e=>{
           const selected=e.target.files?.[0];e.target.value='';
           if(selected) void run('Checking patch…', async()=>setPatch(await readExpertPatch(selected)));
         }}/>
         </>}
-      </fieldset> : rec && <div className="space-y-4">
+      </fieldset> : <div className="space-y-4">
         <div className="rounded-xl bg-teal-950 p-4 text-teal-200">
-          <strong>Qwen4 · Layer {patch.report.target.layer} · Slot {patch.report.target.slot}</strong>
-          <p className="text-xs mt-1">{patch.report.source.repo} · L{patch.report.source.layer} / E{patch.report.source.slot} · {patch.report.method==='learn'?'Whole-expert learning':'Automatic refit'}</p>
+          <strong>{patch.report.target.repo||patch.report.target.profile} · Layer {patch.report.target.layer} · Slot {patch.report.target.slot}</strong>
+          <p className="text-xs mt-1">{patch.report.source.repo||patch.report.source.profile} · L{patch.report.source.layer} / E{patch.report.source.slot} · {patch.report.method==='learn'?'Whole-expert learning':'Automatic refit'}</p>
         </div>
         <Distribution patch={patch}/>
-        <SimulationPanel job={job} layer={patch.report.target.layer} busy={!!busy}/>
+        {rec&&<SimulationPanel job={job} layer={patch.report.target.layer} busy={!!busy}/>}
         <p className="text-xs">Packing error measures how much the refitted weights changed when encoded. {patch.report.calibrated?'This run used paired activation traces.':'No paired activation traces were used.'} No skill gain is verified.</p>
         {job && <div className="flex flex-wrap gap-2">{['candidate.moepatch','report.json','source.moex'].map(f=>
           <a key={f} className={secondary} href={job+f} download><ArrowDownToLine size={15}/>{f}</a>)}</div>}
-        <div className={tile}>
+        {rec?<div className={tile}>
           <h3 className="text-white font-medium">Save a separate shard</h3>
           <p className="text-xs mt-2 break-all">{rec.shard} · {mib(rec.size)} · 12 patch tensors checked</p>
           <div className="flex gap-2 mt-3 flex-wrap">{[false,true].map(flag=>
@@ -184,7 +208,11 @@ export default function ExpertTranslation({onClose}:{onClose:()=>void}) {
             if(selected) void run('Checking the shard…',()=>apply(selected));
           }}/>
           {saved && <p role="status" className="mt-3 text-teal-200">{saved}</p>}
-        </div>
+        </div>:<div className={tile}>
+          <strong>Apply with the CPU worker</strong>
+          <p className="my-2 text-xs">Download the patch and use the exact receiver shard. The worker verifies the header and original bytes before writing a new copy.</p>
+          <code className="block text-xs break-all">python -m weightlab_translation apply candidate.moepatch {patch.report.target.shards?.length===1&&/^[a-zA-Z0-9_][\w.-]*$/.test(patch.report.target.shards[0])?patch.report.target.shards[0]:'RECEIVER_FILE'} NEW_COPY</code>
+        </div>}
         <button className={secondary} disabled={!!busy} onClick={()=>{setPatch(undefined);setJob('');setSaved('');setError('');}}>New translation</button>
       </div>}
       {busy && <p className="mt-3 text-teal-200" role="status">{busy}</p>}
