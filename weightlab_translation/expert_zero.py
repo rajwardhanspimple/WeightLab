@@ -13,6 +13,7 @@ from .fit import fit
 from .implant import read_implant, write_implant
 from .probe import probe, read_capture
 from .quant import decode
+from .routed_prefix import TABLES, routed_prefix
 from .selection import hub_bf16, metadata, select
 from .simulation import expert_blocks, expert_stats, forward, replay, stabilize, write_student
 from .storage import canonical, read_expert, require, sha
@@ -20,7 +21,7 @@ from .zero_training import output_metrics, train
 
 
 def requirements(src, t):
-    require(t["profile"] in ("qwen4", "split-swiglu", "gguf-swiglu"), "Unsupported receiver architecture")
+    require(t["profile"] in ("qwen4", "kimi", "deepseek", "inkling", "split-swiglu", "stacked-swiglu", "gguf-swiglu"), "Unsupported receiver architecture")
     require((src["container"], src["encoding"]) == (t["container"], t["encoding"]),
             "Format mismatch. Both container and encoding must match.")
     require(len(metadata(t)["shards"]) == 1, "The receiver expert must fit in one shard")
@@ -53,23 +54,27 @@ def resolve(args):
         else:
             manifest, old, _ = patch(args.baseline)
             t = manifest["target"]
+    elif args.target and args.target.endswith(".moex"):
+        t, old = archive(args.target)
+        require(args.target_layer in (None,t["layer"]) and args.slot in (None,t["slot"]) and not args.target_dir,
+                "Archived target coordinates are fixed")
     else:
         target = args.target or "qwen4"
-        slot = args.slot if args.slot is not None else (174 if target == "qwen4" else 0)
+        slot = args.slot if args.slot is not None else {"qwen4":174, "granite":12}.get(target, 0)
         t, target_file = select(target, args.target_layer or 0, slot, args.target_dir)
     report = requirements(src, t)
+    auto_prefix = args.target in TABLES and t["layer"] == 0 and not args.traces
+    if auto_prefix:
+        report["calibration"] = "automatic routed layer-zero prefixes"
     if not args.check and not args.prepare:
         require(not args.expanded or (t["profile"] == "qwen4" and t["layer"] == 0 and not args.inputs),
                 "Expanded training requires the automatic Qwen4 prefix")
-        if args.compare_refit:
-            require(src["hidden"] >= t["hidden"] and src["inner"] >= t["inner"],
-                    "The fast refit comparison needs a donor at least as wide as the receiver")
         require(1 <= args.steps <= 128, "Choose 1–128 training steps")
         if t["profile"] == "qwen4":
             require(not args.traces, "Use --inputs with a Qwen4 router capture")
             require(t["layer"] == 0 or args.inputs, "Provide --inputs for a deeper Qwen4 layer")
         else:
-            require(args.traces and not args.inputs and not args.tune_router,
+            require((args.traces or auto_prefix) and not args.inputs and not args.tune_router,
                     "Local receivers need paired --traces and a frozen router. Start with --prepare.")
     if not args.check:
         raw = raw or read_expert(src, source_file, hub_base=hub)
@@ -102,6 +107,9 @@ def build(args, folder, report, src, raw, t, old):
         meta, x, gate = read_capture(inputs, manifest)
         split = meta["split"]
         report.update(kind=meta["kind"], captureSha256=sha(canonical(meta)))
+    elif args.target in TABLES and t["layer"] == 0 and not args.traces:
+        x, split, evidence = routed_prefix(args.target,t)
+        report.update(evidence)
     else:
         a, x, split, context = read_traces(args.traces, src, t, report["sourceId"], report["baselineId"])
         paired = (a, context)
@@ -111,7 +119,7 @@ def build(args, folder, report, src, raw, t, old):
     if args.compare_refit:
         # Compare the fast coupled-channel baseline on precisely the same teacher and rows.
         fast, _ = fit(src, raw, t, old, "auto")
-        scores["refit"] = output_metrics(forward(x[split:], decode(t, fast)), expected[split:])
+        scores["refit"] = output_metrics(forward(x[split:], decode(t, fast), t["profile"]), expected[split:])
     student_id = identity(t, packed)
     require(student_id != report["baselineId"], "Training left the expert unchanged")
     report.update(schema="weightlab.expert-zero/1", skill=args.skill, steps=args.steps,
@@ -125,7 +133,7 @@ def build(args, folder, report, src, raw, t, old):
         write_student(folder/"expert-zero.safetensors", t, packed)
     if args.search_blends:
         report["strategy"] = "search"
-    if paired is None:
+    if t["profile"] == "qwen4":
         manifest["candidateId"] = student_id
         sim, accepted, after, y = replay(manifest, old, receiver, base, actual, student, packed,
                                          expected, meta, x, gate, args.tune_router, proposal_outputs=actual, search=args.search_blends)
@@ -153,7 +161,7 @@ def build(args, folder, report, src, raw, t, old):
         if accepted is None:
             blocks.append("no safe training blend")
         else:
-            y = forward(x[split:], decode(t, accepted))
+            y = forward(x[split:], decode(t, accepted), t["profile"])
             report["stabilized"] = expert_stats(base[split:], y, np.ones(len(y), bool))
             blocks.extend(expert_blocks(report["stabilized"]))
             if control:
@@ -194,9 +202,9 @@ def options(argv):
     parser.add_argument("--layer", type=int)
     parser.add_argument("--expert", type=int)
     parser.add_argument("--source-dir", help="Local copy of pinned donor repository")
-    parser.add_argument("--target", help="qwen4 or a local BF16 SafeTensors / stacked GGUF file")
+    parser.add_argument("--target", help="Receiver preset, hf://owner/repo@commit, .moex, local SafeTensors or GGUF")
     parser.add_argument("--target-layer", type=int)
-    parser.add_argument("--slot", type=int, help="Receiver slot (default 174 for Qwen4, otherwise 0)")
+    parser.add_argument("--slot", type=int, help="Receiver slot (defaults to Qwen4 174, Granite 12, otherwise 0)")
     parser.add_argument("--target-dir", help="Local copy of pinned receiver repository")
     parser.add_argument("--baseline", help="Original slot saved in a .moepatch or .moeimplant")
     parser.add_argument("--inputs", help="Reuse a Qwen4 router capture")
@@ -221,14 +229,24 @@ def main():
         if wizard:
             def ask(prompt, default):
                 return input(f"{prompt} [{default}] ").strip() or default
-            print("Expert Zero • CPU training from one donor into Qwen4 layer 0. Downloads real weights.")
-            source = ask("Donor (deepseek, kimi, inkling, qwen4)", "deepseek")
-            require(source in ("deepseek", "kimi", "inkling", "qwen4"), "For other checkpoints use --help")
-            argv = ["--source", source, "--layer", ask("Layer", {"deepseek": "6", "kimi": "1"}.get(source, "0")),
-                    "--expert", ask("Expert", "0"), "--slot", ask("Receiver slot", "174"),
-                    "--out", ask("New output folder", "expert-zero")]
-            if ask("Try a router update? y/n", "n").lower() == "y":
-                argv.append("--tune-router")
+            print("Expert Zero • CPU training between compatible MoE checkpoints.")
+            source = ask("Donor (deepseek, kimi, inkling, qwen4, granite, olmoe or checkpoint)", "deepseek")
+            target = ask("Receiver preset or checkpoint", "qwen4")
+            argv = ["--source", source, "--target", target]
+            if not source.endswith(".moex"):
+                argv += ["--layer", ask("Layer", {"deepseek":"6","kimi":"1"}.get(source,"0")), "--expert", ask("Expert", "0")]
+            layer = "0"
+            if not target.endswith(".moex"):
+                layer = ask("Receiver layer", "1" if target == "kimi" else "0")
+                argv += ["--target-layer", layer, "--slot", ask("Receiver slot", {"qwen4":"174","granite":"12"}.get(target,"0"))]
+            argv += ["--out", ask("New output folder", "expert-zero")]
+            if target == "qwen4":
+                if layer != "0":
+                    argv += ["--inputs", ask("Router capture directory","inputs")]
+                if ask("Try a router update? y/n", "n").lower() == "y":
+                    argv.append("--tune-router")
+            elif target not in TABLES or layer != "0":
+                argv += ["--traces", ask("Paired forward capture directory","traces")]
         args = options(argv)
         result = run(args)
         if wizard:
