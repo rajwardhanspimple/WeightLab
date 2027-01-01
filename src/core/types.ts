@@ -546,6 +546,7 @@ export type EditModeKind =
   | 'moe_edit'
   | 'moe_paste'
   | 'revert_tensor'
+  | 'grad_edit'
   | 'revert_moe_expert';
 
 export type ScaleSearchTier = 'fast' | 'exhaustive';
@@ -587,6 +588,19 @@ export interface PatchRecord {
   /** Optional so whole-tensor composite patches can stay hash-only without materializing multi-GB buffers. */
   afterBytes?: Uint8Array;
   semanticDeps?: string[];
+}
+
+export interface JournalBatchTensorSnapshot {
+  tensorName: string;
+  beforeFloat: Float32Array;
+  afterFloat: Float32Array;
+  beforeRaw: Uint8Array;
+  afterRaw: Uint8Array;
+  beforeHadFloatOverlay: boolean;
+  beforeHadRawOverlay: boolean;
+  affectedCount: number;
+  maxAbsDelta: number;
+  hasNonFinite: boolean;
 }
 
 export interface WeightLocation {
@@ -633,6 +647,9 @@ export interface JournalEntry {
   quantCertificates?: BlockQuantCertificate[];
   quantCertificateSummary?: QuantCertificateSummary;
   patchRecords?: PatchRecord[];
+  batchTensors?: JournalBatchTensorSnapshot[];
+  beforeGradFloat?: Float32Array;
+  afterGradFloat?: Float32Array;
   /** Semantic dependency tags (e.g. `expert:<layer>:<expert>`) cleared by a `revert_moe_expert` entry. */
   revertedSemanticDeps?: string[];
 }
