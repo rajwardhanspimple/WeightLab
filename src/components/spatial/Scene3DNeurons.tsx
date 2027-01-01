@@ -21,7 +21,6 @@ import {
   buildNeuron3DSceneData,
   computeConnectedPath,
   EDGE_KIND_EXCITATORY,
-  EDGE_KIND_INHIBITORY,
   EDGE_KIND_RESIDUAL,
   getNeuronMeta,
   NeuronConnectionFilter,
@@ -54,12 +53,15 @@ interface Scene3DNeuronsProps {
 }
 
 const INSTANCED_SPHERE_THRESHOLD = 8_000;
+const EDGE_NORM_HIST_BINS = 1024;
 
-// Analytical 3D lit-sphere GLSL shader: renders ALL 425,984+ exact neurons in ONE single draw call
-// with crisp spherical shading, directional specular highlight, and zero truncation!
-const EXACT_NEURON_POINT_VERT = `attribute vec3 aColor;attribute float aRadius;uniform float uPixelRatio,uViewportHeight;varying vec3 vColor;varying float vDepth;void main(){vColor=aColor;vec4 m=modelViewMatrix*vec4(position,1.);float d=max(1.2,-m.z);vDepth=d;gl_PointSize=clamp(aRadius*2.*(uViewportHeight*.92/d)*uPixelRatio,1.75*uPixelRatio,24.*uPixelRatio);gl_Position=projectionMatrix*m;}`;
+const EXACT_NEURON_POINT_VERT = `attribute vec3 aC;attribute float aR;attribute float aS;uniform float uPR,uVH,uHT;varying vec3 vC;varying float vD;void main(){vec3 c=aC;float r=aR;if(uHT>.5){if(aS>1.5){c=vec3(1.);r*=3.8;}else if(aS>.5){c=min(vec3(1.),aC*1.3+.14);r*=1.55;}else{c=aC*vec3(.44,.48,.56);r*=.85;}}vC=c;vec4 p=modelViewMatrix*vec4(position,1.);float d=max(1.2,-p.z);vD=d;gl_PointSize=clamp(r*2.*(uVH*.92/d)*uPR,1.75*uPR,24.*uPR);gl_Position=projectionMatrix*p;}`;
 
-const EXACT_NEURON_POINT_FRAG = `uniform float uFogStart,uFogRange;varying vec3 vColor;varying float vDepth;void main(){vec2 p=gl_PointCoord*2.-1.;float r2=dot(p,p);if(r2>1.)discard;vec3 n=vec3(p.x,-p.y,sqrt(max(0.,1.-r2))),k=normalize(vec3(.45,.65,.62)),r=normalize(vec3(-.55,-.25,.78));float df=max(dot(n,k),0.),sp=pow(max(dot(n,normalize(k+vec3(0.,0.,1.))),0.),18.),rm=pow(1.-max(n.z,0.),2.4)*max(dot(n,r),0.);vec3 l=vColor*(.38+df*.76)+vec3(.85,.94,1.)*sp*.34+vec3(.22,.78,.96)*rm*.28;gl_FragColor=vec4(mix(l,vec3(.027,.035,.055),clamp((vDepth-uFogStart)/uFogRange,0.,.42)),1.);}`;
+const SYNAPSE_EDGE_VERT = `attribute vec3 aM;attribute vec2 aE;uniform float uSel,uCut,uStr,uFlt,uAmb,uHi;varying vec3 vC;varying float vA,vL,vN;vec3 ec(float k,float n,float b){return min(vec3(1.),(k>1.5?vec3(.52,.56,.98):k<.5?vec3(.12,.76+n*.18,.86+n*.12):vec3(.94+n*.06,.56-n*.24,.14+n*.24))*b);}void main(){float n=aM.x,k=aM.y;vL=aM.z;bool neg=k>.5&&k<1.5,res=k>1.5;vN=neg?1.:0.;bool vis=false;vec3 c=vec3(0.);float a=0.;if(uSel>=-.5){if(abs(aE.x-uSel)<.5||abs(aE.y-uSel)<.5){vis=true;c=ec(k,n,1.24);a=neg?min(1.,uHi*1.15):uHi;}else if(uFlt<.5&&(n>=uCut||res)){vis=true;c=res?vec3(.32,.36,.68):vec3(.14,.2,.3);a=neg?min(1.,uAmb*1.25):uAmb;}}else if(n>=uCut||res){if(n>=uStr||res){vis=true;c=ec(k,n,res?.92:1.05);a=neg?min(1.,uHi*1.15):uHi;}else if(uFlt<1.5){vis=true;c=ec(k,n,.72);a=neg?min(1.,uAmb*1.25):uAmb;}}vC=c;vA=a;gl_Position=vis?projectionMatrix*modelViewMatrix*vec4(position,1.):vec4(2.,2.,2.,1.);}`;
+
+const SYNAPSE_EDGE_FRAG = `uniform float uD,uTD;varying vec3 vC;varying float vA,vL,vN;void main(){if(vA<=.001||(vN>.5&&mod(vL,uTD)>uD))discard;gl_FragColor=vec4(vC,vA);}`;
+
+const EXACT_NEURON_POINT_FRAG = `uniform float uFS,uFR;varying vec3 vC;varying float vD;void main(){vec2 p=gl_PointCoord*2.-1.;float r2=dot(p,p);if(r2>1.)discard;vec3 n=vec3(p.x,-p.y,sqrt(max(0.,1.-r2))),kd=normalize(vec3(.45,.65,.62)),rd=normalize(vec3(-.55,-.25,.78));float d=max(dot(n,kd),0.),sp=pow(max(dot(n,normalize(kd+vec3(0.,0.,1.))),0.),18.),rm=pow(1.-max(n.z,0.),2.4)*max(dot(n,rd),0.);vec3 lit=vC*(.38+d*.76)+vec3(.85,.94,1.)*sp*.34+vec3(.22,.78,.96)*rm*.28;gl_FragColor=vec4(mix(lit,vec3(.027,.035,.055),clamp((vD-uFS)/uFR,0.,.42)),1.);}`;
 
 function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
   try {
@@ -88,45 +90,28 @@ function getCameraForNeurons(
   modelShape: Model3DShape = 'stack',
 ): { pos: [number, number, number]; target: [number, number, number] } {
   const spanY = Math.max(12, bounds.maxY - bounds.minY);
-  const centerY = (bounds.minY + bounds.maxY) * 0.5;
+  const cy = (bounds.minY + bounds.maxY) * 0.5;
 
   if (modelShape !== 'stack') {
     const rad = Math.max(10.5, bounds.radius);
-    if (modelShape === 'sphere' || modelShape === 'torus') {
-      const dist = rad * 2.48;
-      if (preset === 'top') return { pos: [0.01, centerY + dist * 1.15, 0.01], target: [0, centerY, 0] };
-      if (preset === 'side') return { pos: [0, centerY + rad * 0.2, dist * 1.1], target: [0, centerY, 0] };
-      return {
-        pos: [dist * 0.68, centerY + dist * 0.45, dist * 0.84],
-        target: [0, centerY, 0],
-      };
-    }
-    const dist = Math.max(rad * 2.25, spanY * 1.24);
-    if (preset === 'top') return { pos: [0.01, centerY + dist * 1.38, 0.01], target: [0, centerY, 0] };
-    if (preset === 'side') return { pos: [0, centerY + 1.0, dist * 1.15], target: [0, centerY, 0] };
-    return {
-      pos: [dist * 0.72, centerY + dist * 0.34, dist * 0.94],
-      target: [0, centerY, 0],
-    };
+    const round = modelShape === 'sphere' || modelShape === 'torus';
+    const dist = round ? rad * 2.48 : Math.max(rad * 2.25, spanY * 1.24);
+    const pos: [number, number, number] =
+      preset === 'top'
+        ? [0.01, cy + dist * (round ? 1.15 : 1.38), 0.01]
+        : preset === 'side'
+          ? [0, cy + (round ? rad * 0.2 : 1.0), dist * (round ? 1.1 : 1.15)]
+          : [dist * (round ? 0.68 : 0.72), cy + dist * (round ? 0.45 : 0.34), dist * (round ? 0.84 : 0.94)];
+    return { pos, target: [0, cy, 0] };
   }
 
-  const tallScale = layoutMode === 'exploded' ? Math.max(1.0, spanY / 21.0) : Math.max(1.0, spanY / 15.5);
-
-  if (preset === 'top') {
-    return { pos: [0.01, bounds.maxY + 22 * tallScale, 0.01], target: [-0.4, centerY, 0] };
-  }
-  if (preset === 'side') {
-    return { pos: [-0.4, centerY + 1.2, 26.5 * tallScale], target: [-0.4, centerY, 0] };
-  }
-  if (layoutMode === 'exploded') {
-    return {
-      pos: [17.5 * tallScale, centerY + 11.2 * tallScale, 24.0 * tallScale],
-      target: [-0.5, centerY, 0],
-    };
-  }
+  const exploded = layoutMode === 'exploded';
+  const s = Math.max(1.0, spanY / (exploded ? 21.0 : 15.5));
+  if (preset === 'top') return { pos: [0.01, bounds.maxY + 22 * s, 0.01], target: [-0.4, cy, 0] };
+  if (preset === 'side') return { pos: [-0.4, cy + 1.2, 26.5 * s], target: [-0.4, cy, 0] };
   return {
-    pos: [16.2 * tallScale, centerY + 7.8 * tallScale, 22.0 * tallScale],
-    target: [-0.5, centerY, 0],
+    pos: [(exploded ? 17.5 : 16.2) * s, cy + (exploded ? 11.2 : 7.8) * s, (exploded ? 24.0 : 22.0) * s],
+    target: [-0.5, cy, 0],
   };
 }
 
@@ -199,6 +184,10 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
   useEffect(()=>{if(synapseScopeOverride!=="exact-all")setSynapsePage(0);setSelectedAxis(prev=>prev&&(prev.tensorName!==selectedTensorName||prev.outerIndex!==selectedOuterIndex)?null:prev);},[selectedOuterIndex,selectedTensorName]);
   useEffect(()=>{if(synapseScopeOverride==="exact-neuron")setSynapsePage(0);},[selectedAxis,synapseScopeOverride]);
 
+  // Only pass selectedAxis into structural sceneData when in 'exact-neuron' scope so clicks
+  // in exact-all / exact-layer / exact-matrix never rebuild sceneData.
+  const focusedAxisForScene = synapseScopeOverride === 'exact-neuron' ? selectedAxis : null;
+
   // Build deterministic 100%-exact 3D neuron & zero-truncation synapse dataset
   const sceneData = useMemo(
     () =>
@@ -208,8 +197,10 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         modelShape,
         synapseScope: synapseScopeOverride,
         synapsePage,
-        focusedAxis:selectedAxis,selectedOuterIndex,
-        getResolvedRawBytes,getResolvedDtype,
+        focusedAxis: focusedAxisForScene,
+        selectedOuterIndex,
+        getResolvedRawBytes,
+        getResolvedDtype,
         selectedTensorName,
         modifiedTensorNames,
         colormap,
@@ -221,7 +212,10 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       modelShape,
       synapseScopeOverride,
       synapsePage,
-      selectedAxis,selectedOuterIndex,getResolvedRawBytes,getResolvedDtype,
+      focusedAxisForScene,
+      selectedOuterIndex,
+      getResolvedRawBytes,
+      getResolvedDtype,
       selectedTensorName,
       modifiedTensorNames,
       colormap,
@@ -255,9 +249,15 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     rootGroup: THREE.Group;
+    pulseGroup: THREE.Group;
     labelAtlas: SharedLabelAtlas;
     neuronMesh: THREE.InstancedMesh | null;
     neuronPoints: THREE.Points | null;
+    synapseLines: THREE.LineSegments | null;
+    normSuffixCounts: Uint32Array;
+    residualEdgeCount: number;
+    prevHighlightedNeuronIds: number[];
+    instancedMeshHasTrace: boolean;
     pulseMesh: THREE.InstancedMesh | null;
     pulseEdgeIndices: Int32Array;
     selectionRing: THREE.Mesh;
@@ -369,6 +369,9 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
+
+    const pulseGroup = new THREE.Group();
+    scene.add(pulseGroup);
 
     const ringGeo = new THREE.TorusGeometry(0.42, 0.045, 12, 32);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -555,9 +558,7 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       const pts = threeRef.current?.neuronPoints;
       if (pts) {
         const mat = pts.material as THREE.ShaderMaterial;
-        if (mat.uniforms?.uViewportHeight) {
-          mat.uniforms.uViewportHeight.value = h;
-        }
+        if (mat.uniforms?.uVH) mat.uniforms.uVH.value = h;
       }
       requestRender();
     });
@@ -573,9 +574,15 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       camera,
       controls,
       rootGroup,
+      pulseGroup,
       labelAtlas,
       neuronMesh: null,
       neuronPoints: null,
+      synapseLines: null,
+      normSuffixCounts: new Uint32Array(EDGE_NORM_HIST_BINS + 1),
+      residualEdgeCount: 0,
+      prevHighlightedNeuronIds: [],
+      instancedMeshHasTrace: false,
       pulseMesh: null,
       pulseEdgeIndices: new Int32Array(0),
       selectionRing,
@@ -602,6 +609,20 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       while (rootGroup.children.length > 0) {
         const child = rootGroup.children[0];
         rootGroup.remove(child);
+        child.traverse((obj) => {
+          const meshLike = obj as THREE.Mesh;
+          if (meshLike.geometry) meshLike.geometry.dispose();
+          const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(mat)) {
+            mat.forEach((m) => m.dispose());
+          } else if (mat) {
+            mat.dispose();
+          }
+        });
+      }
+      while (pulseGroup.children.length > 0) {
+        const child = pulseGroup.children[0];
+        pulseGroup.remove(child);
         child.traverse((obj) => {
           const meshLike = obj as THREE.Mesh;
           if (meshLike.geometry) meshLike.geometry.dispose();
@@ -642,7 +663,8 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     state.requestRender();
   }, [model.id, layoutMode, modelShape, sceneData.sceneBounds.layerCount]);
 
-  // Populate 100%-exact 3D neurons, zero-truncation synapses, decks, and labels
+  // 1. Structural WebGL geometry sync: mounts persistent neurons, GPU-filtered synapse segments, decks, and labels.
+  // Runs ONLY when structural sceneData, layoutMode, or modelShape changes (never on clicks, filters, or pulse toggles).
   useEffect(() => {
     const state = threeRef.current;
     if (!state) return;
@@ -653,25 +675,21 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       rootGroup.remove(child);
       child.traverse((obj) => {
         const meshLike = obj as THREE.Mesh;
-        if (meshLike.geometry) meshLike.geometry.dispose();
-        const mat = meshLike.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) {
-          mat.forEach((m) => {
-            const withMap = m as THREE.SpriteMaterial;
-            if (withMap.map) withMap.map.dispose();
-            m.dispose();
-          });
-        } else if (mat) {
-          const withMap = mat as THREE.SpriteMaterial;
-          if (withMap.map) withMap.map.dispose();
-          mat.dispose();
+        meshLike.geometry?.dispose();
+        const mats = Array.isArray(meshLike.material) ? meshLike.material : meshLike.material ? [meshLike.material] : [];
+        for (const m of mats) {
+          (m as THREE.SpriteMaterial).map?.dispose();
+          m.dispose();
         }
       });
     }
     state.neuronMesh = null;
     state.neuronPoints = null;
-    state.pulseMesh = null;
-    state.pulseEdgeIndices = new Int32Array(0);
+    state.synapseLines = null;
+    state.prevHighlightedNeuronIds = [];
+    state.instancedMeshHasTrace = false;
+    state.normSuffixCounts = new Uint32Array(EDGE_NORM_HIST_BINS + 1);
+    state.residualEdgeCount = 0;
 
     const {
       neuronCount,
@@ -694,115 +712,30 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       return;
     }
 
-    const hasTrace = pathTrace !== null;
-
-    // ---- 1. Dual-Engine 100%-Exact 3D Neuron Renderer ----
+    // ---- 1. Dual-Engine 100%-Exact 3D Neuron Renderer (persistent base meshes) ----
     if (neuronCount <= INSTANCED_SPHERE_THRESHOLD) {
-      // Crisp PBR InstancedMesh spheres for <= 8,000 exact neurons (e.g. MicroLlama-4L: 1,728 exact neurons)
       const sphereGeo = new THREE.IcosahedronGeometry(1, state.isSoftwareWebGL ? 1 : 2);
-      const sphereMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.28,
-        metalness: 0.34,
-      });
+      const sphereMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.34 });
       const neuronMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, neuronCount);
-      const dummy = new THREE.Object3D();
-      const color = new THREE.Color();
-
-      for (let i = 0; i < neuronCount; i++) {
-        const p3 = i * 3;
-        let scale = neuronRadii[i];
-        let r = neuronColors[p3];
-        let g = neuronColors[p3 + 1];
-        let b = neuronColors[p3 + 2];
-
-        if (hasTrace) {
-          if (i === pathTrace.selectedId) {
-            scale *= 1.9;
-            r = 1.0;
-            g = 1.0;
-            b = 1.0;
-          } else if (pathTrace.directNeuronIds.has(i)) {
-            scale *= 1.32;
-            r = Math.min(1, r * 1.22 + 0.08);
-            g = Math.min(1, g * 1.22 + 0.08);
-            b = Math.min(1, b * 1.22 + 0.08);
-          } else if (pathTrace.cascadeNeuronIds.has(i)) {
-            scale *= 1.04;
-            r *= 0.85;
-            g *= 0.85;
-            b *= 0.85;
-          } else {
-            scale *= 0.72;
-            r *= 0.2;
-            g *= 0.22;
-            b *= 0.26;
-          }
-        }
-
-        dummy.position.set(neuronPositions[p3], neuronPositions[p3 + 1], neuronPositions[p3 + 2]);
-        dummy.scale.setScalar(scale);
-        dummy.updateMatrix();
-        neuronMesh.setMatrixAt(i, dummy.matrix);
-        color.setRGB(r, g, b);
-        neuronMesh.setColorAt(i, color);
-      }
-      neuronMesh.instanceMatrix.needsUpdate = true;
-      if (neuronMesh.instanceColor) neuronMesh.instanceColor.needsUpdate = true;
-      neuronMesh.computeBoundingSphere();
+      neuronMesh.frustumCulled = false;
       rootGroup.add(neuronMesh);
       state.neuronMesh = neuronMesh;
+      state.instancedMeshHasTrace = true; // triggers initial base matrix/color fill in styling effect
     } else {
-      // Custom Analytical 3D Lit-Sphere GLSL Shader: ALL 425,984+ exact neurons in ONE single draw call!
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(neuronPositions, 3));
-
-      let renderColors = neuronColors;
-      let renderRadii = neuronRadii;
-
-      if (hasTrace) {
-        renderColors = new Float32Array(neuronCount * 3);
-        renderRadii = new Float32Array(neuronCount);
-        for (let i = 0; i < neuronCount; i++) {
-          const p3 = i * 3;
-          let r = neuronColors[p3];
-          let g = neuronColors[p3 + 1];
-          let b = neuronColors[p3 + 2];
-          let rad = neuronRadii[i];
-
-          if (i === pathTrace.selectedId) {
-            r = 1.0;
-            g = 1.0;
-            b = 1.0;
-            rad *= 3.8;
-          } else if (pathTrace.directNeuronIds.has(i)) {
-            r = Math.min(1, r * 1.3 + 0.14);
-            g = Math.min(1, g * 1.3 + 0.14);
-            b = Math.min(1, b * 1.3 + 0.14);
-            rad *= 1.55;
-          } else {
-            r *= 0.44;
-            g *= 0.48;
-            b *= 0.56;
-            rad *= 0.85;
-          }
-          renderColors[p3] = r;
-          renderColors[p3 + 1] = g;
-          renderColors[p3 + 2] = b;
-          renderRadii[i] = rad;
-        }
-      }
-
-      geo.setAttribute('aColor', new THREE.BufferAttribute(renderColors, 3));
-      geo.setAttribute('aRadius', new THREE.BufferAttribute(renderRadii, 1));
+      geo.setAttribute('aC', new THREE.BufferAttribute(neuronColors, 3));
+      geo.setAttribute('aR', new THREE.BufferAttribute(neuronRadii, 1));
+      geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(neuronCount), 1));
 
       const maxExtent = Math.max(24, sceneData.sceneBounds.maxY - sceneData.sceneBounds.minY, sceneData.sceneBounds.radius * 2.4);
       const ptsMat = new THREE.ShaderMaterial({
         uniforms: {
-          uPixelRatio: { value: state.renderer.getPixelRatio() },
-          uViewportHeight: { value: containerRef.current?.clientHeight || 700 },
-          uFogStart: { value: maxExtent * 0.9 },
-          uFogRange: { value: maxExtent * 2.8 },
+          uPR: { value: state.renderer.getPixelRatio() },
+          uVH: { value: containerRef.current?.clientHeight || 700 },
+          uHT: { value: 0.0 },
+          uFS: { value: maxExtent * 0.9 },
+          uFR: { value: maxExtent * 2.8 },
         },
         vertexShader: EXACT_NEURON_POINT_VERT,
         fragmentShader: EXACT_NEURON_POINT_FRAG,
@@ -817,193 +750,68 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
       state.neuronPoints = pts;
     }
 
-    // Position selection halo
-    if (selectedNode) {
-      selectionRing.visible = true;
-      selectionRing.position.set(...selectedNode.position);
-      const ringScale = Math.max(0.7, selectedNode.radius * (neuronCount > INSTANCED_SPHERE_THRESHOLD ? 11.0 : 4.8));
-      selectionRing.scale.setScalar(ringScale);
-    } else {
-      selectionRing.visible = false;
-    }
+    // ---- 2. Persistent GPU-Filtered Synapse LineSegments (single structural build, zero computeLineDistances) ----
+    if (edgeCount > 0) {
+      const edgePositions = new Float32Array(edgeCount * 6);
+      const edgeMeta = new Float32Array(edgeCount * 6);
+      const edgeEndpoints = new Float32Array(edgeCount * 4);
+      const suffixCounts = new Uint32Array(EDGE_NORM_HIST_BINS + 1);
+      let residualCount = 0;
 
-    // ---- 2. Zero-Truncation Exact Synapses (Flat Pre-Sized Typed Arrays, Density-Calibrated NormalBlending) ----
-    const effectiveCutoff = connFilter === 'strongest' ? Math.max(weightCutoff, 0.36) : weightCutoff;
+      for (let i = 0; i < edgeCount; i++) {
+        const f = edgeFrom[i], t = edgeTo[i], f3 = f * 3, t3 = t * 3, p6 = i * 6, e4 = i * 4;
+        const ax = neuronPositions[f3], ay = neuronPositions[f3 + 1], az = neuronPositions[f3 + 2];
+        const bx = neuronPositions[t3], by = neuronPositions[t3 + 1], bz = neuronPositions[t3 + 2];
+        edgePositions[p6] = ax; edgePositions[p6 + 1] = ay; edgePositions[p6 + 2] = az;
+        edgePositions[p6 + 3] = bx; edgePositions[p6 + 4] = by; edgePositions[p6 + 5] = bz;
 
-    // Pass A: exact count for ambient & highlight buffers split by sign (solid nonnegative vs dashed negative)
-    let ambientSolidCount = 0;
-    let ambientDashedCount = 0;
-    let highlightSolidCount = 0;
-    let highlightDashedCount = 0;
+        const norm = edgeAbsNorm[i], kind = edgeKind[i];
+        edgeMeta[p6] = norm; edgeMeta[p6 + 1] = kind; edgeMeta[p6 + 2] = 0;
+        edgeMeta[p6 + 3] = norm; edgeMeta[p6 + 4] = kind; edgeMeta[p6 + 5] = Math.hypot(bx - ax, by - ay, bz - az);
 
-    for (let i = 0; i < edgeCount; i++) {
-      const kind = edgeKind[i];
-      const norm = edgeAbsNorm[i];
-      const isNeg = kind === EDGE_KIND_INHIBITORY;
-      if (hasTrace) {
-        if (pathTrace.directEdgeIndices.has(i)) {
-          if (isNeg) highlightDashedCount++;
-          else highlightSolidCount++;
-        } else if (pathTrace.cascadeEdgeIndices.has(i)) {
-          if (isNeg) ambientDashedCount++;
-          else ambientSolidCount++;
-        } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
-          if (isNeg) ambientDashedCount++;
-          else ambientSolidCount++;
-        }
-      } else {
-        if (norm < effectiveCutoff && kind !== EDGE_KIND_RESIDUAL) continue;
-        const isStrong = norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL;
-        if (isStrong) {
-          if (isNeg) highlightDashedCount++;
-          else highlightSolidCount++;
-        } else if (connFilter !== 'strongest') {
-          if (isNeg) ambientDashedCount++;
-          else ambientSolidCount++;
-        }
+        edgeEndpoints[e4] = edgeEndpoints[e4 + 2] = f;
+        edgeEndpoints[e4 + 1] = edgeEndpoints[e4 + 3] = t;
+
+        if (kind === EDGE_KIND_RESIDUAL) residualCount++;
+        else suffixCounts[Math.min(EDGE_NORM_HIST_BINS, Math.max(0, Math.floor(norm * EDGE_NORM_HIST_BINS)))]++;
       }
+      for (let b = EDGE_NORM_HIST_BINS - 1; b >= 0; b--) suffixCounts[b] += suffixCounts[b + 1];
+      state.normSuffixCounts = suffixCounts;
+      state.residualEdgeCount = residualCount;
+
+      const negDash = VISUAL_ENCODING_TOKENS.negative_edge.dashArray;
+      const dashSize = (negDash[0] ?? 6) * 0.08;
+      const gapSize = (negDash[1] ?? 4) * 0.08;
+
+      const edgeGeo = new THREE.BufferGeometry();
+      edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePositions, 3));
+      edgeGeo.setAttribute('aM', new THREE.BufferAttribute(edgeMeta, 3));
+      edgeGeo.setAttribute('aE', new THREE.BufferAttribute(edgeEndpoints, 2));
+
+      const edgeMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uSel: { value: -1.0 },
+          uCut: { value: 0.0 },
+          uStr: { value: 0.42 },
+          uFlt: { value: 0.0 },
+          uAmb: { value: 0.14 },
+          uHi: { value: 0.34 },
+          uD: { value: dashSize },
+          uTD: { value: dashSize + gapSize },
+        },
+        vertexShader: SYNAPSE_EDGE_VERT,
+        fragmentShader: SYNAPSE_EDGE_FRAG,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.NormalBlending,
+      });
+
+      const synapseLines = new THREE.LineSegments(edgeGeo, edgeMat);
+      synapseLines.frustumCulled = false;
+      rootGroup.add(synapseLines);
+      state.synapseLines = synapseLines;
     }
-
-    const ambientCount = ambientSolidCount + ambientDashedCount;
-    const highlightCount = highlightSolidCount + highlightDashedCount;
-
-    const ambientSolidPos = new Float32Array(ambientSolidCount * 6);
-    const ambientSolidCol = new Float32Array(ambientSolidCount * 6);
-    const ambientDashedPos = new Float32Array(ambientDashedCount * 6);
-    const ambientDashedCol = new Float32Array(ambientDashedCount * 6);
-    const highlightSolidPos = new Float32Array(highlightSolidCount * 6);
-    const highlightSolidCol = new Float32Array(highlightSolidCount * 6);
-    const highlightDashedPos = new Float32Array(highlightDashedCount * 6);
-    const highlightDashedCol = new Float32Array(highlightDashedCount * 6);
-
-    const pulseCap = 220;
-    const pulseIndicesTmp = new Int32Array(pulseCap);
-    let pulseCollected = 0;
-    const pulseStride = Math.max(1, Math.floor(Math.max(1, highlightCount) / pulseCap));
-
-    let aSolidCursor = 0;
-    let aDashedCursor = 0;
-    let hSolidCursor = 0;
-    let hDashedCursor = 0;
-    let hSeen = 0;
-
-    const writeSegment = (
-      posArr: Float32Array,
-      colArr: Float32Array,
-      cursor: number,
-      f3: number,
-      t3: number,
-      rgb: [number, number, number],
-    ) => {
-      posArr[cursor] = neuronPositions[f3];
-      posArr[cursor + 1] = neuronPositions[f3 + 1];
-      posArr[cursor + 2] = neuronPositions[f3 + 2];
-      posArr[cursor + 3] = neuronPositions[t3];
-      posArr[cursor + 4] = neuronPositions[t3 + 1];
-      posArr[cursor + 5] = neuronPositions[t3 + 2];
-      colArr[cursor] = colArr[cursor + 3] = rgb[0];
-      colArr[cursor + 1] = colArr[cursor + 4] = rgb[1];
-      colArr[cursor + 2] = colArr[cursor + 5] = rgb[2];
-      return cursor + 6;
-    };
-
-    for (let i = 0; i < edgeCount; i++) {
-      const kind = edgeKind[i];
-      const norm = edgeAbsNorm[i];
-      const isNeg = kind === EDGE_KIND_INHIBITORY;
-      let isHighlight = false;
-      let rgb: [number, number, number] | null = null;
-
-      if (hasTrace) {
-        if (pathTrace.directEdgeIndices.has(i)) {
-          isHighlight = true;
-          rgb = getEdgeColorComponents(kind, norm, 1.24);
-        } else if (pathTrace.cascadeEdgeIndices.has(i)) {
-          rgb = getEdgeColorComponents(kind, norm, 0.78);
-        } else if (connFilter === 'all' && (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL)) {
-          rgb = kind === EDGE_KIND_RESIDUAL ? [0.32, 0.36, 0.68] : [0.14, 0.2, 0.3];
-        }
-      } else if (norm >= effectiveCutoff || kind === EDGE_KIND_RESIDUAL) {
-        if (norm >= Math.max(0.42, effectiveCutoff + 0.16) || kind === EDGE_KIND_RESIDUAL) {
-          isHighlight = true;
-          rgb = getEdgeColorComponents(kind, norm, kind === EDGE_KIND_RESIDUAL ? 0.92 : 1.05);
-        } else if (connFilter !== 'strongest') {
-          rgb = getEdgeColorComponents(kind, norm, 0.72);
-        }
-      }
-
-      if (!rgb) continue;
-      const f3 = edgeFrom[i] * 3;
-      const t3 = edgeTo[i] * 3;
-      if (isHighlight) {
-        if (isNeg) hDashedCursor = writeSegment(highlightDashedPos, highlightDashedCol, hDashedCursor, f3, t3, rgb);
-        else hSolidCursor = writeSegment(highlightSolidPos, highlightSolidCol, hSolidCursor, f3, t3, rgb);
-        if (hSeen % pulseStride === 0 && pulseCollected < pulseCap) pulseIndicesTmp[pulseCollected++] = i;
-        hSeen++;
-      } else if (isNeg) {
-        aDashedCursor = writeSegment(ambientDashedPos, ambientDashedCol, aDashedCursor, f3, t3, rgb);
-      } else {
-        aSolidCursor = writeSegment(ambientSolidPos, ambientSolidCol, aSolidCursor, f3, t3, rgb);
-      }
-    }
-
-    const negDash = VISUAL_ENCODING_TOKENS.negative_edge.dashArray;
-    const dashSize = (negDash[0] ?? 6) * 0.08;
-    const gapSize = (negDash[1] ?? 4) * 0.08;
-
-    // Density-calibrated NormalBlending opacity prevents solid-white washout even with 176,320+ exact synapses!
-    const ambientOpacity = hasTrace
-      ? ambientCount > 50_000
-        ? 0.025
-        : ambientCount > 10_000
-          ? 0.055
-          : connFilter === 'selected'
-            ? 0.32
-            : 0.12
-      : ambientCount > 80_000
-        ? 0.032
-        : ambientCount > 20_000
-          ? 0.065
-          : 0.14;
-
-    const addLineBatch = (
-      count: number,
-      pos: Float32Array,
-      col: Float32Array,
-      opacity: number,
-      dashed: boolean,
-    ) => {
-      if (count <= 0) return;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const mat = dashed
-        ? new THREE.LineDashedMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, dashSize, gapSize })
-        : new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false });
-      const segs = new THREE.LineSegments(geo, mat);
-      if (dashed) segs.computeLineDistances();
-      rootGroup.add(segs);
-    };
-
-    addLineBatch(ambientSolidCount, ambientSolidPos, ambientSolidCol, ambientOpacity, false);
-    addLineBatch(ambientDashedCount, ambientDashedPos, ambientDashedCol, Math.min(1, ambientOpacity * 1.25), true);
-
-    const highlightOpacity = hasTrace
-      ? highlightCount > 6_000
-        ? 0.18
-        : highlightCount > 1_200
-          ? 0.36
-          : highlightCount > 250
-            ? 0.62
-            : 0.92
-      : highlightCount > 60_000
-        ? 0.075
-        : highlightCount > 15_000
-          ? 0.15
-          : 0.34;
-
-    addLineBatch(highlightSolidCount, highlightSolidPos, highlightSolidCol, highlightOpacity, false);
-    addLineBatch(highlightDashedCount, highlightDashedPos, highlightDashedCol, Math.min(1, highlightOpacity * 1.15), true);
 
     // ---- 3. Batched Horizontal Layer Decks (1 merged LineSegments + 1 InstancedMesh = <= 2 draw calls) ----
     if (decks.length > 0) {
@@ -1045,8 +853,242 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
     }));
     labelAtlas.setLabels(labelItems, NEURON_LABEL_THEME);
 
-    // ---- 5. Signal Pulse Particles InstancedMesh (only when Pulse toggle is ON) ----
-    if (pulseActive && pulseCollected > 0) {
+    state.requestRender();
+  }, [sceneData, layoutMode, modelShape]);
+
+  // 2. Selection & filter styling sync: updates neuron highlight state and edge shader uniforms in place.
+  // Preserves neuronPoints, neuronMesh, synapseLines, decks, and 640x112 label sprites with zero rootGroup teardown.
+  useEffect(() => {
+    const state = threeRef.current;
+    if (!state) return;
+    const { selectionRing } = state;
+    const { neuronCount, neuronPositions, neuronColors, neuronRadii } = sceneData;
+
+    if (neuronCount === 0) {
+      selectionRing.visible = false;
+      state.requestRender();
+      return;
+    }
+
+    const hasTrace = pathTrace !== null;
+
+    // A. Update selection halo transform
+    if (selectedNode) {
+      selectionRing.visible = true;
+      selectionRing.position.set(...selectedNode.position);
+      const ringScale = Math.max(0.7, selectedNode.radius * (neuronCount > INSTANCED_SPHERE_THRESHOLD ? 11.0 : 4.8));
+      selectionRing.scale.setScalar(ringScale);
+    } else {
+      selectionRing.visible = false;
+    }
+
+    // B. Update neuron selection highlighting in place (GPU attribute/uniform for point clouds, in-place matrix/color for InstancedMesh)
+    if (state.neuronPoints) {
+      const ptsMat = state.neuronPoints.material as THREE.ShaderMaterial;
+      const selectAttr = state.neuronPoints.geometry.getAttribute('aS') as THREE.BufferAttribute | undefined;
+      if (selectAttr) {
+        const arr = selectAttr.array as Float32Array;
+        const touched: number[] = [];
+
+        for (let i = 0; i < state.prevHighlightedNeuronIds.length; i++) {
+          const id = state.prevHighlightedNeuronIds[i];
+          if (id >= 0 && id < arr.length) {
+            arr[id] = 0;
+            touched.push(id);
+          }
+        }
+        const nextHighlighted: number[] = [];
+        if (hasTrace) {
+          for (const id of pathTrace.directNeuronIds) {
+            if (id >= 0 && id < arr.length) {
+              arr[id] = id === pathTrace.selectedId ? 2 : 1;
+              nextHighlighted.push(id);
+              touched.push(id);
+            }
+          }
+        }
+        state.prevHighlightedNeuronIds = nextHighlighted;
+
+        if (touched.length > 0) {
+          touched.sort((a, b) => a - b);
+          selectAttr.clearUpdateRanges();
+          let rangeStart = touched[0];
+          let rangeEnd = touched[0];
+          for (let i = 1; i < touched.length; i++) {
+            const v = touched[i];
+            if (v <= rangeEnd + 1) {
+              if (v > rangeEnd) rangeEnd = v;
+            } else {
+              selectAttr.addUpdateRange(rangeStart, rangeEnd - rangeStart + 1);
+              rangeStart = v;
+              rangeEnd = v;
+            }
+          }
+          selectAttr.addUpdateRange(rangeStart, rangeEnd - rangeStart + 1);
+          selectAttr.needsUpdate = true;
+        }
+      }
+      if (ptsMat.uniforms?.uHT) ptsMat.uniforms.uHT.value = hasTrace ? 1.0 : 0.0;
+    } else if (state.neuronMesh && (hasTrace || state.instancedMeshHasTrace)) {
+      const neuronMesh = state.neuronMesh;
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+      for (let i = 0; i < neuronCount; i++) {
+        const p3 = i * 3;
+        let scale = neuronRadii[i];
+        let r = neuronColors[p3];
+        let g = neuronColors[p3 + 1];
+        let b = neuronColors[p3 + 2];
+
+        if (hasTrace) {
+          if (i === pathTrace.selectedId) {
+            scale *= 1.9;
+            r = 1.0;
+            g = 1.0;
+            b = 1.0;
+          } else if (pathTrace.directNeuronIds.has(i)) {
+            scale *= 1.32;
+            r = Math.min(1, r * 1.22 + 0.08);
+            g = Math.min(1, g * 1.22 + 0.08);
+            b = Math.min(1, b * 1.22 + 0.08);
+          } else if (pathTrace.cascadeNeuronIds.has(i)) {
+            scale *= 1.04;
+            r *= 0.85;
+            g *= 0.85;
+            b *= 0.85;
+          } else {
+            scale *= 0.72;
+            r *= 0.2;
+            g *= 0.22;
+            b *= 0.26;
+          }
+        }
+
+        dummy.position.set(neuronPositions[p3], neuronPositions[p3 + 1], neuronPositions[p3 + 2]);
+        dummy.scale.setScalar(scale);
+        dummy.updateMatrix();
+        neuronMesh.setMatrixAt(i, dummy.matrix);
+        color.setRGB(r, g, b);
+        neuronMesh.setColorAt(i, color);
+      }
+      neuronMesh.instanceMatrix.needsUpdate = true;
+      if (neuronMesh.instanceColor) neuronMesh.instanceColor.needsUpdate = true;
+      state.instancedMeshHasTrace = hasTrace;
+    }
+
+    // C. Update GPU synapse edge shader uniforms in O(1) using precomputed norm histogram
+    if (state.synapseLines) {
+      const edgeMat = state.synapseLines.material as THREE.ShaderMaterial;
+      const effectiveCutoff = connFilter === 'strongest' ? Math.max(weightCutoff, 0.36) : weightCutoff;
+      const strongThreshold = Math.max(0.42, effectiveCutoff + 0.16);
+      const countAtOrAbove = (threshold: number): number => {
+        const bin = Math.min(EDGE_NORM_HIST_BINS, Math.max(0, Math.ceil(threshold * EDGE_NORM_HIST_BINS)));
+        return state.normSuffixCounts[bin] + state.residualEdgeCount;
+      };
+
+      let highlightCount = 0;
+      let ambientCount = 0;
+      if (hasTrace) {
+        highlightCount = pathTrace.directEdgeIndices.size;
+        ambientCount = connFilter === 'all' ? Math.max(0, countAtOrAbove(effectiveCutoff) - highlightCount) : 0;
+      } else {
+        highlightCount = countAtOrAbove(strongThreshold);
+        ambientCount = connFilter === 'strongest' ? 0 : Math.max(0, countAtOrAbove(effectiveCutoff) - highlightCount);
+      }
+
+      const ambientOpacity = hasTrace
+        ? ambientCount > 50_000
+          ? 0.025
+          : ambientCount > 10_000
+            ? 0.055
+            : connFilter === 'selected'
+              ? 0.32
+              : 0.12
+        : ambientCount > 80_000
+          ? 0.032
+          : ambientCount > 20_000
+            ? 0.065
+            : 0.14;
+
+      const highlightOpacity = hasTrace
+        ? highlightCount > 6_000
+          ? 0.18
+          : highlightCount > 1_200
+            ? 0.36
+            : highlightCount > 250
+              ? 0.62
+              : 0.92
+        : highlightCount > 60_000
+          ? 0.075
+          : highlightCount > 15_000
+            ? 0.15
+            : 0.34;
+
+      const u = edgeMat.uniforms;
+      u.uSel.value = hasTrace ? pathTrace.selectedId : -1.0;
+      u.uCut.value = effectiveCutoff;
+      u.uStr.value = strongThreshold;
+      u.uFlt.value = connFilter === 'all' ? 0.0 : connFilter === 'selected' ? 1.0 : 2.0;
+      u.uAmb.value = ambientOpacity;
+      u.uHi.value = highlightOpacity;
+    }
+
+    state.requestRender();
+  }, [sceneData, pathTrace, selectedNode, connFilter, weightCutoff]);
+
+  // 3. Signal Pulse Particles sync (independent of rootGroup so toggling pulses never disposes neurons, edges, decks, or labels)
+  useEffect(() => {
+    const state = threeRef.current;
+    if (!state) return;
+    const { pulseGroup } = state;
+
+    if (state.pulseMesh) {
+      pulseGroup.remove(state.pulseMesh);
+      state.pulseMesh.geometry.dispose();
+      (state.pulseMesh.material as THREE.Material).dispose();
+      state.pulseMesh = null;
+    }
+    state.pulseEdgeIndices = new Int32Array(0);
+
+    if (!pulseActive || sceneData.edgeCount === 0) {
+      state.requestRender();
+      return;
+    }
+
+    const pulseCap = 220;
+    const pulseIndicesTmp = new Int32Array(pulseCap);
+    let pulseCollected = 0;
+    const { edgeCount, edgeAbsNorm, edgeKind } = sceneData;
+
+    if (pathTrace !== null) {
+      const totalDirect = pathTrace.directEdgeIndices.size;
+      const stride = Math.max(1, Math.floor(Math.max(1, totalDirect) / pulseCap));
+      let seen = 0;
+      for (const eIdx of pathTrace.directEdgeIndices) {
+        if (seen % stride === 0 && pulseCollected < pulseCap) {
+          pulseIndicesTmp[pulseCollected++] = eIdx;
+        }
+        seen++;
+      }
+    } else {
+      const effectiveCutoff = connFilter === 'strongest' ? Math.max(weightCutoff, 0.36) : weightCutoff;
+      const strongThreshold = Math.max(0.42, effectiveCutoff + 0.16);
+      const bin = Math.min(EDGE_NORM_HIST_BINS, Math.max(0, Math.ceil(strongThreshold * EDGE_NORM_HIST_BINS)));
+      const estHighlight = state.normSuffixCounts[bin] + state.residualEdgeCount;
+      const stride = Math.max(1, Math.floor(Math.max(1, estHighlight) / pulseCap));
+      let seen = 0;
+      for (let i = 0; i < edgeCount && pulseCollected < pulseCap; i++) {
+        const kind = edgeKind[i];
+        if (edgeAbsNorm[i] >= strongThreshold || kind === EDGE_KIND_RESIDUAL) {
+          if (seen % stride === 0) {
+            pulseIndicesTmp[pulseCollected++] = i;
+          }
+          seen++;
+        }
+      }
+    }
+
+    if (pulseCollected > 0) {
       const pGeo = new THREE.SphereGeometry(0.085, 8, 6);
       const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const pMesh = new THREE.InstancedMesh(pGeo, pMat, pulseCollected);
@@ -1059,13 +1101,13 @@ export const Scene3DNeurons: React.FC<Scene3DNeuronsProps> = ({
         pMesh.setColorAt(i, pCol);
       }
       if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true;
-      rootGroup.add(pMesh);
+      pulseGroup.add(pMesh);
       state.pulseMesh = pMesh;
       state.pulseEdgeIndices = chosen;
     }
 
     state.requestRender();
-  }, [sceneData, pathTrace, selectedNode, connFilter, weightCutoff, layoutMode, modelShape, pulseActive]);
+  }, [pulseActive, sceneData, pathTrace, connFilter, weightCutoff]);
 
   // Software-WebGL-safe Signal Pulse animation loop (runs ONLY while Pulse toggle is ON)
   useEffect(() => {

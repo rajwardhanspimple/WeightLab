@@ -44,6 +44,12 @@ export default defineConfig(() => {
               {name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20},
               {name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10},
               {name: 'moeEngine', test: /src[\\/]engines[\\/]moe[\\/]moeEngine\./, priority: 8},
+              {
+                name: 'scene3d-lenses',
+                test: /src[\\/]components[\\/]spatial[\\/]Scene3D(Neurons|TensorEditor|Heightmap)\.tsx|src[\\/]core[\\/]visualization[\\/](neuron|tensorEditor)3DLayout\.ts/,
+                includeDependenciesRecursively: false,
+                priority: 5,
+              },
               {name: 'moe-analysis', test: /src[\\/]engines[\\/](experts|moe)[\\/](expertEvaluator|moeHealthEngine|expertStrategy|expertProfile|hopeSolver|byotTelemetry)\./, priority: 5},
             ],
           },
