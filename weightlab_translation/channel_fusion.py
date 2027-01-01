@@ -5,9 +5,9 @@ from .fit import features, ridge
 from .quant import decode, encode
 
 
-def rank_channels(weights, inputs, routed):
+def rank_channels(weights, inputs, routed, profile="qwen4"):
     """Energy of each hidden neuron's contribution, balancing general and routed examples."""
-    hidden = features(inputs, weights, "qwen4")
+    hidden = features(inputs, weights, profile)
     energy = np.mean(hidden**2, axis=0) + np.mean(hidden[routed]**2, axis=0)
     return np.argsort(energy*np.sum(weights["down"]**2, axis=0), kind="stable")
 
@@ -56,20 +56,26 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
     width = target["inner"]
     if width < 8 or len(inputs) < 128 or routed.sum() < 32:
         return
-    low = rank_channels(receiver, inputs, routed)
-    high = rank_channels(student, inputs, routed)[::-1]
+    low = rank_channels(receiver, inputs, routed, target["profile"])
+    high = rank_channels(student, inputs, routed, target["profile"])[::-1]
     # Reserve room for quantization and unseen traffic above the 0.70 RMS floor.
     scale = min(.74, max(.73, incumbent["rmsRatio"]))
     drift = min(.61, incumbent["relativeDrift"])-.042
     if drift <= 0:
         return
-    for size in (width//8, width//4):
+    sizes = [width//8, width//4]
+    # Only try wider transfers with substantial routed evidence and sparse dispatch.
+    if target.get("profile") == "qwen4" and routed.sum() >= 64 and routed.mean() < .5:
+        sizes.extend((3*width//8, width//2))
+    for size in sizes:
         dst, src = low[:size], high[:size]
         mixed = {k:v.copy() for k,v in receiver.items()}
         for key in ("gate", "up"):
             mixed[key][dst] = student[key][src]
         # Use the receiver's codebook and scales before solving the two heads.
-        hidden = features(inputs, decode(target, encode(target, original, mixed)), "qwen4")
+        front = ("gate", "up")
+        preview = encode(target, original, mixed, roles=front)
+        hidden = features(inputs, decode(target, preview, roles=front), target["profile"])
         left = mixed["down"]
         left[:, dst] = 0
         right = np.zeros_like(left)
@@ -77,13 +83,17 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
         left += ridge(hidden, base-hidden@left.T, damping=.06).T
         right += ridge(hidden, teacher-hidden@right.T, damping=.06).T
         active = hidden[routed]
-        params = bounded_mix(base[routed], active@left.T, active@right.T, scale, drift)
+        # Wider replacements remove more of the original response. Reserve
+        # another three points of drift and two points of RMS at half width.
+        extra = max(0., 4*size/width-1)
+        params = bounded_mix(base[routed], active@left.T, active@right.T,
+                             scale + .02*extra, drift - .03*extra)
         if params is None:
             continue
         share, gain = params
         mixed["down"] = np.float32(gain)*((1-share)*left+share*right)
-        packed = encode(target, original, mixed)
-        actual = hidden @ decode(target, packed)["down"].T
+        packed = encode(target, preview, mixed, roles=("down",))
+        actual = hidden @ decode(target, packed, roles=("down",))["down"].T
         yield packed, actual, dict(channels=size, blend=size/width, donorShare=share,
                                     gain=gain, correction=1., selected=False)
 
@@ -95,7 +105,7 @@ def compare_control(control, inputs, teacher, baseline, output, mask, target):
     if not control:
         return None
     weights = decode(target, control["packed"])
-    prior = features(inputs, weights, "qwen4") @ weights["down"].T
+    prior = features(inputs, weights, target["profile"]) @ weights["down"].T
     def measures(y):
         result = dict(error=relative(y, teacher))
         if mask.any():
