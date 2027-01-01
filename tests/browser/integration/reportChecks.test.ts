@@ -55,3 +55,25 @@ test('full-model reports preserve regression flags and cannot issue a model scor
     assert.throws(()=>readFullTrial({...trial,...edit} as typeof trial));
   }
 });
+
+test('matching Qwen4 donor initialization and wider channel mixes must agree with training',async()=>{
+  const {default:r}=await import('../../../src/data/expert-zero/anchored.json',{with:{type:'json'}});
+  assert.equal(readExpertReport(r).channelComparison?.channels,192);
+  const wrong=structuredClone(r);
+  wrong.projections.down.anchor.keptSeed=!wrong.projections.down.anchor.keptSeed;
+  assert.throws(()=>readExpertReport(wrong));
+  const blend=structuredClone(r);
+  blend.blends.find(b=>b.channels===256)!.channels=257;
+  assert.throws(()=>readExpertReport(blend));
+});
+
+test('paired dense trials require a common baseline, consistent flags and verified restoration',async()=>{
+  const {readFullTrial}=await import('../../../src/engines/experts/reportChecks');
+  const {default:r}=await import('../../../src/data/placement.json',{with:{type:'json'}});
+  const c=r.fixedControl;
+  assert.equal(readFullTrial(r).fixedControl?.restored,true);
+  for(const edit of [{restored:false},{blocks:[]},{meanTV:-1},{topChanges:65},{p95TV:2},
+      {energyShare:0},{before:{...c.before,brier:.2}},{generationStats:r.generationStats.slice().reverse()}])
+    assert.throws(()=>readFullTrial({...r,fixedControl:{...c,...edit}}));
+  assert.throws(()=>readFullTrial({...r,fixedControl:undefined}));
+});
