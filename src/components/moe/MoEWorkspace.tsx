@@ -298,6 +298,14 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     executeMoeExpertStrategy,
     compareMoeExpertProfiles,
     findBestProfileDonorSlot,
+    byotTelemetry,
+    byotReport,
+    loadByotBundleFiles,
+    clearByotTelemetry,
+    evalReceipt,
+    evalReceiptFileName,
+    loadEvalReceiptFile,
+    clearEvalReceipt,
     moexSessionVault,
     extractMoeExpertsToMoex,
     importLocalMoexFile,
@@ -381,9 +389,23 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
   const [routerCalMaxMass, setRouterCalMaxMass] = useState<string>('');
   const [lastRouterCalReceipt, setLastRouterCalReceipt] = useState<CrossArchRouterCalibrationReceipt | null>(null);
 
+  const resolveInlinePairedActivations = (
+    telemetry: typeof store.byotTelemetry,
+    layerIndex: number,
+  ): ByotPairedActivations | null => {
+    if (!telemetry?.pairedActivations) return null;
+    if (Array.isArray(telemetry.pairedActivations)) {
+      const match = telemetry.pairedActivations.find(
+        (entry) => entry.layerIndex === layerIndex && Array.isArray(entry.samples) && entry.samples.length > 0,
+      );
+      return match && match.samples ? { tensorName: match.tensorName, samples: match.samples } : null;
+    }
+    return telemetry.pairedActivations;
+  };
+
   const effectiveTargetActivations = useMemo(() => {
     if (routerCalTargetAct) return routerCalTargetAct;
-    const storePaired = store.byotTelemetry?.pairedActivations;
+    const storePaired = resolveInlinePairedActivations(store.byotTelemetry, selectedLayer);
     if (storePaired) {
       return {
         activations: storePaired,
@@ -392,7 +414,7 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
       };
     }
     return null;
-  }, [routerCalTargetAct, store.byotTelemetry]);
+  }, [routerCalTargetAct, store.byotTelemetry, selectedLayer]);
 
   const handleLoadRouterCalByotFile = async (
     e: ChangeEvent<HTMLInputElement>,
@@ -405,21 +427,23 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
     try {
       const [text, byotMod] = await Promise.all([file.text(), loadByotTelemetry()]);
       const parsed = byotMod.parseByotTelemetry(JSON.parse(text));
-      if (!parsed.pairedActivations) {
+      const targetLayerIndex = role === 'target' ? selectedLayer : donorLayerIdx;
+      const paired = resolveInlinePairedActivations(parsed, targetLayerIndex);
+      if (!paired) {
         setRouterCalError(
-          `${file.name} does not contain a pairedActivations payload (needed for authentic router calibration).`,
+          `${file.name} does not contain inline pairedActivations samples for layer ${targetLayerIndex} (needed for authentic router calibration).`,
         );
         return;
       }
       if (role === 'target') {
         setRouterCalTargetAct({
-          activations: parsed.pairedActivations,
-          provenance: parsed.source?.trim() || parsed.pairedActivations.tensorName,
+          activations: paired,
+          provenance: parsed.source?.trim() || paired.tensorName,
           fileName: file.name,
         });
       } else {
         setRouterCalDonorAct({
-          activations: parsed.pairedActivations,
+          activations: paired,
           fileName: file.name,
         });
       }
@@ -2363,6 +2387,15 @@ export function MoEWorkspace({ store, onOpenExport, onOpenTensorInStudio }: MoEW
               selectedExpert={selectedExpert}
               editRevision={journal.length + hydrationRevision}
               isReadOnly={Boolean(model?.isReadOnly)}
+              modelFileName={model?.fileName}
+              byotTelemetry={byotTelemetry}
+              byotReport={byotReport}
+              evalReceipt={evalReceipt}
+              evalReceiptFileName={evalReceiptFileName}
+              onImportByotBundle={loadByotBundleFiles}
+              onClearByotTelemetry={clearByotTelemetry}
+              onImportEvalReceipt={loadEvalReceiptFile}
+              onClearEvalReceipt={clearEvalReceipt}
               onSelectExpert={handleSelectExpert}
               evaluateMoeLayerKL={evaluateMoeLayerKL}
               evaluateMoeCrossLayerKLTrend={evaluateMoeCrossLayerKLTrend}

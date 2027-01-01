@@ -2998,8 +2998,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 9201,
-        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
+        "size": 9248,
+        "sha": "b4ccc66d3446187c3089fcf8a48dee9aa117314d"
       }
     },
     {
@@ -3059,12 +3059,12 @@
       "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
       "mode": "100644",
       "size": 5063,
-      "decision": "preserve-exact",
+      "decision": "modified-from-baseline",
       "current": {
         "path": "studio-native/src/catalog/evidence-core.inc",
         "mode": "100644",
-        "size": 5063,
-        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8"
+        "size": 8036,
+        "sha": "897d08800e6520bcd1e7ed80c75ca4717ba08c5b"
       }
     },
     {
@@ -3072,12 +3072,12 @@
       "sha": "9b24b1f2a53758f7401813a0b9e967c5ed5c898b",
       "mode": "100644",
       "size": 5849,
-      "decision": "rebase-native-includes",
+      "decision": "modified-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/evidence-tests.inc",
         "mode": "100644",
-        "size": 5860,
-        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b"
+        "size": 7939,
+        "sha": "9a02ee88b812cafef072418a5493c00ccdb181b4"
       }
     },
     {
@@ -3085,12 +3085,12 @@
       "sha": "3546e22bfaff1fe4f677f95a1893eba91e44ba3d",
       "mode": "100644",
       "size": 7759,
-      "decision": "rebase-native-includes",
+      "decision": "modified-accepted-native",
       "current": {
         "path": "studio-native/src/views/catalog/evidence-view.inc",
         "mode": "100644",
-        "size": 7770,
-        "sha": "d9cf6cb800a797832588cc336495503dad36609e"
+        "size": 8350,
+        "sha": "e9de002625ffd2437132b9c77f3a0ee866c00b38"
       }
     },
     {
@@ -3557,8 +3557,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 82114,
-        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8"
+        "size": 82317,
+        "sha": "c6723cbe94cf0eb5527f1745056406d8d989deb3"
       }
     },
     {
@@ -6399,8 +6399,8 @@
       "current": {
         "path": "studio-native/src/core.hpp",
         "mode": "100644",
-        "size": 9201,
-        "sha": "80b987a5fd7e68c63c2ea06d68758065f0291ea1"
+        "size": 9248,
+        "sha": "b4ccc66d3446187c3089fcf8a48dee9aa117314d"
       }
     },
     {
@@ -6460,12 +6460,12 @@
       "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8",
       "mode": "100644",
       "size": 5063,
-      "decision": "exact-accepted-native",
+      "decision": "modified-accepted-native",
       "current": {
         "path": "studio-native/src/catalog/evidence-core.inc",
         "mode": "100644",
-        "size": 5063,
-        "sha": "9bc7009ca8990c211a5974380cb0cff11aa5fea8"
+        "size": 8036,
+        "sha": "897d08800e6520bcd1e7ed80c75ca4717ba08c5b"
       }
     },
     {
@@ -6473,12 +6473,12 @@
       "sha": "9b24b1f2a53758f7401813a0b9e967c5ed5c898b",
       "mode": "100644",
       "size": 5849,
-      "decision": "rebase-native-includes",
+      "decision": "modified-accepted-native",
       "current": {
         "path": "studio-native/src/checks/catalog/evidence-tests.inc",
         "mode": "100644",
-        "size": 5860,
-        "sha": "63d02753a90aa4d0398c7352a1ed3cb55055f84b"
+        "size": 7939,
+        "sha": "9a02ee88b812cafef072418a5493c00ccdb181b4"
       }
     },
     {
@@ -6486,12 +6486,12 @@
       "sha": "3546e22bfaff1fe4f677f95a1893eba91e44ba3d",
       "mode": "100644",
       "size": 7759,
-      "decision": "rebase-native-includes",
+      "decision": "modified-accepted-native",
       "current": {
         "path": "studio-native/src/views/catalog/evidence-view.inc",
         "mode": "100644",
-        "size": 7770,
-        "sha": "d9cf6cb800a797832588cc336495503dad36609e"
+        "size": 8350,
+        "sha": "e9de002625ffd2437132b9c77f3a0ee866c00b38"
       }
     },
     {
@@ -7244,8 +7244,8 @@
       "current": {
         "path": "studio-native/src/main.cpp",
         "mode": "100644",
-        "size": 82114,
-        "sha": "23bce0f10933d399d03c9cd86bcd8ae85e4629d8"
+        "size": 82317,
+        "sha": "c6723cbe94cf0eb5527f1745056406d8d989deb3"
       }
     },
     {
@@ -12016,8 +12016,8 @@
         {
           "path": "scripts/check-bundle.mjs",
           "mode": "100644",
-          "size": 5909,
-          "sha": "44a227518c577bd4d7f8168af84b6a1282b965e7"
+          "size": 6026,
+          "sha": "c682103a59290127bb9e281697fe383bb95e8995"
         }
       ]
     },
@@ -12271,8 +12271,8 @@
         {
           "path": "src/components/moe/MoEExpertEvaluatorPanel.tsx",
           "mode": "100644",
-          "size": 72130,
-          "sha": "890acaf28014e562c6b7b6a5c6cd1182b31bbac0"
+          "size": 80399,
+          "sha": "7ce67cc66a8f3c39ae1c75b16a7f29604a4a216b"
         }
       ]
     },
@@ -12322,8 +12322,8 @@
         {
           "path": "src/components/moe/MoEWorkspace.tsx",
           "mode": "100644",
-          "size": 127599,
-          "sha": "2874fe5400be58d1af954fd79def8b0312d5e424"
+          "size": 128967,
+          "sha": "242e0da6bb095126a526e77b446307f5117f7d17"
         }
       ]
     },
@@ -12543,8 +12543,8 @@
         {
           "path": "src/engines/experts/byotTelemetry.ts",
           "mode": "100644",
-          "size": 26427,
-          "sha": "bf84fae461ffb44210129275d37470add33ef431"
+          "size": 57065,
+          "sha": "61cecbc32f3cd517a447b3d376d965b1fc0fb730"
         }
       ]
     },
@@ -12628,8 +12628,8 @@
         {
           "path": "tests/browser/experts/expertEvaluator.test.ts",
           "mode": "100644",
-          "size": 28030,
-          "sha": "2d050bce6cee34054a89785d1bad353a4537ba78"
+          "size": 38359,
+          "sha": "3292fc435e7e34c42820839e1f47929bd6613fd8"
         }
       ]
     },
@@ -12645,8 +12645,8 @@
         {
           "path": "src/engines/experts/expertEvaluator.ts",
           "mode": "100644",
-          "size": 100811,
-          "sha": "866252ac3557fbd38e108ac2d3c6a121fb1d055d"
+          "size": 125516,
+          "sha": "b9c24fe297af64f7eb704eab19d315ad3300e931"
         }
       ]
     },
@@ -12713,8 +12713,8 @@
         {
           "path": "tests/browser/experts/expertStrategy.test.ts",
           "mode": "100644",
-          "size": 7147,
-          "sha": "824c10ca41c5a2612f8ffb6e0f128409357a5b68"
+          "size": 7181,
+          "sha": "3c3d77af2431c0a77ef8db95ce8f91860266989b"
         }
       ]
     },
@@ -12730,8 +12730,8 @@
         {
           "path": "src/engines/experts/expertStrategy.ts",
           "mode": "100644",
-          "size": 37294,
-          "sha": "7aadfcdc154a7e45d93421e6540802117ae9ac3c"
+          "size": 47212,
+          "sha": "9c243fdd4c4f30ad1674bb75d6edc6caa1641d48"
         }
       ]
     },
@@ -12883,8 +12883,8 @@
         {
           "path": "src/engines/quantization/localHessianQuant.ts",
           "mode": "100644",
-          "size": 17784,
-          "sha": "b87b6c8ad5e668ca549a48c6c0afabecce785cfa"
+          "size": 17920,
+          "sha": "91caaf776b54ddf8ddf14beb94de1711de1b8aa4"
         }
       ]
     },
@@ -13070,8 +13070,8 @@
         {
           "path": "tests/browser/experts/phase0-evaluator.test.ts",
           "mode": "100644",
-          "size": 11604,
-          "sha": "10f339e68c5390ea0529b78e0010f2b08724025d"
+          "size": 11706,
+          "sha": "850444e23672cd3c3811338fcd4c6c7b3fe4e3fd"
         }
       ]
     },
@@ -13172,8 +13172,8 @@
         {
           "path": "tests/browser/experts/phase1-evidence.test.ts",
           "mode": "100644",
-          "size": 6302,
-          "sha": "1791230eaf8473a77bed3efa73d4acb5fbbd91c7"
+          "size": 6336,
+          "sha": "6552368632665cf0d372982da396e467e8233f14"
         }
       ]
     },
@@ -13308,8 +13308,8 @@
         {
           "path": "tests/browser/experts/phase3-byot.test.ts",
           "mode": "100644",
-          "size": 13906,
-          "sha": "4e34c6b2ca0290123b7aeab512569426e85c6cdd"
+          "size": 14188,
+          "sha": "488d4afeb07bfbc67a3a2ba4cd8316c841a45f2c"
         }
       ]
     },
@@ -13512,8 +13512,8 @@
         {
           "path": "tests/browser/integration/remediation.test.ts",
           "mode": "100644",
-          "size": 43426,
-          "sha": "0b7e2353161b75cd4f1bc42a8ad3d8b338588bbc"
+          "size": 43494,
+          "sha": "e2829118abd4a323ed3ac737cba692acc5fcde13"
         }
       ]
     },
@@ -13716,8 +13716,8 @@
         {
           "path": "src/state/useWeightLabStore.ts",
           "mode": "100644",
-          "size": 178131,
-          "sha": "2e3ce0e208f3dfe6ce289ba054cec0adf39934ba"
+          "size": 181861,
+          "sha": "1ffb81515cd0cfe29b827a570b01ff7b7ca32cee"
         }
       ]
     },
@@ -14070,8 +14070,8 @@
     {
       "path": "src/components/experts/ExpertEvidenceWorkspace.tsx",
       "mode": "100644",
-      "size": 10898,
-      "sha": "5b1c3becd490e4dd694dc7fc70e8c2415dcf3d9f"
+      "size": 24286,
+      "sha": "344d3516ee7429d3aa69b2c746051488b52288c6"
     },
     {
       "path": "src/components/experts/MoexContractReference.tsx",
@@ -14868,8 +14868,8 @@
     {
       "path": "tests/browser/moe/routerCalibration.test.ts",
       "mode": "100644",
-      "size": 40273,
-      "sha": "c059a3ce85e0fd1d728786ed1d4b8b64375b5fc0"
+      "size": 40351,
+      "sha": "abf5e7e73985252e8a89981723135da6c8237d1f"
     },
     {
       "path": ".github/workflows/release-freshness.yml",
@@ -15554,6 +15554,41 @@
       "mode": "100644",
       "size": 3449,
       "sha": "e875d27d2a6db3bf87a0b194e8aa28fe1d41bb6b"
+    },
+    {
+      "path": "schemas/byot-v2.schema.json",
+      "mode": "100644",
+      "size": 7159,
+      "sha": "167bcc9589650f537ea42e3976905f3b6410452c",
+      "note": "Authentic evaluation sidecar and BYOT v2 protocol (PR #141)"
+    },
+    {
+      "path": "scripts/eval-sidecar.py",
+      "mode": "100644",
+      "size": 45948,
+      "sha": "1758a33f3404a666c87192cc77758e885b3ad192",
+      "note": "Authentic evaluation sidecar and BYOT v2 protocol (PR #141)"
+    },
+    {
+      "path": "src/engines/experts/evalReceipt.ts",
+      "mode": "100644",
+      "size": 27558,
+      "sha": "178f8e2bf5299b84b8c14a7165c5eea374088f45",
+      "note": "Authentic evaluation sidecar and BYOT v2 protocol (PR #141)"
+    },
+    {
+      "path": "tests/browser/experts/authenticEvalSidecar.test.ts",
+      "mode": "100644",
+      "size": 53869,
+      "sha": "3aac86a3f950047c11a72310b907b565ebb21eaf",
+      "note": "Authentic evaluation sidecar and BYOT v2 protocol (PR #141)"
+    },
+    {
+      "path": "tests/browser/experts/byotTelemetry.test.ts",
+      "mode": "100644",
+      "size": 6428,
+      "sha": "4ad5608a36db8e350f26b4dd2b00e8d0795b665d",
+      "note": "Authentic evaluation sidecar and BYOT v2 protocol (PR #141)"
     }
   ],
   "note": "Git blob hash and file mode exact, with current verified modifications explicitly recorded. This self-referential mapping file is included in tracked census but not self-hashed. All original snapshots remain exact; native accepted only updated ledger. No new weights or credentials. Rows without current use the same path, mode, size and SHA as their exact original; changed rows record current explicitly. Post-integration #84 corrects only browser stored physical graph scope and declared ONNX branch layout; prior accepted original source files and exact native files remain unchanged. #85 corrects exact framed GGUF and ONNX metadata, typed integer write validation, failed-Verify save guard and the false canonical invalid-NaN-to-integer assertion; independent original archive unchanged. #87 retains separate physical source scopes and every grid member, removes invented glyph coverage or execution geometry, and verifies owned raw/decoded prefixes; archived originals unchanged. Historical-browser documentation reorganization: 15 promoted historical Markdown bodies are unchanged (only five provenance-banner link paths each rebased), inactive metadata.json is byte-identical at the historical destination, all 16 mapped active target paths and 4 older overlap target path strings updated, two raw document import paths and the historical architecture report test path updated. Original older/uploaded snapshot trees, baseline/native source/storage/operation files, current runtime logic and guards remain unchanged. Added current docs index, historical folder index and contributor quickstart. Adaptation of separately reviewed #100 documentation onto accepted #98 only: #99 compact-navigation UI is not included. Hosted current-head acceptance and live GUI verification remain separate. Current-tree archival retirement after integration: precisely 217 uploaded snapshot files, one notebook and two unused root static assets (220 exact historical identities, 15,015,148B) retired, not history rewritten. Original source rows and overlap evidence remain; current uploaded-runtime targets still cover all99. Two old research documentation links are rebased only to the exact notebook archive provenance, with original source identity and exact link-only change verified. Current-vs-retired full-history proof now required; no model writer/validator/export change, no public release or privacy clearance. Read-only expert evidence explorer: five added source/test/docs paths, narrow metadata navigation, historical Kimi literal contrast label erratum (original accepted native blob and untouched numeric QA retained), current README/index updates. No historical retirement, model/operation/engine changes. Metadata-only MOEX representation reference: four added display/policy/test/guide paths and six updated source/doc/map paths; six documented existing versions with separate archive/identity/provenance/behavior/rights evidence boundaries, all existing retired and original identities unchanged. No new MOEX format or operation authority.",

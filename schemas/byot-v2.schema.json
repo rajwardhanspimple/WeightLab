@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://weightlab.local/schemas/byot-v2.schema.json",
+  "title": "WeightLab BYOT v2 Multi-Layer Telemetry Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "kind", "provenance"],
+  "properties": {
+    "version": { "const": 2 },
+    "kind": { "const": "weightlab-byot" },
+    "source": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checkpoint", "dataset"],
+      "properties": {
+        "checkpoint": { "$ref": "#/$defs/checkpointProvenance" },
+        "baselineCheckpoint": { "$ref": "#/$defs/checkpointProvenance" },
+        "dataset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["datasetId", "inputSha256"],
+          "properties": {
+            "datasetId": { "type": "string", "minLength": 1 },
+            "inputSha256": { "$ref": "#/$defs/sha256" },
+            "tokenCount": { "type": "integer", "minimum": 1 },
+            "sampleCount": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "runtime": { "type": "string", "minLength": 1 }
+      }
+    },
+    "hopeF": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layerIndex", "expertCount", "matrix"],
+        "properties": {
+          "layerIndex": { "type": "integer", "minimum": 0 },
+          "expertCount": { "type": "integer", "minimum": 2, "maximum": 1024 },
+          "matrix": { "type": "array", "items": { "type": "number" } }
+        }
+      }
+    },
+    "reapSaliency": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layerIndex", "expertCount", "scores"],
+        "properties": {
+          "layerIndex": { "type": "integer", "minimum": 0 },
+          "expertCount": { "type": "integer", "minimum": 1, "maximum": 1024 },
+          "scores": { "type": "array", "items": { "type": "number", "minimum": 0 } },
+          "routedCounts": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "imatrices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tensorName", "channelSumsSq"],
+        "properties": {
+          "tensorName": { "type": "string", "minLength": 1 },
+          "channelSumsSq": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } }
+        }
+      }
+    },
+    "localHessianBlocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tensorName", "blockSize", "blocks"],
+        "properties": {
+          "tensorName": { "type": "string", "minLength": 1 },
+          "blockSize": { "type": "integer", "minimum": 1, "maximum": 1024 },
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "array", "items": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "pairedActivations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["layerIndex", "tensorName"],
+        "properties": {
+          "layerIndex": { "type": "integer", "minimum": 0 },
+          "tensorName": { "type": "string", "minLength": 1 },
+          "expertIndex": { "type": "integer", "minimum": 0 },
+          "samples": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+          },
+          "baselineSamples": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "array", "minItems": 1, "items": { "type": "number" } }
+          },
+          "blobRef": { "$ref": "#/$defs/binaryBlobRef" },
+          "baselineBlobRef": { "$ref": "#/$defs/binaryBlobRef" },
+          "expertMetrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expertIndex",
+                "routedTokens",
+                "meanOutputRms",
+                "baseOutputRms",
+                "cosineSimilarity",
+                "klForward",
+                "klReverse",
+                "jsDivergence"
+              ],
+              "properties": {
+                "expertIndex": { "type": "integer", "minimum": 0 },
+                "routedTokens": { "type": "integer", "minimum": 0 },
+                "meanOutputRms": { "type": "number", "minimum": 0 },
+                "baseOutputRms": { "type": "number", "minimum": 0 },
+                "cosineSimilarity": { "type": "number", "minimum": -1, "maximum": 1 },
+                "klForward": { "type": "number", "minimum": 0 },
+                "klReverse": { "type": "number", "minimum": 0 },
+                "jsDivergence": { "type": "number", "minimum": 0 },
+                "baseHist": { "type": "array", "items": { "type": "number", "minimum": 0 } },
+                "expertHist": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sidecarFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "kind", "byteLength", "sha256"],
+        "properties": {
+          "file": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["f32le", "f64le", "safetensors"] },
+          "byteLength": { "type": "integer", "minimum": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "checkpointProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configSha256", "shardHashes"],
+      "properties": {
+        "checkpointId": { "type": "string", "minLength": 1 },
+        "configSha256": { "$ref": "#/$defs/sha256" },
+        "shardIndexSha256": { "$ref": "#/$defs/sha256" },
+        "shardHashes": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "binaryBlobRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "file", "byteOffset", "byteLength", "shape", "sha256"],
+      "properties": {
+        "kind": { "enum": ["f32le", "f64le", "safetensors"] },
+        "file": { "type": "string", "minLength": 1 },
+        "tensorName": { "type": "string", "minLength": 1 },
+        "byteOffset": { "type": "integer", "minimum": 0 },
+        "byteLength": { "type": "integer", "minimum": 1 },
+        "shape": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}

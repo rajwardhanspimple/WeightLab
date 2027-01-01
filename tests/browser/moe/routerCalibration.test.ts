@@ -359,6 +359,9 @@ test('transplantCrossArchExpert with authentic BYOT activations calibrates MoE->
     },
   });
 
+  assert.equal(byotTarget.version, 1);
+  assert.equal(byotDonor.version, 1);
+
   const beforeRouterSlice = await readExpertProjectionBytes(targetLayer, 'router', 3);
   assert.ok(beforeRouterSlice);
   const beforeSha = await sha256Hex(beforeRouterSlice.rawBytes);

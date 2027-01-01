@@ -118,6 +118,7 @@ test('phase1 (d): evaluateLayerExpertsKL methodologyNote declares synthetic evid
     moeArch: arch,
     layerIndex: 0,
     baselineModel: null,
+    allowSyntheticFallback: true,
   });
 
   assert.ok(

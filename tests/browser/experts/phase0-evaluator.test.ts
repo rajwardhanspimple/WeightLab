@@ -158,6 +158,7 @@ test('phase0: last-rows-only gate edit is detected by strided KL sampling (regre
     baselineModel: null,
     modifiedExperts,
     expertSliceOverlays,
+    allowSyntheticFallback: true,
   });
 
   const edited = report.expertByIndex.get(EDITED_EXPERT);
@@ -215,6 +216,7 @@ test('phase0: first-rows-only gate edit is still detected (sanity)', async () =>
     baselineModel: null,
     modifiedExperts,
     expertSliceOverlays,
+    allowSyntheticFallback: true,
   });
 
   const edited = report.expertByIndex.get(EDITED_EXPERT);
@@ -250,6 +252,7 @@ test('phase0: self-baseline with no overlays yields zero drift for every expert'
     moeArch,
     layerIndex: 0,
     baselineModel: null,
+    allowSyntheticFallback: true,
   });
 
   console.log(

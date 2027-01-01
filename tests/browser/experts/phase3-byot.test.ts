@@ -84,22 +84,23 @@ test('phase3-byot: parse accepts an object and a JSON string; result is a deep c
   // Mutating the input afterwards must not affect the parsed copy.
   obj.hopeF.matrix[0] = 999;
   obj.imatrices[0].channelSumsSq[0] = 999;
+  assert.equal(fromObject.version, 1);
   assert.equal(fromObject.hopeF!.matrix[0], 4);
   assert.equal(fromObject.imatrices![0].channelSumsSq[0], 1);
 });
 
 test('phase3-byot: bad version and bad kind are rejected', () => {
   const badVersion = clone(fullFixture());
-  badVersion.version = 2;
-  assertByotThrows(() => parseByotTelemetry(badVersion), /version: must be 1/);
+  badVersion.version = 3;
+  assertByotThrows(() => parseByotTelemetry(badVersion), /version: must be 1 or 2/);
 
   const missingVersion = clone(fullFixture());
   delete missingVersion.version;
-  assertByotThrows(() => parseByotTelemetry(missingVersion), /version: must be 1/);
+  assertByotThrows(() => parseByotTelemetry(missingVersion), /version: must be 1 or 2/);
 
   const stringVersion = clone(fullFixture());
   stringVersion.version = '1';
-  assertByotThrows(() => parseByotTelemetry(stringVersion), /version: must be 1/);
+  assertByotThrows(() => parseByotTelemetry(stringVersion), /version: must be 1 or 2/);
 
   const badKind = clone(fullFixture());
   badKind.kind = 'weightlab-byot/1';
@@ -243,10 +244,13 @@ test('phase3-byot: envelope-only telemetry is valid; accessors return null', () 
 
 test('phase3-byot: byotHopeMatrixForLayer copy semantics and layer matching', () => {
   const t = parseByotTelemetry(fullFixture());
+  assert.equal(t.version, 1);
   const m = byotHopeMatrixForLayer(t, 2);
   assert.ok(m instanceof Float64Array);
   assert.equal(m.length, 9);
-  assert.deepEqual([...m], fullFixture().hopeF!.matrix);
+  const fixture = fullFixture();
+  assert.equal(fixture.version, 1);
+  assert.deepEqual([...m], fixture.hopeF!.matrix);
   // Mutating the returned copy must not affect the telemetry.
   m[0] = 999;
   assert.equal(t.hopeF!.matrix[0], 4);
@@ -257,6 +261,7 @@ test('phase3-byot: byotHopeMatrixForLayer copy semantics and layer matching', ()
 
 test('phase3-byot: byotReapForLayer and byotImatrixForTensor hits, misses, copies', () => {
   const t = parseByotTelemetry(fullFixture());
+  assert.equal(t.version, 1);
 
   const reap = byotReapForLayer(t, 2);
   assert.ok(reap);
@@ -285,6 +290,9 @@ test('phase3-byot: merge replaces same-layer hopeF/reap and reports replacedLaye
   const incoming = parseByotTelemetry(incomingRaw);
 
   const { merged, replacedLayers } = mergeByotTelemetry(base, incoming);
+  assert.equal(base.version, 1);
+  assert.equal(incoming.version, 1);
+  assert.equal(merged.version, 1);
   assert.deepEqual(replacedLayers, [2]);
   assert.deepEqual(merged.hopeF!.matrix, [9, 0, 0, 0, 8, 0, 0, 0, 7]);
   assert.deepEqual(merged.reapSaliency!.scores, [0.11, 0.22, 0.33]);
