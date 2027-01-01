@@ -1,0 +1,261 @@
+import {
+  detectModelFormatFromFile,
+  formatUnsupportedModelError,
+  parseGGUF,
+  parseGGUFStreaming,
+  parseNpy,
+  parseONNX,
+  parseSafetensors,
+  parseSafetensorsStreaming,
+} from './formats/formatsCodec';
+import { decodeTensorBytesToFloat32, getDtypeSpecForName } from './formats/quantCodecs';
+import { createFileByteSource, type TensorRecord, type UnifiedModel } from './types';
+
+export const MAX_PREVIEW_LRU_BYTES = 16 * 1024 * 1024; // 16 MB bounded preview LRU cache
+export const MAX_GRAD_FLOAT_LRU_BYTES = 64 * 1024 * 1024; // 64 MB bounded gradient float LRU cache
+export const MAX_COMPARE_FLOAT_LRU_BYTES = 64 * 1024 * 1024; // 64 MB bounded compare float LRU cache
+export const MAX_DONOR_MODEL_CACHE_ENTRIES = 2; // Bounded donor model cache entry cap
+
+export const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024;
+export const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024;
+export const MAX_HYDRATED_TENSOR_ELEMENTS = 32 * 1024 * 1024;
+export const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Independent byte-bounded LRU cache. Keeps each store cache capped locally
+ * without a global cross-pool scheduler.
+ */
+export class ByteBoundedLruCache<V> {
+  private readonly map = new Map<string, V>();
+  private _totalBytes = 0;
+
+  constructor(
+    public readonly maxBytes: number,
+    private readonly sizeOf: (value: V) => number,
+    private readonly onEvict?: (key: string, value: V) => void,
+  ) {}
+
+  get size(): number {
+    return this.map.size;
+  }
+
+  get totalBytes(): number {
+    return this._totalBytes;
+  }
+
+  has(key: string): boolean {
+    return this.map.has(key);
+  }
+
+  get(key: string): V | undefined {
+    const m = this.map;
+    const val = m.get(key);
+    if (val === undefined) return undefined;
+    m.delete(key);
+    m.set(key, val);
+    return val;
+  }
+
+  set(key: string, value: V, protectedKey?: string): void {
+    const m = this.map;
+    const existing = m.get(key);
+    if (existing !== undefined) {
+      this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(existing));
+      m.delete(key);
+    }
+    m.set(key, value);
+    this._totalBytes += this.sizeOf(value);
+
+    let rotated = false;
+    while (this._totalBytes > this.maxBytes && m.size > 1) {
+      const oldestKey = m.keys().next().value as string;
+      const val = m.get(oldestKey)!;
+      m.delete(oldestKey);
+      if (oldestKey === protectedKey && !rotated) {
+        m.set(oldestKey, val);
+        rotated = true;
+        continue;
+      }
+      this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(val));
+      this.onEvict?.(oldestKey, val);
+    }
+  }
+
+  delete(key: string): boolean {
+    const existing = this.map.get(key);
+    if (existing === undefined) return false;
+    this.map.delete(key);
+    this._totalBytes = Math.max(0, this._totalBytes - this.sizeOf(existing));
+    this.onEvict?.(key, existing);
+    return true;
+  }
+
+  clear(): void {
+    if (this.onEvict) {
+      for (const [k, v] of this.map) this.onEvict(k, v);
+    }
+    this.map.clear();
+    this._totalBytes = 0;
+  }
+}
+
+/**
+ * Independent count-bounded LRU cache (e.g. for donor models).
+ */
+export class CountBoundedLruCache<V> extends ByteBoundedLruCache<V> {
+  constructor(maxEntries: number, onEvict?: (key: string, value: V) => void) {
+    super(maxEntries, () => 1, onEvict);
+  }
+}
+
+export interface PreviewCacheEntry {
+  bytes: Uint8Array;
+  tensor: TensorRecord;
+}
+
+/**
+ * Creates a byte-bounded preview LRU cache that releases `previewBytes` / `previewRms`
+ * on evicted disk-backed tensors so memory stays under the configured byte cap.
+ */
+export function createPreviewLruCache(maxBytes = MAX_PREVIEW_LRU_BYTES): ByteBoundedLruCache<PreviewCacheEntry> {
+  return new ByteBoundedLruCache<PreviewCacheEntry>(
+    maxBytes,
+    (entry) => entry.bytes.byteLength,
+    (_key, entry) => {
+      entry.tensor.previewBytes = undefined;
+      entry.tensor.previewRms = undefined;
+    },
+  );
+}
+
+/**
+ * Reads a <= 1 KB block-aligned preview slice for a single disk-backed tensor,
+ * computes its sample RMS, populates `tensor.previewBytes`/`previewRms`, and inserts
+ * the slice into the bounded preview LRU cache.
+ */
+export async function loadTensorPreviewIntoCache(
+  tensor: TensorRecord,
+  cache: ByteBoundedLruCache<PreviewCacheEntry>,
+): Promise<boolean> {
+  if (tensor.previewBytes || tensor.rawBytes || !tensor.source) return false;
+  const spec = getDtypeSpecForName(tensor.dtype);
+  const blockBytes = Math.max(1, spec.bytesPerBlock);
+  const targetLen = Math.min(
+    tensor.byteLength,
+    Math.max(blockBytes * 4, Math.floor(1024 / blockBytes) * blockBytes),
+  );
+  if (targetLen <= 0) return false;
+
+  const head = await tensor.source.readSlice(tensor.byteOffset, tensor.byteOffset + targetLen);
+  tensor.previewBytes = head;
+  if (tensor.dtype !== 'U8' && !tensor.isRawOnly) {
+    let sumSq = 0;
+    let cnt = 0;
+    for (const v of decodeTensorBytesToFloat32(
+      head,
+      tensor.dtype,
+      Math.min(tensor.elementCount, Math.max(64, spec.blockElements * 2)),
+      512,
+    )) {
+      if (Number.isFinite(v)) {
+        sumSq += v * v;
+        cnt++;
+      }
+    }
+    if (cnt > 0) tensor.previewRms = Math.sqrt(sumSq / cnt);
+  }
+  cache.set(tensor.name, { bytes: head, tensor });
+  return true;
+}
+
+const MOE_PREVIEW_ROLES = new Set(['ffn_router', 'ffn_gate', 'ffn_up', 'ffn_down']);
+
+/**
+ * Determines which tensor previews should be loaded on demand for the currently
+ * active workspace tab and studio lens.
+ *
+ * BinaryStack explicitly requests only its currently visible stack tensors via
+ * `requestTensorPreviews`, so startup on the default `studio` + `binary` view
+ * returns an empty list here instead of fanning out across all model tensors.
+ */
+export function selectDemandPreviewTensorNames(
+  model: UnifiedModel | null,
+  workspaceTab: string,
+  studioLens: string,
+  moeHydrationRequested: boolean,
+): string[] {
+  if (!model?.isDiskBacked || model.formatVersion === 'SafeTensors · Live HF') return [];
+  const is3d = workspaceTab === 'studio' && (studioLens === '3d-model' || studioLens === '3d-neurons');
+  if (!is3d && workspaceTab !== 'moe' && !moeHydrationRequested) return [];
+  return model.tensors
+    .filter((t) => !t.previewBytes && !t.rawBytes && Boolean(t.source) && (is3d || MOE_PREVIEW_ROLES.has(t.role)))
+    .map((t) => t.name);
+}
+
+/**
+ * Parses a local gradient file using `detectModelFormatFromFile`, routing
+ * `.gguf` and `.safetensors` files above `thresholdBytes` (default 16 MB) to
+ * zero-RAM streaming parsers instead of calling `file.arrayBuffer()`.
+ */
+export async function loadGradientFileModel(
+  file: File,
+  thresholdBytes = STREAMING_THRESHOLD_BYTES,
+  parseWmapFallback?: (buf: Uint8Array, name: string) => Promise<UnifiedModel>,
+): Promise<UnifiedModel> {
+  const fmt = await detectModelFormatFromFile(file);
+  if (file.size > thresholdBytes && (fmt === 'gguf' || fmt === 'safetensors')) {
+    return (fmt === 'gguf' ? parseGGUFStreaming : parseSafetensorsStreaming)(createFileByteSource(file), file.name);
+  }
+  const parse =
+    fmt === 'safetensors'
+      ? parseSafetensors
+      : fmt === 'npy'
+        ? parseNpy
+        : fmt === 'gguf'
+          ? parseGGUF
+          : fmt === 'onnx'
+            ? parseONNX
+            : fmt === 'wmap'
+              ? parseWmapFallback
+              : undefined;
+  if (!parse) throw new Error(formatUnsupportedModelError(file.name));
+  return parse(new Uint8Array(await file.arrayBuffer()), file.name);
+}
+
+/**
+ * Reads a block-aligned slice for a disk-backed tensor, returning the raw bytes
+ * and whether a bounded window was used instead of the full tensor.
+ */
+export async function readDiskBackedTensorSlice(
+  rec: TensorRecord,
+  maxBytes = MAX_HYDRATED_TENSOR_BYTES,
+  maxElements = MAX_HYDRATED_TENSOR_ELEMENTS,
+  windowBytes = WINDOWED_HYDRATE_BYTES,
+): Promise<{ bytes: Uint8Array; isWindowed: boolean }> {
+  const blockBytes = Math.max(1, getDtypeSpecForName(rec.dtype).bytesPerBlock);
+  const isWindowed = rec.byteLength > maxBytes || rec.elementCount > maxElements;
+  const readLen = isWindowed
+    ? Math.max(blockBytes, Math.floor(windowBytes / blockBytes) * blockBytes)
+    : rec.byteLength;
+  const bytes = await rec.source!.readSlice(rec.byteOffset, rec.byteOffset + Math.min(rec.byteLength, readLen));
+  return { bytes, isWindowed };
+}
+
+/**
+ * On-demand slice hydration for a disk-backed tensor (e.g. streamed gradient or
+ * compare tensors), returning decoded Float32 values bounded by block alignment.
+ */
+export async function hydrateDiskBackedTensorFloats(
+  rec: TensorRecord,
+  opts?: {
+    maxBytes?: number;
+    maxElements?: number;
+    windowBytes?: number;
+  },
+): Promise<Float32Array> {
+  if (rec.wmapTile) return rec.wmapTile.signedMean;
+  if (rec.rawBytes) return decodeTensorBytesToFloat32(rec.rawBytes, rec.dtype, rec.elementCount);
+  if (!rec.source || rec.byteLength <= 0) return new Float32Array(0);
+  const { bytes } = await readDiskBackedTensorSlice(rec, opts?.maxBytes, opts?.maxElements, opts?.windowBytes);
+  return decodeTensorBytesToFloat32(bytes, rec.dtype, rec.elementCount);
+}

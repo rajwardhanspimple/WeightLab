@@ -22,6 +22,24 @@ import type {
   ModelLayerAlignmentMap,
   StrategyDonorId,
 } from '../engines/experts/expertStrategy';
+import {
+  ByteBoundedLruCache,
+  CountBoundedLruCache,
+  createPreviewLruCache,
+  hydrateDiskBackedTensorFloats,
+  loadGradientFileModel,
+  loadTensorPreviewIntoCache,
+  MAX_COMPARE_FLOAT_LRU_BYTES,
+  MAX_DONOR_MODEL_CACHE_ENTRIES,
+  MAX_GRAD_FLOAT_LRU_BYTES,
+  MAX_HYDRATED_TENSOR_BYTES,
+  MAX_HYDRATED_TENSOR_ELEMENTS,
+  MAX_PREVIEW_LRU_BYTES,
+  readDiskBackedTensorSlice,
+  selectDemandPreviewTensorNames,
+  STREAMING_THRESHOLD_BYTES,
+  WINDOWED_HYDRATE_BYTES,
+} from '../core/storeCaches';
 import type {
   ComparativeExpertProfileReport,
 } from '../engines/experts/expertProfile';
@@ -39,15 +57,8 @@ import {
   buildSafetensorsHeader,
   supportsNpyDtype,
   describeStandaloneJsonError,
-  detectModelFormat,
   detectModelFormatFromFile,
   formatUnsupportedModelError,
-  parseGGUF,
-  parseGGUFStreaming,
-  parseNpy,
-  parseONNX,
-  parseSafetensors,
-  parseSafetensorsStreaming,
   parseShardedSafetensorsFiles,
   parseShardedSafetensorsStreaming,
   serializeNpy,
@@ -160,10 +171,14 @@ import {
   loadWmapCodec,
 } from '../engines/lazyEngines';
 
-const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
-const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window
-const MAX_HYDRATED_TENSOR_ELEMENTS = 32 * 1024 * 1024; // Cap full decoded Float32 buffer at 128 MB (32M floats) so ultra-low-bit tensors never blow browser RAM
-const WINDOWED_HYDRATE_BYTES = 4 * 1024 * 1024;
+const byteLen = (v: ArrayBufferView) => v.byteLength;
+const parseWmapBuf = async (buf: Uint8Array, name: string) => (await loadWmapCodec()).parseWmap(buf, name);
+const readModelTensorSlice = (rec: TensorRecord, m: UnifiedModel, liveHfCap: number) => {
+  const isLiveHf = m.formatVersion === 'SafeTensors · Live HF';
+  const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, liveHfCap) : WINDOWED_HYDRATE_BYTES;
+  return readDiskBackedTensorSlice(rec, isLiveHf ? maxWindow : MAX_HYDRATED_TENSOR_BYTES, MAX_HYDRATED_TENSOR_ELEMENTS, maxWindow);
+};
+
 const MAX_RAW_LRU_BYTES = 192 * 1024 * 1024; // Bounded 192 MB LRU cache for disk-backed raw bytes
 const MAX_FLOAT_LRU_BYTES = 256 * 1024 * 1024; // Bounded 256 MB LRU cache for decoded Float32Arrays
 
@@ -272,7 +287,9 @@ export function useWeightLabStore() {
   // runtime-calibrated sidecar JSON). Per-model: cleared on model switch in activateModel.
   const [byotTelemetry, setByotTelemetry] = useState<ByotTelemetry | null>(null);
   const [byotReport, setByotReport] = useState<string | null>(null);
-  const donorModelCacheRef = useRef<Map<string, UnifiedModel>>(new Map());
+  const donorModelCacheRef = useRef<CountBoundedLruCache<UnifiedModel>>(
+    new CountBoundedLruCache<UnifiedModel>(MAX_DONOR_MODEL_CACHE_ENTRIES),
+  );
 
   // Monotonic reversible journal (Undo/Redo)
   const [journal, setJournal] = useState<JournalEntry[]>([]);
@@ -286,12 +303,18 @@ export function useWeightLabStore() {
   const [compareModel, setCompareModel] = useState<UnifiedModel | null>(null);
 
   // Cached base float decodes & bounded LRU raw-byte cache for multi-GB disk-backed models
-  const baseFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
-  const baseFloatLruBytesRef = useRef<number>(0);
-  const rawLruCacheRef = useRef<Map<string, Uint8Array>>(new Map());
-  const rawLruBytesRef = useRef<number>(0);
-  const gradFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
-  const compareFloatCacheRef = useRef<Map<string, Float32Array>>(new Map());
+  const baseFloatCacheRef = useRef(new ByteBoundedLruCache<Float32Array>(MAX_FLOAT_LRU_BYTES, byteLen));
+  const rawLruCacheRef = useRef(
+    new ByteBoundedLruCache<Uint8Array>(MAX_RAW_LRU_BYTES, byteLen, (evictedKey) => {
+      baseFloatCacheRef.current.delete(evictedKey);
+    }),
+  );
+  const gradFloatCacheRef = useRef(new ByteBoundedLruCache<Float32Array>(MAX_GRAD_FLOAT_LRU_BYTES, byteLen));
+  const compareFloatCacheRef = useRef(new ByteBoundedLruCache<Float32Array>(MAX_COMPARE_FLOAT_LRU_BYTES, byteLen));
+  const previewLruCacheRef = useRef(createPreviewLruCache(MAX_PREVIEW_LRU_BYTES));
+  const inFlightPreviewNamesRef = useRef<Set<string>>(new Set());
+  const gradModelSeqRef = useRef<number>(0);
+  const inFlightGradHydrationsRef = useRef<Map<string, Promise<Float32Array | null>>>(new Map());
   const [hydrationRevision, setHydrationRevision] = useState(0);
   const [hydratingTensorName, setHydratingTensorName] = useState<string | null>(null);
   const [windowedTensors, setWindowedTensors] = useState<Set<string>>(new Set());
@@ -324,64 +347,6 @@ export function useWeightLabStore() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const putRawLru = useCallback((name: string, bytes: Uint8Array, protectedName?: string) => {
-    const cache = rawLruCacheRef.current;
-    const existing = cache.get(name);
-    if (existing) {
-      rawLruBytesRef.current -= existing.byteLength;
-      cache.delete(name);
-    }
-    cache.set(name, bytes);
-    rawLruBytesRef.current += bytes.byteLength;
-
-    while (rawLruBytesRef.current > MAX_RAW_LRU_BYTES && cache.size > 1) {
-      const oldestKey = cache.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      if (oldestKey === protectedName && cache.size > 1) {
-        // Move protected key to MRU end
-        const val = cache.get(oldestKey)!;
-        cache.delete(oldestKey);
-        cache.set(oldestKey, val);
-        continue;
-      }
-      const evicted = cache.get(oldestKey);
-      if (evicted) rawLruBytesRef.current -= evicted.byteLength;
-      cache.delete(oldestKey);
-      const evictedFloat = baseFloatCacheRef.current.get(oldestKey);
-      if (evictedFloat) {
-        baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evictedFloat.byteLength);
-        baseFloatCacheRef.current.delete(oldestKey);
-      }
-    }
-  }, []);
-
-  const putBaseFloatLru = useCallback((name: string, floats: Float32Array, protectedName?: string) => {
-    const cache = baseFloatCacheRef.current;
-    const existing = cache.get(name);
-    if (existing) {
-      baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - existing.byteLength);
-      cache.delete(name);
-    }
-    cache.set(name, floats);
-    baseFloatLruBytesRef.current += floats.byteLength;
-
-    while (baseFloatLruBytesRef.current > MAX_FLOAT_LRU_BYTES && cache.size > 1) {
-      const oldestKey = cache.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      if (oldestKey === protectedName && cache.size > 1) {
-        const val = cache.get(oldestKey)!;
-        cache.delete(oldestKey);
-        cache.set(oldestKey, val);
-        continue;
-      }
-      const evicted = cache.get(oldestKey);
-      if (evicted) {
-        baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evicted.byteLength);
-      }
-      cache.delete(oldestKey);
-    }
-  }, []);
-
   const pickPreferredTensor = useCallback((loaded: UnifiedModel) => {
     return (
       loaded.tensors.find((t) => t.name === 'blk.0.attn_q.weight') ||
@@ -397,21 +362,8 @@ export function useWeightLabStore() {
     async (loaded: UnifiedModel): Promise<{ name: string; bytes: Uint8Array; isWindowed: boolean } | undefined> => {
       if (!loaded.isDiskBacked) return undefined;
       const preferred = pickPreferredTensor(loaded);
-      if (!preferred || !preferred.source || preferred.rawBytes) return undefined;
-      const spec = getDtypeSpecForName(preferred.dtype);
-      const blockBytes = Math.max(1, spec.bytesPerBlock);
-      const isLiveHf = loaded.formatVersion === 'SafeTensors · Live HF';
-      const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, 256 * 1024) : WINDOWED_HYDRATE_BYTES;
-      const isWindowed = isLiveHf
-        ? preferred.byteLength > maxWindow || preferred.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS
-        : preferred.byteLength > MAX_HYDRATED_TENSOR_BYTES || preferred.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS;
-      const readLen = isWindowed
-        ? Math.max(blockBytes, Math.floor(maxWindow / blockBytes) * blockBytes)
-        : preferred.byteLength;
-      const bytes = await preferred.source.readSlice(
-        preferred.byteOffset,
-        preferred.byteOffset + Math.min(preferred.byteLength, readLen),
-      );
+      if (!preferred?.source || preferred.rawBytes) return undefined;
+      const { bytes, isWindowed } = await readModelTensorSlice(preferred, loaded, 256 * 1024);
       return { name: preferred.name, bytes, isWindowed };
     },
     [pickPreferredTensor],
@@ -425,15 +377,18 @@ export function useWeightLabStore() {
       options?: { preserveMoexVault?: boolean },
     ) => {
       baseFloatCacheRef.current.clear();
-      baseFloatLruBytesRef.current = 0;
       rawLruCacheRef.current.clear();
-      rawLruBytesRef.current = 0;
       gradFloatCacheRef.current.clear();
+      compareFloatCacheRef.current.clear();
+      donorModelCacheRef.current.clear();
+      previewLruCacheRef.current.clear();
+      inFlightPreviewNamesRef.current.clear();
+      inFlightGradHydrationsRef.current.clear();
+      gradModelSeqRef.current += 1;
 
       const initialWindowed = new Set<string>();
       if (preloadedRaw) {
         rawLruCacheRef.current.set(preloadedRaw.name, preloadedRaw.bytes);
-        rawLruBytesRef.current = preloadedRaw.bytes.byteLength;
         if (preloadedRaw.isWindowed) initialWindowed.add(preloadedRaw.name);
       }
 
@@ -459,9 +414,10 @@ export function useWeightLabStore() {
       setExpertBinaryDiffs(new Map());
       setMoeTransfers([]);
       setLastMoeWmapValidation(null);
-      // UB-009 & UB-031: clear stale attached gradients and prior-model MOEX session vault on model switch
+      // UB-009 & UB-031: clear stale attached gradients, compare model, and prior-model MOEX session vault on model switch
       setGradModel(null);
       setGradOverlays(new Map());
+      setCompareModel(null);
       gradOverlaysRef.current = new Map();
       if (!options?.preserveMoexVault) {
         setMoexSessionVault([]);
@@ -708,34 +664,13 @@ export function useWeightLabStore() {
     let cancelled = false;
     setHydratingTensorName(rec.name);
 
-    const spec = getDtypeSpecForName(rec.dtype);
-    const blockBytes = Math.max(1, spec.bytesPerBlock);
-    const isLiveHf = model.formatVersion === 'SafeTensors · Live HF';
-    const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, 512 * 1024) : WINDOWED_HYDRATE_BYTES;
-    const isWindowed = isLiveHf
-      ? rec.byteLength > maxWindow || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS
-      : rec.byteLength > MAX_HYDRATED_TENSOR_BYTES || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS;
-    const readLen = isWindowed
-      ? Math.max(blockBytes, Math.floor(maxWindow / blockBytes) * blockBytes)
-      : rec.byteLength;
-
-    rec.source
-      .readSlice(rec.byteOffset, rec.byteOffset + Math.min(rec.byteLength, readLen))
-      .then((slice) => {
+    readModelTensorSlice(rec, model, 512 * 1024)
+      .then(({ bytes: slice, isWindowed }) => {
         if (cancelled) return;
-        putRawLru(rec.name, slice, selectedTensorName);
-        const prevFloat = baseFloatCacheRef.current.get(rec.name);
-        if (prevFloat) {
-          baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - prevFloat.byteLength);
-          baseFloatCacheRef.current.delete(rec.name);
-        }
+        rawLruCacheRef.current.set(rec.name, slice, selectedTensorName);
+        baseFloatCacheRef.current.delete(rec.name);
         if (isWindowed) {
-          setWindowedTensors((prev) => {
-            if (prev.has(rec.name)) return prev;
-            const next = new Set(prev);
-            next.add(rec.name);
-            return next;
-          });
+          setWindowedTensors((prev) => (prev.has(rec.name) ? prev : new Set(prev).add(rec.name)));
         }
         setHydratingTensorName((cur) => (cur === rec.name ? null : cur));
         setHydrationRevision((r) => r + 1);
@@ -749,65 +684,10 @@ export function useWeightLabStore() {
     return () => {
       cancelled = true;
     };
-  }, [model, selectedTensorName, rawOverlays, putRawLru, showToast]);
+  }, [model, selectedTensorName, rawOverlays, showToast]);
 
-  // Lightweight background 3D preview prefetcher (reads <= 1 KB/tensor so 200+ tensors show real entropy in 3D!)
-  useEffect(() => {
-    if (!model || !model.isDiskBacked) return;
-    // Never fan-out hundreds of HTTP Range calls on Live HF models; key previews are fetched server-side
-    if (model.formatVersion === 'SafeTensors · Live HF') return;
-    // Skip immediately when previews were already populated synchronously at load time (e.g. Inkling-2-Mini)
-    if (model.tensors.every((t) => Boolean(t.previewBytes || t.rawBytes || !t.source))) return;
-    let cancelled = false;
-
-    const run = async () => {
-      const BATCH = 28;
-      let updated = false;
-      for (let i = 0; i < model.tensors.length; i += BATCH) {
-        if (cancelled) return;
-        const sliceBatch = model.tensors.slice(i, i + BATCH);
-        await Promise.all(
-          sliceBatch.map(async (t) => {
-            if (t.previewBytes || t.rawBytes || !t.source) return;
-            const spec = getDtypeSpecForName(t.dtype);
-            const blockBytes = Math.max(1, spec.bytesPerBlock);
-            const targetLen = Math.min(t.byteLength, Math.max(blockBytes * 4, Math.floor(1024 / blockBytes) * blockBytes));
-            if (targetLen <= 0) return;
-            try {
-              const head = await t.source.readSlice(t.byteOffset, t.byteOffset + targetLen);
-              t.previewBytes = head;
-              // Unknown U8 is encoded storage, not evidence of a specific FP4 operator.
-              const sampleElems=Math.min(t.elementCount,Math.max(64,spec.blockElements*2));
-              const sampleFloats=t.dtype==='U8'||t.isRawOnly?new Float32Array(0):decodeTensorBytesToFloat32(head,t.dtype,sampleElems,512);
-              let sumSq = 0;
-              let cnt = 0;
-              for (let k = 0; k < sampleFloats.length; k++) {
-                const v = sampleFloats[k];
-                if (Number.isFinite(v)) {
-                  sumSq += v * v;
-                  cnt++;
-                }
-              }
-              if (cnt > 0) {
-                t.previewRms = Math.sqrt(sumSq / cnt);
-              }
-              updated = true;
-            } catch {
-              // Ignore individual preview read error
-            }
-          }),
-        );
-      }
-      if (!cancelled && updated) {
-        setHydrationRevision((r) => r + 1);
-      }
-    };
-
-    run();
-    return () => {
-      cancelled = true;
-    };
-  }, [model]);
+  // Previews are loaded on demand by BinaryStack (visible stack tensors) and by the
+  // demand-driven 3D/MoE preview effect below, stored in a 16 MB byte-bounded LRU cache.
 
   const finishLocalLoad = useCallback(
     (parsed: UnifiedModel, okText: string) => {
@@ -869,37 +749,32 @@ export function useWeightLabStore() {
         if (fmt === 'unknown') throw new Error(formatUnsupportedModelError(file.name));
 
         let parsed: UnifiedModel;
-        if (fmt === 'gguf' && file.size > STREAMING_THRESHOLD_BYTES) {
-          setLoadingMessage(`Streaming GGUF header from ${file.name}...`);
-          parsed = await parseGGUFStreaming(createFileByteSource(file), file.name);
-        } else if (fmt === 'safetensors' && file.size > STREAMING_THRESHOLD_BYTES) {
-          setLoadingMessage(`Streaming SafeTensors manifest from ${file.name}...`);
-          parsed = await parseSafetensorsStreaming(createFileByteSource(file), file.name);
-        } else if ((fmt === 'onnx' || fmt === 'npy') && file.size > 512 * 1024 * 1024) {
+        if ((fmt === 'onnx' || fmt === 'npy') && file.size > 512 * 1024 * 1024) {
           throw new Error(
             `${file.name} is ${(file.size / (1024 ** 3)).toFixed(2)} GB. Browser streaming supports arbitrarily large GGUF and sharded SafeTensors models; convert giant ONNX/NPY files to GGUF or SafeTensors first.`,
           );
-        } else {
+        } else if (fmt === 'moex') {
           setLoadingMessage(`Parsing ${file.name}...`);
           const bytes = new Uint8Array(await file.arrayBuffer());
-          if (fmt === 'gguf') parsed = parseGGUF(bytes, file.name);
-          else if (fmt === 'moex') {
-            const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
-            const archive = await parseMoex(bytes, file.name);
-            parsed = moexArchiveToUnifiedModel(archive);
-            if (seq !== loadSeqRef.current) return false;
-            activateModel(parsed, 'custom', undefined, { preserveMoexVault: true });
-            setMoexSessionVault((prev) => [
-              { id: `moex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, fileName: file.name, bytes, archive },
-              ...prev.slice(0, 11),
-            ]);
-            setLoadingMessage(null);
-            showToast('success', `Parsed ${file.name} as ${parsed.formatVersion}`);
-            return true;
-          } else if (fmt === 'safetensors') parsed = parseSafetensors(bytes, file.name);
-          else if (fmt === 'onnx') parsed = parseONNX(bytes, file.name);
-          else if (fmt === 'npy') parsed = parseNpy(bytes, file.name);
-          else parsed = await (await loadWmapCodec()).parseWmap(bytes, file.name);
+          const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
+          const archive = await parseMoex(bytes, file.name);
+          parsed = moexArchiveToUnifiedModel(archive);
+          if (seq !== loadSeqRef.current) return false;
+          activateModel(parsed, 'custom', undefined, { preserveMoexVault: true });
+          setMoexSessionVault((prev) => [
+            { id: `moex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, fileName: file.name, bytes, archive },
+            ...prev.slice(0, 11),
+          ]);
+          setLoadingMessage(null);
+          showToast('success', `Parsed ${file.name} as ${parsed.formatVersion}`);
+          return true;
+        } else {
+          setLoadingMessage(
+            (fmt === 'gguf' || fmt === 'safetensors') && file.size > STREAMING_THRESHOLD_BYTES
+              ? `Streaming ${fmt.toUpperCase()} header from ${file.name}...`
+              : `Parsing ${file.name}...`,
+          );
+          parsed = await loadGradientFileModel(file, STREAMING_THRESHOLD_BYTES, parseWmapBuf);
         }
 
         if (seq !== loadSeqRef.current) return false;
@@ -994,10 +869,10 @@ export function useWeightLabStore() {
       const raw = rawLruCacheRef.current.get(tensorName) ?? rec.rawBytes;
       if (!raw || raw.byteLength === 0) return new Float32Array(0);
       const decoded = decodeTensorBytesToFloat32(raw, rec.dtype, rec.elementCount);
-      putBaseFloatLru(tensorName, decoded, selectedTensorNameRef.current);
+      baseFloatCacheRef.current.set(tensorName, decoded, selectedTensorNameRef.current);
       return decoded;
     },
-    [model, modelTensorByName, hydrationRevision, putBaseFloatLru],
+    [model, modelTensorByName, hydrationRevision],
   );
 
   const getResolvedFloats = useCallback(
@@ -1148,6 +1023,64 @@ export function useWeightLabStore() {
       alive = false;
     };
   }, [model, workspaceTab, moeHydrationRequested, modifiedExperts, expertBinaryDiffs]);
+
+  // Demand-driven preview loader for visible BinaryStack, 3D, or MoE tensors (16 MB bounded LRU)
+  const requestTensorPreviews = useCallback(
+    (tensorNames: string[]): (() => void) => {
+      if (!model?.isDiskBacked || model.formatVersion === 'SafeTensors · Live HF') return () => {};
+      const actSeq = activationSeqRef.current;
+      const inFlight = inFlightPreviewNamesRef.current;
+      const cache = previewLruCacheRef.current;
+      const targets: TensorRecord[] = [];
+      for (const name of new Set(tensorNames)) {
+        const rec = modelTensorByName.get(name);
+        if (rec && !rec.previewBytes && !rec.rawBytes && rec.source && !inFlight.has(name)) {
+          targets.push(rec);
+        }
+      }
+      if (!targets.length) return () => {};
+
+      let cancelled = false;
+      const isStale = () => cancelled || activationSeqRef.current !== actSeq;
+      void (async () => {
+        for (let i = 0; i < targets.length; i += 12) {
+          if (isStale()) return;
+          let batchUpdated = false;
+          await Promise.all(
+            targets.slice(i, i + 12).map(async (t) => {
+              if (isStale() || inFlight.has(t.name)) return;
+              inFlight.add(t.name);
+              try {
+                const loaded = await loadTensorPreviewIntoCache(t, cache);
+                if (isStale()) {
+                  cache.delete(t.name);
+                  return;
+                }
+                if (loaded) batchUpdated = true;
+              } catch {
+                // Ignore individual preview read error
+              } finally {
+                inFlight.delete(t.name);
+              }
+            }),
+          );
+          if (!isStale() && batchUpdated) setHydrationRevision((r) => r + 1);
+        }
+      })();
+
+      return () => {
+        cancelled = true;
+      };
+    },
+    [model, modelTensorByName],
+  );
+
+  // Demand-driven preview hydration when entering 3D Model, 3D Neurons, or MoE views
+  useEffect(() => {
+    const names = selectDemandPreviewTensorNames(model, workspaceTab, studioLens, moeHydrationRequested);
+    if (names.length === 0) return;
+    return requestTensorPreviews(names);
+  }, [model, workspaceTab, studioLens, moeHydrationRequested, requestTensorPreviews]);
 
   const modifiedTensorNames = useMemo(() => {
     const set = new Set<string>();
@@ -1701,26 +1634,47 @@ export function useWeightLabStore() {
   const attachLocalGradientFile = useCallback(
     async (file: File) => {
       try {
-        const buf = new Uint8Array(await file.arrayBuffer());
-        const fmt = detectModelFormat(buf, file.name);
-        let parsed: UnifiedModel;
-        if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
-        else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-        else if (fmt === 'gguf') parsed = parseGGUF(buf, file.name);
-        else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
-        else throw new Error(formatUnsupportedModelError(file.name));
-
+        const parsed = await loadGradientFileModel(file, STREAMING_THRESHOLD_BYTES);
         gradFloatCacheRef.current.clear();
+        inFlightGradHydrationsRef.current.clear();
+        gradModelSeqRef.current += 1;
         setGradModel(parsed);
         gradOverlaysRef.current = new Map();
         setGradOverlays(new Map());
-        showToast('success', `Attached gradient file ${file.name} (${parsed.tensors.length} tensors)`);
+        showToast(
+          'success',
+          `Attached gradient file ${file.name} (${parsed.tensors.length} tensors${parsed.isDiskBacked ? ' · streamed' : ''})`,
+        );
       } catch (err) {
         showToast('error', `Failed to load gradients: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
     [showToast],
   );
+
+  const hydrateGradientTensor = useCallback(async (rec: TensorRecord): Promise<Float32Array | null> => {
+    const cached = gradFloatCacheRef.current.get(rec.name);
+    if (cached) return cached;
+    if (!rec.source) return null;
+
+    const inFlight = inFlightGradHydrationsRef.current;
+    const existing = inFlight.get(rec.name);
+    if (existing) return existing;
+
+    const seq = gradModelSeqRef.current;
+    const promise = hydrateDiskBackedTensorFloats(rec)
+      .then((decoded) => {
+        if (inFlight.get(rec.name) === promise) inFlight.delete(rec.name);
+        if (gradModelSeqRef.current !== seq) return null;
+        gradFloatCacheRef.current.set(rec.name, decoded, selectedTensorNameRef.current);
+        setHydrationRevision((r) => r + 1);
+        return decoded;
+      })
+      .catch(() => null);
+
+    inFlight.set(rec.name, promise);
+    return promise;
+  }, []);
 
   const getGradientFloats = useCallback(
     (tensorName: string): Float32Array | null => {
@@ -1731,12 +1685,21 @@ export function useWeightLabStore() {
       if (cached) return cached;
       const rec = gradModel.tensors.find((t) => t.name === tensorName);
       if (!rec) return null;
+      if (!rec.rawBytes && !rec.wmapTile && rec.source) {
+        void hydrateGradientTensor(rec);
+        return null;
+      }
       const decoded = resolveBaseTensorFloats(rec);
-      gradFloatCacheRef.current.set(tensorName, decoded);
+      gradFloatCacheRef.current.set(tensorName, decoded, selectedTensorNameRef.current);
       return decoded;
     },
-    [gradModel, gradOverlays],
+    [gradModel, gradOverlays, hydrationRevision, hydrateGradientTensor],
   );
+
+  // Hydrate selected tensor's gradient slice on demand if gradModel is disk-backed
+  useEffect(() => {
+    if (gradModel?.isDiskBacked && selectedTensorName) getGradientFloats(selectedTensorName);
+  }, [gradModel, selectedTensorName, getGradientFloats]);
 
   const editGradientTensor = useCallback(
     (tensorName: string, op: GradientOpSpec) => {
@@ -1765,9 +1728,15 @@ export function useWeightLabStore() {
       if (!model || !gradModel || model.isReadOnly) return;
       let applied = 0;
       for (const name of tensorNames) {
-        const g = getGradientFloats(name);
+        let g = getGradientFloats(name);
+        if (!g || g.length === 0) {
+          const gradRec = gradModel.tensors.find((t) => t.name === name);
+          if (gradRec && !gradRec.rawBytes && gradRec.source) {
+            g = await hydrateGradientTensor(gradRec);
+          }
+        }
         const rec = model.tensors.find((t) => t.name === name);
-        if (!g || !rec) continue;
+        if (!g || g.length === 0 || !rec) continue;
         const w = getLatestFloats(name);
         const step = applyOfflineGradientStep(w, g, learningRate);
         if (step.affectedCount > 0) {
@@ -1787,35 +1756,14 @@ export function useWeightLabStore() {
         showToast('success', `Committed offline gradient step (η=${learningRate}) across ${applied} tensor(s)`);
       }
     },
-    [model, gradModel, getGradientFloats, getLatestFloats, commitFloatEdit, showToast],
+    [model, gradModel, getGradientFloats, hydrateGradientTensor, getLatestFloats, commitFloatEdit, showToast],
   );
 
   // ---- Two-Model Diff & Merge ----
   const loadLocalCompareFile = useCallback(
     async (file: File) => {
       try {
-        const fmt = await detectModelFormatFromFile(file);
-        if (fmt === 'unknown') {
-          throw new Error(formatUnsupportedModelError(file.name));
-        }
-        let parsed: UnifiedModel;
-        if (fmt === 'gguf' && file.size > STREAMING_THRESHOLD_BYTES) {
-          parsed = await parseGGUFStreaming(createFileByteSource(file), file.name);
-        } else if (fmt === 'safetensors' && file.size > STREAMING_THRESHOLD_BYTES) {
-          parsed = await parseSafetensorsStreaming(createFileByteSource(file), file.name);
-        } else {
-          const buf = new Uint8Array(await file.arrayBuffer());
-          if (fmt === 'gguf') parsed = parseGGUF(buf, file.name);
-          else if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
-          else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
-          else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-          else if (fmt === 'wmap') {
-            const { parseWmap } = await loadWmapCodec();
-            parsed = await parseWmap(buf, file.name);
-          } else {
-            throw new Error(formatUnsupportedModelError(file.name));
-          }
-        }
+        const parsed = await loadGradientFileModel(file, STREAMING_THRESHOLD_BYTES, parseWmapBuf);
 
         compareFloatCacheRef.current.clear();
         setCompareModel(parsed);
@@ -1835,7 +1783,9 @@ export function useWeightLabStore() {
       const rec = compareModel.tensors.find((t) => t.name === tensorName);
       if (!rec) return new Float32Array(0);
       const decoded = resolveBaseTensorFloats(rec);
-      compareFloatCacheRef.current.set(tensorName, decoded);
+      if (decoded.length > 0 || !rec.source) {
+        compareFloatCacheRef.current.set(tensorName, decoded, selectedTensorNameRef.current);
+      }
       return decoded;
     },
     [compareModel],
@@ -4324,6 +4274,7 @@ export function useWeightLabStore() {
     getResolvedFloats,
     getResolvedRawBytes,
     getResolvedDtype,
+    requestTensorPreviews,
     flipScalarBit,
     editBlockField,
     patchRawTensorByte,

@@ -28,7 +28,7 @@ const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
 export default function BinaryStack({ store }: Props) {
-  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
+  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames, requestTensorPreviews } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
   const hasExperts = (expertIndex?.layers.length ?? 0) > 0;
@@ -75,23 +75,39 @@ export default function BinaryStack({ store }: Props) {
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
   }, [isolated, scoped]);
-  if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
 
-  const tensors = scoped ? currentLayer.members : model.tensors;
+  const tensors = scoped && currentLayer ? currentLayer.members : (model?.tensors ?? []);
   const whole = mode === 'Layers';
   const experts = mode === 'Experts' && hasExperts;
   const expertLayer = experts && expertIndex
-    ? ((currentLayer.ordinal !== null ? expertIndex.getLayerSummary(currentLayer.ordinal) : undefined) ?? expertIndex.layers[0])
+    ? ((currentLayer && currentLayer.ordinal !== null ? expertIndex.getLayerSummary(currentLayer.ordinal) : undefined) ?? expertIndex.layers[0])
     : undefined;
   const clampedSlot = expertLayer ? Math.min(slot, Math.max(0, expertLayer.slots - 1)) : slot;
   const available = expertLayer ? expertIndex!.getSlotRows(expertLayer.ordinal, clampedSlot) : [];
-  const entries = whole ? groups.map(g => g.members[0]) : experts ?
+  const entries = !model ? [] : whole ? groups.map(g => g.members[0]) : experts ?
     available.map(row => tensorByName.get(row.name)!).filter(Boolean) : tensors;
-  const selected = whole ? groups.indexOf(currentLayer) : Math.max(0,
+  const selected = !currentLayer || !activeTensor ? 0 : whole ? groups.indexOf(currentLayer) : Math.max(0,
     experts ? available.findIndex(r => r.name === activeTensor.name && (!projection || r.role === projection.role))
       : entries.indexOf(activeTensor));
   const start = stackStart(selected, entries.length);
   const group = entries.slice(start, start + STACK_SIZE);
+
+  const visiblePreviewKey = useMemo(() => {
+    if (!model?.isDiskBacked || group.length === 0) return '';
+    const names = whole
+      ? group.flatMap((_, i) =>
+          STORED_ROLE_ORDER.map((r) => groups[i + start]?.byRole.get(r)?.[0]?.name).filter((n): n is string => Boolean(n)),
+        )
+      : group.map((t) => t.name);
+    return names.join('\0');
+  }, [model, whole, groups, start, group]);
+
+  useEffect(() => (visiblePreviewKey ? requestTensorPreviews(visiblePreviewKey.split('\0')) : undefined), [
+    visiblePreviewKey,
+    requestTensorPreviews,
+  ]);
+
+  if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
   const previous = () => selectTensor(entries[Math.max(0, start - 3)].name);
   const next = () => selectTensor(entries[Math.min(entries.length - 1, start + STACK_SIZE + 2)].name);
   const inspect = (i: number) => {
