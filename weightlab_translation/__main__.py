@@ -17,7 +17,7 @@ from .storage import canonical, read_expert, require, sha
 
 
 def translate(args):
-    donor = None
+    donor = receiver = None
     if args.source.endswith(".moex"):
         require(args.layer is None and args.expert is None, "Archived donor coordinates are fixed")
         src, donor = archive(args.source)
@@ -26,15 +26,13 @@ def translate(args):
         src, source_path = select(args.source, args.layer, args.expert, args.source_dir)
     summary = dict(source=metadata(src))
     if args.command != "extract":
-        require(not args.target.endswith(".moex"), "A destination must be a checkpoint")
-        dst, target_path = select(args.target, args.target_layer, args.slot, args.target_dir)
-        require(dst["profile"] in ("qwen4", "split-swiglu", "gguf-swiglu"), "Unsupported destination")
+        if args.target.endswith(".moex"):
+            dst, receiver = archive(args.target)
+            require((dst["layer"],dst["slot"]) == (args.target_layer,args.slot), "Archived target coordinates are fixed")
+        else:
+            dst, target_path = select(args.target, args.target_layer, args.slot, args.target_dir)
         require((src["container"], src["encoding"]) == (dst["container"], dst["encoding"]),
                 "Format mismatch. Match both container and encoding.")
-        require((src["profile"] in ("kimi", "deepseek", "inkling", "qwen4")) == (dst["profile"] == "qwen4"),
-                "This translation requires a matching storage profile")
-        require(src["hidden"] >= dst["hidden"] and src["inner"] >= dst["inner"],
-                "Widening a donor is unsupported")
         require(len(metadata(dst)["shards"]) == 1, "A destination slot must fit in one shard")
         summary.update(target=metadata(dst), skill=args.skill, method=args.method,
                        compression=src["hidden"]*src["inner"]/(dst["hidden"]*dst["inner"]))
@@ -50,7 +48,7 @@ def translate(args):
         summary.update(sourceId=identity(src, donor))
         if args.command == "extract":
             return summary
-        receiver = read_expert(dst, target_path)
+        receiver = receiver or read_expert(dst, target_path)
         summary.update(baselineId=identity(dst, receiver))
         traces = None
         if args.traces:
@@ -79,7 +77,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("inspect", "extract", "translate"):
         cli = sub.add_parser(command)
-        cli.add_argument("--source", required=True, help="deepseek, kimi, inkling, qwen4, a v7 .moex or local split BF16 / stacked GGUF")
+        cli.add_argument("--source", required=True, help="Pinned model, hf://owner/repo@commit, .moex, SafeTensors file or directory, or GGUF")
         cli.add_argument("--layer", type=int)
         cli.add_argument("--expert", type=int)
         cli.add_argument("--source-dir", help="Use a local copy of the pinned Hub repository")

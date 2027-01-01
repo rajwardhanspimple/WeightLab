@@ -11,7 +11,7 @@ export const donors = {
 type Entry = { name: string; dtype: string; shape: number[]; offset: number; length: number;
   shard: string; size: number; headerBytes: number; headerSha256: string };
 type Endpoint = {profile: string; container: string; encoding: string; layer: number; slot: number;
-  hidden: number; inner: number; repo: string; revision: string};
+  hidden: number; inner: number; repo: string; revision: string; shards?:string[]};
 export type TranslationReport = {
   source: Endpoint; target: Endpoint; method: 'auto' | 'learn'; skill: 'reasoning' | 'three-d';
   calibrated: boolean; relativeL2?: number; compression: number; candidateId: string; baselineId: string;
@@ -35,55 +35,60 @@ const json = (bytes: Uint8Array) => JSON.parse(new TextDecoder('utf-8', {fatal:t
 // The browser writer intentionally supports only the pinned ModelOpt profile.
 // Generic GGUF and BF16 patches require the local worker's independent header reader.
 export async function readExpertPatch(file: Blob): Promise<ExpertPatch> {
-  check(file.size >= 64 && file.size <= 5*1024*1024, 'Choose a Qwen4 .moepatch file');
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  check(file.size >= 64 && file.size <= 386*1024*1024, 'Choose a .moepatch file');
+  const bytes = new Uint8Array(await file.slice(0,64).arrayBuffer());
   check(hex(bytes.subarray(0,8)) === '4d50415401000000' && !bytes.subarray(44,64).some(Boolean));
   const n = new DataView(bytes.buffer).getUint32(8,true);
-  check(n <= 1024*1024 && 64+n < bytes.length);
-  const header = bytes.subarray(64,64+n);
+  check(n <= 1024*1024 && 64+n < file.size);
+  const header = new Uint8Array(await file.slice(64,64+n).arrayBuffer());
   check(await sha256Hex(header) === hex(bytes.subarray(12,44)));
   const m:Manifest = json(header);
   const t = m.target;
-  check(m.schema === 'weightlab.patch/1' && t.profile === 'qwen4' && t.repo === RECEIVER &&
-    t.revision === RECEIVER_REV && t.hidden === 2048 && t.inner === 512 &&
-    Number.isInteger(t.layer) && t.layer >= 0 && t.layer < 40 &&
-    Number.isInteger(t.slot) && t.slot >= 0 && t.slot < 256 &&
-    [t,m.source].every(d => d.encoding === 'NVFP4' && d.container === 'safetensors'),
-    'This browser supports Qwen4 NVFP4 SafeTensors patches. Use the local worker for other formats.');
-  check(m.report.candidateId === m.candidateId && m.report.target.layer === t.layer &&
-    m.report.target.slot === t.slot && Object.keys(t.records).length === 12 &&
-    Object.keys(m.chunks).length === 24);
-  const donor = Object.values(donors).find(x => x.repo === m.source.repo && x.rev === m.source.revision);
-  check(donor && m.source.hidden === donor.hidden && m.source.inner === donor.inner &&
-    Number.isInteger(m.source.layer) && m.source.layer >= (donor === donors.kimi ? 1 : 0) &&
-    m.source.layer < donor.layers && Number.isInteger(m.source.slot) &&
-    m.source.slot >= 0 && m.source.slot < donor.experts &&
-    JSON.stringify(m.report.source) === JSON.stringify(m.source) &&
-    m.report.target.repo === t.repo && m.report.target.revision === t.revision &&
-    ['auto','learn'].includes(m.report.method) && typeof m.report.calibrated === 'boolean');
+  const roles=Object.keys(t.records);
+  check(m.schema==='weightlab.patch/1' && t.container===m.source.container && t.encoding===m.source.encoding &&
+    roles.length>=3 && roles.length<=15 && Object.keys(m.chunks).length===roles.length*2 &&
+    roles.every(k=>['old/','new/'].every(p=>m.chunks[p+k]?.length===t.records[k].length)) &&
+    [t,m.source].every(d=>[d.layer,d.slot].every(n=>Number.isSafeInteger(n)&&n>=0&&n<65536) &&
+      [d.hidden,d.inner].every(n=>Number.isSafeInteger(n)&&n>0&&n<=32768) &&
+      typeof d.profile==='string' && (d.repo===undefined||typeof d.repo==='string')) &&
+    m.report.candidateId===m.candidateId && JSON.stringify(m.report.source)===JSON.stringify(m.source) &&
+    Object.entries(t).every(([k,v])=>k==='records'||v===m.report.target[k as keyof Endpoint]) &&
+    ['auto','learn'].includes(m.report.method) && typeof m.report.calibrated==='boolean',
+    'Choose a translation patch. For Expert Zero, open comparison.json in its own tab.');
+  const donor=Object.values(donors).find(x=>x.repo===m.source.repo && x.rev===m.source.revision);
+  const writable=t.profile==='qwen4'&&!!donor;
+  if(writable) {
+    check(t.repo===RECEIVER && t.revision===RECEIVER_REV && t.hidden===2048 && t.inner===512 &&
+      t.layer<40 && t.slot<256 && t.encoding==='NVFP4' && t.container==='safetensors' &&
+      roles.length===12 && file.size<=5*1024*1024 && m.source.hidden===donor.hidden &&
+      m.source.inner===donor.inner && m.source.layer>=(donor===donors.kimi?1:0) &&
+      m.source.layer<donor.layers && m.source.slot<donor.experts);
+  }
   for (const name of ['gate','up','down']) {
     const stats = m.report.projections[name];
     check(Number.isFinite(stats.packingRelativeL2) && stats.packingRelativeL2>=0 &&
       [stats.before,stats.after].every(bins => Array.isArray(bins) && bins.length === 32 &&
-        bins.every(n=>Number.isSafeInteger(n) && n>=0) && bins.reduce((a,b)=>a+b,0)===2048*512));
+        bins.every(n=>Number.isSafeInteger(n) && n>=0) && bins.reduce((a,b)=>a+b,0)===t.inner*t.hidden));
   }
   const parts = new Map<string,Uint8Array>();
   let pos = 64+n;
   for (const k of Object.keys(m.chunks).sort()) {
     const { length, sha256 } = m.chunks[k];
-    check(Number.isSafeInteger(length) && length > 0 && pos+length <= bytes.length);
-    const part = bytes.subarray(pos,pos+length);
+    check(Number.isSafeInteger(length) && length > 0 && length<=80*1024*1024 && pos+length <= file.size);
+    const part = new Uint8Array(await file.slice(pos,pos+length).arrayBuffer());
     check(await sha256Hex(part) === sha256);
-    parts.set(k,part);
+    if(writable) parts.set(k,part);
     pos += length;
   }
-  check(pos === bytes.length);
+  check(pos === file.size);
   // The worker serializes keys in lexical order, including nested record fields.
   for (const [prefix,id] of [['old/',m.baselineId],['new/',m.candidateId]]) {
     const hashes = Object.fromEntries(Object.keys(t.records).sort().map(k=>[k,m.chunks[prefix+k].sha256]));
     check(id === await sha256Hex(new TextEncoder().encode(JSON.stringify([t,hashes]))));
   }
   check(m.baselineId === m.report.baselineId && m.baselineId !== m.candidateId);
+  // Never expose unbound ranges to the in-browser writer.
+  if(!writable) return {changes:[],report:m.report};
   const changes:Change[] = [];
   for (const role of ['gate','up','down']) {
     const [rows,cols] = role === 'down' ? [2048,512] : [512,2048];
@@ -118,6 +123,7 @@ export async function readExpertPatch(file: Blob): Promise<ExpertPatch> {
 
 export async function stageExpertPatch(patch:ExpertPatch, file:Blob, undo:boolean): Promise<Blob> {
   const {changes} = patch;
+  check(changes.length===12,'Use the CPU worker to apply this checkpoint layout.');
   const first = changes[0].entry;
   const mismatch = 'Select the matching '+first.shard+' shard from the pinned Qwen4 revision.';
   check(file.size === first.size, mismatch);
