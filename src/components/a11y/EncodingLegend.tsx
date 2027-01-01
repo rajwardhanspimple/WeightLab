@@ -4,7 +4,8 @@ import {
   getNamespacedPatternId,
   VisualEncodingKey,
 } from '../../core/visualization/visualEncoding';
-import { EncodingSwatch } from './AccessibleStatusBadge';
+import { AccessibleStatusBadge, EncodingSwatch } from './AccessibleStatusBadge';
+export { AccessibleStatusBadge };
 
 export interface EncodingLegendItem {
   tokenKey: VisualEncodingKey;
@@ -74,60 +75,17 @@ export const EncodingSvgPatternDefs: React.FC<EncodingSvgPatternDefsProps> = ({
   return (
     <>
       {tokenKeys.map((key) => {
-        const token = getEncodingToken(key);
+        const { color, patternKind: pk } = getEncodingToken(key);
         const id = getNamespacedPatternId(namespace, key);
-
-        if (token.patternKind === 'diagonal-hatch' || token.patternKind === 'diagonal-stripe') {
-          return (
-            <pattern
-              key={id}
-              id={id}
-              width="6"
-              height="6"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <rect width="6" height="6" fill={token.color} fillOpacity="0.32" />
-              <line x1="0" y1="0" x2="0" y2="6" stroke="#F8FAFC" strokeOpacity="0.78" strokeWidth="1.6" />
-            </pattern>
-          );
-        }
-
-        if (token.patternKind === 'crosshatch') {
-          return (
-            <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse">
-              <rect width="6" height="6" fill={token.color} fillOpacity="0.38" />
-              <path
-                d="M 0 6 L 6 0 M 0 0 L 6 6"
-                stroke="#F8FAFC"
-                strokeOpacity="0.82"
-                strokeWidth="1"
-              />
-            </pattern>
-          );
-        }
-
-        if (token.patternKind === 'dot-grid') {
-          return (
-            <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse">
-              <rect width="6" height="6" fill={token.color} fillOpacity="0.45" />
-              <circle cx="3" cy="3" r="1.15" fill="#F8FAFC" fillOpacity="0.82" />
-            </pattern>
-          );
-        }
-
-        if (token.patternKind === 'horizontal-stripe') {
-          return (
-            <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse">
-              <rect width="6" height="6" fill={token.color} fillOpacity="0.42" />
-              <line x1="0" y1="3" x2="6" y2="3" stroke="#F8FAFC" strokeOpacity="0.82" strokeWidth="1.3" />
-            </pattern>
-          );
-        }
-
+        const diag = pk === 'diagonal-hatch' || pk === 'diagonal-stripe';
+        const op = diag ? '0.32' : pk === 'crosshatch' ? '0.38' : pk === 'dot-grid' ? '0.45' : pk === 'horizontal-stripe' ? '0.42' : '0.65';
         return (
-          <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse">
-            <rect width="6" height="6" fill={token.color} fillOpacity="0.65" />
+          <pattern key={id} id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={diag ? 'rotate(45)' : undefined}>
+            <rect width="6" height="6" fill={color} fillOpacity={op} />
+            {diag && <line x1="0" y1="0" x2="0" y2="6" stroke="#F8FAFC" strokeOpacity="0.78" strokeWidth="1.6" />}
+            {pk === 'crosshatch' && <path d="M 0 6 L 6 0 M 0 0 L 6 6" stroke="#F8FAFC" strokeOpacity="0.82" strokeWidth="1" />}
+            {pk === 'dot-grid' && <circle cx="3" cy="3" r="1.15" fill="#F8FAFC" fillOpacity="0.82" />}
+            {pk === 'horizontal-stripe' && <line x1="0" y1="3" x2="6" y2="3" stroke="#F8FAFC" strokeOpacity="0.82" strokeWidth="1.3" />}
           </pattern>
         );
       })}

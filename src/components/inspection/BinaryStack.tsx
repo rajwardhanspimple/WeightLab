@@ -12,23 +12,37 @@ import { physicalStorageGroups, STORED_ROLE_ORDER } from '../../core/storage/sto
 import { buildPhysicalMoEIndex, type PhysicalMoERow } from '../../core/storage/physicalMoEInventory';
 import type { TensorRecord } from '../../core/types';
 import { formatBytes } from '../../core/visualization/colormaps';
+import {
+  type ProvenanceState,
+  provenanceToEncodingKey,
+  resolveTensorByteProvenance,
+} from '../../core/visualization/provenance';
+import { getEncodingToken } from '../../core/visualization/visualEncoding';
 import { getBitFieldInfo, getBitLegendForDtype } from '../../core/visualization/bitFieldLayout';
 import { resolveGlossaryTerm } from '../../core/interface/glossary';
 import type { WeightLabStore } from '../../state/useWeightLabStore';
 import { InlineAlert } from '../ui/InlineAlert';
-import { EncodingLegend } from '../a11y/EncodingLegend';
+import { AccessibleStatusBadge, EncodingLegend } from '../a11y/EncodingLegend';
 import { TermPopover } from '../ui/TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
-type Props = { store: WeightLabStore };
+type Props = { store: WeightLabStore; synthetic?: boolean; initialOpened?: string | null };
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
 const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
+const pv = (pc: string, pf: string, pb: string, ps: string, ph?: string): Style =>
+  ph ? { '--pc': pc, '--pf': pf, '--pb': pb, '--ps': ps, '--ph': `repeating-linear-gradient(-45deg,${ph} 0 6px,transparent 6px 12px)` } : { '--pc': pc, '--pf': pf, '--pb': pb, '--ps': ps };
+const PROV_VARS: Partial<Record<ProvenanceState, Style>> = {
+  loaded_real_bytes: pv('#10b981', '#a7f3d0', '#06251c', 'solid'),
+  sampled_bytes: pv('#38bdf8', '#bae6fd', '#092136', 'dotted'),
+  synthetic_demo: pv('#f59e0b', '#fde68a', '#2a1b05', 'dashed', 'rgba(245,158,11,.15)'),
+  unavailable_bytes: pv('#64748b', '#e2e8f0', '#161f2e', 'dashed', 'rgba(148,163,184,.16)'),
+};
 
-export default function BinaryStack({ store }: Props) {
-  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
+export default function BinaryStack({ store, synthetic = false, initialOpened = null }: Props) {
+  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames, windowedTensors } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
   const hasExperts = (expertIndex?.layers.length ?? 0) > 0;
@@ -47,7 +61,7 @@ export default function BinaryStack({ store }: Props) {
     }
     return map;
   }, [model]);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(initialOpened);
   const [angle, setAngle] = useState(-26);
   const [pitch, setPitch] = useState(58);
   const [hover, setHover] = useState<string>();
@@ -129,8 +143,22 @@ export default function BinaryStack({ store }: Props) {
     ? resolveGlossaryTerm(activeDtype)
     : resolveGlossaryTerm(model.formatVersion) ?? resolveGlossaryTerm(activeDtype);
 
+  const activeRaw = getResolvedRawBytes(activeTensor.name);
+  const activeLower = isolated ? (projection?.address.firstByte ?? 0) : 0;
+  const activeSliceLength = isolated
+    ? Math.max(0, (projection ? Math.min(activeRaw.length, activeLower + projection.byteLength) : activeRaw.length) - activeLower)
+    : activeRaw.length;
+  const headerProvenance: ProvenanceState = resolveTensorByteProvenance({
+    synthetic,
+    rawLength: activeSliceLength,
+    expectedByteLength: isolated && projection ? projection.byteLength : activeTensor.byteLength,
+    hasPreviewBytes: !isolated && Boolean(activeTensor.previewBytes?.length),
+    isWindowed: windowedTensors.has(activeTensor.name),
+    allowPreviewAsSample: !isolated,
+  });
+
   return (
-    <div ref={root} className="bs-view" data-isolated={isolated} data-scoped={scoped} data-testid="binary-stack"
+    <div ref={root} className="bs-view" data-isolated={isolated} data-scoped={scoped} data-provenance={headerProvenance} style={PROV_VARS[headerProvenance]} data-testid="binary-stack"
       onKeyDown={e => {
         if (e.key === 'Escape' && !e.defaultPrevented && (isolated || scoped) && !isBlocked()) {
           e.preventDefault(); stepOut();
@@ -155,15 +183,22 @@ export default function BinaryStack({ store }: Props) {
               <span aria-current="location">{headingTitle}</span>
             </nav>
           )}
-          <h2 title={headingTitle}>
-            {headingTitle}
-          </h2>
+          <div className="bs-title-row">
+            <h2 title={headingTitle}>
+              {headingTitle}
+            </h2>
+            <AccessibleStatusBadge
+              tokenKey={provenanceToEncodingKey(headerProvenance)}
+              className="bs-prov-badge"
+            />
+          </div>
           <p className="bs-subtitle">
             <span>
               {isolated ? [activeDtype, activeTensor.logicalShape.join(' × ') || 'Scalar',
-                projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(getResolvedRawBytes(activeTensor.name).length) + ' loaded'].join('  ·  ')
+                projection ? projection.role + ' · ' + (projection.slot ?? 'shared') : formatBytes(activeRaw.length) + ' loaded',
+                getEncodingToken(provenanceToEncodingKey(headerProvenance)).label].join('  ·  ')
                 : [model.formatVersion, tensors.length.toLocaleString() + ' tensors', formatBytes(displayByteSize),
-                  store.activeDemoId === 'qwen25_excerpt' ? 'Qwen excerpt' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
+                  synthetic ? 'Synthetic offline fixture' : store.activeDemoId === 'qwen25_excerpt' ? 'Qwen excerpt' : model.isReadOnly ? 'Read only' : model.isDiskBacked ? 'Streamed' : 'Local file'].join('  ·  ')}
             </span>
             {headingGlossaryTerm && <TermPopover term={headingGlossaryTerm.id} />}
           </p>
@@ -233,13 +268,22 @@ export default function BinaryStack({ store }: Props) {
           const raw = getResolvedRawBytes(t.name);
           const td = getResolvedDtype(t.name);
           const rows = row && t.dtype !== td ? [] : row ? binaryRows(expertPreview(t, raw, row)) : binaryRows(raw, t.previewBytes);
+          const planeProvenance: ProvenanceState = layer
+            ? resolveLayerPlaneProvenance(layer.members, synthetic, getResolvedRawBytes, windowedTensors)
+            : resolveTensorByteProvenance({
+                synthetic,
+                rawLength: raw.length,
+                expectedByteLength: t.byteLength,
+                hasPreviewBytes: Boolean(t.previewBytes?.length),
+                isWindowed: windowedTensors.has(t.name),
+              });
           const level = i - (group.length - 1) / 2;
           const focusLabel = () => setHover(label);
           const clearLabel = () => setHover(undefined);
           return (
             <div className={'bs-level' + (highlighted ? ' is-lit' : '')} key={label}
               style={{ '--i': i, '--level': level, '--away': i < selected - start ? -1 : 1 } as Style}>
-              <div className={'bs-plane' + (active ? ' is-active' : '')} aria-hidden="true" data-plane={t.name} data-index={index}
+              <div className={'bs-plane' + (active ? ' is-active' : '')} aria-hidden="true" data-plane={t.name} data-index={index} data-provenance={planeProvenance} data-p={planeProvenance !== 'loaded_real_bytes' ? '' : undefined} style={PROV_VARS[planeProvenance]}
                 onPointerEnter={focusLabel} onPointerLeave={clearLabel}>
                 {layer ? <div className="bs-lanes">{STORED_ROLE_ORDER.map((role, lane) => {
                   const members = layer.byRole.get(role);
@@ -286,9 +330,30 @@ export default function BinaryStack({ store }: Props) {
             <button className="bs-primary" disabled={!entries.length} onClick={() => inspect(selected)}><Layers size={15} /> {whole ? "Inspect layer" : "Isolate tensor"}</button>
           </div>
         </>
-      ) : <BitPlanes key={activeTensor.name + ':' + getResolvedDtype(activeTensor.name) + ':' + (projection ? projection.role + ':' + (projection.slot ?? 'shared') : '')} store={store} projection={projection} conflict={expertLayer?.conflicting} />}
+      ) : <BitPlanes key={activeTensor.name + ':' + getResolvedDtype(activeTensor.name) + ':' + (projection ? projection.role + ':' + (projection.slot ?? 'shared') : '')} store={store} detailProvenance={headerProvenance} projection={projection} conflict={expertLayer?.conflicting} />}
     </div>
   );
+}
+
+function resolveLayerPlaneProvenance(
+  members: TensorRecord[],
+  synthetic: boolean,
+  getResolvedRawBytes: (name: string) => Uint8Array,
+  windowedTensors: Set<string>,
+): ProvenanceState {
+  let best: ProvenanceState = 'unavailable_bytes';
+  for (const m of members) {
+    const p = resolveTensorByteProvenance({
+      synthetic,
+      rawLength: getResolvedRawBytes(m.name).length,
+      expectedByteLength: m.byteLength,
+      hasPreviewBytes: Boolean(m.previewBytes?.length),
+      isWindowed: windowedTensors.has(m.name),
+    });
+    if (p === 'synthetic_demo') return p;
+    if (p === 'loaded_real_bytes' || (p === 'sampled_bytes' && best === 'unavailable_bytes')) best = p;
+  }
+  return best;
 }
 
 function expertPreview(t: TensorRecord, raw: Uint8Array, row: PhysicalMoERow) {
@@ -298,15 +363,16 @@ function expertPreview(t: TensorRecord, raw: Uint8Array, row: PhysicalMoERow) {
   return bytes.subarray(firstByte, firstByte + byteLength);
 }
 
-function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {projection?: PhysicalMoERow; conflict?: boolean}) {
+function BitPlanes({ store, detailProvenance, projection, conflict }: Pick<Props, 'store'> & {detailProvenance: ProvenanceState; projection?: PhysicalMoERow; conflict?: boolean}) {
   const { model, activeTensor, getResolvedDtype, getResolvedRawBytes, getBaseRawBytes,
-    selectedCell, selectedRegion, activeFloats, windowedTensors, hydratingTensorName } = store;
+    selectedCell, selectedRegion, activeFloats, hydratingTensorName } = store;
   const t = activeTensor!;
   const dtype = getResolvedDtype(t.name);
   const raw = getResolvedRawBytes(t.name);
   const base = dtype === t.dtype ? getBaseRawBytes(t.name) : undefined;
   const lower = projection?.address.firstByte ?? 0;
   const length = projection ? Math.min(raw.length, lower + projection.byteLength) : raw.length;
+  const detailToken = getEncodingToken(provenanceToEncodingKey(detailProvenance));
   const initial = byteIndexForPhysicalCell(t, dtype, selectedCell.row, selectedCell.col, selectedRegion.outerIndex, length);
   const [cursor, setCursor] = useState((projection ? lower : initial ?? 0) * 8);
   const [hover, setHover] = useState<number>();
@@ -337,12 +403,20 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
     hydratingTensorName === t.name,
   );
   const locked = lockReason !== null;
-  if (projection && (projection.address.kind !== 'contiguous' || dtype !== t.dtype)) {
-    return <div className="bs-empty">Non-contiguous or converted layout. Inspect the source in MoE 3D.</div>;
+  const emptyMsg =
+    projection && (projection.address.kind !== 'contiguous' || dtype !== t.dtype)
+      ? 'Non-contiguous or converted layout. Inspect the source in MoE 3D.'
+      : length <= lower
+        ? hydratingTensorName === t.name
+          ? 'Loading tensor bytes…'
+          : 'No loaded weight bytes for this tensor. Return to the stack or inspect its metadata.'
+        : null;
+  if (emptyMsg) {
+    return <div className="bs-empty" role={length <= lower ? 'status' : undefined} data-provenance="unavailable_bytes" data-p="" style={PROV_VARS.unavailable_bytes}>
+      <AccessibleStatusBadge tokenKey="provenance_unavailable_bytes" className="bs-prov-badge" />
+      <p>{emptyMsg}</p>
+    </div>;
   }
-  if (length <= lower) return <div className="bs-empty" role="status">
-    {hydratingTensorName === t.name ? 'Loading tensor bytes…' : 'No loaded weight bytes for this tensor. Return to the stack or inspect its metadata.'}
-  </div>;
   const describe = (index: number) => describeTensorByte(t, dtype, raw, base, activeFloats, index);
   const focus = hover !== undefined && hover >= start * 8 && hover < end * 8 ? hover : current;
   const byte = Math.floor(focus / 8);
@@ -381,7 +455,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
     select(next);
   }
   return (
-    <div className="bs-detail" data-testid="binary-detail">
+    <div className="bs-detail" data-testid="binary-detail" data-provenance={detailProvenance} style={PROV_VARS[detailProvenance]}>
       <button className="bs-flat" aria-pressed={flat} onClick={() => setFlat(!flat)}>{flat ? '3D view' : 'Flat view'}</button>
       <div className="bs-readout" role="status" data-testid="binary-readout">
         <span>{projection ? `Byte ${byte} (slice +${byte - lower}) · b${bit}` : `Byte ${byte} · b${bit}`}{focusedField ? ' · ' + focusedField.label : ''}</span>
@@ -415,6 +489,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
             Warning: flip produces {nonFiniteLabel(preview.projectedNonFinite)}
           </span>
         )}
+        <span className="bs-readout-prov" data-provenance={detailProvenance}>{detailToken.glyph} {detailToken.label}</span>
       </div>
       {activeNonFinite && (
         <InlineAlert
@@ -481,7 +556,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
           const bits = binary(raw[address]);
           const byteField = getBitFieldInfo(dtype, address, 0);
           const isNibbleByte = byteField?.role === 'nibble';
-          return <div key={address} className="bs-byte" data-byte-role={byteField?.role}
+          return <div key={address} className="bs-byte" data-provenance={detailProvenance} data-p={detailProvenance !== 'loaded_real_bytes' ? '' : undefined} data-byte-role={byteField?.role}
             style={{ '--delay': Math.floor(index / 2) * 30 + 'ms' } as Style}>
             <div className="bs-byte-head">
               <span className="bs-byte-addr">+{address}</span>
@@ -517,7 +592,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
       )}
       <div className="bs-footer">
         <div><b>{locked ? 'Read only' : 'Click a digit to flip it'}</b>
-          <small>{windowedTensors.has(t.name) ? 'Loaded window only · ' : ''}{lockReason ?? 'Changes stay local until export'}</small>
+          <small>{store.windowedTensors.has(t.name) ? 'Loaded window only · ' : ''}{lockReason ?? 'Changes stay local until export'}</small>
         </div>
         <div className="bs-pager">
           <button aria-label="Previous bytes" disabled={start === lower} onClick={() => go(start - EDIT_BYTES)}><ChevronLeft size={16} /></button>

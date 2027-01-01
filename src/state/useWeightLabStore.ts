@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ColormapName } from '../core/visualization/colormaps';
+import { LoadingSourceKind, resolveLoadingSourceForDemo } from '../core/visualization/provenance';
 import {
   DEFAULT_STARTUP_DEMO_ID,
   DEMO_FIXTURES,
@@ -197,6 +198,7 @@ export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
   const [hfEnabled, setHfEnabled] = useState<boolean>(false);
+  const [loadingSource, setLoadingSource] = useState<LoadingSourceKind>('local_file');
   const [loadingMessage, setLoadingMessage] = useState<string | null>('Loading Qwen2.5-0.5B excerpt (SafeTensors)...');
   const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -584,15 +586,17 @@ export function useWeightLabStore() {
       const controller = new AbortController();
       loadAbortRef.current = controller;
 
+      const nextSource = resolveLoadingSourceForDemo(fixtureInfo);
       setErrorMessage(null);
       setLastFailedLoad(null);
+      setLoadingSource(nextSource);
       setLoadingPercent(null);
       setLoadingMessage(
         fixtureInfo?.hfRepoId
           ? `Streaming real SafeTensors from Hugging Face (${fixtureInfo.hfRepoId})...`
-          : fixtureInfo
-            ? `Loading ${fixtureInfo.label}...`
-            : `Loading ${id}...`,
+          : nextSource === 'local_file'
+            ? `Loading ${fixtureInfo?.label ?? id} (${fixtureInfo?.format ?? 'SafeTensors'})...`
+            : `Initializing ${fixtureInfo?.label ?? id} offline synthetic fixture...`,
       );
       try {
         const loaded = await loadDemoModel(id, {
@@ -649,6 +653,7 @@ export function useWeightLabStore() {
 
       setErrorMessage(null);
       setLastFailedLoad(null);
+      setLoadingSource('remote_hf');
       setLoadingPercent(null);
       setLoadingMessage(`Streaming real SafeTensors from Hugging Face (${trimmed})...`);
       try {
@@ -842,13 +847,14 @@ export function useWeightLabStore() {
       const seq = beginLocalLoad();
       try {
         setErrorMessage(null);
+        setLoadingSource('local_file');
         setLastFailedLoad(null);
         const stFiles = files.filter((f) => f.name.toLowerCase().endsWith('.safetensors'));
         const indexFile = files.find((f) => f.name.toLowerCase().endsWith('.index.json'));
 
         // Multi-shard SafeTensors selection (e.g. model-00001-of-00004.safetensors + index.json)
         if (stFiles.length > 1 || (stFiles.length === 1 && indexFile)) {
-          setLoadingMessage(`Streaming headers across ${stFiles.length} SafeTensors shard(s)...`);
+          setLoadingMessage(`Reading local headers across ${stFiles.length} SafeTensors shard(s)...`);
           const parsed = await parseShardedSafetensorsFiles(files);
           if (seq !== loadSeqRef.current) return false;
           finishLocalLoad(parsed, `Streamed ${parsed.fileName} (${parsed.tensors.length} tensors · zero-RAM disk mode)`);
@@ -4256,6 +4262,7 @@ export function useWeightLabStore() {
   return {
     model,
     activeDemoId,
+    loadingSource,
     hfEnabled,
     loadingMessage,
     loadingPercent,

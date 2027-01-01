@@ -8,6 +8,7 @@ export type VisualEncodingGroup =
   | 'alignment_suitability'
   | 'alignment_verdict'
   | 'distribution_series'
+  | 'provenance'
   | 'bit_field';
 
 export type VisualEncodingKey =
@@ -46,6 +47,12 @@ export type VisualEncodingKey =
   | 'dist_baseline'
   | 'dist_active'
   | 'dist_active_modified'
+  | 'provenance_loaded_real_bytes'
+  | 'provenance_sampled_bytes'
+  | 'provenance_synthetic_demo'
+  | 'provenance_structural_inference'
+  | 'provenance_measured_runtime_telemetry'
+  | 'provenance_unavailable_bytes'
   | 'bit_sign'
   | 'bit_exponent'
   | 'bit_mantissa'
@@ -129,627 +136,118 @@ export interface VisualEncodingToken {
   cueDescription: string;
 }
 
-export const VISUAL_ENCODING_TOKENS: Record<VisualEncodingKey, VisualEncodingToken> = {
-  // Matrix / cell diagnostic states
-  unavailable: {
-    key: 'unavailable',
-    group: 'matrix_state',
-    label: 'Unavailable',
-    shortCode: 'N/A',
-    color: '#475569',
-    rgb: [47, 57, 73],
-    svgPatternIdBase: 'wl-pat-unavailable',
-    patternKind: 'diagonal-hatch',
-    dashArray: [4, 4],
-    glyph: '∅',
-    markerShape: 'hatch',
-    cue3D: 'flat-hatch',
-    cueDescription: 'Diagonal hatch',
-  },
-  nonfinite: {
-    key: 'nonfinite',
-    group: 'matrix_state',
-    label: 'Non-finite (NaN/Inf)',
-    shortCode: 'NaN',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-nonfinite',
-    patternKind: 'crosshatch',
-    dashArray: [2, 2],
-    glyph: '×',
-    markerShape: 'crosshatch',
-    cue3D: 'pyramid-marker',
-    cueDescription: 'Crosshatch',
-  },
-  blast_radius: {
-    key: 'blast_radius',
-    group: 'matrix_state',
-    label: 'Blast radius',
-    shortCode: 'BR',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-blast-radius',
-    patternKind: 'dotted-bracket',
-    dashArray: [2, 2],
-    glyph: '◈',
-    markerShape: 'bracket',
-    cue3D: 'ring-beacon',
-    cueDescription: 'Dotted brackets',
-  },
-  modified: {
-    key: 'modified',
-    group: 'matrix_state',
-    label: 'Modified',
-    shortCode: 'MOD',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-modified',
-    patternKind: 'corner-tick',
-    dashArray: [5, 3],
-    glyph: 'Δ',
-    markerShape: 'diamond',
-    cue3D: 'bevel-collar',
-    cueDescription: 'Delta badge',
-  },
+type TokenTuple = readonly [
+  string,
+  string,
+  string,
+  VisualPatternKind,
+  readonly number[] | 0,
+  string,
+  MarkerShape,
+  (ThreeDCueKind | 0)?,
+  string?,
+  (readonly [number, number, number])?,
+];
 
-  // Neuron / synapse edge signs
-  nonnegative_edge: {
-    key: 'nonnegative_edge',
-    group: 'neuron_edge',
-    label: 'Nonnegative stored coefficient (solid)',
-    shortCode: '>=0',
-    color: '#22D3EE',
-    rgb: [34, 211, 238],
-    svgPatternIdBase: 'wl-pat-nonneg-edge',
-    patternKind: 'solid-line',
-    dashArray: [],
-    glyph: '+',
-    markerShape: 'line-solid',
-    cue3D: 'solid-line',
-    cueDescription: 'Solid line',
-  },
-  negative_edge: {
-    key: 'negative_edge',
-    group: 'neuron_edge',
-    label: 'Negative stored coefficient (dashed)',
-    shortCode: '<0',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-neg-edge',
-    patternKind: 'dashed-line',
-    dashArray: [6, 4],
-    glyph: '−',
-    markerShape: 'line-dashed',
-    cue3D: 'dashed-line',
-    cueDescription: 'Dashed line',
-  },
+const hexRgb = (hex: string): readonly [number, number, number] => [
+  parseInt(hex.slice(1, 3), 16),
+  parseInt(hex.slice(3, 5), 16),
+  parseInt(hex.slice(5, 7), 16),
+];
 
-  // MoE expert health grades
-  health_best: {
-    key: 'health_best',
-    group: 'moe_health',
-    label: 'Best Core',
-    shortCode: 'BEST',
-    color: '#10B981',
-    rgb: [16, 185, 129],
-    svgPatternIdBase: 'wl-pat-health-best',
-    patternKind: 'shape-star',
-    dashArray: [],
-    glyph: '★',
-    markerShape: 'star',
-    cue3D: 'crown-cap',
-    cueDescription: 'Crown cap',
-  },
-  health_healthy: {
-    key: 'health_healthy',
-    group: 'moe_health',
-    label: 'Healthy',
-    shortCode: 'HLTH',
-    color: '#38BDF8',
-    rgb: [56, 189, 248],
-    svgPatternIdBase: 'wl-pat-health-healthy',
-    patternKind: 'shape-circle',
-    dashArray: [],
-    glyph: '●',
-    markerShape: 'circle',
-    cue3D: 'dome-cap',
-    cueDescription: 'Dome cap',
-  },
-  health_redundant: {
-    key: 'health_redundant',
-    group: 'moe_health',
-    label: 'Redundant',
-    shortCode: 'REDN',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-health-redundant',
-    patternKind: 'shape-triangle',
-    dashArray: [4, 2],
-    glyph: '▲',
-    markerShape: 'triangle',
-    cue3D: 'wedge-cap',
-    cueDescription: 'Wedge cap',
-  },
-  health_degrading: {
-    key: 'health_degrading',
-    group: 'moe_health',
-    label: 'Degrading',
-    shortCode: 'DEGR',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-health-degrading',
-    patternKind: 'shape-cross',
-    dashArray: [2, 2],
-    glyph: '✕',
-    markerShape: 'cross',
-    cue3D: 'spike-collar',
-    cueDescription: 'Spike collar',
-  },
-  health_na: {
-    key: 'health_na',
-    group: 'moe_health',
-    label: 'Unmeasured',
-    shortCode: 'N/A',
-    color: '#64748B',
-    rgb: [100, 116, 139],
-    svgPatternIdBase: 'wl-pat-health-na',
-    patternKind: 'diagonal-hatch',
-    dashArray: [3, 3],
-    glyph: '—',
-    markerShape: 'hatch',
-    cue3D: 'flat-cap',
-    cueDescription: 'Flat cap',
-  },
+const TOKEN_GROUPS: readonly (readonly [VisualEncodingGroup, Partial<Record<VisualEncodingKey, TokenTuple>>])[] = [
+  ['matrix_state', {
+    unavailable: ['Unavailable', 'N/A', '#475569', 'diagonal-hatch', [4, 4], '∅', 'hatch', 'flat-hatch', '', [47, 57, 73]],
+    nonfinite: ['Non-finite (NaN/Inf)', 'NaN', '#F43F5E', 'crosshatch', [2, 2], '×', 'crosshatch', 'pyramid-marker'],
+    blast_radius: ['Blast radius', 'BR', '#F59E0B', 'dotted-bracket', [2, 2], '◈', 'bracket', 'ring-beacon'],
+    modified: ['Modified', 'MOD', '#F59E0B', 'corner-tick', [5, 3], 'Δ', 'diamond', 'bevel-collar'],
+  }],
+  ['neuron_edge', {
+    nonnegative_edge: ['Nonnegative stored coefficient (solid)', '>=0', '#22D3EE', 'solid-line', 0, '+', 'line-solid', 'solid-line'],
+    negative_edge: ['Negative stored coefficient (dashed)', '<0', '#F59E0B', 'dashed-line', [6, 4], '−', 'line-dashed', 'dashed-line'],
+  }],
+  ['moe_health', {
+    health_best: ['Best Core', 'BEST', '#10B981', 'shape-star', 0, '★', 'star', 'crown-cap'],
+    health_healthy: ['Healthy', 'HLTH', '#38BDF8', 'shape-circle', 0, '●', 'circle', 'dome-cap'],
+    health_redundant: ['Redundant', 'REDN', '#F59E0B', 'shape-triangle', [4, 2], '▲', 'triangle', 'wedge-cap'],
+    health_degrading: ['Degrading', 'DEGR', '#F43F5E', 'shape-cross', [2, 2], '✕', 'cross', 'spike-collar'],
+    health_na: ['Unmeasured', 'N/A', '#64748B', 'diagonal-hatch', [3, 3], '—', 'hatch', 'flat-cap'],
+  }],
+  ['moe_state', {
+    moe_selected: ['Selected', 'SEL', '#22D3EE', 'wireframe-frame', 0, '◎', 'ring', 'wireframe-halo'],
+    moe_topk: ['Top-K', 'TOPK', '#34D399', 'double-ring', 0, '▲', 'triangle', 'tall-crown'],
+    moe_edited: ['Edited', 'EDIT', '#F59E0B', 'corner-tick', [5, 3], 'Δ', 'square', 'bevel-collar'],
+    moe_pasted: ['Pasted', 'PAST', '#E879F9', 'double-band', [4, 2], '⊞', 'circle', 'double-collar'],
+    moe_cross_arch: ['Cross-Arch', 'XARC', '#A855F7', 'shape-diamond', [6, 2], '❖', 'diamond', 'diamond-cap'],
+    moe_ablated: ['Ablated', 'ABLT', '#F43F5E', 'crosshatch', [2, 2], '✕', 'cross', 'cross-collar'],
+    moe_binary_delta: ['Binary Δ', 'ΔB', '#A855F7', 'shape-star', [3, 2], '◇', 'star', 'octahedron-beacon'],
+  }],
+  ['kl_series', {
+    kl_mean: ['Mean-KL (solid)', 'MEAN', '#22D3EE', 'solid-line', 0, '—', 'line-solid', 'solid-line'],
+    kl_max: ['Max-KL (dashed)', 'MAX', '#F59E0B', 'dashed-line', [6, 4], '┄', 'line-dashed', 'dashed-line'],
+    kl_threshold: ['Threshold (dotted)', 'THR', '#F43F5E', 'dotted-line', [2, 3], '⋯', 'line-dotted'],
+  }],
+  ['kl_marker', {
+    kl_hotspot: ['Hotspot layer', 'HOT', '#F43F5E', 'shape-triangle', 0, '▲', 'triangle'],
+    kl_modified: ['Modified layer', 'MOD', '#F59E0B', 'shape-diamond', 0, '◆', 'diamond'],
+    kl_swapped: ['Swapped layer', 'SWP', '#C084FC', 'shape-square', 0, '■', 'square'],
+  }],
+  ['alignment_suitability', {
+    suitability_prime_swap: ['Prime Swap', 'PR', '#10B981', 'diagonal-hatch', 0, '✓', 'hatch'],
+    suitability_compatible: ['Compatible', 'CP', '#0284C7', 'dot-grid', [2, 2], '○', 'circle'],
+    suitability_caution: ['Caution', 'CA', '#F59E0B', 'horizontal-stripe', [4, 2], '!', 'stripe'],
+    suitability_protected: ['Protected', 'PT', '#475569', 'crosshatch', [2, 2], '✕', 'crosshatch'],
+  }],
+  ['alignment_verdict', {
+    verdict_direct_swap: ['Direct swap', '1:1', '#10B981', 'solid-fill', 0, '✓', 'solid-cap'],
+    verdict_safe_interpolate: ['Safe interpolate', 'INT', '#0EA5E9', 'dot-grid', [3, 2], '≈', 'circle'],
+    verdict_subspace_bridge: ['Subspace bridge', 'BRG', '#A855F7', 'diagonal-hatch', [5, 2], '⇄', 'hatch'],
+    verdict_incompatible: ['Incompatible', 'INC', '#F43F5E', 'crosshatch', [2, 2], '✕', 'crosshatch'],
+  }],
+  ['distribution_series', {
+    dist_baseline: ['Baseline (striped)', 'BASE', '#64748B', 'diagonal-stripe', [4, 2], '▨', 'stripe'],
+    dist_active: ['Active weights (solid)', 'ACT', '#06B6D4', 'solid-top-stroke', 0, '■', 'solid-cap'],
+    dist_active_modified: ['Modified weights (solid + cap)', 'MOD', '#F59E0B', 'solid-top-stroke', [5, 2], '▲', 'square'],
+  }],
+  ['provenance', {
+    provenance_loaded_real_bytes: ['Loaded real bytes', 'REAL', '#10B981', 'solid-fill', 0, '■', 'solid-cap', 'solid-line', 'Solid · full bytes'],
+    provenance_sampled_bytes: ['Sampled bytes', 'SMPL', '#38BDF8', 'dot-grid', [2, 3], '◔', 'line-dotted', 'ring-beacon', 'Dotted · slice'],
+    provenance_synthetic_demo: ['Synthetic demo', 'SYNT', '#F59E0B', 'diagonal-stripe', [2, 4], '◇', 'stripe', 'wireframe-halo', 'Hatch · dotted · wireframe'],
+    provenance_structural_inference: ['Structural prior', 'STRC', '#22D3EE', 'dashed-line', [6, 4], '◎', 'line-dashed', 'dashed-line', 'Dashed · ringed'],
+    provenance_measured_runtime_telemetry: ['Measured runtime', 'LIVE', '#34D399', 'solid-line', 0, '▲', 'line-solid', 'tall-crown', 'Solid · crown'],
+    provenance_unavailable_bytes: ['Unavailable', 'NONE', '#64748B', 'diagonal-hatch', [4, 4], '∅', 'hatch', 'flat-hatch', 'Hatched · unmeasured'],
+  }],
+  ['bit_field', {
+    bit_sign: ['Sign', 'S', '#FFBE82', 'solid-top-stroke', 0, '±', 'diamond'],
+    bit_exponent: ['Exponent', 'E', '#BCABFF', 'dashed-line', [5, 3], '×2', 'triangle'],
+    bit_mantissa: ['Fraction', 'F', '#6AEFCF', 'dotted-line', [2, 2], '.f', 'circle'],
+    bit_scale: ['Scale', 'SC', '#FBBF24', 'horizontal-stripe', [4, 2], '×s', 'square'],
+    bit_nibble: ['Nibble', 'Q4', '#38BDF8', 'dot-grid', [3, 2], '4b', 'bracket'],
+  }],
+];
 
-  // MoE operational states
-  moe_selected: {
-    key: 'moe_selected',
-    group: 'moe_state',
-    label: 'Selected',
-    shortCode: 'SEL',
-    color: '#22D3EE',
-    rgb: [34, 211, 238],
-    svgPatternIdBase: 'wl-pat-moe-selected',
-    patternKind: 'wireframe-frame',
-    dashArray: [],
-    glyph: '◎',
-    markerShape: 'ring',
-    cue3D: 'wireframe-halo',
-    cueDescription: 'Wireframe halo',
-  },
-  moe_topk: {
-    key: 'moe_topk',
-    group: 'moe_state',
-    label: 'Top-K',
-    shortCode: 'TOPK',
-    color: '#34D399',
-    rgb: [52, 211, 153],
-    svgPatternIdBase: 'wl-pat-moe-topk',
-    patternKind: 'double-ring',
-    dashArray: [],
-    glyph: '▲',
-    markerShape: 'triangle',
-    cue3D: 'tall-crown',
-    cueDescription: 'Crown peak',
-  },
-  moe_edited: {
-    key: 'moe_edited',
-    group: 'moe_state',
-    label: 'Edited',
-    shortCode: 'EDIT',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-moe-edited',
-    patternKind: 'corner-tick',
-    dashArray: [5, 3],
-    glyph: 'Δ',
-    markerShape: 'square',
-    cue3D: 'bevel-collar',
-    cueDescription: 'Bevel collar',
-  },
-  moe_pasted: {
-    key: 'moe_pasted',
-    group: 'moe_state',
-    label: 'Pasted',
-    shortCode: 'PAST',
-    color: '#E879F9',
-    rgb: [232, 121, 249],
-    svgPatternIdBase: 'wl-pat-moe-pasted',
-    patternKind: 'double-band',
-    dashArray: [4, 2],
-    glyph: '⊞',
-    markerShape: 'circle',
-    cue3D: 'double-collar',
-    cueDescription: 'Double collar',
-  },
-  moe_cross_arch: {
-    key: 'moe_cross_arch',
-    group: 'moe_state',
-    label: 'Cross-Arch',
-    shortCode: 'XARC',
-    color: '#A855F7',
-    rgb: [168, 85, 247],
-    svgPatternIdBase: 'wl-pat-moe-xarch',
-    patternKind: 'shape-diamond',
-    dashArray: [6, 2],
-    glyph: '❖',
-    markerShape: 'diamond',
-    cue3D: 'diamond-cap',
-    cueDescription: 'Diamond cap',
-  },
-  moe_ablated: {
-    key: 'moe_ablated',
-    group: 'moe_state',
-    label: 'Ablated',
-    shortCode: 'ABLT',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-moe-ablated',
-    patternKind: 'crosshatch',
-    dashArray: [2, 2],
-    glyph: '✕',
-    markerShape: 'cross',
-    cue3D: 'cross-collar',
-    cueDescription: 'Cross collar',
-  },
-  moe_binary_delta: {
-    key: 'moe_binary_delta',
-    group: 'moe_state',
-    label: 'Binary Δ',
-    shortCode: 'ΔB',
-    color: '#A855F7',
-    rgb: [168, 85, 247],
-    svgPatternIdBase: 'wl-pat-moe-delta',
-    patternKind: 'shape-star',
-    dashArray: [3, 2],
-    glyph: '◇',
-    markerShape: 'star',
-    cue3D: 'octahedron-beacon',
-    cueDescription: 'Floating beacon',
-  },
-
-  // KL trend chart series
-  kl_mean: {
-    key: 'kl_mean',
-    group: 'kl_series',
-    label: 'Mean-KL (solid)',
-    shortCode: 'MEAN',
-    color: '#22D3EE',
-    rgb: [34, 211, 238],
-    svgPatternIdBase: 'wl-pat-kl-mean',
-    patternKind: 'solid-line',
-    dashArray: [],
-    glyph: '—',
-    markerShape: 'line-solid',
-    cue3D: 'solid-line',
-    cueDescription: 'Solid line',
-  },
-  kl_max: {
-    key: 'kl_max',
-    group: 'kl_series',
-    label: 'Max-KL (dashed)',
-    shortCode: 'MAX',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-kl-max',
-    patternKind: 'dashed-line',
-    dashArray: [6, 4],
-    glyph: '┄',
-    markerShape: 'line-dashed',
-    cue3D: 'dashed-line',
-    cueDescription: 'Dashed line',
-  },
-  kl_threshold: {
-    key: 'kl_threshold',
-    group: 'kl_series',
-    label: 'Threshold (dotted)',
-    shortCode: 'THR',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-kl-threshold',
-    patternKind: 'dotted-line',
-    dashArray: [2, 3],
-    glyph: '⋯',
-    markerShape: 'line-dotted',
-    cue3D: 'none',
-    cueDescription: 'Dotted line',
-  },
-
-  // KL trend chart point markers
-  kl_hotspot: {
-    key: 'kl_hotspot',
-    group: 'kl_marker',
-    label: 'Hotspot layer',
-    shortCode: 'HOT',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-kl-hotspot',
-    patternKind: 'shape-triangle',
-    dashArray: [],
-    glyph: '▲',
-    markerShape: 'triangle',
-    cue3D: 'none',
-    cueDescription: 'Triangle marker',
-  },
-  kl_modified: {
-    key: 'kl_modified',
-    group: 'kl_marker',
-    label: 'Modified layer',
-    shortCode: 'MOD',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-kl-modified',
-    patternKind: 'shape-diamond',
-    dashArray: [],
-    glyph: '◆',
-    markerShape: 'diamond',
-    cue3D: 'none',
-    cueDescription: 'Diamond marker',
-  },
-  kl_swapped: {
-    key: 'kl_swapped',
-    group: 'kl_marker',
-    label: 'Swapped layer',
-    shortCode: 'SWP',
-    color: '#C084FC',
-    rgb: [192, 132, 252],
-    svgPatternIdBase: 'wl-pat-kl-swapped',
-    patternKind: 'shape-square',
-    dashArray: [],
-    glyph: '■',
-    markerShape: 'square',
-    cue3D: 'none',
-    cueDescription: 'Square marker',
-  },
-
-  // Expert swap suitability categories (LayerAlignmentMapView)
-  suitability_prime_swap: {
-    key: 'suitability_prime_swap',
-    group: 'alignment_suitability',
-    label: 'Prime Swap',
-    shortCode: 'PR',
-    color: '#10B981',
-    rgb: [16, 185, 129],
-    svgPatternIdBase: 'wl-pat-suit-prime',
-    patternKind: 'diagonal-hatch',
-    dashArray: [],
-    glyph: '✓',
-    markerShape: 'hatch',
-    cue3D: 'none',
-    cueDescription: 'Diagonal hatch',
-  },
-  suitability_compatible: {
-    key: 'suitability_compatible',
-    group: 'alignment_suitability',
-    label: 'Compatible',
-    shortCode: 'CP',
-    color: '#0284C7',
-    rgb: [2, 132, 199],
-    svgPatternIdBase: 'wl-pat-suit-compat',
-    patternKind: 'dot-grid',
-    dashArray: [2, 2],
-    glyph: '○',
-    markerShape: 'circle',
-    cue3D: 'none',
-    cueDescription: 'Dot pattern',
-  },
-  suitability_caution: {
-    key: 'suitability_caution',
-    group: 'alignment_suitability',
-    label: 'Caution',
-    shortCode: 'CA',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-suit-caution',
-    patternKind: 'horizontal-stripe',
-    dashArray: [4, 2],
-    glyph: '!',
-    markerShape: 'stripe',
-    cue3D: 'none',
-    cueDescription: 'Horizontal stripe',
-  },
-  suitability_protected: {
-    key: 'suitability_protected',
-    group: 'alignment_suitability',
-    label: 'Protected',
-    shortCode: 'PT',
-    color: '#475569',
-    rgb: [71, 85, 105],
-    svgPatternIdBase: 'wl-pat-suit-protected',
-    patternKind: 'crosshatch',
-    dashArray: [2, 2],
-    glyph: '✕',
-    markerShape: 'crosshatch',
-    cue3D: 'none',
-    cueDescription: 'Crosshatch',
-  },
-
-  // Depth alignment verdicts (LayerAlignmentMapView)
-  verdict_direct_swap: {
-    key: 'verdict_direct_swap',
-    group: 'alignment_verdict',
-    label: 'Direct swap',
-    shortCode: '1:1',
-    color: '#10B981',
-    rgb: [16, 185, 129],
-    svgPatternIdBase: 'wl-pat-verd-direct',
-    patternKind: 'solid-fill',
-    dashArray: [],
-    glyph: '✓',
-    markerShape: 'solid-cap',
-    cue3D: 'none',
-    cueDescription: '1:1 code',
-  },
-  verdict_safe_interpolate: {
-    key: 'verdict_safe_interpolate',
-    group: 'alignment_verdict',
-    label: 'Safe interpolate',
-    shortCode: 'INT',
-    color: '#0EA5E9',
-    rgb: [14, 165, 233],
-    svgPatternIdBase: 'wl-pat-verd-interp',
-    patternKind: 'dot-grid',
-    dashArray: [3, 2],
-    glyph: '≈',
-    markerShape: 'circle',
-    cue3D: 'none',
-    cueDescription: 'INT code',
-  },
-  verdict_subspace_bridge: {
-    key: 'verdict_subspace_bridge',
-    group: 'alignment_verdict',
-    label: 'Subspace bridge',
-    shortCode: 'BRG',
-    color: '#A855F7',
-    rgb: [168, 85, 247],
-    svgPatternIdBase: 'wl-pat-verd-bridge',
-    patternKind: 'diagonal-hatch',
-    dashArray: [5, 2],
-    glyph: '⇄',
-    markerShape: 'hatch',
-    cue3D: 'none',
-    cueDescription: 'BRG code',
-  },
-  verdict_incompatible: {
-    key: 'verdict_incompatible',
-    group: 'alignment_verdict',
-    label: 'Incompatible',
-    shortCode: 'INC',
-    color: '#F43F5E',
-    rgb: [244, 63, 94],
-    svgPatternIdBase: 'wl-pat-verd-incompat',
-    patternKind: 'crosshatch',
-    dashArray: [2, 2],
-    glyph: '✕',
-    markerShape: 'crosshatch',
-    cue3D: 'none',
-    cueDescription: 'INC code',
-  },
-
-  // Distribution histogram series
-  dist_baseline: {
-    key: 'dist_baseline',
-    group: 'distribution_series',
-    label: 'Baseline (striped)',
-    shortCode: 'BASE',
-    color: '#64748B',
-    rgb: [100, 116, 139],
-    svgPatternIdBase: 'wl-pat-dist-baseline',
-    patternKind: 'diagonal-stripe',
-    dashArray: [4, 2],
-    glyph: '▨',
-    markerShape: 'stripe',
-    cue3D: 'none',
-    cueDescription: 'Diagonal stripe fill',
-  },
-  dist_active: {
-    key: 'dist_active',
-    group: 'distribution_series',
-    label: 'Active weights (solid)',
-    shortCode: 'ACT',
-    color: '#06B6D4',
-    rgb: [6, 182, 212],
-    svgPatternIdBase: 'wl-pat-dist-active',
-    patternKind: 'solid-top-stroke',
-    dashArray: [],
-    glyph: '■',
-    markerShape: 'solid-cap',
-    cue3D: 'none',
-    cueDescription: 'Solid fill with top cap',
-  },
-  dist_active_modified: {
-    key: 'dist_active_modified',
-    group: 'distribution_series',
-    label: 'Modified weights (solid + cap)',
-    shortCode: 'MOD',
-    color: '#F59E0B',
-    rgb: [245, 158, 11],
-    svgPatternIdBase: 'wl-pat-dist-active-mod',
-    patternKind: 'solid-top-stroke',
-    dashArray: [5, 2],
-    glyph: '▲',
-    markerShape: 'square',
-    cue3D: 'none',
-    cueDescription: 'Solid fill with top cap',
-  },
-
-  // BinaryStack bit-field groups (WCAG 2.2 SC 1.4.1 non-color cues)
-  bit_sign: {
-    key: 'bit_sign',
-    group: 'bit_field',
-    label: 'Sign',
-    shortCode: 'S',
-    color: '#FFBE82',
-    rgb: [255, 190, 130],
-    svgPatternIdBase: 'wl-pat-bit-sign',
-    patternKind: 'solid-top-stroke',
-    dashArray: [],
-    glyph: '±',
-    markerShape: 'diamond',
-    cue3D: 'none',
-    cueDescription: 'Solid border and diamond swatch',
-  },
-  bit_exponent: {
-    key: 'bit_exponent',
-    group: 'bit_field',
-    label: 'Exponent',
-    shortCode: 'E',
-    color: '#BCABFF',
-    rgb: [188, 171, 255],
-    svgPatternIdBase: 'wl-pat-bit-exponent',
-    patternKind: 'dashed-line',
-    dashArray: [5, 3],
-    glyph: '×2',
-    markerShape: 'triangle',
-    cue3D: 'none',
-    cueDescription: 'Dashed border and triangle swatch',
-  },
-  bit_mantissa: {
-    key: 'bit_mantissa',
-    group: 'bit_field',
-    label: 'Fraction',
-    shortCode: 'F',
-    color: '#6AEFCF',
-    rgb: [106, 239, 207],
-    svgPatternIdBase: 'wl-pat-bit-mantissa',
-    patternKind: 'dotted-line',
-    dashArray: [2, 2],
-    glyph: '.f',
-    markerShape: 'circle',
-    cue3D: 'none',
-    cueDescription: 'Dotted border and circle swatch',
-  },
-  bit_scale: {
-    key: 'bit_scale',
-    group: 'bit_field',
-    label: 'Scale',
-    shortCode: 'SC',
-    color: '#FBBF24',
-    rgb: [251, 191, 36],
-    svgPatternIdBase: 'wl-pat-bit-scale',
-    patternKind: 'horizontal-stripe',
-    dashArray: [4, 2],
-    glyph: '×s',
-    markerShape: 'square',
-    cue3D: 'none',
-    cueDescription: 'Double border and square swatch',
-  },
-  bit_nibble: {
-    key: 'bit_nibble',
-    group: 'bit_field',
-    label: 'Nibble',
-    shortCode: 'Q4',
-    color: '#38BDF8',
-    rgb: [56, 189, 248],
-    svgPatternIdBase: 'wl-pat-bit-nibble',
-    patternKind: 'dot-grid',
-    dashArray: [3, 2],
-    glyph: '4b',
-    markerShape: 'bracket',
-    cue3D: 'none',
-    cueDescription: 'Split nibble pair and bracket swatch',
-  },
-};
+export const VISUAL_ENCODING_TOKENS = Object.fromEntries(
+  TOKEN_GROUPS.flatMap(([group, entries]) =>
+    (Object.entries(entries) as [VisualEncodingKey, TokenTuple][]).map(([key, t]) => [
+      key,
+      {
+        key,
+        group,
+        label: t[0],
+        shortCode: t[1],
+        color: t[2],
+        rgb: t[9] ?? hexRgb(t[2]),
+        svgPatternIdBase: `wl-pat-${key.replace(/_/g, '-')}`,
+        patternKind: t[3],
+        dashArray: t[4] || [],
+        glyph: t[5],
+        markerShape: t[6],
+        cue3D: t[7] || 'none',
+        cueDescription: t[8] || (t[7] || t[3]).replace(/-/g, ' '),
+      } satisfies VisualEncodingToken,
+    ]),
+  ),
+) as Record<VisualEncodingKey, VisualEncodingToken>;
 
 export function getEncodingToken(key: VisualEncodingKey): VisualEncodingToken {
   return VISUAL_ENCODING_TOKENS[key];
@@ -807,46 +305,33 @@ export function getCanvasPatternTile(
   const ctx = tile.getContext('2d');
   if (!ctx) return null;
 
-  const token = VISUAL_ENCODING_TOKENS[key];
+  const k = VISUAL_ENCODING_TOKENS[key].patternKind;
   ctx.clearRect(0, 0, size, size);
-
-  if (token.patternKind === 'diagonal-hatch' || token.patternKind === 'diagonal-stripe') {
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
-    ctx.lineWidth = Math.max(1, size * 0.14);
+  const seg = (color: string, w: number, pts: number[]) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, size * w);
     ctx.beginPath();
-    ctx.moveTo(-size * 0.25, size * 0.75);
-    ctx.lineTo(size * 0.75, -size * 0.25);
-    ctx.moveTo(size * 0.25, size * 1.25);
-    ctx.lineTo(size * 1.25, size * 0.25);
+    for (let i = 0; i < pts.length; i += 4) { ctx.moveTo(pts[i], pts[i + 1]); ctx.lineTo(pts[i + 2], pts[i + 3]); }
     ctx.stroke();
-  } else if (token.patternKind === 'crosshatch') {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-    ctx.lineWidth = Math.max(1, size * 0.14);
-    ctx.beginPath();
-    ctx.moveTo(0, size);
-    ctx.lineTo(size, 0);
-    ctx.moveTo(0, 0);
-    ctx.lineTo(size, size);
-    ctx.stroke();
-  } else if (token.patternKind === 'dotted-bracket') {
+  };
+  if (k === 'diagonal-hatch' || k === 'diagonal-stripe') {
+    seg('rgba(226, 232, 240, 0.72)', 0.14, [-size * 0.25, size * 0.75, size * 0.75, -size * 0.25, size * 0.25, size * 1.25, size * 1.25, size * 0.25]);
+  } else if (k === 'crosshatch') {
+    seg('rgba(255, 255, 255, 0.88)', 0.14, [0, size, size, 0, 0, 0, size, size]);
+  } else if (k === 'dotted-bracket') {
     ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
     const dot = Math.max(1.2, size * 0.18);
     ctx.fillRect(1, 1, dot, dot);
     ctx.fillRect(size - dot - 1, size - dot - 1, dot, dot);
-  } else if (token.patternKind === 'dot-grid') {
+  } else if (k === 'dot-grid') {
     ctx.fillStyle = 'rgba(248, 250, 252, 0.75)';
     ctx.beginPath();
     ctx.arc(size * 0.5, size * 0.5, Math.max(1, size * 0.16), 0, Math.PI * 2);
     ctx.fill();
-  } else if (token.patternKind === 'horizontal-stripe') {
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
-    ctx.lineWidth = Math.max(1, size * 0.16);
-    ctx.beginPath();
-    ctx.moveTo(0, size * 0.5);
-    ctx.lineTo(size, size * 0.5);
-    ctx.stroke();
+  } else if (k === 'horizontal-stripe') {
+    seg('rgba(248, 250, 252, 0.72)', 0.16, [0, size * 0.5, size, size * 0.5]);
   } else {
-    ctx.strokeStyle = token.color;
+    ctx.strokeStyle = VISUAL_ENCODING_TOKENS[key].color;
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, size - 1, size - 1);
   }

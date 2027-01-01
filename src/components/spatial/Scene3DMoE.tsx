@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import {
   buildMoE3DSceneData,
-  buildMoERoutingLines,
+  buildMoERoutingLinesByProvenance,
   getExpertSliceByteRange,
   getMoESelectedScaleXZ,
   makeExpertIdKey,
@@ -32,14 +32,19 @@ import {
   MoESharedRoleKey,
   resolveMoEProjectionTensor,
 } from '../../engines/moe/moeEngine';
+import {
+  type ProvenanceState,
+  provenanceToEncodingKey,
+  resolveMoELayerProvenance,
+} from '../../core/visualization/provenance';
 import type { TensorRecord } from '../../core/types';
 import { physicalRoleLabel } from '../../core/storage/physicalMoEPreview';
 import { formatBytes } from '../../core/visualization/colormaps';
 import { Accessible3DViewport } from './Accessible3DViewport';
 import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
-import { VISUAL_ENCODING_TOKENS } from '../../core/visualization/visualEncoding';
+import { getEncodingToken, VISUAL_ENCODING_TOKENS } from '../../core/visualization/visualEncoding';
 import { createBoxEdgesGeometry, disposeGroupChildren } from '../../core/visualization/threeDispose';
-import { EncodingLegend } from '../a11y/EncodingLegend';
+import { AccessibleStatusBadge, EncodingLegend } from '../a11y/EncodingLegend';
 
 interface Scene3DMoEProps {
   architecture: MoEArchitectureInfo;
@@ -139,6 +144,7 @@ export function Scene3DMoE({
     byteDiffPct?: number;
     healthScore?: number | null;
     healthGrade?: string;
+    provenance: ProvenanceState;
   } | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
@@ -455,6 +461,7 @@ export function Scene3DMoE({
         byteDiffPct: diff?.byteDiffPct,
         healthScore: health?.qualityScore,
         healthGrade: health?.grade,
+        provenance: resolveMoELayerProvenance(layerRec),
       });
     };
 
@@ -553,6 +560,10 @@ export function Scene3DMoE({
 
     // Group indices for non-color 3D silhouette caps & collar overlays
     type CapEntry = { x: number; y: number; z: number; sx: number; sy: number; sz: number };
+    const layerProvenanceMap = new Map<number, ProvenanceState>();
+    for (let li = 0; li < sceneData.routerHubLayers.length; li++) {
+      layerProvenanceMap.set(sceneData.routerHubLayers[li], sceneData.layerProvenance[li] ?? 'unavailable_bytes');
+    }
     const capBuckets: Record<string, CapEntry[]> = {
       best: [],
       healthy: [],
@@ -562,7 +573,9 @@ export function Scene3DMoE({
       pasted: [],
       cross_arch: [],
       ablated: [],
-      topk: [],
+      measured_runtime_telemetry: [],
+      structural_inference: [],
+      synthetic_demo: [],
     };
 
     for (let i = 0; i < count; i++) {
@@ -588,17 +601,11 @@ export function Scene3DMoE({
 
       if (colorMode === 'health') {
         const grade = healthReport?.expertMap.get(idKey)?.grade;
-        if (grade === 'best') capBuckets.best.push(entry);
-        else if (grade === 'healthy') capBuckets.healthy.push(entry);
-        else if (grade === 'redundant') capBuckets.redundant.push(entry);
-        else if (grade === 'degrading') capBuckets.degrading.push(entry);
+        if (grade) capBuckets[grade]?.push(entry);
       } else {
         const mod = modifiedExperts.get(idKey);
-        if (mod === 'edited') capBuckets.edited.push(entry);
-        else if (mod === 'pasted') capBuckets.pasted.push(entry);
-        else if (mod === 'cross_arch_mixed') capBuckets.cross_arch.push(entry);
-        else if (mod === 'ablated') capBuckets.ablated.push(entry);
-        else if (sceneData.isActiveTopK[i]) capBuckets.topk.push(entry);
+        if (mod) capBuckets[mod === 'cross_arch_mixed' ? 'cross_arch' : mod]?.push(entry);
+        else if (sceneData.isActiveTopK[i]) capBuckets[layerProvenanceMap.get(layerIdx) ?? '']?.push(entry);
       }
     }
     expertMesh.instanceMatrix.needsUpdate = true;
@@ -613,6 +620,7 @@ export function Scene3DMoE({
       geo: THREE.BufferGeometry,
       hexColor: string,
       place: (e: CapEntry, obj: THREE.Object3D) => void,
+      options?: { wireframe?: boolean },
     ) => {
       if (entries.length === 0) {
         geo.dispose();
@@ -622,6 +630,7 @@ export function Scene3DMoE({
         color: hexColor,
         roughness: 0.3,
         metalness: 0.25,
+        wireframe: Boolean(options?.wireframe),
       });
       const inst = new THREE.InstancedMesh(geo, mat, entries.length);
       inst.frustumCulled = false;
@@ -635,224 +644,106 @@ export function Scene3DMoE({
       dynamicGroup.add(inst);
     };
 
+    const placeCap = (yFrac: number, yAdd: number, xzScale: number, rotX = 0, rotY = 0, yScale = 1) =>
+      (e: CapEntry, obj: THREE.Object3D) => {
+        obj.position.set(e.x, e.y + e.sy * yFrac + yAdd, e.z);
+        obj.rotation.set(rotX, rotY, 0);
+        obj.scale.set(e.sx * xzScale, yScale, e.sz * xzScale);
+      };
+    const mkTorus = (r: number, tube: number, radial: number, tubular: number, rotY = 0) => {
+      const g = new THREE.TorusGeometry(r, tube, radial, tubular);
+      g.rotateX(Math.PI / 2);
+      if (rotY) g.rotateY(rotY);
+      return g;
+    };
+
     if (colorMode === 'health') {
       // Best Core: octahedral star/crown cap
-      addInstancedCue(
-        capBuckets.best,
-        new THREE.OctahedronGeometry(0.28, 0),
-        VISUAL_ENCODING_TOKENS.health_best.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.16, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.85, 0.9, e.sz * 0.85);
-        },
-      );
+      addInstancedCue(capBuckets.best, new THREE.OctahedronGeometry(0.28, 0), VISUAL_ENCODING_TOKENS.health_best.color, placeCap(0.5, 0.16, 0.85, 0, Math.PI / 4, 0.9));
       // Healthy: smooth circular dome/cylinder cap
-      addInstancedCue(
-        capBuckets.healthy,
-        new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10),
-        VISUAL_ENCODING_TOKENS.health_healthy.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
-        },
-      );
+      addInstancedCue(capBuckets.healthy, new THREE.CylinderGeometry(0.26, 0.28, 0.14, 10), VISUAL_ENCODING_TOKENS.health_healthy.color, placeCap(0.5, 0.08, 0.85));
       // Redundant: 3-sided triangular wedge cap
-      addInstancedCue(
-        capBuckets.redundant,
-        new THREE.ConeGeometry(0.32, 0.32, 3),
-        VISUAL_ENCODING_TOKENS.health_redundant.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.17, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.redundant, new THREE.ConeGeometry(0.32, 0.32, 3), VISUAL_ENCODING_TOKENS.health_redundant.color, placeCap(0.5, 0.17, 0.9));
       // Degrading: inverted spike + collar silhouette
-      addInstancedCue(
-        capBuckets.degrading,
-        new THREE.ConeGeometry(0.28, 0.36, 4),
-        VISUAL_ENCODING_TOKENS.health_degrading.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.2, e.z);
-          obj.rotation.set(Math.PI, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.9, 1, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.degrading, new THREE.ConeGeometry(0.28, 0.36, 4), VISUAL_ENCODING_TOKENS.health_degrading.color, placeCap(0.5, 0.2, 0.9, Math.PI, Math.PI / 4));
     } else {
-      // Top-K: triangular crown peak
-      addInstancedCue(
-        capBuckets.topk,
-        new THREE.ConeGeometry(0.24, 0.26, 3),
-        VISUAL_ENCODING_TOKENS.moe_topk.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.14, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 0.85, 1, e.sz * 0.85);
-        },
-      );
+      // Top-K crowns encoded by provenance (instanced — zero per-expert draw calls):
+      addInstancedCue(capBuckets.measured_runtime_telemetry, new THREE.ConeGeometry(0.24, 0.28, 3), VISUAL_ENCODING_TOKENS.provenance_measured_runtime_telemetry.color, placeCap(0.5, 0.15, 0.85));
+      addInstancedCue(capBuckets.structural_inference, mkTorus(0.26, 0.055, 6, 16), VISUAL_ENCODING_TOKENS.provenance_structural_inference.color, placeCap(0.5, 0.14, 0.9));
+      addInstancedCue(capBuckets.synthetic_demo, new THREE.ConeGeometry(0.26, 0.28, 4), VISUAL_ENCODING_TOKENS.provenance_synthetic_demo.color, placeCap(0.5, 0.15, 0.88, 0, Math.PI / 4), { wireframe: true });
       // Edited: square bevel collar around monolith
-      const editCollarGeo = new THREE.TorusGeometry(0.46, 0.06, 4, 4);
-      editCollarGeo.rotateX(Math.PI / 2);
-      editCollarGeo.rotateY(Math.PI / 4);
-      addInstancedCue(
-        capBuckets.edited,
-        editCollarGeo,
-        VISUAL_ENCODING_TOKENS.moe_edited.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.35, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
-        },
-      );
+      addInstancedCue(capBuckets.edited, mkTorus(0.46, 0.06, 4, 4, Math.PI / 4), VISUAL_ENCODING_TOKENS.moe_edited.color, placeCap(0.35, 0, 1.08));
       // Pasted: circular ring collar
-      const pastedCollarGeo = new THREE.TorusGeometry(0.45, 0.065, 6, 12);
-      pastedCollarGeo.rotateX(Math.PI / 2);
-      addInstancedCue(
-        capBuckets.pasted,
-        pastedCollarGeo,
-        VISUAL_ENCODING_TOKENS.moe_pasted.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.4, e.z);
-          obj.rotation.set(0, 0, 0);
-          obj.scale.set(e.sx * 1.08, 1, e.sz * 1.08);
-        },
-      );
+      addInstancedCue(capBuckets.pasted, mkTorus(0.45, 0.065, 6, 12), VISUAL_ENCODING_TOKENS.moe_pasted.color, placeCap(0.4, 0, 1.08));
       // Cross-Arch: diamond octahedral cap
-      addInstancedCue(
-        capBuckets.cross_arch,
-        new THREE.OctahedronGeometry(0.28, 0),
-        VISUAL_ENCODING_TOKENS.moe_cross_arch.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.18, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx * 0.9, 1.15, e.sz * 0.9);
-        },
-      );
+      addInstancedCue(capBuckets.cross_arch, new THREE.OctahedronGeometry(0.28, 0), VISUAL_ENCODING_TOKENS.moe_cross_arch.color, placeCap(0.5, 0.18, 0.9, 0, Math.PI / 4, 1.15));
       // Ablated: flat bar cap
-      addInstancedCue(
-        capBuckets.ablated,
-        new THREE.BoxGeometry(0.76, 0.1, 0.18),
-        VISUAL_ENCODING_TOKENS.moe_ablated.color,
-        (e, obj) => {
-          obj.position.set(e.x, e.y + e.sy * 0.5 + 0.08, e.z);
-          obj.rotation.set(0, Math.PI / 4, 0);
-          obj.scale.set(e.sx, 1, e.sz);
-        },
-      );
+      addInstancedCue(capBuckets.ablated, new THREE.BoxGeometry(0.76, 0.1, 0.18), VISUAL_ENCODING_TOKENS.moe_ablated.color, placeCap(0.5, 0.08, 1, 0, Math.PI / 4));
     }
 
+    const addInstancedPoints = (
+      n: number,
+      pos: Float32Array,
+      geo: THREE.BufferGeometry,
+      matOpts: THREE.MeshStandardMaterialParameters,
+      rotY: number,
+      scaleY: number,
+      col: string | Float32Array,
+    ) => {
+      if (n <= 0 || pos.length < n * 3) {
+        geo.dispose();
+        return null;
+      }
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, ...matOpts }), n);
+      mesh.frustumCulled = false;
+      if (typeof col === 'string') color.set(col);
+      for (let i = 0; i < n; i++) {
+        dummy.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+        dummy.scale.set(1, scaleY, 1);
+        dummy.rotation.set(0, rotY, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (typeof col !== 'string') color.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+        mesh.setColorAt(i, color);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      dynamicGroup.add(mesh);
+      return mesh;
+    };
+
+    const isFocus = layoutMode === 'layer-focus';
     // Per-layer Router Gate Hubs (octahedral metallic gate nodes)
-    const hubCount = sceneData.routerHubLayers.length;
-    if (hubCount > 0) {
-      const hubGeo = new THREE.OctahedronGeometry(layoutMode === 'layer-focus' ? 0.85 : 0.46, 0);
-      const hubMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.22,
-        metalness: 0.65,
-        emissive: new THREE.Color('#0E3A4A'),
-        emissiveIntensity: 0.45,
-      });
-      const hubMesh = new THREE.InstancedMesh(hubGeo, hubMat, hubCount);
-      hubMesh.frustumCulled = false;
-
-      color.set('#22D3EE');
-      for (let hi = 0; hi < hubCount; hi++) {
-        const hx = sceneData.routerHubPositions[hi * 3];
-        const hy = sceneData.routerHubPositions[hi * 3 + 1];
-        const hz = sceneData.routerHubPositions[hi * 3 + 2];
-        dummy.position.set(hx, hy, hz);
-        dummy.scale.set(1.0, 1.0, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(hi, dummy.matrix);
-        hubMesh.setColorAt(hi, color);
-      }
-      hubMesh.instanceMatrix.needsUpdate = true;
-      if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
-      hubMesh.computeBoundingSphere();
-      dynamicGroup.add(hubMesh);
-      h.hubMesh = hubMesh;
-    }
-
+    h.hubMesh = addInstancedPoints(
+      sceneData.routerHubLayers.length,
+      sceneData.routerHubPositions,
+      new THREE.OctahedronGeometry(isFocus ? 0.85 : 0.46, 0),
+      { roughness: 0.22, metalness: 0.65, emissive: new THREE.Color('#0E3A4A'), emissiveIntensity: 0.45 },
+      Math.PI / 4,
+      1,
+      '#22D3EE',
+    );
     // Distinct central core pillars for always-active shared experts (slot === null)
-    const sharedCount = sceneData.sharedPillarLayers.length;
-    h.sharedPillarMesh = null;
-    if (sharedCount > 0 && sceneData.sharedPillarPositions.length >= sharedCount * 3) {
-      const pillarH = layoutMode === 'layer-focus' ? 1.85 : 1.05;
-      const pillarGeo = new THREE.CylinderGeometry(
-        layoutMode === 'layer-focus' ? 0.36 : 0.24,
-        layoutMode === 'layer-focus' ? 0.42 : 0.28,
-        pillarH,
-        6,
-      );
-      const pillarMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.22,
-        metalness: 0.55,
-        emissive: new THREE.Color('#581c87'),
-        emissiveIntensity: 0.5,
-      });
-      const sharedMesh = new THREE.InstancedMesh(pillarGeo, pillarMat, sharedCount);
-      sharedMesh.frustumCulled = false;
-
-      color.set('#C084FC');
-      for (let si = 0; si < sharedCount; si++) {
-        dummy.position.set(
-          sceneData.sharedPillarPositions[si * 3],
-          sceneData.sharedPillarPositions[si * 3 + 1],
-          sceneData.sharedPillarPositions[si * 3 + 2],
-        );
-        dummy.scale.set(1, 1, 1);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        sharedMesh.setMatrixAt(si, dummy.matrix);
-        sharedMesh.setColorAt(si, color);
-      }
-      sharedMesh.instanceMatrix.needsUpdate = true;
-      if (sharedMesh.instanceColor) sharedMesh.instanceColor.needsUpdate = true;
-      sharedMesh.computeBoundingSphere();
-      dynamicGroup.add(sharedMesh);
-      h.sharedPillarMesh = sharedMesh;
-    }
-
+    h.sharedPillarMesh = addInstancedPoints(
+      sceneData.sharedPillarLayers.length,
+      sceneData.sharedPillarPositions,
+      new THREE.CylinderGeometry(isFocus ? 0.36 : 0.24, isFocus ? 0.42 : 0.28, isFocus ? 1.85 : 1.05, 6),
+      { roughness: 0.22, metalness: 0.55, emissive: new THREE.Color('#581c87'), emissiveIntensity: 0.5 },
+      0,
+      1,
+      '#C084FC',
+    );
     // 3D Binary-Changed Delta Beacons floating directly above every expert modified vs. original model base
-    const beaconCount = sceneData.changedExpertCount;
-    if (beaconCount > 0 && sceneData.changedBeaconPositions.length >= beaconCount * 3) {
-      const beaconGeo = new THREE.OctahedronGeometry(layoutMode === 'layer-focus' ? 0.34 : 0.24, 0);
-      const beaconMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.18,
-        metalness: 0.45,
-        emissive: new THREE.Color('#4A1D96'),
-        emissiveIntensity: 0.65,
-      });
-      const beaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, beaconCount);
-      beaconMesh.frustumCulled = false;
-
-      for (let bi = 0; bi < beaconCount; bi++) {
-        const bx = sceneData.changedBeaconPositions[bi * 3];
-        const by = sceneData.changedBeaconPositions[bi * 3 + 1];
-        const bz = sceneData.changedBeaconPositions[bi * 3 + 2];
-        dummy.position.set(bx, by, bz);
-        dummy.scale.set(1.0, 1.45, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        beaconMesh.setMatrixAt(bi, dummy.matrix);
-        color.setRGB(
-          sceneData.changedBeaconColors[bi * 3],
-          sceneData.changedBeaconColors[bi * 3 + 1],
-          sceneData.changedBeaconColors[bi * 3 + 2],
-        );
-        beaconMesh.setColorAt(bi, color);
-      }
-      beaconMesh.instanceMatrix.needsUpdate = true;
-      if (beaconMesh.instanceColor) beaconMesh.instanceColor.needsUpdate = true;
-      beaconMesh.computeBoundingSphere();
-      dynamicGroup.add(beaconMesh);
-      h.beaconMesh = beaconMesh;
-    }
+    h.beaconMesh = addInstancedPoints(
+      sceneData.changedExpertCount,
+      sceneData.changedBeaconPositions,
+      new THREE.OctahedronGeometry(isFocus ? 0.34 : 0.24, 0),
+      { roughness: 0.18, metalness: 0.45, emissive: new THREE.Color('#4A1D96'), emissiveIntensity: 0.65 },
+      Math.PI / 4,
+      1.45,
+      sceneData.changedBeaconColors,
+    );
 
     const camKey = `${architecture.modelId}:${layoutMode}`;
     if (lastCameraKeyRef.current !== camKey) {
@@ -871,56 +762,43 @@ export function Scene3DMoE({
     const { expertMesh, hubMesh, selectionGroup, appliedSelection } = h;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
+    const setInst = (
+      mesh: THREE.InstancedMesh,
+      idx: number,
+      pos: Float32Array,
+      sx: number,
+      sy: number,
+      sz: number,
+      rotY: number,
+      col: string | readonly [number, number, number],
+    ) => {
+      dummy.position.set(pos[idx * 3], pos[idx * 3 + 1], pos[idx * 3 + 2]);
+      dummy.scale.set(sx, sy, sz);
+      dummy.rotation.set(0, rotY, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+      if (typeof col === 'string') color.set(col);
+      else color.setRGB(col[0], col[1], col[2]);
+      mesh.setColorAt(idx, color);
+    };
 
     const nextExpertIdx = sceneData.expertInstanceLookup.get(makeExpertIdKey(selectedLayer, selectedExpert)) ?? -1;
     const nextHubIdx = sceneData.layerHubLookup.get(selectedLayer) ?? -1;
 
     // A. Update ONLY previous and newly selected expert instances
     if (expertMesh) {
-      let expertDirty = false;
+      let dirty = false;
       const prevIdx = appliedSelection.expertIdx;
       if (prevIdx >= 0 && prevIdx < sceneData.visibleExperts && prevIdx !== nextExpertIdx) {
-        dummy.position.set(
-          sceneData.positions[prevIdx * 3],
-          sceneData.positions[prevIdx * 3 + 1],
-          sceneData.positions[prevIdx * 3 + 2],
-        );
-        dummy.scale.set(
-          sceneData.scales[prevIdx * 3],
-          sceneData.scales[prevIdx * 3 + 1],
-          sceneData.scales[prevIdx * 3 + 2],
-        );
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        expertMesh.setMatrixAt(prevIdx, dummy.matrix);
-        color.setRGB(
-          sceneData.colors[prevIdx * 3],
-          sceneData.colors[prevIdx * 3 + 1],
-          sceneData.colors[prevIdx * 3 + 2],
-        );
-        expertMesh.setColorAt(prevIdx, color);
-        expertDirty = true;
+        setInst(expertMesh, prevIdx, sceneData.positions, sceneData.scales[prevIdx * 3], sceneData.scales[prevIdx * 3 + 1], sceneData.scales[prevIdx * 3 + 2], 0, [sceneData.colors[prevIdx * 3], sceneData.colors[prevIdx * 3 + 1], sceneData.colors[prevIdx * 3 + 2]]);
+        dirty = true;
       }
-
       if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
-        const px = sceneData.positions[nextExpertIdx * 3];
-        const py = sceneData.positions[nextExpertIdx * 3 + 1];
-        const pz = sceneData.positions[nextExpertIdx * 3 + 2];
-        const baseSx = sceneData.scales[nextExpertIdx * 3];
-        const sy = sceneData.scales[nextExpertIdx * 3 + 1];
-        const selXZ = getMoESelectedScaleXZ(layoutMode, baseSx, sceneData.isActiveTopK[nextExpertIdx] === 1);
-
-        dummy.position.set(px, py, pz);
-        dummy.scale.set(selXZ, sy, selXZ);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        expertMesh.setMatrixAt(nextExpertIdx, dummy.matrix);
-        color.setRGB(0.16, 0.92, 1.0);
-        expertMesh.setColorAt(nextExpertIdx, color);
-        expertDirty = true;
+        const selXZ = getMoESelectedScaleXZ(layoutMode, sceneData.scales[nextExpertIdx * 3], sceneData.isActiveTopK[nextExpertIdx] === 1);
+        setInst(expertMesh, nextExpertIdx, sceneData.positions, selXZ, sceneData.scales[nextExpertIdx * 3 + 1], selXZ, 0, [0.16, 0.92, 1.0]);
+        dirty = true;
       }
-
-      if (expertDirty) {
+      if (dirty) {
         expertMesh.instanceMatrix.needsUpdate = true;
         if (expertMesh.instanceColor) expertMesh.instanceColor.needsUpdate = true;
       }
@@ -928,40 +806,18 @@ export function Scene3DMoE({
 
     // B. Update ONLY previous and newly selected router hub instances
     if (hubMesh) {
-      let hubDirty = false;
+      let dirty = false;
       const prevHubIdx = appliedSelection.hubIdx;
       const hubCount = sceneData.routerHubLayers.length;
       if (prevHubIdx >= 0 && prevHubIdx < hubCount && prevHubIdx !== nextHubIdx) {
-        dummy.position.set(
-          sceneData.routerHubPositions[prevHubIdx * 3],
-          sceneData.routerHubPositions[prevHubIdx * 3 + 1],
-          sceneData.routerHubPositions[prevHubIdx * 3 + 2],
-        );
-        dummy.scale.set(1.0, 1.0, 1.0);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(prevHubIdx, dummy.matrix);
-        color.set('#22D3EE');
-        hubMesh.setColorAt(prevHubIdx, color);
-        hubDirty = true;
+        setInst(hubMesh, prevHubIdx, sceneData.routerHubPositions, 1, 1, 1, Math.PI / 4, '#22D3EE');
+        dirty = true;
       }
-
       if (nextHubIdx >= 0 && nextHubIdx < hubCount) {
-        dummy.position.set(
-          sceneData.routerHubPositions[nextHubIdx * 3],
-          sceneData.routerHubPositions[nextHubIdx * 3 + 1],
-          sceneData.routerHubPositions[nextHubIdx * 3 + 2],
-        );
-        dummy.scale.set(1.45, 1.45, 1.45);
-        dummy.rotation.set(0, Math.PI / 4, 0);
-        dummy.updateMatrix();
-        hubMesh.setMatrixAt(nextHubIdx, dummy.matrix);
-        color.set('#F59E0B');
-        hubMesh.setColorAt(nextHubIdx, color);
-        hubDirty = true;
+        setInst(hubMesh, nextHubIdx, sceneData.routerHubPositions, 1.45, 1.45, 1.45, Math.PI / 4, '#F59E0B');
+        dirty = true;
       }
-
-      if (hubDirty) {
+      if (dirty) {
         hubMesh.instanceMatrix.needsUpdate = true;
         if (hubMesh.instanceColor) hubMesh.instanceColor.needsUpdate = true;
       }
@@ -972,21 +828,26 @@ export function Scene3DMoE({
     // C. Dispose and rebuild ONLY lightweight selectionGroup overlays (routing arcs, wireframe halo, layer guide plate)
     disposeGroupChildren(selectionGroup);
 
-    // Active Top-K Routing Pathway Arcs
-    const routing = buildMoERoutingLines(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
-    if (routing.positions.length > 0) {
+    // Active Top-K Routing Pathway Arcs styled by provenance (solid / dashed / amber dotted; none for unmeasured)
+    const routingByProv = buildMoERoutingLinesByProvenance(sceneData, selectedLayer, selectedExpert, showRoutingArcs);
+    const arcOpacity = layoutMode === 'layer-focus' ? 0.86 : 0.68;
+    const addRoutingBucket = (bucket: { positions: Float32Array; colors: Float32Array }, dashSize = 0, gapSize = 0) => {
+      if (bucket.positions.length === 0) return;
       const lineGeo = new THREE.BufferGeometry();
-      lineGeo.setAttribute('position', new THREE.BufferAttribute(routing.positions, 3));
-      lineGeo.setAttribute('color', new THREE.BufferAttribute(routing.colors, 3));
-      const lineMat = new THREE.LineBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: layoutMode === 'layer-focus' ? 0.82 : 0.62,
-      });
-      const lines = new THREE.LineSegments(lineGeo, lineMat);
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(bucket.positions, 3));
+      lineGeo.setAttribute('color', new THREE.BufferAttribute(bucket.colors, 3));
+      const base = { vertexColors: true, transparent: true, opacity: arcOpacity };
+      const lines = new THREE.LineSegments(
+        lineGeo,
+        dashSize ? new THREE.LineDashedMaterial({ ...base, dashSize, gapSize }) : new THREE.LineBasicMaterial(base),
+      );
+      if (dashSize) lines.computeLineDistances();
       lines.frustumCulled = false;
       selectionGroup.add(lines);
-    }
+    };
+    addRoutingBucket(routingByProv.measured);
+    addRoutingBucket(routingByProv.structural, 0.45, 0.25);
+    addRoutingBucket(routingByProv.synthetic, 0.14, 0.22);
 
     // Selected Expert Wireframe Halo
     if (nextExpertIdx >= 0 && nextExpertIdx < sceneData.visibleExperts) {
@@ -1130,6 +991,9 @@ export function Scene3DMoE({
   }, [drilldown, architecture]);
 
   const activeLayerRec = architecture.layers.find((l) => l.layerIndex === selectedLayer) ?? architecture.layers[0];
+  const activeLayerProvenance = resolveMoELayerProvenance(activeLayerRec);
+  const activeProvenanceKey = provenanceToEncodingKey(activeLayerProvenance);
+  const activeProvenanceToken = getEncodingToken(activeProvenanceKey);
   const minLayer = architecture.layers[0]?.layerIndex ?? 0;
   const maxLayer = architecture.layers[architecture.layers.length - 1]?.layerIndex ?? 0;
   const selectedIdKey = makeExpertIdKey(selectedLayer, selectedExpert);
@@ -1139,11 +1003,13 @@ export function Scene3DMoE({
   const accessibleSummary = useMemo(() => {
     const score = activeLayerRec?.routerScores[selectedExpert];
     const scoreText = score !== undefined ? `, router score ${score.toFixed(3)}` : '';
-    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
+    return `3D Mixture-of-Experts viewport for ${architecture.modelId}. Provenance: ${activeProvenanceToken.label} (${activeProvenanceToken.cueDescription}). Layout: ${layoutMode}, color mode: ${colorMode}, routing arcs ${showRoutingArcs ? 'on' : 'off'}. Showing ${sceneData.visibleExperts.toLocaleString()} of ${architecture.totalExperts.toLocaleString()} experts across ${architecture.layerCount} layers. Selected: Layer ${selectedLayer}, Expert ${selectedExpert}${scoreText}. Use Arrow keys to orbit, Shift plus Arrow keys to pan, Plus or Minus to zoom, Home or 0 to reset view, Left or Right Bracket to step experts, Enter or Space to focus selected expert, and Escape to move focus to the camera toolbar.`;
   }, [
     architecture.modelId,
     architecture.totalExperts,
     architecture.layerCount,
+    activeProvenanceToken.label,
+    activeProvenanceToken.cueDescription,
     layoutMode,
     colorMode,
     showRoutingArcs,
@@ -1221,13 +1087,12 @@ export function Scene3DMoE({
               {architecture.layerCount}L × {architecture.expertsPerLayer}E (Top-{architecture.expertsUsed})
             </span>
             <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
-            <span
-              className={
-                architecture.metricsSource === 'hf_real' ? 'text-[#34D399]' : 'text-[#94A3B8]'
-              }
-            >
-              {architecture.metricsLabel}
-            </span>
+            <AccessibleStatusBadge
+              tokenKey={activeProvenanceKey}
+              label={`${activeProvenanceToken.label} · ${architecture.metricsLabel}`}
+              compact
+              className="align-middle"
+            />
             {sceneData.changedExpertCount > 0 && (
               <>
                 <span className="mx-1.5 text-text-muted" aria-hidden="true">·</span>
@@ -1286,7 +1151,7 @@ export function Scene3DMoE({
             {hoveredExpert && (
               <>
                 <span className="mx-2 text-text-muted" aria-hidden="true">|</span>
-                <span className="text-[#FDE68A]">
+                <span className="text-[#FDE68A]" data-testid="moe-hover-readout">
                   Hover L{hoveredExpert.layerIndex} · E{hoveredExpert.expertIndex}
                   {hoveredExpert.byteDiffPct !== undefined
                     ? ` [Δ${hoveredExpert.byteDiffPct.toFixed(1)}% B]`
@@ -1299,6 +1164,8 @@ export function Scene3DMoE({
                           : hoveredExpert.isTopK
                             ? ' [Top-K]'
                             : ''}
+                  {' · '}
+                  {getEncodingToken(provenanceToEncodingKey(hoveredExpert.provenance)).label}
                 </span>
               </>
             )}
@@ -1312,8 +1179,8 @@ export function Scene3DMoE({
           className="shrink-0"
           items={
             colorMode === 'health'
-              ? ['health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
-              : ['moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
+              ? [activeProvenanceKey, 'health_best', 'health_healthy', 'health_redundant', 'health_degrading', 'moe_binary_delta']
+              : [activeProvenanceKey, 'moe_selected', 'moe_topk', 'moe_edited', 'moe_pasted', 'moe_cross_arch']
           }
         />
       </div>

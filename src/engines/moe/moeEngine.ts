@@ -19,6 +19,11 @@ import {
 } from '../../core/types';
 import { mulberry32, sha256Hex } from '../../core/weightMath';
 import {
+  type ProvenanceState,
+  resolveMoEArchitectureProvenance,
+  resolveMoELayerProvenance,
+} from '../../core/visualization/provenance';
+import {
   calibrateTransplantedRouterRow,
   type CrossArchRouterCalibrationInput,
   type CrossArchRouterCalibrationReceipt,
@@ -169,6 +174,7 @@ export interface MoELayerRecord {
   expertRmsKind?: 'router_derived' | 'ffn_weight' | 'unavailable';
   realMetricKind?: 'hf_router_bias' | 'hf_router_weight_l2' | 'measured_routing_sidecar';
   realMetricsSourceTensor?: string;
+  provenance?: ProvenanceState;
 }
 
 export interface MoEArchitectureInfo {
@@ -183,6 +189,7 @@ export interface MoEArchitectureInfo {
   dtype: string;
   metricsSource: 'hf_real' | 'unavailable';
   metricsLabel: string;
+  provenance?: ProvenanceState;
   layers: MoELayerRecord[];
 }
 
@@ -264,6 +271,8 @@ export interface MoE3DSceneData {
   layerBaseY: Map<number, number>;
   /** Per rendered layer, instanced indices of active Top-K experts */
   layerTopKInstances: Int32Array[];
+  /** Per rendered layer, resolved provenance state */
+  layerProvenance: ProvenanceState[];
   bounds: {
     min: [number, number, number];
     max: [number, number, number];
@@ -653,10 +662,17 @@ export function extractMoEArchitecture(
       expertRmsKind,
       realMetricKind,
       realMetricsSourceTensor,
+      provenance: resolveMoELayerProvenance({
+        isMeasured,
+        isSyntheticDemo: false,
+        hasMeasuredRoutingSidecar,
+        realMetricKind,
+      }),
     };
   });
 
-  const metricsSource = realProfiledLayers > 0 ? 'hf_real' : 'unavailable';
+  const metricsSource: 'hf_real' | 'unavailable' = realProfiledLayers > 0 ? 'hf_real' : 'unavailable';
+  const provenance = resolveMoEArchitectureProvenance(layers);
   const metricsLabel =
     realProfiledLayers > 0
       ? model.realMoEMetrics?.sourceLabel ?? `Live HF Router Metrics · ${realProfiledLayers}/${layers.length}L`
@@ -674,6 +690,7 @@ export function extractMoEArchitecture(
     dtype: primaryDtype,
     metricsSource,
     metricsLabel,
+    provenance,
     layers,
   };
 }
@@ -1618,48 +1635,30 @@ export function getMoESelectedScaleXZ(
 /**
  * Builds active Top-K routing pathway line arrays for the current selection in O(activeTopK).
  */
-export function buildMoERoutingLines(
+function emitMoERoutingArcs(
   sceneData: Pick<
     MoE3DSceneData,
     'layoutMode' | 'positions' | 'scales' | 'expertIndices' | 'routerHubPositions' | 'routerHubLayers' | 'layerTopKInstances'
-  >,
+  > & { layerProvenance?: ProvenanceState[] },
   selectedLayer: number,
   selectedExpert: number,
-  showRoutingArcs: boolean,
-): { positions: Float32Array; colors: Float32Array } {
-  if (!showRoutingArcs) {
-    return { positions: new Float32Array(0), colors: new Float32Array(0) };
-  }
-  const { layoutMode, positions, scales, expertIndices, routerHubPositions, routerHubLayers, layerTopKInstances } =
+  onSegment: (
+    prov: ProvenanceState,
+    isSelLayer: boolean,
+    isSelected: boolean,
+    coords: readonly [number, number, number, number, number, number, number, number, number],
+  ) => void,
+): void {
+  const { layoutMode, positions, scales, expertIndices, routerHubPositions, routerHubLayers, layerTopKInstances, layerProvenance } =
     sceneData;
   const totalL = routerHubLayers.length;
   const arcLift = layoutMode === 'layer-focus' ? 0.7 : 0.48;
 
-  let arcCount = 0;
   for (let li = 0; li < totalL; li++) {
+    const prov = layerProvenance ? (layerProvenance[li] ?? 'unavailable_bytes') : 'synthetic_demo';
+    if (prov === 'unavailable_bytes') continue;
     const layerIdx = routerHubLayers[li];
-    if (
-      layoutMode === 'layer-focus' ||
-      layerIdx === selectedLayer ||
-      (totalL <= 12 ? true : li % 4 === 0)
-    ) {
-      arcCount += layerTopKInstances[li]?.length ?? 0;
-    }
-  }
-
-  const routePositions = new Float32Array(arcCount * 12);
-  const routeColors = new Float32Array(arcCount * 12);
-  let out = 0;
-
-  for (let li = 0; li < totalL; li++) {
-    const layerIdx = routerHubLayers[li];
-    if (
-      !(
-        layoutMode === 'layer-focus' ||
-        layerIdx === selectedLayer ||
-        (totalL <= 12 ? true : li % 4 === 0)
-      )
-    ) {
+    if (!(layoutMode === 'layer-focus' || layerIdx === selectedLayer || (totalL <= 12 ? true : li % 4 === 0))) {
       continue;
     }
     const topKInstances = layerTopKInstances[li];
@@ -1675,48 +1674,87 @@ export function buildMoERoutingLines(
       const x = positions[instIdx * 3];
       const ey = positions[instIdx * 3 + 1];
       const z = positions[instIdx * 3 + 2];
-      const sy = scales[instIdx * 3 + 1];
-      const isSelected = isSelLayer && expertIndices[instIdx] === selectedExpert;
-
-      const topY = ey + sy * 0.5;
-      const midX = (hubX + x) * 0.5;
-      const midY = Math.max(hubY, topY) + arcLift;
-      const midZ = (hubZ + z) * 0.5;
-      const cr = isSelected ? 0.18 : isSelLayer ? 0.96 : 0.12;
-      const cg = isSelected ? 0.94 : isSelLayer ? 0.72 : 0.68;
-      const cb = isSelected ? 1.0 : isSelLayer ? 0.22 : 0.74;
-
-      routePositions[out] = hubX;
-      routePositions[out + 1] = hubY;
-      routePositions[out + 2] = hubZ;
-      routePositions[out + 3] = midX;
-      routePositions[out + 4] = midY;
-      routePositions[out + 5] = midZ;
-      routePositions[out + 6] = midX;
-      routePositions[out + 7] = midY;
-      routePositions[out + 8] = midZ;
-      routePositions[out + 9] = x;
-      routePositions[out + 10] = topY;
-      routePositions[out + 11] = z;
-
-      routeColors[out] = cr;
-      routeColors[out + 1] = cg;
-      routeColors[out + 2] = cb;
-      routeColors[out + 3] = cr;
-      routeColors[out + 4] = cg;
-      routeColors[out + 5] = cb;
-      routeColors[out + 6] = cr;
-      routeColors[out + 7] = cg;
-      routeColors[out + 8] = cb;
-      routeColors[out + 9] = cr;
-      routeColors[out + 10] = cg;
-      routeColors[out + 11] = cb;
-
-      out += 12;
+      const topY = ey + scales[instIdx * 3 + 1] * 0.5;
+      onSegment(prov, isSelLayer, isSelLayer && expertIndices[instIdx] === selectedExpert, [
+        hubX,
+        hubY,
+        hubZ,
+        (hubX + x) * 0.5,
+        Math.max(hubY, topY) + arcLift,
+        (hubZ + z) * 0.5,
+        x,
+        topY,
+        z,
+      ]);
     }
   }
+}
 
-  return { positions: routePositions, colors: routeColors };
+function pushArc(pos: number[], col: number[], c: readonly number[], r: number, g: number, b: number): void {
+  pos.push(c[0], c[1], c[2], c[3], c[4], c[5], c[3], c[4], c[5], c[6], c[7], c[8]);
+  col.push(r, g, b, r, g, b, r, g, b, r, g, b);
+}
+
+const emptyArcs = () => ({ positions: new Float32Array(0), colors: new Float32Array(0) });
+const toArcs = (b: { pos: number[]; col: number[] }) => ({ positions: Float32Array.from(b.pos), colors: Float32Array.from(b.col) });
+
+export function buildMoERoutingLines(
+  sceneData: Pick<
+    MoE3DSceneData,
+    'layoutMode' | 'positions' | 'scales' | 'expertIndices' | 'routerHubPositions' | 'routerHubLayers' | 'layerTopKInstances'
+  > & { layerProvenance?: ProvenanceState[] },
+  selectedLayer: number,
+  selectedExpert: number,
+  showRoutingArcs: boolean,
+): { positions: Float32Array; colors: Float32Array } {
+  if (!showRoutingArcs) return emptyArcs();
+  const b = { pos: [] as number[], col: [] as number[] };
+  emitMoERoutingArcs(sceneData, selectedLayer, selectedExpert, (_prov, isSelLayer, isSelected, c) => {
+    pushArc(b.pos, b.col, c, isSelected ? 0.18 : isSelLayer ? 0.96 : 0.12, isSelected ? 0.94 : isSelLayer ? 0.72 : 0.68, isSelected ? 1.0 : isSelLayer ? 0.22 : 0.74);
+  });
+  return toArcs(b);
+}
+
+export interface MoEProvenanceRoutingLines {
+  measured: { positions: Float32Array; colors: Float32Array };
+  structural: { positions: Float32Array; colors: Float32Array };
+  synthetic: { positions: Float32Array; colors: Float32Array };
+}
+
+/**
+ * Partitions Top-K routing arcs by layer provenance (measured runtime telemetry,
+ * structural router priors, synthetic demo) and omits unmeasured layers.
+ */
+export function buildMoERoutingLinesByProvenance(
+  sceneData: Pick<
+    MoE3DSceneData,
+    | 'layoutMode'
+    | 'positions'
+    | 'scales'
+    | 'expertIndices'
+    | 'routerHubPositions'
+    | 'routerHubLayers'
+    | 'layerTopKInstances'
+    | 'layerProvenance'
+  >,
+  selectedLayer: number,
+  selectedExpert: number,
+  showRoutingArcs: boolean,
+): MoEProvenanceRoutingLines {
+  if (!showRoutingArcs) return { measured: emptyArcs(), structural: emptyArcs(), synthetic: emptyArcs() };
+  const measured = { pos: [] as number[], col: [] as number[] };
+  const structural = { pos: [] as number[], col: [] as number[] };
+  const synthetic = { pos: [] as number[], col: [] as number[] };
+  emitMoERoutingArcs(sceneData, selectedLayer, selectedExpert, (prov, _isSelLayer, isSelected, c) => {
+    const [b, r, g, bl] =
+      prov === 'measured_runtime_telemetry'
+        ? isSelected ? [measured, 0.18, 0.96, 0.72] as const : [measured, 0.20, 0.83, 0.60] as const
+        : prov === 'structural_inference'
+          ? isSelected ? [structural, 0.49, 0.89, 0.99] as const : [structural, 0.13, 0.83, 0.93] as const
+          : isSelected ? [synthetic, 0.99, 0.90, 0.54] as const : [synthetic, 0.96, 0.62, 0.04] as const;
+    pushArc(b.pos, b.col, c, r, g, bl);
+  });
+  return { measured: toArcs(measured), structural: toArcs(structural), synthetic: toArcs(synthetic) };
 }
 
 /**
@@ -1768,6 +1806,7 @@ export function buildMoE3DSceneData(
   const layerHubLookup = new Map<number, number>();
   const layerBaseY = new Map<number, number>();
   const layerTopKInstances: Int32Array[] = new Array(hubCount);
+  const layerProvenance: ProvenanceState[] = new Array(hubCount);
 
   const beaconPosList: number[] = [];
   const beaconColList: number[] = [];
@@ -1838,6 +1877,7 @@ export function buildMoE3DSceneData(
     routerHubPositions[li * 3 + 1] = hubY;
     routerHubPositions[li * 3 + 2] = hubZ;
     routerHubLayers[li] = layer.layerIndex;
+    layerProvenance[li] = resolveMoELayerProvenance(layer);
     layerHubLookup.set(layer.layerIndex, li);
     layerBaseY.set(layer.layerIndex, y);
     expandBounds(hubX, hubY, hubZ);
@@ -2066,6 +2106,7 @@ export function buildMoE3DSceneData(
       routerHubPositions,
       routerHubLayers,
       layerTopKInstances,
+      layerProvenance,
     },
     selectedLayer,
     selectedExpert,
@@ -2100,6 +2141,7 @@ export function buildMoE3DSceneData(
     layerHubLookup,
     layerBaseY,
     layerTopKInstances,
+    layerProvenance,
     bounds: {
       min: [minX, minY, minZ],
       max: [maxX, maxY, maxZ],
