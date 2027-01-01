@@ -219,14 +219,17 @@ def replay(m, original, receiver, base, raw, proposal, student_data, mentor, met
     labels = None if meta["focus"] is None else np.asarray(meta["focus"])
     train_labels = None if labels is None else labels[:split]
     test_labels = None if labels is None else labels[split:]
-    proposed = forward(x, proposal) if proposal_outputs is None else proposal_outputs
-    initial = routes(x @ gate.T)
+    def partitioned_routes(matrix):
+        return np.vstack((routes(x[:split] @ matrix.T), routes(x[split:] @ matrix.T)))
+    proposed = (np.vstack((forward(x[:split], proposal), forward(x[split:], proposal)))
+                if proposal_outputs is None else proposal_outputs)
+    initial = partitioned_routes(gate)
     trials = []
     new_gate = gate.copy()
     if tune_router:
         new_gate[slot], trials = tune(x[:split], gate, slot, train_labels, proposed[:split])
     final_gate = bf_encode(new_gate)
-    routed = initial if final_gate == raw_gate else routes(x @ new_gate.T)
+    routed = initial if final_gate == raw_gate else partitioned_routes(new_gate)
     train_mask = routed[:split, slot] > 0
     test_mask = routed[split:, slot] > 0
     train_stats = router_stats(initial[:split], routed[:split], slot, train_labels)

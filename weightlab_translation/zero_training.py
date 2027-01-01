@@ -34,27 +34,38 @@ def reference(src, raw, donor, x, base, split, width, paired=None):
     # actual donor-width matrices before any student channel reduction.
     kimi = src["profile"] == "kimi"
     if paired is None:
-        a = resize(x, 7168 if kimi else src["hidden"])
-        internal = a
         if kimi:
             down, up, norm = adapters(raw)
-            internal = a @ down.T
-        g, u = (internal @ donor[k].T for k in ("gate", "up"))
-        hidden = activate(g, u, src["profile"])
-        z = seed_channels(g[:split], u[:split], hidden[:split], donor["down"], width)
-        del g, u
-        response = hidden @ donor["down"].T
-        if kimi:
-            # Isolated unit-mass response. No other expert activations are invented.
-            response = (response/np.sqrt((response**2).mean(1, keepdims=True)+1e-5)*norm) @ up.T
-        aligned = resize(response, x.shape[1])
+
+        def evaluate(rows, seed):
+            internal = resize(rows, 7168 if kimi else src["hidden"])
+            if kimi:
+                internal = internal @ down.T
+            g, u = (internal @ donor[k].T for k in ("gate", "up"))
+            hidden = activate(g, u, src["profile"])
+            channels = seed_channels(g, u, hidden, donor["down"], width) if seed else None
+            response = hidden @ donor["down"].T
+            if kimi:
+                # Isolated unit-mass response. No other activations are invented.
+                response = (response/np.sqrt((response**2).mean(1, keepdims=True)+1e-5)*norm) @ up.T
+            return channels, resize(response, x.shape[1])
+
+        # A different total row count can change BLAS kernel selection and
+        # rounding on training rows. Never share a GEMM with the holdout.
+        z, training = evaluate(x[:split], True)
+        _, holdout = evaluate(x[split:], False)
+        aligned = np.vstack((training, holdout))
     else:
         a, context = paired
-        hidden, response = teacher(src, donor, raw, a, context)
-        internal = a @ adapters(raw)[0].T if kimi else a
-        g, u = (internal[:split] @ donor[k].T for k in ("gate", "up"))
-        z = seed_channels(g, u, hidden[:split], donor["down"], width)
-        aligned = response @ ridge(a[:split], x[:split])
+        def evaluate(rows):
+            ctx = tuple(v[rows] for v in context) if context is not None else None
+            return teacher(src, donor, raw, a[rows], ctx)
+        hidden, response = evaluate(slice(None, split))
+        internal = a[:split] @ adapters(raw)[0].T if kimi else a[:split]
+        g, u = (internal @ donor[k].T for k in ("gate", "up"))
+        z = seed_channels(g, u, hidden, donor["down"], width)
+        mapping = ridge(a[:split], x[:split])
+        aligned = np.vstack((response @ mapping, evaluate(slice(split, None))[1] @ mapping))
     require(np.isfinite(aligned).all(), "Non-finite donor response")
     return z, scale_reference(aligned, base, split)
 
@@ -79,7 +90,10 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     require(0 < split < len(x) and 1 <= steps <= 128, "Invalid split or number of training steps")
     require(x.shape[1] == t["hidden"] and np.isfinite(x).all(), "Invalid receiver activations")
     donor, receiver = decode(src, raw), decode(t, original)
-    base = forward(x, receiver, t["profile"])
+    def partitioned(weights):
+        return np.vstack((forward(x[:split], weights, t["profile"]),
+                          forward(x[split:], weights, t["profile"])))
+    base = partitioned(receiver)
     inputs = x[:split]
     plain = ("split-swiglu", "stacked-swiglu", "gguf-swiglu", "qwen4")
     direct = (paired is None and src["profile"] in plain and t["profile"] in plain
@@ -87,7 +101,9 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
     if direct:
         # Lift the input/output axes with the transpose of the known pooling
         # map. Duplicate complete neurons and divide their outgoing columns.
-        response = resize(forward(resize(x, src["hidden"]), donor), t["hidden"])
+        def lifted(rows):
+            return resize(forward(resize(rows, src["hidden"]), donor), t["hidden"])
+        response = np.vstack((lifted(x[:split]), lifted(x[split:])))
         expected = scale_reference(response, base, split)
         front = ("gate", "up")
         matrices = [resize(w, t["hidden"]) for w in (donor["gate"], donor["up"], donor["down"].T)]
@@ -117,7 +133,7 @@ def train(src, raw, t, original, x, split, paired=None, steps=32):
             weights, prior = initial, seed
     weights, packed, adjustment = refine(weights, inputs, expected[:split], t, original)
     student = decode(t, packed)
-    actual = forward(x, student, t["profile"])
+    actual = partitioned(student)
     hold = slice(split, None)
     comparison = dict(donor=output_metrics(expected[hold], expected[hold]),
                       original=output_metrics(base[hold], expected[hold]),

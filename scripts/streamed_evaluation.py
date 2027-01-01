@@ -268,8 +268,9 @@ def experts(work, reports):
         result = run(options(argv+["--inputs", str(inputs)]))
         if key in ("fresh", "replication") or audit:
             ref = read_json(reports/(name+".json"))
-            require(result["captureSha256"] != ref["captureSha256"] and result["studentId"] == ref["studentId"]
-                    and result["blends"] == ref["blends"], "Holdout affected training or candidate selection")
+            require(result["captureSha256"] != ref["captureSha256"], f"{key} reused a holdout")
+            require(result["studentId"] == ref["studentId"], f"{key} changed packed student bytes")
+            require(result["blends"] == ref["blends"], f"{key} changed training blend measurements")
             if not result["blocks"] and not ref["blocks"]:
                 require(result["implantId"] == ref["implantId"], "Holdout changed the implant")
         require(result["trainRows"] == (6144 if key == "expanded" else 4096) and result["holdoutRows"] == (4096 if audit or key == "replication" else 2048)

@@ -30,6 +30,20 @@ class ExpertZero(unittest.TestCase):
             omission[:, i] = 0
             self.assertEqual(np.any(resize(omission, 17) != resize(x, 17), axis=0).sum(), 1)
 
+    def test_teacher_keeps_training_products_independent_of_holdout_length(self):
+        from unittest.mock import patch
+        from weightlab_translation import zero_training
+
+        gate, up, down = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
+        weights = dict(gate=gate, up=up, down=down.T)
+        desc = dict(profile="split-swiglu", hidden=64)
+        with patch.object(zero_training, "activate", wraps=zero_training.activate) as activate:
+            channels, ref = zero_training.reference(desc, {}, weights, gate, up, 48, 16)
+            self.assertEqual([len(c.args[0]) for c in activate.call_args_list], [48, 16])
+        other, shorter = zero_training.reference(desc, {}, weights, gate[:-1], up[:-1], 48, 16)
+        np.testing.assert_array_equal(channels, other)
+        np.testing.assert_array_equal(ref[:48], shorter[:48])
+
     def test_training_scale_excludes_holdout(self):
         a, b, c = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
         split = 48

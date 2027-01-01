@@ -15216,8 +15216,8 @@
     {
       "path": "weightlab_translation/simulation.py",
       "mode": "100644",
-      "size": 21133,
-      "sha": "d54702f6845d55eff919009dcad40b0cc7fb833a"
+      "size": 21337,
+      "sha": "e9999d74b54d802f6d7c4dad3ef9404f660a305e"
     },
     {
       "path": "docs/EXPERT-ZERO.md",
@@ -15228,8 +15228,8 @@
     {
       "path": "scripts/test_expert_zero.py",
       "mode": "100644",
-      "size": 10348,
-      "sha": "1fb162e36c02b556ad0da6825ae3b994baabb736"
+      "size": 11200,
+      "sha": "0060f6c39ea353dc51fbfbf31c0b2d1188c3a7a3"
     },
     {
       "path": "src/components/experts/ExpertZero.tsx",
@@ -15270,14 +15270,14 @@
     {
       "path": "weightlab_translation/zero_training.py",
       "mode": "100644",
-      "size": 7592,
-      "sha": "ed18dfefef52e131542358aa9541479a4585d15d"
+      "size": 8447,
+      "sha": "d1036e75ed5439433fd7c9348d7530c5a84bf232"
     },
     {
       "path": ".github/workflows/streamed-evaluation.yml",
       "mode": "100644",
-      "size": 2022,
-      "sha": "a7acdab0856ec19f03a439256f804e7d4897fd8d"
+      "size": 2188,
+      "sha": "0007f44eb302a27ef1a4161e8f86e9b5fb7d29a7"
     },
     {
       "path": "docs/WEIGHT-SPACE.md",
@@ -15288,8 +15288,8 @@
     {
       "path": "scripts/streamed_evaluation.py",
       "mode": "100644",
-      "size": 20777,
-      "sha": "cdce4131b2bf1e3c3626e8b995299c493198dbe9"
+      "size": 20851,
+      "sha": "6be4f7c1f295a5200e43ff556987e80e60adf15c"
     },
     {
       "path": "scripts/test_factuality.py",
