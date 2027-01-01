@@ -193,6 +193,22 @@ function syncOverlay<T>(
   setter((prev) => applyOverlayTransition(prev, name, val));
 }
 
+export function checkMoexStagingAllowed(
+  archive: ParsedMoEXArchive,
+  model: Pick<UnifiedModel, 'isReadOnly'> | null,
+): { allowed: true } | { allowed: false; reason: string } {
+  const nf = archive.nativeFormat;
+  if (nf?.readOnly || nf?.rawManifest?.canStage === false) {
+    return {
+      allowed: false,
+      reason: `Read-only ${nf ? `MOEX v${nf.version}` : 'MOEX'} archive cannot be staged.`,
+    };
+  }
+  if (!model) return { allowed: false, reason: 'Load a routed MoE model first to inject a .moex expert.' };
+  if (model.isReadOnly) return { allowed: false, reason: 'Active model is read-only; staging disabled.' };
+  return { allowed: true };
+}
+
 export function useWeightLabStore() {
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
@@ -3438,6 +3454,11 @@ export function useWeightLabStore() {
       targetLayerIndex: number,
       targetExpertIndex: number,
     ): Promise<boolean> => {
+      const stagingGuard = checkMoexStagingAllowed(archive, model);
+      if (!stagingGuard.allowed) {
+        showToast('warn', stagingGuard.reason);
+        return false;
+      }
       if (!model || !moeArchitecture) {
         showToast('error', 'Load a routed MoE model first to inject a .moex expert.');
         return false;
