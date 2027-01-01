@@ -10,14 +10,10 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatNumber } from '../../core/visualization/colormaps';
 import { decodeIEEE754Bits, getDtypeSpecForName,exactWideScalarLabel,isWideSourceScalar,storedBlockAddress } from '../../core/formats/quantCodecs';
-import {
-  BlockInspectionResult,
-  getMatrixDims,
-  SliceRegion,
-  TensorRecord,
-  TensorStats,
-} from '../../core/types';
+import { getMatrixDims } from '../../core/types';
 import { BulkOpSpec } from '../../core/weightMath';
+import type { RightInspectorUiState } from '../../core/interface/studioUiState';
+import type { WeightLabStore } from '../../state/useWeightLabStore';
 import {
   type BulkInputField,
   parseStrictFiniteNumber,
@@ -32,83 +28,55 @@ import { ToggleChip } from '../ui/ToggleChip';
 import { resolveGlossaryTerm } from '../../core/interface/glossary';
 import { TermPopover } from '../ui/TermPopover';
 
-interface RightInspectorProps {
-  onInspect?: () => void;
-  tensor: TensorRecord | null;
-  resolvedDtype: string;
-  isPromoted: boolean;
-  isModified: boolean;
-  isReadOnly: boolean;
-  values: Float32Array;
-  baseValues: Float32Array;
-  baseRawBytes?:Uint8Array;
-  stats: TensorStats | null;
-  blockInspection: BlockInspectionResult | null;
-  selectedCell: { row: number; col: number };
-  selectedRegion: SliceRegion;
-  blastRadiusCoords: [number, number][];
-  onSelectCell: (row: number, col: number) => void;
-  onSelectRegion: (region: SliceRegion) => void;
-  onSetBlastRadius: (coords: [number, number][]) => void;
-  onFlipScalarBit: (msbBitIndex: number) => void;
-  onEditBlockField: (fieldId: string, newValue: number) => void;
-  onEditSingleCellFloat: (row: number, col: number, newValue: number) => void;
-  onRunBulkTransform: (op: BulkOpSpec, scope: 'slice' | 'tensor') => void;
-  onPromotePrecision: (tensorName: string, targetDtype: 'F16' | 'Q8_0' | 'F32') => void;
-  onRevertTensor: (tensorName: string) => void;
-}
-
-type InspectorTab = 'binary' | 'float' | 'precision';
-
-export const RightInspector: React.FC<RightInspectorProps> = ({
-  tensor,
-  resolvedDtype,
-  isPromoted,
-  isModified,
-  isReadOnly,
-  values,
-  baseValues,baseRawBytes,
-  stats,
-  blockInspection,
-  selectedCell,
-  selectedRegion,
-  blastRadiusCoords,
-  onSelectCell,
-  onSelectRegion,
-  onSetBlastRadius,
-  onFlipScalarBit,
-  onEditBlockField,
-  onEditSingleCellFloat,
-  onRunBulkTransform,
-  onPromotePrecision,
-  onInspect,
-  onRevertTensor,
-}) => {
+export const RightInspector: React.FC<{ store: WeightLabStore; onInspect?: () => void }> = ({ store, onInspect }) => {
+  const {
+    model,
+    activeTensor: tensor,
+    activeFloats: values,
+    activeBaseFloats: baseValues,
+    activeStats: stats,
+    activeBlockInspection: blockInspection,
+    selectedCell,
+    selectedRegion,
+    blastRadiusCoords,
+    setSelectedCell,
+    setSelectedRegion: onSelectRegion,
+    setBlastRadiusCoords: onSetBlastRadius,
+    flipScalarBit: onFlipScalarBit,
+    editBlockField: onEditBlockField,
+    editSingleCellFloat: onEditSingleCellFloat,
+    runBulkTransform: onRunBulkTransform,
+    promoteTensorPrecision: onPromotePrecision,
+    revertTensor: onRevertTensor,
+    promotedDtypes,
+    modifiedTensorNames,
+    getResolvedDtype,
+    getBaseRawBytes,
+    studioUi,
+    updateStudioUi,
+  } = store;
+  const resolvedDtype = tensor ? getResolvedDtype(tensor.name) : 'F32';
+  const isPromoted = tensor ? promotedDtypes.has(tensor.name) : false;
+  const isModified = tensor ? modifiedTensorNames.has(tensor.name) : false;
+  const isReadOnly = model?.isReadOnly ?? false;
+  const baseRawBytes = tensor ? getBaseRawBytes(tensor.name) : undefined;
+  const onSelectCell = (row: number, col: number) => setSelectedCell({ row, col });
+  const inspectorUi = studioUi.rightInspector;
+  const onUpdateInspectorUi = (patch: Partial<RightInspectorUiState>) => updateStudioUi('rightInspector', patch);
   const announce = useAnnounce();
   const lastNonFiniteKeyRef = useRef<string | null>(null);
-  const [tab, setTab] = useState<InspectorTab>('binary');
+  const { tab, bulkKind, bulkScope } = inspectorUi;
+  const setField =
+    <K extends keyof RightInspectorUiState>(key: K) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      onUpdateInspectorUi({ [key]: e.target.value } as Partial<RightInspectorUiState>);
   const inspectorTabs = useTabGroup();
   const [cellDraft, setCellDraft] = useState('0');
   const [cellError, setCellError] = useState<string | null>(null);
   const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
 
-  // Bulk op state
-  const [bulkKind, setBulkKind] = useState<BulkOpSpec['kind']>('scale');
-  const [bulkScope, setBulkScope] = useState<'slice' | 'tensor'>('tensor');
-  const [bulkDrafts, setBulkDrafts] = useState<Record<BulkInputField, string>>({
-    factor: '1.1',
-    delta: '0.01',
-    clampMin: '-0.5',
-    clampMax: '0.5',
-    pruneThresh: '0.05',
-    prunePct: '20',
-    noiseSigma: '0.02',
-    noiseSeed: '42',
-    setVal: '0',
-  });
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkInvalidFields, setBulkInvalidFields] = useState<BulkInputField[]>([]);
-
   const dims = tensor ? getMatrixDims(tensor.logicalShape) : { rows: 1, cols: 1, outerDims: [] };
   const flatIdx = selectedRegion.outerIndex * dims.rows * dims.cols + selectedCell.row * dims.cols + selectedCell.col;
   const ownCurrent=valueAt(values,flatIdx),ownBaseline=valueAt(baseValues,flatIdx);
@@ -180,13 +148,16 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     if (bulkInvalidFields.length > 0) setBulkInvalidFields([]);
   };
 
+  const bulkKey = (field: BulkInputField) =>
+    `bulk${field[0].toUpperCase()}${field.slice(1)}` as keyof RightInspectorUiState;
+
   const bulkInputProps = (field: BulkInputField) => {
     const invalid = bulkInvalidFields.includes(field);
+    const key = bulkKey(field);
     return {
-      value: bulkDrafts[field],
+      value: inspectorUi[key],
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const val = e.target.value;
-        setBulkDrafts((prev) => ({ ...prev, [field]: val }));
+        onUpdateInspectorUi({ [key]: e.target.value } as Partial<RightInspectorUiState>);
         clearBulkError();
       },
       'aria-invalid': invalid ? ('true' as const) : undefined,
@@ -199,9 +170,32 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     };
   };
 
+  const renderBulkField = (
+    label: string,
+    field: BulkInputField,
+    attrs?: { step?: string; min?: string; max?: string },
+    block = true
+  ) => (
+    <label className={block ? 'block text-[11px] font-mono space-y-1' : 'space-y-1'}>
+      <span className="text-[#94A3B8]">{label}</span>
+      <input type="number" {...attrs} {...bulkInputProps(field)} />
+    </label>
+  );
+
   const handleBulkApply = () => {
     if (wide) return;
-    const validation = validateBulkOpInputs({ kind: bulkKind, ...bulkDrafts });
+    const validation = validateBulkOpInputs({
+      kind: bulkKind,
+      factor: inspectorUi.bulkFactor,
+      delta: inspectorUi.bulkDelta,
+      clampMin: inspectorUi.bulkClampMin,
+      clampMax: inspectorUi.bulkClampMax,
+      pruneThresh: inspectorUi.bulkPruneThresh,
+      prunePct: inspectorUi.bulkPrunePct,
+      noiseSigma: inspectorUi.bulkNoiseSigma,
+      noiseSeed: inspectorUi.bulkNoiseSeed,
+      setVal: inspectorUi.bulkSetVal,
+    });
     if (!validation.ok) {
       setBulkError(validation.error);
       setBulkInvalidFields(validation.invalidFields);
@@ -370,37 +364,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         idPrefix={inspectorTabs.idPrefix}
         ariaLabel="Tensor inspector modes"
         activeId={tab}
-        onChange={setTab}
+        onChange={(nextTab) => onUpdateInspectorUi({ tab: nextTab })}
         className="grid grid-cols-3 border-b border-border-subtle bg-[#0B0F17] text-[11px] font-mono"
-        items={[
-          {
-            id: 'binary',
-            label: (
-              <>
-                <Binary className="w-3.5 h-3.5" aria-hidden="true" />
-                Bit/Block
-              </>
-            ),
-          },
-          {
-            id: 'float',
-            label: (
-              <>
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                Float/Bulk
-              </>
-            ),
-          },
-          {
-            id: 'precision',
-            label: (
-              <>
-                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                Precision
-              </>
-            ),
-          },
-        ]}
+        items={(
+          [
+            ['binary', Binary, 'Bit/Block'],
+            ['float', SlidersHorizontal, 'Float/Bulk'],
+            ['precision', Layers, 'Precision'],
+          ] as const
+        ).map(([id, Icon, label]) => ({
+          id,
+          label: (
+            <>
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              {label}
+            </>
+          ),
+        }))}
         tabClassName={(_item, active) =>
           `py-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
             active
@@ -455,78 +435,58 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   </InlineAlert>
                 )}
 
-                {/* Sign Bit */}
-                <div>
-                  <div className="text-[10px] font-mono text-[#94A3B8] mb-1">Sign (1 bit)</div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      disabled={isReadOnly||ownCurrent===undefined}
-                      onClick={() => onFlipScalarBit(0)}
-                      className={`w-7 h-7 rounded font-mono text-xs font-semibold border transition-colors ${
-                        ieee754.signBits[0] === 1
-                          ? 'bg-[#F59E0B]/25 border-[#F59E0B] text-[#FDE68A]'
-                          : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#F59E0B]'
-                      }`}
-                      title="Toggle sign bit (MSB 0)"
-                    >
-                      {ieee754.signBits[0] ?? 0}
-                    </button>
+                {(
+                  [
+                    [
+                      'Sign (1 bit)',
+                      ieee754.signBits,
+                      0,
+                      'w-7 h-7 text-xs font-semibold',
+                      'bg-[#F59E0B]/25 border-[#F59E0B] text-[#FDE68A]',
+                      'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#F59E0B]',
+                      () => 'Toggle sign bit (MSB 0)',
+                    ],
+                    [
+                      `Exponent (${ieee754.exponentBits.length} bits)`,
+                      ieee754.exponentBits,
+                      1,
+                      'w-6 h-7 text-xs',
+                      'bg-[#06B6D4]/25 border-[#06B6D4] text-[#22D3EE]',
+                      'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#06B6D4]',
+                      (msb: number) => `Toggle exponent bit #${msb}`,
+                    ],
+                    [
+                      `Mantissa (${ieee754.mantissaBits.length} bits)`,
+                      ieee754.mantissaBits,
+                      1 + ieee754.exponentBits.length,
+                      'w-6 h-6 text-[11px]',
+                      'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]',
+                      'bg-[#141B29] border-control-border text-text-muted hover:border-[#94A3B8]',
+                      (msb: number) => `Toggle mantissa bit #${msb}`,
+                    ],
+                  ] as const
+                ).map(([heading, bits, offset, sizeCls, onCls, offCls, titleFor]) => (
+                  <div key={heading}>
+                    <div className="text-[10px] font-mono text-[#94A3B8] mb-1">{heading}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {bits.map((bit, i) => {
+                        const msb = offset + i;
+                        return (
+                          <button
+                            key={msb}
+                            type="button"
+                            disabled={isReadOnly || ownCurrent === undefined}
+                            onClick={() => onFlipScalarBit(msb)}
+                            className={`${sizeCls} rounded font-mono border transition-colors ${bit === 1 ? onCls : offCls}`}
+                            title={titleFor(msb)}
+                          >
+                            {bit}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-
-                {/* Exponent Bits */}
-                <div>
-                  <div className="text-[10px] font-mono text-[#94A3B8] mb-1">
-                    Exponent ({ieee754.exponentBits.length} bits)
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {ieee754.exponentBits.map((bit, i) => (
-                      <button
-                        key={`exp-${i}`}
-                        type="button"
-                        disabled={isReadOnly||ownCurrent===undefined}
-                        onClick={() => onFlipScalarBit(1 + i)}
-                        className={`w-6 h-7 rounded font-mono text-xs border transition-colors ${
-                          bit === 1
-                            ? 'bg-[#06B6D4]/25 border-[#06B6D4] text-[#22D3EE]'
-                            : 'bg-[#141B29] border-control-border text-[#94A3B8] hover:border-[#06B6D4]'
-                        }`}
-                        title={`Toggle exponent bit #${1 + i}`}
-                      >
-                        {bit}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Mantissa Bits */}
-                <div>
-                  <div className="text-[10px] font-mono text-[#94A3B8] mb-1">
-                    Mantissa ({ieee754.mantissaBits.length} bits)
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {ieee754.mantissaBits.map((bit, i) => {
-                      const msb = 1 + ieee754.exponentBits.length + i;
-                      return (
-                        <button
-                          key={`man-${i}`}
-                          type="button"
-                          disabled={isReadOnly||ownCurrent===undefined}
-                          onClick={() => onFlipScalarBit(msb)}
-                          className={`w-6 h-6 rounded font-mono text-[11px] border transition-colors ${
-                            bit === 1
-                              ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#6EE7B7]'
-                              : 'bg-[#141B29] border-control-border text-text-muted hover:border-[#94A3B8]'
-                          }`}
-                          title={`Toggle mantissa bit #${msb}`}
-                        >
-                          {bit}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                ))}
 
                 <div className="text-[10px] font-mono text-text-muted pt-1 border-t border-border-subtle tabular-nums">
                   File offset: 0x{blockInspection.physicalByteOffset.toString(16)} · Baseline: {isWideSourceScalar(tensor.dtype)?(exactBase?.label??"Unavailable"):matrixEvidenceText(ownBaseline,formatNumber)}
@@ -761,7 +721,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <select
                   aria-label="Bulk operation scope"
                   value={bulkScope}
-                  onChange={(e) => setBulkScope(e.target.value as 'slice' | 'tensor')}
+                  onChange={setField('bulkScope')}
                   className="bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-1.5 py-0.5 text-[10px] text-[#22D3EE]"
                 >
                   <option value="tensor">Full Tensor</option>
@@ -773,7 +733,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 aria-label="Bulk mathematical operation"
                 value={bulkKind}
                 onChange={(e) => {
-                  setBulkKind(e.target.value as BulkOpSpec['kind']);
+                  onUpdateInspectorUi({ bulkKind: e.target.value as BulkOpSpec['kind'] });
                   clearBulkError();
                 }}
                 className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1.5 text-xs font-mono text-[#F8FAFC]"
@@ -787,60 +747,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <option value="set">Set Constant Value</option>
               </select>
 
-              {bulkKind === 'scale' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Scale Factor</span>
-                  <input type="number" step="0.05" {...bulkInputProps('factor')} />
-                </label>
-              )}
-              {bulkKind === 'shift' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Additive Delta</span>
-                  <input type="number" step="0.005" {...bulkInputProps('delta')} />
-                </label>
-              )}
+              {bulkKind === 'scale' && renderBulkField('Scale Factor', 'factor', { step: '0.05' })}
+              {bulkKind === 'shift' && renderBulkField('Additive Delta', 'delta', { step: '0.005' })}
               {bulkKind === 'clamp' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Min</span>
-                    <input type="number" step="0.05" {...bulkInputProps('clampMin')} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Max</span>
-                    <input type="number" step="0.05" {...bulkInputProps('clampMax')} />
-                  </label>
+                  {renderBulkField('Min', 'clampMin', { step: '0.05' }, false)}
+                  {renderBulkField('Max', 'clampMax', { step: '0.05' }, false)}
                 </div>
               )}
-              {bulkKind === 'prune_threshold' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Threshold τ (zero if |w| &lt; τ)</span>
-                  <input type="number" step="0.01" min="0" {...bulkInputProps('pruneThresh')} />
-                </label>
-              )}
-              {bulkKind === 'prune_percent' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Sparsity Target (%)</span>
-                  <input type="number" min="1" max="99" {...bulkInputProps('prunePct')} />
-                </label>
-              )}
+              {bulkKind === 'prune_threshold' && renderBulkField('Threshold τ (zero if |w| < τ)', 'pruneThresh', { step: '0.01', min: '0' })}
+              {bulkKind === 'prune_percent' && renderBulkField('Sparsity Target (%)', 'prunePct', { min: '1', max: '99' })}
               {bulkKind === 'gaussian_noise' && (
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">Sigma (σ)</span>
-                    <input type="number" step="0.005" {...bulkInputProps('noiseSigma')} />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[#94A3B8]">PRNG Seed</span>
-                    <input type="number" {...bulkInputProps('noiseSeed')} />
-                  </label>
+                  {renderBulkField('Sigma (σ)', 'noiseSigma', { step: '0.005' }, false)}
+                  {renderBulkField('PRNG Seed', 'noiseSeed', undefined, false)}
                 </div>
               )}
-              {bulkKind === 'set' && (
-                <label className="block text-[11px] font-mono space-y-1">
-                  <span className="text-[#94A3B8]">Constant Value</span>
-                  <input type="number" step="0.01" {...bulkInputProps('setVal')} />
-                </label>
-              )}
+              {bulkKind === 'set' && renderBulkField('Constant Value', 'setVal', { step: '0.01' })}
 
               {bulkError && (
                 <InlineAlert
@@ -899,26 +822,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {stats && (
               <div className="bg-[#141B29] border border-border-subtle rounded p-3 space-y-1.5 text-[11px] font-mono tabular-nums">
                 <h3 className="text-[#94A3B8] font-semibold font-mono mb-1">Tensor Telemetry</h3>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">RMS / L2</span>
-                  <span className="text-[#E2E8F0]">
-                    {formatNumber(stats.rms, 4)} · {formatNumber(stats.l2Norm, 3)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Range</span>
-                  <span className="text-[#E2E8F0]">
-                    [{formatNumber(stats.min, 3)}, {formatNumber(stats.max, 3)}]
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Sparsity</span>
-                  <span className="text-[#E2E8F0]">{(stats.sparsity * 100).toFixed(2)}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Original Dtype</span>
-                  <span className="text-[#E2E8F0]">{tensor.dtype}</span>
-                </div>
+                {(
+                  [
+                    ['RMS / L2', `${formatNumber(stats.rms, 4)} · ${formatNumber(stats.l2Norm, 3)}`],
+                    ['Range', `[${formatNumber(stats.min, 3)}, ${formatNumber(stats.max, 3)}]`],
+                    ['Sparsity', `${(stats.sparsity * 100).toFixed(2)}%`],
+                    ['Original Dtype', tensor.dtype],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k} className="flex justify-between">
+                    <span className="text-text-muted">{k}</span>
+                    <span className="text-[#E2E8F0]">{v}</span>
+                  </div>
+                ))}
               </div>
             )}
 

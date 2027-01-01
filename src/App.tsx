@@ -153,13 +153,11 @@ function AppShell() {
     activeFloats,
     activeBaseFloats,
     activeStats,
-    activeBlockInspection,
     selectedCell,
     setSelectedCell,
     selectedRegion,
     setSelectedRegion,
     blastRadiusCoords,
-    setBlastRadiusCoords,
     heightSource,
     setHeightSource,
     modifiedTensorNames,
@@ -185,13 +183,9 @@ function AppShell() {
     getResolvedDtype,
     getGradientFloats,
     getCompareFloats,
-    flipScalarBit,
-    editBlockField,
     patchRawTensorByte,
     flipRawTensorBit,
     editSingleCellFloat,
-    runBulkTransform,
-    promoteTensorPrecision,
     runAblation,
     attachLocalGradientFile,
     editGradientTensor,
@@ -210,6 +204,11 @@ function AppShell() {
     addMissingShards,
   } = store;
 
+  const selectCell = (row: number, col: number) => setSelectedCell({ row, col });
+  const selectCellOuter = (row: number, col: number, outerIndex: number) => {
+    setSelectedRegion((prev) => ({ ...prev, outerIndex }));
+    setSelectedCell({ row, col });
+  };
   const openFiles = (files: FileList) => {
     void store.loadLocalFiles(files, false, () => {
       setWorkspaceTab('studio');
@@ -731,7 +730,7 @@ function AppShell() {
                             selectedOuterIndex={selectedRegion.outerIndex}
                             isReadOnly={model.isReadOnly}
                             editRevision={journal.length + hydrationRevision}
-                            onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
+                            onSelectCell={selectCellOuter}
                             onFlipRawBit={flipRawTensorBit}
                             onPatchRawByte={patchRawTensorByte}
                             onEditSingleCellFloat={editSingleCellFloat}
@@ -773,7 +772,7 @@ function AppShell() {
                           getResolvedDtype={getResolvedDtype}
                           selectedOuterIndex={selectedRegion.outerIndex}
                           onSelectTensor={selectTensor}
-                          onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
+                          onSelectCell={selectCellOuter}
                           onOpenTensor3DEditor={(name) => {
                             if(name!==selectedTensorName)selectTensor(name);
                             setEditing3DTensorName(name);
@@ -794,7 +793,7 @@ function AppShell() {
                           colormap={colormap}
                           selectedCell={selectedCell}
                           blastRadiusCoords={blastRadiusCoords}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                         />
                       )}
 
@@ -816,7 +815,7 @@ function AppShell() {
                           selectedCell={selectedCell}
                           selectedRegion={selectedRegion}
                           blastRadiusCoords={blastRadiusCoords}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                           onSelectRegion={setSelectedRegion}
                         />
                       )}
@@ -841,7 +840,7 @@ function AppShell() {
                           selectedCell={selectedCell}
                           blastRadiusCoords={blastRadiusCoords}
                           isReadOnly={model.isReadOnly}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                          onSelectCell={selectCell}
                           onCommitCellEdit={editSingleCellFloat}
                         />
                       )}
@@ -850,31 +849,7 @@ function AppShell() {
                 </section>
 
                 <div ref={inspectorPanelRef} tabIndex={-1} data-testid="studio-inspector-panel" aria-hidden={!visibleRight} className={`${visibleRight?'flex':'hidden'} ${compactStudio?'absolute right-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
-                <RightInspector
-                  onInspect={()=>setInspecting(true)}
-                  tensor={activeTensor}
-                  resolvedDtype={activeTensor ? getResolvedDtype(activeTensor.name) : 'F32'}
-                  isPromoted={activeTensor ? promotedDtypes.has(activeTensor.name) : false}
-                  isModified={activeTensor ? modifiedTensorNames.has(activeTensor.name) : false}
-                  isReadOnly={model.isReadOnly}
-                  values={activeFloats}
-                  baseValues={activeBaseFloats}
-                  baseRawBytes={activeTensor?getBaseRawBytes(activeTensor.name):undefined}
-                  stats={activeStats}
-                  blockInspection={activeBlockInspection}
-                  selectedCell={selectedCell}
-                  selectedRegion={selectedRegion}
-                  blastRadiusCoords={blastRadiusCoords}
-                  onSelectCell={(row, col) => setSelectedCell({ row, col })}
-                  onSelectRegion={setSelectedRegion}
-                  onSetBlastRadius={setBlastRadiusCoords}
-                  onFlipScalarBit={flipScalarBit}
-                  onEditBlockField={editBlockField}
-                  onEditSingleCellFloat={editSingleCellFloat}
-                  onRunBulkTransform={runBulkTransform}
-                  onPromotePrecision={promoteTensorPrecision}
-                  onRevertTensor={revertTensor}
-                />
+                <RightInspector store={store} onInspect={() => setInspecting(true)} />
                 </div>
                 </div>
               </div>

@@ -258,3 +258,21 @@ export function canFlipByte(
   return !locked && Number.isSafeInteger(index) && index >= 0 && blockBytes > 0 &&
     (Math.floor(index / blockBytes) + 1) * blockBytes <= length;
 }
+
+export function clampBitCursor(
+  storedCursor: number | undefined,
+  lowerByte: number,
+  lengthBytes: number,
+  fallbackBit: number,
+): number {
+  const minBit = Math.max(0, Math.trunc(lowerByte)) * 8;
+  const maxBit = Math.max(0, Math.trunc(lengthBytes)) * 8 - 1;
+  if (maxBit < minBit) return minBit;
+  const raw =
+    storedCursor !== undefined && Number.isFinite(storedCursor)
+      ? storedCursor
+      : Number.isFinite(fallbackBit)
+        ? fallbackBit
+        : minBit;
+  return Math.max(minBit, Math.min(maxBit, Math.trunc(raw)));
+}

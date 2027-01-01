@@ -53,14 +53,13 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
     loadLocalFiles,
     hydratingTensorName,
     getResolvedDtype,
+    studioUi,
+    updateStudioUi,
   } = store;
 
-  const [query, setQuery] = useState('');
+  const { query, dtypeFilter, roleCategory, modifiedOnly, showByteMap } = studioUi.leftExplorer;
+  const setExplorer = (patch: Partial<typeof studioUi.leftExplorer>) => updateStudioUi('leftExplorer', patch);
   const [hfRepoInput, setHfRepoInput] = useState('');
-  const [dtypeFilter, setDtypeFilter] = useState<string>('ALL');
-  const [roleCategory, setRoleCategory] = useState<'all' | 'attn' | 'ffn' | 'norm'>('all');
-  const [modifiedOnly, setModifiedOnly] = useState(false);
-  const [showByteMap, setShowByteMap] = useState(false);
   const [activeSegIndex, setActiveSegIndex] = useState(0);
   const byteMapScope=model?byteMapPresentation(model.format,model.formatVersion,model.sourceFiles?.length??0,false):null;
   const byteMapSegments = model?.byteMapSegments ?? [];
@@ -69,12 +68,6 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
   const announce = useAnnounce();
   const prevEmptyFilterRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
-
-
-  // UB-032: Reset dtype filter whenever the active checkpoint changes
-  useEffect(() => {
-    setDtypeFilter('ALL');
-  }, [model?.id]);
 
   // Sync byte-map scrubber to the selected tensor when model or selection changes
   useEffect(() => {
@@ -280,7 +273,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           <h3 className="m-0">
             <button
               type="button"
-              onClick={() => setShowByteMap((v) => !v)}
+              onClick={() => setExplorer({ showByteMap: !showByteMap })}
               aria-expanded={showByteMap}
               className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-medium text-[#CBD5E1] hover:bg-[#141B29] cursor-pointer"
             >
@@ -392,7 +385,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setExplorer({ query: e.target.value })}
             placeholder="Filter tensors by name or role..."
             aria-label="Filter tensors"
             className="w-full bg-[#07090E] border border-control-border hover:border-control-border-hover rounded pl-8 pr-2.5 py-1.5 text-xs text-[#E2E8F0] placeholder:text-text-muted focus:border-[#06B6D4]"
@@ -402,7 +395,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           <select
             aria-label="Filter by data type"
             value={dtypeFilter}
-            onChange={(e) => setDtypeFilter(e.target.value)}
+            onChange={(e) => setExplorer({ dtypeFilter: e.target.value })}
             className="flex-1 bg-[#07090E] border border-control-border hover:border-control-border-hover rounded px-2 py-1 text-[11px] font-mono text-[#CBD5E1] focus:border-[#06B6D4]"
           >
             <option value="ALL">All Types ({model?.tensors.length ?? 0})</option>
@@ -414,7 +407,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
           </select>
           <ToggleChip
             pressed={modifiedOnly}
-            onClick={() => setModifiedOnly((v) => !v)}
+            onClick={() => setExplorer({ modifiedOnly: !modifiedOnly })}
             className={`px-2 py-1 rounded border text-[11px] font-sans font-medium cursor-pointer transition-colors ${
               modifiedOnly
                 ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
@@ -440,7 +433,7 @@ export function LeftExplorer({ store, onPick }: LeftExplorerProps) {
               key={cat.id}
               pressed={roleCategory === cat.id}
               data-testid={`explorer-role-${cat.id}`}
-              onClick={() => setRoleCategory(cat.id)}
+              onClick={() => setExplorer({ roleCategory: cat.id })}
               className={`px-1 py-1 rounded border cursor-pointer transition-colors ${
                 roleCategory === cat.id
                   ? 'bg-[#06B6D4]/15 border-[#06B6D4]/55 text-[#22D3EE]'

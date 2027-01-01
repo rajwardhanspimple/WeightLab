@@ -159,6 +159,11 @@ import {
   loadStructureVerifier,
   loadWmapCodec,
 } from '../engines/lazyEngines';
+import {
+  createInitialStudioUiState,
+  resetModelSpecificStudioUiState,
+  type StudioUiState,
+} from '../core/interface/studioUiState';
 
 const STREAMING_THRESHOLD_BYTES = 16 * 1024 * 1024; // 16 MB+ files use zero-RAM File.slice streaming
 const MAX_HYDRATED_TENSOR_BYTES = 32 * 1024 * 1024; // Full hydration up to 32 MB raw/tensor (covers 100% of Inkling-2-Mini attention matrices); giant embeddings/FFN use block-aligned window
@@ -242,6 +247,20 @@ export function useWeightLabStore() {
   });
   const [blastRadiusCoords, setBlastRadiusCoords] = useState<[number, number][]>([]);
   const [heightSource, setHeightSource] = useState<'weights' | 'gradients' | 'delta'>('weights');
+  const [studioUi, setStudioUi] = useState<StudioUiState>(createInitialStudioUiState);
+
+  const updateStudioUi = useCallback(
+    <K extends keyof StudioUiState>(
+      section: K,
+      patch: Partial<StudioUiState[K]> | ((prev: StudioUiState[K]) => StudioUiState[K]),
+    ) => {
+      setStudioUi((prev) => ({
+        ...prev,
+        [section]: typeof patch === 'function' ? patch(prev[section]) : { ...prev[section], ...patch },
+      }));
+    },
+    [],
+  );
 
   // Copy-on-Write overlays (original model stays strictly immutable)
   const [floatOverlays, setFloatOverlays] = useState<Map<string, Float32Array>>(new Map());
@@ -324,62 +343,50 @@ export function useWeightLabStore() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const putRawLru = useCallback((name: string, bytes: Uint8Array, protectedName?: string) => {
-    const cache = rawLruCacheRef.current;
+  const putLru = <T extends { byteLength: number }>(
+    cache: Map<string, T>,
+    bytesRef: { current: number },
+    maxBytes: number,
+    name: string,
+    value: T,
+    protectedName?: string,
+    onEvict?: (key: string) => void,
+  ) => {
     const existing = cache.get(name);
     if (existing) {
-      rawLruBytesRef.current -= existing.byteLength;
+      bytesRef.current = Math.max(0, bytesRef.current - existing.byteLength);
       cache.delete(name);
     }
-    cache.set(name, bytes);
-    rawLruBytesRef.current += bytes.byteLength;
-
-    while (rawLruBytesRef.current > MAX_RAW_LRU_BYTES && cache.size > 1) {
+    cache.set(name, value);
+    bytesRef.current += value.byteLength;
+    while (bytesRef.current > maxBytes && cache.size > 1) {
       const oldestKey = cache.keys().next().value as string | undefined;
       if (!oldestKey) break;
       if (oldestKey === protectedName && cache.size > 1) {
-        // Move protected key to MRU end
         const val = cache.get(oldestKey)!;
         cache.delete(oldestKey);
         cache.set(oldestKey, val);
         continue;
       }
       const evicted = cache.get(oldestKey);
-      if (evicted) rawLruBytesRef.current -= evicted.byteLength;
+      if (evicted) bytesRef.current = Math.max(0, bytesRef.current - evicted.byteLength);
       cache.delete(oldestKey);
-      const evictedFloat = baseFloatCacheRef.current.get(oldestKey);
+      onEvict?.(oldestKey);
+    }
+  };
+
+  const putRawLru = useCallback((name: string, bytes: Uint8Array, protectedName?: string) => {
+    putLru(rawLruCacheRef.current, rawLruBytesRef, MAX_RAW_LRU_BYTES, name, bytes, protectedName, (evictedKey) => {
+      const evictedFloat = baseFloatCacheRef.current.get(evictedKey);
       if (evictedFloat) {
         baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evictedFloat.byteLength);
-        baseFloatCacheRef.current.delete(oldestKey);
+        baseFloatCacheRef.current.delete(evictedKey);
       }
-    }
+    });
   }, []);
 
   const putBaseFloatLru = useCallback((name: string, floats: Float32Array, protectedName?: string) => {
-    const cache = baseFloatCacheRef.current;
-    const existing = cache.get(name);
-    if (existing) {
-      baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - existing.byteLength);
-      cache.delete(name);
-    }
-    cache.set(name, floats);
-    baseFloatLruBytesRef.current += floats.byteLength;
-
-    while (baseFloatLruBytesRef.current > MAX_FLOAT_LRU_BYTES && cache.size > 1) {
-      const oldestKey = cache.keys().next().value as string | undefined;
-      if (!oldestKey) break;
-      if (oldestKey === protectedName && cache.size > 1) {
-        const val = cache.get(oldestKey)!;
-        cache.delete(oldestKey);
-        cache.set(oldestKey, val);
-        continue;
-      }
-      const evicted = cache.get(oldestKey);
-      if (evicted) {
-        baseFloatLruBytesRef.current = Math.max(0, baseFloatLruBytesRef.current - evicted.byteLength);
-      }
-      cache.delete(oldestKey);
-    }
+    putLru(baseFloatCacheRef.current, baseFloatLruBytesRef, MAX_FLOAT_LRU_BYTES, name, floats, protectedName);
   }, []);
 
   const pickPreferredTensor = useCallback((loaded: UnifiedModel) => {
@@ -393,21 +400,28 @@ export function useWeightLabStore() {
     );
   }, []);
 
+  const computeHydrationPlan = (rec: TensorRecord, isLiveHf: boolean, hfCap: number) => {
+    const blockBytes = Math.max(1, getDtypeSpecForName(rec.dtype).bytesPerBlock);
+    const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, hfCap) : WINDOWED_HYDRATE_BYTES;
+    const isWindowed = isLiveHf
+      ? rec.byteLength > maxWindow || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS
+      : rec.byteLength > MAX_HYDRATED_TENSOR_BYTES || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS;
+    const readLen = isWindowed
+      ? Math.max(blockBytes, Math.floor(maxWindow / blockBytes) * blockBytes)
+      : rec.byteLength;
+    return { isWindowed, readLen };
+  };
+
   const prehydratePreferredTensor = useCallback(
     async (loaded: UnifiedModel): Promise<{ name: string; bytes: Uint8Array; isWindowed: boolean } | undefined> => {
       if (!loaded.isDiskBacked) return undefined;
       const preferred = pickPreferredTensor(loaded);
       if (!preferred || !preferred.source || preferred.rawBytes) return undefined;
-      const spec = getDtypeSpecForName(preferred.dtype);
-      const blockBytes = Math.max(1, spec.bytesPerBlock);
-      const isLiveHf = loaded.formatVersion === 'SafeTensors · Live HF';
-      const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, 256 * 1024) : WINDOWED_HYDRATE_BYTES;
-      const isWindowed = isLiveHf
-        ? preferred.byteLength > maxWindow || preferred.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS
-        : preferred.byteLength > MAX_HYDRATED_TENSOR_BYTES || preferred.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS;
-      const readLen = isWindowed
-        ? Math.max(blockBytes, Math.floor(maxWindow / blockBytes) * blockBytes)
-        : preferred.byteLength;
+      const { isWindowed, readLen } = computeHydrationPlan(
+        preferred,
+        loaded.formatVersion === 'SafeTensors · Live HF',
+        256 * 1024,
+      );
       const bytes = await preferred.source.readSlice(
         preferred.byteOffset,
         preferred.byteOffset + Math.min(preferred.byteLength, readLen),
@@ -478,6 +492,7 @@ export function useWeightLabStore() {
       setBlastRadiusCoords([]);
       setErrorMessage(null);
       setHeightSource('weights');
+      setStudioUi(resetModelSpecificStudioUiState);
       setHydrationRevision((r) => r + 1);
 
       // Phase 1 structural consistency: defer verification asynchronously so
@@ -573,12 +588,13 @@ export function useWeightLabStore() {
     showToast('info', 'Cancelled model stream — returned to active workspace.');
   }, [showToast]);
 
-  const switchDemo = useCallback(
-    async (id: DemoModelId, forceRetry = false, bypassConfirm = false): Promise<boolean> => {
-      const fixtureInfo = DEMO_FIXTURES.find((f) => f.id === id);
-      if (deferIfDirty(`switch checkpoint to ${fixtureInfo?.label ?? id}`, bypassConfirm, () => void switchDemo(id, forceRetry, true))) {
-        return false;
-      }
+  const runTrackedLoad = useCallback(
+    async (
+      loadingText: string,
+      failedTag: { kind: 'demo'; id: DemoModelId } | { kind: 'hf'; repoId: string },
+      loader: (opts: { signal: AbortSignal; onProgress: (msg: string, pct?: number | null) => void }) => Promise<UnifiedModel>,
+      onActivated: (loaded: UnifiedModel) => string,
+    ): Promise<boolean> => {
       const seq = ++loadSeqRef.current;
       if (loadAbortRef.current) loadAbortRef.current.abort();
       const controller = new AbortController();
@@ -587,17 +603,10 @@ export function useWeightLabStore() {
       setErrorMessage(null);
       setLastFailedLoad(null);
       setLoadingPercent(null);
-      setLoadingMessage(
-        fixtureInfo?.hfRepoId
-          ? `Streaming real SafeTensors from Hugging Face (${fixtureInfo.hfRepoId})...`
-          : fixtureInfo
-            ? `Loading ${fixtureInfo.label}...`
-            : `Loading ${id}...`,
-      );
+      setLoadingMessage(loadingText);
       try {
-        const loaded = await loadDemoModel(id, {
+        const loaded = await loader({
           signal: controller.signal,
-          forceRetry,
           onProgress: (msg, pct) => {
             if (seq !== loadSeqRef.current) return;
             setLoadingMessage(msg);
@@ -607,22 +616,18 @@ export function useWeightLabStore() {
         if (seq !== loadSeqRef.current) return false;
         const preloaded = await prehydratePreferredTensor(loaded);
         if (seq !== loadSeqRef.current) return false;
-        activateModel(loaded, id, preloaded);
-        if (loaded.format === 'wmap') {
-          setStudioLens('3d-model');
-        }
-        showToast(
-          'success',
-          fixtureInfo?.hfRepoId
-            ? `Live HF connected: ${fixtureInfo.hfRepoId} (${loaded.tensors.length} tensors)`
-            : `Loaded ${loaded.fileName} (${loaded.tensors.length} tensors)`,
-        );
+        const demoTag =
+          failedTag.kind === 'demo'
+            ? failedTag.id
+            : DEMO_FIXTURES.find((f) => f.hfRepoId?.toLowerCase() === failedTag.repoId.toLowerCase())?.id ?? 'custom';
+        activateModel(loaded, demoTag, preloaded);
+        showToast('success', onActivated(loaded));
         return true;
       } catch (err) {
         if (seq !== loadSeqRef.current) return false;
         if (err instanceof DOMException && err.name === 'AbortError') return false;
         setErrorMessage(err instanceof Error ? err.message : String(err));
-        setLastFailedLoad({ kind: 'demo', id });
+        setLastFailedLoad(failedTag);
         return false;
       } finally {
         if (seq === loadSeqRef.current) {
@@ -635,6 +640,32 @@ export function useWeightLabStore() {
     [activateModel, prehydratePreferredTensor, showToast],
   );
 
+  const switchDemo = useCallback(
+    async (id: DemoModelId, forceRetry = false, bypassConfirm = false): Promise<boolean> => {
+      const fixtureInfo = DEMO_FIXTURES.find((f) => f.id === id);
+      if (deferIfDirty(`switch checkpoint to ${fixtureInfo?.label ?? id}`, bypassConfirm, () => void switchDemo(id, forceRetry, true))) {
+        return false;
+      }
+      const loadingText = fixtureInfo?.hfRepoId
+        ? `Streaming real SafeTensors from Hugging Face (${fixtureInfo.hfRepoId})...`
+        : fixtureInfo
+          ? `Loading ${fixtureInfo.label}...`
+          : `Loading ${id}...`;
+      return runTrackedLoad(
+        loadingText,
+        { kind: 'demo', id },
+        (opts) => loadDemoModel(id, { ...opts, forceRetry }),
+        (loaded) => {
+          if (loaded.format === 'wmap') setStudioLens('3d-model');
+          return fixtureInfo?.hfRepoId
+            ? `Live HF connected: ${fixtureInfo.hfRepoId} (${loaded.tensors.length} tensors)`
+            : `Loaded ${loaded.fileName} (${loaded.tensors.length} tensors)`;
+        },
+      );
+    },
+    [deferIfDirty, runTrackedLoad],
+  );
+
   const loadHuggingFaceRepo = useCallback(
     async (repoId: string, forceRetry = false, bypassConfirm = false): Promise<boolean> => {
       const trimmed = repoId.trim();
@@ -642,50 +673,17 @@ export function useWeightLabStore() {
       if (deferIfDirty(`stream ${trimmed} from Hugging Face`, bypassConfirm, () => void loadHuggingFaceRepo(trimmed, forceRetry, true))) {
         return false;
       }
-      const seq = ++loadSeqRef.current;
-      if (loadAbortRef.current) loadAbortRef.current.abort();
-      const controller = new AbortController();
-      loadAbortRef.current = controller;
-
-      setErrorMessage(null);
-      setLastFailedLoad(null);
-      setLoadingPercent(null);
-      setLoadingMessage(`Streaming real SafeTensors from Hugging Face (${trimmed})...`);
-      try {
-        const { loadHuggingFaceLiveModel } = await loadHfLiveLoader();
-        const loaded = await loadHuggingFaceLiveModel(trimmed, {
-          signal: controller.signal,
-          forceRetry,
-          onProgress: (msg, pct) => {
-            if (seq !== loadSeqRef.current) return;
-            setLoadingMessage(msg);
-            if (pct !== undefined) setLoadingPercent(pct);
-          },
-        });
-        if (seq !== loadSeqRef.current) return false;
-        const preloaded = await prehydratePreferredTensor(loaded);
-        if (seq !== loadSeqRef.current) return false;
-        const matchedPreset = DEMO_FIXTURES.find(
-          (f) => f.hfRepoId?.toLowerCase() === trimmed.toLowerCase(),
-        );
-        activateModel(loaded, matchedPreset ? matchedPreset.id : 'custom', preloaded);
-        showToast('success', `Live HF connected: ${trimmed} (${loaded.tensors.length} tensors)`);
-        return true;
-      } catch (err) {
-        if (seq !== loadSeqRef.current) return false;
-        if (err instanceof DOMException && err.name === 'AbortError') return false;
-        setErrorMessage(err instanceof Error ? err.message : String(err));
-        setLastFailedLoad({ kind: 'hf', repoId: trimmed });
-        return false;
-      } finally {
-        if (seq === loadSeqRef.current) {
-          loadAbortRef.current = null;
-          setLoadingMessage(null);
-          setLoadingPercent(null);
-        }
-      }
+      return runTrackedLoad(
+        `Streaming real SafeTensors from Hugging Face (${trimmed})...`,
+        { kind: 'hf', repoId: trimmed },
+        async (opts) => {
+          const { loadHuggingFaceLiveModel } = await loadHfLiveLoader();
+          return loadHuggingFaceLiveModel(trimmed, { ...opts, forceRetry });
+        },
+        (loaded) => `Live HF connected: ${trimmed} (${loaded.tensors.length} tensors)`,
+      );
     },
-    [activateModel, prehydratePreferredTensor, showToast],
+    [deferIfDirty, runTrackedLoad],
   );
 
   const retryLastFailedLoad = useCallback(() => {
@@ -708,16 +706,11 @@ export function useWeightLabStore() {
     let cancelled = false;
     setHydratingTensorName(rec.name);
 
-    const spec = getDtypeSpecForName(rec.dtype);
-    const blockBytes = Math.max(1, spec.bytesPerBlock);
-    const isLiveHf = model.formatVersion === 'SafeTensors · Live HF';
-    const maxWindow = isLiveHf ? Math.min(WINDOWED_HYDRATE_BYTES, 512 * 1024) : WINDOWED_HYDRATE_BYTES;
-    const isWindowed = isLiveHf
-      ? rec.byteLength > maxWindow || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS
-      : rec.byteLength > MAX_HYDRATED_TENSOR_BYTES || rec.elementCount > MAX_HYDRATED_TENSOR_ELEMENTS;
-    const readLen = isWindowed
-      ? Math.max(blockBytes, Math.floor(maxWindow / blockBytes) * blockBytes)
-      : rec.byteLength;
+    const { isWindowed, readLen } = computeHydrationPlan(
+      rec,
+      model.formatVersion === 'SafeTensors · Live HF',
+      512 * 1024,
+    );
 
     rec.source
       .readSlice(rec.byteOffset, rec.byteOffset + Math.min(rec.byteLength, readLen))
@@ -809,6 +802,23 @@ export function useWeightLabStore() {
     };
   }, [model]);
 
+  const parseModelBuffer = async (
+    fmt: string,
+    bytes: Uint8Array,
+    name: string,
+    allowWmap = false,
+  ): Promise<UnifiedModel> => {
+    if (fmt === 'gguf') return parseGGUF(bytes, name);
+    if (fmt === 'safetensors') return parseSafetensors(bytes, name);
+    if (fmt === 'onnx') return parseONNX(bytes, name);
+    if (fmt === 'npy') return parseNpy(bytes, name);
+    if (allowWmap && fmt === 'wmap') {
+      const { parseWmap } = await loadWmapCodec();
+      return parseWmap(bytes, name);
+    }
+    throw new Error(formatUnsupportedModelError(name));
+  };
+
   const finishLocalLoad = useCallback(
     (parsed: UnifiedModel, okText: string) => {
       activateModel(parsed, 'custom');
@@ -882,8 +892,7 @@ export function useWeightLabStore() {
         } else {
           setLoadingMessage(`Parsing ${file.name}...`);
           const bytes = new Uint8Array(await file.arrayBuffer());
-          if (fmt === 'gguf') parsed = parseGGUF(bytes, file.name);
-          else if (fmt === 'moex') {
+          if (fmt === 'moex') {
             const { parseMoex, moexArchiveToUnifiedModel } = await loadMoexCodec();
             const archive = await parseMoex(bytes, file.name);
             parsed = moexArchiveToUnifiedModel(archive);
@@ -896,10 +905,8 @@ export function useWeightLabStore() {
             setLoadingMessage(null);
             showToast('success', `Parsed ${file.name} as ${parsed.formatVersion}`);
             return true;
-          } else if (fmt === 'safetensors') parsed = parseSafetensors(bytes, file.name);
-          else if (fmt === 'onnx') parsed = parseONNX(bytes, file.name);
-          else if (fmt === 'npy') parsed = parseNpy(bytes, file.name);
-          else parsed = await (await loadWmapCodec()).parseWmap(bytes, file.name);
+          }
+          parsed = await parseModelBuffer(fmt, bytes, file.name, true);
         }
 
         if (seq !== loadSeqRef.current) return false;
@@ -1001,33 +1008,19 @@ export function useWeightLabStore() {
   );
 
   const getResolvedFloats = useCallback(
-    (tensorName: string): Float32Array => {
-      const over = floatOverlays.get(tensorName);
-      if (over) return over;
-      return getBaseFloats(tensorName);
-    },
+    (tensorName: string): Float32Array => floatOverlays.get(tensorName) ?? getBaseFloats(tensorName),
     [floatOverlays, getBaseFloats],
   );
 
   const getBaseRawBytes = useCallback(
-    (tensorName: string): Uint8Array | undefined => {
-      const lru = rawLruCacheRef.current.get(tensorName);
-      if (lru) return lru;
-      return modelTensorByName.get(tensorName)?.rawBytes;
-    },
+    (tensorName: string): Uint8Array | undefined =>
+      rawLruCacheRef.current.get(tensorName) ?? modelTensorByName.get(tensorName)?.rawBytes,
     [modelTensorByName, hydrationRevision],
   );
 
   const getResolvedRawBytes = useCallback(
-    (tensorName: string): Uint8Array => {
-      const over = rawOverlays.get(tensorName);
-      if (over) return over;
-      const lru = rawLruCacheRef.current.get(tensorName);
-      if (lru) return lru;
-      const rec = modelTensorByName.get(tensorName);
-      return rec?.rawBytes ?? new Uint8Array(0);
-    },
-    [modelTensorByName, rawOverlays, hydrationRevision],
+    (tensorName: string): Uint8Array => rawOverlays.get(tensorName) ?? getBaseRawBytes(tensorName) ?? new Uint8Array(0),
+    [rawOverlays, getBaseRawBytes],
   );
 
   // Ref-backed getters for edit paths so rapid synchronous or post-await edits
@@ -1045,18 +1038,14 @@ export function useWeightLabStore() {
   );
 
   const getResolvedDtype = useCallback(
-    (tensorName: string): string => {
-      const prom = promotedDtypes.get(tensorName);
-      if (prom) return prom;
-      return modelTensorByName.get(tensorName)?.dtype ?? 'F32';
-    },
+    (tensorName: string): string => promotedDtypes.get(tensorName) ?? modelTensorByName.get(tensorName)?.dtype ?? 'F32',
     [modelTensorByName, promotedDtypes],
   );
 
-  const activeTensor: TensorRecord | null = useMemo(() => {
-    if (!model || !selectedTensorName) return null;
-    return model.tensors.find((t) => t.name === selectedTensorName) ?? null;
-  }, [model, selectedTensorName]);
+  const activeTensor: TensorRecord | null = useMemo(
+    () => (selectedTensorName ? modelTensorByName.get(selectedTensorName) ?? null : null),
+    [modelTensorByName, selectedTensorName],
+  );
 
   const activeFloats = useMemo(() => {
     if (!activeTensor) return new Float32Array(0);
@@ -1179,16 +1168,20 @@ export function useWeightLabStore() {
 
   const selectTensor = useCallback(
     (name: string) => {
-      if (!model) return;
-      const rec = model.tensors.find((t) => t.name === name);
+      const rec = modelTensorByName.get(name);
       if (!rec) return;
       setSelectedTensorName(name);
+      if (name !== selectedTensorNameRef.current) {
+        updateStudioUi('binaryStack', (prev) =>
+          prev.projection === undefined ? prev : { ...prev, projection: undefined },
+        );
+      }
       const { rows, cols } = getMatrixDims(rec.logicalShape);
       setSelectedCell({ row: 0, col: 0 });
       setSelectedRegion({ rowStart: 0, rowEnd: rows - 1, colStart: 0, colEnd: cols - 1, outerIndex: 0 });
       setBlastRadiusCoords([]);
     },
-    [model],
+    [modelTensorByName, updateStudioUi],
   );
 
   const pushJournal = useCallback((entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>): JournalEntry => {
@@ -1214,6 +1207,48 @@ export function useWeightLabStore() {
       return { beforeFloat, afterFloat, beforeRaw, afterRaw };
     },
     [],
+  );
+
+  const commitTensorEdit = useCallback(
+    (
+      tensorName: string,
+      rawBefore: Uint8Array,
+      rawAfter: Uint8Array,
+      floatBefore: Float32Array,
+      floatAfter: Float32Array,
+      entry: Omit<
+        JournalEntry,
+        'id' | 'seq' | 'timestamp' | 'tensorName' | 'beforeRaw' | 'afterRaw' | 'beforeFloat' | 'afterFloat'
+      >,
+    ) => {
+      pushJournal({
+        ...entry,
+        tensorName,
+        ...commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter),
+      });
+    },
+    [commitTensorOverlay, pushJournal],
+  );
+
+  const commitMoeOverlays = useCallback(
+    (
+      nextSlices: Map<string, Uint8Array>,
+      nextMod: Map<string, MoEExpertStatus>,
+      nextDiffs: Map<string, MoEExpertBinaryDiff>,
+      entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>,
+      nextTransfers?: MoETransferProvenance[],
+      nextLayerOvers?: Map<string, CompositeByteSegment[]>,
+    ) => {
+      if (nextLayerOvers) setLayerBinaryOverrides(nextLayerOvers);
+      setExpertSliceOverlays(nextSlices);
+      setModifiedExperts(nextMod);
+      setExpertBinaryDiffs(nextDiffs);
+      if (nextTransfers) setMoeTransfers(nextTransfers);
+      setLastMoeWmapValidation(null);
+      setHydrationRevision((r) => r + 1);
+      pushJournal(entry);
+    },
+    [pushJournal],
   );
 
   // ---- Mode 1A: IEEE-754 Bit Toggle ----
@@ -1242,21 +1277,19 @@ export function useWeightLabStore() {
 
       const delta = Math.abs(nextBits.decodedValue - floatBefore[flatIdx]);
 
-      pushJournal({
-        tensorName: activeTensor.name,
+      commitTensorEdit(activeTensor.name, rawBefore, rawAfter, floatBefore, floatAfter, {
         editMode: 'binary_bit',
         summary: `Flipped ${dtype} bit #${msbBitIndex} at [${selectedCell.row}, ${selectedCell.col}] → ${nextBits.rawHex}`,
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : Infinity,
         hasNonFinite: nextBits.isNaN || nextBits.isInf,
-        ...commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter),
       });
 
       if (nextBits.isNaN || nextBits.isInf) {
         showToast('warn', `Non-finite ${nextBits.isNaN ? 'NaN' : '±Inf'} created at [${selectedCell.row}, ${selectedCell.col}]`);
       }
     },
-    [model, activeTensor, getResolvedDtype, getLatestRawBytes, getLatestFloats, selectedRegion.outerIndex, selectedCell, commitTensorOverlay, pushJournal, showToast],
+    [model, activeTensor, getResolvedDtype, getLatestRawBytes, getLatestFloats, selectedRegion.outerIndex, selectedCell, commitTensorEdit, showToast],
   );
 
   // ---- Mode 1B: Raw GGUF Quantized Block Field Edit (Zero-Bleed Nibble or Blast-Radius Scale) ----
@@ -1278,8 +1311,6 @@ export function useWeightLabStore() {
         floatAfter[blockStartElem + i] = patched.afterValues[i];
       }
 
-      const overlaySnap = commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter);
-
       const field = activeBlockInspection.fields.find((f) => f.id === fieldId);
       if (field && !field.affectsSingleElement) {
         setBlastRadiusCoords(activeBlockInspection.blastRadiusCoords);
@@ -1287,25 +1318,25 @@ export function useWeightLabStore() {
         setBlastRadiusCoords([[activeBlockInspection.row, activeBlockInspection.col]]);
       }
 
-      pushJournal({
-        tensorName: activeTensor.name,
+      commitTensorEdit(activeTensor.name, rawBefore, rawAfter, floatBefore, floatAfter, {
         editMode: 'binary_bytes',
         summary: `Patched ${dtype} block #${activeBlockInspection.blockIndex} ${field?.name ?? fieldId} → ${newValue} (${patched.affectedCount} weight${patched.affectedCount === 1 ? '' : 's'})`,
         affectedCount: patched.affectedCount,
         maxAbsDelta: patched.maxAbsDelta,
         hasNonFinite: patched.hasNonFinite,
-        ...overlaySnap,
       });
       showToast('success', `Patched ${fieldId}: ${patched.affectedCount} weight(s) affected (max |Δ| = ${patched.maxAbsDelta.toExponential(2)})`);
     },
-    [model, activeTensor, activeBlockInspection, getResolvedDtype, getLatestRawBytes, getLatestFloats, commitTensorOverlay, pushJournal, showToast],
+    [model, activeTensor, activeBlockInspection, getResolvedDtype, getLatestRawBytes, getLatestFloats, commitTensorEdit, showToast],
   );
+
+  const hex2 = (b: number) => b.toString(16).toUpperCase().padStart(2, '0');
 
   // ---- Mode 1C: Direct Raw Tensor Byte / Single Bit Edit (from 3D Tensor Binary & Code Editor) ----
   const patchRawTensorByte = useCallback(
     (tensorName: string, byteIndex: number, newByteValue: number, summaryOverride?: string) => {
       if (!model || model.isReadOnly) return;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec) return;
       const rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
       if (byteIndex < 0 || byteIndex >= rawBefore.byteLength) return;
@@ -1352,23 +1383,20 @@ export function useWeightLabStore() {
         blastCoords.push([Math.floor(idx / Math.max(1, cols)), idx % Math.max(1, cols)]);
       }
 
-      const overlaySnap = commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter);
       setBlastRadiusCoords(blastCoords);
 
-      const oldHex = oldByte.toString(16).toUpperCase().padStart(2, '0');
-      const newHex = clamped.toString(16).toUpperCase().padStart(2, '0');
+      const oldHex = hex2(oldByte);
+      const newHex = hex2(clamped);
       const summary =
         summaryOverride ??
         `Patched ${tensorName} byte #${byteIndex} (0x${(rec.byteOffset + byteIndex).toString(16).toUpperCase()}) 0x${oldHex} → 0x${newHex}`;
 
-      pushJournal({
-        tensorName,
+      commitTensorEdit(tensorName, rawBefore, rawAfter, floatBefore, floatAfter, {
         editMode: 'binary_bytes',
         summary,
         affectedCount: Math.max(1, affectedCount),
         maxAbsDelta,
         hasNonFinite,
-        ...overlaySnap,
       });
 
       if (hasNonFinite) {
@@ -1377,7 +1405,7 @@ export function useWeightLabStore() {
         showToast('success', `Byte #${byteIndex} patched 0x${oldHex}→0x${newHex} (${Math.max(1, affectedCount)} weight${affectedCount === 1 ? '' : 's'} updated)`);
       }
     },
-    [model, getLatestRawBytes, getResolvedDtype, getLatestFloats, commitTensorOverlay, pushJournal, showToast],
+    [model, getLatestRawBytes, getResolvedDtype, getLatestFloats, commitTensorEdit, showToast],
   );
 
   const flipRawTensorBit = useCallback(
@@ -1393,7 +1421,7 @@ export function useWeightLabStore() {
         tensorName,
         byteIndex,
         nextByte,
-        `Flipped ${tensorName} byte #${byteIndex} bit b${7 - bitPos} → ${nextBit} (0x${oldByte.toString(16).toUpperCase().padStart(2, '0')}→0x${nextByte.toString(16).toUpperCase().padStart(2, '0')})`,
+        `Flipped ${tensorName} byte #${byteIndex} bit b${7 - bitPos} → ${nextBit} (0x${hex2(oldByte)}→0x${hex2(nextByte)})`,
       );
     },
     [getLatestRawBytes, patchRawTensorByte],
@@ -1411,7 +1439,7 @@ export function useWeightLabStore() {
       hasNonFinite: boolean,
     ): Promise<boolean> => {
       if (!model || model.isReadOnly) return false;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec || rec.isRawOnly || isWideSourceScalar(getResolvedDtype(tensorName))) return false;
       const dtype = getResolvedDtype(tensorName);
       const spec = getDtypeSpecForName(dtype);
@@ -1487,14 +1515,12 @@ export function useWeightLabStore() {
           const quantNote =
             spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
 
-          pushJournal({
-            tensorName,
+          commitTensorEdit(tensorName, rawBefore, rawAfter, floatBefore, reDecoded, {
             editMode,
             summary: `${summary}${quantNote}`,
             affectedCount,
             maxAbsDelta,
             hasNonFinite,
-            ...commitTensorOverlay(tensorName, floatBefore, reDecoded, rawBefore, rawAfter),
             quantCertificates: encodedCertificates.length > 0 ? encodedCertificates : undefined,
             quantCertificateSummary: certSummary,
             patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
@@ -1502,7 +1528,7 @@ export function useWeightLabStore() {
         },
       });
     },
-    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorOverlay, pushJournal, showToast],
+    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorEdit, showToast],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1565,8 +1591,7 @@ export function useWeightLabStore() {
       }
 
       const delta = Math.abs(floatAfter[flatIdx] - beforeVal);
-      pushJournal({
-        tensorName: activeTensor.name,
+      commitTensorEdit(activeTensor.name, rawBefore, rawAfter, floatBefore, floatAfter, {
         editMode: 'float_op',
         cellEdit: ['F32', 'F16', 'BF16'].includes(dtype)
           ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatAfter[flatIdx] }
@@ -1575,10 +1600,9 @@ export function useWeightLabStore() {
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : 0,
         hasNonFinite: !Number.isFinite(floatAfter[flatIdx]),
-        ...commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter),
       });
     },
-    [model, activeTensor, selectedRegion.outerIndex, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorOverlay, pushJournal, showToast],
+    [model, activeTensor, selectedRegion.outerIndex, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorEdit, showToast],
   );
 
   // ---- Mode 2B: Bulk Mathematical Transforms ----
@@ -1598,27 +1622,26 @@ export function useWeightLabStore() {
         return;
       }
 
-      const labelMap: Record<BulkOpSpec['kind'], string> = {
-        set: `Set constant ${op.kind === 'set' ? op.value : ''}`,
-        scale: `Scale × ${op.kind === 'scale' ? op.factor : ''}`,
-        shift: `Shift + ${op.kind === 'shift' ? op.delta : ''}`,
-        clamp: `Clamp [${op.kind === 'clamp' ? `${op.min}, ${op.max}` : ''}]`,
-        prune_threshold: `Prune |w| < ${op.kind === 'prune_threshold' ? op.threshold : ''}`,
-        prune_percent: `Prune bottom ${op.kind === 'prune_percent' ? op.percent : ''}%`,
-        gaussian_noise: `Gaussian noise σ=${op.kind === 'gaussian_noise' ? op.sigma : ''}`,
-      };
+      const opLabel =
+        op.kind === 'set' ? `Set constant ${op.value}`
+        : op.kind === 'scale' ? `Scale × ${op.factor}`
+        : op.kind === 'shift' ? `Shift + ${op.delta}`
+        : op.kind === 'clamp' ? `Clamp [${op.min}, ${op.max}]`
+        : op.kind === 'prune_threshold' ? `Prune |w| < ${op.threshold}`
+        : op.kind === 'prune_percent' ? `Prune bottom ${op.percent}%`
+        : `Gaussian noise σ=${op.sigma}`;
 
       const committed = await commitFloatEdit(
         activeTensor.name,
         res.nextValues,
         'float_op',
-        `${labelMap[op.kind]} on ${scope === 'tensor' ? 'full tensor' : `slice [${region.rowStart}:${region.rowEnd}, ${region.colStart}:${region.colEnd}]`}`,
+        `${opLabel} on ${scope === 'tensor' ? 'full tensor' : `slice [${region.rowStart}:${region.rowEnd}, ${region.colStart}:${region.colEnd}]`}`,
         res.affectedCount,
         res.maxAbsDelta,
         res.hasNonFinite,
       );
       if (committed) {
-        showToast('success', `${labelMap[op.kind]} applied to ${res.affectedCount.toLocaleString()} weights`);
+        showToast('success', `${opLabel} applied to ${res.affectedCount.toLocaleString()} weights`);
       }
     },
     [model, activeTensor, selectedRegion, getLatestFloats, getResolvedDtype, commitFloatEdit, showToast],
@@ -1628,7 +1651,7 @@ export function useWeightLabStore() {
   const promoteTensorPrecision = useCallback(
     (tensorName: string, targetDtype: 'F16' | 'Q8_0' | 'F32') => {
       if (!model || model.isReadOnly) return;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec || rec.isRawOnly) return;
       if(isWideSourceScalar(getResolvedDtype(tensorName))){showToast("error","Wide source numeric promotion through Float32 preview is unavailable");return;}
       if (windowedTensors.has(tensorName)) {
@@ -1645,21 +1668,18 @@ export function useWeightLabStore() {
       const floatAfter = decodeTensorBytesToFloat32(rawAfter, targetDtype, rec.elementCount);
 
       setPromotedDtypes((prev) => new Map(prev).set(tensorName, targetDtype));
-
-      pushJournal({
-        tensorName,
+      commitTensorEdit(tensorName, rawBefore, rawAfter, floatBefore, floatAfter, {
         editMode: 'promote_dtype',
         summary: `Promoted ${tensorName} from ${rec.dtype} → ${targetDtype} for lossless streaming rewrite`,
         affectedCount: rec.elementCount,
         maxAbsDelta: 0,
         hasNonFinite: false,
-        ...commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter),
         beforePromotedDtype: beforeProm,
         afterPromotedDtype: targetDtype,
       });
       showToast('success', `Promoted ${tensorName} to ${targetDtype}`);
     },
-    [model, windowedTensors, promotedDtypes, getLatestFloats, getLatestRawBytes, getResolvedDtype, commitTensorOverlay, pushJournal, showToast],
+    [model, windowedTensors, promotedDtypes, getLatestFloats, getLatestRawBytes, getResolvedDtype, commitTensorEdit, showToast],
   );
 
   // ---- Attention-Head & Layer Ablation ----
@@ -1672,7 +1692,7 @@ export function useWeightLabStore() {
       axis: 'rows' | 'cols' = 'rows',
     ) => {
       if (!model || model.isReadOnly) return;
-      const rec = model.tensors.find((t) => t.name === tensorName);
+      const rec = modelTensorByName.get(tensorName);
       if (!rec) return;
       const cur = getLatestFloats(tensorName);
       const res = applyHeadAblation(cur, rec.logicalShape, headCount, headIndices, retentionFactor, axis);
@@ -1703,12 +1723,7 @@ export function useWeightLabStore() {
       try {
         const buf = new Uint8Array(await file.arrayBuffer());
         const fmt = detectModelFormat(buf, file.name);
-        let parsed: UnifiedModel;
-        if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
-        else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-        else if (fmt === 'gguf') parsed = parseGGUF(buf, file.name);
-        else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
-        else throw new Error(formatUnsupportedModelError(file.name));
+        const parsed = await parseModelBuffer(fmt, buf, file.name, false);
 
         gradFloatCacheRef.current.clear();
         setGradModel(parsed);
@@ -1722,19 +1737,24 @@ export function useWeightLabStore() {
     [showToast],
   );
 
+  const resolveCachedModelFloats = (
+    targetModel: UnifiedModel | null,
+    cache: Map<string, Float32Array>,
+    tensorName: string,
+  ): Float32Array | null => {
+    if (!targetModel) return null;
+    const cached = cache.get(tensorName);
+    if (cached) return cached;
+    const rec = targetModel.tensors.find((t) => t.name === tensorName);
+    if (!rec) return null;
+    const decoded = resolveBaseTensorFloats(rec);
+    cache.set(tensorName, decoded);
+    return decoded;
+  };
+
   const getGradientFloats = useCallback(
-    (tensorName: string): Float32Array | null => {
-      if (!gradModel) return null;
-      const over = gradOverlays.get(tensorName);
-      if (over) return over;
-      const cached = gradFloatCacheRef.current.get(tensorName);
-      if (cached) return cached;
-      const rec = gradModel.tensors.find((t) => t.name === tensorName);
-      if (!rec) return null;
-      const decoded = resolveBaseTensorFloats(rec);
-      gradFloatCacheRef.current.set(tensorName, decoded);
-      return decoded;
-    },
+    (tensorName: string): Float32Array | null =>
+      gradOverlays.get(tensorName) ?? resolveCachedModelFloats(gradModel, gradFloatCacheRef.current, tensorName),
     [gradModel, gradOverlays],
   );
 
@@ -1766,7 +1786,7 @@ export function useWeightLabStore() {
       let applied = 0;
       for (const name of tensorNames) {
         const g = getGradientFloats(name);
-        const rec = model.tensors.find((t) => t.name === name);
+        const rec = modelTensorByName.get(name);
         if (!g || !rec) continue;
         const w = getLatestFloats(name);
         const step = applyOfflineGradientStep(w, g, learningRate);
@@ -1804,17 +1824,7 @@ export function useWeightLabStore() {
         } else if (fmt === 'safetensors' && file.size > STREAMING_THRESHOLD_BYTES) {
           parsed = await parseSafetensorsStreaming(createFileByteSource(file), file.name);
         } else {
-          const buf = new Uint8Array(await file.arrayBuffer());
-          if (fmt === 'gguf') parsed = parseGGUF(buf, file.name);
-          else if (fmt === 'safetensors') parsed = parseSafetensors(buf, file.name);
-          else if (fmt === 'onnx') parsed = parseONNX(buf, file.name);
-          else if (fmt === 'npy') parsed = parseNpy(buf, file.name);
-          else if (fmt === 'wmap') {
-            const { parseWmap } = await loadWmapCodec();
-            parsed = await parseWmap(buf, file.name);
-          } else {
-            throw new Error(formatUnsupportedModelError(file.name));
-          }
+          parsed = await parseModelBuffer(fmt, new Uint8Array(await file.arrayBuffer()), file.name, true);
         }
 
         compareFloatCacheRef.current.clear();
@@ -1828,16 +1838,8 @@ export function useWeightLabStore() {
   );
 
   const getCompareFloats = useCallback(
-    (tensorName: string): Float32Array => {
-      if (!compareModel) return new Float32Array(0);
-      const cached = compareFloatCacheRef.current.get(tensorName);
-      if (cached) return cached;
-      const rec = compareModel.tensors.find((t) => t.name === tensorName);
-      if (!rec) return new Float32Array(0);
-      const decoded = resolveBaseTensorFloats(rec);
-      compareFloatCacheRef.current.set(tensorName, decoded);
-      return decoded;
-    },
+    (tensorName: string): Float32Array =>
+      resolveCachedModelFloats(compareModel, compareFloatCacheRef.current, tensorName) ?? new Float32Array(0),
     [compareModel],
   );
 
@@ -1846,7 +1848,7 @@ export function useWeightLabStore() {
       if (!model || !compareModel || model.isReadOnly) return;
       let mergedCount = 0;
       for (const name of tensorNames) {
-        const recA = model.tensors.find((t) => t.name === name);
+        const recA = modelTensorByName.get(name);
         const recB = compareModel.tensors.find((t) => t.name === name);
         if (!recA || !recB || recA.logicalShape.join('x') !== recB.logicalShape.join('x')) continue;
         const a = getLatestFloats(name);
@@ -1876,10 +1878,27 @@ export function useWeightLabStore() {
   );
 
   // ---- Metadata KV Editing ----
+  const commitMetadataEdit = useCallback(
+    (after: MetadataEntry[], summary: string) => {
+      const before = metadataState.map((m) => ({ ...m }));
+      setMetadataState(after);
+      pushJournal({
+        tensorName: '(metadata)',
+        editMode: 'meta_kv',
+        summary,
+        affectedCount: 1,
+        maxAbsDelta: 0,
+        hasNonFinite: false,
+        beforeMetadata: before,
+        afterMetadata: after,
+      });
+    },
+    [metadataState, pushJournal],
+  );
+
   const updateMetadataEntry = useCallback(
     (key: string, nextValue: string | number | boolean | (string | number | boolean)[], valueType?: string) => {
       if (!model || model.isReadOnly) return;
-      const before = metadataState.map((m) => ({ ...m }));
       const exists = metadataState.some((m) => m.key === key && !m.isDeleted);
       const after = exists
         ? metadataState.map((m) => (m.key === key ? { ...m, value: nextValue, isModified: true, isDeleted: false } : m))
@@ -1893,39 +1912,23 @@ export function useWeightLabStore() {
               isModified: true,
             },
           ];
-      setMetadataState(after);
-      pushJournal({
-        tensorName: '(metadata)',
-        editMode: 'meta_kv',
-        summary: `${exists ? 'Updated' : 'Added'} metadata "${key}" = ${Array.isArray(nextValue) ? `[${nextValue.length} items]` : String(nextValue)}`,
-        affectedCount: 1,
-        maxAbsDelta: 0,
-        hasNonFinite: false,
-        beforeMetadata: before,
-        afterMetadata: after,
-      });
+      commitMetadataEdit(
+        after,
+        `${exists ? 'Updated' : 'Added'} metadata "${key}" = ${Array.isArray(nextValue) ? `[${nextValue.length} items]` : String(nextValue)}`,
+      );
     },
-    [model, metadataState, pushJournal],
+    [model, metadataState, commitMetadataEdit],
   );
 
   const deleteMetadataEntry = useCallback(
     (key: string) => {
       if (!model || model.isReadOnly) return;
-      const before = metadataState.map((m) => ({ ...m }));
-      const after = metadataState.map((m) => (m.key === key ? { ...m, isDeleted: true, isModified: true } : m));
-      setMetadataState(after);
-      pushJournal({
-        tensorName: '(metadata)',
-        editMode: 'meta_kv',
-        summary: `Removed metadata key "${key}"`,
-        affectedCount: 1,
-        maxAbsDelta: 0,
-        hasNonFinite: false,
-        beforeMetadata: before,
-        afterMetadata: after,
-      });
+      commitMetadataEdit(
+        metadataState.map((m) => (m.key === key ? { ...m, isDeleted: true, isModified: true } : m)),
+        `Removed metadata key "${key}"`,
+      );
     },
-    [model, metadataState, pushJournal],
+    [model, metadataState, commitMetadataEdit],
   );
 
   // ---- Mixture of Experts (MoE) Surgical Edit, Copy & Cross-Model Binary Paste ----
@@ -2035,29 +2038,28 @@ export function useWeightLabStore() {
       const beforeDiffs = new Map<string, unknown>([[expIdKey, expertBinaryDiffs.get(expIdKey)]]);
       const afterDiffs = new Map<string, unknown>([[expIdKey, diff]]);
 
-      setExpertSliceOverlays(nextSliceMap);
-      setModifiedExperts((prev) => new Map(prev).set(expIdKey, nextStatus));
-      setExpertBinaryDiffs((prev) => new Map(prev).set(expIdKey, diff));
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_edit',
-        summary: `MoE L${layerIndex}·E${expertIndex} [${projections.join(',')}]: ${lastSummary}`,
-        affectedCount: Math.max(1, totalAffected),
-        maxAbsDelta: maxDelta,
-        hasNonFinite: anyNonFinite,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        quantCertificates: editCerts.length > 0 ? editCerts : undefined,
-        quantCertificateSummary: summarizeQuantCertificates(editCerts),
-        patchRecords: editPatchRecords,
-      });
+      commitMoeOverlays(
+        nextSliceMap,
+        new Map(modifiedExperts).set(expIdKey, nextStatus),
+        new Map(expertBinaryDiffs).set(expIdKey, diff),
+        {
+          tensorName: primaryTensorName,
+          editMode: 'moe_edit',
+          summary: `MoE L${layerIndex}·E${expertIndex} [${projections.join(',')}]: ${lastSummary}`,
+          affectedCount: Math.max(1, totalAffected),
+          maxAbsDelta: maxDelta,
+          hasNonFinite: anyNonFinite,
+          beforeExpertSlices: beforeSlices,
+          afterExpertSlices: afterSlices,
+          beforeModifiedExperts: beforeMod,
+          afterModifiedExperts: afterMod,
+          beforeExpertBinaryDiffs: beforeDiffs,
+          afterExpertBinaryDiffs: afterDiffs,
+          quantCertificates: editCerts.length > 0 ? editCerts : undefined,
+          quantCertificateSummary: summarizeQuantCertificates(editCerts),
+          patchRecords: editPatchRecords,
+        },
+      );
 
       showToast(
         anyNonFinite ? 'warn' : 'success',
@@ -2297,33 +2299,32 @@ export function useWeightLabStore() {
         const beforeTransfers = [...moeTransfers];
         const afterTransfers = [transferRecord, ...moeTransfers];
 
-        setLayerBinaryOverrides(nextLayerOvers);
-        setExpertSliceOverlays(nextSlices);
-        setModifiedExperts(nextMod);
-        setExpertBinaryDiffs(nextDiffs);
-        setMoeTransfers(afterTransfers);
-        setLastMoeWmapValidation(null);
-        setHydrationRevision((r) => r + 1);
-
-        pushJournal({
-          tensorName: primaryTensorName,
-          editMode: 'moe_paste',
-          summary: `Pasted full binary MoE layer blk.${moeClipboard.sourceLayerIndex} (${moeClipboard.sourceModelFileName}) → blk.${targetLayerIndex} (${pastedProjCount} projections · ${targetLayer.expertCount} experts)`,
-          affectedCount: targetLayer.expertCount,
-          maxAbsDelta: 1.0,
-          hasNonFinite: false,
-          beforeExpertSlices: beforeSlices,
-          afterExpertSlices: afterSlices,
-          beforeLayerOverrides: beforeLayerOvers,
-          afterLayerOverrides: afterLayerOvers,
-          beforeModifiedExperts: beforeMod,
-          afterModifiedExperts: afterMod,
-          beforeExpertBinaryDiffs: beforeDiffs,
-          afterExpertBinaryDiffs: afterDiffs,
-          beforeMoeTransfers: beforeTransfers,
-          afterMoeTransfers: afterTransfers,
-          patchRecords: layerPatchRecords,
-        });
+        commitMoeOverlays(
+          nextSlices,
+          nextMod,
+          nextDiffs,
+          {
+            tensorName: primaryTensorName,
+            editMode: 'moe_paste',
+            summary: `Pasted full binary MoE layer blk.${moeClipboard.sourceLayerIndex} (${moeClipboard.sourceModelFileName}) → blk.${targetLayerIndex} (${pastedProjCount} projections · ${targetLayer.expertCount} experts)`,
+            affectedCount: targetLayer.expertCount,
+            maxAbsDelta: 1.0,
+            hasNonFinite: false,
+            beforeExpertSlices: beforeSlices,
+            afterExpertSlices: afterSlices,
+            beforeLayerOverrides: beforeLayerOvers,
+            afterLayerOverrides: afterLayerOvers,
+            beforeModifiedExperts: beforeMod,
+            afterModifiedExperts: afterMod,
+            beforeExpertBinaryDiffs: beforeDiffs,
+            afterExpertBinaryDiffs: afterDiffs,
+            beforeMoeTransfers: beforeTransfers,
+            afterMoeTransfers: afterTransfers,
+            patchRecords: layerPatchRecords,
+          },
+          afterTransfers,
+          nextLayerOvers,
+        );
 
         showToast(
           'success',
@@ -2452,13 +2453,6 @@ export function useWeightLabStore() {
       const beforeTransfers = [...moeTransfers];
       const afterTransfers = [transferRecord, ...moeTransfers];
 
-      setExpertSliceOverlays(nextSlices);
-      setModifiedExperts(nextMod);
-      setExpertBinaryDiffs(nextDiffs);
-      setMoeTransfers(afterTransfers);
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
       const targetRangeStr = startE === endE ? `L${targetLayerIndex}·E${startE}` : `L${targetLayerIndex}·E${startE}–E${endE}`;
       const modeDesc =
         pasteModeLabel === 'exact_binary'
@@ -2467,25 +2461,31 @@ export function useWeightLabStore() {
             ? `blended α=${blendAlpha.toFixed(2)}`
             : `adapted → ${targetLayer.dtype}`;
 
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_paste',
-        summary: `Pasted L${moeClipboard.sourceLayerIndex}·E${moeClipboard.sourceExpertIndex ?? 0} (${moeClipboard.sourceModelFileName}) → ${targetRangeStr} [${projections.join(',')}] (${modeDesc})`,
-        affectedCount: Math.max(1, totalAffected),
-        maxAbsDelta: maxDelta,
-        hasNonFinite: false,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        beforeMoeTransfers: beforeTransfers,
-        afterMoeTransfers: afterTransfers,
-        quantCertificates: pasteCerts.length > 0 ? pasteCerts : undefined,
-        quantCertificateSummary: summarizeQuantCertificates(pasteCerts),
-        patchRecords: pastePatchRecords,
-      });
+      commitMoeOverlays(
+        nextSlices,
+        nextMod,
+        nextDiffs,
+        {
+          tensorName: primaryTensorName,
+          editMode: 'moe_paste',
+          summary: `Pasted L${moeClipboard.sourceLayerIndex}·E${moeClipboard.sourceExpertIndex ?? 0} (${moeClipboard.sourceModelFileName}) → ${targetRangeStr} [${projections.join(',')}] (${modeDesc})`,
+          affectedCount: Math.max(1, totalAffected),
+          maxAbsDelta: maxDelta,
+          hasNonFinite: false,
+          beforeExpertSlices: beforeSlices,
+          afterExpertSlices: afterSlices,
+          beforeModifiedExperts: beforeMod,
+          afterModifiedExperts: afterMod,
+          beforeExpertBinaryDiffs: beforeDiffs,
+          afterExpertBinaryDiffs: afterDiffs,
+          beforeMoeTransfers: beforeTransfers,
+          afterMoeTransfers: afterTransfers,
+          quantCertificates: pasteCerts.length > 0 ? pasteCerts : undefined,
+          quantCertificateSummary: summarizeQuantCertificates(pasteCerts),
+          patchRecords: pastePatchRecords,
+        },
+        afterTransfers,
+      );
 
       showToast(
         'success',
@@ -2650,29 +2650,28 @@ export function useWeightLabStore() {
       const beforeTransfers = [...moeTransfers];
       const afterTransfers = [transferRecord, ...moeTransfers];
 
-      setExpertSliceOverlays(nextSlices);
-      setModifiedExperts((prev) => new Map(prev).set(eid, 'cross_arch_mixed'));
-      setExpertBinaryDiffs((prev) => new Map(prev).set(eid, diff));
-      setMoeTransfers(afterTransfers);
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_paste',
-        summary: `Cross-Arch Mix ${donorModel.fileName} [L${options.donorLayerIndex}·Slot${options.donorSlotIndex}] → L${options.targetLayerIndex}·E${options.targetExpertIndex} (${options.alignmentMethod}, α=${options.blendAlpha.toFixed(2)})`,
-        affectedCount: Math.max(1, result.affectedCount),
-        maxAbsDelta: result.maxAbsDelta,
-        hasNonFinite: false,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        beforeMoeTransfers: beforeTransfers,
-        afterMoeTransfers: afterTransfers,
-      });
+      commitMoeOverlays(
+        nextSlices,
+        new Map(modifiedExperts).set(eid, 'cross_arch_mixed'),
+        new Map(expertBinaryDiffs).set(eid, diff),
+        {
+          tensorName: primaryTensorName,
+          editMode: 'moe_paste',
+          summary: `Cross-Arch Mix ${donorModel.fileName} [L${options.donorLayerIndex}·Slot${options.donorSlotIndex}] → L${options.targetLayerIndex}·E${options.targetExpertIndex} (${options.alignmentMethod}, α=${options.blendAlpha.toFixed(2)})`,
+          affectedCount: Math.max(1, result.affectedCount),
+          maxAbsDelta: result.maxAbsDelta,
+          hasNonFinite: false,
+          beforeExpertSlices: beforeSlices,
+          afterExpertSlices: afterSlices,
+          beforeModifiedExperts: beforeMod,
+          afterModifiedExperts: afterMod,
+          beforeExpertBinaryDiffs: beforeDiffs,
+          afterExpertBinaryDiffs: afterDiffs,
+          beforeMoeTransfers: beforeTransfers,
+          afterMoeTransfers: afterTransfers,
+        },
+        afterTransfers,
+      );
 
       showToast(
         'success',
@@ -3100,30 +3099,29 @@ export function useWeightLabStore() {
       const beforeTransfers = [...moeTransfers];
       const afterTransfers = [...newTransfers, ...moeTransfers];
 
-      setExpertSliceOverlays(nextSlices);
-      setModifiedExperts(nextMod);
-      setExpertBinaryDiffs(nextDiffs);
-      setMoeTransfers(afterTransfers);
-      setLastMoeWmapValidation(null);
-      setHydrationRevision((r) => r + 1);
-
       const layersTouched = Array.from(touchedLayerSet).sort((a, b) => a - b);
-      pushJournal({
-        tensorName: primaryTensorName,
-        editMode: 'moe_paste',
-        summary: `Strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s) [G:${Math.round(plan.avgGateRatio * 100)}% U:${Math.round(plan.avgUpRatio * 100)}% D:${Math.round(plan.avgDownRatio * 100)}%]`,
-        affectedCount: Math.max(1, totalAffected),
-        maxAbsDelta: maxDelta,
-        hasNonFinite: false,
-        beforeExpertSlices: beforeSlices,
-        afterExpertSlices: afterSlices,
-        beforeModifiedExperts: beforeMod,
-        afterModifiedExperts: afterMod,
-        beforeExpertBinaryDiffs: beforeDiffs,
-        afterExpertBinaryDiffs: afterDiffs,
-        beforeMoeTransfers: beforeTransfers,
-        afterMoeTransfers: afterTransfers,
-      });
+      commitMoeOverlays(
+        nextSlices,
+        nextMod,
+        nextDiffs,
+        {
+          tensorName: primaryTensorName,
+          editMode: 'moe_paste',
+          summary: `Strategy "${plan.strategyName}": merged ${newTransfers.length} expert(s) across ${layersTouched.length} layer(s) [G:${Math.round(plan.avgGateRatio * 100)}% U:${Math.round(plan.avgUpRatio * 100)}% D:${Math.round(plan.avgDownRatio * 100)}%]`,
+          affectedCount: Math.max(1, totalAffected),
+          maxAbsDelta: maxDelta,
+          hasNonFinite: false,
+          beforeExpertSlices: beforeSlices,
+          afterExpertSlices: afterSlices,
+          beforeModifiedExperts: beforeMod,
+          afterModifiedExperts: afterMod,
+          beforeExpertBinaryDiffs: beforeDiffs,
+          afterExpertBinaryDiffs: afterDiffs,
+          beforeMoeTransfers: beforeTransfers,
+          afterMoeTransfers: afterTransfers,
+        },
+        afterTransfers,
+      );
 
       showToast(
         'success',
@@ -4071,6 +4069,10 @@ export function useWeightLabStore() {
         };
         let blob: Blob | undefined;
 
+        const noOverlaySplits =
+          expertSliceOverlays.size === 0 &&
+          layerBinaryOverrides.size === 0 &&
+          !Array.from(windowedTensors).some((n) => rawOverlays.has(n));
         if (targetFormat === 'gguf') {
           const { headerBytes, tensorRelOffsets, dataSectionOffset } = buildGGUFHeaderBytes(
             metadataState,
@@ -4095,12 +4097,7 @@ export function useWeightLabStore() {
             cursor += st.byteLength;
           }
 
-          if (
-            allSupportBlobSlice &&
-            expertSliceOverlays.size === 0 &&
-            layerBinaryOverrides.size === 0 &&
-            !Array.from(windowedTensors).some((n) => rawOverlays.has(n))
-          ) {
+          if (allSupportBlobSlice && noOverlaySplits) {
             const { parts } = serializeGGUFStreamingParts(metadataState, streamTensors, model.alignment || 32);
             blob = new Blob(parts, { type: 'application/octet-stream' });
           }
@@ -4117,12 +4114,7 @@ export function useWeightLabStore() {
             appendSegments(st,segments);
           }
 
-          if (
-            allSupportBlobSlice &&
-            expertSliceOverlays.size === 0 &&
-            layerBinaryOverrides.size === 0 &&
-            !Array.from(windowedTensors).some((n) => rawOverlays.has(n))
-          ) {
+          if (allSupportBlobSlice && noOverlaySplits) {
             const { parts } = serializeSafetensorsStreamingParts(metadataState, streamTensors);
             blob = new Blob(parts, { type: 'application/octet-stream' });
           }
@@ -4290,6 +4282,8 @@ export function useWeightLabStore() {
     setBlastRadiusCoords,
     heightSource,
     setHeightSource,
+    studioUi,
+    updateStudioUi,
     modifiedTensorNames,
     hasUnsavedEdits,
     unsavedEditSummary,

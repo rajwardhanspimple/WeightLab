@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw, Undo2 } from 'lucide-react';
 import {
-  availableStackModes, binary, binaryRows, canFlipByte, EDIT_BYTES,
+  availableStackModes, binary, binaryRows, canFlipByte, clampBitCursor, EDIT_BYTES,
   resolveRelativeByteOffset, scopedByteLength, slicePagerBounds, STACK_SIZE, stackStart,
   type BinaryStackMode,
   getBitPlaneLockReason, hasExpertSliceOverlayForTensor, resolveSyncedBitCursor,
@@ -28,15 +28,24 @@ const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
 export default function BinaryStack({ store }: Props) {
-  const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
+  const {
+    model,
+    activeTensor,
+    selectTensor,
+    getResolvedDtype,
+    getResolvedRawBytes,
+    modifiedTensorNames,
+    studioUi,
+    updateStudioUi,
+  } = store;
+  const setStack = (patch: Partial<typeof studioUi.binaryStack>) => updateStudioUi('binaryStack', patch);
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
   const hasExperts = (expertIndex?.layers.length ?? 0) > 0;
   const modes = availableStackModes(hasExperts);
-  const [mode, setMode] = useState<BinaryStackMode>(groups.length > 1 ? 'Layers' : 'Tensors');
-  const [layerKey, setLayerKey] = useState('');
-  const [slot, setSlot] = useState(0);
-  const [projection, setProjection] = useState<PhysicalMoERow>();
+  const { mode: storedMode, layerKey, slot, projection, isolated: storedIsolated, angle, pitch } = studioUi.binaryStack;
+  const rawMode: BinaryStackMode = storedMode ?? (groups.length > 1 ? 'Layers' : 'Tensors');
+  const mode: BinaryStackMode = rawMode === 'Experts' && !hasExperts ? (groups.length > 1 ? 'Layers' : 'Tensors') : rawMode;
   const tensorByName = useMemo(() => {
     const map = new Map<string, TensorRecord>();
     if (model) {
@@ -47,26 +56,24 @@ export default function BinaryStack({ store }: Props) {
     }
     return map;
   }, [model]);
-  const [opened, setOpened] = useState<string | null>(null);
-  const [angle, setAngle] = useState(-26);
-  const [pitch, setPitch] = useState(58);
   const [hover, setHover] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; angle: number; pitch: number; moved: boolean } | null>(null);
-  const isolated = !!activeTensor && opened === activeTensor.name;
+  const isolated = !!activeTensor && storedIsolated;
   const currentLayer = activeTensor ? groups.find(g => g.members.includes(activeTensor)) : undefined;
   const scoped = mode === 'Tensors' && !!currentLayer && currentLayer.key === layerKey;
   const focusActive = () => requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-label.is-active')?.focus());
   const isBlocked = () => !!document.querySelector('dialog[open]') || !!root.current?.closest('[inert]');
-  function close() { setOpened(null); focusActive(); }
+  function close() {
+    setStack({ isolated: false, projection: undefined });
+    focusActive();
+  }
   function leave(nextMode: BinaryStackMode = 'Layers') {
-    setOpened(null); setLayerKey(''); setProjection(undefined); setHover(undefined);
-    setMode(nextMode); focusActive();
+    setStack({ isolated: false, layerKey: '', projection: undefined, mode: nextMode });
+    setHover(undefined);
+    focusActive();
   }
   function stepOut() { if (isolated) close(); else if (scoped) leave('Layers'); }
-  useEffect(() => {
-    if (!isolated) setOpened(null);
-  }, [isolated]);
   useEffect(() => {
     if (!isolated && !scoped) return;
     const onEscape = (e: KeyboardEvent) => {
@@ -74,7 +81,7 @@ export default function BinaryStack({ store }: Props) {
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [isolated, scoped]);
+  }, [isolated, scoped, updateStudioUi]);
   if (!model || !activeTensor || !currentLayer) return <p className="p-6">No tensors in this file.</p>;
 
   const tensors = scoped ? currentLayer.members : model.tensors;
@@ -98,29 +105,26 @@ export default function BinaryStack({ store }: Props) {
     const tensor = entries[i];
     if (whole) {
       const layer = groups[i];
-      setLayerKey(layer.key);
-      setMode('Tensors');
+      setStack({ layerKey: layer.key, mode: 'Tensors' });
       if (layer !== currentLayer) selectTensor(tensor.name);
       setHover(undefined);
     } else {
-      setProjection(experts ? available[i] : undefined);
-      open(tensor.name);
+      open(tensor.name, experts ? available[i] : undefined);
     }
   };
-  const open = (name: string) => {
+  const open = (name: string, nextProjection?: PhysicalMoERow) => {
     if (name !== activeTensor.name) selectTensor(name);
     setHover(undefined);
-    setOpened(name);
+    setStack({ projection: nextProjection, isolated: true });
     requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.bs-back')?.focus());
   };
-
   const displayByteSize = scoped ? scopedByteLength(currentLayer.members) : model.byteSize;
   const headingTitle = isolated ? activeTensor.name : scoped ? currentLayer.label : model.fileName;
   const parentCrumb = isolated
     ? experts && projection
       ? { label: `Layer ${projection.layer} · ${projection.slot === null ? 'shared' : 'expert ' + projection.slot}`, onClick: close }
       : groups.length > 1
-        ? { label: currentLayer.label, onClick: () => { setOpened(null); setProjection(undefined); setMode('Tensors'); setLayerKey(currentLayer.key); setHover(undefined); focusActive(); } }
+        ? { label: currentLayer.label, onClick: () => { setStack({ isolated: false, projection: undefined, mode: 'Tensors', layerKey: currentLayer.key }); setHover(undefined); focusActive(); } }
         : null
     : null;
 
@@ -173,13 +177,14 @@ export default function BinaryStack({ store }: Props) {
         {modes.map(value => <button key={value} type="button"
           aria-pressed={mode === value} onClick={() => {
             if (value === mode) return;
-            setMode(value); setLayerKey(''); setSlot(0); setProjection(undefined); setHover(undefined);
+            setStack({ mode: value, layerKey: '', slot: 0, projection: undefined });
+            setHover(undefined);
           }}>
           {value}</button>)}
         {scoped && <>
           <span className="bs-scope-label">{currentLayer.label}</span>
           <button type="button" className="bs-clear-scope"
-            onClick={() => { setLayerKey(''); setHover(undefined); }}
+            onClick={() => { setStack({ layerKey: '' }); setHover(undefined); }}
             title="Clear layer filter and show all tensors">
             All tensors ×
           </button>
@@ -189,10 +194,10 @@ export default function BinaryStack({ store }: Props) {
             const nextOrdinal = Number(e.target.value);
             const firstRow = expertIndex!.getSlotRows(nextOrdinal, 0)[0] ?? expertIndex!.getLayerRows(nextOrdinal)[0];
             if (firstRow) selectTensor(firstRow.name);
-            setSlot(0);
+            setStack({ slot: 0 });
           }}>{expertIndex!.layers.map(l => <option key={l.ordinal} value={l.ordinal}>Layer {l.ordinal}</option>)}</select>
           <input aria-label="Expert slot" type="number" min="0" max={expertLayer.slots - 1} value={clampedSlot}
-            onChange={e => {if (e.target.validity.valid) setSlot(Number(e.target.value));}} />
+            onChange={e => {if (e.target.validity.valid) setStack({ slot: Number(e.target.value) });}} />
           <span>of {expertLayer.slots} slots</span>
         </>}
       </div>}
@@ -212,8 +217,10 @@ export default function BinaryStack({ store }: Props) {
           if (!d.moved && Math.hypot(dx, dy) < 5) return;
           d.moved = true;
           e.currentTarget.setPointerCapture(e.pointerId);
-          setAngle(Math.max(-52, Math.min(52, d.angle + dx * 0.32)));
-          setPitch(Math.max(34, Math.min(76, d.pitch + dy * 0.2)));
+          setStack({
+            angle: Math.max(-52, Math.min(52, d.angle + dx * 0.32)),
+            pitch: Math.max(34, Math.min(76, d.pitch + dy * 0.2)),
+          });
         }}
         onPointerCancel={() => { drag.current = null; }}
         onPointerUp={e => {
@@ -271,9 +278,9 @@ export default function BinaryStack({ store }: Props) {
       {!isolated ? (
         <>
           <div className="bs-controls">
-            <button title="Rotate left" aria-label="Rotate left" onClick={() => setAngle(Math.max(-52, angle - 12))}>↶</button>
-            <button title="Reset view" aria-label="Reset stack view" onClick={() => { setAngle(-26); setPitch(58); }}><RotateCcw size={15} /></button>
-            <button title="Rotate right" aria-label="Rotate right" onClick={() => setAngle(Math.min(52, angle + 12))}>↷</button>
+            <button title="Rotate left" aria-label="Rotate left" onClick={() => setStack({ angle: Math.max(-52, angle - 12) })}>↶</button>
+            <button title="Reset view" aria-label="Reset stack view" onClick={() => setStack({ angle: -26, pitch: 58 })}><RotateCcw size={15} /></button>
+            <button title="Rotate right" aria-label="Rotate right" onClick={() => setStack({ angle: Math.min(52, angle + 12) })}>↷</button>
           </div>
           <div className="bs-footer">
             <div><b>{whole ? 'Pick a layer to see its tensors' : 'Pick a tensor to edit its bits'}</b>
@@ -300,7 +307,8 @@ function expertPreview(t: TensorRecord, raw: Uint8Array, row: PhysicalMoERow) {
 
 function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {projection?: PhysicalMoERow; conflict?: boolean}) {
   const { model, activeTensor, getResolvedDtype, getResolvedRawBytes, getBaseRawBytes,
-    selectedCell, selectedRegion, activeFloats, windowedTensors, hydratingTensorName } = store;
+    selectedCell, selectedRegion, activeFloats, windowedTensors, hydratingTensorName,
+    studioUi, updateStudioUi } = store;
   const t = activeTensor!;
   const dtype = getResolvedDtype(t.name);
   const raw = getResolvedRawBytes(t.name);
@@ -308,12 +316,16 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const lower = projection?.address.firstByte ?? 0;
   const length = projection ? Math.min(raw.length, lower + projection.byteLength) : raw.length;
   const initial = byteIndexForPhysicalCell(t, dtype, selectedCell.row, selectedCell.col, selectedRegion.outerIndex, length);
-  const [cursor, setCursor] = useState((projection ? lower : initial ?? 0) * 8);
+  const storedCursor = studioUi.binaryStack.cursors[t.name];
   const [hover, setHover] = useState<number>();
-  const [flat, setFlat] = useState(false);
+  const flat = studioUi.binaryStack.flat;
   const pad = useRef<HTMLDivElement>(null);
+  const setCursor = (position: number) =>
+    updateStudioUi('binaryStack', (prev) =>
+      prev.cursors[t.name] === position ? prev : { ...prev, cursors: { ...prev.cursors, [t.name]: position } },
+    );
   const token = `${selectedRegion.outerIndex}:${selectedCell.row}:${selectedCell.col}`;
-  const emittedCell = useRef<string | null>(projection ? token : null);
+  const emittedCell = useRef<string | null>(projection || storedCursor !== undefined ? token : null);
   useEffect(() => {
     const prev = emittedCell.current;
     emittedCell.current = null;
@@ -324,7 +336,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
       setCursor(nextCursor);
     }
   }, [token, initial, lower, length]);
-  const current = cursor >= lower * 8 && cursor < length * 8 ? cursor : lower * 8;
+  const current = clampBitCursor(storedCursor, lower, length, (projection ? lower : initial ?? 0) * 8);
   const offset = Math.floor(current / 8);
   const { start, end, relStart, relEnd, relOffset, sliceLength } = slicePagerBounds(offset, lower, length);
   const lockReason = getBitPlaneLockReason(
@@ -382,7 +394,7 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   }
   return (
     <div className="bs-detail" data-testid="binary-detail">
-      <button className="bs-flat" aria-pressed={flat} onClick={() => setFlat(!flat)}>{flat ? '3D view' : 'Flat view'}</button>
+      <button className="bs-flat" aria-pressed={flat} onClick={() => updateStudioUi('binaryStack', { flat: !flat })}>{flat ? '3D view' : 'Flat view'}</button>
       <div className="bs-readout" role="status" data-testid="binary-readout">
         <span>{projection ? `Byte ${byte} (slice +${byte - lower}) · b${bit}` : `Byte ${byte} · b${bit}`}{focusedField ? ' · ' + focusedField.label : ''}</span>
         <strong>{hex(raw[byte])}{canEditFocused && <> → {hex(raw[byte] ^ (1 << bit))}</>}</strong>
