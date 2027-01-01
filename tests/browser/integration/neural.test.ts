@@ -70,3 +70,34 @@ test('neural strategy review cannot clear structural errors or byte conflicts',a
   assert.ok(reviewStrategy(profile,plan,{...structure,ok:false},[],[]).blocked);
   assert.ok(reviewStrategy(profile,plan,structure,[record(64)],[record(128)]).blocked);
 });
+
+test('wide donor transport recovers a known narrower projection on unseen Qwen4 activations',async()=>{
+  const {rectangularProcrustes}=await import('../../../src/engines/translation/procrustesTransport');
+  const x=inputs.filter((_,i)=>i%64<32), y=inputs.filter((_,i)=>i%64<16);
+  const {T,orthogonalityError}=rectangularProcrustes(x.slice(0,64*32),y.slice(0,64*16),64,32,16);
+  let error=0,energy=0;
+  for(let i=64;i<128;i++) for(let j=0;j<16;j++){
+    let estimate=0;
+    for(let k=0;k<32;k++) estimate+=x[i*32+k]*T[k*16+j];
+    error+=(estimate-y[i*16+j])**2;
+    energy+=y[i*16+j]**2;
+  }
+  assert.ok(orthogonalityError<1e-7);
+  assert.ok(Math.sqrt(error/energy)<1e-4);
+});
+
+test('a paired HOPE swap escapes a large single-swap minimum on the centered Qwen4 Gram',async()=>{
+  const {solveHopePruning}=await import('../../../src/engines/experts/hopeSolver');
+  const n=128,x=inputs.slice(),gram=new Float64Array(n*n);
+  for(let k=0;k<64;k++){
+    let mean=0;
+    for(let i=0;i<n;i++) mean+=x[64*i+k]/n;
+    for(let i=0;i<n;i++) x[64*i+k]-=mean;
+  }
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++) for(let k=0;k<64;k++)
+    gram[n*i+j]+=x[64*i+k]*x[64*j+k];
+  const s=solveHopePruning(gram,n,40,{maxIterations:100});
+  assert.equal(s.prunedIndices.length,40);
+  assert.equal(s.objective,hopeObjective(gram,n,s.prunedIndices));
+  assert.ok(s.swapStable&&s.objective<1.64); // The single-swap search stopped at 2.4963.
+});

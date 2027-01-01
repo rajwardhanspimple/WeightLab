@@ -29,3 +29,28 @@ test('browser verifies the worker’s candidate and all 12 tensors', {skip: !art
     }
   }
 });
+
+test('cross-model pairing distinguishes explicit local CLI paths from public worker identifiers',async()=>{
+  const {models,format,pairArgs,hub}=await import('../../../src/engines/translation/endpoints');
+  const {isTranslationModel}=await import('../../../src/server/translationServer');
+  assert.equal(format('granite'),format('olmoe'));
+  assert.notEqual(format('granite'),format('inkling'));
+  const spec='hf://'+models.granite.repo+'@'+models.granite.rev;
+  assert.ok(hub(spec)&&isTranslationModel(spec));
+  for(const invalid of ['custom','/tmp/checkpoint','hf://owner/model@main','../../file','https://huggingface.co',[]])
+    assert.equal(isTranslationModel(invalid),false);
+  assert.equal(pairArgs('local donor.moex','granite',0,0,0,12),
+    '--source "local donor.moex" --target granite --target-layer 0 --slot 12');
+  assert.equal(pairArgs('qwen4','deepseek',0,58,6,0),
+    '--source qwen4 --layer 0 --expert 58 --target deepseek --target-layer 6 --slot 0');
+});
+
+test('real routed-prefix reports cover both Granite and OLMoE as receivers',async()=>{
+  const {readExpertReport}=await import('../../../src/engines/experts/reportChecks');
+  for(const name of ['granite','olmoe']){
+    const r=readExpertReport(JSON.parse(await readFile(new URL('../../../src/data/expert-zero/'+name+'.json',import.meta.url),'utf8')));
+    assert.equal(r.kind,'routed-prefix');
+    assert.equal(r.routerChanged,false);
+    assert.ok(r.holdoutRows>=32 && r.comparison.expertZero.relativeL2<r.comparison.refit.relativeL2);
+  }
+});
