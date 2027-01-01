@@ -1022,7 +1022,7 @@ async function loadHfRepoIndexInternal(repo: string): Promise<CachedRepoIndex> {
       if (/(?:e_score_correction_bias|(?:ffn|mlp|block_sparse_moe|feed_forward)\.(?:gate|router)\.bias)$/i.test(tName)) {
         if (!biasByLayer.has(lIdx)) biasByLayer.set(lIdx, tName);
       } else if (
-        /(?:ffn|mlp|block_sparse_moe|feed_forward)\.(?:gate\.weight|gate_kernel|router\.weight)$/i.test(tName)
+        /(?:ffn|mlp|block_sparse_moe|feed_forward)\.(?:gate\.weight|gate_kernel|router(?:\.layer)?\.weight)$/i.test(tName)
       ) {
         if (!weightByLayer.has(lIdx)) weightByLayer.set(lIdx, tName);
       }
