@@ -732,9 +732,14 @@ export function mergeTensorArrays(a: Float32Array, b: Float32Array, method: Merg
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
+  let input: Uint8Array<ArrayBuffer>;
+  if (bytes.buffer instanceof ArrayBuffer) {
+    input = bytes as Uint8Array<ArrayBuffer>;
+  } else {
+    input = new Uint8Array(bytes.byteLength);
+    input.set(bytes);
+  }
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', input);
   return new Uint8Array(digest);
 }
 
