@@ -49,14 +49,173 @@ KimiBudgetRows compareSourceBudget(const KimiCapsuleCapture&source,const KimiAda
     }
     return {maps,result};
 }
+struct KimiCalibratedOutcome {
+    QJsonObject basisCorrespondence;
+    QJsonArray calibratedComparisons;
+    QJsonObject nativeExport;
+};
+int peekCalibrationSourceWidth(const QString& path) {
+    QFile f(path);
+    require(f.open(QIODevice::ReadOnly), "Cannot open paired calibration file: " + path);
+    QJsonParseError err;
+    auto doc = QJsonDocument::fromJson(f.readAll(), &err);
+    require(err.error == QJsonParseError::NoError && doc.isObject(), "Invalid paired calibration JSON: " + err.errorString());
+    QJsonObject root = doc.object();
+    QJsonObject obj = root.contains("pairedActivations") && root["pairedActivations"].isObject() ? root["pairedActivations"].toObject() : root;
+    require(obj.contains("sourceSamples") && obj["sourceSamples"].isArray() && !obj["sourceSamples"].toArray().isEmpty(), "Paired calibration JSON missing non-empty sourceSamples");
+    const auto firstRow = obj["sourceSamples"].toArray()[0];
+    require(firstRow.isArray(), "Paired calibration sourceSamples[0] must be an array");
+    return firstRow.toArray().size();
 }
-QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs,const QString&expectedManifest,const QString&expectedReceiver,const Progress&pg){
+std::vector<double> dequantizeKimiMX(const KimiStoredMatrix& m) {
+    require(m.rows > 0 && m.cols > 0 && m.cols % 32 == 0, "Invalid Kimi MXFP4 matrix dimensions");
+    constexpr double values[]{0, .5, 1, 1.5, 2, 3, 4, 6, -0., -.5, -1, -1.5, -2, -3, -4, -6};
+    const auto* p = reinterpret_cast<const uchar*>(m.packed.constData());
+    const auto* s = reinterpret_cast<const uchar*>(m.scales.constData());
+    std::vector<double> out(size_t(m.rows) * size_t(m.cols), 0.0);
+    for (int i = 0; i < m.rows; ++i) {
+        const size_t rowOff = size_t(i) * m.cols;
+        const int scaleRow = i * (m.cols / 32);
+        const int packRow = i * (m.cols / 2);
+        for (int c = 0; c < m.cols; ++c) {
+            const int e = s[scaleRow + c / 32];
+            require(e != 255, "Reserved scale in Kimi MXFP4 block");
+            const int byte = p[packRow + c / 2];
+            const int code = (byte >> (4 * (c % 2))) & 15;
+            out[rowOff + c] = values[code] * std::ldexp(1., e - 127);
+        }
+    }
+    return out;
+}
+std::vector<double> decodeKimiBF16Plane(const KimiAdapterPlane& p) {
+    require(p.dims.size() == 2, "Expected 2D Kimi BF16 plane");
+    const size_t n = size_t(p.dims[0]) * size_t(p.dims[1]);
+    std::vector<double> out(n, 0.0);
+    const auto* ptr = reinterpret_cast<const uchar*>(p.bytes.constData());
+    for (size_t i = 0; i < n; ++i) out[i] = kimiBF16Word(ptr + 2 * i);
+    return out;
+}
+KimiCalibratedOutcome runKimiCalibratedAlignment(const KimiCapsuleCapture& source,
+                                                 const KimiAdapters& a,
+                                                 const std::vector<double>& tgtGate,
+                                                 const std::vector<double>& tgtUp,
+                                                 const std::vector<double>& tgtDown,
+                                                 int h, int f, const QString& targetDtype,
+                                                 const QStringList& names,
+                                                 const QVector<QVector<double>>& vectors,
+                                                 const QVector<QVector<double>>& receiverOut,
+                                                 const QString& calibration,
+                                                 const QString& exportOut,
+                                                 const Progress& pg) {
+    constexpr int H = 7168, L = 3584, F = 3072;
+    const int dSrc = peekCalibrationSourceWidth(calibration);
+    require(dSrc == L || dSrc == H, QString("Kimi calibration source width (%1) must be 3584 (latent) or 7168 (residual)").arg(dSrc));
+    const auto cal = calibrated::loadPairedCalibrationJson(calibration, dSrc, h);
+    report(pg, "Solving Kimi calibrated Procrustes basis transport", 1, 4);
+    const auto fit = calibrated::solveRectangularProcrustes(cal.srcAct, cal.tgtAct, cal.tokens, dSrc, h, "whitened");
+
+    std::vector<double> T_in, T_out;
+    if (dSrc == H) {
+        const auto downAd = decodeKimiBF16Plane(a.parts[0]); // [L, H]
+        const auto upAd = decodeKimiBF16Plane(a.parts[2]);   // [H, L]
+        T_in = calibrated::mulDense(downAd, L, H, fit.T, h); // [L, h]
+        const auto Tt = calibrated::transposeDense(fit.T, H, h);
+        T_out = calibrated::mulDense(Tt, h, H, upAd, L);     // [h, L]
+    } else {
+        T_in = fit.T;                                        // [L, h]
+        T_out = calibrated::transposeDense(fit.T, L, h);     // [h, L]
+    }
+
+    report(pg, "Dequantizing Kimi MXFP4 expert and transporting into target basis", 2, 4);
+    const auto w1 = dequantizeKimiMX(source.region.matrix[0]); // [F, L]
+    const auto w2 = dequantizeKimiMX(source.region.matrix[1]); // [L, F]
+    const auto w3 = dequantizeKimiMX(source.region.matrix[2]); // [F, L]
+    const auto projGate = calibrated::mulDense(w1, F, L, T_in, h);
+    const auto projUp = calibrated::mulDense(w3, F, L, T_in, h);
+    const auto projDown = calibrated::mulDense(T_out, h, L, w2, F);
+
+    report(pg, "Running coupled SwiGLU Hungarian neuron alignment", 3, 4);
+    const auto aligned = calibrated::alignCoupledSwiGLUNeurons(projGate, projUp, projDown, F, tgtGate, tgtUp, tgtDown, f, h);
+    const auto gEnc = calibrated::encodeFloatBuffer(aligned.gate, targetDtype);
+    const auto uEnc = calibrated::encodeFloatBuffer(aligned.up, targetDtype);
+    const auto dEnc = calibrated::encodeFloatBuffer(aligned.down, targetDtype);
+
+    const bool calVerified = calibrated::isCalibrationVerified(fit, cal.srcAct, cal.tgtAct);
+    KimiCalibratedOutcome out;
+    out.basisCorrespondence = QJsonObject{
+        {"status", calVerified ? "calibrated" : "unverified_degenerate_calibration"},
+        {"verified", calVerified},
+        {"method", "calibrated_procrustes_hungarian"},
+        {"procrustesMode", fit.mode},
+        {"calibrationSpace", dSrc == H ? "residual-7168" : "latent-3584"},
+        {"tokens", cal.tokens},
+        {"sourceDim", dSrc},
+        {"targetDim", h},
+        {"rankUsed", fit.rankUsed},
+        {"alignmentResidual", fit.residual},
+        {"orthogonalityError", fit.orthogonalityError},
+        {"hungarianTotalCost", aligned.hungarianTotalCost},
+        {"matchedNeurons", aligned.matchedNeurons},
+        {"coupledSwiGLUPermutation", true},
+        {"calibrationFileSHA256", cal.fileSha256},
+        {"calibrationDataset", cal.calibrationDataset.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(cal.calibrationDataset)},
+        {"sourceCheckpoint", cal.sourceCheckpoint.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(cal.sourceCheckpoint)},
+        {"targetCheckpoint", cal.targetCheckpoint.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(cal.targetCheckpoint)},
+        {"gateSHA256", calibrated::sha256Hex(gEnc)},
+        {"upSHA256", calibrated::sha256Hex(uEnc)},
+        {"downSHA256", calibrated::sha256Hex(dEnc)},
+        {"targetDtype", targetDtype},
+        {"targetHidden", h},
+        {"targetIntermediate", f}
+    };
+    for (int n = 0; n < vectors.size(); ++n) {
+        const auto calY = calibrated::evalSwiGLU(aligned.gate, aligned.up, aligned.down, f, h, vectors[n]);
+        out.calibratedComparisons << QJsonObject{
+            {"label", names[n]},
+            {"calibratedOutput", kimiLatentStage(calY)},
+            {"calibratedVsReceiver", calibrated::vectorMetrics(calY, receiverOut[n])}
+        };
+    }
+    if (!exportOut.isEmpty()) {
+        require(calVerified,
+                QString("Refusing --export-target '%1': calibration is unverified_degenerate_calibration (rankUsed=%2, residual=%3); zero output files written.")
+                    .arg(exportOut).arg(fit.rankUsed).arg(fit.residual));
+        report(pg, "Exporting native target SafeTensors expert", 4, 4);
+        const auto exp = calibrated::exportNativeExpertSafeTensors(exportOut, aligned.gate, aligned.up, aligned.down, f, h, targetDtype);
+        out.nativeExport = QJsonObject{
+            {"path", exp.path},
+            {"fileSHA256", exp.fileSha256},
+            {"dtype", exp.dtype},
+            {"hidden", exp.hidden},
+            {"intermediate", exp.intermediate},
+            {"bytes", double(exp.totalBytes)},
+            {"gateSHA256", exp.gateSha256},
+            {"upSHA256", exp.upSha256},
+            {"downSHA256", exp.downSha256},
+            {"customInferenceWrapper", false}
+        };
+    }
+    return out;
+}
+}
+QJsonObject studyKimiResidualBudget(const QString&capsule,const QString&index,const QString&config,const QString&header,const QString&adapter,const QString&receiver,const QString&inputs,const QString&expectedManifest,const QString&expectedReceiver,const Progress&pg,const QString&calibration,const QString&exportOut){
+    if(calibration.isEmpty())require(exportOut.isEmpty(),"Native calibrated target export requires paired --calibration activations");
     auto source=captureKimiCapsule(capsule,expectedManifest,pg);const auto a=[&]{auto cat=readCatalog(index,pg);auto meta=readKimiMetadata(cat,config,header);return readPinnedKimiAdapters(cat,meta,adapter,pg);}();require(a.indexHash==source.region.indexDigest&&a.configHash==source.region.configDigest&&a.headerHash==source.region.headerDigest,"Kimi sources differ");
     const auto target=captureFloatCapsule(receiver,expectedReceiver,pg);const int H=7168,L=3584,F=3072,h=target.binding.hidden,f=target.binding.intermediate,l=h;
     require(h>0&&h<=L&&f>0&&f<=F,"Receiver budget must not exceed original latent/intermediate widths");
     QStringList names;QVector<QVector<double>> vectors;QString hash;readProbeInputs(h,inputs,names,vectors,hash);QVector<QVector<double>> receiverOut;for(const auto&x:vectors)receiverOut<<receiverSwiGLU(target,x,pg);
     const auto rows=compareSourceBudget(source,a,h,f,l,names,vectors,receiverOut,pg);
-    return{{"schema","weightlab.kimi-residual-budget/1"},{"sourceCapsuleSHA256",source.fileSHA},{"sourceManifestSHA256",source.model.manifestHash},{"adapterRangeSHA256",a.sourceHash},{"receiverManifestSHA256",target.m.manifestHash},{"receiverOriginalSourceSHA256",target.binding.sha},{"receiverHidden",h},{"receiverIntermediate",f},{"sourceResidual",H},{"sourceLatent",L},{"sourceIntermediate",F},{"budgetLatent",l},{"unitMixingWeight",1},{"inputFileSHA256",inputs.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(hash)},{"maps",rows.maps},{"comparisons",rows.comparisons},{"normalization","Original latent denominator 3584, omitted latent outputs treated as zero. Same epsilon 1e-5; not receiver runtime norm."},{"basisCorrespondence","unknown"},{"canStage",false},{"training",false},{"inference",false},{"scope","Two predeclared coordinate maps, exact gathered source external wrappers and physically selected budget approximations. Original independent receiver response is not an aligned comparator or quality metric. No selected winner, real router, model/token quality, or target write."}};
+    QJsonValue basisCorrespondence("unknown");
+    QJsonObject result{{"schema","weightlab.kimi-residual-budget/1"},{"sourceCapsuleSHA256",source.fileSHA},{"sourceManifestSHA256",source.model.manifestHash},{"adapterRangeSHA256",a.sourceHash},{"receiverManifestSHA256",target.m.manifestHash},{"receiverOriginalSourceSHA256",target.binding.sha},{"receiverHidden",h},{"receiverIntermediate",f},{"sourceResidual",H},{"sourceLatent",L},{"sourceIntermediate",F},{"budgetLatent",l},{"unitMixingWeight",1},{"inputFileSHA256",inputs.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(hash)},{"maps",rows.maps},{"comparisons",rows.comparisons},{"normalization","Original latent denominator 3584, omitted latent outputs treated as zero. Same epsilon 1e-5; not receiver runtime norm."},{"basisCorrespondence",basisCorrespondence},{"canStage",false},{"training",false},{"inference",false},{"scope","Two predeclared coordinate maps, exact gathered source external wrappers and physically selected budget approximations. Original independent receiver response is not an aligned comparator or quality metric. No selected winner, real router, model/token quality, or target write."}};
+    if(!calibration.isEmpty()){
+        const auto& gw=target.weights["gate.weight"],& uw=target.weights["up.weight"],& dw=target.weights["down.weight"];
+        std::vector<double> tGate(gw.begin(),gw.end()),tUp(uw.begin(),uw.end()),tDown(dw.begin(),dw.end());
+        const auto calRes=runKimiCalibratedAlignment(source,a,tGate,tUp,tDown,h,f,target.binding.precision,names,vectors,receiverOut,calibration,exportOut,pg);
+        result["basisCorrespondence"]=calRes.basisCorrespondence;
+        result["calibratedComparisons"]=calRes.calibratedComparisons;
+        if(!calRes.nativeExport.isEmpty())result["nativeExport"]=calRes.nativeExport;
+    }
+    return result;
 }
 QJsonObject verifyKimiBudgetSyntheticMath(){
     const auto cols=declaredCoordinates(32,4,true),rows=declaredCoordinates(32,3,false);require(cols==QVector<int>{0,8,16,24}&&rows==QVector<int>{0,1,2},"Declared coordinate map control");KimiStoredMatrix m;m.cols=m.rows=32;m.packed.fill(0,512);m.scales.fill(char(127),32);m.packed[0]=char(4);m.packed[4]=char(2);QVector<double>x{2.,3.,0.,0.},injected(32,0.);for(int j=0;j<cols.size();++j)injected[cols[j]]=x[j];auto full=kimiLatentMatvec(m,injected,"test",{}),small=selectedMXProduct(m,rows,cols,x,"test",{});for(int j=0;j<rows.size();++j)require(full[rows[j]]==small[j],"Selected original word restriction differs from explicit injection");
