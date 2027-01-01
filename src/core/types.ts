@@ -589,6 +589,18 @@ export interface PatchRecord {
   semanticDeps?: string[];
 }
 
+export interface SparseByteDelta {
+  byteOffset: number;
+  before: Uint8Array;
+  after: Uint8Array;
+}
+
+export interface SparseFloatDelta {
+  elementOffset: number;
+  before: Float32Array;
+  after: Float32Array;
+}
+
 export interface WeightLocation {
   row: number;
   col: number;
@@ -613,6 +625,10 @@ export interface JournalEntry {
   /** Prior raw byte overlay snapshot, or `undefined` when no overlay existed before this edit (baseline). */
   beforeRaw?: Uint8Array;
   afterRaw?: Uint8Array;
+  rawDelta?: SparseByteDelta;
+  floatDelta?: SparseFloatDelta;
+  /** Whether a raw/float overlay existed on this tensor before a sparse point edit (false -> undo clears overlay). */
+  beforeHadOverlay?: boolean;
   /** Prior gradient overlay snapshot, or `undefined` when no gradient overlay existed before this edit. */
   beforeGrad?: Float32Array;
   afterGrad?: Float32Array;

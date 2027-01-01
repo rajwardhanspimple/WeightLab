@@ -45,40 +45,79 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export function computeTensorStats(
+export const DEFAULT_STATS_RESYNC_INTERVAL = 64;
+
+export interface IncrementalTensorStatsState {
+  stats: TensorStats;
+  sum: number;
+  sumSq: number;
+  m2: number;
+  l1Norm: number;
+  finiteCount: number;
+  zeroCount: number;
+  nanCount: number;
+  infCount: number;
+  minCount: number;
+  maxCount: number;
+  incrementalEdits: number;
+  hasBaseline: boolean;
+  cols: number;
+  numBins: number;
+}
+
+export function createIncrementalTensorStats(
   values: Float32Array,
   baselineValues?: Float32Array,
   logicalShape?: number[],
   numBins = 64,
-): TensorStats {
+): IncrementalTensorStatsState {
   const n = values.length;
+  const cols = logicalShape ? getMatrixDims(logicalShape).cols : Math.max(1, n);
   if (n === 0) {
     return {
-      count: 0,
-      min: 0,
-      max: 0,
-      mean: 0,
-      std: 0,
-      rms: 0,
+      stats: {
+        count: 0,
+        min: 0,
+        max: 0,
+        mean: 0,
+        std: 0,
+        rms: 0,
+        l1Norm: 0,
+        l2Norm: 0,
+        zeroCount: 0,
+        sparsity: 0,
+        nanCount: 0,
+        infCount: 0,
+        quantiles: { p1: 0, p5: 0, p50: 0, p95: 0, p99: 0 },
+        histMin: -1,
+        histMax: 1,
+        histBins: new Array(numBins).fill(0),
+        topOutliers: [],
+        excessKurtosis: 0,
+        outlier4SigmaPct: 0,
+        dynamicRangeDb: 0,
+      },
+      sum: 0,
+      sumSq: 0,
+      m2: 0,
       l1Norm: 0,
-      l2Norm: 0,
+      finiteCount: 0,
       zeroCount: 0,
-      sparsity: 0,
       nanCount: 0,
       infCount: 0,
-      quantiles: { p1: 0, p5: 0, p50: 0, p95: 0, p99: 0 },
-      histMin: -1,
-      histMax: 1,
-      histBins: new Array(numBins).fill(0),
-      topOutliers: [],
-      excessKurtosis: 0,
-      outlier4SigmaPct: 0,
-      dynamicRangeDb: 0,
+      minCount: 0,
+      maxCount: 0,
+      incrementalEdits: 0,
+      hasBaseline: Boolean(baselineValues),
+      cols,
+      numBins,
     };
   }
 
   let min = Infinity;
   let max = -Infinity;
+  let minCount = 0;
+  let maxCount = 0;
   let sum = 0;
   let sumSq = 0;
   let l1 = 0;
@@ -87,7 +126,6 @@ export function computeTensorStats(
   let infCount = 0;
   let fn = 0;
 
-  const cols = logicalShape ? getMatrixDims(logicalShape).cols : Math.max(1, n);
   const topOutliers: [number, number, number][] = [];
   let minTopAbs = -1;
 
@@ -102,8 +140,18 @@ export function computeTensorStats(
       continue;
     }
     fn++;
-    if (v < min) min = v;
-    if (v > max) max = v;
+    if (v < min) {
+      min = v;
+      minCount = 1;
+    } else if (v === min) {
+      minCount++;
+    }
+    if (v > max) {
+      max = v;
+      maxCount = 1;
+    } else if (v === max) {
+      maxCount++;
+    }
     sum += v;
     sumSq += v * v;
     const av = v < 0 ? -v : v;
@@ -139,6 +187,8 @@ export function computeTensorStats(
   if (fn === 0) {
     min = 0;
     max = 0;
+    minCount = 0;
+    maxCount = 0;
   }
 
   // Quantiles via sorted Float32Array sample (exact up to 32k, deterministic stride above — native typed-array sort)
@@ -220,34 +270,176 @@ export function computeTensorStats(
   }
 
   return {
-    count: n,
-    min,
-    max,
-    mean,
-    std,
-    rms,
+    stats: {
+      count: n,
+      min,
+      max,
+      mean,
+      std,
+      rms,
+      l1Norm: l1,
+      l2Norm,
+      zeroCount,
+      sparsity: n > 0 ? zeroCount / n : 0,
+      nanCount,
+      infCount,
+      quantiles: {
+        p1: q(0.01),
+        p5: q(0.05),
+        p50: q(0.5),
+        p95: q(0.95),
+        p99: q(0.99),
+      },
+      histMin,
+      histMax,
+      histBins,
+      baselineBins,
+      topOutliers,
+      excessKurtosis,
+      outlier4SigmaPct,
+      dynamicRangeDb,
+    },
+    sum,
+    sumSq,
+    m2: varSum,
     l1Norm: l1,
-    l2Norm,
+    finiteCount: fn,
     zeroCount,
-    sparsity: n > 0 ? zeroCount / n : 0,
     nanCount,
     infCount,
-    quantiles: {
-      p1: q(0.01),
-      p5: q(0.05),
-      p50: q(0.5),
-      p95: q(0.95),
-      p99: q(0.99),
-    },
-    histMin,
-    histMax,
-    histBins,
-    baselineBins,
-    topOutliers,
-    excessKurtosis,
-    outlier4SigmaPct,
-    dynamicRangeDb,
+    minCount,
+    maxCount,
+    incrementalEdits: 0,
+    hasBaseline: Boolean(baselineValues),
+    cols,
+    numBins,
   };
+}
+
+export function updateTensorStatsIncremental(
+  prevState: IncrementalTensorStatsState,
+  values: Float32Array,
+  elementOffset: number,
+  beforeValues: Float32Array,
+  afterValues: Float32Array,
+  baselineValues?: Float32Array,
+  logicalShape?: number[],
+  resyncInterval: number = DEFAULT_STATS_RESYNC_INTERVAL,
+): IncrementalTensorStatsState {
+  const kLen = Math.min(beforeValues.length, afterValues.length);
+  const ps = prevState.stats;
+  const fallback = () => createIncrementalTensorStats(values, baselineValues, logicalShape, prevState.numBins);
+  if (
+    kLen === 0 ||
+    ps.count !== values.length ||
+    prevState.incrementalEdits + 1 >= resyncInterval ||
+    kLen > 1024 ||
+    kLen > values.length / 8 ||
+    prevState.finiteCount === 0
+  ) {
+    return fallback();
+  }
+
+  const { cols, numBins } = prevState;
+  const { histMin, histMax, min, max, topOutliers } = ps;
+  const invSpan = numBins / (histMax - histMin);
+  const minTopAbs = topOutliers.length === 8 ? Math.abs(topOutliers[7][2]) : -1;
+  const binOf = (v: number) => Math.max(0, Math.min(numBins - 1, Math.floor((v - histMin) * invSpan)));
+
+  let { sum, sumSq, m2, l1Norm, finiteCount, zeroCount, nanCount, infCount, minCount, maxCount } = prevState;
+  let mean = sum / finiteCount;
+  const histBins = ps.histBins.slice();
+
+  for (let i = 0; i < kLen; i++) {
+    const oldV = beforeValues[i];
+    const newV = afterValues[i];
+    if (oldV === newV || (oldV !== oldV && newV !== newV)) continue;
+
+    const idx = elementOffset + i;
+    const r = (idx / cols) | 0;
+    const c = idx - r * cols;
+    if (topOutliers.some((o) => o[0] === r && o[1] === c)) return fallback();
+
+    if (oldV !== oldV) nanCount--;
+    else if (!Number.isFinite(oldV)) infCount--;
+    else {
+      if ((oldV === min && --minCount <= 0) || (oldV === max && --maxCount <= 0) || finiteCount <= 1) return fallback();
+      const om = mean;
+      mean = (sum -= oldV) / --finiteCount;
+      m2 -= (oldV - om) * (oldV - mean);
+      sumSq -= oldV * oldV;
+      l1Norm -= Math.abs(oldV);
+      if (oldV === 0) zeroCount--;
+      histBins[binOf(oldV)]--;
+    }
+
+    if (newV !== newV) nanCount++;
+    else if (!Number.isFinite(newV)) infCount++;
+    else {
+      const av = Math.abs(newV);
+      if (newV < min || newV > max || newV < histMin || newV > histMax || topOutliers.length < 8 || av > minTopAbs) {
+        return fallback();
+      }
+      if (newV === min) minCount++;
+      if (newV === max) maxCount++;
+      const om = mean;
+      mean = (sum += newV) / ++finiteCount;
+      m2 += (newV - om) * (newV - mean);
+      sumSq += newV * newV;
+      l1Norm += av;
+      if (newV === 0) zeroCount++;
+      histBins[binOf(newV)]++;
+    }
+  }
+
+  const safeSumSq = Math.max(0, sumSq);
+  const safeM2 = Math.max(0, m2);
+  const safeL1 = Math.max(0, l1Norm);
+  const rms = finiteCount > 0 ? Math.sqrt(safeSumSq / finiteCount) : 0;
+  const maxAbsVal = Math.max(Math.abs(min), Math.abs(max));
+  const hasBaseline = Boolean(baselineValues);
+  const baselineBins = hasBaseline ? (prevState.hasBaseline ? ps.baselineBins : ps.histBins.slice()) : undefined;
+
+  return {
+    stats: {
+      ...ps,
+      mean,
+      std: Math.sqrt(finiteCount > 0 ? safeM2 / finiteCount : 0),
+      rms,
+      l1Norm: safeL1,
+      l2Norm: Math.sqrt(safeSumSq),
+      zeroCount,
+      sparsity: ps.count > 0 ? zeroCount / ps.count : 0,
+      nanCount,
+      infCount,
+      histBins,
+      baselineBins,
+      dynamicRangeDb: rms > 1e-12 && maxAbsVal > 0 ? 20 * Math.log10(maxAbsVal / rms) : 0,
+    },
+    sum,
+    sumSq: safeSumSq,
+    m2: safeM2,
+    l1Norm: safeL1,
+    finiteCount,
+    zeroCount,
+    nanCount,
+    infCount,
+    minCount,
+    maxCount,
+    incrementalEdits: prevState.incrementalEdits + 1,
+    hasBaseline,
+    cols,
+    numBins,
+  };
+}
+
+export function computeTensorStats(
+  values: Float32Array,
+  baselineValues?: Float32Array,
+  logicalShape?: number[],
+  numBins = 64,
+): TensorStats {
+  return createIncrementalTensorStats(values, baselineValues, logicalShape, numBins).stats;
 }
 
 /**

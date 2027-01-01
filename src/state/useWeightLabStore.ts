@@ -91,11 +91,22 @@ import {
   JournalEntry,
   MetadataEntry,
   SliceRegion,
+  SparseByteDelta,
+  SparseFloatDelta,
   TensorRecord,
   TensorStats,
   UnifiedModel,
   VerificationReport,
 } from '../core/types';
+import {
+  applyFloatDelta,
+  applyRawDelta,
+  countF64RangeNonFinite,
+  countFloatSliceNonFinite,
+  countTensorNonFinite,
+  DEFAULT_MAX_JOURNAL_BYTES,
+  enforceJournalByteBudget,
+} from '../core/editing/sparseJournal';
 import {
   applyOverlayMapPatch,
   applyOverlayTransition,
@@ -106,11 +117,13 @@ import {
   applyHeadAblation,
   applyOfflineGradientStep,
   BulkOpSpec,
-  computeTensorStats,
+  createIncrementalTensorStats,
   GradientOpSpec,
+  IncrementalTensorStatsState,
   MergeMethod,
   mergeTensorArrays,
   sha256Hex,
+  updateTensorStatsIncremental,
   verifyExportIntegrity,
   verifyStreamingExportIntegrity,
 } from '../core/weightMath';
@@ -193,7 +206,8 @@ function syncOverlay<T>(
   setter((prev) => applyOverlayTransition(prev, name, val));
 }
 
-export function useWeightLabStore() {
+export function useWeightLabStore(options?: { maxJournalBytes?: number }) {
+  const maxJournalBytes = options?.maxJournalBytes ?? DEFAULT_MAX_JOURNAL_BYTES;
   const [model, setModel] = useState<UnifiedModel | null>(null);
   const [activeDemoId, setActiveDemoId] = useState<DemoModelId | 'custom'>(DEFAULT_STARTUP_DEMO_ID);
   const [hfEnabled, setHfEnabled] = useState<boolean>(false);
@@ -254,6 +268,13 @@ export function useWeightLabStore() {
   useEffect(() => {
     rawOverlaysRef.current = rawOverlays;
   }, [rawOverlays]);
+  const ownedWorkingRawRef = useRef<Map<string, Uint8Array>>(new Map());
+  const ownedWorkingFloatRef = useRef<Map<string, Float32Array>>(new Map());
+  const nonFiniteCountsRef = useRef<Map<string, number>>(new Map());
+  const statsStateCacheRef = useRef<
+    Map<string, { state: IncrementalTensorStatsState; valuesRef: Float32Array; hasEdit: boolean }>
+  >(new Map());
+  const [hasAnyNonFinite, setHasAnyNonFinite] = useState(false);
   const [promotedDtypes, setPromotedDtypes] = useState<Map<string, string>>(new Map());
   const [metadataState, setMetadataState] = useState<MetadataEntry[]>([]);
 
@@ -451,6 +472,11 @@ export function useWeightLabStore() {
       floatOverlaysRef.current = new Map();
       setRawOverlays(new Map());
       rawOverlaysRef.current = new Map();
+      ownedWorkingRawRef.current.clear();
+      ownedWorkingFloatRef.current.clear();
+      nonFiniteCountsRef.current.clear();
+      statsStateCacheRef.current.clear();
+      setHasAnyNonFinite(false);
       tensorRevisionsRef.current.bumpAll();
       setPromotedDtypes(new Map());
       setExpertSliceOverlays(new Map());
@@ -1070,15 +1096,25 @@ export function useWeightLabStore() {
 
   const activeStats: TensorStats | null = useMemo(() => {
     if (!activeTensor) return null;
-    if (activeTensor.wmapStats && !floatOverlays.has(activeTensor.name)) {
+    const hasEdit = floatOverlays.has(activeTensor.name);
+    if (activeTensor.wmapStats && !hasEdit) {
       return activeTensor.wmapStats;
     }
-    const hasEdit = floatOverlays.has(activeTensor.name);
-    return computeTensorStats(
+    const cached = statsStateCacheRef.current.get(activeTensor.name);
+    if (cached && cached.valuesRef === activeFloats && cached.hasEdit === hasEdit) {
+      return cached.state.stats;
+    }
+    const state = createIncrementalTensorStats(
       activeFloats,
       hasEdit ? activeBaseFloats : undefined,
       activeTensor.logicalShape,
     );
+    statsStateCacheRef.current.set(activeTensor.name, {
+      state,
+      valuesRef: activeFloats,
+      hasEdit,
+    });
+    return state.stats;
   }, [activeTensor, activeFloats, activeBaseFloats, floatOverlays]);
 
   const activeBlockInspection: BlockInspectionResult | null = useMemo(() => {
@@ -1175,7 +1211,189 @@ export function useWeightLabStore() {
   const hasUnsavedEdits = unsavedEditSummary.hasUnsavedEdits;
   hasUnsavedEditsRef.current = hasUnsavedEdits;
 
-  const hasAnyNonFinite=useMemo(()=>{for(const [name,arr] of floatOverlays){const dtype=getResolvedDtype(name).toUpperCase();if(dtype==="F64"){const raw=rawOverlays.get(name);if(raw){const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);for(let k=0;k+8<=raw.length;k+=8)if(!Number.isFinite(dv.getFloat64(k,true)))return true;continue;}}else if(isWideSourceScalar(dtype))continue;for(const v of arr)if(!Number.isFinite(v))return true;}return false;},[floatOverlays,rawOverlays,getResolvedDtype]);
+  const syncHasAnyNonFinite = useCallback(() => {
+    let any = false;
+    for (const c of nonFiniteCountsRef.current.values()) {
+      if (c > 0) {
+        any = true;
+        break;
+      }
+    }
+    setHasAnyNonFinite(any);
+  }, []);
+
+  const ensureWorkingRawOverlay = useCallback(
+    (tensorName: string): Uint8Array => {
+      const owned = ownedWorkingRawRef.current.get(tensorName);
+      const cur = rawOverlaysRef.current.get(tensorName);
+      if (owned && cur && owned.buffer === cur.buffer) return owned;
+      const copy = new Uint8Array(getLatestRawBytes(tensorName));
+      ownedWorkingRawRef.current.set(tensorName, copy);
+      return copy;
+    },
+    [getLatestRawBytes],
+  );
+
+  const ensureWorkingFloatOverlay = useCallback(
+    (tensorName: string): Float32Array => {
+      const owned = ownedWorkingFloatRef.current.get(tensorName);
+      const cur = floatOverlaysRef.current.get(tensorName);
+      if (owned && cur && owned.buffer === cur.buffer) return owned;
+      const copy = new Float32Array(getLatestFloats(tensorName));
+      ownedWorkingFloatRef.current.set(tensorName, copy);
+      return copy;
+    },
+    [getLatestFloats],
+  );
+
+  const initNonFiniteCountIfMissing = useCallback(
+    (tensorName: string, dtype: string, floats: Float32Array, raw?: Uint8Array): number => {
+      const existing = nonFiniteCountsRef.current.get(tensorName);
+      if (existing !== undefined) return existing;
+      const upper = dtype.toUpperCase();
+      let count: number;
+      if (upper !== 'F64' && !isWideSourceScalar(upper)) {
+        const cached = statsStateCacheRef.current.get(tensorName);
+        count = cached ? cached.state.nanCount + cached.state.infCount : countTensorNonFinite(dtype, floats, raw);
+      } else {
+        count = countTensorNonFinite(dtype, floats, raw);
+      }
+      nonFiniteCountsRef.current.set(tensorName, count);
+      return count;
+    },
+    [],
+  );
+
+  const commitOverlayPair = useCallback(
+    (tensorName: string, raw: Uint8Array, floats: Float32Array, isWorking: boolean) => {
+      const rawView = isWorking ? raw.subarray(0) : raw;
+      const floatView = isWorking ? floats.subarray(0) : floats;
+      if (!isWorking) {
+        ownedWorkingRawRef.current.delete(tensorName);
+        ownedWorkingFloatRef.current.delete(tensorName);
+        statsStateCacheRef.current.delete(tensorName);
+      }
+      rawOverlaysRef.current = new Map(rawOverlaysRef.current).set(tensorName, rawView);
+      floatOverlaysRef.current = new Map(floatOverlaysRef.current).set(tensorName, floatView);
+      tensorRevisionsRef.current.bump(tensorName);
+      setRawOverlays((prev) => new Map(prev).set(tensorName, rawView));
+      setFloatOverlays((prev) => new Map(prev).set(tensorName, floatView));
+      return { rawView, floatView };
+    },
+    [],
+  );
+
+  const applySparseAndCommit = useCallback(
+    (
+      tensorName: string,
+      dtype: string,
+      rawWorking: Uint8Array,
+      floatWorking: Float32Array,
+      rawDelta: SparseByteDelta | undefined,
+      floatDelta: SparseFloatDelta | undefined,
+      direction: 'forward' | 'undo',
+      prevNf: number,
+      beforeNfF64: number,
+    ) => {
+      const upper = dtype.toUpperCase();
+      if (upper === 'F64' && rawDelta) {
+        const afterNfF64 = countF64RangeNonFinite(rawWorking, rawDelta.byteOffset, rawDelta.after.byteLength);
+        nonFiniteCountsRef.current.set(tensorName, Math.max(0, prevNf + afterNfF64 - beforeNfF64));
+      } else if (!isWideSourceScalar(upper) && floatDelta) {
+        const before = direction === 'forward' ? floatDelta.before : floatDelta.after;
+        const after = direction === 'forward' ? floatDelta.after : floatDelta.before;
+        nonFiniteCountsRef.current.set(
+          tensorName,
+          Math.max(0, prevNf + countFloatSliceNonFinite(after) - countFloatSliceNonFinite(before)),
+        );
+      }
+      syncHasAnyNonFinite();
+      const { floatView } = commitOverlayPair(tensorName, rawWorking, floatWorking, true);
+      const cached = statsStateCacheRef.current.get(tensorName);
+      if (cached) {
+        if (!floatDelta || floatDelta.before.length === 0) {
+          statsStateCacheRef.current.set(tensorName, { ...cached, valuesRef: floatView, hasEdit: true });
+        } else {
+          const before = direction === 'forward' ? floatDelta.before : floatDelta.after;
+          const after = direction === 'forward' ? floatDelta.after : floatDelta.before;
+          statsStateCacheRef.current.set(tensorName, {
+            state: updateTensorStatsIncremental(
+              cached.state,
+              floatWorking,
+              floatDelta.elementOffset,
+              before,
+              after,
+              getBaseFloats(tensorName),
+              modelTensorByName.get(tensorName)?.logicalShape,
+            ),
+            valuesRef: floatView,
+            hasEdit: true,
+          });
+        }
+      }
+    },
+    [syncHasAnyNonFinite, commitOverlayPair, getBaseFloats, modelTensorByName],
+  );
+
+  const clearTensorOverlay = useCallback(
+    (tensorName: string) => {
+      ownedWorkingRawRef.current.delete(tensorName);
+      ownedWorkingFloatRef.current.delete(tensorName);
+      statsStateCacheRef.current.delete(tensorName);
+      nonFiniteCountsRef.current.delete(tensorName);
+      syncHasAnyNonFinite();
+      syncOverlay(floatOverlaysRef, setFloatOverlays, tensorName, undefined);
+      syncOverlay(rawOverlaysRef, setRawOverlays, tensorName, undefined);
+      setPromotedDtypes((prev) => applyOverlayTransition(prev, tensorName, undefined));
+    },
+    [syncHasAnyNonFinite],
+  );
+
+  const applySnapshotOverlay = useCallback(
+    (tensorName: string, floats: Float32Array | undefined, raw: Uint8Array | undefined, nextDtype: string) => {
+      if (!floats && !raw) return;
+      ownedWorkingRawRef.current.delete(tensorName);
+      ownedWorkingFloatRef.current.delete(tensorName);
+      statsStateCacheRef.current.delete(tensorName);
+      if (floats) {
+        syncOverlay(floatOverlaysRef, setFloatOverlays, tensorName, floats);
+      }
+      if (raw) {
+        syncOverlay(rawOverlaysRef, setRawOverlays, tensorName, raw);
+      }
+      nonFiniteCountsRef.current.set(tensorName, countTensorNonFinite(nextDtype, floats ?? getLatestFloats(tensorName), raw));
+      syncHasAnyNonFinite();
+    },
+    [getLatestFloats, syncHasAnyNonFinite],
+  );
+
+  const replaySparseEntry = useCallback(
+    (entry: JournalEntry, direction: 'undo' | 'redo') => {
+      const dtype = getResolvedDtype(entry.tensorName);
+      const upper = dtype.toUpperCase();
+      const rawWorking = ensureWorkingRawOverlay(entry.tensorName);
+      const floatWorking = ensureWorkingFloatOverlay(entry.tensorName);
+      const prevNf = initNonFiniteCountIfMissing(entry.tensorName, dtype, floatWorking, rawWorking);
+      const beforeNfF64 =
+        upper === 'F64' && entry.rawDelta
+          ? countF64RangeNonFinite(rawWorking, entry.rawDelta.byteOffset, entry.rawDelta.after.byteLength)
+          : 0;
+      if (entry.rawDelta) applyRawDelta(rawWorking, entry.rawDelta, direction);
+      if (entry.floatDelta) applyFloatDelta(floatWorking, entry.floatDelta, direction);
+      applySparseAndCommit(
+        entry.tensorName,
+        dtype,
+        rawWorking,
+        floatWorking,
+        entry.rawDelta,
+        entry.floatDelta,
+        direction === 'undo' ? 'undo' : 'forward',
+        prevNf,
+        beforeNfF64,
+      );
+    },
+    [getResolvedDtype, ensureWorkingRawOverlay, ensureWorkingFloatOverlay, initNonFiniteCountIfMissing, applySparseAndCommit],
+  );
 
   const selectTensor = useCallback(
     (name: string) => {
@@ -1191,23 +1409,29 @@ export function useWeightLabStore() {
     [model],
   );
 
-  const pushJournal = useCallback((entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>): JournalEntry => {
-    const seq = seqRef.current++;
-    const full: JournalEntry = {
-      ...entry,
-      id: `je_${seq}_${Date.now()}`,
-      seq,
-      timestamp: Date.now(),
-    };
-    setJournal((prev) => [full, ...prev]);
-    setRedoStack([]);
-    return full;
-  }, []);
+  const pushJournal = useCallback(
+    (entry: Omit<JournalEntry, 'id' | 'seq' | 'timestamp'>): JournalEntry => {
+      const seq = seqRef.current++;
+      const full: JournalEntry = {
+        ...entry,
+        id: `je_${seq}_${Date.now()}`,
+        seq,
+        timestamp: Date.now(),
+      };
+      setJournal((prev) => enforceJournalByteBudget([full, ...prev], maxJournalBytes).entries);
+      setRedoStack([]);
+      return full;
+    },
+    [maxJournalBytes],
+  );
 
   const commitTensorOverlay = useCallback(
     (name: string, floatBefore: Float32Array, afterFloat: Float32Array, rawBefore: Uint8Array, afterRaw: Uint8Array) => {
       const beforeFloat = floatOverlaysRef.current.has(name) ? floatBefore : undefined;
       const beforeRaw = rawOverlaysRef.current.has(name) ? rawBefore : undefined;
+      ownedWorkingRawRef.current.delete(name);
+      ownedWorkingFloatRef.current.delete(name);
+      statsStateCacheRef.current.delete(name);
       syncOverlay(rawOverlaysRef, setRawOverlays, name, afterRaw);
       syncOverlay(floatOverlaysRef, setFloatOverlays, name, afterFloat);
       tensorRevisionsRef.current.bump(name);
@@ -1224,23 +1448,38 @@ export function useWeightLabStore() {
       const spec = getDtypeSpecForName(dtype);
       if (!spec.supportsBitEdit) return;
 
-      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
-      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const flatIdx = selectedRegion.outerIndex * rows * cols + selectedCell.row * cols + selectedCell.col;
       const bpb = spec.bytesPerBlock;
       const off = flatIdx * bpb;
-      if (off + bpb > rawBefore.byteLength) return;
+      const rawWorking = ensureWorkingRawOverlay(activeTensor.name);
+      if (off + bpb > rawWorking.byteLength) return;
+      const floatWorking = ensureWorkingFloatOverlay(activeTensor.name);
 
-      const sliceBefore = rawBefore.subarray(off, off + bpb);
-      const nextBits = toggleIEEE754Bit(sliceBefore, dtype, msbBitIndex);
+      const upper = dtype.toUpperCase();
+      const prevNf = initNonFiniteCountIfMissing(activeTensor.name, dtype, floatWorking, rawWorking);
+      const beforeNfSlice = upper === 'F64' ? countF64RangeNonFinite(rawWorking, off, bpb) : 0;
 
-      const rawAfter = new Uint8Array(rawBefore);
-      rawAfter.set(nextBits.rawBytes, off);
-      const floatAfter = new Float32Array(floatBefore);
-      floatAfter[flatIdx] = nextBits.decodedValue;
+      const rawBeforeSlice = rawWorking.slice(off, off + bpb);
+      const nextBits = toggleIEEE754Bit(rawBeforeSlice, dtype, msbBitIndex);
+      const rawAfterSlice = new Uint8Array(nextBits.rawBytes);
+      const beforeVal = floatWorking[flatIdx];
+      const afterVal = nextBits.decodedValue;
 
-      const delta = Math.abs(nextBits.decodedValue - floatBefore[flatIdx]);
+      rawWorking.set(rawAfterSlice, off);
+      floatWorking[flatIdx] = afterVal;
+
+      const rawDelta: SparseByteDelta = { byteOffset: off, before: rawBeforeSlice, after: rawAfterSlice };
+      const floatDelta: SparseFloatDelta = {
+        elementOffset: flatIdx,
+        before: new Float32Array([beforeVal]),
+        after: new Float32Array([afterVal]),
+      };
+
+      const beforeHadOverlay =
+        rawOverlaysRef.current.has(activeTensor.name) || floatOverlaysRef.current.has(activeTensor.name);
+      const delta = Math.abs(afterVal - beforeVal);
+      applySparseAndCommit(activeTensor.name, dtype, rawWorking, floatWorking, rawDelta, floatDelta, 'forward', prevNf, beforeNfSlice);
 
       pushJournal({
         tensorName: activeTensor.name,
@@ -1249,14 +1488,28 @@ export function useWeightLabStore() {
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : Infinity,
         hasNonFinite: nextBits.isNaN || nextBits.isInf,
-        ...commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter),
+        rawDelta,
+        floatDelta,
+        beforeHadOverlay,
       });
 
       if (nextBits.isNaN || nextBits.isInf) {
         showToast('warn', `Non-finite ${nextBits.isNaN ? 'NaN' : '±Inf'} created at [${selectedCell.row}, ${selectedCell.col}]`);
       }
     },
-    [model, activeTensor, getResolvedDtype, getLatestRawBytes, getLatestFloats, selectedRegion.outerIndex, selectedCell, commitTensorOverlay, pushJournal, showToast],
+    [
+      model,
+      activeTensor,
+      getResolvedDtype,
+      ensureWorkingRawOverlay,
+      ensureWorkingFloatOverlay,
+      initNonFiniteCountIfMissing,
+      applySparseAndCommit,
+      selectedRegion.outerIndex,
+      selectedCell,
+      pushJournal,
+      showToast,
+    ],
   );
 
   // ---- Mode 1B: Raw GGUF Quantized Block Field Edit (Zero-Bleed Nibble or Blast-Radius Scale) ----
@@ -1264,21 +1517,38 @@ export function useWeightLabStore() {
     (fieldId: string, newValue: number) => {
       if (!model || !activeTensor || !activeBlockInspection || model.isReadOnly) return;
       const dtype = getResolvedDtype(activeTensor.name);
-      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
-      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
+      const rawWorking = ensureWorkingRawOverlay(activeTensor.name);
+      const floatWorking = ensureWorkingFloatOverlay(activeTensor.name);
+      const prevNf = initNonFiniteCountIfMissing(activeTensor.name, dtype, floatWorking, rawWorking);
 
       const patched = patchQuantizedBlockField(activeBlockInspection, fieldId, newValue);
-      const rawAfter = new Uint8Array(rawBefore);
       const blockStartByte = activeBlockInspection.blockIndex * activeBlockInspection.blockByteLength;
-      rawAfter.set(patched.newBlockBytes, blockStartByte);
+      const rawLen = patched.newBlockBytes.byteLength;
+      const rawBeforeSlice = rawWorking.slice(blockStartByte, blockStartByte + rawLen);
+      const rawAfterSlice = new Uint8Array(patched.newBlockBytes);
 
-      const floatAfter = new Float32Array(floatBefore);
       const blockStartElem = activeBlockInspection.blockIndex * activeBlockInspection.blockElements;
-      for (let i = 0; i < patched.afterValues.length && blockStartElem + i < floatAfter.length; i++) {
-        floatAfter[blockStartElem + i] = patched.afterValues[i];
+      const floatCount = Math.max(0, Math.min(patched.afterValues.length, floatWorking.length - blockStartElem));
+      const floatBeforeSlice = floatWorking.slice(blockStartElem, blockStartElem + floatCount);
+      const floatAfterSlice = new Float32Array(floatCount);
+
+      rawWorking.set(rawAfterSlice, blockStartByte);
+      for (let i = 0; i < floatCount; i++) {
+        const v = patched.afterValues[i];
+        floatWorking[blockStartElem + i] = v;
+        floatAfterSlice[i] = v;
       }
 
-      const overlaySnap = commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter);
+      const rawDelta: SparseByteDelta = { byteOffset: blockStartByte, before: rawBeforeSlice, after: rawAfterSlice };
+      const floatDelta: SparseFloatDelta = {
+        elementOffset: blockStartElem,
+        before: floatBeforeSlice,
+        after: floatAfterSlice,
+      };
+      const beforeHadOverlay =
+        rawOverlaysRef.current.has(activeTensor.name) || floatOverlaysRef.current.has(activeTensor.name);
+
+      applySparseAndCommit(activeTensor.name, dtype, rawWorking, floatWorking, rawDelta, floatDelta, 'forward', prevNf, 0);
 
       const field = activeBlockInspection.fields.find((f) => f.id === fieldId);
       if (field && !field.affectsSingleElement) {
@@ -1294,11 +1564,24 @@ export function useWeightLabStore() {
         affectedCount: patched.affectedCount,
         maxAbsDelta: patched.maxAbsDelta,
         hasNonFinite: patched.hasNonFinite,
-        ...overlaySnap,
+        rawDelta,
+        floatDelta,
+        beforeHadOverlay,
       });
       showToast('success', `Patched ${fieldId}: ${patched.affectedCount} weight(s) affected (max |Δ| = ${patched.maxAbsDelta.toExponential(2)})`);
     },
-    [model, activeTensor, activeBlockInspection, getResolvedDtype, getLatestRawBytes, getLatestFloats, commitTensorOverlay, pushJournal, showToast],
+    [
+      model,
+      activeTensor,
+      activeBlockInspection,
+      getResolvedDtype,
+      ensureWorkingRawOverlay,
+      ensureWorkingFloatOverlay,
+      initNonFiniteCountIfMissing,
+      applySparseAndCommit,
+      pushJournal,
+      showToast,
+    ],
   );
 
   // ---- Mode 1C: Direct Raw Tensor Byte / Single Bit Edit (from 3D Tensor Binary & Code Editor) ----
@@ -1307,30 +1590,36 @@ export function useWeightLabStore() {
       if (!model || model.isReadOnly) return;
       const rec = model.tensors.find((t) => t.name === tensorName);
       if (!rec) return;
-      const rawBefore = new Uint8Array(getLatestRawBytes(tensorName));
-      if (byteIndex < 0 || byteIndex >= rawBefore.byteLength) return;
+      const currentRaw = getLatestRawBytes(tensorName);
+      if (byteIndex < 0 || byteIndex >= currentRaw.byteLength) return;
 
       const clamped = Math.max(0, Math.min(255, Math.round(newByteValue))) & 0xff;
-      const oldByte = rawBefore[byteIndex];
+      const oldByte = currentRaw[byteIndex];
       if (clamped === oldByte) return;
 
       const dtype = getResolvedDtype(tensorName);
+      const upper = dtype.toUpperCase();
       const spec = getDtypeSpecForName(dtype);
-      const floatBefore = new Float32Array(getLatestFloats(tensorName));
+      const rawWorking = ensureWorkingRawOverlay(tensorName);
+      const floatWorking = ensureWorkingFloatOverlay(tensorName);
+      const prevNf = initNonFiniteCountIfMissing(tensorName, dtype, floatWorking, rawWorking);
+      const beforeNfF64 = upper === 'F64' ? countF64RangeNonFinite(rawWorking, byteIndex, 1) : 0;
 
-      const rawAfter = new Uint8Array(rawBefore);
-      rawAfter[byteIndex] = clamped;
+      rawWorking[byteIndex] = clamped;
 
-      const floatAfter = new Float32Array(floatBefore);
       const blockIdx = Math.floor(byteIndex / Math.max(1, spec.bytesPerBlock));
       const blockStartByte = blockIdx * spec.bytesPerBlock;
       const blockStartElem = blockIdx * spec.blockElements;
-      const blockSlice = rawAfter.subarray(blockStartByte, Math.min(rawAfter.byteLength, blockStartByte + spec.bytesPerBlock));
+      const blockSlice = rawWorking.subarray(blockStartByte, Math.min(rawWorking.byteLength, blockStartByte + spec.bytesPerBlock));
 
       const reDecoded =
         spec.blockElements > 1
           ? dequantizeBlock(blockSlice, dtype)
           : decodeTensorBytesToFloat32(blockSlice, dtype, 1);
+
+      const floatCount = Math.max(0, Math.min(reDecoded.length, floatWorking.length - blockStartElem));
+      const floatBeforeSlice = floatWorking.slice(blockStartElem, blockStartElem + floatCount);
+      const floatAfterSlice = new Float32Array(floatCount);
 
       let affectedCount = 0;
       let maxAbsDelta = 0;
@@ -1338,11 +1627,12 @@ export function useWeightLabStore() {
       const { cols } = getMatrixDims(rec.logicalShape);
       const blastCoords: [number, number][] = [];
 
-      for (let i = 0; i < reDecoded.length && blockStartElem + i < floatAfter.length; i++) {
+      for (let i = 0; i < floatCount; i++) {
         const idx = blockStartElem + i;
         const nextV = reDecoded[i];
-        const prevV = floatBefore[idx];
-        floatAfter[idx] = nextV;
+        const prevV = floatBeforeSlice[i];
+        floatWorking[idx] = nextV;
+        floatAfterSlice[i] = nextV;
         if (!Number.isFinite(nextV)) hasNonFinite = true;
         const d = Math.abs(nextV - prevV);
         if (d > 0) {
@@ -1352,7 +1642,20 @@ export function useWeightLabStore() {
         blastCoords.push([Math.floor(idx / Math.max(1, cols)), idx % Math.max(1, cols)]);
       }
 
-      const overlaySnap = commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter);
+      const rawDelta: SparseByteDelta = {
+        byteOffset: byteIndex,
+        before: new Uint8Array([oldByte]),
+        after: new Uint8Array([clamped]),
+      };
+      const floatDelta: SparseFloatDelta = {
+        elementOffset: blockStartElem,
+        before: floatBeforeSlice,
+        after: floatAfterSlice,
+      };
+      const beforeHadOverlay =
+        rawOverlaysRef.current.has(tensorName) || floatOverlaysRef.current.has(tensorName);
+
+      applySparseAndCommit(tensorName, dtype, rawWorking, floatWorking, rawDelta, floatDelta, 'forward', prevNf, beforeNfF64);
       setBlastRadiusCoords(blastCoords);
 
       const oldHex = oldByte.toString(16).toUpperCase().padStart(2, '0');
@@ -1368,7 +1671,9 @@ export function useWeightLabStore() {
         affectedCount: Math.max(1, affectedCount),
         maxAbsDelta,
         hasNonFinite,
-        ...overlaySnap,
+        rawDelta,
+        floatDelta,
+        beforeHadOverlay,
       });
 
       if (hasNonFinite) {
@@ -1377,7 +1682,17 @@ export function useWeightLabStore() {
         showToast('success', `Byte #${byteIndex} patched 0x${oldHex}→0x${newHex} (${Math.max(1, affectedCount)} weight${affectedCount === 1 ? '' : 's'} updated)`);
       }
     },
-    [model, getLatestRawBytes, getResolvedDtype, getLatestFloats, commitTensorOverlay, pushJournal, showToast],
+    [
+      model,
+      getLatestRawBytes,
+      getResolvedDtype,
+      ensureWorkingRawOverlay,
+      ensureWorkingFloatOverlay,
+      initNonFiniteCountIfMissing,
+      applySparseAndCommit,
+      pushJournal,
+      showToast,
+    ],
   );
 
   const flipRawTensorBit = useCallback(
@@ -1484,6 +1799,10 @@ export function useWeightLabStore() {
             if (Number.isFinite(e) && e > quantErr) quantErr = e;
           }
 
+          const overlaySnap = commitTensorOverlay(tensorName, floatBefore, reDecoded, rawBefore, rawAfter);
+          nonFiniteCountsRef.current.set(tensorName, countTensorNonFinite(dtype, reDecoded, rawAfter));
+          syncHasAnyNonFinite();
+
           const quantNote =
             spec.blockElements > 1 ? ` [re-encoded ${dtype}, max quant err ${quantErr.toExponential(2)}]` : '';
 
@@ -1494,7 +1813,7 @@ export function useWeightLabStore() {
             affectedCount,
             maxAbsDelta,
             hasNonFinite,
-            ...commitTensorOverlay(tensorName, floatBefore, reDecoded, rawBefore, rawAfter),
+            ...overlaySnap,
             quantCertificates: encodedCertificates.length > 0 ? encodedCertificates : undefined,
             quantCertificateSummary: certSummary,
             patchRecords: commitPatchRecords.length > 0 ? commitPatchRecords : undefined,
@@ -1502,7 +1821,7 @@ export function useWeightLabStore() {
         },
       });
     },
-    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorOverlay, pushJournal, showToast],
+    [model, windowedTensors, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorOverlay, syncHasAnyNonFinite, pushJournal, showToast],
   );
 
   // ---- Mode 2A: Single Cell Direct Float Edit ----
@@ -1511,42 +1830,63 @@ export function useWeightLabStore() {
       if (!model || !activeTensor || model.isReadOnly) return;
       const { rows, cols } = getMatrixDims(activeTensor.logicalShape);
       const flatIdx = selectedRegion.outerIndex * rows * cols + row * cols + col;
-      const dtype=getResolvedDtype(activeTensor.name);
-      if(isWideSourceScalar(dtype)){showToast("error","Wide scalar numeric edits would round through Float32 preview; use exact raw bits/bytes");return;}
+      const dtype = getResolvedDtype(activeTensor.name);
+      if (isWideSourceScalar(dtype)) {
+        showToast('error', 'Wide scalar numeric edits would round through Float32 preview; use exact raw bits/bytes');
+        return;
+      }
       const spec = getDtypeSpecForName(dtype);
-      const floatBefore = new Float32Array(getLatestFloats(activeTensor.name));
-      const rawBefore = new Uint8Array(getLatestRawBytes(activeTensor.name));
+      const currentRaw = getLatestRawBytes(activeTensor.name);
+      const currentFloats = getLatestFloats(activeTensor.name);
 
-      if(!storedBlockAddress(activeTensor.logicalShape,dtype,row,col,selectedRegion.outerIndex,rawBefore.length)||flatIdx>=floatBefore.length){showToast("error","Selected cell has no complete own source block; no edit applied");return;}
-      const beforeVal=floatBefore[flatIdx];
-      const floatAfter = new Float32Array(floatBefore);
-      floatAfter[flatIdx] = newValue;
+      if (!storedBlockAddress(activeTensor.logicalShape, dtype, row, col, selectedRegion.outerIndex, currentRaw.length) || flatIdx >= currentFloats.length) {
+        showToast('error', 'Selected cell has no complete own source block; no edit applied');
+        return;
+      }
+
+      const rawWorking = ensureWorkingRawOverlay(activeTensor.name);
+      const floatWorking = ensureWorkingFloatOverlay(activeTensor.name);
+      const prevNf = initNonFiniteCountIfMissing(activeTensor.name, dtype, floatWorking, rawWorking);
+      const beforeVal = floatWorking[flatIdx];
 
       // Re-encode ONLY the touched element or block (zero neighbor corruption outside touched block)
-      const rawAfter = new Uint8Array(rawBefore);
       let quantErr = 0;
+      let rawDelta: SparseByteDelta | undefined;
+      let floatDelta: SparseFloatDelta;
 
       if (spec.blockElements === 1) {
         const encoded = encodeScalarFloatBytes(newValue, dtype);
         const off = flatIdx * spec.bytesPerBlock;
-        if (off + encoded.byteLength <= rawAfter.byteLength) {
-          rawAfter.set(encoded, off);
-          const re = decodeTensorBytesToFloat32(encoded, dtype, 1)[0];
-          floatAfter[flatIdx] = re;
-          quantErr = Math.abs(re - newValue);
+        let nextVal = newValue;
+        if (off + encoded.byteLength <= rawWorking.byteLength) {
+          const rawBeforeSlice = rawWorking.slice(off, off + encoded.byteLength);
+          rawWorking.set(encoded, off);
+          rawDelta = { byteOffset: off, before: rawBeforeSlice, after: new Uint8Array(encoded) };
+          nextVal = decodeTensorBytesToFloat32(encoded, dtype, 1)[0];
+          quantErr = Math.abs(nextVal - newValue);
         }
+        floatWorking[flatIdx] = nextVal;
+        floatDelta = {
+          elementOffset: flatIdx,
+          before: new Float32Array([beforeVal]),
+          after: new Float32Array([nextVal]),
+        };
       } else {
         const blockIdx = Math.floor(flatIdx / spec.blockElements);
         const indexInBlock = flatIdx % spec.blockElements;
         const startElem = blockIdx * spec.blockElements;
+        const blockCount = Math.max(0, Math.min(spec.blockElements, floatWorking.length - startElem));
+        const floatBeforeSlice = floatWorking.slice(startElem, startElem + blockCount);
         const blockFloats = new Float32Array(spec.blockElements);
-        for (let i = 0; i < spec.blockElements && startElem + i < floatAfter.length; i++) {
-          blockFloats[i] = floatAfter[startElem + i];
+        for (let i = 0; i < blockCount; i++) {
+          blockFloats[i] = floatBeforeSlice[i];
         }
+        blockFloats[indexInBlock] = newValue;
+
         const byteOff = blockIdx * spec.bytesPerBlock;
         const origBlockBytes =
-          byteOff + spec.bytesPerBlock <= rawBefore.byteLength
-            ? rawBefore.subarray(byteOff, byteOff + spec.bytesPerBlock)
+          byteOff + spec.bytesPerBlock <= rawWorking.byteLength
+            ? rawWorking.subarray(byteOff, byteOff + spec.bytesPerBlock)
             : new Uint8Array(0);
         const newBlockBytes = patchQuantBlockSingleCellFloat(
           origBlockBytes,
@@ -1554,31 +1894,59 @@ export function useWeightLabStore() {
           dtype,
           indexInBlock,
         );
-        if (byteOff + newBlockBytes.byteLength <= rawAfter.byteLength) {
-          rawAfter.set(newBlockBytes, byteOff);
+        if (byteOff + newBlockBytes.byteLength <= rawWorking.byteLength) {
+          const rawBeforeSlice = rawWorking.slice(byteOff, byteOff + newBlockBytes.byteLength);
+          rawWorking.set(newBlockBytes, byteOff);
+          rawDelta = { byteOffset: byteOff, before: rawBeforeSlice, after: new Uint8Array(newBlockBytes) };
           const reBlock = dequantizeBlock(newBlockBytes, dtype);
-          for (let i = 0; i < reBlock.length && startElem + i < floatAfter.length; i++) {
-            floatAfter[startElem + i] = reBlock[i];
+          for (let i = 0; i < reBlock.length && startElem + i < floatWorking.length; i++) {
+            floatWorking[startElem + i] = reBlock[i];
           }
-          quantErr = Math.abs(floatAfter[flatIdx] - newValue);
+          quantErr = Math.abs(floatWorking[flatIdx] - newValue);
+        } else {
+          floatWorking[flatIdx] = newValue;
         }
+        floatDelta = {
+          elementOffset: startElem,
+          before: floatBeforeSlice,
+          after: floatWorking.slice(startElem, startElem + blockCount),
+        };
       }
 
-      const delta = Math.abs(floatAfter[flatIdx] - beforeVal);
+      const beforeHadOverlay =
+        rawOverlaysRef.current.has(activeTensor.name) || floatOverlaysRef.current.has(activeTensor.name);
+      const delta = Math.abs(floatWorking[flatIdx] - beforeVal);
+      applySparseAndCommit(activeTensor.name, dtype, rawWorking, floatWorking, rawDelta, floatDelta, 'forward', prevNf, 0);
+
       pushJournal({
         tensorName: activeTensor.name,
         editMode: 'float_op',
         cellEdit: ['F32', 'F16', 'BF16'].includes(dtype)
-          ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatAfter[flatIdx] }
+          ? { row, col, outerIndex: selectedRegion.outerIndex, before: beforeVal, after: floatWorking[flatIdx] }
           : undefined,
         summary: `Set [${row}, ${col}] = ${newValue.toFixed(5)} (quant err ${quantErr.toExponential(2)})`,
         affectedCount: 1,
         maxAbsDelta: Number.isFinite(delta) ? delta : 0,
-        hasNonFinite: !Number.isFinite(floatAfter[flatIdx]),
-        ...commitTensorOverlay(activeTensor.name, floatBefore, floatAfter, rawBefore, rawAfter),
+        hasNonFinite: !Number.isFinite(floatWorking[flatIdx]),
+        rawDelta,
+        floatDelta,
+        beforeHadOverlay,
       });
     },
-    [model, activeTensor, selectedRegion.outerIndex, getResolvedDtype, getLatestFloats, getLatestRawBytes, commitTensorOverlay, pushJournal, showToast],
+    [
+      model,
+      activeTensor,
+      selectedRegion.outerIndex,
+      getResolvedDtype,
+      getLatestFloats,
+      getLatestRawBytes,
+      ensureWorkingRawOverlay,
+      ensureWorkingFloatOverlay,
+      initNonFiniteCountIfMissing,
+      applySparseAndCommit,
+      pushJournal,
+      showToast,
+    ],
   );
 
   // ---- Mode 2B: Bulk Mathematical Transforms ----
@@ -1645,6 +2013,9 @@ export function useWeightLabStore() {
       const floatAfter = decodeTensorBytesToFloat32(rawAfter, targetDtype, rec.elementCount);
 
       setPromotedDtypes((prev) => new Map(prev).set(tensorName, targetDtype));
+      const overlaySnap = commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter);
+      nonFiniteCountsRef.current.set(tensorName, countTensorNonFinite(targetDtype, floatAfter, rawAfter));
+      syncHasAnyNonFinite();
 
       pushJournal({
         tensorName,
@@ -1653,13 +2024,13 @@ export function useWeightLabStore() {
         affectedCount: rec.elementCount,
         maxAbsDelta: 0,
         hasNonFinite: false,
-        ...commitTensorOverlay(tensorName, floatBefore, floatAfter, rawBefore, rawAfter),
+        ...overlaySnap,
         beforePromotedDtype: beforeProm,
         afterPromotedDtype: targetDtype,
       });
       showToast('success', `Promoted ${tensorName} to ${targetDtype}`);
     },
-    [model, windowedTensors, promotedDtypes, getLatestFloats, getLatestRawBytes, getResolvedDtype, commitTensorOverlay, pushJournal, showToast],
+    [model, windowedTensors, promotedDtypes, getLatestFloats, getLatestRawBytes, getResolvedDtype, commitTensorOverlay, syncHasAnyNonFinite, pushJournal, showToast],
   );
 
   // ---- Attention-Head & Layer Ablation ----
@@ -3673,11 +4044,19 @@ export function useWeightLabStore() {
         top.editMode === 'revert_moe_expert'
       ) {
         if (top.editMode === 'revert_tensor') {
-          syncOverlay(floatOverlaysRef, setFloatOverlays, top.tensorName, isUndo ? top.beforeFloat : undefined);
-          syncOverlay(rawOverlaysRef, setRawOverlays, top.tensorName, isUndo ? top.beforeRaw : undefined);
-          setPromotedDtypes((prev) =>
-            applyOverlayTransition(prev, top.tensorName, isUndo ? top.beforePromotedDtype ?? undefined : undefined),
-          );
+          if (isUndo) {
+            if (top.beforePromotedDtype) {
+              setPromotedDtypes((prev) => applyOverlayTransition(prev, top.tensorName, top.beforePromotedDtype ?? undefined));
+            }
+            applySnapshotOverlay(
+              top.tensorName,
+              top.beforeFloat,
+              top.beforeRaw,
+              top.beforePromotedDtype ?? getResolvedDtype(top.tensorName),
+            );
+          } else {
+            clearTensorOverlay(top.tensorName);
+          }
         }
         const patchMap = <T,>(
           setter: (fn: (p: Map<string, T>) => Map<string, T>) => void,
@@ -3707,6 +4086,17 @@ export function useWeightLabStore() {
         setHydrationRevision((r) => r + 1);
         return;
       }
+      if (top.rawDelta || top.floatDelta) {
+        if (isUndo && top.beforeHadOverlay === false) {
+          clearTensorOverlay(top.tensorName);
+        } else {
+          replaySparseEntry(top, isUndo ? 'undo' : 'redo');
+        }
+        return;
+      }
+      ownedWorkingRawRef.current.delete(top.tensorName);
+      ownedWorkingFloatRef.current.delete(top.tensorName);
+      statsStateCacheRef.current.delete(top.tensorName);
       if (top.beforeFloat !== undefined || top.afterFloat !== undefined) {
         syncOverlay(floatOverlaysRef, setFloatOverlays, top.tensorName, isUndo ? top.beforeFloat : top.afterFloat);
       }
@@ -3717,8 +4107,33 @@ export function useWeightLabStore() {
         const target = isUndo ? top.beforePromotedDtype ?? undefined : top.afterPromotedDtype ?? undefined;
         setPromotedDtypes((prev) => applyOverlayTransition(prev, top.tensorName, target));
       }
+      if (!floatOverlaysRef.current.has(top.tensorName) && !rawOverlaysRef.current.has(top.tensorName)) {
+        nonFiniteCountsRef.current.delete(top.tensorName);
+      } else {
+        const nextDtype =
+          top.editMode === 'promote_dtype'
+            ? ((isUndo ? top.beforePromotedDtype : top.afterPromotedDtype) ?? modelTensorByName.get(top.tensorName)?.dtype ?? 'F32')
+            : getResolvedDtype(top.tensorName);
+        nonFiniteCountsRef.current.set(
+          top.tensorName,
+          countTensorNonFinite(
+            nextDtype,
+            floatOverlaysRef.current.get(top.tensorName) ?? getLatestFloats(top.tensorName),
+            rawOverlaysRef.current.get(top.tensorName),
+          ),
+        );
+      }
+      syncHasAnyNonFinite();
     },
-    [],
+    [
+      modelTensorByName,
+      getResolvedDtype,
+      getLatestFloats,
+      applySnapshotOverlay,
+      clearTensorOverlay,
+      replaySparseEntry,
+      syncHasAnyNonFinite,
+    ],
   );
 
   const undo = useCallback(() => {
@@ -3785,9 +4200,7 @@ export function useWeightLabStore() {
         return;
       }
 
-      syncOverlay(floatOverlaysRef, setFloatOverlays, tensorName, undefined);
-      syncOverlay(rawOverlaysRef, setRawOverlays, tensorName, undefined);
-      setPromotedDtypes((prev) => applyOverlayTransition(prev, tensorName, undefined));
+      clearTensorOverlay(tensorName);
       if (removedLayerOver) {
         setLayerBinaryOverrides(nextLayerOvers);
       }
@@ -3893,6 +4306,7 @@ export function useWeightLabStore() {
       expertBinaryDiffs,
       moeArchitecture,
       journal,
+      clearTensorOverlay,
       pushJournal,
       showToast,
     ],
