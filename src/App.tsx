@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -30,8 +30,11 @@ import { TabList, TabPanel, useTabGroup } from './components/ui/TabList';
 import { ActionButton, IconButton } from './components/ui';
 import { WorkspaceHeader } from './components/shell/WorkspaceHeader';
 import { ColormapName, formatBytes, formatParams } from './core/visualization/colormaps';
-import { shouldLeaveNavigationKeyToTarget } from './core/interface/studioNavigationKeys';
 import { DEFAULT_STARTUP_DEMO_ID } from './data/demoModels';
+import {
+  formatShortcutLabel,
+  resolveShortcutAction,
+} from './core/interface/shortcuts';
 import { useContrastMode } from './state/useContrastMode';
 import { StudioLens, useWeightLabStore } from './state/useWeightLabStore';
 
@@ -65,6 +68,12 @@ const MetadataLedgerWorkspace = lazy(() =>
 );
 const ExportVerifyModal = lazy(() =>
   import('./components/editing/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
+);
+const CommandPalette = lazy(() =>
+  import('./components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
+const ShortcutHelpModal = lazy(() =>
+  import('./components/shell/ShortcutHelpModal').then((m) => ({ default: m.ShortcutHelpModal })),
 );
 const BinaryStack = lazy(() => import('./components/inspection/BinaryStack'));
 const Scene3DModel = lazy(() =>
@@ -105,6 +114,8 @@ function AppShell() {
   const prevHydratingRef = useRef<string | null>(null);
   const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
   const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
@@ -119,6 +130,8 @@ function AppShell() {
   const inspectorToggleRef = useRef<HTMLButtonElement>(null);
   const explorerPanelRef = useRef<HTMLDivElement>(null);
   const inspectorPanelRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const tensorSearchInputRef = useRef<HTMLInputElement>(null);
   const prevCompactPanelRef = useRef<'left' | 'right' | null>(null);
   useEffect(()=>{const resize=()=>setCompactStudio(window.innerWidth<1180);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   const visibleLeft=!canvasFocus&&(compactStudio?compactPanel==='left':leftPanel),visibleRight=!canvasFocus&&(compactStudio?compactPanel==='right':rightPanel);
@@ -349,51 +362,171 @@ function AppShell() {
     prevHydratingRef.current = hydratingTensorName;
   }, [hydratingTensorName, announce]);
 
-  useEffect(()=>{
-    const keyboard=(e:KeyboardEvent)=>{
-      if(!advanced || workspaceTab!=='studio')return;
-      if(shouldLeaveNavigationKeyToTarget(e.defaultPrevented,e.isComposing,e.target as HTMLElement|null))return;
-      if(e.key==='Escape'&&compactStudio&&!canvasFocus&&compactPanel!==null){
-        if(document.querySelector('dialog[open]'))return;
-        e.preventDefault();
-        setCompactPanel(null);
-        return;
-      }
-      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='5'){e.preventDefault();setCanvasFocus(v=>!v);}
-    };
-    window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);
-  },[advanced,workspaceTab,compactStudio,compactPanel,canvasFocus]);
+  const triggerOpenFiles = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
 
-  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
+  const focusTensorSearch = useCallback(() => {
+    const inputEl = tensorSearchInputRef.current;
+    if (advanced && workspaceTab === 'studio' && visibleLeft && inputEl) {
+      inputEl.focus();
+      inputEl.select();
+      return;
+    }
+    if (!advanced) {
+      setAdvanced(true);
+    }
+    if (workspaceTab !== 'studio') {
+      setWorkspaceTab('studio');
+    }
+    setCanvasFocus(false);
+    if (compactStudio) {
+      setCompactPanel('left');
+    } else {
+      setLeftPanel(true);
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        tensorSearchInputRef.current?.focus();
+        tensorSearchInputRef.current?.select();
+      });
+    });
+  }, [advanced, workspaceTab, visibleLeft, setWorkspaceTab, compactStudio]);
+
+  const openExportModal = useCallback(() => {
+    if (!readOnlyLocalMoE && model) {
+      setExportOpen(true);
+    }
+  }, [readOnlyLocalMoE, model]);
+
+  // Single centralized global keyboard shortcut listener backed by src/core/shortcuts.ts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (readOnlyLocalMoE || document.querySelector('dialog[open]') || !(e.ctrlKey || e.metaKey)) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if (key === 'z' && !e.shiftKey) {
-        if (journal.length > 0) {
+      const action = resolveShortcutAction(e, {
+        readOnlyLocalMoE,
+        hasOpenDialog: Boolean(document.querySelector('dialog[open]')),
+        isPaletteOpen: paletteOpen,
+        workspaceTab,
+      });
+      if (!action) return;
+
+      switch (action) {
+        case 'open-command-palette':
           e.preventDefault();
-          undo();
-        }
-      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
-        if (redoStack.length > 0) {
+          setPaletteOpen((open) => {
+            if (!open) {
+              setShortcutHelpOpen(false);
+              setExportOpen(false);
+            }
+            return !open;
+          });
+          break;
+        case 'open-shortcut-help':
           e.preventDefault();
-          redo();
-        }
+          setPaletteOpen(false);
+          setShortcutHelpOpen(true);
+          break;
+        case 'focus-tensor-search':
+          e.preventDefault();
+          focusTensorSearch();
+          break;
+        case 'open-files':
+          if (advanced) {
+            e.preventDefault();
+            triggerOpenFiles();
+          }
+          break;
+        case 'open-export':
+          e.preventDefault();
+          openExportModal();
+          break;
+        case 'workspace-studio':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('studio');
+          break;
+        case 'workspace-moe':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('moe');
+          break;
+        case 'workspace-gradients':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('gradients');
+          break;
+        case 'workspace-ablation':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('ablation');
+          break;
+        case 'workspace-diff':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('diff');
+          break;
+        case 'workspace-metadata':
+          e.preventDefault();
+          setAdvanced(true);
+          setWorkspaceTab('metadata');
+          break;
+        case 'toggle-explorer':
+          if (advanced) {
+            e.preventDefault();
+            togglePane('left');
+          }
+          break;
+        case 'toggle-inspector':
+          if (advanced) {
+            e.preventDefault();
+            togglePane('right');
+          }
+          break;
+        case 'toggle-canvas-focus':
+          if (advanced) {
+            e.preventDefault();
+            setCanvasFocus((v) => !v);
+          }
+          break;
+        case 'undo':
+          if (journal.length > 0) {
+            e.preventDefault();
+            undo();
+          }
+          break;
+        case 'redo':
+          if (redoStack.length > 0) {
+            e.preventDefault();
+            redo();
+          }
+          break;
+        case 'close-overlay':
+          if (advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null) {
+            e.preventDefault();
+            setCompactPanel(null);
+          }
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [journal.length, redoStack.length, undo, redo,readOnlyLocalMoE]);
+  }, [
+    advanced,
+    readOnlyLocalMoE,
+    paletteOpen,
+    workspaceTab,
+    compactStudio,
+    compactPanel,
+    canvasFocus,
+    journal.length,
+    redoStack.length,
+    undo,
+    redo,
+    setWorkspaceTab,
+    focusTensorSearch,
+    triggerOpenFiles,
+    openExportModal,
+  ]);
 
   const skipTargets: SkipLinkTarget[] = [
     { id: 'main-content', label: 'Skip to main content' },
@@ -425,7 +558,9 @@ function AppShell() {
         activeTab={workspaceTab}
         onOpenFiles={openFiles}
         onSelectTab={setWorkspaceTab}
-        onOpenExport={() => {if(!readOnlyLocalMoE)setExportOpen(true);}}
+        onOpenExport={openExportModal}
+        onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
+        fileInputRef={fileInputRef}
         readOnlyAtlas={readOnlyLocalMoE}
         editCount={journal.length}
         isHighContrast={isHighContrast}
@@ -575,7 +710,7 @@ function AppShell() {
                 <WorkspaceHeader visuallyHidden title="Studio Tensor Workbench" />
                 <nav aria-label="Studio canvas and panels" className="wl-tools">
                   <button ref={explorerToggleRef} type="button" data-testid="studio-explorer-toggle" aria-label="Explorer"
-                    aria-pressed={visibleLeft} title="Toggle model explorer" onClick={() => togglePane('left')}>
+                    aria-pressed={visibleLeft} title={`Toggle model explorer (${formatShortcutLabel('toggle-explorer')})`} onClick={() => togglePane('left')}>
                     <PanelLeft size={16} /><span>Explorer</span>
                   </button>
                     <TabList
@@ -621,8 +756,8 @@ function AppShell() {
                       <button
                         type="button"
                         onClick={undo}
-                        disabled={journal.length === 0}
-                        title="Undo (Ctrl+Z)"
+                        disabled={readOnlyLocalMoE || journal.length === 0}
+                        title={`Undo (${formatShortcutLabel('undo')})`}
                         aria-label="Undo edit"
                         className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
                       >
@@ -631,8 +766,8 @@ function AppShell() {
                       <button
                         type="button"
                         onClick={redo}
-                        disabled={redoStack.length === 0}
-                        title="Redo (Ctrl+Y)"
+                        disabled={readOnlyLocalMoE || redoStack.length === 0}
+                        title={`Redo (${formatShortcutLabel('redo')})`}
                         aria-label="Redo edit"
                         className="p-1.5 rounded bg-[#141B29] hover:bg-[#1E293B] border border-control-border hover:border-control-border-hover text-[#E2E8F0] disabled:opacity-35"
                       >
@@ -640,18 +775,18 @@ function AppShell() {
                       </button>
                     </div>
                   <button ref={inspectorToggleRef} type="button" data-testid="studio-inspector-toggle" aria-label="Inspector"
-                    aria-pressed={visibleRight} title="Toggle tensor inspector" onClick={() => togglePane('right')}>
+                    aria-pressed={visibleRight} title={`Toggle tensor inspector (${formatShortcutLabel('toggle-inspector')})`} onClick={() => togglePane('right')}>
                     <PanelRight size={16} /><span>Inspector</span>
                   </button>
                   <button type="button" data-testid="studio-canvas-focus" aria-pressed={canvasFocus}
-                    aria-label={canvasFocus ? 'Restore panels' : 'Focus canvas'} title="Alt+5 · Focus or restore canvas"
+                    aria-label={canvasFocus ? 'Restore panels' : 'Focus canvas'} title={`Focus or restore canvas (${formatShortcutLabel('toggle-canvas-focus')})`}
                     onClick={() => setCanvasFocus(v => !v)}>
                     {canvasFocus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                   </button>
                 </nav>
                 <div className="flex-1 min-w-0 min-h-0 flex relative overflow-hidden" data-testid="studio-pane-stage">
                   <div ref={explorerPanelRef} tabIndex={-1} data-testid="studio-explorer-panel" aria-hidden={!visibleLeft} className={`${visibleLeft?'flex':'hidden'} ${compactStudio?'absolute left-0 inset-y-0 z-30 shadow-2xl':'shrink-0'} min-h-0 focus:outline-none`}>
-                    <LeftExplorer store={store} onPick={() => setCompactPanel(null)} />
+                    <LeftExplorer store={store} onPick={() => setCompactPanel(null)} searchInputRef={tensorSearchInputRef} />
                   </div>
                 <section
                   id="studio-canvas"
@@ -1010,6 +1145,46 @@ function AppShell() {
             onBuildVerifiedExport={buildVerifiedExport}
             onGenerateWmap={generateWmapSnapshot}
             onLoadWmapStandalone={loadWmapBytesStandalone}
+          />
+        </Suspense>
+      )}
+
+      {/* Command Palette (Ctrl/Cmd+K) & Keyboard Shortcuts Help Overlay (?) */}
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            workspaceTab={workspaceTab}
+            readOnlyLocalMoE={readOnlyLocalMoE}
+            hasModel={Boolean(model)}
+            isHighContrast={isHighContrast}
+            canvasFocus={canvasFocus}
+            canUndo={journal.length > 0}
+            canRedo={redoStack.length > 0}
+            onSelectTab={(tab) => {
+              setAdvanced(true);
+              setWorkspaceTab(tab);
+            }}
+            onOpenFiles={triggerOpenFiles}
+            onOpenExport={openExportModal}
+            onToggleContrast={toggleContrastMode}
+            onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
+            onFocusTensorSearch={focusTensorSearch}
+            onToggleCanvasFocus={() => setCanvasFocus((v) => !v)}
+            onToggleExplorer={() => togglePane('left')}
+            onToggleInspector={() => togglePane('right')}
+            onUndo={undo}
+            onRedo={redo}
+          />
+        </Suspense>
+      )}
+      {shortcutHelpOpen && (
+        <Suspense fallback={null}>
+          <ShortcutHelpModal
+            isOpen={shortcutHelpOpen}
+            onClose={() => setShortcutHelpOpen(false)}
+            readOnlyLocalMoE={readOnlyLocalMoE}
           />
         </Suspense>
       )}
