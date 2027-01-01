@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           test "$(dpkg --print-architecture)" = arm64
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get install -y qtbase5-dev cmake ninja-build g++ dpkg-dev
+          sudo apt-get install -y qtbase5-dev libeigen3-dev cmake ninja-build g++ dpkg-dev
           cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-native --parallel 2
           binary=build-native/weightlab-studio

@@ -5,6 +5,7 @@
 #include "engines/scoring/batch-plan.hpp"
 #include "engines/scoring/cohort-statistics.hpp"
 #include "core.hpp"
+#include "basis-alignment.hpp"
 #include "inspection/binary-page.hpp"
 #include "inspection/io-metrics.hpp"
 #include "engines/routing/policy-cohort-stats.hpp"
@@ -265,8 +266,8 @@ qint64 fileMetadataChangeMs(const QFile& f){
 }
 Model readModelOpen(QFile&f,const QString&path,const Progress&progress,QCryptographicHash*fullFileSha=nullptr){
     require(f.size()>=8,"File is too small");Model m;m.path=QFileInfo(path).absoluteFilePath();m.canonicalPath=canonicalFilePathOrAbs(path);m.filename=QFileInfo(path).fileName();m.fileBytes=U64(f.size());m.modifiedMs=f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch();m.metadataChangeMs=fileMetadataChangeMs(f);m.provenance="Local file · no runtime inference";
-    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress,fullFileSha);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");
-    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");m.verifiedMetadata=!m.headerHash.isEmpty();m.verifiedArchiveChunks=m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
+    auto first=exact(f,0,8);if(first.startsWith("GGUF"))m=ggufModel(f,m,progress);else if(first==QByteArray("MOEX\x07\0\0\0",8))m=readAlignedMoexModel(f,m,progress);else if(first==QByteArray("MOEX\x06\0\0\0",8))m=readKimiMixtureModel(f,m,progress);else if(first==QByteArray("MOEX\x05\0\0\0",8))m=readKimiWrapperModel(f,m,progress);else if(first==QByteArray("MOEX\x04\0\0\0",8))m=readKimiCapsuleModel(f,m,progress);else if(first==QByteArray("MOEX\x03\0\0\0",8))m=readDerivedModel(f,m,progress);else if(first.startsWith("MOEX"))m=moexModel(f,m,progress,fullFileSha);else m=safeModel(f,m,progress);require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");
+    m.headerHash=hashSegment(f,0,m.headerBytes,nullptr,nullptr,progress,"Pinning header identity");if(m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture){const auto header=exact(f,0,m.headerBytes),raw=header.mid(64);require(digest(header)==m.headerHash&&digest(raw)==m.manifestHash&&header.left(64)==(m.kimiMixture?kimiMixturePrefix(raw):m.kimiResidualWrapper?kimiWrapperPrefix(raw):kimiCapsulePrefix(raw))&&object(raw)==m.archiveManifest,"Portable Kimi header changed while pinning");}require(U64(f.size())==m.fileBytes&&f.fileTime(QFileDevice::FileModificationTime).toMSecsSinceEpoch()==m.modifiedMs&&fileMetadataChangeMs(f)==m.metadataChangeMs,"Source changed during inspection");m.verifiedMetadata=!m.headerHash.isEmpty();m.verifiedArchiveChunks=m.verifiedArchive||m.derivedOperator||m.alignedExpert||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;m.index();m.readOnlySourceShard=knownOlmoeShardCandidate(m);if(m.readOnlySourceShard){m.architecture="OLMoE partial checkpoint";m.provenance="Third shard header matched · export verifies complete shard bytes · not the whole checkpoint";}return m;
 }
 }
 void setIoMetrics(IoMetrics*sink){gIoMetrics=sink;}
@@ -323,7 +324,7 @@ Sample sample(const Model&m,int i,int limit,const Progress&progress,SampleVerify
         ||fileMetadataChangeMs(f)!=m.metadataChangeMs){
         m.clearVerificationCache();throw Error("Source changed; reopen");
     }
-    const bool isArchive=m.verifiedArchive||m.derivedOperator||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;
+    const bool isArchive=m.verifiedArchive||m.derivedOperator||m.alignedExpert||m.kimiLatentCapsule||m.kimiResidualWrapper||m.kimiMixture;
     const bool useCachedHeader=(mode==SampleVerifyMode::CachedStat)&&m.verifiedMetadata&&!m.headerHash.isEmpty();
     const bool useCachedChunk=useCachedHeader&&m.verifiedArchiveChunks;
     if(!useCachedHeader){
@@ -474,5 +475,6 @@ void exportBinaryPage(const Model&m,const BinaryPage&page,const Progress&progres
 #include "engines/kimi/routing/kimi-wrapper-core.inc"
 #include "engines/kimi/routing/kimi-mixture-core.inc"
 #include "engines/kimi/routing/kimi-wrapper-receiver-core.inc"
+#include "alignment-core.inc"
 #include "engines/kimi/kimi-local-fold-core.inc"
 }
