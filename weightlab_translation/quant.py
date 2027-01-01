@@ -114,6 +114,8 @@ def decode(desc, data, *, roles=ROLES):
         raw = data[role+".weight"]
         if desc["encoding"] == "BF16":
             x = bf_decode(raw)
+        elif desc["encoding"] in ("F16", "F32"):
+            x = np.frombuffer(raw, "<f2" if desc["encoding"] == "F16" else "<f4").astype(np.float32)
         elif desc["container"] == "gguf":
             import gguf
             kind = gguf.GGMLQuantizationType[desc["encoding"]]
@@ -127,6 +129,9 @@ def decode(desc, data, *, roles=ROLES):
 
 
 def encode(desc, original, weights, *, search=True, roles=ROLES):
+    if desc.get("profile") == "inkling":
+        from .inkling import encode as encode_inkling
+        return encode_inkling(original, weights, roles, search)
     result = dict(original)
     for role in roles:
         x = np.asarray(weights[role], np.float32)
@@ -134,6 +139,10 @@ def encode(desc, original, weights, *, search=True, roles=ROLES):
         key = role+".weight"
         if desc["encoding"] == "BF16":
             result[key] = bf_encode(x)
+        elif desc["encoding"] in ("F16", "F32"):
+            y = x.astype("<f2" if desc["encoding"] == "F16" else "<f4")
+            require(np.isfinite(y).all(), "Receiver precision overflow")
+            result[key] = y.tobytes()
         elif desc["encoding"] == "Q4_K":
             result[key] = q4k_encode(x)
         elif desc["container"] == "gguf":

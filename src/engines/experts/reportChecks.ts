@@ -109,7 +109,7 @@ export function readSimulationReport(r:SimulationReport): SimulationReport {
   return r;
 }
 
-export type Slot = {inner?:number,profile:string,repo?:string,layer:number,slot:number};
+export type Slot = {inner?:number,hidden?:number,profile:string,repo?:string,layer:number,slot:number};
 export type Metric = {cosine:number,relativeL2:number,outputRms:number,p95RowRmse:number};
 type MeasuredOutput = {error:number;drift?:number;routedError?:number};
 type ChannelComparison = {channels:number;width:number;hits:number;previous:MeasuredOutput;candidate:MeasuredOutput};
@@ -150,7 +150,9 @@ export function readExpertReport(r:ExpertReport):ExpertReport {
     })) throw Error('Select a complete Expert Zero comparison.json report.');
   const anchor=r.projections?.down?.anchor;
   if(anchor!==undefined||r.projections?.gate?.initialization==='direct') {
-    if(!anchor||r.projections?.gate?.initialization!=='direct'||r.source.profile!=='qwen4'||r.target.profile!=='qwen4'||
+    if(!anchor||r.projections?.gate?.initialization!=='direct'||![r.source,r.target].every(s=>['qwen4','split-swiglu','stacked-swiglu','gguf-swiglu'].includes(s.profile)&&
+         natural(s.inner!)&&s.inner!>0&&natural(s.hidden!)&&s.hidden!>0)||
+       r.source.hidden!>r.target.hidden!||r.source.inner!>r.target.inner!||
        r.kind==='paired'||!positiveOrZero(anchor.seedError)||!positiveOrZero(anchor.gradientError)||
        anchor.keptSeed!==(anchor.seedError<=anchor.gradientError))
       throw Error('Inconsistent Expert Zero starting weights.');

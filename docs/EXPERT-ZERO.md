@@ -54,7 +54,7 @@ Use `--compare-refit` for a fast baseline alongside the trained student. The con
 
 - **expert-zero.moex** is the isolated trained expert in the target layout, reusable as a donor. SafeTensors runs also write **expert-zero.safetensors**. Neither is a complete model. **source.moex** contains the original donor weights. Keep these files private and follow the publishers' licenses.
 - **selection.json** records both identities. **comparison.json** includes fit errors, packing errors, selected blend trials, hashes, status and reasons. Qwen4 also writes **simulation.json** for the [simulator](SIMULATION.md).
-- Only a passing run writes **candidate.moeimplant** for Qwen4 or **candidate.moepatch** for a local receiver. This is the stabilized result. A blocked run has no applicable candidate. Choose a better-supported slot or collect more independent inputs. A successful command can still report `status=blocked`. Automation must check the status and artifact fields.
+- Only a passing run writes **candidate.moeimplant** for Qwen4 or **candidate.moepatch** for other receivers. This is the stabilized result. A blocked run has no applicable candidate. Choose a better-supported slot or collect more independent inputs. A successful command can still report `status=blocked`. Automation must check the status and artifact fields.
 - Keep the original model intact. Apply the candidate to its exact original shard and save in a separate directory. Restore using the same candidate. The recorded slot 174 implants compete for the same slot. Test them separately.
 
 ```sh
@@ -65,17 +65,31 @@ expert-zero --source deepseek/source.moex --baseline deepseek/candidate.moeimpla
 
 The third command reruns entirely offline using files from a command-line run. A saved baseline uses the original bytes, ignoring the proposed changes. Archive coordinates are fixed. Supply `--source-dir` and `--target-dir` for local copies of the pinned repositories. Automatic probing still contacts Hugging Face unless you pass `--inputs`.
 
+## Training without Qwen4
+
+Select **OLMoE → Granite** or **Granite → OLMoE** in the recorded examples. To train a new student, install the current checkout with `python -m pip install .` and use the selectors in the local web app or run
+
+```sh
+expert-zero --source olmoe --layer 0 --expert 1 --target granite --target-layer 0 --slot 12 --compare-refit --search-blends --out granite-student
+expert-zero --source granite --layer 0 --expert 1 --target olmoe --target-layer 0 --slot 0 --compare-refit --search-blends --out olmoe-student
+```
+
+The two pinned BF16 receivers support automatic first-layer sampling. Each vocabulary ID starts an independent one-token context. With one causal key, attention returns its value, including grouped head repetition on Granite. The worker applies the checkpoint’s embedding scale, normalization, value and output projections, residual scale and first router. It freezes the router and keeps only positions that select the requested slot. IDs 0–6143 supply training inputs and 6144–8191 supply the test inputs. Fewer than 64 training or 32 test hits stops the run. Granite slot 12 had the most training hits. Slot 0 had only 13 test hits.
+
+The [Granite receiver](../src/data/expert-zero/granite.json) and [OLMoE receiver](../src/data/expert-zero/olmoe.json) reports measure agreement with a mapped donor on routed inputs. The widening method can reproduce this proxy closely because the coordinate map is known. Stabilization preserves receiver behavior at the cost of donor agreement. Neither report measures whole-model task accuracy. A passing run writes a reversible `candidate.moepatch`.
+
 ## Compatibility and training
 
 | Donor and receiver | Calibration | Limits |
 | --- | --- | --- |
 | Pinned DeepSeek V4.1 Flash, Inkling-2-Small, Kimi K3.1 Pro or Qwen4 → Qwen4 35B-A3B | Automatic layer 0 or a [real router capture](SIMULATION.md) with `--inputs` | ModelOpt NVFP4 SafeTensors. Deeper target layers require captures. |
-| Local split BF16 SafeTensors or public indexed BF16 donor → local split BF16 SafeTensors | Paired forward traces | Bias-free SwiGLU. Separate gate, up and down projections. |
-| Local little-endian stacked GGUF → local stacked GGUF | Paired forward traces | Same codec on both sides, BF16, Q4_K or NVFP4. Install the gguf extra. |
+| BF16 SwiGLU → Granite or OLMoE presets | Automatic at layer 0 or paired traces | Frozen receiver router |
+| Matching SafeTensors → compatible SafeTensors including DeepSeek, Kimi or Inkling | Paired forward traces | Use the receiver’s actual expert input, including the internal 3584-wide Kimi latent if applicable. |
+| Local little-endian stacked GGUF → local stacked GGUF | Paired forward traces | Same codec on both sides, BF16, F16, F32, Q4_K or NVFP4. Install the gguf extra. |
 
 For local files verify both architectures use the [supported equations and names](EXPERT-TRANSLATION.md). Shape alone cannot establish activation or router semantics. Unrecognized fused projections, extra dependencies, mixed codecs and cross-container conversion are unsupported. The receiver expert must be in one shard. Each dimension must be at most 8,192 and each projection at most 33,554,432 weights. Large runs may require more memory. Both wider and narrower receivers are supported within these limits.
 
-For a public indexed donor, give a full Hugging Face commit. The reader verifies metadata and requests only the selected tensor ranges. It never executes repository code. For example, with a matching local receiver
+For a public Hub donor or receiver, give a full Hugging Face commit. The reader verifies metadata and requests only the selected tensor ranges. It never executes repository code. For example, with a matching local receiver
 
 ```sh
 expert-zero --source hf://allenai/OLMoE-1B-7B-0924@6d84c48581ece794365f2b8e9cfb043c68ade9c5 --layer 0 --expert 0 --target receiver.safetensors --target-layer 0 --slot 1 --prepare --out selected
@@ -86,9 +100,9 @@ Between these commands use `selected/selection.json` as the report for [record_t
 
 The teacher evaluates every donor channel at its full native intermediate width. Without paired inputs, normalized pooling or its transpose maps receiver coordinates into the donor and back. Kimi uses its shared projections, norm and isolated unit routing mass. The pinned Inkling profile reads fused alternating gate and up rows and per-expert scales from NVFP4 layers 0–39, slots 0–383. It applies the clipped activation in floating point and does not emulate activation quantization. This is a proxy. Paired mode learns the output alignment on training inputs. Training-only RMS scaling matches the receiver's response level. For a narrower student, rank donor neurons using training activation energy times the squared norm of the down column. Keep intact gate and up pairs, then regress those projections on receiver activations. The output target still includes every donor neuron. Equal or wider students normally use the geometry map. A second solve fits the down projection. Straight-through updates refine all three matrices through the receiver quantizer. The exported student is decoded again for measurement. Matching formats still requires numerical computation and re-encoding.
 
-### Matching Qwen4 experts
+### Matching and widening experts
 
-When both Qwen4 profiles have identical dimensions and there are no paired traces, the proxy input map is the identity. Start with the donor gate and up matrices. Repack them with the receiver scales. Scale the donor down matrix to the receiver response RMS, then fit only the residual left by the packed hidden features. Compare the decoded starting point and the gradient result on training rows. Pass the lower-error one to output refinement. Paired traces and different architectures retain the learned alignment.
+For matching Qwen4 dimensions without paired traces the input map is the identity. For unpaired widening between standard SwiGLU models, lift the donor matrices with normalized repetition and divide outgoing columns across duplicated channels. Start with the donor gate and up matrices. Repack them with the receiver scales. Scale the donor down matrix to the receiver response RMS, then fit only the residual left by the packed hidden features. Compare the decoded starting point and the gradient result on training rows. Pass the lower-error one to output refinement. Paired traces and different architectures retain the learned alignment.
 
 In the [recorded run](../src/data/expert-zero/anchored.json), Qwen4 layer 0 expert 58 transferred to slot 174. The starting point had training error 0.0708 and the gradient update had 0.0780. On token IDs 8192–12287, relative L2 was 0.0645 for the refined student and 0.7886 for the stabilized result. The gap measures how much agreement the edit gave up to preserve receiver behavior. The 0.5490 drift estimate uses only 73 routed inputs.
 

@@ -12,7 +12,7 @@ import time
 import numpy as np
 from urllib.request import urlopen
 
-from weightlab_translation.artifacts import archive, identity
+from weightlab_translation.artifacts import archive, identity, patch
 from weightlab_translation.atlas import extract_supported, lexical, olmo
 from weightlab_translation.evidence import read_json
 from weightlab_translation.expert_zero import options, resolve, run
@@ -158,6 +158,50 @@ def subjects(work, reports):
     measure_map(olmo(), work, reports, "olmoe")
 
 
+def other_receivers(work, reports):
+    """Exercise the same CLI paths used in the browser. Keep all weights temporary."""
+    summary("## Frozen BF16 receiver routers\n\nOnly actually routed one-token inputs are scored. "
+            "Relative L2 measures agreement with a mapped reference.\n\n"
+            "| Donor → receiver | Train | Test | Original | Refit | Student | Stabilized | Decision |\n"
+            "|---|---:|---:|---:|---:|---:|---:|---|")
+    for donor, receiver, slot in (("olmoe","granite",12), ("granite","olmoe",0)):
+        folder = work/("to-"+receiver)
+        r = run(options(["--source",donor,"--layer","0","--expert","1","--target",receiver,
+                         "--target-layer","0","--slot",str(slot),"--search-blends","--compare-refit",
+                         "--out",str(folder)]))
+        c = r["comparison"]
+        require(r["kind"] == "routed-prefix" and r["prefix"]["slot"] == slot and
+                r["source"]["encoding"] == r["target"]["encoding"] == "BF16" and not r["routerChanged"]
+                and r["holdoutRows"] >= 32 and r["trainRows"] >= 64 and r["modelScore"] is None
+                and identity(*archive(folder/"expert-zero.moex")) == r["studentId"],
+                "Wrong BF16 receiver, routing scope or student")
+        artifact = folder/"candidate.moepatch"
+        if r["blocks"]:
+            require(not artifact.exists(), "A blocked BF16 edit escaped")
+        else:
+            require(patch(artifact)[0]["candidateId"] == r["candidateId"]
+                    and c["stabilized"]["relativeL2"] < c["original"]["relativeL2"], "Invalid BF16 patch")
+        (reports/(folder.name+".json")).write_bytes(canonical(r))
+        scores = " | ".join(f"{c[k]['relativeL2']:.5f}" if k in c else "—"
+                            for k in ("original","refit","expertZero","stabilized"))
+        summary(f"| {donor} → {receiver} | {r['trainRows']} | {r['holdoutRows']} | {scores} | {r['status']} |")
+
+    # Reuse the streamed original slots for a reverse NVFP4 transfer. No additional Hub download.
+    for key in ("deepseek", "inkling", "kimi"):
+        receiver = work/key/"source.moex"
+        desc, before = archive(receiver)
+        folder = work/("reverse-"+key)
+        subprocess.run([sys.executable,"-m","weightlab_translation","translate",
+                        "--source",str(work/"qwen4"/"source.moex"),"--target",str(receiver),
+                        "--target-layer",str(desc["layer"]),"--slot",str(desc["slot"]),"--out",str(folder)],
+                       stdout=subprocess.DEVNULL, check=True)
+        meta, old, new = patch(folder/"candidate.moepatch")
+        require(before == old and new != old and meta["target"] == desc and
+                meta["source"]["profile"] == "qwen4", "Wrong reverse transfer target")
+        (reports/(folder.name+".json")).write_bytes(canonical(meta["report"]))
+        summary(f"\nQwen4 → {key} preserved NVFP4 and passed patch readback. Task quality untested.")
+
+
 def experts(work, reports):
     summary("## Expert Zero · Qwen4 layer 0\n\n"
             "Each comparison uses 4,096 training inputs (6,144 for expanded) and 2,048 or 4,096 disjoint test inputs. Relative L2 against the "
@@ -278,6 +322,7 @@ def experts(work, reports):
         if slot == 0:
             require("insufficient routed examples" in result["blocks"], "Starvation control failed")
     measure_map(lexical(meta, x, gate), work, reports, "qwen4")
+    other_receivers(work, reports)
     summary("\nPassing CI verifies the experiment and the export guards. A blocked edit is a valid result.")
 
 

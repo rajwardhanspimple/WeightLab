@@ -11,7 +11,7 @@ def refine(weights, inputs, teacher, target, original):
     if len(inputs) < 128:
         return weights, packed, None
     student = decode(target, packed)
-    hidden = features(inputs, student, "qwen4")
+    hidden = features(inputs, student, target["profile"])
     tune = np.arange(len(inputs)) % 5 == 4
     predicted = hidden @ student["down"].T
     # Solve the nonlinear feature residual with the ACTUAL deployed gate/up activations.

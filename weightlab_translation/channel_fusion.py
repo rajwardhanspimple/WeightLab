@@ -5,9 +5,9 @@ from .fit import features, ridge
 from .quant import decode, encode
 
 
-def rank_channels(weights, inputs, routed):
+def rank_channels(weights, inputs, routed, profile="qwen4"):
     """Energy of each hidden neuron's contribution, balancing general and routed examples."""
-    hidden = features(inputs, weights, "qwen4")
+    hidden = features(inputs, weights, profile)
     energy = np.mean(hidden**2, axis=0) + np.mean(hidden[routed]**2, axis=0)
     return np.argsort(energy*np.sum(weights["down"]**2, axis=0), kind="stable")
 
@@ -56,8 +56,8 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
     width = target["inner"]
     if width < 8 or len(inputs) < 128 or routed.sum() < 32:
         return
-    low = rank_channels(receiver, inputs, routed)
-    high = rank_channels(student, inputs, routed)[::-1]
+    low = rank_channels(receiver, inputs, routed, target["profile"])
+    high = rank_channels(student, inputs, routed, target["profile"])[::-1]
     # Reserve room for quantization and unseen traffic above the 0.70 RMS floor.
     scale = min(.74, max(.73, incumbent["rmsRatio"]))
     drift = min(.61, incumbent["relativeDrift"])-.042
@@ -75,7 +75,7 @@ def channel_candidates(target, original, receiver, student, inputs, base, teache
         # Use the receiver's codebook and scales before solving the two heads.
         front = ("gate", "up")
         preview = encode(target, original, mixed, roles=front)
-        hidden = features(inputs, decode(target, preview, roles=front), "qwen4")
+        hidden = features(inputs, decode(target, preview, roles=front), target["profile"])
         left = mixed["down"]
         left[:, dst] = 0
         right = np.zeros_like(left)
@@ -105,7 +105,7 @@ def compare_control(control, inputs, teacher, baseline, output, mask, target):
     if not control:
         return None
     weights = decode(target, control["packed"])
-    prior = features(inputs, weights, "qwen4") @ weights["down"].T
+    prior = features(inputs, weights, target["profile"]) @ weights["down"].T
     def measures(y):
         result = dict(error=relative(y, teacher))
         if mask.any():

@@ -16,8 +16,8 @@ LIMITS = dict(minHits=8, maxChurn=.05, maxRouteTV=.02, minRetention=.80, maxTraf
               minRms=.70, maxRms=1.35, maxPeakRatio=3., maxRelativeDrift=.65)
 
 
-def forward(x, weights):
-    y = features(x, weights, "qwen4") @ weights["down"].T
+def forward(x, weights, profile="qwen4"):
+    y = features(x, weights, profile) @ weights["down"].T
     require(np.isfinite(y).all(), "Non-finite expert output")
     return y
 
@@ -121,7 +121,14 @@ def write_student(path, t, packed):
     for key, rec in sorted(t["records"].items(), key=lambda kv: kv[1]["offset"]):
         start = len(payload)
         payload.extend(packed[key])
-        fields[rec["name"]] = dict(dtype=rec["dtype"], shape=rec["shape"], data_offsets=[start, len(payload)])
+        # An isolated archive has one slot, even when the original tensor
+        # stacks many slots or stores gate and up in a shared row block.
+        name, shape = rec["name"], rec["shape"]
+        if "storageShape" in rec:
+            name = key
+        elif t["profile"] == "inkling" and shape[0] == 384:
+            shape = shape[1:] or []
+        fields[name] = dict(dtype=rec["dtype"], shape=shape, data_offsets=[start, len(payload)])
     body = canonical(fields)
     body += b" "*(-len(body) % 8)
     with path.open("xb") as file:
@@ -299,13 +306,13 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         # packed blend independently on the routed training population.
         preview_bytes = encode(t, original, mixed)
         preview = decode(t, preview_bytes)
-        trial = forward(train_inputs, preview)
+        trial = forward(train_inputs, preview, t["profile"])
         gain = np.clip(rms(train_base)/max(rms(trial), 1e-12), .5, 2)
         mixed["down"] = mixed["down"]*np.float32(gain)
         adjust = mentor is not None and fraction <= .25
         anchor = mixed["down"]
         if adjust:
-            basis = features(x[:split], preview, "qwen4")
+            basis = features(x[:split], preview, t["profile"])
             # The ridge solve is linear in its targets. Reuse two directions for all strengths.
             if search:
                 start = anchor + ridge(basis, base[:split] - basis @ anchor.T, damping=.1).T
@@ -319,11 +326,11 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
                     aim = .7*base[:split]+.3*mentor[:split]
                     mixed["down"] = anchor + ridge(basis, aim - basis @ anchor.T, damping=.1).T
                 solved = decode(t, encode(t, preview_bytes, mixed, roles=("down",)))
-                current = forward(train_inputs, solved)
+                current = forward(train_inputs, solved, t["profile"])
                 correction = np.clip(rms(train_base)/max(rms(current), 1e-12), .75, 1.5)
                 mixed["down"] *= np.float32(correction)
             packed = encode(t, preview_bytes, mixed, roles=("down",))
-            pred = forward(train_inputs, decode(t, packed))
+            pred = forward(train_inputs, decode(t, packed), t["profile"])
             stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
             trial = dict(blend=fraction, gain=float(gain), correction=float(correction), **stats)
             attempts.append(trial)
@@ -346,7 +353,7 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         aim = (1-share)*base[:split]+share*mentor[:split]
         _, refined, update = refine(best_weights, x[:split], aim, t, original)
         if update and update["changedRows"]:
-            pred = forward(train_inputs, decode(t, refined))
+            pred = forward(train_inputs, decode(t, refined), t["profile"])
             stats = expert_stats(train_base, pred, np.ones(len(pred), bool))
             loss = relative(pred, mentor[:split][train_mask])
             blocks = expert_blocks(stats)
@@ -362,7 +369,7 @@ def stabilize(t, original, receiver, proposal, mentor, x, base, split, train_mas
         from .channel_fusion import channel_candidates
         incumbent, control_weights = winner, accepted
         teacher = mentor[:split]
-        current = forward(x[:split], decode(t, accepted))
+        current = forward(x[:split], decode(t, accepted), t["profile"])
         full_error = relative(current, teacher)
         # Minimize the product of the two errors (equivalent to geometric
         # mean). Each error must also improve independently vs the blend.
