@@ -152,8 +152,8 @@ def layout(hidden, inner, encoding, kimi=False):
             for suffix in ("input_scale", "weight_scale_2"):
                 result[role+"."+suffix] = ("F32", [])
         else:
-            require(encoding == "BF16", "Unsupported SafeTensors encoding")
-            result[role+".weight"] = ("BF16", [m, n])
+            require(encoding in ("BF16", "F16", "F32"), "Unsupported SafeTensors encoding")
+            result[role+".weight"] = (encoding, [m, n])
     if kimi:
         result.update({"adapter.down_proj": ("BF16", [3584, 7168]),
                        "adapter.up_proj": ("BF16", [7168, 3584]),
@@ -170,7 +170,7 @@ def bind(fields, meta, wanted, expected):
         a, b = t["data_offsets"]
         require(t["dtype"] == dtype and t["shape"] == shape and
                 all(type(x) is int for x in t["shape"]) and
-                b-a == math.prod(shape)*{"U8": 1, "F8_E4M3": 1, "F32": 4, "BF16": 2}[dtype],
+                b-a == math.prod(shape)*{"U8": 1, "F8_E4M3": 1, "F32": 4, "F16": 2, "BF16": 2}[dtype],
                 f"Incorrect physical layout for {name}")
         records[role] = dict(name=name, dtype=dtype, shape=shape, offset=meta["headerBytes"]+a,
                              length=b-a, **meta)
@@ -220,18 +220,9 @@ def pinned(profile, layer, slot, folder=None):
 
 
 def bf16(path, layer, slot):
-    coordinate(layer, slot)
+    from .layouts import describe
     fields, meta = header(lambda a, n: local(path, a, n))
-    # Restrict generic local support to explicit, split SwiGLU matrices.
-    stem = f"model.layers.{layer}.mlp.experts.{slot}."
-    wanted = {r+".weight": stem+r+"_proj.weight" for r in ROLES}
-    require(wanted["gate.weight"] in fields, "Expected split BF16 SwiGLU expert")
-    inner, hidden = fields[wanted["gate.weight"]]["shape"]
-    require({k for k in fields if k.startswith(stem)} == set(wanted.values()),
-            "Extra slot dependencies require a dedicated profile")
-    records = bind(fields, dict(shard=Path(path).name, **meta), wanted, layout(hidden, inner, "BF16"))
-    return dict(profile="split-swiglu", layer=layer, slot=slot, hidden=hidden, inner=inner,
-                container="safetensors", encoding="BF16", records=records)
+    return describe(fields, dict(shard=Path(path).name, **meta), layer, slot)
 
 
 def gguf(path, layer, slot):
@@ -257,7 +248,7 @@ def gguf(path, layer, slot):
     hidden, inner, count = map(int, gate.shape)
     layout(hidden, inner, "BF16")
     codec = gate.tensor_type.name
-    require(codec in ("NVFP4", "Q4_K", "BF16") and slot < count, "Unsupported GGUF type or slot")
+    require(codec in ("NVFP4", "Q4_K", "BF16", "F16", "F32") and slot < count, "Unsupported GGUF type or slot")
     block, width = gg.GGML_QUANT_SIZES[gate.tensor_type]
     length = hidden*inner//block*width
     records = {}
@@ -275,6 +266,8 @@ def gguf(path, layer, slot):
 
 def read_expert(desc, path=None, *, hub_base=None):
     """Coalesce only adjacent ranges belonging to this expert. No gap reads."""
+    if isinstance(path, str) and path.startswith("https://huggingface.co/"):
+        hub_base, path = path, None
     records = desc["records"]
     groups = []
     for role, rec in sorted(records.items(), key=lambda kv: (kv[1]["shard"], kv[1]["offset"])):
