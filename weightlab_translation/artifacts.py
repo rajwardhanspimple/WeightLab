@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from .quant import decode
-from .storage import (MiB, PINS, ROLES, bf16, bind, canonical, gguf, header, layout,
+from .storage import (MiB, PINS, ROLES, bf16, bind, canonical, coordinate, gguf, header, layout,
                       local, names, parse, read_expert, require, sha)
 
 MAGIC = {"implant": b"WIMP\x01\0\0\0", "moex": b"MOEX\x07\0\0\0", "patch": b"MPAT\x01\0\0\0"}
@@ -55,6 +55,7 @@ def identity(desc, data):
 
 
 def validate(desc, data):
+    coordinate(desc["layer"], desc["slot"])
     records = desc["records"]
     require(records.keys() == data.keys() and all(len(data[k]) == rec["length"] for k, rec in records.items()),
             "Dependency size or set mismatch")
@@ -79,15 +80,16 @@ def validate(desc, data):
                 keys == {k: v["name"] for k, v in records.items()}, "Inconsistent expert profile")
     else:
         layout(desc["hidden"], desc["inner"], "BF16")
-        require(desc["container"] != "safetensors" or desc["encoding"] == "BF16", "Invalid split profile")
+        require(desc["container"] != "safetensors" or desc["encoding"] in ("BF16","F16","F32","NVFP4"),
+                "Invalid expert encoding")
         require((desc["profile"], desc["container"]) in (("gguf-swiglu", "gguf"),
-                ("split-swiglu", "safetensors")), "Unsupported archive profile")
+                ("split-swiglu", "safetensors"), ("stacked-swiglu", "safetensors")), "Unsupported archive profile")
     if desc["container"] == "safetensors":
         expected = layout(desc["hidden"], desc["inner"], desc["encoding"], desc["profile"] == "kimi")
         require(expected == {k: (v["dtype"], v["shape"]) for k, v in records.items()},
                 "Invalid role geometry")
     else:
-        require(desc["encoding"] in ("BF16", "Q4_K", "NVFP4") and set(records) ==
+        require(desc["encoding"] in ("BF16", "F16", "F32", "Q4_K", "NVFP4") and set(records) ==
                 {r+".weight" for r in ROLES}, "Unsupported GGUF archive")
     decode(desc, data)
 
@@ -101,14 +103,14 @@ def archive(path):
 def patch(path):
     m, data = load(path, "patch")
     target = m["target"]
-    require(target["profile"] in ("qwen4", "gguf-swiglu", "split-swiglu"), "Unsupported recipient")
+    require(len({v["shard"] for v in target["records"].values()}) == 1, "Patch spans multiple shards")
     require(set(data) == {p+k for p in ("old/", "new/") for k in target["records"]},
             "Missing or extra patch roles")
     old, new = ({k: data[p+k] for k in target["records"]} for p in ("old/", "new/"))
     for values in (old, new):
         validate(target, values)
     for k in old:
-        if k.endswith((".weight_scale_2", ".input_scale")):
+        if k.startswith("adapter.") or k.endswith((".weight_scale_2", ".input_scale", "_amax", "_denominator")):
             require(old[k] == new[k], "Patch changes a receiver calibration constant")
     require(m["source"]["encoding"] == target["encoding"] and
             m["source"]["container"] == target["container"], "Patch format mismatch")
@@ -124,19 +126,24 @@ def patch(path):
 def rebind(path, desc):
     """Re-derive all write locations independently of the untrusted artifact."""
     layer, slot = desc["layer"], desc["slot"]
-    if desc["profile"] == "qwen4":
+    profile = desc["profile"]
+    if profile in PINS:
         fields, meta = header(lambda a, n: local(path, a, n))
-        require((desc["hidden"], desc["inner"]) == (2048, 512) and layer < 40 and slot < 256,
-                "Invalid Qwen4 geometry")
         shard = next(iter(desc["records"].values()))["shard"]
-        records = bind(fields, dict(shard=shard, **meta), names("qwen4", layer, slot),
-                       layout(2048, 512, "NVFP4"))
-        require(records == desc["records"], "Qwen4 shard header or slot mismatch")
+        info = dict(shard=shard, **meta)
+        if profile == "inkling":
+            from .inkling import bind_slot
+            records = bind_slot(fields, info, layer, slot)
+        else:
+            records = bind(fields, info, names(profile, layer, slot),
+                           layout(desc["hidden"], desc["inner"], "NVFP4", profile == "kimi"))
+        require(records == desc["records"], "Checkpoint header or slot mismatch")
     else:
         actual = (gguf if desc["container"] == "gguf" else bf16)(path, layer, slot)
         for k, record in actual["records"].items():
-            record["shard"] = desc["records"][k]["shard"]  # a staged copy can have a new name
-        require(actual == desc, "Checkpoint header or slot mismatch")
+            record["shard"] = desc["records"][k]["shard"]
+        # Hub provenance does not alter local tensor offsets. Compare all physical fields.
+        require(all(desc[k] == v for k,v in actual.items()), "Checkpoint header or slot mismatch")
 
 
 def stage(artifact, checkpoint, output, rollback=False):

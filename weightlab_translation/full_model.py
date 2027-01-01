@@ -15,19 +15,38 @@ from .storage import ROLES, canonical, require, sha
 from .zero_training import train
 
 
+def channel_energy(projections, inputs):
+    """Per-neuron energy on unpadded calibration tokens, without an activation cube."""
+    from .fit import features
+    energy = np.zeros(len(projections["gate"]), dtype=np.float64)
+    for i in range(0, len(inputs), 128):
+        hidden = features(inputs[i:i+128], projections, "qwen4")
+        energy += np.sum(hidden*hidden, axis=0, dtype=np.float64)
+    energy *= np.sum(projections["down"]**2, axis=0, dtype=np.float64)
+    require(np.isfinite(energy).all() and energy.sum() > 0, "Missing activation energy")
+    return energy
+
+
+def slice_weights(projections, indices):
+    return {k: v.index_select(int(k == "down"), indices) for k, v in projections.items()}
+
+
 @contextmanager
-def temporary_edit(projections, weights):
-    """Replace paired hidden channels in memory and restore even on failed generation."""
+def temporary_edit(projections, weights, indices):
+    """Indexing scattered columns returns copies. Write back and verify all three slices."""
     import torch
-    saved = {k: v.clone() for k, v in projections.items()}
+    require(indices.ndim == 1 and len(indices) == indices.unique().numel() > 0, "Invalid channels")
+    saved = slice_weights(projections, indices)
     try:
         for k, v in projections.items():
-            require(v.shape == weights[k].shape, "Projection geometry changed")
-            v.copy_(torch.from_numpy(weights[k]))
+            require(saved[k].shape == weights[k].shape, "Projection geometry changed")
+            v.index_copy_(int(k == "down"), indices, torch.from_numpy(weights[k]))
         yield
     finally:
         for k, v in projections.items():
-            v.copy_(saved[k])
+            v.index_copy_(int(k == "down"), indices, saved[k])
+        restored = slice_weights(projections, indices)
+        require(all(torch.equal(restored[k], saved[k]) for k in saved), "Original weights were not restored")
 
 
 def compare(before, after, answers):
@@ -98,10 +117,9 @@ def run(folder, donor, cases, *, layer=12, count=128, offset=0, threads=3):
     require(all(isinstance(v, torch.nn.Linear) and v.bias is None for v in layers.values()),
             "Expected bias-free linear projections")
     # A dense MLP is a sum of channel contributions. Slice it without changing routing.
-    views = {k: v.weight[:, :width] if k == "down" else v.weight[:width] for k, v in layers.items()}
+    projections = {k: v.weight.detach() for k, v in layers.items()}
     target = dict(encoding="BF16", container="safetensors", profile="split-swiglu",
                   inner=width, hidden=cfg["hidden_size"])
-    original = {k+".weight": bf_encode(v.detach().numpy()) for k, v in views.items()}
 
     def tokenize(texts):
         batch = tokenizer(texts, padding=True, return_tensors="pt", add_special_tokens=False,
@@ -110,12 +128,20 @@ def run(folder, donor, cases, *, layer=12, count=128, offset=0, threads=3):
                 "Prompt outside trial budget")
         return batch
 
-    def measure():
-        margins = []
+    def measure(control=None):
+        margins, distributions, distances = [], [], []
+        changed = 0
         for i in range(start, len(prompts), 8):
             batch = tokenize(prompts[i:i+8])
             logits = model(**batch, use_cache=False, logits_to_keep=1).logits[:, -1]
             require(torch.isfinite(logits).all().item(), "Non-finite logits")
+            probs = torch.softmax(logits, dim=-1)
+            if control is None:
+                distributions.append(probs)
+            else:
+                ref = control["distributions"][(i-start)//8]
+                distances.extend((.5 * torch.abs(probs-ref).sum(dim=-1)).tolist())
+                changed += int((probs.argmax(-1) != ref.argmax(-1)).sum())
             margins.extend((logits[:, ab[1][0]]-logits[:, ab[0][0]]).tolist())
         batch = tokenize(["Question: "+q+"\nAnswer:" for q in questions])
         result = model.generate(**batch, do_sample=False, num_beams=1, max_new_tokens=12,
@@ -125,7 +151,8 @@ def run(folder, donor, cases, *, layer=12, count=128, offset=0, threads=3):
             if tokenizer.eos_token_id in row:
                 row = row[:row.index(tokenizer.eos_token_id)]
             generated.append(row)
-        return dict(margins=np.asarray(margins), generated=generated,
+        return dict(margins=np.asarray(margins), generated=generated, distributions=distributions,
+                    distances=distances, topChanges=changed,
                     empty=sum(not row for row in generated),
                     loops=sum(len(row) >= 6 and len(set(row[-6:])) == 1 for row in generated))
 
@@ -145,23 +172,42 @@ def run(folder, donor, cases, *, layer=12, count=128, offset=0, threads=3):
         x = rows[np.linspace(0, len(rows), min(4096, len(rows)), endpoint=False, dtype=int)]
         # No validation prompt enters fitting. train() needs a trailing diagnostic slice.
         split = len(x)*4//5
-        receiver, base, teacher, student, *_ = train(src, raw, target, original, x, split)
-        packed, attempts = stabilize(target, original, receiver, student, teacher, x, base,
-                                     split, np.ones(split, bool), search=True)
-        require(packed is not None and packed != original, "No eligible training blend")
-        winner = next(a for a in attempts if a["selected"])
+        energy = channel_energy({k: v.numpy() for k, v in projections.items()}, x[:split])
+
+        def fit_slice(indices):
+            original = {k+".weight": bf_encode(v.numpy()) for k, v in slice_weights(projections, indices).items()}
+            receiver, base, teacher, student, *_ = train(src, raw, target, original, x, split)
+            packed, attempts = stabilize(target, original, receiver, student, teacher, x, base,
+                                         split, np.ones(split, bool), search=True)
+            require(packed is not None and packed != original, "No eligible training blend")
+            winner = next(a for a in attempts if a["selected"])
+            return packed, winner
+
+        # Freeze both edits before touching test questions. Never pick a winner on test metrics.
+        fixed = torch.arange(width)
+        low = torch.from_numpy(np.sort(np.argsort(energy, kind="stable")[:width]))
+        first = fit_slice(fixed)
+        second = fit_slice(low)
         before = measure()
-        with temporary_edit(views, decode(target, packed)):
-            after = measure()
-        require(all(bf_encode(v.numpy()) == original[k+".weight"] for k, v in views.items()),
-                "Original weights were not restored")
+
+        def assess(indices, fit):
+            packed, winner = fit
+            with temporary_edit(projections, decode(target, packed), indices):
+                after = measure(before)
+            distances = np.clip(after["distances"], 0, 1)
+            return dict(selected=winner, restored=True,
+                        editId=sha(canonical([model_id, layer, indices.tolist(), identity(target, packed)])),
+                        energyShare=float(energy[indices.numpy()].sum()/energy.sum()),
+                        meanTV=float(np.mean(distances)), p95TV=float(np.quantile(distances, .95)),
+                        topChanges=after["topChanges"], **compare(before, after, labels[start:]))
+
+        control = assess(fixed, first)
+        result = assess(low, second)
     return dict(schema="weightlab.full-model-trial/1", modelSha256=model_id, donorId=identity(src, raw),
                 modelType=cfg["model_type"], layers=len(model.model.layers), donor=src.get("repo"),
                 datasetSha256=sha(cases.read_bytes()), offset=offset, calibration=count//2, trainRows=split,
-                layer=layer, width=width, selected=winner, restored=True, modelScore=None,
-                editId=sha(canonical([model_id, layer, identity(target, packed)])),
-                scope="Dense BF16 channel trial. No MoE router. Continuations are ungraded.",
-                **compare(before, after, labels[start:]))
+                layer=layer, width=width, modelScore=None, placement="low-energy", fixedControl=control,
+                scope="Dense BF16 channel trial. No MoE router. Continuations are ungraded.", **result)
 
 
 def main():

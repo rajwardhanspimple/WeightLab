@@ -30,6 +30,20 @@ class ExpertZero(unittest.TestCase):
             omission[:, i] = 0
             self.assertEqual(np.any(resize(omission, 17) != resize(x, 17), axis=0).sum(), 1)
 
+    def test_teacher_keeps_training_products_independent_of_holdout_length(self):
+        from unittest.mock import patch
+        from weightlab_translation import zero_training
+
+        gate, up, down = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
+        weights = dict(gate=gate, up=up, down=down.T)
+        desc = dict(profile="split-swiglu", hidden=64)
+        with patch.object(zero_training, "activate", wraps=zero_training.activate) as activate:
+            channels, ref = zero_training.reference(desc, {}, weights, gate, up, 48, 16)
+            self.assertEqual([len(c.args[0]) for c in activate.call_args_list], [48, 16])
+        other, shorter = zero_training.reference(desc, {}, weights, gate[:-1], up[:-1], 48, 16)
+        np.testing.assert_array_equal(channels, other)
+        np.testing.assert_array_equal(ref[:48], shorter[:48])
+
     def test_training_scale_excludes_holdout(self):
         a, b, c = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
         split = 48
@@ -155,3 +169,37 @@ class ChannelMix(unittest.TestCase):
             return np.sum((rows-E2M1[codes]*E4M3[scale, None])**2, axis=1, dtype=np.float64)
         self.assertTrue((error(scales, best) <= error(center, q)).all())
         self.assertLess(error(scales, best).sum(), error(center, q).sum())
+
+    def test_cached_front_reassembles_the_same_native_expert(self):
+        from weightlab_translation.quant import bf_encode, decode, encode
+        gate, up, down = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
+        desc = dict(profile="split-swiglu", encoding="BF16", inner=len(up), hidden=64)
+        weights = dict(gate=gate, up=up, down=down.T)
+        original = {k+".weight": bf_encode(v) for k, v in weights.items()}
+        weights = dict(gate=up, up=gate, down=gate.T)
+        front = encode(desc, original, weights, roles=("gate", "up"))
+        self.assertEqual(set(decode(desc, front, roles=("gate", "up"))), {"gate", "up"})
+        self.assertEqual(encode(desc, front, weights, roles=("down",)), encode(desc, original, weights))
+        self.assertEqual(front["down.weight"], original["down.weight"])
+
+    def test_scattered_edit_rolls_back_after_interrupted_inference(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("Install the facts extra for the native tensor check")
+        from weightlab_translation.full_model import temporary_edit, slice_weights
+        g, u, d = np.split(bf_decode(excerpt()).reshape(-1, 64), 3)
+        tensors = {k: torch.tensor(v) for k, v in dict(gate=g, up=u, down=d.T).items()}
+        original = {k: v.clone() for k, v in tensors.items()}
+        indices = torch.tensor([3, 7, 19])
+        edit = {k: v.numpy() for k, v in slice_weights(tensors, indices.flip(0)).items()}
+        with self.assertRaisesRegex(RuntimeError, "interrupted"):
+            with temporary_edit(tensors, edit, indices):
+                for k, v in slice_weights(tensors, indices).items():
+                    np.testing.assert_array_equal(v.numpy(), edit[k])
+                raise RuntimeError("interrupted")
+        for k in tensors:
+            self.assertTrue(torch.equal(tensors[k], original[k]))
+        with self.assertRaisesRegex(ValueError, "Invalid channels"):
+            with temporary_edit(tensors, edit, torch.tensor([3, 3, 7])):
+                self.fail()
