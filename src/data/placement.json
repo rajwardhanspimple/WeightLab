@@ -1,0 +1,139 @@
+{
+    "after": {
+        "brier": 0.35256395318156175,
+        "choseB": 27,
+        "confidentErrors": 14,
+        "correct": 31,
+        "count": 64,
+        "meanConfidence": 0.7795184164347777
+    },
+    "before": {
+        "brier": 0.3475355191916821,
+        "choseB": 28,
+        "confidentErrors": 14,
+        "correct": 30,
+        "count": 64,
+        "meanConfidence": 0.7800955666934417
+    },
+    "blocks": [
+        "higher probability error"
+    ],
+    "broken": 0,
+    "calibration": 64,
+    "changed": 2,
+    "datasetSha256": "c90d853454fd48c676accb33e16923ac438dbb6fb37ecc7c6a70e33c9e556e87",
+    "donor": "allenai/OLMoE-1B-7B-0924",
+    "donorId": "70f6d18c6daebbd0aba0dba433f74258cf9108ed5d337adebff5dc36b36c8f09",
+    "editId": "d79d36f3d393954ef30d4edd07389da4ba66b239a26484be753d8c420cc54c63",
+    "energyShare": 0.02687716758998878,
+    "fixed": 1,
+    "fixedControl": {
+        "after": {
+            "brier": 0.35267110899536985,
+            "choseB": 27,
+            "confidentErrors": 14,
+            "correct": 31,
+            "count": 64,
+            "meanConfidence": 0.779849535797565
+        },
+        "before": {
+            "brier": 0.3475355191916821,
+            "choseB": 28,
+            "confidentErrors": 14,
+            "correct": 30,
+            "count": 64,
+            "meanConfidence": 0.7800955666934417
+        },
+        "blocks": [
+            "higher probability error"
+        ],
+        "broken": 0,
+        "changed": 3,
+        "editId": "68ff73b7f50cbbb20929a80efd8208c3be082fd6323f09d3393a0576af918236",
+        "energyShare": 0.09517084885168504,
+        "fixed": 1,
+        "generationStats": [
+            {
+                "digest": "165f503c87fce33e6d61a1724ce96b633b3756906f0ea656e794299f1a6c116f",
+                "empty": 0,
+                "loops": 0
+            },
+            {
+                "digest": "16a629606dbbca2149c88f5e893aede4504c4e667287df3cbc289d73a053ae82",
+                "empty": 0,
+                "loops": 0
+            }
+        ],
+        "generations": 12,
+        "meanAbsMarginChange": 0.12198188900947571,
+        "meanTV": 0.01747976378783278,
+        "p95TV": 0.04516990948468446,
+        "restored": true,
+        "selected": {
+            "allTrainingError": 0.9122960546112113,
+            "blend": 0.125,
+            "blocks": [],
+            "channels": 64,
+            "correction": 1.0,
+            "cosine": 0.8276900053024292,
+            "donorShare": 0.4385223388671875,
+            "gain": 1.1116299808779235,
+            "peakRatio": 0.6438758373260498,
+            "previousTrainingError": 0.9191433350369428,
+            "relativeDrift": 0.5679930692912735,
+            "rmsRatio": 0.740015060229897,
+            "selected": true,
+            "trainingError": 0.9122960546112113
+        },
+        "topChanges": 1
+    },
+    "generationStats": [
+        {
+            "digest": "165f503c87fce33e6d61a1724ce96b633b3756906f0ea656e794299f1a6c116f",
+            "empty": 0,
+            "loops": 0
+        },
+        {
+            "digest": "8991c16bd372dae7a26ecdcd7532e5541346f3040495b43b17ab79d2e21506e7",
+            "empty": 0,
+            "loops": 0
+        }
+    ],
+    "generations": 12,
+    "layer": 12,
+    "layers": 24,
+    "meanAbsMarginChange": 0.06574937701225281,
+    "meanTV": 0.010859385383923836,
+    "modelScore": null,
+    "modelSha256": "88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342",
+    "modelType": "qwen2",
+    "offset": 256,
+    "p95TV": 0.028375000879168496,
+    "placement": "low-energy",
+    "restored": true,
+    "schema": "weightlab.full-model-trial/1",
+    "scope": "Dense BF16 channel trial. No MoE router. Continuations are ungraded.",
+    "selected": {
+        "blend": 0.125,
+        "blocks": [],
+        "correction": 1.4683632782978455,
+        "cosine": 0.8172171115875244,
+        "donorShare": 0.45,
+        "gain": 1.3533014426360777,
+        "peakRatio": 0.637546718120575,
+        "refinement": {
+            "after": 0.40722480546194956,
+            "before": 0.6100801903146521,
+            "changedRows": 896,
+            "fit": 1832,
+            "selection": 458
+        },
+        "relativeDrift": 0.5780023612598426,
+        "rmsRatio": 0.7732795863542713,
+        "selected": true,
+        "trainingError": 0.936617692816462
+    },
+    "topChanges": 1,
+    "trainRows": 2290,
+    "width": 512
+}
