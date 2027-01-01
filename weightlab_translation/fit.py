@@ -24,7 +24,9 @@ def match(x, reference):
 def reduce_width(x, width):
     """Normalized disjoint pooling, a geometry-only initialization, not a learned basis."""
     n = x.shape[1]
-    require(width <= n, "Widening a donor requires a separate expansion profile")
+    if width > n:
+        counts = np.diff(np.arange(n+1)*width//n)
+        return np.repeat(x/np.sqrt(counts.astype(np.float32)), counts, axis=1)
     starts = np.arange(width)*n//width
     sizes = np.diff(np.r_[starts, n])
     return np.add.reduceat(x, starts, axis=1) / np.sqrt(sizes.astype(np.float32))
@@ -95,7 +97,15 @@ def geometry(desc, raw, weights, width, paired):
 
 
 def compress(matrices, width, importance, learn):
-    require(width <= len(matrices[0]), "The donor has fewer channels than the target")
+    n = len(matrices[0])
+    if width > n:
+        # Duplicate whole coupled neurons, splitting each output column across
+        # its copies. The summed SwiGLU response is unchanged before scaling.
+        counts = np.full(n, width//n)
+        counts[np.argsort(-importance, kind="stable")[:width % n]] += 1
+        g, u, down = matrices
+        return [np.repeat(v, counts, axis=0) for v in
+                (g, u, down/counts.astype(np.float32)[:, None])]
     if not learn:
         # Always keep gate/up rows and the same down columns together.
         take = np.argsort(-importance, kind="stable")[:width]
@@ -123,11 +133,27 @@ def train_student(x, targets, start, target, original, steps=32, *, batch_size=6
         q = decode(target, encode(target, original, weights, search=False))
         g, u = z @ q["gate"].T, z @ q["up"].T
         sig = 1/(1+np.exp(-np.clip(g, -60, 60)))
-        mixed = g*sig*u
+        if target["profile"] in ("inkling", "kimi"):
+            left, right = np.tanh(g/4), np.tanh(u/25)
+            gate, value = 4*left*sig, 25*right
+            dg = sig*(1-left*left)+gate*(1-sig)
+            du = 1-right*right
+        elif target["profile"] == "deepseek":
+            clipped = np.minimum(g, 10)
+            sig = 1/(1+np.exp(-np.clip(clipped,-60,60)))
+            gate, value = clipped*sig, np.clip(u, -10, 10)
+            dg = sig*(1+clipped*(1-sig))*(g<10)
+            du = np.abs(u)<10
+        else:
+            gate, value = g*sig, u
+        mixed = gate*value
         residual = mixed @ q["down"].T-targets[batch]
         grad = residual @ q["down"]
-        gradients = dict(down=residual.T @ mixed, up=(grad*g*sig).T @ z,
-                         gate=(grad*u*sig*(1+g*(1-sig))).T @ z)
+        gradients = dict(down=residual.T @ mixed)
+        if target["profile"] in ("inkling", "kimi", "deepseek"):
+            gradients.update(up=(grad*gate*du).T @ z, gate=(grad*value*dg).T @ z)
+        else:
+            gradients.update(up=(grad*g*sig).T @ z, gate=(grad*u*sig*(1+g*(1-sig))).T @ z)
         for key in ROLES:
             m = momentum[key]
             m *= .85
@@ -150,7 +176,7 @@ def fit(source, raw, target, original, method, traces=None):
         activations, responses = teacher(source, donor, raw, a, context)
         wanted = responses @ paired[1]
         # Use only the training partition to calibrate target contribution scale.
-        base = features(b, receiver, "qwen") @ receiver["down"].T
+        base = features(b, receiver, target["profile"]) @ receiver["down"].T
         wanted *= rms(base[:split])/max(rms(wanted[:split]), 1e-12)
         importance = np.linalg.norm(activations[:split], axis=0)*np.linalg.norm(donor["down"], axis=0)
         report.update(calibrated=True, trainRows=split, holdoutRows=len(b)-split)
@@ -162,7 +188,7 @@ def fit(source, raw, target, original, method, traces=None):
     weights = {k: match(w, receiver[k]) for k, w in zip(ROLES, (g, u, d.T))}
     if traces is not None:
         x, y = b[:split], wanted[:split]
-        basis = features(x, weights, "qwen")
+        basis = features(x, weights, target["profile"])
         weights["down"] += ridge(basis, y-basis @ weights["down"].T).T
         if method == "learn":
             weights = train_student(x, y, weights, target, original)
@@ -183,7 +209,7 @@ def fit(source, raw, target, original, method, traces=None):
                                          packingRelativeL2=relative(v, weights[k]),
                                          before=histogram(receiver[k]), after=histogram(v))
     if traces is not None:
-        predicted = features(b[split:], actual, "qwen") @ actual["down"].T
+        predicted = features(b[split:], actual, target["profile"]) @ actual["down"].T
         error = relative(predicted, wanted[split:])
         baseline = relative(base[split:], wanted[split:])
         report.update(fidelity="held-out mapped expert outputs", relativeL2=error,
