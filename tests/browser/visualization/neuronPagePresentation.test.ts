@@ -78,8 +78,8 @@ test('stored-axis navigation describes selecting first, then focusing, not runti
   // not executed by SSR. These source checks guard the presentation wiring,
   // not an interactive screen-reader, keyboard, or WebGL test.
   const source = readFileSync(new URL('../../../src/components/spatial/Scene3DNeurons.tsx', import.meta.url), 'utf8');
-  assert.match(source, /activateLabel=\{selectedNode \? 'Focus' : 'Select'\}/);
-  assert.match(source, /itemNoun="axis"/);
+  assert.match(source, /activateLabel:\s*selectedNode \? 'Focus' : 'Select'/);
+  assert.match(source, /itemNoun:\s*'axis'/);
   assert.match(source, /pickPeakNeuron\(\);\s*return 'Selected stored axis';/);
   assert.doesNotMatch(source, /Selected peak activation neuron/);
 });

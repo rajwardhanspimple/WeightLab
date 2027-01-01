@@ -67,17 +67,8 @@ const ExportVerifyModal = lazy(() =>
   import('./components/editing/ExportVerifyModal').then((m) => ({ default: m.ExportVerifyModal })),
 );
 const BinaryStack = lazy(() => import('./components/inspection/BinaryStack'));
-const Scene3DModel = lazy(() =>
-  import('./components/spatial/Scene3DModel').then((m) => ({ default: m.Scene3DModel })),
-);
-const Scene3DNeurons = lazy(() =>
-  import('./components/spatial/Scene3DNeurons').then((m) => ({ default: m.Scene3DNeurons })),
-);
-const Scene3DHeightmap = lazy(() =>
-  import('./components/spatial/Scene3DHeightmap').then((m) => ({ default: m.Scene3DHeightmap })),
-);
-const Scene3DTensorEditor = lazy(() =>
-  import('./components/spatial/Scene3DTensorEditor').then((m) => ({ default: m.Scene3DTensorEditor })),
+const PersistentWebGLStage = lazy(() =>
+  import('./components/spatial/PersistentWebGLStage').then((m) => ({ default: m.PersistentWebGLStage })),
 );
 const ArchitectureGraph = lazy(() =>
   import('./components/inspection/ArchitectureGraph').then((m) => ({ default: m.ArchitectureGraph })),
@@ -106,6 +97,13 @@ function AppShell() {
   const { isHighContrast, toggleContrastMode } = useContrastMode();
   const [exportOpen, setExportOpen] = useState(false);
   const [editing3DTensorName, setEditing3DTensorName] = useState<string | null>(null);
+  const [hasActivated3DStage, setHasActivated3DStage] = useState(false);
+  const [last3DLens, setLast3DLens] = useState<'3d-model' | '3d-neurons' | '3d-heightmap'>('3d-model');
+  const [binaryLaunchContext, setBinaryLaunchContext] = useState<{
+    isolate: boolean;
+    returnLens: '3d-model' | '3d-neurons' | '3d-heightmap';
+    returnEditingTensor: string | null;
+  } | null>(null);
   const [gradientLearningRate, setGradientLearningRate] = useState<number>(0.05);
   const [dismissedWarningModelId, setDismissedWarningModelId] = useState<string | null>(null);
   const missingShardsInputRef = useRef<HTMLInputElement>(null);
@@ -160,7 +158,6 @@ function AppShell() {
     setSelectedRegion,
     blastRadiusCoords,
     setBlastRadiusCoords,
-    heightSource,
     setHeightSource,
     modifiedTensorNames,
     hasUnsavedEdits,
@@ -173,7 +170,6 @@ function AppShell() {
     journal,
     redoStack,
     hasAnyNonFinite,
-    hydrationRevision,
     hydratingTensorName,
     windowedTensors,
     gradModel,
@@ -181,14 +177,11 @@ function AppShell() {
     compareModel,
     getBaseRawBytes,
     getResolvedFloats,
-    getResolvedRawBytes,
     getResolvedDtype,
     getGradientFloats,
     getCompareFloats,
     flipScalarBit,
     editBlockField,
-    patchRawTensorByte,
-    flipRawTensorBit,
     editSingleCellFloat,
     runBulkTransform,
     promoteTensorPrecision,
@@ -231,8 +224,19 @@ function AppShell() {
   useEffect(()=>{if(readOnlyLocalMoE)setExportOpen(false);},[readOnlyLocalMoE]);
   const activeGradFloats = activeTensor ? getGradientFloats(activeTensor.name) : null;
 
+  const is3DLens =
+    studioLens === '3d-model' || studioLens === '3d-neurons' || studioLens === '3d-heightmap';
+
+  useEffect(() => {
+    if (is3DLens) {
+      setHasActivated3DStage(true);
+      setLast3DLens(studioLens);
+    }
+  }, [is3DLens, studioLens]);
+
   useEffect(() => {
     setEditing3DTensorName(null);
+    setBinaryLaunchContext(null);
   }, [model?.id]);
 
   const compactDrawerOpen = advanced && workspaceTab === 'studio' && compactStudio && !canvasFocus && compactPanel !== null;
@@ -582,7 +586,11 @@ function AppShell() {
                       idPrefix={lensTabs.idPrefix}
                       ariaLabel="Studio visualization lenses"
                       activeId={studioLens}
-                      onChange={(lens) => { setCompactPanel(null); setStudioLens(lens); }}
+                      onChange={(lens) => {
+                        setCompactPanel(null);
+                        setBinaryLaunchContext(null);
+                        setStudioLens(lens);
+                      }}
                       className="flex items-center gap-1 overflow-x-auto no-scrollbar"
                       items={LENSES.map((lens) => {
                         const Icon = lens.icon;
@@ -716,85 +724,50 @@ function AppShell() {
                         </div>
                       }
                     >
-                      {studioLens === 'binary' && (
-                        <BinaryStack key={model.id} store={store} />
-                      )}
-                      {studioLens === '3d-model' &&
-                        (editing3DTensorName && activeTensor ? (
-                          <Scene3DTensorEditor
-                            tensor={activeTensor}
-                            resolvedDtype={getResolvedDtype(activeTensor.name)}
-                            rawBytes={getResolvedRawBytes(activeTensor.name)}
-                            baseRawBytes={getBaseRawBytes(activeTensor.name)}
-                            floats={activeFloats}
-                            selectedCell={selectedCell}
-                            selectedOuterIndex={selectedRegion.outerIndex}
-                            isReadOnly={model.isReadOnly}
-                            editRevision={journal.length + hydrationRevision}
-                            onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
-                            onFlipRawBit={flipRawTensorBit}
-                            onPatchRawByte={patchRawTensorByte}
-                            onEditSingleCellFloat={editSingleCellFloat}
-                            onBackToFullModel={() => setEditing3DTensorName(null)}
-                          />
-                        ) : (
-                          <Scene3DModel
-                            model={model}
-                            selectedTensorName={selectedTensorName}
-                            modifiedTensorNames={modifiedTensorNames}
-                            colormap={colormap}
-                            selectedCell={selectedCell}
-                            blastRadiusCoords={blastRadiusCoords}
-                            editRevision={journal.length + hydrationRevision}
-                            getResolvedRawBytes={getResolvedRawBytes}
-                            getResolvedFloats={getResolvedFloats}
-                            getResolvedDtype={promotedDtypes.size?getResolvedDtype:undefined}
-                            onSelectTensor={selectTensor}
-                            onOpenTensor3DEditor={(name) => {
-                              if(name!==selectedTensorName)selectTensor(name);
-                              setEditing3DTensorName(name);
-                            }}
-                            onDrillToHeightmap={(name) => {
-                              selectTensor(name);
-                              setStudioLens('3d-heightmap');
-                            }}
-                          />
-                        ))}
-
-                      {studioLens === '3d-neurons' && (
-                        <Scene3DNeurons
-                          model={model}
-                          selectedTensorName={selectedTensorName}
-                          modifiedTensorNames={modifiedTensorNames}
-                          colormap={colormap}
-                          editRevision={journal.length + hydrationRevision}
-                          getResolvedFloats={getResolvedFloats}
-                          getResolvedRawBytes={getResolvedRawBytes}
-                          getResolvedDtype={getResolvedDtype}
-                          selectedOuterIndex={selectedRegion.outerIndex}
-                          onSelectTensor={selectTensor}
-                          onSelectCell={(row,col,outerIndex)=>{setSelectedRegion(prev=>({...prev,outerIndex}));setSelectedCell({row,col});}}
-                          onOpenTensor3DEditor={(name) => {
-                            if(name!==selectedTensorName)selectTensor(name);
-                            setEditing3DTensorName(name);
-                            setStudioLens('3d-model');
+                      {(hasActivated3DStage || is3DLens) && (
+                        <PersistentWebGLStage
+                          visible={is3DLens}
+                          activeLens={is3DLens ? studioLens : last3DLens}
+                          store={store}
+                          activeGradFloats={activeGradFloats}
+                          gradientLearningRate={gradientLearningRate}
+                          editing3DTensorName={editing3DTensorName}
+                          onSetEditing3DTensorName={setEditing3DTensorName}
+                          onSwitchStudioLens={(lens) => {
+                            setBinaryLaunchContext(null);
+                            setStudioLens(lens);
+                          }}
+                          onOpenBinaryStack={(isolate) => {
+                            setBinaryLaunchContext({
+                              isolate,
+                              returnLens: is3DLens ? studioLens : last3DLens,
+                              returnEditingTensor: editing3DTensorName,
+                            });
+                            setStudioLens('binary');
                           }}
                         />
                       )}
 
-                      {studioLens === '3d-heightmap' && activeTensor && (
-                        <Scene3DHeightmap
-                          tensor={activeTensor}
-                          values={activeFloats}
-                          gradValues={activeGradFloats}
-                          heightSource={heightSource}
-                          outerIndex={selectedRegion.outerIndex}
-                          learningRate={gradientLearningRate}
-                          onChangeHeightSource={setHeightSource}
-                          colormap={colormap}
-                          selectedCell={selectedCell}
-                          blastRadiusCoords={blastRadiusCoords}
-                          onSelectCell={(row, col) => setSelectedCell({ row, col })}
+                      {studioLens === 'binary' && (
+                        <BinaryStack
+                          key={model.id}
+                          store={store}
+                          initialIsolated={binaryLaunchContext?.isolate}
+                          returnTo3DLabel={binaryLaunchContext ? 'Return to 3D' : '3D Stage'}
+                          onOpenIn3D={(openBitEditor) => {
+                            const targetLens = openBitEditor
+                              ? '3d-model'
+                              : (binaryLaunchContext?.returnLens ?? last3DLens);
+                            if (openBitEditor && activeTensor) {
+                              setEditing3DTensorName(activeTensor.name);
+                            } else if (binaryLaunchContext?.returnEditingTensor) {
+                              setEditing3DTensorName(binaryLaunchContext.returnEditingTensor);
+                            } else {
+                              setEditing3DTensorName(null);
+                            }
+                            setBinaryLaunchContext(null);
+                            setStudioLens(targetLens);
+                          }}
                         />
                       )}
 

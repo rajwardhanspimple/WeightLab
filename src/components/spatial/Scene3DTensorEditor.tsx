@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   ArrowLeft,
   Binary,
@@ -25,13 +24,17 @@ import {
 import { TensorRecord } from '../../core/types';
 import {
   createBoxEdgesGeometry,
-  createInstancedPlaneGeometry,
   disposeGroupChildren,
-  disposeObject3D,
-  probeSoftwareWebGL,
 } from '../../core/visualization/threeDispose';
-import { Accessible3DViewport } from './Accessible3DViewport';
-import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
+import {
+  createGlyphAtlasTexture,
+  createInstancedGlyphMesh,
+  createStageLabelSprite,
+  disposeObject3D,
+  removeAndDispose,
+  setRaycasterFromPointer,
+  useWebGLStage,
+} from './webglStageContext';
 
 interface Scene3DTensorEditorProps {
   tensor: TensorRecord;
@@ -41,57 +44,21 @@ interface Scene3DTensorEditorProps {
   floats: Float32Array;
   selectedCell: { row: number; col: number };
   selectedOuterIndex:number;
+  selectedByteOffset?: number | null;
+  selectedBitIndex?: number;
   isReadOnly: boolean;
   editRevision: number;
   onSelectCell: (row: number, col: number, outerIndex:number) => void;
+  onSyncByteBit?: (byteIndex: number, bitIndex: number) => void;
   onFlipRawBit: (tensorName: string, byteIndex: number, bitIndexFromMsb: number) => void;
   onPatchRawByte: (tensorName: string, byteIndex: number, newByteValue: number) => void;
   onEditSingleCellFloat: (row: number, col: number, newValue: number) => void;
   onBackToFullModel: () => void;
-}
-
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
+  onOpenBinaryStack?: () => void;
 }
 
 function createEditorGlyphAtlas(maxAnisotropy: number): THREE.CanvasTexture {
-  const cellW = 102;
-  const cellH = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = cellW * GLYPH_ATLAS_COUNT;
-  canvas.height = cellH;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 90px ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
-    ctx.shadowBlur = 4;
-    for (let i = 0; i < GLYPH_ATLAS_COUNT; i++) {
-      const ch = GLYPH_ATLAS_CHARS[i];
-      if (ch === ' ') continue;
-      ctx.fillText(ch, i * cellW + cellW * 0.5, cellH * 0.52);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
+  return createGlyphAtlasTexture(GLYPH_ATLAS_CHARS, maxAnisotropy, 4);
 }
 
 function createEditorLabelSprite(
@@ -101,84 +68,29 @@ function createEditorLabelSprite(
   maxAnisotropy: number,
   centered = true,
 ): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 108;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = centered ? 'center' : 'left';
-    ctx.textBaseline = 'middle';
-    const x = centered ? canvas.width * 0.5 : 14;
-    ctx.font = '700 28px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    ctx.fillStyle = isHighlight ? '#22D3EE' : '#94A3B8';
-    ctx.fillText(title, x, 34, canvas.width - 28);
-
-    ctx.font = '500 21px ui-monospace, "JetBrains Mono", Consolas, monospace';
-    const mutedTextColor =
-      (typeof document !== 'undefined'
-        ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
-        : '') || '#94A3B8';
-    ctx.fillStyle = isHighlight ? '#CBD5E1' : mutedTextColor;
-    ctx.fillText(subtitle, x, 72, canvas.width - 28);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.needsUpdate = true;
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
+  const mutedTextColor =
+    (typeof document !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--color-text-muted').trim()
+      : '') || '#94A3B8';
+  return createStageLabelSprite({
+    title,
+    subtitle,
+    isHighlight,
+    maxAnisotropy,
+    height: 108,
+    centered,
+    subtitleColor: mutedTextColor,
+    titleSize: 28,
+    subtitleSize: 21,
+    scale: [8.8, 1.25],
   });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(8.8, 1.25, 1);
-  return sprite;
 }
 
-const EDITOR_VERTEX_SHADER = /* glsl */ `
-  attribute vec3 aPos;
-  attribute vec2 aScaleChar;
-  attribute vec3 aColor;
-
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  uniform float uGlyphCount;
-
-  void main() {
-    vUv = vec2((uv.x + aScaleChar.y) / uGlyphCount, uv.y);
-    vColor = aColor;
-
-    vec4 mvCenter = modelViewMatrix * vec4(aPos, 1.0);
-    float s = aScaleChar.x;
-    mvCenter.xy += position.xy * vec2(s, s * 1.24);
-    vDepth = -mvCenter.z;
-    gl_Position = projectionMatrix * mvCenter;
-  }
-`;
-
-const EDITOR_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uAtlas;
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  void main() {
-    vec4 tex = texture2D(uAtlas, vUv);
-    if (tex.a < 0.24) discard;
-
-    float fogFactor = clamp((vDepth - 14.0) / 48.0, 0.0, 0.45);
-    vec3 bg = vec3(0.027, 0.035, 0.055);
-    vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
-    gl_FragColor = vec4(col, tex.a);
-  }
-`;
+// Shared GPU billboard shaders imported from webglStageContext.
 
 export const Scene3DTensorEditor:React.FC<Scene3DTensorEditorProps>=(props)=>{
  const {tensor,resolvedDtype,selectedCell,selectedOuterIndex,rawBytes}=props;const byte=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);
- if(byte===null||tensor.wmapTile)return <div data-testid="scene-3d-tensor-editor-unavailable" className="w-full h-full flex items-center justify-center bg-[#07090E] p-5 text-[#CBD5E1] font-mono"><div className="max-w-md space-y-3"><div className="text-sm text-[#F8FAFC]">Selected physical coordinate unavailable</div><p className="text-xs break-all">{tensor.name} · outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}]</p><p className="text-xs">{rawBytes.length.toLocaleString()} own loaded bytes / {tensor.byteLength.toLocaleString()} original declared bytes. No complete own block; no byte or neighboring coordinate is selected. Choose an available explicit cell or load the original source.</p><button type="button" onClick={props.onBackToFullModel} className="bg-[#141B29] border border-[#06B6D4] rounded px-3 py-2 text-xs text-[#22D3EE]">Back to 3D Model</button></div></div>;
+ if(byte===null||tensor.wmapTile)return <div data-testid="scene-3d-tensor-editor-unavailable" className="absolute inset-0 z-20 flex items-center justify-center bg-[#07090E]/95 p-5 text-[#CBD5E1] font-mono"><div className="max-w-md space-y-3"><div className="text-sm text-[#F8FAFC]">Selected physical coordinate unavailable</div><p className="text-xs break-all">{tensor.name} · outer {selectedOuterIndex} · [{selectedCell.row},{selectedCell.col}]</p><p className="text-xs">{rawBytes.length.toLocaleString()} own loaded bytes / {tensor.byteLength.toLocaleString()} original declared bytes. No complete own block; no byte or neighboring coordinate is selected. Choose an available explicit cell or load the original source.</p><button type="button" onClick={props.onBackToFullModel} className="bg-[#141B29] border border-[#06B6D4] rounded px-3 py-2 text-xs text-[#22D3EE]">Back to 3D Model</button></div></div>;
  return <ActualTensorByteEditor key={tensor.name+":"+resolvedDtype} {...props}/>;
 };
 const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
@@ -189,33 +101,40 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   floats,
   selectedCell,
   selectedOuterIndex,
+  selectedByteOffset,
+  selectedBitIndex: externalBitIndex,
   isReadOnly,
   editRevision,
   onSelectCell,
+  onSyncByteBit,
   onFlipRawBit,
   onPatchRawByte,
   onEditSingleCellFloat,
   onBackToFullModel,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const stage = useWebGLStage();
   const [viewMode, setViewMode] = useState<TensorEditorViewMode>('all-binary-hex');
   const [clickMode, setClickMode] = useState<'inspect' | 'flip'>('inspect');
-  const [selectedByteIndex, setSelectedByteIndex] = useState<number>(() =>
-    byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length)!,
-  );
-  const [selectedBitIndex, setSelectedBitIndex] = useState<number>(0);
+  const [selectedByteIndex, setSelectedByteIndex] = useState<number>(() => {
+    if (selectedByteOffset !== null && selectedByteOffset !== undefined && selectedByteOffset >= 0 && selectedByteOffset < rawBytes.length) {
+      return selectedByteOffset;
+    }
+    return byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length)!;
+  });
+  const [selectedBitIndex, setSelectedBitIndex] = useState<number>(externalBitIndex ?? 0);
   const [hexDraft, setHexDraft] = useState<string>('00');
   const [floatDraft, setFloatDraft] = useState<string>('0');
   const [floatError, setFloatError] = useState<string | null>(null);
   const [hoveredInfo, setHoveredInfo] = useState<{ byteIndex: number; bitIndex: number } | null>(null);
-  const [contextLost, setContextLost] = useState(false);
-  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const emittedCell=useRef<string|null>(null);
   const token=`${tensor.name}:${selectedOuterIndex}:${selectedCell.row}:${selectedCell.col}`;
-  useEffect(()=>{if(emittedCell.current===token){emittedCell.current=null;return;}const next=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);if(next!==null){setSelectedByteIndex(next);setSelectedBitIndex(0);}},[token,resolvedDtype,rawBytes.length]);
+  useEffect(()=>{if(emittedCell.current===token){emittedCell.current=null;return;}if(selectedByteOffset!==null&&selectedByteOffset!==undefined&&selectedByteOffset>=0&&selectedByteOffset<rawBytes.length){setSelectedByteIndex(selectedByteOffset);return;}const next=byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length);if(next!==null){setSelectedByteIndex(next);setSelectedBitIndex(0);}},[token,resolvedDtype,rawBytes.length,selectedByteOffset]);
 
   const activeByteIndex=selectedByteIndex>=0&&selectedByteIndex<rawBytes.length?selectedByteIndex:byteIndexForPhysicalCell(tensor,resolvedDtype,selectedCell.row,selectedCell.col,selectedOuterIndex,rawBytes.length)!;
+  useEffect(() => {
+    onSyncByteBit?.(activeByteIndex, selectedBitIndex);
+  }, [activeByteIndex, selectedBitIndex, onSyncByteBit]);
   const byteDesc = useMemo(
     () => describeTensorByte(tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex),
     [tensor, resolvedDtype, rawBytes, baseRawBytes, floats, activeByteIndex, editRevision],
@@ -274,10 +193,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
   onFlipRawBitRef.current = onFlipRawBit;
 
   const sceneApiRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
+    rootGroup: THREE.Group;
     atlasTex: THREE.CanvasTexture;
     glyphMesh: THREE.Mesh | null;
     pickProxyMesh: THREE.InstancedMesh | null;
@@ -290,149 +206,41 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     maxAnisotropy: number;
   } | null>(null);
 
-  // Mount WebGLRenderer ONCE
+  // Attach 3D tensor editor group to shared PersistentWebGLStage
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    if (!stage) return;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07090e);
+    const rootGroup = new THREE.Group();
+    rootGroup.name = 'scene-3d-tensor-editor-group';
+    stage.scene.add(rootGroup);
 
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
-    camera.position.set(7.4, 3.8, 25.8);
-
-    let isSoftwareGl = probeSoftwareWebGL();
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: false,
-      preserveDrawingBuffer: true,
-    });
-    if (!isSoftwareGl && detectSoftwareWebGL(renderer)) {
-      isSoftwareGl = true;
-    }
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    container.appendChild(renderer.domElement);
-    setCanvasElement(renderer.domElement);
-
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    const atlasTex = createEditorGlyphAtlas(maxAnisotropy);
+    const atlasTex = createEditorGlyphAtlas(stage.maxAnisotropy);
 
     const grid = new THREE.GridHelper(32, 32, 0x162033, 0x0c1320);
     grid.position.y = -4.8;
-    scene.add(grid);
+    rootGroup.add(grid);
 
     const frameGroup = new THREE.Group();
-    scene.add(frameGroup);
+    rootGroup.add(frameGroup);
     const labelGroup = new THREE.Group();
-    scene.add(labelGroup);
+    rootGroup.add(labelGroup);
     const cursorGroup = new THREE.Group();
-    scene.add(cursorGroup);
+    rootGroup.add(cursorGroup);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.08;
-    controls.maxDistance = 76;
-    controls.minDistance = 1.4;
-    controls.target.set(-0.3, -0.25, -1.6);
-    controls.update();
-
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 450
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 12);
-        }
-      };
-      setTimeout(poll, 12);
-    };
-
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) requestRender();
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) {
-        pendingRaf = requestAnimationFrame(doRender);
-      }
-    };
-
-    controls.addEventListener('change', requestRender);
+    stage.setSceneFog(null);
+    stage.setCameraConfig({ fov: 40, near: 0.1, far: 220, minDistance: 1.4, maxDistance: 76 });
 
     const setCameraPreset = (preset: 'iso' | 'front' | 'top') => {
       if (preset === 'front') {
-        camera.position.set(-0.2, -0.2, 24.8);
-        controls.target.set(-0.2, -0.25, 0);
+        stage.transitionCamera([-0.2, -0.2, 24.8], [-0.2, -0.25, 0]);
       } else if (preset === 'top') {
-        camera.position.set(0.01, 26, 0.01);
-        controls.target.set(0, 0, -4);
+        stage.transitionCamera([0.01, 26, 0.01], [0, 0, -4]);
       } else {
-        camera.position.set(7.4, 3.8, 25.8);
-        controls.target.set(-0.3, -0.25, -1.6);
+        stage.transitionCamera([7.4, 3.8, 25.8], [-0.3, -0.25, -1.6]);
       }
-      controls.update();
-      requestRender();
     };
+
+    stage.transitionCamera([7.4, 3.8, 25.8], [-0.3, -0.25, -1.6]);
 
     // High-performance 3D bit & byte raycasting
     const raycaster = new THREE.Raycaster();
@@ -441,11 +249,9 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
 
     const raycastBitOrSlice = (clientX: number, clientY: number) => {
       const api = sceneApiRef.current;
-      if (!api) return null;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
+      if (!api || !setRaycasterFromPointer(raycaster, pointer, stage.canvasElement, stage.camera, clientX, clientY)) {
+        return null;
+      }
 
       if (api.pickProxyMesh) {
         const hits = raycaster.intersectObject(api.pickProxyMesh, false);
@@ -464,94 +270,65 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       return null;
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      pointerDownPos = { x: e.clientX, y: e.clientY };
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-      const hit = raycastBitOrSlice(e.clientX, e.clientY);
-      if (!hit) return;
-
-      if (hit.kind === 'slice') {
-        const targetByte=hit.sliceIndex*bytesPerSliceRef.current;if(targetByte>=rawBytesRef.current.length)return;setSelectedByteIndex(targetByte);setSelectedBitIndex(0);const d=describeTensorByte(tensorRef.current,resolvedDtypeRef.current,rawBytesRef.current,undefined,floatsRef.current,targetByte);if(d.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${d.outerIndex}:${d.row}:${d.col}`;onSelectCellRef.current(d.row,d.col,d.outerIndex);}return;
-      }
-
-      const { byteIndex, bitIndex } = hit.box;
-      setSelectedByteIndex(byteIndex);
-      if (bitIndex >= 0) {
-        setSelectedBitIndex(bitIndex);
-      }
-
-      const desc = describeTensorByte(
-        tensorRef.current,
-        resolvedDtypeRef.current,
-        rawBytesRef.current,
-        undefined,
-        floatsRef.current,
-        byteIndex,
-      );
-      if(desc.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${desc.outerIndex}:${desc.row}:${desc.col}`;onSelectCellRef.current(desc.row,desc.col,desc.outerIndex);}
-
-      // Direct 3D bit-flipping when in Flip Bit mode (or Shift+Click)
-      if (!isReadOnlyRef.current && bitIndex >= 0 && (clickModeRef.current === 'flip' || e.shiftKey)) {
-        onFlipRawBitRef.current(tensorRef.current.name, byteIndex, bitIndex);
-      }
-    };
-
     let lastMoveTs = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastMoveTs < 40) return;
-      lastMoveTs = now;
-      const hit = raycastBitOrSlice(e.clientX, e.clientY);
-      if (hit && hit.kind === 'cell') {
-        setHoveredInfo({ byteIndex: hit.box.byteIndex, bitIndex: hit.box.bitIndex });
-        renderer.domElement.style.cursor = clickModeRef.current === 'flip' ? 'crosshair' : 'pointer';
-      } else if (hit && hit.kind === 'slice') {
+    stage.setPointerHandlers({
+      onPointerDown: (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      },
+      onPointerUp: (e) => {
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+        const hit = raycastBitOrSlice(e.clientX, e.clientY);
+        if (!hit) return;
+
+        if (hit.kind === 'slice') {
+          const targetByte=hit.sliceIndex*bytesPerSliceRef.current;if(targetByte>=rawBytesRef.current.length)return;setSelectedByteIndex(targetByte);setSelectedBitIndex(0);const d=describeTensorByte(tensorRef.current,resolvedDtypeRef.current,rawBytesRef.current,undefined,floatsRef.current,targetByte);if(d.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${d.outerIndex}:${d.row}:${d.col}`;onSelectCellRef.current(d.row,d.col,d.outerIndex);}return;
+        }
+
+        const { byteIndex, bitIndex } = hit.box;
+        setSelectedByteIndex(byteIndex);
+        if (bitIndex >= 0) {
+          setSelectedBitIndex(bitIndex);
+        }
+
+        const desc = describeTensorByte(
+          tensorRef.current,
+          resolvedDtypeRef.current,
+          rawBytesRef.current,
+          undefined,
+          floatsRef.current,
+          byteIndex,
+        );
+        if(desc.decodedAvailable){emittedCell.current=`${tensorRef.current.name}:${desc.outerIndex}:${desc.row}:${desc.col}`;onSelectCellRef.current(desc.row,desc.col,desc.outerIndex);}
+
+        // Direct 3D bit-flipping when in Flip Bit mode (or Shift+Click)
+        if (!isReadOnlyRef.current && bitIndex >= 0 && (clickModeRef.current === 'flip' || e.shiftKey)) {
+          onFlipRawBitRef.current(tensorRef.current.name, byteIndex, bitIndex);
+        }
+      },
+      onPointerMove: (e) => {
+        const now = performance.now();
+        if (now - lastMoveTs < 40) return;
+        lastMoveTs = now;
+        const hit = raycastBitOrSlice(e.clientX, e.clientY);
+        if (hit && hit.kind === 'cell') {
+          setHoveredInfo({ byteIndex: hit.box.byteIndex, bitIndex: hit.box.bitIndex });
+          stage.canvasElement.style.cursor = clickModeRef.current === 'flip' ? 'crosshair' : 'pointer';
+        } else if (hit && hit.kind === 'slice') {
+          setHoveredInfo(null);
+          stage.canvasElement.style.cursor = 'pointer';
+        } else {
+          setHoveredInfo(null);
+          stage.canvasElement.style.cursor = 'grab';
+        }
+      },
+      onPointerLeave: () => {
         setHoveredInfo(null);
-        renderer.domElement.style.cursor = 'pointer';
-      } else {
-        setHoveredInfo(null);
-        renderer.domElement.style.cursor = 'grab';
-      }
-    };
-
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setContextLost(true);
-    };
-    const onContextRestored = () => {
-      setContextLost(false);
-      requestRender();
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
-
-    let lastW = width;
-    let lastH = height;
-    const ro = new ResizeObserver(() => {
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
-      if (w === lastW && h === lastH) return;
-      lastW = w;
-      lastH = h;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      requestRender();
+        stage.canvasElement.style.cursor = 'grab';
+      },
     });
-    ro.observe(container);
 
     sceneApiRef.current = {
-      renderer,
-      scene,
-      camera,
-      controls,
+      rootGroup,
       atlasTex,
       glyphMesh: null,
       pickProxyMesh: null,
@@ -559,54 +336,31 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       frameGroup,
       labelGroup,
       cursorGroup,
-      requestRender,
+      requestRender: stage.requestRender,
       setCameraPreset,
-      maxAnisotropy,
+      maxAnisotropy: stage.maxAnisotropy,
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
-      ro.disconnect();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
-      controls.dispose();
+      stage.setPointerHandlers(null);
+      stage.scene.remove(rootGroup);
+      disposeObject3D(rootGroup, { skipTextures: new Set([atlasTex]) });
       atlasTex.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-      setCanvasElement(null);
       sceneApiRef.current = null;
+      stage.requestRender();
     };
-  }, []);
+  }, [stage]);
 
   // Sync 3D binary+hex glyphs, slice frames, pick hitboxes, selection cursor, and labels
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, atlasTex, frameGroup, labelGroup, cursorGroup, requestRender, maxAnisotropy } = api;
+    const { rootGroup: scene, atlasTex, frameGroup, labelGroup, cursorGroup, requestRender, maxAnisotropy } = api;
     const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
-    if (api.glyphMesh) {
-      scene.remove(api.glyphMesh);
-      disposeObject3D(api.glyphMesh, { skipTextures });
-      api.glyphMesh = null;
-    }
-    if (api.pickProxyMesh) {
-      scene.remove(api.pickProxyMesh);
-      disposeObject3D(api.pickProxyMesh, { skipTextures });
-      api.pickProxyMesh = null;
-    }
-    if (api.sliceProxyMesh) {
-      scene.remove(api.sliceProxyMesh);
-      disposeObject3D(api.sliceProxyMesh, { skipTextures });
-      api.sliceProxyMesh = null;
-    }
+    api.glyphMesh = removeAndDispose(scene, api.glyphMesh, { skipTextures });
+    api.pickProxyMesh = removeAndDispose(scene, api.pickProxyMesh, { skipTextures });
+    api.sliceProxyMesh = removeAndDispose(scene, api.sliceProxyMesh, { skipTextures });
     disposeGroupChildren(frameGroup, { skipTextures });
     disposeGroupChildren(cursorGroup, { skipTextures });
     disposeGroupChildren(labelGroup, { skipTextures });
@@ -616,28 +370,17 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
       return;
     }
 
-    // 1. Single zero-matrix-overhead GPU draw call for all 3D binary bits & hex bytecode
-    const instGeo = createInstancedPlaneGeometry();
-    instGeo.instanceCount = sceneData.glyphCount;
-    instGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(sceneData.positions, 3));
-    instGeo.setAttribute('aScaleChar', new THREE.InstancedBufferAttribute(sceneData.scaleChar, 2));
-    instGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(sceneData.colorsU8, 3, true));
-
-    const glyphMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uAtlas: { value: atlasTex },
-        uGlyphCount: { value: GLYPH_ATLAS_COUNT },
-      },
-      vertexShader: EDITOR_VERTEX_SHADER,
-      fragmentShader: EDITOR_FRAGMENT_SHADER,
-      transparent: false,
-      depthWrite: true,
-      depthTest: true,
-      side: THREE.DoubleSide,
+    const glyphMesh = createInstancedGlyphMesh({
+      glyphCount: sceneData.glyphCount,
+      positions: sceneData.positions,
+      scaleChar: sceneData.scaleChar,
+      colorsU8: sceneData.colorsU8,
+      atlasTex,
+      atlasCount: GLYPH_ATLAS_COUNT,
+      fogStart: 14.0,
+      fogRange: 48.0,
+      fogMax: 0.45,
     });
-
-    const glyphMesh = new THREE.Mesh(instGeo, glyphMat);
-    glyphMesh.frustumCulled = false;
     scene.add(glyphMesh);
     api.glyphMesh = glyphMesh;
 
@@ -752,7 +495,7 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     }
 
     requestRender();
-  }, [sceneData]);
+  }, [stage, sceneData]);
 
   const handleApplyHex = (e: React.FormEvent) => {
     e.preventDefault();
@@ -816,56 +559,52 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
     return `View ${viewMode}, slice ${sceneData.activeSliceIndex + 1} of ${sceneData.sliceCount}. Byte #${byteDesc.byteIndex} hex 0x${byteDesc.hex}, bit b${7 - selectedBitIndex}.`;
   }, [viewMode, sceneData.activeSliceIndex, sceneData.sliceCount, byteDesc.byteIndex, byteDesc.hex, selectedBitIndex]);
 
-  const accessibleControls = useAccessibleOrbitControls({
-    canvasElement,
-    getController: () => {
-      const api = sceneApiRef.current;
-      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
-    },
-    label: `3D Tensor Byte Editor viewport for ${tensor.name}`,
-    liveAnnouncement: liveByteAnnouncement,
-    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
-    onStepItem: (delta) => {
-      const total = rawBytesRef.current.length;
-      if (total <= 0) return 'No bytes available';
-      const nextByte = (activeByteIndex + delta + total) % total;
-      setSelectedByteIndex(nextByte);
-      setSelectedBitIndex(0);
-      const nextDesc = describeTensorByte(
-        tensorRef.current,
-        resolvedDtypeRef.current,
-        rawBytesRef.current,
-        baseRawBytes,
-        floatsRef.current,
-        nextByte,
-      );
-      if (nextDesc.decodedAvailable) {
-        emittedCell.current = `${tensorRef.current.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;
-        onSelectCellRef.current(nextDesc.row, nextDesc.col, nextDesc.outerIndex);
-      }
-      return `Selected byte #${nextByte} (0x${nextDesc.hex}, bit b7)`;
-    },
-    onActivateItem: () => {
-      if (isReadOnlyRef.current) {
-        return `Read-only mode: cannot flip bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
-      }
-      onFlipRawBitRef.current(tensorRef.current.name, activeByteIndex, selectedBitIndex);
-      return `Flipped bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
-    },
-  });
+  useEffect(() => {
+    if (!stage) return;
+    stage.setAccessibilityConfig({
+      label: `3D Tensor Byte Editor viewport for ${tensor.name}`,
+      summary: accessibleSummary,
+      liveAnnouncement: liveByteAnnouncement,
+      dataTestId: 'scene-3d-tensor-editor',
+      controlsOffsetClassName: 'bottom-36 right-3',
+      canStepItems: rawBytes.length > 0,
+      canActivateItem: !isReadOnly && rawBytes.length > 0,
+      activateLabel: 'Flip Bit',
+      itemNoun: 'byte',
+      onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+      onStepItem: (delta) => {
+        const total = rawBytesRef.current.length;
+        if (total <= 0) return 'No bytes available';
+        const nextByte = (activeByteIndex + delta + total) % total;
+        setSelectedByteIndex(nextByte);
+        setSelectedBitIndex(0);
+        const nextDesc = describeTensorByte(
+          tensorRef.current,
+          resolvedDtypeRef.current,
+          rawBytesRef.current,
+          baseRawBytes,
+          floatsRef.current,
+          nextByte,
+        );
+        if (nextDesc.decodedAvailable) {
+          emittedCell.current = `${tensorRef.current.name}:${nextDesc.outerIndex}:${nextDesc.row}:${nextDesc.col}`;
+          onSelectCellRef.current(nextDesc.row, nextDesc.col, nextDesc.outerIndex);
+        }
+        return `Selected byte #${nextByte} (0x${nextDesc.hex}, bit b7)`;
+      },
+      onActivateItem: () => {
+        if (isReadOnlyRef.current) {
+          return `Read-only mode: cannot flip bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
+        }
+        onFlipRawBitRef.current(tensorRef.current.name, activeByteIndex, selectedBitIndex);
+        return `Flipped bit b${7 - selectedBitIndex} of byte #${activeByteIndex}`;
+      },
+    });
+  }, [stage, tensor.name, accessibleSummary, liveByteAnnouncement, rawBytes.length, isReadOnly, activeByteIndex, selectedBitIndex, baseRawBytes]);
 
   return (
-    <Accessible3DViewport
-      summary={accessibleSummary}
-      controlsApi={accessibleControls}
-      dataTestId="scene-3d-tensor-editor"
-      controlsOffsetClassName="bottom-36 right-3"
-      canStepItems={rawBytes.length > 0}
-      canActivateItem={!isReadOnly && rawBytes.length > 0}
-      activateLabel="Flip Bit"
-      itemNoun="byte"
-    >
-      <div ref={containerRef} className="w-full h-full" />
+    <>
+      {!stage && <div className="sr-only" data-testid="accessible-3d-summary">{accessibleSummary}</div>}
 
       {/* Unified non-colliding Top HUD Strip */}
       <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2">
@@ -915,12 +654,6 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           )}
         </div>
       </div>
-
-      {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
-          WebGL context lost — awaiting browser restore...
-        </div>
-      )}
 
       {/* Bottom 2-Row Compact 3D Binary & Code Editor Dock */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-2 flex flex-col gap-1.5 max-w-[97%] shadow-xl">
@@ -1128,6 +861,6 @@ const ActualTensorByteEditor: React.FC<Scene3DTensorEditorProps> = ({
           </form>
         </div>
       </div>
-    </Accessible3DViewport>
+    </>
   );
 };

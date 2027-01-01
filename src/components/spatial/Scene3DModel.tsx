@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Binary, ChevronLeft, ChevronRight, Code2, Compass, Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
   Binary3DGlyphSliceBackup,
@@ -23,18 +22,17 @@ import {
   SpatialChunkRange,
   TensorVolumeBox,
 } from '../../core/visualization/binary3DLayout';
+import { computeOrientationPreservingCamera } from '../../core/visualization/cameraTransition';
 import { ColormapName, formatBytes, formatParams } from '../../core/visualization/colormaps';
 import { getCssColorToken } from '../../core/interface/contrastMode';
 import { MODEL_3D_SHAPES, Model3DShape } from '../../core/visualization/shape3D';
+import type { SpatialLevel } from '../../core/visualization/spatialNavigation';
 import {
   createBoxEdgesGeometry,
   disposeGroupChildren,
-  disposeObject3D,
-  probeSoftwareWebGL,
 } from '../../core/visualization/threeDispose';
 import { UnifiedModel } from '../../core/types';
 import { useContrastRevision } from '../../state/useContrastMode';
-import { Accessible3DViewport } from './Accessible3DViewport';
 import {
   createBatchedPlatesAndRims,
   LabelAtlasItem,
@@ -43,7 +41,14 @@ import {
   writeRimColorSlice,
 } from './labelAtlas3D';
 import { ActionButton, ChipButton, IconButton } from '../ui';
-import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
+import {
+  createGlyphAtlasTexture as buildGlyphAtlasTexture,
+  disposeObject3D,
+  GLYPH_BILLBOARD_FRAG,
+  GLYPH_BILLBOARD_VERT,
+  setRaycasterFromPointer,
+  useWebGLStage,
+} from './webglStageContext';
 
 interface Scene3DModelProps {
   model: UnifiedModel;
@@ -53,6 +58,7 @@ interface Scene3DModelProps {
   selectedCell: { row: number; col: number };
   blastRadiusCoords: [number, number][];
   editRevision: number;
+  spatialFocusRequest?: { level: SpatialLevel; seq: number } | null;
   getResolvedRawBytes: (name: string) => Uint8Array;
   getResolvedFloats: (name: string) => Float32Array;
   getResolvedDtype?: (name:string)=>string;
@@ -61,52 +67,12 @@ interface Scene3DModelProps {
   onDrillToHeightmap: (name: string) => void;
 }
 
-function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!ext) return false;
-    const vendor = String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) ?? '').toLowerCase();
-    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '').toLowerCase();
-    return /swiftshader|llvmpipe|software|microsoft basic|mesa offscreen/.test(`${vendor} ${rendererStr}`);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Generates a high-DPI procedural monospace glyph atlas containing
  * GLYPH_ATLAS_CHARS ('0123456789ABCDEF.-+ ') on a transparent background.
  */
 function createGlyphAtlasTexture(maxAnisotropy: number): THREE.CanvasTexture {
-  const cellW = 102;
-  const cellH = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = cellW * GLYPH_ATLAS_COUNT;
-  canvas.height = cellH;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 90px ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
-    ctx.shadowBlur = 5;
-    for (let i = 0; i < GLYPH_ATLAS_COUNT; i++) {
-      const ch = GLYPH_ATLAS_CHARS[i];
-      if (ch === ' ') continue;
-      ctx.fillText(ch, i * cellW + cellW * 0.5, cellH * 0.52);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(8, Math.max(1, maxAnisotropy));
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
+  return buildGlyphAtlasTexture(GLYPH_ATLAS_CHARS, maxAnisotropy, 5);
 }
 
 function getLabelAtlasTheme(): LabelAtlasTheme {
@@ -208,50 +174,7 @@ function getCameraForMode(
   return { pos: [15.8 * s * tallScale, centerY + 8.6 * s * tallScale, 21.6 * s * tallScale], target: [-0.8 * s, centerY + 0.2, 0] };
 }
 
-// Zero-matrix-overhead GPU instanced billboard vertex shader:
-// renders 275,000+ individual 3D text weights in ONE single WebGL draw call!
-const GLYPH_VERTEX_SHADER = /* glsl */ `
-  attribute vec3 aPos;
-  attribute vec2 aScaleChar;
-  attribute vec3 aColor;
-
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  uniform float uGlyphCount;
-
-  void main() {
-    vUv = vec2((uv.x + aScaleChar.y) / uGlyphCount, uv.y);
-    vColor = aColor;
-
-    vec4 mvCenter = modelViewMatrix * vec4(aPos, 1.0);
-    float s = aScaleChar.x;
-    mvCenter.xy += position.xy * vec2(s, s * 1.24);
-    vDepth = -mvCenter.z;
-    gl_Position = projectionMatrix * mvCenter;
-  }
-`;
-
-const GLYPH_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uAtlas;
-  uniform float uFogStart;
-  uniform float uFogRange;
-  varying vec2 vUv;
-  varying vec3 vColor;
-  varying float vDepth;
-
-  void main() {
-    vec4 tex = texture2D(uAtlas, vUv);
-    if (tex.a < 0.24) discard;
-
-    // Gentle spatial depth cue toward obsidian #07090E so layered 3D volumes separate cleanly
-    float fogFactor = clamp((vDepth - uFogStart) / uFogRange, 0.0, 0.34);
-    vec3 bg = vec3(0.027, 0.035, 0.055);
-    vec3 col = mix(vColor * tex.rgb, bg, fogFactor);
-    gl_FragColor = vec4(col, tex.a);
-  }
-`;
+// Shared zero-matrix-overhead GPU instanced billboard shaders imported from webglStageContext.
 
 // High-speed 1-vertex-per-glyph point-sprite shader for 350K-1M+ glyph models (Inkling-2-Mini 2B)
 const GLYPH_POINTS_VERTEX_SHADER = /* glsl */ `
@@ -318,6 +241,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   selectedCell,
   blastRadiusCoords,
   editRevision,
+  spatialFocusRequest,
   getResolvedRawBytes,
   getResolvedFloats,
   getResolvedDtype,
@@ -325,7 +249,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   onOpenTensor3DEditor,
   onDrillToHeightmap,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const stage = useWebGLStage();
   const [glyphMode, setGlyphMode] = useState<BinaryGlyphMode>('bits');
   const [layoutMode, setLayoutMode] = useState<BinaryLayoutMode>('architecture');
   const [modelShape, setModelShape] = useState<Model3DShape>('stack');
@@ -335,8 +259,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   const [spread, setSpread] = useState<number>(1.0);
   const [hovered, setHovered] = useState<TensorVolumeBox | null>(null);
   const [dockExpanded, setDockExpanded] = useState(true);
-  const [contextLost, setContextLost] = useState(false);
-  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
 
   const onSelectRef = useRef(onSelectTensor);
   const onEdit3DRef = useRef(onOpenTensor3DEditor);
@@ -437,10 +359,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
   getResolvedFloatsRef.current = getResolvedFloats;
 
   const sceneApiRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
+    rootGroup: THREE.Group;
     atlasTex: THREE.CanvasTexture;
     labelAtlas: SharedLabelAtlas;
     chunkGroup: THREE.Group;
@@ -478,116 +397,40 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     maxAnisotropy: number;
   } | null>(null);
 
-  // Mount WebGLRenderer ONCE
+  // Attach 3D model scene group to shared PersistentWebGLStage
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    if (!stage) return;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07090e);
+    const rootGroup = new THREE.Group();
+    rootGroup.name = 'scene-3d-model-group';
+    stage.scene.add(rootGroup);
 
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
-    const initCam = getCameraForMode('architecture', 'iso', 1.0);
-    camera.position.set(...initCam.pos);
-
-    let isSoftwareGl = probeSoftwareWebGL();
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: false,
-      preserveDrawingBuffer: true,
-    });
-    if (!isSoftwareGl && detectSoftwareWebGL(renderer)) {
-      isSoftwareGl = true;
-    }
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    container.appendChild(renderer.domElement);
-    setCanvasElement(renderer.domElement);
-
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    const atlasTex = createGlyphAtlasTexture(maxAnisotropy);
-    const labelAtlas = new SharedLabelAtlas(maxAnisotropy);
+    const atlasTex = createGlyphAtlasTexture(stage.maxAnisotropy);
+    const labelAtlas = new SharedLabelAtlas(stage.maxAnisotropy);
 
     // Subtle spatial calibration grid far beneath the floating binary text sculpture
     const grid = new THREE.GridHelper(34, 34, 0x162033, 0x0d1422);
     grid.position.y = -9.4;
-    scene.add(grid);
+    rootGroup.add(grid);
 
     const chunkGroup = new THREE.Group();
-    scene.add(chunkGroup);
+    rootGroup.add(chunkGroup);
 
     const conduitGroup = new THREE.Group();
-    scene.add(conduitGroup);
+    rootGroup.add(conduitGroup);
 
     const tickGroup = new THREE.Group();
-    scene.add(tickGroup);
+    rootGroup.add(tickGroup);
 
     const plateGroup = new THREE.Group();
-    scene.add(plateGroup);
+    rootGroup.add(plateGroup);
 
     const labelGroup = new THREE.Group();
     labelGroup.add(labelAtlas.mesh);
-    scene.add(labelGroup);
+    rootGroup.add(labelGroup);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.08;
-    controls.maxDistance = 160;
-    controls.minDistance = 0.55; // Allow flying right inside any dense 3D text tensor volume
-    controls.target.set(...initCam.target);
-    controls.update();
-
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 450
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 12);
-        }
-      };
-      setTimeout(poll, 12);
-    };
+    stage.setSceneFog(null);
+    stage.setCameraConfig({ fov: 42, near: 0.1, far: 260, minDistance: 0.55, maxDistance: 160 });
 
     const ensureChunkQuadMesh = (api: NonNullable<typeof sceneApiRef.current>, entry: SpatialChunkEntry) => {
       if (entry.quadMesh || entry.range.glyphCount <= 0 || !api.sharedQuadMat || !api.sharedQuadBasePlane) return;
@@ -648,7 +491,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const updateChunkLods = () => {
       const api = sceneApiRef.current;
       if (!api || api.chunks.length === 0) return;
-      const camPos = api.camera.position;
+      const camPos = stage.camera.position;
       const data = sceneDataRef.current;
       const isSingleDetailScope =
         layoutModeRef.current === 'tensor-cube' ||
@@ -708,38 +551,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       }
     };
 
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      updateChunkLods();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) {
-          requestRender();
-        }
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) {
-        pendingRaf = requestAnimationFrame(doRender);
-      }
-    };
-
-    controls.addEventListener('change', requestRender);
+    stage.controls.addEventListener('change', updateChunkLods);
 
     const setCameraPreset = (preset: 'iso' | 'top' | 'side', modeOverride?: BinaryLayoutMode) => {
       const targetMode = modeOverride ?? layoutModeRef.current;
@@ -750,22 +562,28 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         boundsRef.current,
         modelShapeRef.current,
       );
-      camera.position.set(...cfg.pos);
-      controls.target.set(...cfg.target);
-      controls.update();
-      requestRender();
+      stage.transitionCamera(cfg.pos, cfg.target);
     };
 
-    // Fly directly up to the selected tensor so individual 0/1/hex glyphs fill the viewport
+    // Fly smoothly up to the selected tensor so individual 0/1/hex glyphs fill the viewport
     const focusVolume = (vol: TensorVolumeBox) => {
       const [cx, cy, cz] = vol.center;
       const [w, h, d] = vol.size;
       const dist = Math.max(2.6, Math.max(w, h, d) * 1.45);
-      camera.position.set(cx + dist * 0.55, cy + dist * 0.32, cz + dist * 0.88);
-      controls.target.set(cx, cy, cz);
-      controls.update();
-      requestRender();
+      stage.transitionCamera(
+        [cx + dist * 0.55, cy + dist * 0.32, cz + dist * 0.88],
+        [cx, cy, cz],
+      );
     };
+
+    const initCam = getCameraForMode(
+      layoutModeRef.current,
+      'iso',
+      spreadRef.current,
+      boundsRef.current,
+      modelShapeRef.current,
+    );
+    stage.transitionCamera(initCam.pos, initCam.target);
 
     // High-performance raycasting against invisible proxy hitboxes
     const raycaster = new THREE.Raycaster();
@@ -774,11 +592,13 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     const pickVolume = (clientX: number, clientY: number): TensorVolumeBox | null => {
       const api = sceneApiRef.current;
-      if (!api || api.proxyMeshes.length === 0) return null;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
+      if (
+        !api ||
+        api.proxyMeshes.length === 0 ||
+        !setRaycasterFromPointer(raycaster, pointer, stage.canvasElement, stage.camera, clientX, clientY)
+      ) {
+        return null;
+      }
       const hits = raycaster.intersectObjects(api.proxyMeshes, false);
       if (hits.length > 0 && hits[0].instanceId !== undefined) {
         const volStart = Number(hits[0].object.userData.volumeStart ?? 0);
@@ -787,77 +607,49 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       return null;
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      pointerDownPos = { x: e.clientX, y: e.clientY };
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 6) return;
-      const hit = pickVolume(e.clientX, e.clientY);
-      if (hit) {
-        onSelectRef.current(hit.tensor.name);
-      }
-    };
-
-    const onDoubleClick = (e: MouseEvent) => {
-      const hit = pickVolume(e.clientX, e.clientY);
-      if (hit) {
-        onEdit3DRef.current(hit.tensor.name);
-      }
-    };
-
     let lastMoveTs = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastMoveTs < 40) return;
-      lastMoveTs = now;
-      const hit = pickVolume(e.clientX, e.clientY);
-      setHovered(hit);
-      renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
-    };
+    stage.setPointerHandlers({
+      onPointerDown: (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      },
+      onPointerUp: (e) => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 6) return;
+        const hit = pickVolume(e.clientX, e.clientY);
+        if (hit) {
+          onSelectRef.current(hit.tensor.name);
+        }
+      },
+      onDoubleClick: (e) => {
+        const hit = pickVolume(e.clientX, e.clientY);
+        if (hit) {
+          onEdit3DRef.current(hit.tensor.name);
+        }
+      },
+      onPointerMove: (e) => {
+        const now = performance.now();
+        if (now - lastMoveTs < 40) return;
+        lastMoveTs = now;
+        const hit = pickVolume(e.clientX, e.clientY);
+        setHovered(hit);
+        stage.canvasElement.style.cursor = hit ? 'pointer' : 'grab';
+      },
+      onPointerLeave: () => {
+        setHovered(null);
+        stage.canvasElement.style.cursor = 'grab';
+      },
+    });
 
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-    renderer.domElement.addEventListener('dblclick', onDoubleClick);
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setContextLost(true);
-    };
-    const onContextRestored = () => {
-      setContextLost(false);
-      requestRender();
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
-
-    let lastW = width;
-    let lastH = height;
-    const ro = new ResizeObserver(() => {
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
-      if (w === lastW && h === lastH) return;
-      lastW = w;
-      lastH = h;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
+    stage.setResizeHandler((_w, _h, canvasHeight) => {
       const ptMat = sceneApiRef.current?.sharedPointsMat;
       if (ptMat && ptMat.uniforms?.uPointScale) {
         ptMat.uniforms.uPointScale.value =
-          renderer.domElement.height / (2.0 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+          canvasHeight / (2.0 * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov * 0.5)));
       }
-      requestRender();
     });
-    ro.observe(container);
 
     sceneApiRef.current = {
-      renderer,
-      scene,
-      camera,
-      controls,
+      rootGroup,
       atlasTex,
       labelAtlas,
       chunkGroup,
@@ -885,22 +677,17 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
       appliedGlyphSlice: null,
       appliedCoarseHighlight: null,
       updateChunkLods,
-      requestRender,
+      requestRender: stage.requestRender,
       setCameraPreset,
       focusVolume,
-      maxAnisotropy,
+      maxAnisotropy: stage.maxAnisotropy,
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
-      ro.disconnect();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('dblclick', onDoubleClick);
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      stage.controls.removeEventListener('change', updateChunkLods);
+      stage.setPointerHandlers(null);
+      stage.setResizeHandler(null);
+      stage.canvasElement.style.cursor = 'grab';
       const curApi = sceneApiRef.current;
       if (curApi) {
         for (const chunk of curApi.chunks) {
@@ -915,33 +702,74 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         if (curApi.chunks.every((c) => !c.pointsMesh)) {
           curApi.sharedPointsMat?.dispose();
         }
+        curApi.sharedProxyGeo?.dispose();
+        curApi.sharedProxyMat?.dispose();
+        curApi.sharedCoarseMat?.dispose();
       }
       labelGroup.remove(labelAtlas.mesh);
       labelAtlas.dispose();
-      disposeObject3D(scene, { skipTextures: new Set([atlasTex]) });
-      controls.dispose();
+      stage.scene.remove(rootGroup);
+      disposeObject3D(rootGroup, { skipTextures: new Set([atlasTex]) });
       atlasTex.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-      setCanvasElement(null);
       sceneApiRef.current = null;
+      stage.requestRender();
     };
-  }, []);
+  }, [stage]);
 
   const contrastRevision = useContrastRevision();
+  const prevModelIdRef = useRef<string>(model.id);
+  const hasMountedCameraRef = useRef<boolean>(false);
 
-  // Reframe camera cleanly when switching layout mode, 3D shape, exact LOD scope, or checkpoint model
+  // Reframe camera cleanly: smooth isometric transition on model switch; preserve user orientation on layoutMode/modelShape/lodScope changes
   useEffect(() => {
-    sceneApiRef.current?.setCameraPreset('iso', layoutMode);
-  }, [layoutMode, modelShape, lodScope, model.id]);
+    if (!stage || !sceneApiRef.current) return;
+    if (!hasMountedCameraRef.current) {
+      hasMountedCameraRef.current = true;
+      prevModelIdRef.current = model.id;
+      return;
+    }
+    if (prevModelIdRef.current !== model.id) {
+      prevModelIdRef.current = model.id;
+      sceneApiRef.current.setCameraPreset('iso', layoutMode);
+      return;
+    }
+    const cfg = getCameraForMode(
+      layoutMode,
+      'iso',
+      spreadRef.current,
+      boundsRef.current,
+      modelShape,
+    );
+    const preserved = computeOrientationPreservingCamera(
+      [stage.camera.position.x, stage.camera.position.y, stage.camera.position.z],
+      [stage.controls.target.x, stage.controls.target.y, stage.controls.target.z],
+      cfg.target,
+      cfg.pos,
+    );
+    stage.transitionCamera(preserved.pos, preserved.target);
+  }, [stage, layoutMode, modelShape, lodScope, model.id]);
+
+  // Handle breadcrumb spatial level jumps cleanly with smooth camera interpolation
+  useEffect(() => {
+    if (!spatialFocusRequest || !sceneApiRef.current) return;
+    if (spatialFocusRequest.level === 'model') {
+      setLodScope('all');
+      sceneApiRef.current.setCameraPreset('iso', layoutModeRef.current);
+    } else if (spatialFocusRequest.level === 'layer') {
+      setLodScope('exact-layer');
+      const vol = sceneApiRef.current.volumeByName.get(selectedTensorName);
+      if (vol) sceneApiRef.current.focusVolume(vol);
+    } else if (spatialFocusRequest.level === 'component' || spatialFocusRequest.level === 'tensor') {
+      const vol = sceneApiRef.current.volumeByName.get(selectedTensorName);
+      if (vol) sceneApiRef.current.focusVolume(vol);
+    }
+  }, [spatialFocusRequest, selectedTensorName]);
 
   // 1. Base WebGL scene sync: rebuilds spatial chunks, ticks, and batched plates ONLY when sceneData changes
   useEffect(() => {
     const api = sceneApiRef.current;
-    if (!api) return;
-    const { scene, atlasTex, chunkGroup, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
+    if (!api || !stage) return;
+    const { rootGroup: scene, atlasTex, chunkGroup, conduitGroup, tickGroup, plateGroup, grid, requestRender } = api;
     const skipTextures = new Set<THREE.Texture>([atlasTex]);
 
     for (const chunk of api.chunks) {
@@ -992,9 +820,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     api.appliedCoarseHighlight = null;
 
     const bnd = sceneData.sceneBounds;
-    api.camera.far = Math.max(260, bnd.radius * 9);
-    api.camera.updateProjectionMatrix();
-    api.controls.maxDistance = Math.max(80, bnd.radius * 4.5);
+    stage.setCameraConfig({
+      far: Math.max(260, bnd.radius * 9),
+      maxDistance: Math.max(80, bnd.radius * 4.5),
+    });
     grid.position.y = Math.min(
       bnd.minY - 2.4,
       layoutMode === 'tensor-cube' ? -4.6 * spread : -9.4 * spread,
@@ -1006,8 +835,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     const fogRange = Math.max(68.0, bnd.radius * 3.8);
     if (sceneData.glyphCount > 0) {
       const pointScale =
-        api.renderer.domElement.height /
-        (2.0 * Math.tan(THREE.MathUtils.degToRad(api.camera.fov * 0.5)));
+        stage.canvasElement.height /
+        (2.0 * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov * 0.5)));
       api.sharedQuadBasePlane = new THREE.PlaneGeometry(1, 1);
       api.sharedQuadMat = new THREE.ShaderMaterial({
         uniforms: {
@@ -1015,9 +844,10 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           uGlyphCount: { value: GLYPH_ATLAS_COUNT },
           uFogStart: { value: fogStart },
           uFogRange: { value: fogRange },
+          uFogMax: { value: 0.34 },
         },
-        vertexShader: GLYPH_VERTEX_SHADER,
-        fragmentShader: GLYPH_FRAGMENT_SHADER,
+        vertexShader: GLYPH_BILLBOARD_VERT,
+        fragmentShader: GLYPH_BILLBOARD_FRAG,
         transparent: false,
         depthWrite: true,
         depthTest: true,
@@ -1211,7 +1041,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
     api.updateChunkLods();
     requestRender();
-  }, [sceneData, layoutMode, modelShape, spread]);
+  }, [stage, sceneData, layoutMode, modelShape, spread]);
 
   // 2. Shared dynamic WebGL label atlas (1 draw call, 1 CanvasTexture, in-place contrast updates)
   useEffect(() => {
@@ -1240,13 +1070,13 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     api.labelAnchors = sceneData.labels;
     labelAtlas.setLabels(items, theme);
     requestRender();
-  }, [sceneData.labels, layoutMode, contrastRevision]);
+  }, [stage, sceneData.labels, layoutMode, contrastRevision]);
 
   // 3. Lightweight selection sync: patches wireframe, batched plates, shared label atlas slots, and affected chunk glyph slices
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, labelAtlas, requestRender } = api;
+    const { rootGroup: scene, labelAtlas, requestRender } = api;
 
     // A. Wireframe bounding outline on ONLY the selected tensor volume
     if (api.wireHighlight) {
@@ -1405,7 +1235,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     }
 
     requestRender();
-  }, [sceneData, selectedTensorName, modifiedTensorNames, layoutMode, glyphMode, blastRadiusCoords, contrastRevision]);
+  }, [stage, sceneData, selectedTensorName, modifiedTensorNames, layoutMode, glyphMode, blastRadiusCoords, contrastRevision]);
 
   const activeVolume = useMemo(
     () => sceneData.volumes.find((v) => v.tensor.name === selectedTensorName) ?? null,
@@ -1453,51 +1283,47 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
     return `${layoutLabel}, ${activeShapeLabel}, ${glyphLabel}. Selected tensor ${activeName}.`;
   }, [layoutLabel, activeShapeLabel, glyphLabel, activeVolume, selectedTensorName]);
 
-  const accessibleControls = useAccessibleOrbitControls({
-    canvasElement,
-    getController: () => {
-      const api = sceneApiRef.current;
-      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
-    },
-    label: `3D Binary Model viewport for ${model.fileName}`,
-    liveAnnouncement: liveSelectionAnnouncement,
-    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
-    onStepItem: (delta) => {
-      const vols = volumesRef.current;
-      if (vols.length === 0) return 'No tensor volumes available';
-      const curIdx = vols.findIndex((v) => v.tensor.name === selectedTensorName);
-      const nextIdx =
-        curIdx < 0
-          ? delta > 0
-            ? 0
-            : vols.length - 1
-          : (curIdx + delta + vols.length) % vols.length;
-      const next = vols[nextIdx];
-      onSelectRef.current(next.tensor.name);
-      return `Selected tensor ${next.tensor.name} (${nextIdx + 1} of ${vols.length})`;
-    },
-    onActivateItem: () => {
-      const targetName = selectedTensorName || volumesRef.current[0]?.tensor.name;
-      if (!targetName) return 'No tensor selected to open';
-      onEdit3DRef.current(targetName);
-      return `Opened 3D tensor editor for ${targetName}`;
-    },
-  });
+  useEffect(() => {
+    if (!stage) return;
+    stage.setAccessibilityConfig({
+      label: `3D Binary Model viewport for ${model.fileName}`,
+      summary: accessibleSummary,
+      liveAnnouncement: liveSelectionAnnouncement,
+      dataTestId: 'scene-3d-model',
+      canStepItems: sceneData.volumes.length > 0,
+      canActivateItem: Boolean(selectedTensorName || sceneData.volumes.length > 0),
+      activateLabel: 'Edit 3D',
+      itemNoun: 'tensor',
+      onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+      onStepItem: (delta) => {
+        const vols = volumesRef.current;
+        if (vols.length === 0) return 'No tensor volumes available';
+        const curIdx = vols.findIndex((v) => v.tensor.name === selectedTensorName);
+        const nextIdx =
+          curIdx < 0
+            ? delta > 0
+              ? 0
+              : vols.length - 1
+            : (curIdx + delta + vols.length) % vols.length;
+        const next = vols[nextIdx];
+        onSelectRef.current(next.tensor.name);
+        return `Selected tensor ${next.tensor.name} (${nextIdx + 1} of ${vols.length})`;
+      },
+      onActivateItem: () => {
+        const targetName = selectedTensorName || volumesRef.current[0]?.tensor.name;
+        if (!targetName) return 'No tensor selected to open';
+        onEdit3DRef.current(targetName);
+        return `Opened 3D tensor editor for ${targetName}`;
+      },
+    });
+  }, [stage, model.fileName, accessibleSummary, liveSelectionAnnouncement, sceneData.volumes.length, selectedTensorName]);
 
   return (
-    <Accessible3DViewport
-      summary={accessibleSummary}
-      controlsApi={accessibleControls}
-      dataTestId="scene-3d-model"
-      canStepItems={sceneData.volumes.length > 0}
-      canActivateItem={Boolean(selectedTensorName || sceneData.volumes.length > 0)}
-      activateLabel="Edit 3D"
-      itemNoun="tensor"
-    >
-      <div ref={containerRef} className="w-full h-full" />
+    <>
+      {!stage && <div className="sr-only" data-testid="accessible-3d-summary">{accessibleSummary}</div>}
 
       {/* Minimal top-left HUD readout (no blur over WebGL) */}
-      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 max-w-[66%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono text-text-muted">
+      <div data-testid="3d-source-coverage" className="pointer-events-none absolute top-3 left-3 bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono text-text-muted" style={{ maxWidth: '66%' }}>
         <div className="text-[#F8FAFC] font-semibold flex flex-wrap items-center gap-1.5">
           <Binary className="w-3.5 h-3.5 text-[#06B6D4]" />
           <span>3D Binary Model</span>
@@ -1518,7 +1344,7 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
 
       {/* Hover / Active tensor volumetric readout */}
       {(hovered || activeVolume) && (
-        <div className="pointer-events-none absolute top-[98px] right-3 max-w-[48%] bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
+        <div className="pointer-events-none absolute right-3 bg-[#0E131D]/95 border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono" style={{ top: 98, maxWidth: '48%' }}>
           {(() => {
             const target = hovered ?? activeVolume!;
             const t = target.tensor;
@@ -1537,14 +1363,8 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
         </div>
       )}
 
-      {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
-          WebGL context lost — awaiting browser restore...
-        </div>
-      )}
-
       {/* Unified collapsible compact bottom dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] max-w-[99%] overflow-x-auto no-scrollbar">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#0E131D] border border-border-subtle rounded px-1.5 py-1 text-[10px] overflow-x-auto no-scrollbar" style={{ maxWidth: '99%' }}>
         <IconButton
           onClick={() => setDockExpanded((v) => !v)}
           className="text-[#94A3B8] hover:text-[#F8FAFC]"
@@ -1717,6 +1537,6 @@ export const Scene3DModel: React.FC<Scene3DModelProps> = ({
           </>
         )}
       </div>
-    </Accessible3DViewport>
+    </>
   );
 };

@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Compass, Grid3x3, Mountain, RotateCcw } from 'lucide-react';
 import { ColormapName, formatNumber, sampleColormap, valueToNormalized } from '../../core/visualization/colormaps';
 import { getMatrixDims, TensorRecord } from '../../core/types';
 import { computeLodChannels } from '../../core/weightMath';
 import {matrixEvidenceText,patternScopeLabel} from '../../core/storage/matrixEvidence';
-import { Accessible3DViewport } from './Accessible3DViewport';
-import { useAccessibleOrbitControls } from './useAccessibleOrbitControls';
 import { VISUAL_ENCODING_TOKENS } from '../../core/visualization/visualEncoding';
-import { disposeObject3D, probeSoftwareWebGL } from '../../core/visualization/threeDispose';
 import { EncodingLegend } from '../a11y/EncodingLegend';
+import { disposeObject3D, removeAndDispose, setRaycasterFromPointer, useWebGLStage } from './webglStageContext';
 
 interface Scene3DHeightmapProps {
   tensor: TensorRecord;
@@ -40,12 +36,10 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
   blastRadiusCoords,
   onSelectCell,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const stage = useWebGLStage();
   const [heightScale, setHeightScale] = useState(2.35);
   const [wireframe, setWireframe] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(true);
-  const [contextLost, setContextLost] = useState(false);
-  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ row: number; col: number; value: number|undefined;observed?:number;expected?:number;finite?:number } | null>(null);
 
   const onSelectCellRef = useRef(onSelectCell);
@@ -81,10 +75,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
   fullDimsRef.current = { rows: fullRows, cols: fullCols };
 
   const sceneApiRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
+    rootGroup: THREE.Group;
     terrainMesh: THREE.Mesh | null;
     markerMesh: THREE.Mesh | null;
     stateMarkers: THREE.Object3D[];
@@ -95,144 +86,29 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     heightBound: number;
   } | null>(null);
 
-  // Mount Three.js renderer ONCE
+  // Attach heightmap scene group to shared PersistentWebGLStage
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    if (!stage) return;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07090e);
-
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
-    camera.position.set(8.8, 7.6, 9.8);
-
-    const isSoftwareGl = probeSoftwareWebGL();
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: false,
-      preserveDrawingBuffer: true,
-    });
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    container.appendChild(renderer.domElement);
-    setCanvasElement(renderer.domElement);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    roomEnv.dispose();
-    scene.environment = envTarget.texture;
-
-    scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0b1220, 0.72));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.2);
-    key.position.set(10, 16, 12);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0x06b6d4, 0.55);
-    fill.position.set(-10, 8, -10);
-    scene.add(fill);
+    const rootGroup = new THREE.Group();
+    rootGroup.name = 'scene-3d-heightmap-group';
+    stage.scene.add(rootGroup);
 
     // Calibrated reference grid positioned cleanly below lowest negative troughs
     const grid = new THREE.GridHelper(14, 14, 0x1e293b, 0x111827);
     grid.position.y = -3.0;
-    scene.add(grid);
+    rootGroup.add(grid);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.08;
-    controls.maxDistance = 38;
-    controls.minDistance = 2.5;
-    controls.target.set(0, 0, 0);
-    controls.update();
-
-    let pendingRaf = 0;
-    let needsRender = false;
-    let drawing = false;
-    let disposed = false;
-
-    const afterDraw = (done: () => void) => {
-      if (!isSoftwareGl) {
-        done();
-        return;
-      }
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        setTimeout(done, 16);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!sync) {
-        done();
-        return;
-      }
-      gl.flush();
-      const startTs = performance.now();
-      const poll = () => {
-        if (disposed) {
-          gl.deleteSync(sync);
-          return;
-        }
-        const status = gl.clientWaitSync(sync, 0, 0);
-        if (
-          status === gl.ALREADY_SIGNALED ||
-          status === gl.CONDITION_SATISFIED ||
-          status === gl.WAIT_FAILED ||
-          performance.now() - startTs > 120
-        ) {
-          gl.deleteSync(sync);
-          done();
-        } else {
-          setTimeout(poll, 10);
-        }
-      };
-      setTimeout(poll, 10);
-    };
-
-    const doRender = () => {
-      pendingRaf = 0;
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      drawing = true;
-      needsRender = false;
-      controls.update();
-      renderer.render(scene, camera);
-      afterDraw(() => {
-        drawing = false;
-        if (needsRender && !disposed) requestRender();
-      });
-    };
-
-    const requestRender = () => {
-      if (disposed) return;
-      if (drawing) {
-        needsRender = true;
-        return;
-      }
-      if (!pendingRaf) pendingRaf = requestAnimationFrame(doRender);
-    };
-
-    controls.addEventListener('change', requestRender);
+    stage.setSceneFog(null);
+    stage.setCameraConfig({ fov: 42, near: 0.1, far: 200, minDistance: 2.5, maxDistance: 38 });
 
     const setCameraPreset = (preset: 'iso' | 'top' | 'low') => {
-      if (preset === 'iso') camera.position.set(8.8, 7.6, 9.8);
-      else if (preset === 'top') camera.position.set(0.01, 15.5, 0.01);
-      else camera.position.set(0, 3.2, 12.2);
-      controls.target.set(0, 0.4, 0);
-      controls.update();
-      requestRender();
+      if (preset === 'iso') stage.transitionCamera([8.8, 7.6, 9.8], [0, 0.4, 0]);
+      else if (preset === 'top') stage.transitionCamera([0.01, 15.5, 0.01], [0, 0.4, 0]);
+      else stage.transitionCamera([0, 3.2, 12.2], [0, 0.4, 0]);
     };
+
+    stage.transitionCamera([8.8, 7.6, 9.8], [0, 0, 0]);
 
     // Raycast hover + click to pick tensor cell
     const raycaster = new THREE.Raycaster();
@@ -241,11 +117,9 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
 
     const pickCell = (clientX: number, clientY: number) => {
       const api = sceneApiRef.current;
-      if (!api || !api.terrainMesh) return null;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
+      if (!api?.terrainMesh || !setRaycasterFromPointer(raycaster, pointer, stage.canvasElement, stage.camera, clientX, clientY)) {
+        return null;
+      }
       const hits = raycaster.intersectObject(api.terrainMesh, false);
       if (hits.length === 0) return null;
       const pt = hits[0].point;
@@ -262,67 +136,38 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
       return { row,col,value:val,observed,expected,finite };
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      downPos = { x: e.clientX, y: e.clientY };
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
-      const hit = pickCell(e.clientX, e.clientY);
-      if (hit) {
-        onSelectCellRef.current(hit.row, hit.col);
-      }
-    };
-
     let lastMove = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastMove < 40) return;
-      lastMove = now;
-      const hit = pickCell(e.clientX, e.clientY);
-      setHoverInfo(hit);
-      renderer.domElement.style.cursor = hit ? 'crosshair' : 'grab';
-    };
-
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setContextLost(true);
-    };
-    const onContextRestored = () => {
-      setContextLost(false);
-      requestRender();
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
-
-    let lastW = width;
-    let lastH = height;
-    const ro = new ResizeObserver(() => {
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
-      if (w === lastW && h === lastH) return;
-      lastW = w;
-      lastH = h;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      requestRender();
+    stage.setPointerHandlers({
+      onPointerDown: (e) => {
+        downPos = { x: e.clientX, y: e.clientY };
+      },
+      onPointerUp: (e) => {
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+        const hit = pickCell(e.clientX, e.clientY);
+        if (hit) {
+          onSelectCellRef.current(hit.row, hit.col);
+        }
+      },
+      onPointerMove: (e) => {
+        const now = performance.now();
+        if (now - lastMove < 40) return;
+        lastMove = now;
+        const hit = pickCell(e.clientX, e.clientY);
+        setHoverInfo(hit);
+        stage.canvasElement.style.cursor = hit ? 'crosshair' : 'grab';
+      },
+      onPointerLeave: () => {
+        setHoverInfo(null);
+        stage.canvasElement.style.cursor = 'grab';
+      },
     });
-    ro.observe(container);
 
     sceneApiRef.current = {
-      renderer,
-      scene,
-      camera,
-      controls,
+      rootGroup,
       terrainMesh: null,
       markerMesh: null,
       stateMarkers: [],
-      requestRender,
+      requestRender: stage.requestRender,
       setCameraPreset,
       widthWorld: 10,
       depthWorld: 10,
@@ -330,46 +175,23 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     };
 
     return () => {
-      disposed = true;
-      if (pendingRaf) cancelAnimationFrame(pendingRaf);
-      ro.disconnect();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-      disposeObject3D(scene);
-      controls.dispose();
-      scene.environment = null;
-      envTarget.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-      setCanvasElement(null);
+      stage.setPointerHandlers(null);
+      stage.scene.remove(rootGroup);
+      disposeObject3D(rootGroup);
       sceneApiRef.current = null;
+      stage.requestRender();
     };
-  }, []);
+  }, [stage]);
 
   // Rebuild heightmap geometry on data / colormap / blast-radius / wireframe changes
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, requestRender } = api;
+    const { rootGroup: scene, requestRender } = api;
 
-    if (api.terrainMesh) {
-      scene.remove(api.terrainMesh);
-      disposeObject3D(api.terrainMesh);
-      api.terrainMesh = null;
-    }
-    if (api.stateMarkers.length > 0) {
-      for (const obj of api.stateMarkers) {
-        scene.remove(obj);
-        disposeObject3D(obj);
-      }
-      api.stateMarkers = [];
-    }
+    api.terrainMesh = removeAndDispose(scene, api.terrainMesh);
+    for (const obj of api.stateMarkers) removeAndDispose(scene, obj);
+    api.stateMarkers = [];
 
     const { tile } = displaySource;
     const rows = Math.max(2, tile.rows);
@@ -560,13 +382,13 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     }
 
     requestRender();
-  }, [displaySource, colormap, heightScale, wireframe, blastRadiusCoords, fullRows, fullCols]);
+  }, [stage, displaySource, colormap, heightScale, wireframe, blastRadiusCoords, fullRows, fullCols]);
 
   // Lightweight marker-position sync on cell selection (avoids rebuilding terrain geometry/normals)
   useEffect(() => {
     const api = sceneApiRef.current;
     if (!api) return;
-    const { scene, requestRender } = api;
+    const { rootGroup: scene, requestRender } = api;
 
     if (!api.markerMesh) {
       const pinGeo = new THREE.SphereGeometry(0.14, 12, 12);
@@ -594,7 +416,7 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
     );
 
     requestRender();
-  }, [selectedCell, displaySource, heightScale, fullRows, fullCols]);
+  }, [stage, selectedCell, displaySource, heightScale, fullRows, fullCols]);
 
   const hasGrads = Boolean(gradValues && gradValues.length === values.length && !tensor.wmapTile);
 
@@ -633,43 +455,39 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
 
   const liveCellAnnouncement = `${displaySource.sourceLabel}. ${selectedCellReadout}.`;
 
-  const accessibleControls = useAccessibleOrbitControls({
-    canvasElement,
-    getController: () => {
-      const api = sceneApiRef.current;
-      return api ? { camera: api.camera, controls: api.controls, requestRender: api.requestRender } : null;
-    },
-    label: `3D Heightmap viewport for ${tensor.name}`,
-    liveAnnouncement: liveCellAnnouncement,
-    onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
-    onStepItem: (delta) => {
-      const dims = fullDimsRef.current;
-      const total = dims.rows * dims.cols;
-      if (total <= 0) return 'No grid cells available';
-      const curIdx = selectedCell.row * dims.cols + selectedCell.col;
-      const nextIdx = (curIdx + delta + total) % total;
-      const nextRow = Math.floor(nextIdx / dims.cols);
-      const nextCol = nextIdx % dims.cols;
-      onSelectCellRef.current(nextRow, nextCol);
-      return `Selected cell [${nextRow}, ${nextCol}]`;
-    },
-    onActivateItem: () => {
-      onSelectCellRef.current(selectedCell.row, selectedCell.col);
-      return selectedCellReadout;
-    },
-  });
+  useEffect(() => {
+    if (!stage) return;
+    stage.setAccessibilityConfig({
+      label: `3D Heightmap viewport for ${tensor.name}`,
+      summary: accessibleSummary,
+      liveAnnouncement: liveCellAnnouncement,
+      dataTestId: 'scene-3d-heightmap',
+      canStepItems: totalCells > 0,
+      canActivateItem: totalCells > 0,
+      activateLabel: 'Inspect Cell',
+      itemNoun: 'cell',
+      onResetView: () => sceneApiRef.current?.setCameraPreset('iso'),
+      onStepItem: (delta) => {
+        const dims = fullDimsRef.current;
+        const total = dims.rows * dims.cols;
+        if (total <= 0) return 'No grid cells available';
+        const curIdx = selectedCell.row * dims.cols + selectedCell.col;
+        const nextIdx = (curIdx + delta + total) % total;
+        const nextRow = Math.floor(nextIdx / dims.cols);
+        const nextCol = nextIdx % dims.cols;
+        onSelectCellRef.current(nextRow, nextCol);
+        return `Selected cell [${nextRow}, ${nextCol}]`;
+      },
+      onActivateItem: () => {
+        onSelectCellRef.current(selectedCell.row, selectedCell.col);
+        return selectedCellReadout;
+      },
+    });
+  }, [stage, tensor.name, accessibleSummary, liveCellAnnouncement, totalCells, selectedCell.row, selectedCell.col, selectedCellReadout]);
 
   return (
-    <Accessible3DViewport
-      summary={accessibleSummary}
-      controlsApi={accessibleControls}
-      dataTestId="scene-3d-heightmap"
-      canStepItems={totalCells > 0}
-      canActivateItem={totalCells > 0}
-      activateLabel="Inspect Cell"
-      itemNoun="cell"
-    >
-      <div ref={containerRef} className="w-full h-full" />
+    <>
+      {!stage && <div className="sr-only" data-testid="accessible-3d-summary">{accessibleSummary}</div>}
 
       {/* Top-left coordinate & surface readout */}
       <div className="pointer-events-none absolute top-3 left-3 bg-[#0E131D] border border-border-subtle rounded px-2.5 py-1.5 text-[11px] font-mono">
@@ -722,12 +540,6 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
           </>
         )}
       </div>
-
-      {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#07090E]/90 text-xs font-mono text-[#F59E0B]">
-          WebGL context lost — awaiting browser restore...
-        </div>
-      )}
 
       {/* Collapsible compact bottom dock */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-[#0E131D] border border-border-subtle rounded px-2 py-1.5 text-[11px]">
@@ -803,6 +615,6 @@ export const Scene3DHeightmap: React.FC<Scene3DHeightmapProps> = ({
           </>
         )}
       </div>
-    </Accessible3DViewport>
+    </>
   );
 };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Layers, RotateCcw, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Box, ChevronLeft, ChevronRight, Layers, RotateCcw, Undo2 } from 'lucide-react';
 import {
   availableStackModes, binary, binaryRows, canFlipByte, EDIT_BYTES,
   resolveRelativeByteOffset, scopedByteLength, slicePagerBounds, STACK_SIZE, stackStart,
@@ -21,13 +21,18 @@ import { TermPopover } from '../ui/TermPopover';
 import './binaryStack.css';
 
 type Style = CSSProperties & Record<`--${string}`, number | string>;
-type Props = { store: WeightLabStore };
+type Props = {
+  store: WeightLabStore;
+  initialIsolated?: boolean;
+  returnTo3DLabel?: string;
+  onOpenIn3D?: (openBitEditor: boolean) => void;
+};
 
 const hex = (value: number) => '0x' + value.toString(16).toUpperCase().padStart(2, '0');
 const nonFiniteLabel = (kind: NonFiniteKind) =>
   kind === 'NaN' ? 'NaN' : kind === 'Infinity' ? '±Infinity' : 'NaN / ±Infinity';
 
-export default function BinaryStack({ store }: Props) {
+export default function BinaryStack({ store, initialIsolated, returnTo3DLabel, onOpenIn3D }: Props) {
   const { model, activeTensor, selectTensor, getResolvedDtype, getResolvedRawBytes, modifiedTensorNames } = store;
   const groups = useMemo(() => physicalStorageGroups(model?.tensors ?? []), [model]);
   const expertIndex = useMemo(() => (model ? buildPhysicalMoEIndex(model) : null), [model]);
@@ -47,7 +52,7 @@ export default function BinaryStack({ store }: Props) {
     }
     return map;
   }, [model]);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(() => (initialIsolated && activeTensor ? activeTensor.name : null));
   const [angle, setAngle] = useState(-26);
   const [pitch, setPitch] = useState(58);
   const [hover, setHover] = useState<string>();
@@ -143,6 +148,10 @@ export default function BinaryStack({ store }: Props) {
             <ArrowLeft size={16} /> {isolated ? 'Stack' : 'Layers'}
           </button>
         )}
+        {onOpenIn3D && <button type="button" className="bs-back" data-testid="binary-open-3d-stage"
+          onClick={() => onOpenIn3D(isolated)} title="Open matching tensor and byte offset in the persistent 3D stage">
+          <Box size={15} /> {returnTo3DLabel ?? '3D Stage'}
+        </button>}
         <div>
           {(isolated || scoped) && (
             <nav className="bs-breadcrumbs" aria-label="Breadcrumb">
@@ -308,7 +317,13 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const lower = projection?.address.firstByte ?? 0;
   const length = projection ? Math.min(raw.length, lower + projection.byteLength) : raw.length;
   const initial = byteIndexForPhysicalCell(t, dtype, selectedCell.row, selectedCell.col, selectedRegion.outerIndex, length);
-  const [cursor, setCursor] = useState((projection ? lower : initial ?? 0) * 8);
+  const syncedByte =
+    store.selectedByteOffset !== null &&
+    store.selectedByteOffset >= lower &&
+    store.selectedByteOffset < length
+      ? store.selectedByteOffset
+      : null;
+  const [cursor, setCursor] = useState(() => (syncedByte ?? (projection ? lower : initial ?? 0)) * 8 + (store.selectedBitIndex >= 0 && store.selectedBitIndex < 8 ? store.selectedBitIndex : 0));
   const [hover, setHover] = useState<number>();
   const [flat, setFlat] = useState(false);
   const pad = useRef<HTMLDivElement>(null);
@@ -327,6 +342,15 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const current = cursor >= lower * 8 && cursor < length * 8 ? cursor : lower * 8;
   const offset = Math.floor(current / 8);
   const { start, end, relStart, relEnd, relOffset, sliceLength } = slicePagerBounds(offset, lower, length);
+  const [jumpOffset, setJumpOffset] = useState(String(relOffset));
+  useEffect(() => {
+    setJumpOffset(String(relOffset));
+  }, [relOffset]);
+  useEffect(() => {
+    if (length > lower && store.selectedByteOffset !== offset) {
+      store.setSelectedByteOffset(offset);
+    }
+  }, [offset, length, lower]);
   const lockReason = getBitPlaneLockReason(
     !!conflict,
     !!model?.isReadOnly,
@@ -367,7 +391,10 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
   const activeNonFiniteByte = preview.currentNonFinite ? byte : offset;
   const select = (position: number) => {
     setCursor(position);
-    const d = describe(Math.floor(position / 8));
+    const byteIndex = Math.floor(position / 8);
+    store.setSelectedByteOffset(byteIndex);
+    store.setSelectedBitIndex(position % 8);
+    const d = describe(byteIndex);
     if (d.decodedAvailable) {
       emittedCell.current = `${d.outerIndex}:${d.row}:${d.col}`;
       store.setSelectedRegion(prev => ({ ...prev, outerIndex: d.outerIndex }));
@@ -526,10 +553,11 @@ function BitPlanes({ store, projection, conflict }: Pick<Props, 'store'> & {proj
         </div>
         <form onSubmit={e => {
           e.preventDefault();
-          const target = resolveRelativeByteOffset(Number(new FormData(e.currentTarget).get('byte')), lower, length);
+          const target = resolveRelativeByteOffset(Number(jumpOffset), lower, length);
           if (target !== null) go(target);
         }}>
-          <input key={lower + ':' + offset} name="byte" type="number" aria-label={projection ? 'Slice byte offset' : 'Byte offset'} required min={0} max={Math.max(0, sliceLength - 1)} defaultValue={relOffset} />
+          <input name="byte" type="number" aria-label={projection ? 'Slice byte offset' : 'Byte offset'} required min={0} max={Math.max(0, sliceLength - 1)}
+            value={jumpOffset} onChange={e => setJumpOffset(e.target.value)} />
           <button type="submit">Go</button>
         </form>
       </div>
